@@ -126,7 +126,7 @@ export default function App() {
       </nav>
 
       <main className={loading ? "main busy" : "main"} aria-busy={loading}>
-        {error && <ErrorBox error={error} onDismiss={() => setError(null)} />}
+        {error && <ErrorBox error={error} onDismiss={() => setError(null)} onRetry={base ? () => run(base, overrides, settings) : undefined} />}
         {data.warnings.filter((w) => w.code !== "needs_review" || tab !== "income").map((w) => (
           <div key={w.code} className={"notice " + w.code}>
             <span>{w.message}</span>
@@ -160,7 +160,7 @@ function Logo() {
   );
 }
 
-function ErrorBox({ error, onDismiss }: { error: ApiError; onDismiss: () => void }) {
+function ErrorBox({ error, onDismiss, onRetry }: { error: ApiError; onDismiss: () => void; onRetry?: () => void }) {
   const title: Record<string, string> = {
     csv_invalid: "We couldn't read that file",
     insufficient_history: "Not enough history yet",
@@ -179,7 +179,10 @@ function ErrorBox({ error, onDismiss }: { error: ApiError; onDismiss: () => void
           </ul>
         )}
       </div>
-      <button className="ghost" onClick={onDismiss} aria-label="Dismiss">Dismiss</button>
+      <div className="error-actions">
+        {onRetry && (error.code === "internal" || error.code === "network") && <button className="ghost" onClick={onRetry}>Try again</button>}
+        <button className="ghost" onClick={onDismiss} aria-label="Dismiss">Dismiss</button>
+      </div>
     </div>
   );
 }
@@ -452,6 +455,7 @@ function TaxView({ d, cur }: { d: Analysis; cur: string }) {
         <Stat label={ca ? "Instalment target for the year" : t.basis === "prior_year" ? "Safe-harbor target" : "Projected tax"} value={money(t.annual_target_cents, cur)} sub={t.basis === "prior_year" ? (ca ? "based on last year's tax (prior-year option)" : "pay at least this to avoid underpayment penalties") : `${(t.rate_bp / 100).toFixed(0)}% of projected self-employment income`} />
       </section>
       <section className="card">
+        {ca && <p className="muted small">The set-aside rate should cover federal and provincial income tax plus both halves of CPP on self-employment income. GST/HST you collect isn't income: if it lands in this account, mark those deposits as Reimbursement in the Income inbox so the full amount stays aside.</p>}
         <h3>{t.year} {ca ? "instalments" : "quarterly estimates"}</h3>
         <div className="quarters">
           {t.periods.map((p) => (
@@ -509,7 +513,8 @@ function PrivacyView({ aiEnabled, onForget }: { aiEnabled: boolean; onForget: ()
           <li><b>The paycheck is backtested.</b> It's the largest amount (rounded down to $10) that would have been paid on every payday of the last year without your buffer going below zero, after tax.</li>
           <li><b>AI only labels and explains.</b> Labels under 80% confidence ask you to confirm. AI-worded explanations are rejected if they contain a number the calculation didn't produce.</li>
         </ul>
-        <h4>Current checks</h4>
+        <details>
+        <summary>How we test the labelling</summary>
         {err && <p className="inline-error">Couldn't load the checks right now.</p>}
         {!ev && !err && <div className="skeleton line" />}
         {ev && (() => { const c = ev.classification; return (
@@ -520,6 +525,7 @@ function PrivacyView({ aiEnabled, onForget }: { aiEnabled: boolean; onForget: ()
             <div><dt>Labelling mode</dt><dd>{c.mode === "ai" ? "Rules + Claude" : "Rules only"}</dd></div>
           </dl>
         ); })()}
+        </details>
       </section>
     </div>
   );
@@ -558,10 +564,19 @@ function SettingsPanel({ s, cur, onClose, onApply }: { s: Settings; cur: string;
     });
   };
   const sym = cur === "CAD" ? "C$" : "$";
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    formRef.current?.querySelector<HTMLElement>("select, input")?.focus();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", key);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = ""; prev?.focus(); };
+  }, [onClose]);
   return (
     <div className="overlay" onClick={onClose}>
-      <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={submit} aria-label="Settings">
-        <div className="card-head"><h3>Settings</h3><button type="button" className="ghost" onClick={onClose}>Close</button></div>
+      <form ref={formRef} className="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+        <div className="card-head"><h3 id="settings-title">Settings</h3><button type="button" className="ghost" onClick={onClose}>Close</button></div>
         <label>Country
           <select value={f.country} onChange={(e) => setF({ ...f, country: e.target.value, tax_rate_pct: f.tax_rate_pct === (f.country === "CA" ? "25" : "28") ? (e.target.value === "CA" ? "25" : "28") : f.tax_rate_pct })}>
             <option value="US">United States</option><option value="CA">Canada</option>

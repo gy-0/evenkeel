@@ -212,3 +212,5 @@ button.forget { margin-top: 18px; color: var(--bad); border-color: rgba(179, 65,
   button.ghost, button.primary, select, input { min-height: 44px; }
   .chart text { font-size: 22px; }
 }
+.error-actions { display: flex; gap: 8px; flex-shrink: 0; }
+details summary { cursor: pointer; color: var(--accent); font-weight: 500; margin: 16px 0 8px; min-height: 24px; }

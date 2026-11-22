@@ -103,3 +103,42 @@ def test_csv_roundtrip_matches_demo_numbers():
     r = service.run("csv", None, csvimport.sample_csv(txns), {"tax_rate_pct": 18, "prior_year_tax": 3100}, None)
     d = service.run("demo", "diego", None, None, None, today=AS_OF)
     assert r["paycheck"]["amount_cents"] == d["paycheck"]["amount_cents"]
+
+
+def test_amounts_decimal_comma_and_unicode_minus():
+    assert csvimport.parse_amount("500,00", ",") == 50000
+    assert csvimport.parse_amount("1 234,56", ",") == 123456
+    assert csvimport.parse_amount("\u221254.00") == -5400
+    assert csvimport.parse_amount("$-49.50") == -4950
+    assert csvimport.parse_amount("(65.00)") == -6500
+
+
+def test_date_format_is_chosen_for_whole_file_not_first_row():
+    rows = ["2026-01-02,CLIENT PAYMENT,500.00", "03/04/2026,FUEL,-20.00", "25/03/2026,FUEL,-10.00"]
+    for order in (rows, [rows[0], rows[2], rows[1]]):
+        txns, _, _ = csvimport.parse("Date,Description,Amount\n" + "\n".join(order) + "\n")
+        assert sorted(t.date for t in txns)[1] == date(2026, 3, 25) and date(2026, 4, 3) in {t.date for t in txns}
+
+
+def test_cad_header_infers_canada():
+    txns = synthetic.generate("priya", AS_OF)
+    text = csvimport.sample_csv(txns).replace("Amount", "Amount (CAD)", 1)
+    r = service.run("csv", None, text, None, None)
+    assert r["settings"]["country"] == "CA" and r["settings"]["tax_rate_pct"] == 25.0
+
+
+def test_tax_hold_covers_next_instalment():
+    r = service.run("demo", "priya", None, None, None, today=AS_OF)
+    assert r["taxes"]["reserve_cents"] >= r["taxes"]["due_by_next_cents"] == 275000
+    m = service.run("demo", "maya", None, None, None, today=AS_OF)
+    assert m["taxes"]["reserve_cents"] == 730000
+
+
+def test_buffer_seeded_from_statement_and_runway_never_rises_when_short():
+    r = service.run("demo", "priya", None, None, None, today=AS_OF)
+    assert r["starting_buffer"]["source"] == "statement"
+    assert r["paycheck"]["amount_cents"] == 343000
+    for sc in (r["runway"]["no_income"], r["runway"]["conservative"]):
+        if sc["first_short"] and sc["monthly_income_cents"] < r["paycheck"]["amount_cents"]:
+            after = [p["buffer_cents"] for p in sc["series"] if p["date"] >= sc["first_short"]]
+            assert max(after) <= r["paycheck"]["amount_cents"]
