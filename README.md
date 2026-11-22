@@ -110,9 +110,4 @@ CI runs all of these on every push and pull request.
 
 ## Deploy
 
-`scripts/vercel-bundle.sh` builds the frontend and writes a self-contained `.vercel-bundle/` (FastAPI entrypoint, backend and static frontend) that Vercel deploys as a Python function:
-
-```bash
-bash scripts/vercel-bundle.sh
-cd .vercel-bundle && vercel deploy --prod
-```
+The repository root is a Vercel FastAPI project: `app.py` is the entrypoint, `requirements.txt` holds the runtime dependencies, and `vercel.json` builds the frontend into `public/`, which the CDN serves. Deploy with `vercel deploy --prod` from the repository root, or let Vercel build a pushed commit. `scripts/vercel-bundle.sh` still builds a self-contained `.vercel-bundle/` for manual deploys.

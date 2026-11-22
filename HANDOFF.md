@@ -9,7 +9,7 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 - Live: https://plainsight.gaoyuan.work (custom domain, attached to the Vercel project; DNS is a CNAME in Cloudflare, where gaoyuan.work is hosted, to `7d148d9006bc247a.vercel-dns-017.com`). Fallback: https://evenkeel-realgaoyuans-projects.vercel.app
 - The app was renamed from Evenkeel to Plainsight. The repo, the Vercel project and the token-sealing salt keep the old name; `PLAINSIGHT_*` env vars fall back to `EVENKEEL_*`, and the browser migrates `evenkeel.*` localStorage keys once.
 - Repo: https://github.com/gy-0/evenkeel
-- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. The live deployment was built from that PR's head (`f37c8fb`) and has not been redeployed since; later fixes on `main` are not live until someone runs the deploy below.
+- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. Later work (Ask, CI, Plainsight rename) is on branch `claude/confident-galileo-xt0z91`, and production is deployed from that branch's commit 1437825; it is not merged into `main` yet.
 
 ## Layout
 
@@ -45,12 +45,7 @@ Without `PLAID_CLIENT_ID` / `PLAID_SECRET` the Plaid buttons are hidden and demo
 
 ## Deploy
 
-Vercel project `evenkeel` (id `prj_6WL7hSnv25ypb0pDicmr2YMPxotJ`) in the personal scope `realgaoyuans-projects` (team id `team_KRfTts3bP4MhtyRY1vIkSlgm`). It is not linked to Git, so pushes do not deploy. To deploy:
-
-```bash
-bash scripts/vercel-bundle.sh
-cd .vercel-bundle && vercel link --project evenkeel --scope realgaoyuans-projects --yes && vercel deploy --prod
-```
+Vercel project `evenkeel` (id `prj_6WL7hSnv25ypb0pDicmr2YMPxotJ`) in the personal scope `realgaoyuans-projects` (team id `team_KRfTts3bP4MhtyRY1vIkSlgm`). The repository root deploys as is (`app.py`, `requirements.txt`, `vercel.json`). The project is not linked to Git, so a push does not deploy on its own; deploy a pushed commit with the Vercel connector's `create_deployment` (`gitSource` github `gy-0/evenkeel`, the branch and sha, `target: "production"`), which is how the Plainsight release went out. `vercel deploy --prod` from the repository root also works.
 
 Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`. Optional: `PLAINSIGHT_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `PLAINSIGHT_LLM_API_KEY` or `DEEPSEEK_API_KEY` (+ optional `PLAINSIGHT_LLM_BASE_URL`, `PLAINSIGHT_LLM_MODEL`; question routing, inflow labels and explanation wording only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
 
