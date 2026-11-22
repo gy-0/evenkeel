@@ -324,7 +324,7 @@ def analyze(rows: list[Classified], s: Settings, as_of: date | None = None) -> d
 
     events = _income_events(rows, s)
     if not events:
-        raise InsufficientHistory("No income found in this file. Evenkeel counts deposits from clients, platforms and payroll; refunds, transfers and reimbursements are not income. Export the account your client payments land in, or try a demo household to see how it works.")
+        raise InsufficientHistory("No income found in this account's history. Evenkeel counts deposits from clients, platforms and payroll; refunds, transfers and reimbursements are not income. Use the account your client payments land in, or try a demo household to see how it works.")
 
     sp = safe_paycheck(events, window_start, as_of, s)
     pay = sp["amount_cents"]
@@ -377,7 +377,7 @@ def analyze(rows: list[Classified], s: Settings, as_of: date | None = None) -> d
             "buffer_cents": c.txn.amount_cents - tax if c.label in INCOME_LABELS else 0,
         })
 
-    review = sum(1 for c in rows if c.needs_review)
+    review = sum(1 for i in inbox if i["needs_review"])
     if review:
         warnings.append({"code": "needs_review", "message": f"{review} inflow{'s' if review != 1 else ''} could be income or not. Confirm them in the Inbox."})
     if pay == 0:

@@ -128,7 +128,7 @@ export function Logo() {
 export function ErrorBox({ error, onDismiss, onRetry }: { error: ApiError; onDismiss: () => void; onRetry?: () => void }) {
   const title: Record<string, string> = {
     csv_invalid: "We couldn't read that file",
-    insufficient_history: "Not enough history yet",
+    insufficient_history: "Not enough to plan from yet",
     network: "Connection problem",
     bad_request: "That request didn't work",
     internal: "Something broke on our side",
