@@ -110,7 +110,7 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
     by: dict[str, list[dict]] = defaultdict(list)
     for t in txns:
         if t["amount_cents"] < 0 and counts_as_flow(t) and t["category"] not in ("GOVERNMENT_AND_NON_PROFIT",):
-            by[merchant_key(t.get("merchant") or t["name"])].append(t)
+            by[t["account_id"] + "|" + merchant_key(t.get("merchant") or t["name"])].append(t)
     out = []
     for key, rows in by.items():
         rows.sort(key=lambda t: t["date"])
@@ -216,7 +216,8 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     cash_flow = [{"month": m, "income_cents": f["income"], "spending_cents": f["spending"], "net_cents": f["income"] - f["spending"], "partial": m in partial} for m, f in flows.items()]
 
     cur_m = months[-1]
-    prior = [m for m in months[-4:-1] if m not in partial or m == months[-2]][-3:]
+    covered = f"{first.year:04d}-{first.month:02d}" if first.day == 1 else _months_between(first, first + timedelta(days=31))[1]
+    prior = [m for m in months[-4:-1] if m >= covered][-3:]
     categories = []
     for c, by_m in cats.items():
         now = by_m.get(cur_m, 0)
@@ -254,7 +255,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         insights.append({"tone": "info", "title": "Your income swings month to month", "body": f"Monthly income varied by about {round(cv * 100)}% over the last year. Income smoothing can turn it into a fixed paycheck.", "action": "smoothing"})
     subs = [r for r in rec if r["kind"] == "subscription"]
     if subs:
-        insights.append({"tone": "info", "title": f"{len(subs)} subscriptions, {_m(sum(r['monthly_cents'] for r in subs), currency)} a month", "body": "Listed under Bills, with the next charge date for each."})
+        insights.append({"tone": "info", "title": f"{len(subs)} subscription{'s' if len(subs) != 1 else ''}, {_m(sum(r['monthly_cents'] for r in subs), currency)} a month", "body": "Listed under Bills, with the next charge date for each."})
 
     return {
         "as_of": as_of.isoformat(),
