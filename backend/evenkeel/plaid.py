@@ -115,7 +115,7 @@ def accounts(access_token: str) -> dict:
     return call("/accounts/get", {"access_token": access_token})
 
 
-def transactions(access_token: str, wait_seconds: float = 12) -> tuple[list[dict], bool]:
+def transactions(access_token: str, wait_seconds: float = 20) -> tuple[list[dict], bool]:
     """Full history via /transactions/sync. Returns (transactions, ready). Waits briefly for a new Item's first pull."""
     deadline = time.monotonic() + wait_seconds
     while True:
@@ -142,7 +142,7 @@ def transactions(access_token: str, wait_seconds: float = 12) -> tuple[list[dict
                 break
         added.update(modified)
         rows = [t for k, t in added.items() if k not in removed]
-        ready = bool(rows) or status in ("HISTORICAL_UPDATE_COMPLETE",)
+        ready = status == "HISTORICAL_UPDATE_COMPLETE" or (status is None and bool(rows))
         if ready or time.monotonic() > deadline:
             return rows, ready
         time.sleep(1.5)

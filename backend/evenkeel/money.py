@@ -98,6 +98,14 @@ def group_of(acct: dict) -> str:
     return "other"
 
 
+LIQUID_SUBTYPES = {"checking", "chequing", "savings", "money market", "cash management", "paypal", "prepaid", None}
+
+
+def is_reserved(acct: dict) -> bool:
+    """Cash you can't or shouldn't spend today: CDs, HSAs and the like, and savings earmarked for tax."""
+    return acct.get("subtype") not in LIQUID_SUBTYPES or bool(re.search(r"\btax", acct.get("name") or "", re.I))
+
+
 def is_liability(acct: dict) -> bool:
     return group_of(acct) in ("credit", "loans")
 
@@ -140,10 +148,10 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
         while nxt < as_of:
             nxt += timedelta(days=round(med))
         change = None
-        for k in range(len(amounts) - 1, max(len(amounts) - 4, 1), -1):
-            before, after = amounts[k - 2:k], amounts[k:]
-            if len(before) == 2 and before[0] == before[1] and len(set(after)) == 1 and after[0] > before[1] * 1.03 and after[0] - before[1] >= 100:
-                change = {"from_cents": before[1], "to_cents": after[0], "date": rows[k]["date"]}
+        for k in range(len(amounts) - 1, max(len(amounts) - 4, 0), -1):
+            before, after = amounts[max(0, k - 2):k], amounts[k:]
+            if before and len(set(before)) == 1 and len(set(after)) == 1 and after[0] > before[-1] * 1.03 and after[0] - before[-1] >= 100:
+                change = {"from_cents": before[-1], "to_cents": after[0], "date": rows[k]["date"]}
                 break
         variable = statistics.pstdev(recent) > 0.03 * statistics.mean(recent)
         if variable and rows[-1]["category"] in ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL"):
@@ -178,8 +186,11 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
 
     assets = sum(a["balance_cents"] for a in accts.values() if not is_liability(a) and a["group"] != "other")
     liabilities = sum(a["balance_cents"] for a in accts.values() if is_liability(a))
+    for a in accts.values():
+        a["reserved"] = a["group"] == "cash" and is_reserved(a)
     cash = sum(a["balance_cents"] for a in accts.values() if a["group"] == "cash")
-    available = sum((a["available_cents"] if a.get("available_cents") is not None else a["balance_cents"]) for a in accts.values() if a["group"] == "cash")
+    available = sum((a["available_cents"] if a.get("available_cents") is not None else a["balance_cents"]) for a in accts.values() if a["group"] == "cash" and not a["reserved"])
+    reserved = sum(a["balance_cents"] for a in accts.values() if a["reserved"])
 
     # Net worth history: walk balances of accounts with transactions back month by month.
     first = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
@@ -264,7 +275,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "accounts": sorted(accts.values(), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
         "net_worth": {"assets_cents": assets, "liabilities_cents": liabilities, "net_cents": nw_now, "history": history,
                       "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else 0},
-        "cash": {"balance_cents": cash, "available_cents": available, "due_30_cents": due_30},
+        "cash": {"balance_cents": cash, "available_cents": available, "reserved_cents": reserved, "due_30_cents": due_30},
         "cash_flow": cash_flow,
         "spending": {"month": cur_m, "total_cents": sum(c["cents"] for c in categories), "prior_months": prior, "categories": categories},
         "recurring": rec,

@@ -14,6 +14,11 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 ];
 type Source = { kind: "demo"; persona_id: string } | { kind: "plaid"; connections: string[] } | { kind: "csv"; csv_text: string };
 const STORE = "evenkeel.connections.v1";
+const HIDDEN = "evenkeel.hidden-recurring.v1";
+const recurringKey = (r: Recurring) => `${r.account_id}|${r.merchant}`;
+function hiddenRecurring(): string[] {
+  try { return JSON.parse(localStorage.getItem(HIDDEN) || "[]"); } catch { return []; }
+}
 
 declare global {
   interface Window { Plaid?: { create: (o: Record<string, unknown>) => { open: () => void; destroy: () => void } } }
@@ -42,13 +47,15 @@ export default function App() {
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
+  const [hidden, setHidden] = useState<string[]>(hiddenRecurring);
+  const syncTries = useRef(0);
 
   useEffect(() => {
     getJson<{ personas: Persona[] }>("/api/personas").then((r) => setPersonas(r.personas)).catch(() => setError({ code: "network", message: "Could not reach Evenkeel. Refresh to try again.", details: [] }));
     getJson<PlaidStatus>("/api/plaid/status").then(setPlaid).catch(() => setPlaid({ enabled: false, env: "sandbox", sandbox_banks: [] }));
   }, []);
 
-  const load = useCallback(async (src: Source, label = "Loading your money…") => {
+  const load = useCallback(async (src: Source, label: string | null = "Loading your money…") => {
     setBusy(label);
     setError(null);
     try {
@@ -56,7 +63,7 @@ export default function App() {
       const o = await postJson<Overview>("/api/overview", body);
       setData(o);
       setSource(src);
-      window.scrollTo(0, 0);
+      if (label) window.scrollTo(0, 0);
     } catch (e) {
       const err = e as ApiError;
       if (err.code === "connection_invalid" || err.code === "item_login_required") localStorage.removeItem(STORE);
@@ -133,6 +140,21 @@ export default function App() {
     if (failed.length) setError({ code: "plaid_remove", message: "Removed from this browser, but Plaid didn't confirm the disconnect. It will expire on its own; you can also revoke it at my.plaid.com.", details: [] });
   };
 
+  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
+
+  useEffect(() => {
+    if (!data?.source.syncing || !source) { syncTries.current = 0; return; }
+    if (syncTries.current >= 6) return;
+    const t = setTimeout(() => { syncTries.current += 1; load(source, null); }, 8000);
+    return () => clearTimeout(t);
+  }, [data, source, load]);
+
+  const toggleHidden = (key: string) => {
+    const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+    setHidden(next);
+    localStorage.setItem(HIDDEN, JSON.stringify(next));
+  };
+
   const smoothingRequest = useMemo<AnalyzeRequest | null>(() => {
     if (!data || !source) return null;
     if (source.kind === "demo") return { source: "demo", persona_id: source.persona_id };
@@ -156,7 +178,7 @@ export default function App() {
         </nav>
         <div className="source">
           {data.source.kind === "demo" && <span className="chip demo">Demo · {data.source.persona?.name}</span>}
-          {data.source.kind === "plaid" && <span className="chip sandbox">{data.source.env === "sandbox" ? "Plaid Sandbox" : "Linked"} · {data.institutions.length} {data.institutions.length === 1 ? "bank" : "banks"}</span>}
+          {data.source.kind === "plaid" && <span className="chip sandbox">{data.source.env === "sandbox" ? "Plaid Sandbox" : "Linked"} · {data.institutions.length} {data.institutions.length === 1 ? "bank" : "banks"}{data.institutions.some((i) => i.synthetic) ? " · demo data" : ""}</span>}
           {data.source.kind === "csv" && <span className="chip">CSV · {data.counts.transactions} rows</span>}
           <button className="ghost" onClick={() => { setData(null); setSource(null); setTab("home"); }}>{data.source.kind === "plaid" ? "Add bank" : "Switch"}</button>
         </div>
@@ -165,11 +187,11 @@ export default function App() {
       <main className={busy ? "page busy" : "page"} aria-busy={!!busy}>
         {busy && <div className="toast" role="status">{busy}</div>}
         {error && <ErrorBox error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
-        {data.source.syncing && <div className="notice"><span>Plaid is still pulling this bank's history. Balances are current; refresh in a minute for the full year of transactions.</span><button className="link" onClick={() => source && load(source)}>Refresh</button></div>}
-        {tab === "home" && <Home d={data} cur={cur} onTab={setTab} />}
+        {data.source.syncing && <div className="notice"><span>Plaid is still pulling this bank's history. Balances are current; bills and spending fill in automatically as transactions arrive.</span><button className="link" onClick={() => source && load(source)}>Refresh now</button></div>}
+        {tab === "home" && <Home d={data} cur={cur} onTab={setTab} hidden={hidden} />}
         {tab === "accounts" && <Accounts d={data} cur={cur} />}
         {tab === "activity" && <Activity d={data} cur={cur} />}
-        {tab === "recurring" && <Bills d={data} cur={cur} />}
+        {tab === "recurring" && <Bills d={data} cur={cur} hidden={hidden} onToggle={toggleHidden} />}
         {tab === "smoothing" && (smoothingRequest ? <Smoothing request={smoothingRequest} cur={cur} /> : <div className="card empty">Income smoothing needs at least 12 weeks of checking-account history.</div>)}
         {tab === "privacy" && <Privacy d={data} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
         <footer className="foot">Evenkeel is a read-only money overview, not financial or tax advice. It never moves money.</footer>
@@ -231,10 +253,11 @@ function Welcome(p: { linked: number; onResume: () => void; personas: Persona[];
               </div>
               {sandbox && p.plaid.sandbox_banks.length > 0 && (
                 <div className="quick">
-                  <span className="small muted">Or skip the Plaid window and link a test bank in one tap:</span>
+                  <span className="small muted">Or skip the Plaid window and link a demo-data test bank in one tap:</span>
                   <div className="quick-row">
                     {p.plaid.sandbox_banks.map((b) => <button key={b.id} className="pill" disabled={!!p.busy} onClick={() => p.onSandbox(b.id, b.name)}>{b.name}</button>)}
                   </div>
+                  <span className="small muted">These test banks are filled with Evenkeel's synthetic demo households, served through Plaid Sandbox. They are not data Plaid returns for a real bank.</span>
                 </div>
               )}
             </>
@@ -282,10 +305,14 @@ function Delta({ cents, cur, invert = false }: { cents: number; cur: string; inv
   return <span className={good ? "delta up" : "delta down"}>{cents > 0 ? "▲" : "▼"} {money(Math.abs(cents), cur)}</span>;
 }
 
-function Home({ d, cur, onTab }: { d: Overview; cur: string; onTab: (t: Tab) => void }) {
-  const cats = d.spending.categories.slice(0, 6);
+function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: Tab) => void; hidden: string[] }) {
+  const all = d.spending.categories;
+  const rest = all.slice(5);
+  const cats = rest.length > 1 ? [...all.slice(0, 5), { id: "_rest", name: `Everything else (${rest.length})`, cents: rest.reduce((s, c) => s + c.cents, 0), prior_avg_cents: rest.reduce((s, c) => s + c.prior_avg_cents, 0) }] : all;
   const maxCat = Math.max(1, ...cats.map((c) => Math.max(c.cents, c.prior_avg_cents)));
-  const short = d.cash.due_30_cents > d.cash.available_cents;
+  const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
+  const due = upcoming.reduce((s, r) => s + r.amount_cents, 0);
+  const short = due > d.cash.available_cents;
   return (
     <div className="stack">
       <section className="hero-card">
@@ -307,10 +334,11 @@ function Home({ d, cur, onTab }: { d: Overview; cur: string; onTab: (t: Tab) => 
           <div className="card-head"><h3>Cash</h3><button className="link" onClick={() => onTab("accounts")}>Accounts</button></div>
           <div className="kpis">
             <div><span className="label">Available now</span><b className="kv">{money(d.cash.available_cents, cur)}</b></div>
-            <div><span className="label">Bills next 30 days</span><b className={short ? "kv bad" : "kv"}>{money(d.cash.due_30_cents, cur)}</b></div>
+            <div><span className="label">Expected bills, 30 days</span><b className={short ? "kv bad" : "kv"}>{money(due, cur)}</b></div>
           </div>
-          <Meter used={d.cash.due_30_cents} total={Math.max(d.cash.available_cents, 1)} />
-          <p className="small muted">{short ? "Upcoming bills are more than the cash in your linked accounts." : `${money(d.cash.available_cents - d.cash.due_30_cents, cur)} left after the bills Evenkeel expects this month.`}</p>
+          <Meter used={due} total={Math.max(d.cash.available_cents, 1)} />
+          <p className="small muted">{short ? "Expected bills are more than your spendable cash." : `${money(d.cash.available_cents - due, cur)} left after the bills Evenkeel expects.`}</p>
+          {d.cash.reserved_cents > 0 && <p className="small muted">Not counted: {money(d.cash.reserved_cents, cur)} in CDs, HSAs and tax savings.</p>}
         </section>
 
         <section className="card">
@@ -344,13 +372,13 @@ function Home({ d, cur, onTab }: { d: Overview; cur: string; onTab: (t: Tab) => 
         </section>
 
         <section className="card">
-          <div className="card-head"><h3>Coming up</h3><button className="link" onClick={() => onTab("recurring")}>All bills</button></div>
-          {d.upcoming.length === 0 && <p className="muted small">No recurring bills found in the next 30 days.</p>}
+          <div className="card-head"><h3>Expected soon</h3><button className="link" onClick={() => onTab("recurring")}>All bills</button></div>
+          {upcoming.length === 0 && <p className="muted small">{d.source.syncing ? "Still reading your transaction history…" : "No repeating payments expected in the next 30 days."}</p>}
           <ul className="list">
-            {d.upcoming.slice(0, 6).map((r) => (
-              <li key={r.merchant + r.next_date}>
+            {upcoming.slice(0, 6).map((r) => (
+              <li key={recurringKey(r)}>
                 <Avatar name={r.merchant} />
-                <div className="li-main"><b>{pretty(r.merchant)}</b><span className="muted small">{day(r.next_date, false)} · {r.cadence}</span></div>
+                <div className="li-main"><b>{pretty(r.merchant)}</b><span className="muted small">Expected {day(r.next_date, false)} · {r.cadence}</span></div>
                 <span className="li-amt">{r.variable ? "~" : ""}{money(r.amount_cents, cur)}</span>
               </li>
             ))}
@@ -430,6 +458,7 @@ function Accounts({ d, cur }: { d: Overview; cur: string }) {
   return (
     <div className="stack">
       <div className="card-head"><h2 className="page-title">Accounts</h2><span className="muted small">{d.institutions.map((i) => i.name).join(" · ")}</span></div>
+      {d.institutions.some((i) => i.synthetic) && <div className="notice"><span>{d.institutions.filter((i) => i.synthetic).map((i) => i.name).join(", ")}: Plaid Sandbox test {d.institutions.filter((i) => i.synthetic).length === 1 ? "bank" : "banks"} filled with Evenkeel's synthetic demo data.</span></div>}
       {GROUPS.map((g) => {
         const accts = d.accounts.filter((a) => a.group === g.id);
         if (!accts.length) return null;
@@ -443,7 +472,7 @@ function Accounts({ d, cur }: { d: Overview; cur: string }) {
                   <Avatar name={a.name} />
                   <div className="li-main">
                     <b>{a.name}{a.mask ? ` ··${a.mask}` : ""}</b>
-                    <span className="muted small">{a.subtype || a.type}{a.available_cents !== null && a.group === "cash" && a.available_cents !== a.balance_cents ? ` · ${money(a.available_cents, cur)} available` : ""}</span>
+                    <span className="muted small">{a.subtype || a.type}{a.reserved ? " · not counted as spendable" : ""}{a.available_cents !== null && a.group === "cash" && a.available_cents !== a.balance_cents ? ` · ${money(a.available_cents, cur)} available` : ""}</span>
                     {a.limit_cents ? <Meter used={a.balance_cents} total={a.limit_cents} /> : null}
                     {a.limit_cents ? <span className="muted small">{Math.round((a.balance_cents / a.limit_cents) * 100)}% of {money(a.limit_cents, cur)} limit</span> : null}
                   </div>
@@ -504,21 +533,26 @@ function Activity({ d, cur }: { d: Overview; cur: string }) {
   );
 }
 
-function Bills({ d, cur }: { d: Overview; cur: string }) {
-  const bills = d.recurring.filter((r) => r.kind === "bill");
-  const subs = d.recurring.filter((r) => r.kind === "subscription");
-  const total = d.recurring.reduce((s, r) => s + r.monthly_cents, 0);
+function Bills({ d, cur, hidden, onToggle }: { d: Overview; cur: string; hidden: string[]; onToggle: (k: string) => void }) {
+  const shown = d.recurring.filter((r) => !hidden.includes(recurringKey(r)));
+  const ignored = d.recurring.filter((r) => hidden.includes(recurringKey(r)));
+  const bills = shown.filter((r) => r.kind === "bill");
+  const subs = shown.filter((r) => r.kind === "subscription");
+  const total = shown.reduce((s, r) => s + r.monthly_cents, 0);
   const List = ({ rows }: { rows: Recurring[] }) => (
     <ul className="list">
       {rows.map((r) => (
-        <li key={r.merchant}>
+        <li key={recurringKey(r)}>
           <Avatar name={r.merchant} />
           <div className="li-main">
             <b>{pretty(r.merchant)}</b>
-            <span className="muted small">{r.cadence} · next {day(r.next_date, false)} · {r.category_name}</span>
+            <span className="muted small">{r.cadence} · next expected {day(r.next_date, false)} · seen {r.count} times, last {day(r.last_date, false)}</span>
             {r.price_change && <span className="tag warn">Up from {money(r.price_change.from_cents, cur, true)} on {day(r.price_change.date, false)}</span>}
           </div>
-          <span className="li-amt">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</span>
+          <div className="li-side">
+            <span className="li-amt">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</span>
+            <button className="link small" onClick={() => onToggle(recurringKey(r))}>Not a bill</button>
+          </div>
         </li>
       ))}
     </ul>
@@ -529,6 +563,21 @@ function Bills({ d, cur }: { d: Overview; cur: string }) {
       {d.recurring.length === 0 && <div className="card empty">No repeating payments found yet. Evenkeel needs three or more charges at a steady interval.</div>}
       {bills.length > 0 && <section className="card"><div className="card-head"><h3>Bills</h3><b>{money(bills.reduce((s, r) => s + r.monthly_cents, 0), cur)}/mo</b></div><List rows={bills} /></section>}
       {subs.length > 0 && <section className="card"><div className="card-head"><h3>Subscriptions</h3><b>{money(subs.reduce((s, r) => s + r.monthly_cents, 0), cur)}/mo</b></div><List rows={subs} /><p className="small muted">Evenkeel can't cancel these for you; it shows where to look. It never moves money.</p></section>}
+      <p className="small muted">Evenkeel predicts these from repeating charges (three or more at a steady interval). Dates and amounts are estimates, not bills from the provider.</p>
+      {ignored.length > 0 && (
+        <section className="card">
+          <div className="card-head"><h3>Ignored</h3><span className="muted small">not counted in bills</span></div>
+          <ul className="list">
+            {ignored.map((r) => (
+              <li key={recurringKey(r)}>
+                <Avatar name={r.merchant} />
+                <div className="li-main"><b>{pretty(r.merchant)}</b><span className="muted small">{r.cadence} · {money(r.amount_cents, cur, true)}</span></div>
+                <button className="link small" onClick={() => onToggle(recurringKey(r))}>Restore</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

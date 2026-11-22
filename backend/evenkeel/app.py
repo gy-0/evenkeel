@@ -102,10 +102,11 @@ def plaid_connect(req: TokenRequest):
             if plaid.env() != "sandbox" or not any(b["id"] == req.institution_id for b in plaid.SANDBOX_BANKS):
                 return error(400, "bad_request", "Pick one of the Sandbox test banks.")
             public_token = plaid.sandbox_public_token(req.institution_id)
+        synthetic = not req.public_token
         access, item_id = plaid.exchange(public_token)
         inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
         inst = plaid.institution(inst_id)
-        return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"]}), "institution": inst["name"]}
+        return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "s": synthetic}), "institution": inst["name"]}
     except plaid.PlaidError as exc:
         return plaid_error(exc)
 
@@ -158,7 +159,7 @@ def overview(req: OverviewRequest):
                 a, t = money.from_plaid(acct_resp, raw)
                 accounts += a
                 rows += t
-                insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "accounts": len(a)})
+                insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "accounts": len(a), "synthetic": bool(conn.get("s"))})
             currency = "CAD" if accounts and all(a["currency"] == "CAD" for a in accounts) else "USD"
             o = money.overview(accounts, rows, insts, currency, date.today())
             o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing}
