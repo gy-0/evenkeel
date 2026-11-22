@@ -343,3 +343,4 @@ button.danger { background: var(--bad); color: #fff; border: 0; border-radius: 8
 button.link.small { font-size: 12px; color: var(--text-muted); }
 button.link.small:hover { color: var(--accent); }
 .notice.resume { margin: 0 0 16px; }
+.confirm-inline { display: flex; gap: 6px; flex-shrink: 0; }

@@ -160,12 +160,12 @@ def overview(req: OverviewRequest):
             with ThreadPoolExecutor(max_workers=len(conns)) as pool:
                 fetched = list(pool.map(fetch, conns))
             accounts, rows, insts, syncing = [], [], [], False
-            for conn, (acct_resp, (raw, ready)) in zip(conns, fetched):
+            for idx, (conn, (acct_resp, (raw, ready))) in enumerate(zip(conns, fetched)):
                 syncing = syncing or not ready
                 a, t = money.from_plaid(acct_resp, raw)
                 accounts += a
                 rows += t
-                insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "accounts": len(a), "synthetic": bool(conn.get("s"))})
+                insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "accounts": len(a), "synthetic": bool(conn.get("s")), "connection_index": idx})
             currency = "CAD" if accounts and all(a["currency"] == "CAD" for a in accounts) else "USD"
             o = money.overview(accounts, rows, insts, currency, date.today())
             o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing}

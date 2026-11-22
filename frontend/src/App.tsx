@@ -155,6 +155,27 @@ export default function App() {
     localStorage.setItem(HIDDEN, JSON.stringify(next));
   };
 
+  const disconnectOne = async (index: number, name: string) => {
+    if (source?.kind !== "plaid") return;
+    const target = source.connections[index];
+    if (!target) return;
+    setBusy(`Disconnecting ${name}…`);
+    setError(null);
+    let failed = false;
+    try { await postJson("/api/plaid/remove", { connection: target }); } catch { failed = true; }
+    const rest = source.connections.filter((_, i) => i !== index);
+    if (rest.length) localStorage.setItem(STORE, JSON.stringify(rest)); else localStorage.removeItem(STORE);
+    if (rest.length) {
+      await load({ kind: "plaid", connections: rest }, null);
+    } else {
+      setBusy(null);
+      setData(null);
+      setSource(null);
+      setTab("home");
+    }
+    if (failed) setError({ code: "plaid_remove", message: `${name} was removed here, but Plaid didn't confirm the disconnect. It will expire on its own; you can also revoke it at my.plaid.com.`, details: [] });
+  };
+
   const smoothingRequest = useMemo<AnalyzeRequest | null>(() => {
     if (!data || !source) return null;
     if (source.kind === "demo") return { source: "demo", persona_id: source.persona_id };
@@ -193,7 +214,7 @@ export default function App() {
         {tab === "activity" && <Activity d={data} cur={cur} />}
         {tab === "recurring" && <Bills d={data} cur={cur} hidden={hidden} onToggle={toggleHidden} />}
         {tab === "smoothing" && (smoothingRequest ? <Smoothing request={smoothingRequest} cur={cur} /> : <div className="card empty">Income smoothing needs at least 12 weeks of checking-account history.</div>)}
-        {tab === "privacy" && <Privacy d={data} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
+        {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
         <footer className="foot">Evenkeel is a read-only money overview, not financial or tax advice. It never moves money.</footer>
       </main>
 
@@ -582,8 +603,9 @@ function Bills({ d, cur, hidden, onToggle }: { d: Overview; cur: string; hidden:
   );
 }
 
-function Privacy({ d, onDisconnect, onForget }: { d: Overview; onDisconnect: () => void; onForget: () => void }) {
+function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: { d: Overview; onDisconnect: () => void; onDisconnectOne: (index: number, name: string) => void; onForget: () => void }) {
   const [confirm, setConfirm] = useState(false);
+  const [confirmOne, setConfirmOne] = useState<number | null>(null);
   const linked = d.source.kind === "plaid";
   return (
     <div className="grid2">
@@ -603,6 +625,29 @@ function Privacy({ d, onDisconnect, onForget }: { d: Overview; onDisconnect: () 
           <li><b>No subscription and nothing to cancel.</b></li>
           <li><b>Disconnect deletes the link.</b> Evenkeel calls Plaid's item removal for every bank, so the access stops at Plaid too, and clears this browser.</li>
         </ul>
+        {linked && (
+          <>
+            <h4>Linked banks</h4>
+            <ul className="list">
+              {d.institutions.map((inst) => {
+                const idx = inst.connection_index ?? -1;
+                return (
+                  <li key={inst.id}>
+                    <Avatar name={inst.name} />
+                    <div className="li-main"><b>{inst.name}</b><span className="muted small">{inst.accounts} {inst.accounts === 1 ? "account" : "accounts"}{inst.synthetic ? " · demo data" : ""}</span></div>
+                    {confirmOne === idx ? (
+                      <div className="confirm-inline">
+                        <button className="danger" onClick={() => { setConfirmOne(null); onDisconnectOne(idx, inst.name); }}>Disconnect</button>
+                        <button className="ghost" onClick={() => setConfirmOne(null)}>Cancel</button>
+                      </div>
+                    ) : <button className="ghost" disabled={idx < 0} onClick={() => setConfirmOne(idx)}>Disconnect</button>}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="small muted">Disconnecting one bank removes its Plaid access and drops its accounts from every total; your other banks stay linked.</p>
+          </>
+        )}
         {linked ? (
           confirm ? (
             <div className="confirm-row">
@@ -610,7 +655,7 @@ function Privacy({ d, onDisconnect, onForget }: { d: Overview; onDisconnect: () 
               <button className="danger" onClick={onDisconnect}>Disconnect</button>
               <button className="ghost" onClick={() => setConfirm(false)}>Cancel</button>
             </div>
-          ) : <button className="ghost forget" onClick={() => setConfirm(true)}>Disconnect banks and delete my data</button>
+          ) : <button className="ghost forget" onClick={() => setConfirm(true)}>Disconnect all banks and delete my data</button>
         ) : <button className="ghost forget" onClick={onForget}>Close this {d.source.kind === "demo" ? "demo" : "file"} and start over</button>}
       </section>
     </div>
