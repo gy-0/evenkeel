@@ -1,10 +1,10 @@
-# Evenkeel
+# Plainsight
 
 [![CI](https://github.com/gy-0/evenkeel/actions/workflows/ci.yml/badge.svg)](https://github.com/gy-0/evenkeel/actions/workflows/ci.yml)
 
-**A read-only, all-in-one money app built for people with uneven income.** Evenkeel connects bank accounts through Plaid and shows net worth, cash after upcoming bills, spending, subscriptions and cash flow in one place. You can ask it questions in plain English ("Can I afford $400 this week?"). For freelancers it can also turn lumpy deposits into a fixed paycheck, with tax held back.
+**A read-only, all-in-one money app built for people with uneven income.** Plainsight connects bank accounts through Plaid and shows net worth, cash after upcoming bills, spending, subscriptions and cash flow in one place. You can ask it questions in plain English ("Can I afford $400 this week?"). For freelancers it can also turn lumpy deposits into a fixed paycheck, with tax held back.
 
-**Live demo:** https://evenkeel-realgaoyuans-projects.vercel.app. Pick a demo household; there's no sign-up and no real bank needed.
+**Live demo:** https://plainsight.gaoyuan.work. Pick a demo household; there's no sign-up and no real bank needed.
 
 ![Home: net worth, Ask, cash after bills and insights](docs/screenshots/home.png)
 
@@ -68,14 +68,14 @@ frontend/  React + TypeScript (Vite), no UI framework
   src/Smoothing.tsx   Paycheck module
   e2e/                Playwright tests against the real app
 backend/   FastAPI, stateless, no database
-  evenkeel/money.py      overview math: net worth, cash vs bills, cash flow, categories, recurring detection, insights
-  evenkeel/ask.py        question → typed query → answer from the overview
-  evenkeel/engine.py     income-smoothing engine (paycheck, tax reserve, runway, backtest)
-  evenkeel/plaid.py      small httpx Plaid client (link, sync with pagination restarts, item removal)
-  evenkeel/vault.py      Fernet-sealed access tokens, held by the browser
-  evenkeel/csvimport.py  locale-aware CSV import (decimal comma, DD/MM, headerless bank exports)
-  evenkeel/ai.py         optional OpenAI-compatible LLM client (DeepSeek by default)
-  evenkeel/households.py three synthetic demo households (US and Canada)
+  plainsight/money.py      overview math: net worth, cash vs bills, cash flow, categories, recurring detection, insights
+  plainsight/ask.py        question → typed query → answer from the overview
+  plainsight/engine.py     income-smoothing engine (paycheck, tax reserve, runway, backtest)
+  plainsight/plaid.py      small httpx Plaid client (link, sync with pagination restarts, item removal)
+  plainsight/vault.py      Fernet-sealed access tokens, held by the browser
+  plainsight/csvimport.py  locale-aware CSV import (decimal comma, DD/MM, headerless bank exports)
+  plainsight/ai.py         optional OpenAI-compatible LLM client (DeepSeek by default)
+  plainsight/households.py three synthetic demo households (US and Canada)
 ```
 
 All three sources (Plaid, demo and CSV) normalize into the same accounts and transactions shape and go through one `money.overview()` function. The Plaid access token is sealed server-side and kept in the browser's localStorage, so the server stores nothing. A production build would move tokens to server-side storage behind user accounts.
@@ -85,7 +85,7 @@ All three sources (Plaid, demo and CSV) normalize into the same accounts and tra
 ```bash
 pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
-cd backend && python3 -m uvicorn evenkeel.app:app --port 8000
+cd backend && python3 -m uvicorn plainsight.app:app --port 8000
 ```
 
 Open http://localhost:8000 and pick a demo household. For frontend work, run `npm run dev` in `frontend/`; it proxies `/api` to port 8000.
@@ -95,9 +95,9 @@ Optional environment variables:
 | Variable | Effect |
 | --- | --- |
 | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox` | Enables "Connect with Plaid" and the one-tap Sandbox banks |
-| `EVENKEEL_LLM_API_KEY` (or `DEEPSEEK_API_KEY`) | Turns on the optional LLM layer |
-| `EVENKEEL_LLM_BASE_URL`, `EVENKEEL_LLM_MODEL` | Any OpenAI-compatible endpoint; defaults to `https://api.deepseek.com` and `deepseek-chat` |
-| `EVENKEEL_SEAL_KEY` | Key for sealing Plaid tokens; derived from `PLAID_SECRET` if unset |
+| `PLAINSIGHT_LLM_API_KEY` (or `DEEPSEEK_API_KEY`) | Turns on the optional LLM layer |
+| `PLAINSIGHT_LLM_BASE_URL`, `PLAINSIGHT_LLM_MODEL` | Any OpenAI-compatible endpoint; defaults to `https://api.deepseek.com` and `deepseek-chat` |
+| `PLAINSIGHT_SEAL_KEY` | Key for sealing Plaid tokens; derived from `PLAID_SECRET` if unset |
 
 ## Tests
 

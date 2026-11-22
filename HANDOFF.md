@@ -1,4 +1,4 @@
-# Evenkeel handoff
+# Plainsight handoff
 
 State as of 2026-11-23, for whoever picks this up next (Claude Code).
 
@@ -6,7 +6,8 @@ State as of 2026-11-23, for whoever picks this up next (Claude Code).
 
 Read-only, all-in-one money app: accounts, balances and transactions aggregated through Plaid (Sandbox), shown as net worth, cash, spending, recurring bills/subscriptions and activity. Income smoothing (fixed paycheck, tax set-aside, runway) is an optional "Paycheck" tab. It never moves money. Home also has **Ask**: plain-language questions answered by the deterministic engine (`ask.py`), with the working shown. The project is a portfolio piece aimed at fintech teams (Albert in particular), so README, screenshots, CI and the live demo matter as much as features.
 
-- Live: https://evenkeel-realgaoyuans-projects.vercel.app (public, no login)
+- Live: https://plainsight.gaoyuan.work (custom domain, attached to the Vercel project; DNS is a CNAME in Cloudflare, where gaoyuan.work is hosted, to `7d148d9006bc247a.vercel-dns-017.com`). Fallback: https://evenkeel-realgaoyuans-projects.vercel.app
+- The app was renamed from Evenkeel to Plainsight. The repo, the Vercel project and the token-sealing salt keep the old name; `PLAINSIGHT_*` env vars fall back to `EVENKEEL_*`, and the browser migrates `evenkeel.*` localStorage keys once.
 - Repo: https://github.com/gy-0/evenkeel
 - PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. The live deployment was built from that PR's head (`f37c8fb`) and has not been redeployed since; later fixes on `main` are not live until someone runs the deploy below.
 
@@ -14,15 +15,15 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 
 | Path | Role |
 | --- | --- |
-| `backend/evenkeel/app.py` | FastAPI app. `/api/overview` (sources `plaid`, `demo`, `csv`), `/api/analyze` (Paycheck engine), `/api/plaid/{status,link-token,connect,remove}` |
-| `backend/evenkeel/ask.py` | Ask: rules (or an optional LLM) turn a question into a typed query; the answer is integer-cent math over the overview |
-| `backend/evenkeel/ai.py` | Optional OpenAI-compatible LLM client, DeepSeek by default. No Anthropic dependency: the owner does not want to pay for the Claude API |
-| `backend/evenkeel/money.py` | Deterministic overview math: net worth, cash vs bills, cash flow, spending by category, recurring detection, insights, `smoothing_rows()` |
-| `backend/evenkeel/plaid.py` | Small `httpx` Plaid client; Sandbox one-tap banks map to synthetic households via `user_custom` |
-| `backend/evenkeel/households.py` | Three synthetic demo households (Maya, Diego, Priya/Sam in CAD) |
-| `backend/evenkeel/engine.py` | Income smoothing engine (integer cents, unchanged from PR #1 apart from small fixes) |
-| `backend/evenkeel/vault.py` | Fernet-seals Plaid access tokens; the sealed token lives in the browser's localStorage. No database |
-| `backend/evenkeel/csvimport.py` | Locale-aware CSV import (decimal comma, DD/MM, headerless Canadian bank exports) |
+| `backend/plainsight/app.py` | FastAPI app. `/api/overview` (sources `plaid`, `demo`, `csv`), `/api/analyze` (Paycheck engine), `/api/plaid/{status,link-token,connect,remove}` |
+| `backend/plainsight/ask.py` | Ask: rules (or an optional LLM) turn a question into a typed query; the answer is integer-cent math over the overview |
+| `backend/plainsight/ai.py` | Optional OpenAI-compatible LLM client, DeepSeek by default. No Anthropic dependency: the owner does not want to pay for the Claude API |
+| `backend/plainsight/money.py` | Deterministic overview math: net worth, cash vs bills, cash flow, spending by category, recurring detection, insights, `smoothing_rows()` |
+| `backend/plainsight/plaid.py` | Small `httpx` Plaid client; Sandbox one-tap banks map to synthetic households via `user_custom` |
+| `backend/plainsight/households.py` | Three synthetic demo households (Maya, Diego, Priya/Sam in CAD) |
+| `backend/plainsight/engine.py` | Income smoothing engine (integer cents, unchanged from PR #1 apart from small fixes) |
+| `backend/plainsight/vault.py` | Fernet-seals Plaid access tokens; the sealed token lives in the browser's localStorage. No database |
+| `backend/plainsight/csvimport.py` | Locale-aware CSV import (decimal comma, DD/MM, headerless Canadian bank exports) |
 | `frontend/src/App.tsx` | Shell and tabs: Home, Accounts, Activity, Bills, Paycheck, Privacy |
 | `frontend/src/Ask.tsx` | Ask card on Home |
 | `frontend/e2e/` | Playwright end-to-end tests (`npm run e2e`, needs `npm run build` first) |
@@ -37,7 +38,7 @@ pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
 cd backend && python3 -m pytest          # 53 tests
 cd frontend && npm run build && npm run e2e   # 5 Playwright tests
-cd backend && python3 -m uvicorn evenkeel.app:app --port 8000
+cd backend && python3 -m uvicorn plainsight.app:app --port 8000
 ```
 
 Without `PLAID_CLIENT_ID` / `PLAID_SECRET` the Plaid buttons are hidden and demo + CSV still work.
@@ -51,7 +52,7 @@ bash scripts/vercel-bundle.sh
 cd .vercel-bundle && vercel link --project evenkeel --scope realgaoyuans-projects --yes && vercel deploy --prod
 ```
 
-Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`. Optional: `EVENKEEL_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `EVENKEEL_LLM_API_KEY` or `DEEPSEEK_API_KEY` (+ optional `EVENKEEL_LLM_BASE_URL`, `EVENKEEL_LLM_MODEL`; question routing, inflow labels and explanation wording only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
+Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`. Optional: `PLAINSIGHT_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `PLAINSIGHT_LLM_API_KEY` or `DEEPSEEK_API_KEY` (+ optional `PLAINSIGHT_LLM_BASE_URL`, `PLAINSIGHT_LLM_MODEL`; question routing, inflow labels and explanation wording only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
 
 Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 holds the password, 2FA seed and recovery code in his password manager.
 
@@ -63,7 +64,7 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - Card payoffs and transfers between own accounts are neither spending nor income; refunds net against spending.
 - One connection per bank: a second link to the same institution is rejected with `409 already_linked`.
 - One bank failing never hides the others or deletes saved connections; Privacy can disconnect each bank (`/item/remove`).
-- One-tap Sandbox banks serve Evenkeel's synthetic households and are labelled as demo data in the UI.
+- One-tap Sandbox banks serve Plainsight's synthetic households and are labelled as demo data in the UI.
 
 ## Known limits and next steps
 

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from evenkeel import ai, ask, households, money
+from plainsight import ai, ask, households, money
 
 
 @pytest.fixture(scope="module")
@@ -13,7 +13,7 @@ def maya():
 
 @pytest.fixture(autouse=True)
 def no_llm(monkeypatch):
-    monkeypatch.delenv("EVENKEEL_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
 
 
@@ -39,7 +39,7 @@ def test_spending_total_matches_the_listed_transactions(maya):
 
 
 def money_fmt(c):
-    from evenkeel.explain import money as fmt
+    from plainsight.explain import money as fmt
     return fmt(c, "USD")
 
 
@@ -59,7 +59,7 @@ def test_periods_and_amounts_are_not_confused():
 
 
 def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
-    monkeypatch.setenv("EVENKEEL_LLM_API_KEY", "test")
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
     monkeypatch.setattr(ai, "chat_json", lambda *a, **k: {"intent": "afford", "category": None, "subcategory": None, "merchant": None,
                                                           "period": "this_month", "days": 7, "amount": 99999})
     r = ask.answer("is a new couch a good idea this week?", maya)
@@ -68,7 +68,7 @@ def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
 
 
 def test_bad_llm_output_falls_back_to_rules(maya, monkeypatch):
-    monkeypatch.setenv("EVENKEEL_LLM_API_KEY", "test")
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
     monkeypatch.setattr(ai, "chat_json", lambda *a, **k: {"intent": "transfer_all_my_money"})
     r = ask.answer("What am I paying for subscriptions?", maya)
     assert r["router"] == "rules" and r["intent"] == "subscriptions"
@@ -76,7 +76,7 @@ def test_bad_llm_output_falls_back_to_rules(maya, monkeypatch):
 
 def test_ask_endpoint(monkeypatch):
     from fastapi.testclient import TestClient
-    from evenkeel.app import app
+    from plainsight.app import app
     c = TestClient(app)
     r = c.post("/api/ask", json={"source": "demo", "persona_id": "diego", "question": "What bills are due this week?"})
     assert r.status_code == 200 and r.json()["intent"] == "bills"

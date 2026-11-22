@@ -127,7 +127,7 @@ def parse(text: str) -> tuple[list[Txn], list[str], dict]:
     if not rows:
         raise CsvError(
             "This doesn't look like a bank transaction export.",
-            ["Evenkeel needs one row per transaction with a date, a description and an amount (or Debit and Credit columns).",
+            ["Plainsight needs one row per transaction with a date, a description and an amount (or Debit and Credit columns).",
              "Works with exports from Chase, Bank of America, Wells Fargo, TD, RBC, CIBC, Scotiabank, BMO and most others. The sample file shows the simplest layout."],
         )
     currency = None

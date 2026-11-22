@@ -119,8 +119,9 @@ export function Logo() {
   return (
     <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true">
       <rect width="64" height="64" rx="14" fill="var(--accent)" />
-      <path d="M10 38c6-10 10-10 14 0s8 10 14 0 10-10 16 0" fill="none" stroke="#9FD9C2" strokeWidth="4" strokeLinecap="round" />
-      <path d="M12 24h40" stroke="#FFF6E5" strokeWidth="5" strokeLinecap="round" />
+      <path d="M20 35a12 12 0 0 1 24 0z" fill="#F2C46D" />
+      <path d="M11 35h42" stroke="#FFF6E5" strokeWidth="4" strokeLinecap="round" />
+      <path d="M18 43h28" stroke="#9FD9C2" strokeWidth="4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -243,7 +244,7 @@ function BacktestView({ d, cur }: { d: Analysis; cur: string }) {
     <>
       <section className="band compact">
         <Stat label="Months below the paycheck, living on what came in" value={`${b.lean_months_without.length} of ${b.full_months}`} sub="each one a scramble" tone={b.lean_months_without.length ? "warn" : undefined} />
-        <Stat label="Paychecks missed with Evenkeel" value={String(b.missed_paychecks)} sub={`${b.paydays} paydays of ${money(d.paycheck.amount_cents, cur)}`} />
+        <Stat label="Paychecks missed with Plainsight" value={String(b.missed_paychecks)} sub={`${b.paydays} paydays of ${money(d.paycheck.amount_cents, cur)}`} />
         <Stat label="Tightest point" value={money(b.lowest_buffer_cents, cur)} sub={b.lowest_buffer_date ? `buffer on ${day(b.lowest_buffer_date)}` : "—"} />
       </section>
       <section className="card">
@@ -365,7 +366,7 @@ function TaxView({ d, cur }: { d: Analysis; cur: string }) {
         </div>
         <p className="muted small">
           {ca
-            ? "Canada: quarterly instalments are due Mar 15, Jun 15, Sep 15 and Dec 15 when you owe more than $3,000 at filing. Evenkeel uses the prior-year option when you enter last year's tax."
+            ? "Canada: quarterly instalments are due Mar 15, Jun 15, Sep 15 and Dec 15 when you owe more than $3,000 at filing. Plainsight uses the prior-year option when you enter last year's tax."
             : "US: estimated payments are due Apr 15, Jun 15, Sep 15 and Jan 15. Paying 100% of last year's tax (110% above $150k AGI) avoids the underpayment penalty."}{" "}
           This is an estimate to plan cash, not tax advice.
         </p>

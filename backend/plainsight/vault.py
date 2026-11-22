@@ -12,15 +12,18 @@ import os
 
 from cryptography.fernet import Fernet, InvalidToken
 
+from .config import env
+
 
 class SealError(Exception):
     pass
 
 
 def _fernet() -> Fernet:
-    material = os.environ.get("EVENKEEL_SEAL_KEY") or os.environ.get("PLAID_SECRET") or ""
+    material = env("SEAL_KEY") or os.environ.get("PLAID_SECRET") or ""
     if not material:
         raise SealError("Bank linking is not configured on this server.")
+    # The salt keeps the app's former name on purpose: changing it would invalidate every saved bank connection.
     key = hashlib.sha256(b"evenkeel-seal-v1:" + material.encode()).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 

@@ -1,4 +1,4 @@
-"""Ask Evenkeel: plain-language questions answered from the deterministic overview.
+"""Ask Plainsight: plain-language questions answered from the deterministic overview.
 
 Two steps, kept apart on purpose:
 1. Understand the question -> a small typed query (intent, category, merchant, period, amount).

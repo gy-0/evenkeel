@@ -324,7 +324,7 @@ def analyze(rows: list[Classified], s: Settings, as_of: date | None = None) -> d
 
     events = _income_events(rows, s)
     if not events:
-        raise InsufficientHistory("No income found in this account's history. Evenkeel counts deposits from clients, platforms and payroll; refunds, transfers and reimbursements are not income. Use the account your client payments land in, or try a demo household to see how it works.")
+        raise InsufficientHistory("No income found in this account's history. Plainsight counts deposits from clients, platforms and payroll; refunds, transfers and reimbursements are not income. Use the account your client payments land in, or try a demo household to see how it works.")
 
     sp = safe_paycheck(events, window_start, as_of, s)
     pay = sp["amount_cents"]

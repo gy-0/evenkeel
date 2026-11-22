@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from evenkeel import households, money
+from plainsight import households, money
 
 
 def _acct(id, currency="USD", subtype="checking", balance=100_000):

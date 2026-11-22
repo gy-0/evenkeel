@@ -15,12 +15,13 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
+from .config import env
 from . import ai, ask, csvimport, engine, evals, households, money, plaid, service, synthetic, vault
 
-log = logging.getLogger("evenkeel")
-app = FastAPI(title="Evenkeel", docs_url="/api/docs", openapi_url="/api/openapi.json")
+log = logging.getLogger("plainsight")
+app = FastAPI(title="Plainsight", docs_url="/api/docs", openapi_url="/api/openapi.json")
 _HERE = Path(__file__).resolve()
-STATIC = Path(os.environ.get("EVENKEEL_STATIC") or next(
+STATIC = Path(env("STATIC") or next(
     (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[1] / "public") if (p / "index.html").exists()),
     _HERE.parents[2] / "frontend" / "dist",
 ))
@@ -91,7 +92,7 @@ def plaid_status():
 @app.post("/api/plaid/link_token")
 def plaid_link_token():
     try:
-        return {"link_token": plaid.link_token(f"evenkeel-{uuid.uuid4().hex[:12]}")}
+        return {"link_token": plaid.link_token(f"plainsight-{uuid.uuid4().hex[:12]}")}
     except plaid.PlaidError as exc:
         return plaid_error(exc)
 
@@ -159,7 +160,7 @@ def plaid_connect(req: TokenRequest, request: Request):
             except plaid.PlaidError:
                 pass
             name = plaid.institution(inst_id)["name"]
-            return error(409, "already_linked", f"{name} is already linked. Evenkeel keeps one connection per bank so nothing is counted twice.")
+            return error(409, "already_linked", f"{name} is already linked. Plainsight keeps one connection per bank so nothing is counted twice.")
         plaid.transactions(access, wait_seconds=30, settle_new=True)
         inst = plaid.institution(inst_id)
         return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "s": synthetic}), "institution": inst["name"]}
@@ -281,7 +282,7 @@ def get_evals():
 @app.get("/api/sample.csv")
 def sample():
     text = csvimport.sample_csv(synthetic.generate("maya", date.today()))
-    return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=evenkeel-sample.csv"})
+    return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=plainsight-sample.csv"})
 
 
 @app.exception_handler(Exception)

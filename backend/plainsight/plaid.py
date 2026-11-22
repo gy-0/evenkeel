@@ -1,4 +1,4 @@
-"""Minimal read-only Plaid client (Sandbox by default). Only the endpoints Evenkeel needs."""
+"""Minimal read-only Plaid client (Sandbox by default). Only the endpoints Plainsight needs."""
 from __future__ import annotations
 
 import os
@@ -48,7 +48,7 @@ def call(path: str, body: dict, timeout: float = 30) -> dict:
 
 def link_token(user_id: str) -> str:
     return call("/link/token/create", {
-        "client_name": "Evenkeel",
+        "client_name": "Plainsight",
         "language": "en",
         "country_codes": ["US", "CA"],
         "user": {"client_user_id": user_id},

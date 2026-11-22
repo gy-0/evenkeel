@@ -2,8 +2,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from evenkeel import classify, csvimport, engine, explain, service, synthetic
-from evenkeel.models import Classified, Txn
+from plainsight import classify, csvimport, engine, explain, service, synthetic
+from plainsight.models import Classified, Txn
 
 AS_OF = date(2026, 11, 22)
 

@@ -60,7 +60,7 @@ export async function analyze(req: AnalyzeRequest): Promise<Analysis> {
   try {
     res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) });
   } catch {
-    throw { code: "network", message: "Could not reach Evenkeel. Check your connection and try again.", details: [] } as ApiError;
+    throw { code: "network", message: "Could not reach Plainsight. Check your connection and try again.", details: [] } as ApiError;
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) throw (body?.error ?? { code: "http_" + res.status, message: "Something went wrong. Try again.", details: [] }) as ApiError;
@@ -115,7 +115,7 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
   try {
     res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch {
-    throw { code: "network", message: "Could not reach Evenkeel. Check your connection and try again.", details: [] } as ApiError;
+    throw { code: "network", message: "Could not reach Plainsight. Check your connection and try again.", details: [] } as ApiError;
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) throw (data?.error ?? { code: "http_" + res.status, message: "Something went wrong. Try again.", details: [] }) as ApiError;

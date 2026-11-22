@@ -10,10 +10,10 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
   webServer: {
-    command: "python3 -m uvicorn evenkeel.app:app --port 8765",
+    command: "python3 -m uvicorn plainsight.app:app --port 8765",
     cwd: "../backend",
     url: "http://127.0.0.1:8765/api/health",
     reuseExistingServer: false,
-    env: { EVENKEEL_LLM_API_KEY: "", DEEPSEEK_API_KEY: "", PLAID_CLIENT_ID: "", PLAID_SECRET: "" },
+    env: { PLAINSIGHT_LLM_API_KEY: "", DEEPSEEK_API_KEY: "", PLAID_CLIENT_ID: "", PLAID_SECRET: "" },
   },
 });

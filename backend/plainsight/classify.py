@@ -1,6 +1,6 @@
 """Transaction classification.
 
-Rules run first and always. When an LLM key (EVENKEEL_LLM_API_KEY or DEEPSEEK_API_KEY) is set, inflows the rules are unsure
+Rules run first and always. When an LLM key (PLAINSIGHT_LLM_API_KEY or DEEPSEEK_API_KEY) is set, inflows the rules are unsure
 about are sent to the language model (description, amount and date only). User corrections win over
 both, and a correction is applied to every other transaction from the same payer.
 """

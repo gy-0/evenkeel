@@ -14,12 +14,20 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "privacy", label: "Privacy", icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" },
 ];
 type Source = { kind: "demo"; persona_id: string } | { kind: "plaid"; connections: string[] } | { kind: "csv"; csv_text: string };
-const STORE = "evenkeel.connections.v1";
+const STORE = "plainsight.connections.v1";
 function sourceBody(src: Source): Record<string, unknown> {
   return src.kind === "demo" ? { source: "demo", persona_id: src.persona_id } : src.kind === "plaid" ? { source: "plaid", connections: src.connections } : { source: "csv", csv_text: src.csv_text };
 }
-const HIDDEN = "evenkeel.hidden-recurring.v1";
+const HIDDEN = "plainsight.hidden-recurring.v1";
 const recurringKey = (r: Recurring) => `${r.account_id}|${r.merchant}`;
+// The app was called Evenkeel; carry its saved browser state over once.
+for (const k of ["connections.v1", "hidden-recurring.v1"]) {
+  try {
+    const old = localStorage.getItem("evenkeel." + k);
+    if (old !== null && localStorage.getItem("plainsight." + k) === null) localStorage.setItem("plainsight." + k, old);
+    localStorage.removeItem("evenkeel." + k);
+  } catch { /* storage unavailable */ }
+}
 function hiddenRecurring(): string[] {
   try { return JSON.parse(localStorage.getItem(HIDDEN) || "[]"); } catch { return []; }
 }
@@ -56,7 +64,7 @@ export default function App() {
   const syncTries = useRef(0);
 
   useEffect(() => {
-    getJson<{ personas: Persona[] }>("/api/personas").then((r) => setPersonas(r.personas)).catch(() => setError({ code: "network", message: "Could not reach Evenkeel. Refresh to try again.", details: [] }));
+    getJson<{ personas: Persona[] }>("/api/personas").then((r) => setPersonas(r.personas)).catch(() => setError({ code: "network", message: "Could not reach Plainsight. Refresh to try again.", details: [] }));
     getJson<PlaidStatus>("/api/plaid/status").then(setPlaid).catch(() => setPlaid({ enabled: false, env: "sandbox", sandbox_banks: [] }));
   }, []);
 
@@ -198,7 +206,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="appbar">
-        <button className="brand" onClick={() => setTab("home")} aria-label="Evenkeel home"><Logo /> Evenkeel</button>
+        <button className="brand" onClick={() => setTab("home")} aria-label="Plainsight home"><Logo /> Plainsight</button>
         <nav className="toptabs" aria-label="Sections">
           {TABS.map((t) => <button key={t.id} className={tab === t.id ? "toptab on" : "toptab"} onClick={() => setTab(t.id)}>{t.label}</button>)}
         </nav>
@@ -226,7 +234,7 @@ export default function App() {
           </div>
         ))}
         {(data.other_currencies?.length ?? 0) > 0 && (tab === "home" || tab === "accounts") && (
-          <div className="notice"><span>Accounts in {data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because Evenkeel doesn't convert currencies.</span></div>
+          <div className="notice"><span>Accounts in {data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because Plainsight doesn't convert currencies.</span></div>
         )}
         {data.source.syncing && <div className="notice"><span>Plaid is still pulling this bank's history. Balances are current; bills and spending fill in automatically as transactions arrive.</span><button className="link" onClick={() => source && load(source)}>Refresh now</button></div>}
         {tab === "home" && <Home d={data} cur={cur} onTab={setTab} hidden={hidden} source={source} />}
@@ -239,7 +247,7 @@ export default function App() {
           </div>
         )}
         {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
-        <footer className="foot">Evenkeel is a read-only money overview, not financial or tax advice. It never moves money.</footer>
+        <footer className="foot">Plainsight is a read-only money overview, not financial or tax advice. It never moves money.</footer>
       </main>
 
       <nav className="bottombar" aria-label="Sections">
@@ -268,12 +276,12 @@ function Welcome(p: { linked: number; onResume: () => void; personas: Persona[];
   return (
     <div className="welcome">
       <header className="appbar plain">
-        <span className="brand"><Logo /> Evenkeel</span>
+        <span className="brand"><Logo /> Plainsight</span>
         <span className="chip">Read-only · never moves money</span>
       </header>
       <section className="hero">
         <h1>All your money, in one calm place.</h1>
-        <p className="lede">Link your bank accounts and cards once. Evenkeel shows your net worth, what you spent, the bills coming up, and, if your income is irregular, a steady paycheck you can safely pay yourself.</p>
+        <p className="lede">Link your bank accounts and cards once. Plainsight shows your net worth, what you spent, the bills coming up, and, if your income is irregular, a steady paycheck you can safely pay yourself.</p>
       </section>
       {p.busy && <div className="toast" role="status">{p.busy}</div>}
       {p.error && <ErrorBox error={p.error} onDismiss={p.onDismiss} />}
@@ -291,7 +299,7 @@ function Welcome(p: { linked: number; onResume: () => void; personas: Persona[];
           {p.plaid && !p.plaid.enabled && <p className="muted">Bank linking is being switched on for this deployment. Try a demo household below in the meantime; it uses the same screens.</p>}
           {p.plaid?.enabled && (
             <>
-              <p className="muted">{sandbox ? "This is a Plaid Sandbox build: every bank is a test bank and no real credentials are needed or accepted." : "Read-only access through Plaid. Evenkeel never sees your bank password."}</p>
+              <p className="muted">{sandbox ? "This is a Plaid Sandbox build: every bank is a test bank and no real credentials are needed or accepted." : "Read-only access through Plaid. Plainsight never sees your bank password."}</p>
               <div className="connect-actions">
                 <button className="primary" disabled={!!p.busy} onClick={p.onLink}>Connect with Plaid</button>
                 {sandbox && <span className="muted small">In Plaid, pick any bank and sign in with <code>user_good</code> / <code>pass_good</code>.</span>}
@@ -302,7 +310,7 @@ function Welcome(p: { linked: number; onResume: () => void; personas: Persona[];
                   <div className="quick-row">
                     {p.plaid.sandbox_banks.map((b) => <button key={b.id} className="pill" disabled={!!p.busy} onClick={() => p.onSandbox(b.id, b.name)}>{b.name}</button>)}
                   </div>
-                  <span className="small muted">These test banks are filled with Evenkeel's synthetic demo households, served through Plaid Sandbox. They are not data Plaid returns for a real bank.</span>
+                  <span className="small muted">These test banks are filled with Plainsight's synthetic demo households, served through Plaid Sandbox. They are not data Plaid returns for a real bank.</span>
                 </div>
               )}
             </>
@@ -387,13 +395,13 @@ function Home({ d, cur, onTab, hidden, source }: { d: Overview; cur: string; onT
             <div><span className="label">Expected bills, 30 days</span><b className={short ? "kv bad" : "kv"}>{unknown && d.source.kind !== "csv" ? "—" : money(due, cur)}</b></div>
           </div>
           {!unknown && <Meter used={due} total={Math.max(d.cash.available_cents, 1)} />}
-          <p className="small muted">{unknown ? (d.source.kind === "csv" ? "Add a CSV with a balance column to see what's left after bills." : "Balances return when your bank does.") : short ? "Expected bills are more than your spendable cash." : `${money(d.cash.available_cents - due, cur)} left after the bills Evenkeel expects.`}</p>
+          <p className="small muted">{unknown ? (d.source.kind === "csv" ? "Add a CSV with a balance column to see what's left after bills." : "Balances return when your bank does.") : short ? "Expected bills are more than your spendable cash." : `${money(d.cash.available_cents - due, cur)} left after the bills Plainsight expects.`}</p>
           {d.cash.reserved_cents > 0 && <p className="small muted">Not counted: {money(d.cash.reserved_cents, cur)} in CDs, HSAs and tax savings.</p>}
         </section>
 
         <section className="card">
           <div className="card-head"><h3>For you</h3></div>
-          {d.insights.length === 0 && <p className="muted small">Nothing unusual. Evenkeel will flag price hikes, spending spikes and bills that outrun your cash.</p>}
+          {d.insights.length === 0 && <p className="muted small">Nothing unusual. Plainsight will flag price hikes, spending spikes and bills that outrun your cash.</p>}
           <ul className="insights">
             {d.insights.slice(0, 4).map((i) => (
               <li key={i.title + i.body} className={"insight " + i.tone}>
@@ -444,7 +452,7 @@ function Home({ d, cur, onTab, hidden, source }: { d: Overview; cur: string; onT
       <section className={d.income.irregular ? "card promo" : "card promo quiet"}>
         <div>
           <b>Income smoothing</b>
-          <p className="small">{d.income.irregular ? `Your monthly income moves around by about ${Math.round(d.income.variability * 100)}%. Turn it into one fixed paycheck, with taxes held back.` : "Optional: if you freelance or work on commission, Evenkeel can turn uneven income into a fixed paycheck."}</p>
+          <p className="small">{d.income.irregular ? `Your monthly income moves around by about ${Math.round(d.income.variability * 100)}%. Turn it into one fixed paycheck, with taxes held back.` : "Optional: if you freelance or work on commission, Plainsight can turn uneven income into a fixed paycheck."}</p>
         </div>
         <button className={d.income.irregular ? "primary" : "ghost"} onClick={() => onTab("smoothing")}>Open</button>
       </section>
@@ -508,7 +516,7 @@ function Accounts({ d, cur }: { d: Overview; cur: string }) {
   return (
     <div className="stack">
       <div className="card-head"><h2 className="page-title">Accounts</h2><span className="muted small">{d.institutions.map((i) => i.name).join(" · ")}</span></div>
-      {d.institutions.some((i) => i.synthetic) && <div className="notice"><span>{d.institutions.filter((i) => i.synthetic).map((i) => i.name).join(", ")}: Plaid Sandbox test {d.institutions.filter((i) => i.synthetic).length === 1 ? "bank" : "banks"} filled with Evenkeel's synthetic demo data.</span></div>}
+      {d.institutions.some((i) => i.synthetic) && <div className="notice"><span>{d.institutions.filter((i) => i.synthetic).map((i) => i.name).join(", ")}: Plaid Sandbox test {d.institutions.filter((i) => i.synthetic).length === 1 ? "bank" : "banks"} filled with Plainsight's synthetic demo data.</span></div>}
       {GROUPS.map((g) => {
         const accts = d.accounts.filter((a) => a.group === g.id);
         if (!accts.length) return null;
@@ -612,10 +620,10 @@ function Bills({ d, cur, hidden, onToggle }: { d: Overview; cur: string; hidden:
   return (
     <div className="stack">
       <div className="card-head"><h2 className="page-title">Bills & subscriptions</h2><span className="muted small">about {money(total, cur)} a month</span></div>
-      {d.recurring.length === 0 && <div className="card empty">No repeating payments found yet. Evenkeel needs three or more charges at a steady interval.</div>}
+      {d.recurring.length === 0 && <div className="card empty">No repeating payments found yet. Plainsight needs three or more charges at a steady interval.</div>}
       {bills.length > 0 && <section className="card"><div className="card-head"><h3>Bills</h3><b>{money(bills.reduce((s, r) => s + r.monthly_cents, 0), cur)}/mo</b></div><List rows={bills} /></section>}
-      {subs.length > 0 && <section className="card"><div className="card-head"><h3>Subscriptions</h3><b>{money(subs.reduce((s, r) => s + r.monthly_cents, 0), cur)}/mo</b></div><List rows={subs} /><p className="small muted">Evenkeel can't cancel these for you; it shows where to look. It never moves money.</p></section>}
-      <p className="small muted">Evenkeel predicts these from repeating charges (three or more at a steady interval). Dates and amounts are estimates, not bills from the provider.</p>
+      {subs.length > 0 && <section className="card"><div className="card-head"><h3>Subscriptions</h3><b>{money(subs.reduce((s, r) => s + r.monthly_cents, 0), cur)}/mo</b></div><List rows={subs} /><p className="small muted">Plainsight can't cancel these for you; it shows where to look. It never moves money.</p></section>}
+      <p className="small muted">Plainsight predicts these from repeating charges (three or more at a steady interval). Dates and amounts are estimates, not bills from the provider.</p>
       {ignored.length > 0 && (
         <section className="card">
           <div className="card-head"><h3>Ignored</h3><span className="muted small">not counted in bills</span></div>
@@ -643,8 +651,8 @@ function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: { d: Overview; 
       <section className="card">
         <h3>What happens to your data</h3>
         <ul className="checks">
-          <li><b>Read-only through Plaid.</b> Evenkeel asks Plaid for balances and transactions only. It never sees your bank password and can't move money: no transfers, advances or payments.</li>
-          <li><b>No database.</b> Your bank connection is an encrypted token kept in this browser. Evenkeel's server uses it to fetch your data when you open the app and keeps nothing afterwards.</li>
+          <li><b>Read-only through Plaid.</b> Plainsight asks Plaid for balances and transactions only. It never sees your bank password and can't move money: no transfers, advances or payments.</li>
+          <li><b>No database.</b> Your bank connection is an encrypted token kept in this browser. Plainsight's server uses it to fetch your data when you open the app and keeps nothing afterwards.</li>
           <li><b>No account or card numbers.</b> Only names, the last four digits Plaid shows, balances and transactions are read.</li>
           <li><b>AI sees as little as possible.</b> Only a transaction's date, description and amount are ever sent to label it. Every number on screen is plain arithmetic.</li>
           <li><b>Never sold, never used for ads, never used to train models.</b></li>
@@ -654,7 +662,7 @@ function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: { d: Overview; 
         <h3>Leaving is one tap</h3>
         <ul className="checks">
           <li><b>No subscription and nothing to cancel.</b></li>
-          <li><b>Disconnect deletes the link.</b> Evenkeel calls Plaid's item removal for every bank, so the access stops at Plaid too, and clears this browser.</li>
+          <li><b>Disconnect deletes the link.</b> Plainsight calls Plaid's item removal for every bank, so the access stops at Plaid too, and clears this browser.</li>
         </ul>
         {linked && (
           <>

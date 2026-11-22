@@ -5,9 +5,9 @@ function here is a no-op and callers fall back to rules and templates, so the ap
 nothing to run by default.
 
 Configuration:
-  EVENKEEL_LLM_API_KEY (or DEEPSEEK_API_KEY)  turns the LLM on
-  EVENKEEL_LLM_BASE_URL  default https://api.deepseek.com (any OpenAI-compatible endpoint, e.g. OpenCode)
-  EVENKEEL_LLM_MODEL     default deepseek-chat
+  PLAINSIGHT_LLM_API_KEY (or DEEPSEEK_API_KEY)  turns the LLM on
+  PLAINSIGHT_LLM_BASE_URL  default https://api.deepseek.com (any OpenAI-compatible endpoint, e.g. OpenCode)
+  PLAINSIGHT_LLM_MODEL     default deepseek-chat
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import os
 
 import httpx
 
+from .config import env
 from .models import LABELS
 
 log = logging.getLogger(__name__)
@@ -24,7 +25,7 @@ TIMEOUT_S = 12
 
 
 def _key() -> str | None:
-    return os.environ.get("EVENKEEL_LLM_API_KEY") or os.environ.get("DEEPSEEK_API_KEY")
+    return env("LLM_API_KEY") or os.environ.get("DEEPSEEK_API_KEY")
 
 
 def enabled() -> bool:
@@ -32,11 +33,11 @@ def enabled() -> bool:
 
 
 def model() -> str:
-    return os.environ.get("EVENKEEL_LLM_MODEL", "deepseek-chat")
+    return env("LLM_MODEL", "deepseek-chat")
 
 
 def _chat(system: str, user: str, max_tokens: int = 800, as_json: bool = False) -> str | None:
-    base = os.environ.get("EVENKEEL_LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    base = env("LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
     body: dict = {
         "model": model(),
         "max_tokens": max_tokens,
