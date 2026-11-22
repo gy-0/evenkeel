@@ -22,16 +22,17 @@ export default function Smoothing({ request, cur: initialCur }: { request: Analy
   const [tab, setTab] = useState<Tab>("paycheck");
   const [showSettings, setShowSettings] = useState(false);
 
-  const run = useCallback(async (req: AnalyzeRequest, ov: Record<string, string>, st?: Partial<Settings>) => {
+  const run = useCallback(async (req: AnalyzeRequest, ov: Record<string, string>, st?: Partial<Settings>): Promise<boolean> => {
     setLoading(true);
     setError(null);
     try {
       const r = await analyze({ ...req, overrides: ov, settings: st });
       setData(r);
       setBase(req);
-      window.scrollTo(0, 0);
+      return true;
     } catch (e) {
       setError(e as ApiError);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -41,21 +42,30 @@ export default function Smoothing({ request, cur: initialCur }: { request: Analy
     setOverrides({});
     setSettings(undefined);
     setData(null);
-    run(request, {}, undefined);
+    run(request, {}, undefined).then((ok) => ok && window.scrollTo(0, 0));
   }, [request, run]);
 
-  const relabel = (id: string, label: string) => {
+  // A change that makes the analysis fail is undone, so the numbers on screen always match the labels shown.
+  const relabel = async (id: string, label: string) => {
     if (!base) return;
+    const prev = overrides;
     const ov = { ...overrides, [id]: label };
     setOverrides(ov);
-    run(base, ov, settings);
+    if (!(await run(base, ov, settings))) {
+      setOverrides(prev);
+      setError((e) => (e ? { ...e, message: `${e.message} That change was undone.` } : e));
+    }
   };
 
-  const applySettings = (st: Partial<Settings>) => {
+  const applySettings = async (st: Partial<Settings>) => {
     if (!base) return;
+    const prev = settings;
     setSettings(st);
     setShowSettings(false);
-    run(base, overrides, st);
+    if (!(await run(base, overrides, st))) {
+      setSettings(prev);
+      setError((e) => (e ? { ...e, message: `${e.message} That change was undone.` } : e));
+    }
   };
 
   if (!data) {

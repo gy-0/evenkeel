@@ -91,7 +91,7 @@ export type Recurring = {
 export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
 export type Overview = {
   as_of: string; currency: string;
-  institutions: { id: string; name: string; color: string | null; accounts: number; synthetic?: boolean; connection_index?: number; error?: { code: string; message: string } }[];
+  institutions: { id: string; name: string; color: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string } }[];
   accounts: Account[];
   net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[] };
   cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number };

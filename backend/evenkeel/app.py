@@ -72,6 +72,7 @@ class OverviewRequest(BaseModel):
 class TokenRequest(BaseModel):
     public_token: str | None = None
     institution_id: str | None = None
+    existing: list[str] = Field(default_factory=list, max_length=10)
 
 
 class RemoveRequest(BaseModel):
@@ -128,6 +129,19 @@ def plaid_connect(req: TokenRequest, request: Request):
         synthetic = not req.public_token
         access, item_id = plaid.exchange(public_token)
         inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
+        linked = []
+        for sealed in req.existing:
+            try:
+                linked.append(vault.unseal(sealed).get("inst"))
+            except vault.SealError:
+                pass
+        if inst_id and inst_id in linked:
+            try:
+                plaid.remove(access)
+            except plaid.PlaidError:
+                pass
+            name = plaid.institution(inst_id)["name"]
+            return error(409, "already_linked", f"{name} is already linked. Evenkeel keeps one connection per bank so nothing is counted twice.")
         plaid.transactions(access, wait_seconds=30, settle_new=True)
         inst = plaid.institution(inst_id)
         return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "s": synthetic}), "institution": inst["name"]}
@@ -188,7 +202,14 @@ def overview(req: OverviewRequest):
             with ThreadPoolExecutor(max_workers=len(req.connections)) as pool:
                 fetched = list(pool.map(fetch, req.connections))
             accounts, rows, insts, syncing = [], [], [], False
+            seen_inst: set[str] = set()
             for idx, (conn, res) in enumerate(fetched):
+                if conn and conn.get("inst") and conn["inst"] in seen_inst:
+                    insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "synthetic": bool(conn.get("s")), "connection_index": idx,
+                                  "accounts": 0, "duplicate": True})
+                    continue
+                if conn and conn.get("inst") and not isinstance(res, Exception):
+                    seen_inst.add(conn["inst"])
                 base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None,
                         "synthetic": bool(conn and conn.get("s")), "connection_index": idx}
                 if isinstance(res, Exception):

@@ -110,8 +110,16 @@ def is_liability(acct: dict) -> bool:
     return group_of(acct) in ("credit", "loans")
 
 
+CARD_PAYMENT = re.compile(r"payment\W*-?\W*thank|automatic payment|autopay payment|credit card \d* ?payment|card payment", re.I)
+
+
+def is_card_payment(t: dict) -> bool:
+    """Paying off a card moves money between your own accounts; it is neither spending nor income."""
+    return t.get("subcategory") in NEUTRAL_DETAILED or (t["category"] == "LOAN_PAYMENTS" and (t.get("on_credit") or bool(CARD_PAYMENT.search(t["name"]))))
+
+
 def counts_as_flow(t: dict) -> bool:
-    return t["category"] not in NEUTRAL and t.get("subcategory") not in NEUTRAL_DETAILED and not t.get("pending")
+    return t["category"] not in NEUTRAL and not is_card_payment(t) and not t.get("pending")
 
 
 def recurring(txns: list[dict], as_of: date) -> list[dict]:
@@ -153,7 +161,7 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
             if before and len(set(before)) == 1 and len(set(after)) == 1 and after[0] > before[-1] * 1.03 and after[0] - before[-1] >= 100:
                 change = {"from_cents": before[-1], "to_cents": after[0], "date": rows[k]["date"]}
                 break
-        variable = statistics.pstdev(recent) > 0.03 * statistics.mean(recent)
+        variable = change is None and statistics.pstdev(recent) > 0.03 * statistics.mean(recent)
         if variable and rows[-1]["category"] in ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL"):
             continue
         out.append({
@@ -162,7 +170,7 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
             "category_name": CATEGORY_NAMES.get(rows[-1]["category"], "Other"),
             "cadence": cadence,
             "amount_cents": amounts[-1],
-            "monthly_cents": int(round(statistics.mean(recent) * per_month)),
+            "monthly_cents": int(round((statistics.mean(recent) if variable else amounts[-1]) * per_month)),
             "variable": variable,
             "last_date": last.isoformat(),
             "next_date": nxt.isoformat(),
@@ -192,6 +200,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         a = all_accts.get(t["account_id"])
         t["account_name"] = f'{a["name"]} ··{a["mask"]}' if a and a.get("mask") else (a["name"] if a else "")
         t["currency"] = a["currency"] if a else currency
+        t["on_credit"] = bool(a and a["group"] == "credit")
     txns.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
     all_txns = txns
     accts = {k: a for k, a in all_accts.items() if a["currency"] == currency}
@@ -247,7 +256,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     for c, by_m in cats.items():
         now = by_m.get(cur_m, 0)
         avg = int(sum(by_m.get(m, 0) for m in prior) / len(prior)) if prior else 0
-        if now <= 0 and avg <= 0:
+        if now == 0 and avg <= 0:
             continue
         categories.append({"id": c, "name": CATEGORY_NAMES.get(c, "Other"), "cents": now, "prior_avg_cents": avg})
     categories.sort(key=lambda r: -r["cents"])
@@ -300,7 +309,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
                       "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else 0},
         "cash": {"balance_cents": cash, "available_cents": available, "reserved_cents": reserved, "due_30_cents": due_30},
         "cash_flow": cash_flow,
-        "spending": {"month": cur_m, "total_cents": sum(c["cents"] for c in categories), "prior_months": prior, "categories": categories},
+        "spending": {"month": cur_m, "total_cents": flows[cur_m]["spending"], "prior_months": prior, "categories": categories},
         "recurring": rec,
         "upcoming": upcoming,
         "income": {"monthly_avg_cents": int(mean_inc), "variability": round(cv, 2), "irregular": cv >= 0.25},

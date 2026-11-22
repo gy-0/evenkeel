@@ -92,8 +92,8 @@ export default function App() {
     setBusy(`Connecting ${name}…`);
     setError(null);
     try {
-      const r = await postJson<{ connection: string; institution: string }>("/api/plaid/connect", payload);
       const existing = source?.kind === "plaid" ? source.connections : savedConnections();
+      const r = await postJson<{ connection: string; institution: string }>("/api/plaid/connect", { ...payload, existing });
       const list = [...existing.filter((c) => c !== r.connection), r.connection];
       localStorage.setItem(STORE, JSON.stringify(list));
       setTab("home");
@@ -210,6 +210,12 @@ export default function App() {
       <main className={busy ? "page busy" : "page"} aria-busy={!!busy}>
         {busy && <div className="toast" role="status">{busy}</div>}
         {error && <ErrorBox error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
+        {data.institutions.filter((i) => i.duplicate).map((i) => (
+          <div key={i.id} className="notice">
+            <span><b>{i.name}</b> is linked twice. The second link is left out so nothing is counted twice.</span>
+            <button className="link" onClick={() => setTab("privacy")}>Remove it</button>
+          </div>
+        ))}
         {data.institutions.filter((i) => i.error).map((i) => (
           <div key={i.id} className="notice zero_paycheck">
             <span><b>{i.name}</b> couldn't be refreshed{i.error!.code === "ITEM_LOGIN_REQUIRED" ? ": the bank needs you to sign in again" : `: ${i.error!.message}`}. Your other banks are shown; its accounts are left out until it's fixed.</span>
@@ -650,7 +656,7 @@ function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: { d: Overview; 
                 return (
                   <li key={inst.id}>
                     <Avatar name={inst.name} />
-                    <div className="li-main"><b>{inst.name}</b><span className={inst.error ? "small bad" : "muted small"}>{inst.error ? "Needs attention: couldn't be refreshed" : `${inst.accounts} ${inst.accounts === 1 ? "account" : "accounts"}`}{inst.synthetic ? " · demo data" : ""}</span></div>
+                    <div className="li-main"><b>{inst.name}</b><span className={inst.error ? "small bad" : "muted small"}>{inst.duplicate ? "Duplicate link, not counted" : inst.error ? "Needs attention: couldn't be refreshed" : `${inst.accounts} ${inst.accounts === 1 ? "account" : "accounts"}`}{inst.synthetic ? " · demo data" : ""}</span></div>
                     {confirmOne === idx ? (
                       <div className="confirm-inline">
                         <button className="danger" onClick={() => { setConfirmOne(null); onDisconnectOne(idx, inst.name); }}>Disconnect</button>

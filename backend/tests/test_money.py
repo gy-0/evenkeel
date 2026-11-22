@@ -50,3 +50,26 @@ def test_price_change_needs_only_one_earlier_charge():
     txns = [_txn(f"n{i}", "chk", today - timedelta(days=30 * (3 - i)), a, "NETFLIX") for i, a in enumerate(amounts)]
     rec = money.recurring(money.overview([_acct("chk")], txns, [], "USD", today)["transactions"], today)
     assert rec and rec[0]["price_change"] == {"from_cents": 1549, "to_cents": 1799, "date": txns[1]["date"]}
+
+
+def test_card_autopay_and_refunds_match_cash_flow():
+    today = date(2026, 11, 22)
+    card = {**_acct("card", subtype="credit card", balance=0), "type": "credit", "limit_cents": 500_000}
+    txns = [
+        _txn("a", "chk", date(2026, 11, 3), -10_000, "TRADER JOE'S MARKET"),
+        _txn("b", "card", date(2026, 11, 5), -50_000, "UNITED AIRLINES"),
+        _txn("c", "card", date(2026, 11, 8), 50_000, "UNITED AIRLINES REFUND"),
+        {**_txn("d", "card", date(2026, 11, 19), 207_850, "AUTOMATIC PAYMENT - THANK"), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"},
+        {**_txn("e", "chk", date(2026, 11, 19), -207_850, "AUTOMATIC PAYMENT - THANK"), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"},
+    ]
+    o = money.overview([_acct("chk"), card], txns, [], "USD", today)
+    nov = o["cash_flow"][-1]
+    assert nov["spending_cents"] == 10_000 == o["spending"]["total_cents"]
+
+
+def test_bill_monthly_total_uses_the_current_price():
+    today = date(2026, 11, 22)
+    amounts = [-1000, -1000, -1500, -1500]
+    txns = [_txn(f"p{i}", "chk", today - timedelta(days=30 * (4 - i)), a, "PLANET FITNESS") for i, a in enumerate(amounts)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    assert o["recurring"][0]["monthly_cents"] == 1500 and not o["recurring"][0]["variable"]
