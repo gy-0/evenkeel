@@ -1,0 +1,125 @@
+from datetime import date, timedelta
+
+from evenkeel import households, money
+
+
+def _acct(id, currency="USD", subtype="checking", balance=100_000):
+    return {"id": id, "name": id, "mask": None, "type": "depository", "subtype": subtype, "balance_cents": balance,
+            "available_cents": None, "limit_cents": None, "currency": currency}
+
+
+def _txn(id, acct, d, cents, name):
+    cat, sub = money.categorize(name, cents)
+    return {"id": id, "account_id": acct, "date": d.isoformat(), "name": name, "merchant": None, "amount_cents": cents,
+            "category": cat, "subcategory": sub, "pending": False}
+
+
+def test_other_currency_accounts_are_listed_but_not_summed():
+    accts = [_acct("us", "USD"), _acct("us2", "USD"), _acct("ca", "CAD", balance=500_000)]
+    o = money.overview(accts, [], [], money.primary_currency(accts), date(2026, 11, 22))
+    assert o["currency"] == "USD" and o["other_currencies"] == ["CAD"]
+    assert o["net_worth"]["assets_cents"] == 200_000
+    assert {a["id"] for a in o["accounts"]} == {"us", "us2", "ca"}
+
+
+def test_reserved_cash_is_not_spendable():
+    accts = [_acct("chk"), _acct("cd", subtype="cd"), {**_acct("tax", subtype="savings"), "name": "Tax savings"}]
+    o = money.overview(accts, [], [], "USD", date(2026, 11, 22))
+    assert o["cash"]["available_cents"] == 100_000 and o["cash"]["reserved_cents"] == 200_000
+
+
+def test_weekly_bills_count_every_occurrence_in_30_days():
+    today = date(2026, 11, 22)
+    txns = [_txn(f"g{i}", "chk", today - timedelta(days=7 * i), -2_000, "WEEKLY GYM") for i in range(1, 9)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    gym = [u for u in o["upcoming"] if u["merchant"] == "WEEKLY GYM"]
+    assert len(gym) == 5 and o["cash"]["due_30_cents"] == 10_000
+
+
+def test_smoothing_rows_ignore_the_activity_cap():
+    h = households.build("maya", date(2026, 11, 22))
+    extra = [_txn(f"c{i}", "maya-card", date(2026, 11, 20), -100, "COFFEE") for i in range(2000)]
+    o = money.overview(h["accounts"], h["transactions"] + extra, h["institutions"], "USD", date(2026, 11, 22))
+    checking = [t for t in h["transactions"] if t["account_id"] == "maya-checking"]
+    assert len(o["transactions"]) == 1500 and len(o["smoothing_rows"]) == len(checking)
+
+
+def test_price_change_needs_only_one_earlier_charge():
+    today = date(2026, 11, 22)
+    amounts = [-1549, -1799, -1799]
+    txns = [_txn(f"n{i}", "chk", today - timedelta(days=30 * (3 - i)), a, "NETFLIX") for i, a in enumerate(amounts)]
+    rec = money.recurring(money.overview([_acct("chk")], txns, [], "USD", today)["transactions"], today)
+    assert rec and rec[0]["price_change"] == {"from_cents": 1549, "to_cents": 1799, "date": txns[1]["date"]}
+
+
+def test_card_autopay_and_refunds_match_cash_flow():
+    today = date(2026, 11, 22)
+    card = {**_acct("card", subtype="credit card", balance=0), "type": "credit", "limit_cents": 500_000}
+    txns = [
+        _txn("a", "chk", date(2026, 11, 3), -10_000, "TRADER JOE'S MARKET"),
+        _txn("b", "card", date(2026, 11, 5), -50_000, "UNITED AIRLINES"),
+        _txn("c", "card", date(2026, 11, 8), 50_000, "UNITED AIRLINES REFUND"),
+        {**_txn("d", "card", date(2026, 11, 19), 207_850, "AUTOMATIC PAYMENT - THANK"), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"},
+        {**_txn("e", "chk", date(2026, 11, 19), -207_850, "AUTOMATIC PAYMENT - THANK"), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"},
+    ]
+    o = money.overview([_acct("chk"), card], txns, [], "USD", today)
+    nov = o["cash_flow"][-1]
+    assert nov["spending_cents"] == 10_000 == o["spending"]["total_cents"]
+
+
+def test_bill_monthly_total_uses_the_current_price():
+    today = date(2026, 11, 22)
+    amounts = [-1000, -1000, -1500, -1500]
+    txns = [_txn(f"p{i}", "chk", today - timedelta(days=30 * (4 - i)), a, "PLANET FITNESS") for i, a in enumerate(amounts)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    assert o["recurring"][0]["monthly_cents"] == 1500 and not o["recurring"][0]["variable"]
+
+
+def test_mortgage_autopay_is_spending_not_a_card_transfer():
+    t = {**_txn("m", "chk", date(2026, 11, 1), -150_000, "MORTGAGE AUTOMATIC PAYMENT"), "category": "LOAN_PAYMENTS"}
+    assert money.counts_as_flow(t)
+
+
+def test_one_bigger_grocery_trip_is_not_a_price_change():
+    today = date(2026, 11, 22)
+    amounts = [-5000, -5000, -6000]
+    txns = [_txn(f"t{i}", "chk", today - timedelta(days=7 * (3 - i)), a, "TRADER JOE'S MARKET") for i, a in enumerate(amounts)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    assert not any(r["merchant"] == "TRADER JOE'S MARKET" for r in o["recurring"])
+
+
+def test_paycheck_uses_the_checking_currency():
+    today = date(2026, 11, 22)
+    card = {**_acct("cc", "CAD", subtype="credit card", balance=0), "type": "credit"}
+    inv = {**_acct("tfsa", "CAD", subtype="tfsa"), "type": "investment"}
+    txns = [_txn("p", "chk", today, 100_000, "STRIPE PAYOUT")]
+    o = money.overview([_acct("chk", "USD"), card, inv], txns, [], money.primary_currency([_acct("chk"), card, inv]), today)
+    assert o["currency"] == "CAD" and o["smoothing_currency"] == "USD" and len(o["smoothing_rows"]) == 1
+
+
+def test_generic_autopay_paired_with_card_credit_is_a_transfer():
+    today = date(2026, 11, 22)
+    card = {**_acct("cc", subtype="credit card", balance=0), "type": "credit"}
+    leg = lambda i, a, amt: {**_txn(i, a, today - timedelta(days=3), amt, "AUTOMATIC PAYMENT"), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"}
+    other = {**_txn("loan", "chk", today - timedelta(days=2), -30_000, "AUTOMATIC PAYMENT"), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"}
+    txns = [leg("d", "chk", -50_000), leg("c", "cc", 50_000), other]
+    money.overview([_acct("chk"), card], txns, [], "USD", today)
+    by = {t["id"]: t for t in txns}
+    assert not money.counts_as_flow(by["d"]) and not money.counts_as_flow(by["c"]) and money.counts_as_flow(by["loan"])
+
+
+def test_paycheck_prefers_the_currency_with_enough_history():
+    today = date(2026, 11, 22)
+    txns = [_txn(f"c{i}", "cad", today - timedelta(days=14 * i), 100_000, "STRIPE PAYOUT") for i in range(13)]
+    txns.append(_txn("u", "usd", today - timedelta(days=5), 100_000, "STRIPE PAYOUT"))
+    o = money.overview([_acct("cad", "CAD"), _acct("usd", "USD")], txns, [], "USD", today)
+    assert o["smoothing_currency"] == "CAD"
+
+
+def test_monthly_total_follows_the_latest_charge():
+    today = date(2026, 11, 22)
+    amounts = [-1000, -1000, -1500]
+    txns = [{**_txn(f"s{i}", "chk", today - timedelta(days=30 * (2 - i) + 1), a, "STREAMCO"), "category": "ENTERTAINMENT"} for i, a in enumerate(amounts)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    r = next(r for r in o["recurring"] if r["merchant"] == "STREAMCO")
+    assert r["monthly_cents"] == 1500 and r["price_change"] is None

@@ -50,7 +50,9 @@ export type Analysis = {
 export type ApiError = { code: string; message: string; details: string[] };
 
 export type AnalyzeRequest = {
-  source: "demo" | "csv"; persona_id?: string; csv_text?: string; settings?: Partial<Settings>; overrides?: Record<string, string>;
+  transactions?: SmoothingRow[];
+  currency?: string;
+  source: "demo" | "csv" | "linked"; persona_id?: string; csv_text?: string; settings?: Partial<Settings>; overrides?: Record<string, string>;
 };
 
 export async function analyze(req: AnalyzeRequest): Promise<Analysis> {
@@ -69,4 +71,53 @@ export async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) throw new Error(path + " " + res.status);
   return res.json();
+}
+
+export type SmoothingRow = { id: string; date: string; description: string; amount_cents: number; balance_cents: number; category: string };
+
+export type Account = {
+  id: string; name: string; mask: string | null; type: string; subtype: string | null; group: "cash" | "credit" | "investments" | "loans" | "other";
+  balance_cents: number; available_cents: number | null; limit_cents: number | null; currency: string; reserved?: boolean;
+};
+export type Txn = {
+  id: string; account_id: string; account_name: string; date: string; name: string; merchant: string | null; amount_cents: number;
+  category: string; category_name: string; subcategory: string | null; pending: boolean; logo?: string | null; currency?: string;
+};
+export type Recurring = {
+  merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
+  last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription";
+  price_change: { from_cents: number; to_cents: number; date: string } | null;
+};
+export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
+export type Overview = {
+  as_of: string; currency: string;
+  institutions: { id: string; name: string; color: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string } }[];
+  accounts: Account[];
+  net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[] };
+  cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number };
+  cash_flow: { month: string; income_cents: number; spending_cents: number; net_cents: number; partial: boolean }[];
+  spending: { month: string; total_cents: number; prior_months: string[]; categories: { id: string; name: string; cents: number; prior_avg_cents: number }[] };
+  recurring: Recurring[];
+  upcoming: Recurring[];
+  income: { monthly_avg_cents: number; variability: number; irregular: boolean };
+  insights: Insight[];
+  transactions: Txn[];
+  counts: { transactions: number; accounts: number };
+  smoothing_rows: SmoothingRow[] | null;
+  other_currencies?: string[];
+  smoothing_currency?: string;
+  source: { kind: "demo" | "plaid" | "csv"; persona?: Persona; env?: string; syncing?: boolean; balance_known?: boolean; notes?: string[]; missing?: string[] };
+};
+export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: string; name: string }[] };
+
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw { code: "network", message: "Could not reach Evenkeel. Check your connection and try again.", details: [] } as ApiError;
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw (data?.error ?? { code: "http_" + res.status, message: "Something went wrong. Try again.", details: [] }) as ApiError;
+  return data as T;
 }
