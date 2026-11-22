@@ -142,3 +142,11 @@ def test_buffer_seeded_from_statement_and_runway_never_rises_when_short():
         if sc["first_short"] and sc["monthly_income_cents"] < r["paycheck"]["amount_cents"]:
             after = [p["buffer_cents"] for p in sc["series"] if p["date"] >= sc["first_short"]]
             assert max(after) <= r["paycheck"]["amount_cents"]
+
+
+def test_slow_month_runway_never_rebounds_when_income_below_paycheck():
+    r = service.run("demo", "priya", None, None, None, today=AS_OF)
+    sc = r["runway"]["conservative"]
+    if sc["monthly_income_cents"] // 2 < r["paycheck"]["amount_cents"]:
+        vals = [p["buffer_cents"] for p in sc["series"]]
+        assert vals == sorted(vals, reverse=True)

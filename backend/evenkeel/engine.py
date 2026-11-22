@@ -262,18 +262,9 @@ def runway(buffer_now: int, pay: int, as_of: date, monthly_income: int, s: Setti
         covered = 0
         first_short = None
         series = []
-        incomes = []
-        m = add_months(as_of, 0 if as_of.day < 20 else 1)
-        while m <= horizon:
-            d = m.replace(day=20)
-            if d > as_of:
-                incomes.append(d)
-            m = add_months(m, 1)
-        timeline = sorted([(d, 0, monthly) for d in incomes if monthly > 0] + [(d, 1, pay) for d in dates])
-        for d, kind, amt in timeline:
-            if kind == 0:
-                buf += amt
-                continue
+        per_check = monthly // checks_per_month(s.schedule)
+        for d in dates:
+            buf += per_check
             if buf >= pay:
                 if first_short is None:
                     covered += 1
