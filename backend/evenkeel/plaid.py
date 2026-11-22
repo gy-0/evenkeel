@@ -55,9 +55,33 @@ def link_token(user_id: str) -> str:
     })["link_token"]
 
 
+def custom_user(persona_id: str = "maya") -> str:
+    """A Sandbox custom user whose accounts and last 89 days of transactions come from a demo household."""
+    import json
+    from datetime import date, timedelta
+
+    from . import households
+
+    h = households.build(persona_id)
+    cutoff = (h["as_of"] - timedelta(days=89)).isoformat()
+    accts = []
+    for a in h["accounts"]:
+        txs = [t for t in h["transactions"] if t["account_id"] == a["id"] and not t["pending"] and t["date"] >= cutoff]
+        moved = sum(t["amount_cents"] for t in txs)
+        start = a["balance_cents"] - moved if a["type"] == "depository" else a["balance_cents"] + moved if a["type"] == "credit" else a["balance_cents"]
+        o = {"type": a["type"], "subtype": a["subtype"], "starting_balance": round(start / 100, 2), "meta": {"name": a["name"], "mask": a["mask"]}}
+        if a["limit_cents"]:
+            o["meta"]["limit"] = a["limit_cents"] / 100
+        if txs:
+            o["transactions"] = [{"date_transacted": t["date"], "date_posted": t["date"], "amount": -t["amount_cents"] / 100, "description": t["name"], "currency": h["currency"]} for t in txs]
+        accts.append(o)
+    return json.dumps({"override_accounts": accts})
+
+
 def sandbox_public_token(institution_id: str) -> str:
     base = {"institution_id": institution_id, "initial_products": ["transactions"]}
     attempts = (
+        {**base, "options": {"override_username": "user_custom", "override_password": custom_user(), "transactions": {"days_requested": 730}}},
         {**base, "options": {"override_username": "user_transactions_dynamic", "override_password": "pass_good", "transactions": {"days_requested": 730}}},
         {**base, "options": {"override_username": "user_good", "override_password": "pass_good"}},
     )
