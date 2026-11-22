@@ -254,7 +254,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         insights.append({"tone": "info", "title": "Your income swings month to month", "body": f"Monthly income varied by about {round(cv * 100)}% over the last year. Income smoothing can turn it into a fixed paycheck.", "action": "smoothing"})
     subs = [r for r in rec if r["kind"] == "subscription"]
     if subs:
-        insights.append({"tone": "info", "title": f"{len(subs)} subscriptions, {_m(sum(r['monthly_cents'] for r in subs), currency)} a month", "body": "Listed under Recurring, with the next charge date for each."})
+        insights.append({"tone": "info", "title": f"{len(subs)} subscriptions, {_m(sum(r['monthly_cents'] for r in subs), currency)} a month", "body": "Listed under Bills, with the next charge date for each."})
 
     return {
         "as_of": as_of.isoformat(),
