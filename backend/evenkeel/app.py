@@ -102,22 +102,28 @@ _connects: dict[str, list[float]] = {}
 
 
 def connect_allowed(ip: str) -> bool:
-    """Best-effort hourly cap on new Plaid Items per client and per server instance."""
+    """Best-effort hourly cap on new Plaid Items per client and per server instance. Only created Items count."""
     now = time.time()
     for k in list(_connects):
         _connects[k] = [t for t in _connects[k] if now - t < 3600]
         if not _connects[k]:
             del _connects[k]
-    if len(_connects.get(ip, [])) >= CONNECT_LIMIT_PER_IP or sum(map(len, _connects.values())) >= CONNECT_LIMIT_TOTAL:
-        return False
-    _connects.setdefault(ip, []).append(now)
-    return True
+    return len(_connects.get(ip, [])) < CONNECT_LIMIT_PER_IP and sum(map(len, _connects.values())) < CONNECT_LIMIT_TOTAL
+
+
+def record_connect(ip: str) -> None:
+    _connects.setdefault(ip, []).append(time.time())
+
+
+def client_ip(request: Request) -> str:
+    # Vercel sets x-vercel-forwarded-for itself and overwrites any client-supplied value; never trust x-forwarded-for.
+    return (request.headers.get("x-vercel-forwarded-for") or (request.client.host if request.client else "") or "?").split(",")[0].strip()
 
 
 @app.post("/api/plaid/connect")
 def plaid_connect(req: TokenRequest, request: Request):
     """Exchange a Link public token, or (Sandbox only) create one for a test bank without opening Link."""
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "") or "?").split(",")[0].strip()
+    ip = client_ip(request)
     if not connect_allowed(ip):
         return error(429, "rate_limited", "Too many banks linked from here in the last hour. Try again later or disconnect some first.")
     try:
@@ -128,6 +134,7 @@ def plaid_connect(req: TokenRequest, request: Request):
             public_token = plaid.sandbox_public_token(req.institution_id)
         synthetic = not req.public_token
         access, item_id = plaid.exchange(public_token)
+        record_connect(ip)
         inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
         linked = []
         for sealed in req.existing:
@@ -222,9 +229,6 @@ def overview(req: OverviewRequest):
                 accounts += a
                 rows += t
                 insts.append({**base, "accounts": len(a)})
-            if not accounts and all("error" in i for i in insts):
-                first = insts[0]["error"]
-                return error(502 if first["code"] != "connection_invalid" else 401, first["code"].lower(), first["message"])
             o = money.overview(accounts, rows, insts, money.primary_currency(accounts), date.today())
             o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing}
         if req.source == "demo":

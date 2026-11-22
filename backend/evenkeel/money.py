@@ -110,12 +110,17 @@ def is_liability(acct: dict) -> bool:
     return group_of(acct) in ("credit", "loans")
 
 
-CARD_PAYMENT = re.compile(r"payment\W*-?\W*thank|automatic payment|autopay payment|credit card \d* ?payment|card payment", re.I)
+CARD_PAYMENT = re.compile(r"payment\W*-?\W*thank|credit card \d* ?payment|card payment", re.I)
+NON_CARD_LOAN = re.compile(r"mortgage|student|auto (loan|pmt|finance)|car loan|heloc|home equity|personal loan", re.I)
 
 
 def is_card_payment(t: dict) -> bool:
     """Paying off a card moves money between your own accounts; it is neither spending nor income."""
-    return t.get("subcategory") in NEUTRAL_DETAILED or (t["category"] == "LOAN_PAYMENTS" and (t.get("on_credit") or bool(CARD_PAYMENT.search(t["name"]))))
+    if t.get("subcategory") in NEUTRAL_DETAILED:
+        return True
+    if t["category"] != "LOAN_PAYMENTS" or NON_CARD_LOAN.search(t["name"]):
+        return False
+    return bool(t.get("on_credit")) or bool(CARD_PAYMENT.search(t["name"]))
 
 
 def counts_as_flow(t: dict) -> bool:
@@ -158,7 +163,7 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
         change = None
         for k in range(len(amounts) - 1, max(len(amounts) - 4, 0), -1):
             before, after = amounts[max(0, k - 2):k], amounts[k:]
-            if before and len(set(before)) == 1 and len(set(after)) == 1 and after[0] > before[-1] * 1.03 and after[0] - before[-1] >= 100:
+            if before and len(after) >= 2 and len(set(before)) == 1 and len(set(after)) == 1 and after[0] > before[-1] * 1.03 and after[0] - before[-1] >= 100:
                 change = {"from_cents": before[-1], "to_cents": after[0], "date": rows[k]["date"]}
                 break
         variable = change is None and statistics.pstdev(recent) > 0.03 * statistics.mean(recent)
@@ -206,6 +211,10 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     accts = {k: a for k, a in all_accts.items() if a["currency"] == currency}
     txns = [t for t in all_txns if t["account_id"] in accts]
     foreign = sorted({a["currency"] for a in all_accts.values() if a["currency"] != currency})
+    # Paycheck runs on checking accounts in one currency, chosen by where the checking accounts are, not by the overview total.
+    checking = [a for a in all_accts.values() if a["type"] == "depository" and a.get("subtype") in ("checking", "chequing", None)]
+    paycheck_currency = primary_currency(checking) if checking else currency
+    paycheck_accts = [a for a in all_accts.values() if a["currency"] == paycheck_currency]
 
     assets = sum(a["balance_cents"] for a in accts.values() if not is_liability(a) and a["group"] != "other")
     liabilities = sum(a["balance_cents"] for a in accts.values() if is_liability(a))
@@ -315,7 +324,8 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "income": {"monthly_avg_cents": int(mean_inc), "variability": round(cv, 2), "irregular": cv >= 0.25},
         "insights": insights,
         "transactions": all_txns[:1500],
-        "smoothing_rows": smoothing_rows(list(accts.values()), txns),
+        "smoothing_rows": smoothing_rows(paycheck_accts, [t for t in all_txns if t["account_id"] in {a["id"] for a in paycheck_accts}]),
+        "smoothing_currency": paycheck_currency,
         "other_currencies": foreign,
         "counts": {"transactions": len(txns), "accounts": len(accts)},
     }

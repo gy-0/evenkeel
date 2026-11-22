@@ -105,6 +105,7 @@ export type Overview = {
   counts: { transactions: number; accounts: number };
   smoothing_rows: SmoothingRow[] | null;
   other_currencies?: string[];
+  smoothing_currency?: string;
   source: { kind: "demo" | "plaid" | "csv"; persona?: Persona; env?: string; syncing?: boolean; balance_known?: boolean; notes?: string[] };
 };
 export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: string; name: string }[] };

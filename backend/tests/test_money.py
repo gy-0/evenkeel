@@ -73,3 +73,25 @@ def test_bill_monthly_total_uses_the_current_price():
     txns = [_txn(f"p{i}", "chk", today - timedelta(days=30 * (4 - i)), a, "PLANET FITNESS") for i, a in enumerate(amounts)]
     o = money.overview([_acct("chk")], txns, [], "USD", today)
     assert o["recurring"][0]["monthly_cents"] == 1500 and not o["recurring"][0]["variable"]
+
+
+def test_mortgage_autopay_is_spending_not_a_card_transfer():
+    t = {**_txn("m", "chk", date(2026, 11, 1), -150_000, "MORTGAGE AUTOMATIC PAYMENT"), "category": "LOAN_PAYMENTS"}
+    assert money.counts_as_flow(t)
+
+
+def test_one_bigger_grocery_trip_is_not_a_price_change():
+    today = date(2026, 11, 22)
+    amounts = [-5000, -5000, -6000]
+    txns = [_txn(f"t{i}", "chk", today - timedelta(days=7 * (3 - i)), a, "TRADER JOE'S MARKET") for i, a in enumerate(amounts)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    assert not any(r["merchant"] == "TRADER JOE'S MARKET" for r in o["recurring"])
+
+
+def test_paycheck_uses_the_checking_currency():
+    today = date(2026, 11, 22)
+    card = {**_acct("cc", "CAD", subtype="credit card", balance=0), "type": "credit"}
+    inv = {**_acct("tfsa", "CAD", subtype="tfsa"), "type": "investment"}
+    txns = [_txn("p", "chk", today, 100_000, "STRIPE PAYOUT")]
+    o = money.overview([_acct("chk", "USD"), card, inv], txns, [], money.primary_currency([_acct("chk"), card, inv]), today)
+    assert o["currency"] == "CAD" and o["smoothing_currency"] == "USD" and len(o["smoothing_rows"]) == 1

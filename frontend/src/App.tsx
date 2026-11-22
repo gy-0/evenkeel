@@ -181,7 +181,7 @@ export default function App() {
     if (!data || !source) return null;
     if (source.kind === "demo") return { source: "demo", persona_id: source.persona_id };
     if (source.kind === "csv") return { source: "csv", csv_text: source.csv_text };
-    return data.smoothing_rows?.length ? { source: "linked", transactions: data.smoothing_rows, currency: data.currency } : null;
+    return data.smoothing_rows?.length ? { source: "linked", transactions: data.smoothing_rows, currency: data.smoothing_currency || data.currency } : null;
   }, [data, source]);
 
   if (!data) {
@@ -232,7 +232,7 @@ export default function App() {
         {tab === "recurring" && <Bills d={data} cur={cur} hidden={hidden} onToggle={toggleHidden} />}
         {smoothingOpened && (
           <div hidden={tab !== "smoothing"}>
-            {smoothingRequest ? <Smoothing request={smoothingRequest} cur={cur} /> : <div className="card empty">Income smoothing needs at least 12 weeks of checking-account history.</div>}
+            {smoothingRequest ? <Smoothing request={smoothingRequest} cur={data.smoothing_currency || cur} /> : <div className="card empty">Income smoothing needs at least 12 weeks of checking-account history.</div>}
           </div>
         )}
         {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
@@ -545,10 +545,12 @@ function Activity({ d, cur }: { d: Overview; cur: string }) {
     const last = groups[groups.length - 1];
     if (last && last[0] === t.date) last[1].push(t); else groups.push([t.date, [t]]);
   }
-  const total = rows.filter((t) => (t.currency || cur) === cur).reduce((s, t) => s + t.amount_cents, 0);
+  const netCur = acct ? d.accounts.find((a) => a.id === acct)?.currency || cur : cur;
+  const mixed = !acct && rows.some((t) => (t.currency || cur) !== cur);
+  const total = rows.filter((t) => (t.currency || cur) === netCur).reduce((s, t) => s + t.amount_cents, 0);
   return (
     <div className="stack">
-      <div className="card-head"><h2 className="page-title">Activity</h2><span className="muted small">{rows.length} transactions{q || cat || acct ? ` · net ${money(total, cur)}` : ""}</span></div>
+      <div className="card-head"><h2 className="page-title">Activity</h2><span className="muted small">{rows.length} transactions{q || cat || acct ? ` · net ${money(total, netCur)}${mixed ? ` (${cur} only)` : ""}` : ""}</span></div>
       <div className="filters">
         <input type="search" placeholder="Search merchants" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label="Search transactions" />
         <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>
