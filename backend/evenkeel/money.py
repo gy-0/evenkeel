@@ -253,10 +253,12 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     for r in rec:
         if r["price_change"]:
             insights.append({"tone": "warn", "title": f'{r["merchant"]} went up', "body": f'Charged {_m(r["price_change"]["to_cents"], currency)} on {r["price_change"]["date"]}, up from {_m(r["price_change"]["from_cents"], currency)}.'})
+    high = []
     for c in categories[:8]:
         same_point = int(sum(mtd[c["id"]].get(m, 0) for m in prior) / len(prior)) if prior else 0
         if same_point >= 5000 and c["cents"] > 1.3 * same_point and c["cents"] - same_point >= 10000:
-            insights.append({"tone": "warn", "title": f'{c["name"]} is running high', "body": f'{_m(c["cents"], currency)} so far this month. By this day of the month you usually spend {_m(same_point, currency)}.'})
+            high.append((c["cents"] - same_point, {"tone": "warn", "title": f'{c["name"]} is running high', "body": f'{_m(c["cents"], currency)} so far this month. By this day of the month you usually spend {_m(same_point, currency)}.'}))
+    insights += [i for _, i in sorted(high, key=lambda x: -x[0])[:2]]
     for a in accts.values():
         if a["group"] == "credit" and a.get("limit_cents"):
             u = a["balance_cents"] / a["limit_cents"]
