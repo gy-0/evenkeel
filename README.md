@@ -42,3 +42,7 @@ The product map and user-complaint research shape what this version does not do:
 - Read-only bank connection (Plaid Transactions) as a third source next to `demo` and `csv` in `backend/evenkeel/service.py`.
 - Transparent pricing and one-click cancellation if a paid tier is added.
 - Typed question answering over engine results (`analyze()` output), keeping AI away from arithmetic.
+
+## Deploying to Vercel
+
+`scripts/vercel-bundle.sh` builds the frontend and writes a self-contained `.vercel-bundle/` directory (`app.py` entrypoint, `evenkeel/` backend, `public/` static frontend) that Vercel deploys as a FastAPI app. The production deployment is https://evenkeel-realgaoyuans-projects.vercel.app. Vercel turns on Vercel Authentication for `*.vercel.app` URLs by default; it is disabled on this project so the demo opens without a login.
