@@ -166,6 +166,7 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
             "variable": variable,
             "last_date": last.isoformat(),
             "next_date": nxt.isoformat(),
+            "interval_days": round(med),
             "count": len(rows),
             "account_id": rows[-1]["account_id"],
             "price_change": change,
@@ -175,18 +176,31 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
     return out
 
 
+def primary_currency(accounts: list[dict]) -> str:
+    counts: dict[str, int] = defaultdict(int)
+    for a in accounts:
+        counts[a.get("currency") or "USD"] += 1
+    return max(sorted(counts), key=lambda c: (counts[c], c == "USD")) if counts else "USD"
+
+
 def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], currency: str, as_of: date | None = None) -> dict:
+    """Totals cover only accounts in `currency`; accounts in another currency are listed but never summed or converted."""
     as_of = as_of or max((date.fromisoformat(t["date"]) for t in txns), default=date.today())
-    accts = {a["id"]: {**a, "group": group_of(a)} for a in accounts}
+    all_accts = {a["id"]: {**a, "group": group_of(a), "currency": a.get("currency") or currency} for a in accounts}
     for t in txns:
         t["category_name"] = CATEGORY_NAMES.get(t["category"], "Other")
-        a = accts.get(t["account_id"])
+        a = all_accts.get(t["account_id"])
         t["account_name"] = f'{a["name"]} ··{a["mask"]}' if a and a.get("mask") else (a["name"] if a else "")
+        t["currency"] = a["currency"] if a else currency
     txns.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
+    all_txns = txns
+    accts = {k: a for k, a in all_accts.items() if a["currency"] == currency}
+    txns = [t for t in all_txns if t["account_id"] in accts]
+    foreign = sorted({a["currency"] for a in all_accts.values() if a["currency"] != currency})
 
     assets = sum(a["balance_cents"] for a in accts.values() if not is_liability(a) and a["group"] != "other")
     liabilities = sum(a["balance_cents"] for a in accts.values() if is_liability(a))
-    for a in accts.values():
+    for a in all_accts.values():
         a["reserved"] = a["group"] == "cash" and is_reserved(a)
     cash = sum(a["balance_cents"] for a in accts.values() if a["group"] == "cash")
     available = sum((a["available_cents"] if a.get("available_cents") is not None else a["balance_cents"]) for a in accts.values() if a["group"] == "cash" and not a["reserved"])
@@ -239,7 +253,14 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     categories.sort(key=lambda r: -r["cents"])
 
     rec = recurring(txns, as_of)
-    upcoming = sorted((r for r in rec if date.fromisoformat(r["next_date"]) <= as_of + timedelta(days=30)), key=lambda r: r["next_date"])
+    horizon = as_of + timedelta(days=30)
+    upcoming = []
+    for r in rec:
+        d = date.fromisoformat(r["next_date"])
+        while d <= horizon:
+            upcoming.append({**r, "next_date": d.isoformat()})
+            d += timedelta(days=r["interval_days"])
+    upcoming.sort(key=lambda r: r["next_date"])
     due_30 = sum(r["amount_cents"] for r in upcoming)
 
     full = [f for f in cash_flow if not f["partial"]]
@@ -274,7 +295,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "as_of": as_of.isoformat(),
         "currency": currency,
         "institutions": institutions,
-        "accounts": sorted(accts.values(), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
+        "accounts": sorted(all_accts.values(), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
         "net_worth": {"assets_cents": assets, "liabilities_cents": liabilities, "net_cents": nw_now, "history": history,
                       "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else 0},
         "cash": {"balance_cents": cash, "available_cents": available, "reserved_cents": reserved, "due_30_cents": due_30},
@@ -284,7 +305,9 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "upcoming": upcoming,
         "income": {"monthly_avg_cents": int(mean_inc), "variability": round(cv, 2), "irregular": cv >= 0.25},
         "insights": insights,
-        "transactions": txns[:1500],
+        "transactions": all_txns[:1500],
+        "smoothing_rows": smoothing_rows(list(accts.values()), txns),
+        "other_currencies": foreign,
         "counts": {"transactions": len(txns), "accounts": len(accts)},
     }
 

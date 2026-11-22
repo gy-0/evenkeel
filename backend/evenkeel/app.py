@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -94,9 +95,30 @@ def plaid_link_token():
         return plaid_error(exc)
 
 
+CONNECT_LIMIT_PER_IP = 20
+CONNECT_LIMIT_TOTAL = 300
+_connects: dict[str, list[float]] = {}
+
+
+def connect_allowed(ip: str) -> bool:
+    """Best-effort hourly cap on new Plaid Items per client and per server instance."""
+    now = time.time()
+    for k in list(_connects):
+        _connects[k] = [t for t in _connects[k] if now - t < 3600]
+        if not _connects[k]:
+            del _connects[k]
+    if len(_connects.get(ip, [])) >= CONNECT_LIMIT_PER_IP or sum(map(len, _connects.values())) >= CONNECT_LIMIT_TOTAL:
+        return False
+    _connects.setdefault(ip, []).append(now)
+    return True
+
+
 @app.post("/api/plaid/connect")
-def plaid_connect(req: TokenRequest):
+def plaid_connect(req: TokenRequest, request: Request):
     """Exchange a Link public token, or (Sandbox only) create one for a test bank without opening Link."""
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "") or "?").split(",")[0].strip()
+    if not connect_allowed(ip):
+        return error(429, "rate_limited", "Too many banks linked from here in the last hour. Try again later or disconnect some first.")
     try:
         public_token = req.public_token
         if not public_token:
@@ -141,7 +163,7 @@ def overview(req: OverviewRequest):
             currency = "CAD" if meta.get("currency") == "CAD" else "USD"
             bal = next((t.balance_cents for t in reversed(txns) if t.balance_cents is not None), None)
             acct = {"id": "csv", "name": "Imported account", "mask": None, "type": "depository", "subtype": "checking",
-                    "balance_cents": bal if bal is not None else sum(t.amount_cents for t in txns), "available_cents": None, "limit_cents": None, "currency": currency}
+                    "balance_cents": bal if bal is not None else 0, "available_cents": None, "limit_cents": None, "currency": currency}
             rows = []
             for t in txns:
                 cat, sub = money.categorize(t.description, t.amount_cents)
@@ -152,24 +174,40 @@ def overview(req: OverviewRequest):
         else:
             if not req.connections:
                 return error(400, "bad_request", "No bank connected yet.")
-            conns = [vault.unseal(c) for c in req.connections]
+            def fetch(sealed: str):
+                """One bank's data, or the error that bank alone hit; a broken bank never hides the others."""
+                try:
+                    conn = vault.unseal(sealed)
+                except vault.SealError as exc:
+                    return None, exc
+                try:
+                    return conn, (plaid.accounts(conn["a"]), plaid.transactions(conn["a"]))
+                except plaid.PlaidError as exc:
+                    return conn, exc
 
-            def fetch(conn: dict):
-                return plaid.accounts(conn["a"]), plaid.transactions(conn["a"])
-
-            with ThreadPoolExecutor(max_workers=len(conns)) as pool:
-                fetched = list(pool.map(fetch, conns))
+            with ThreadPoolExecutor(max_workers=len(req.connections)) as pool:
+                fetched = list(pool.map(fetch, req.connections))
             accounts, rows, insts, syncing = [], [], [], False
-            for idx, (conn, (acct_resp, (raw, ready))) in enumerate(zip(conns, fetched)):
+            for idx, (conn, res) in enumerate(fetched):
+                base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None,
+                        "synthetic": bool(conn and conn.get("s")), "connection_index": idx}
+                if isinstance(res, Exception):
+                    code = getattr(res, "code", "connection_invalid")
+                    insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})
+                    continue
+                acct_resp, (raw, ready) = res
                 syncing = syncing or not ready
                 a, t = money.from_plaid(acct_resp, raw)
                 accounts += a
                 rows += t
-                insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "accounts": len(a), "synthetic": bool(conn.get("s")), "connection_index": idx})
-            currency = "CAD" if accounts and all(a["currency"] == "CAD" for a in accounts) else "USD"
-            o = money.overview(accounts, rows, insts, currency, date.today())
+                insts.append({**base, "accounts": len(a)})
+            if not accounts and all("error" in i for i in insts):
+                first = insts[0]["error"]
+                return error(502 if first["code"] != "connection_invalid" else 401, first["code"].lower(), first["message"])
+            o = money.overview(accounts, rows, insts, money.primary_currency(accounts), date.today())
             o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing}
-        o["smoothing_rows"] = money.smoothing_rows(o["accounts"], o["transactions"]) if req.source != "demo" else None
+        if req.source == "demo":
+            o["smoothing_rows"] = None
         return o
     except vault.SealError as exc:
         return error(401, "connection_invalid", str(exc))

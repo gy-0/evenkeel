@@ -48,6 +48,7 @@ export default function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
   const [hidden, setHidden] = useState<string[]>(hiddenRecurring);
+  const [smoothingOpened, setSmoothingOpened] = useState(false);
   const syncTries = useRef(0);
 
   useEffect(() => {
@@ -66,7 +67,6 @@ export default function App() {
       if (label) window.scrollTo(0, 0);
     } catch (e) {
       const err = e as ApiError;
-      if (err.code === "connection_invalid" || err.code === "item_login_required") localStorage.removeItem(STORE);
       setError(err);
     } finally {
       setBusy(null);
@@ -140,7 +140,8 @@ export default function App() {
     if (failed.length) setError({ code: "plaid_remove", message: "Removed from this browser, but Plaid didn't confirm the disconnect. It will expire on its own; you can also revoke it at my.plaid.com.", details: [] });
   };
 
-  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
+  useEffect(() => { window.scrollTo(0, 0); if (tab === "smoothing") setSmoothingOpened(true); }, [tab]);
+  useEffect(() => { if (!source) setSmoothingOpened(false); }, [source]);
 
   useEffect(() => {
     if (!data?.source.syncing || !source) { syncTries.current = 0; return; }
@@ -179,6 +180,7 @@ export default function App() {
   const smoothingRequest = useMemo<AnalyzeRequest | null>(() => {
     if (!data || !source) return null;
     if (source.kind === "demo") return { source: "demo", persona_id: source.persona_id };
+    if (source.kind === "csv") return { source: "csv", csv_text: source.csv_text };
     return data.smoothing_rows?.length ? { source: "linked", transactions: data.smoothing_rows, currency: data.currency } : null;
   }, [data, source]);
 
@@ -208,12 +210,25 @@ export default function App() {
       <main className={busy ? "page busy" : "page"} aria-busy={!!busy}>
         {busy && <div className="toast" role="status">{busy}</div>}
         {error && <ErrorBox error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
+        {data.institutions.filter((i) => i.error).map((i) => (
+          <div key={i.id} className="notice zero_paycheck">
+            <span><b>{i.name}</b> couldn't be refreshed{i.error!.code === "ITEM_LOGIN_REQUIRED" ? ": the bank needs you to sign in again" : `: ${i.error!.message}`}. Your other banks are shown; its accounts are left out until it's fixed.</span>
+            <button className="link" onClick={() => setTab("privacy")}>Disconnect it</button>
+          </div>
+        ))}
+        {(data.other_currencies?.length ?? 0) > 0 && (tab === "home" || tab === "accounts") && (
+          <div className="notice"><span>Accounts in {data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because Evenkeel doesn't convert currencies.</span></div>
+        )}
         {data.source.syncing && <div className="notice"><span>Plaid is still pulling this bank's history. Balances are current; bills and spending fill in automatically as transactions arrive.</span><button className="link" onClick={() => source && load(source)}>Refresh now</button></div>}
         {tab === "home" && <Home d={data} cur={cur} onTab={setTab} hidden={hidden} />}
         {tab === "accounts" && <Accounts d={data} cur={cur} />}
         {tab === "activity" && <Activity d={data} cur={cur} />}
         {tab === "recurring" && <Bills d={data} cur={cur} hidden={hidden} onToggle={toggleHidden} />}
-        {tab === "smoothing" && (smoothingRequest ? <Smoothing request={smoothingRequest} cur={cur} /> : <div className="card empty">Income smoothing needs at least 12 weeks of checking-account history.</div>)}
+        {smoothingOpened && (
+          <div hidden={tab !== "smoothing"}>
+            {smoothingRequest ? <Smoothing request={smoothingRequest} cur={cur} /> : <div className="card empty">Income smoothing needs at least 12 weeks of checking-account history.</div>}
+          </div>
+        )}
         {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
         <footer className="foot">Evenkeel is a read-only money overview, not financial or tax advice. It never moves money.</footer>
       </main>
@@ -333,19 +348,20 @@ function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: 
   const maxCat = Math.max(1, ...cats.map((c) => Math.max(c.cents, c.prior_avg_cents)));
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
   const due = upcoming.reduce((s, r) => s + r.amount_cents, 0);
-  const short = due > d.cash.available_cents;
+  const unknown = d.source.kind === "csv" && !d.source.balance_known;
+  const short = !unknown && due > d.cash.available_cents;
   return (
     <div className="stack">
       <section className="hero-card">
         <div className="nw">
           <span className="label">Net worth</span>
-          <span className="big">{money(d.net_worth.net_cents, cur)}</span>
-          <span className="sub"><Delta cents={d.net_worth.change_cents} cur={cur} /> since last month</span>
+          <span className="big">{unknown ? "—" : money(d.net_worth.net_cents, cur)}</span>
+          <span className="sub">{unknown ? "Your file has no balance column, so balances are unknown." : <><Delta cents={d.net_worth.change_cents} cur={cur} /> since last month</>}</span>
         </div>
-        <Spark points={d.net_worth.history.map((h) => h.net_cents)} />
+        {!unknown && <Spark points={d.net_worth.history.map((h) => h.net_cents)} />}
         <div className="nw-split">
-          <div><span className="label">Assets</span><b>{money(d.net_worth.assets_cents, cur)}</b></div>
-          <div><span className="label">Debts</span><b>{money(d.net_worth.liabilities_cents, cur)}</b></div>
+          <div><span className="label">Assets</span><b>{unknown ? "—" : money(d.net_worth.assets_cents, cur)}</b></div>
+          <div><span className="label">Debts</span><b>{unknown ? "—" : money(d.net_worth.liabilities_cents, cur)}</b></div>
           <div><span className="label">Accounts</span><b>{d.counts.accounts}</b></div>
         </div>
       </section>
@@ -354,11 +370,11 @@ function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: 
         <section className="card">
           <div className="card-head"><h3>Cash</h3><button className="link" onClick={() => onTab("accounts")}>Accounts</button></div>
           <div className="kpis">
-            <div><span className="label">Available now</span><b className="kv">{money(d.cash.available_cents, cur)}</b></div>
+            <div><span className="label">Available now</span><b className="kv">{unknown ? "—" : money(d.cash.available_cents, cur)}</b></div>
             <div><span className="label">Expected bills, 30 days</span><b className={short ? "kv bad" : "kv"}>{money(due, cur)}</b></div>
           </div>
-          <Meter used={due} total={Math.max(d.cash.available_cents, 1)} />
-          <p className="small muted">{short ? "Expected bills are more than your spendable cash." : `${money(d.cash.available_cents - due, cur)} left after the bills Evenkeel expects.`}</p>
+          {!unknown && <Meter used={due} total={Math.max(d.cash.available_cents, 1)} />}
+          <p className="small muted">{unknown ? "Add a CSV with a balance column to see what's left after bills." : short ? "Expected bills are more than your spendable cash." : `${money(d.cash.available_cents - due, cur)} left after the bills Evenkeel expects.`}</p>
           {d.cash.reserved_cents > 0 && <p className="small muted">Not counted: {money(d.cash.reserved_cents, cur)} in CDs, HSAs and tax savings.</p>}
         </section>
 
@@ -397,7 +413,7 @@ function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: 
           {upcoming.length === 0 && <p className="muted small">{d.source.syncing ? "Still reading your transaction history…" : "No repeating payments expected in the next 30 days."}</p>}
           <ul className="list">
             {upcoming.slice(0, 6).map((r) => (
-              <li key={recurringKey(r)}>
+              <li key={recurringKey(r) + r.next_date}>
                 <Avatar name={r.merchant} />
                 <div className="li-main"><b>{pretty(r.merchant)}</b><span className="muted small">Expected {day(r.next_date, false)} · {r.cadence}</span></div>
                 <span className="li-amt">{r.variable ? "~" : ""}{money(r.amount_cents, cur)}</span>
@@ -483,7 +499,7 @@ function Accounts({ d, cur }: { d: Overview; cur: string }) {
       {GROUPS.map((g) => {
         const accts = d.accounts.filter((a) => a.group === g.id);
         if (!accts.length) return null;
-        const total = accts.reduce((s, a) => s + a.balance_cents, 0);
+        const total = accts.filter((a) => a.currency === cur).reduce((s, a) => s + a.balance_cents, 0);
         return (
           <section key={g.id} className="card">
             <div className="card-head"><h3>{g.name}</h3><b className={g.id === "credit" || g.id === "loans" ? "neg" : ""}>{money(total, cur)}</b></div>
@@ -493,11 +509,11 @@ function Accounts({ d, cur }: { d: Overview; cur: string }) {
                   <Avatar name={a.name} />
                   <div className="li-main">
                     <b>{a.name}{a.mask ? ` ··${a.mask}` : ""}</b>
-                    <span className="muted small">{a.subtype || a.type}{a.reserved ? " · not counted as spendable" : ""}{a.available_cents !== null && a.group === "cash" && a.available_cents !== a.balance_cents ? ` · ${money(a.available_cents, cur)} available` : ""}</span>
+                    <span className="muted small">{a.subtype || a.type}{a.reserved ? " · not counted as spendable" : ""}{a.available_cents !== null && a.group === "cash" && a.available_cents !== a.balance_cents ? ` · ${money(a.available_cents, a.currency || cur)} available` : ""}</span>
                     {a.limit_cents ? <Meter used={a.balance_cents} total={a.limit_cents} /> : null}
-                    {a.limit_cents ? <span className="muted small">{Math.round((a.balance_cents / a.limit_cents) * 100)}% of {money(a.limit_cents, cur)} limit</span> : null}
+                    {a.limit_cents ? <span className="muted small">{Math.round((a.balance_cents / a.limit_cents) * 100)}% of {money(a.limit_cents, a.currency || cur)} limit</span> : null}
                   </div>
-                  <span className={g.id === "credit" || g.id === "loans" ? "li-amt neg" : "li-amt"}>{money(a.balance_cents, cur, true)}</span>
+                  <span className={g.id === "credit" || g.id === "loans" ? "li-amt neg" : "li-amt"}>{money(a.balance_cents, a.currency || cur, true)}</span>
                 </li>
               ))}
             </ul>
@@ -523,7 +539,7 @@ function Activity({ d, cur }: { d: Overview; cur: string }) {
     const last = groups[groups.length - 1];
     if (last && last[0] === t.date) last[1].push(t); else groups.push([t.date, [t]]);
   }
-  const total = rows.reduce((s, t) => s + t.amount_cents, 0);
+  const total = rows.filter((t) => (t.currency || cur) === cur).reduce((s, t) => s + t.amount_cents, 0);
   return (
     <div className="stack">
       <div className="card-head"><h2 className="page-title">Activity</h2><span className="muted small">{rows.length} transactions{q || cat || acct ? ` · net ${money(total, cur)}` : ""}</span></div>
@@ -542,7 +558,7 @@ function Activity({ d, cur }: { d: Overview; cur: string }) {
                 <li key={t.id}>
                   <Avatar name={t.merchant || t.name} logo={t.logo} />
                   <div className="li-main"><b>{pretty(t.merchant || t.name)}</b><span className="muted small">{t.category_name} · {t.account_name}{t.pending ? " · pending" : ""}</span></div>
-                  <span className={t.amount_cents > 0 ? "li-amt pos" : "li-amt"}>{t.amount_cents > 0 ? "+" : ""}{money(t.amount_cents, cur, true)}</span>
+                  <span className={t.amount_cents > 0 ? "li-amt pos" : "li-amt"}>{t.amount_cents > 0 ? "+" : ""}{money(t.amount_cents, t.currency || cur, true)}</span>
                 </li>
               ))}
             </ul>
@@ -634,7 +650,7 @@ function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: { d: Overview; 
                 return (
                   <li key={inst.id}>
                     <Avatar name={inst.name} />
-                    <div className="li-main"><b>{inst.name}</b><span className="muted small">{inst.accounts} {inst.accounts === 1 ? "account" : "accounts"}{inst.synthetic ? " · demo data" : ""}</span></div>
+                    <div className="li-main"><b>{inst.name}</b><span className={inst.error ? "small bad" : "muted small"}>{inst.error ? "Needs attention: couldn't be refreshed" : `${inst.accounts} ${inst.accounts === 1 ? "account" : "accounts"}`}{inst.synthetic ? " · demo data" : ""}</span></div>
                     {confirmOne === idx ? (
                       <div className="confirm-inline">
                         <button className="danger" onClick={() => { setConfirmOne(null); onDisconnectOne(idx, inst.name); }}>Disconnect</button>

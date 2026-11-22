@@ -81,7 +81,7 @@ export type Account = {
 };
 export type Txn = {
   id: string; account_id: string; account_name: string; date: string; name: string; merchant: string | null; amount_cents: number;
-  category: string; category_name: string; subcategory: string | null; pending: boolean; logo?: string | null;
+  category: string; category_name: string; subcategory: string | null; pending: boolean; logo?: string | null; currency?: string;
 };
 export type Recurring = {
   merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
@@ -91,7 +91,7 @@ export type Recurring = {
 export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
 export type Overview = {
   as_of: string; currency: string;
-  institutions: { id: string; name: string; color: string | null; accounts: number; synthetic?: boolean; connection_index?: number }[];
+  institutions: { id: string; name: string; color: string | null; accounts: number; synthetic?: boolean; connection_index?: number; error?: { code: string; message: string } }[];
   accounts: Account[];
   net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[] };
   cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number };
@@ -104,6 +104,7 @@ export type Overview = {
   transactions: Txn[];
   counts: { transactions: number; accounts: number };
   smoothing_rows: SmoothingRow[] | null;
+  other_currencies?: string[];
   source: { kind: "demo" | "plaid" | "csv"; persona?: Persona; env?: string; syncing?: boolean; balance_known?: boolean; notes?: string[] };
 };
 export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: string; name: string }[] };

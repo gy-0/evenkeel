@@ -1,0 +1,52 @@
+from datetime import date, timedelta
+
+from evenkeel import households, money
+
+
+def _acct(id, currency="USD", subtype="checking", balance=100_000):
+    return {"id": id, "name": id, "mask": None, "type": "depository", "subtype": subtype, "balance_cents": balance,
+            "available_cents": None, "limit_cents": None, "currency": currency}
+
+
+def _txn(id, acct, d, cents, name):
+    cat, sub = money.categorize(name, cents)
+    return {"id": id, "account_id": acct, "date": d.isoformat(), "name": name, "merchant": None, "amount_cents": cents,
+            "category": cat, "subcategory": sub, "pending": False}
+
+
+def test_other_currency_accounts_are_listed_but_not_summed():
+    accts = [_acct("us", "USD"), _acct("us2", "USD"), _acct("ca", "CAD", balance=500_000)]
+    o = money.overview(accts, [], [], money.primary_currency(accts), date(2026, 11, 22))
+    assert o["currency"] == "USD" and o["other_currencies"] == ["CAD"]
+    assert o["net_worth"]["assets_cents"] == 200_000
+    assert {a["id"] for a in o["accounts"]} == {"us", "us2", "ca"}
+
+
+def test_reserved_cash_is_not_spendable():
+    accts = [_acct("chk"), _acct("cd", subtype="cd"), {**_acct("tax", subtype="savings"), "name": "Tax savings"}]
+    o = money.overview(accts, [], [], "USD", date(2026, 11, 22))
+    assert o["cash"]["available_cents"] == 100_000 and o["cash"]["reserved_cents"] == 200_000
+
+
+def test_weekly_bills_count_every_occurrence_in_30_days():
+    today = date(2026, 11, 22)
+    txns = [_txn(f"g{i}", "chk", today - timedelta(days=7 * i), -2_000, "WEEKLY GYM") for i in range(1, 9)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    gym = [u for u in o["upcoming"] if u["merchant"] == "WEEKLY GYM"]
+    assert len(gym) == 5 and o["cash"]["due_30_cents"] == 10_000
+
+
+def test_smoothing_rows_ignore_the_activity_cap():
+    h = households.build("maya", date(2026, 11, 22))
+    extra = [_txn(f"c{i}", "maya-card", date(2026, 11, 20), -100, "COFFEE") for i in range(2000)]
+    o = money.overview(h["accounts"], h["transactions"] + extra, h["institutions"], "USD", date(2026, 11, 22))
+    checking = [t for t in h["transactions"] if t["account_id"] == "maya-checking"]
+    assert len(o["transactions"]) == 1500 and len(o["smoothing_rows"]) == len(checking)
+
+
+def test_price_change_needs_only_one_earlier_charge():
+    today = date(2026, 11, 22)
+    amounts = [-1549, -1799, -1799]
+    txns = [_txn(f"n{i}", "chk", today - timedelta(days=30 * (3 - i)), a, "NETFLIX") for i, a in enumerate(amounts)]
+    rec = money.recurring(money.overview([_acct("chk")], txns, [], "USD", today)["transactions"], today)
+    assert rec and rec[0]["price_change"] == {"from_cents": 1549, "to_cents": 1799, "date": txns[1]["date"]}
