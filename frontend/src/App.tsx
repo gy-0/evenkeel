@@ -592,7 +592,7 @@ function SettingsPanel({ s, cur, onClose, onApply }: { s: Settings; cur: string;
         <label>Starting buffer a year ago ({sym}) <span className="muted">blank uses your statement balance</span><input inputMode="decimal" placeholder="from statement" value={f.starting_buffer} onChange={(e) => setF({ ...f, starting_buffer: e.target.value })} /></label>
         <label>Never let the buffer go below ({sym})<input inputMode="decimal" value={f.floor} onChange={(e) => setF({ ...f, floor: e.target.value })} /></label>
         <label>Current balance ({sym}) <span className="muted">optional, overrides the file</span><input inputMode="decimal" value={f.current_balance} onChange={(e) => setF({ ...f, current_balance: e.target.value })} /></label>
-        <label>Last year's total tax ({sym}) <span className="muted">optional, for the safe-harbor target</span><input inputMode="decimal" value={f.prior_year_tax} onChange={(e) => setF({ ...f, prior_year_tax: e.target.value })} /></label>
+        <label>Last year's total tax ({sym}) <span className="muted">optional, {f.country === "CA" ? "for the prior-year instalment option" : "for the safe-harbor target"}</span><input inputMode="decimal" value={f.prior_year_tax} onChange={(e) => setF({ ...f, prior_year_tax: e.target.value })} /></label>
         {f.country === "US" && (
           <label className="check"><input type="checkbox" checked={f.high_income} onChange={(e) => setF({ ...f, high_income: e.target.checked })} /> Last year's AGI was over $150k (110% safe harbor)</label>
         )}
