@@ -653,6 +653,7 @@ function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: { d: Overview; 
         <ul className="checks">
           <li><b>No subscription and nothing to cancel.</b></li>
           <li><b>Disconnect deletes the link.</b> Plainsight calls Plaid's item removal for every bank, so the access stops at Plaid too, and clears this browser.</li>
+          <li><b>Logos without tracking.</b> Icons for well-known merchants and banks are fetched by Plainsight's server using only the company's website name, then cached. Your browser never contacts an icon service, and nothing about your transactions is sent.</li>
         </ul>
         {linked && (
           <>
