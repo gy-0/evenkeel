@@ -193,7 +193,7 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
           ))}
         </ul>
       )}
-      {rows.length > 4 && <button className="link small show-all" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}
+      {rows.length > 4 && <button className="link show-all" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}
       {res.suggestions.length > 0 && !latest && <p className="muted small">{res.suggestions.join(" · ")}</p>}
       <div className="ask-foot">
         {res.method.length > 0 && (

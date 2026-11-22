@@ -351,7 +351,7 @@ button.link.small:hover { color: var(--accent); }
 button.chip { cursor: pointer; font: inherit; font-size: 13px; transition: border-color .15s, color .15s, background .15s; }
 button.chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
-.ask-thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; max-height: min(70vh, 720px); overflow-y: auto; scroll-padding: 12px; }
+.ask-thread { list-style: none; margin: 0; padding: 8px 0 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px); mask-image: linear-gradient(to bottom, transparent 0, #000 18px); display: flex; flex-direction: column; gap: 16px; max-height: min(70vh, 720px); overflow-y: auto; scroll-padding: 12px; }
 .ask-turn { display: flex; flex-direction: column; gap: 8px; animation: ask-in .28s ease-out both; }
 .ask-q { display: flex; justify-content: flex-end; }
 .ask-q span { background: var(--accent); color: var(--accent-fg); padding: 8px 14px; border-radius: 16px 16px 4px 16px; max-width: 85%; font-size: 14px; }
@@ -372,7 +372,7 @@ button.chip:hover { border-color: var(--accent); color: var(--accent); backgroun
 .ask-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .list.compact li { padding: 7px 0; }
 .list.compact .avatar { width: 30px; height: 30px; border-radius: 8px; font-size: 13px; }
-.show-all { margin: 2px 0 4px; }
+.show-all { margin: 2px 0 4px; font-size: 13px; }
 .ask-foot { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 6px; }
 .ask-method { font-size: 14px; }
 .ask-method summary { cursor: pointer; color: var(--accent); font-weight: 500; }

@@ -88,7 +88,6 @@ MERCHANTS: tuple[tuple[str, str], ...] = (
     (r"shoppers drug", "shoppersdrugmart.ca"),
     # bills, insurance, telecom, utilities, loans
     (r"geico", "geico.com"),
-    (r"providence health", "providence.org"),
     (r"progressive", "progressive.com"),
     (r"state farm", "statefarm.com"),
     (r"intact insurance", "intact.ca"),
