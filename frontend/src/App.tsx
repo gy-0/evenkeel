@@ -346,7 +346,7 @@ function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: 
           {d.insights.length === 0 && <p className="muted small">Nothing unusual. Evenkeel will flag price hikes, spending spikes and bills that outrun your cash.</p>}
           <ul className="insights">
             {d.insights.slice(0, 4).map((i) => (
-              <li key={i.title} className={"insight " + i.tone}>
+              <li key={i.title + i.body} className={"insight " + i.tone}>
                 <b>{i.title}</b>
                 <span>{i.body}</span>
                 {i.action === "smoothing" && <button className="link" onClick={() => onTab("smoothing")}>Set up a steady paycheck →</button>}

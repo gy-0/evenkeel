@@ -115,9 +115,14 @@ def accounts(access_token: str) -> dict:
     return call("/accounts/get", {"access_token": access_token})
 
 
-def transactions(access_token: str, wait_seconds: float = 20) -> tuple[list[dict], bool]:
-    """Full history via /transactions/sync. Returns (transactions, ready). Waits briefly for a new Item's first pull."""
+def transactions(access_token: str, wait_seconds: float = 20, settle_new: bool = False) -> tuple[list[dict], bool]:
+    """Full history via /transactions/sync. Returns (transactions, ready). Waits briefly for a new Item's first pull.
+
+    Plaid reports HISTORICAL_UPDATE_COMPLETE a few seconds before every transaction is visible, so for a
+    brand-new Item (settle_new) it also waits until two polls in a row return the same count.
+    """
     deadline = time.monotonic() + wait_seconds
+    settle: int | None = -1 if settle_new else None
     while True:
         cursor, added, modified, removed, status = None, {}, {}, set(), None
         while True:
@@ -143,9 +148,12 @@ def transactions(access_token: str, wait_seconds: float = 20) -> tuple[list[dict
         added.update(modified)
         rows = [t for k, t in added.items() if k not in removed]
         ready = status == "HISTORICAL_UPDATE_COMPLETE" or (status is None and bool(rows))
+        if ready and settle is not None:
+            ready = len(rows) == settle and len(rows) > 0
+            settle = len(rows)
         if ready or time.monotonic() > deadline:
             return rows, ready
-        time.sleep(1.5)
+        time.sleep(2.5 if settle is not None else 1.5)
 
 
 def remove(access_token: str) -> None:

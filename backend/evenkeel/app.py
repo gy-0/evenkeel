@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 from . import ai, csvimport, engine, evals, households, money, plaid, service, synthetic, vault
 
@@ -105,6 +106,7 @@ def plaid_connect(req: TokenRequest):
         synthetic = not req.public_token
         access, item_id = plaid.exchange(public_token)
         inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
+        plaid.transactions(access, wait_seconds=30, settle_new=True)
         inst = plaid.institution(inst_id)
         return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "s": synthetic}), "institution": inst["name"]}
     except plaid.PlaidError as exc:
@@ -150,11 +152,15 @@ def overview(req: OverviewRequest):
         else:
             if not req.connections:
                 return error(400, "bad_request", "No bank connected yet.")
+            conns = [vault.unseal(c) for c in req.connections]
+
+            def fetch(conn: dict):
+                return plaid.accounts(conn["a"]), plaid.transactions(conn["a"])
+
+            with ThreadPoolExecutor(max_workers=len(conns)) as pool:
+                fetched = list(pool.map(fetch, conns))
             accounts, rows, insts, syncing = [], [], [], False
-            for sealed in req.connections:
-                conn = vault.unseal(sealed)
-                acct_resp = plaid.accounts(conn["a"])
-                raw, ready = plaid.transactions(conn["a"])
+            for conn, (acct_resp, (raw, ready)) in zip(conns, fetched):
                 syncing = syncing or not ready
                 a, t = money.from_plaid(acct_resp, raw)
                 accounts += a
