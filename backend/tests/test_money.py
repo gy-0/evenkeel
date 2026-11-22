@@ -95,3 +95,31 @@ def test_paycheck_uses_the_checking_currency():
     txns = [_txn("p", "chk", today, 100_000, "STRIPE PAYOUT")]
     o = money.overview([_acct("chk", "USD"), card, inv], txns, [], money.primary_currency([_acct("chk"), card, inv]), today)
     assert o["currency"] == "CAD" and o["smoothing_currency"] == "USD" and len(o["smoothing_rows"]) == 1
+
+
+def test_generic_autopay_paired_with_card_credit_is_a_transfer():
+    today = date(2026, 11, 22)
+    card = {**_acct("cc", subtype="credit card", balance=0), "type": "credit"}
+    leg = lambda i, a, amt: {**_txn(i, a, today - timedelta(days=3), amt, "AUTOMATIC PAYMENT"), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"}
+    other = {**_txn("loan", "chk", today - timedelta(days=2), -30_000, "AUTOMATIC PAYMENT"), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"}
+    txns = [leg("d", "chk", -50_000), leg("c", "cc", 50_000), other]
+    money.overview([_acct("chk"), card], txns, [], "USD", today)
+    by = {t["id"]: t for t in txns}
+    assert not money.counts_as_flow(by["d"]) and not money.counts_as_flow(by["c"]) and money.counts_as_flow(by["loan"])
+
+
+def test_paycheck_prefers_the_currency_with_enough_history():
+    today = date(2026, 11, 22)
+    txns = [_txn(f"c{i}", "cad", today - timedelta(days=14 * i), 100_000, "STRIPE PAYOUT") for i in range(13)]
+    txns.append(_txn("u", "usd", today - timedelta(days=5), 100_000, "STRIPE PAYOUT"))
+    o = money.overview([_acct("cad", "CAD"), _acct("usd", "USD")], txns, [], "USD", today)
+    assert o["smoothing_currency"] == "CAD"
+
+
+def test_monthly_total_follows_the_latest_charge():
+    today = date(2026, 11, 22)
+    amounts = [-1000, -1000, -1500]
+    txns = [{**_txn(f"s{i}", "chk", today - timedelta(days=30 * (2 - i) + 1), a, "STREAMCO"), "category": "ENTERTAINMENT"} for i, a in enumerate(amounts)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    r = next(r for r in o["recurring"] if r["merchant"] == "STREAMCO")
+    assert r["monthly_cents"] == 1500 and r["price_change"] is None

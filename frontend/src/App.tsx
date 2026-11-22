@@ -354,7 +354,8 @@ function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: 
   const maxCat = Math.max(1, ...cats.map((c) => Math.max(c.cents, c.prior_avg_cents)));
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
   const due = upcoming.reduce((s, r) => s + r.amount_cents, 0);
-  const unknown = d.source.kind === "csv" && !d.source.balance_known;
+  const missing = d.source.missing ?? [];
+  const unknown = (d.source.kind === "csv" && !d.source.balance_known) || (missing.length > 0 && d.counts.accounts === 0);
   const short = !unknown && due > d.cash.available_cents;
   return (
     <div className="stack">
@@ -362,7 +363,8 @@ function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: 
         <div className="nw">
           <span className="label">Net worth</span>
           <span className="big">{unknown ? "—" : money(d.net_worth.net_cents, cur)}</span>
-          <span className="sub">{unknown ? "Your file has no balance column, so balances are unknown." : <><Delta cents={d.net_worth.change_cents} cur={cur} /> since last month</>}</span>
+          <span className="sub">{unknown ? (d.source.kind === "csv" ? "Your file has no balance column, so balances are unknown." : "Your bank isn't answering right now, so balances are unavailable. Reconnect or remove it in Privacy.") : <><Delta cents={d.net_worth.change_cents} cur={cur} /> since last month</>}</span>
+          {!unknown && missing.length > 0 && <span className="sub">Not included: {missing.join(", ")} (needs attention)</span>}
         </div>
         {!unknown && <Spark points={d.net_worth.history.map((h) => h.net_cents)} />}
         <div className="nw-split">
@@ -377,10 +379,10 @@ function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: 
           <div className="card-head"><h3>Cash</h3><button className="link" onClick={() => onTab("accounts")}>Accounts</button></div>
           <div className="kpis">
             <div><span className="label">Available now</span><b className="kv">{unknown ? "—" : money(d.cash.available_cents, cur)}</b></div>
-            <div><span className="label">Expected bills, 30 days</span><b className={short ? "kv bad" : "kv"}>{money(due, cur)}</b></div>
+            <div><span className="label">Expected bills, 30 days</span><b className={short ? "kv bad" : "kv"}>{unknown && d.source.kind !== "csv" ? "—" : money(due, cur)}</b></div>
           </div>
           {!unknown && <Meter used={due} total={Math.max(d.cash.available_cents, 1)} />}
-          <p className="small muted">{unknown ? "Add a CSV with a balance column to see what's left after bills." : short ? "Expected bills are more than your spendable cash." : `${money(d.cash.available_cents - due, cur)} left after the bills Evenkeel expects.`}</p>
+          <p className="small muted">{unknown ? (d.source.kind === "csv" ? "Add a CSV with a balance column to see what's left after bills." : "Balances return when your bank does.") : short ? "Expected bills are more than your spendable cash." : `${money(d.cash.available_cents - due, cur)} left after the bills Evenkeel expects.`}</p>
           {d.cash.reserved_cents > 0 && <p className="small muted">Not counted: {money(d.cash.reserved_cents, cur)} in CDs, HSAs and tax savings.</p>}
         </section>
 

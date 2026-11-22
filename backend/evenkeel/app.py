@@ -111,8 +111,17 @@ def connect_allowed(ip: str) -> bool:
     return len(_connects.get(ip, [])) < CONNECT_LIMIT_PER_IP and sum(map(len, _connects.values())) < CONNECT_LIMIT_TOTAL
 
 
-def record_connect(ip: str) -> None:
-    _connects.setdefault(ip, []).append(time.time())
+def reserve_connect(ip: str) -> float:
+    """Claim a slot before talking to Plaid so overlapping links can't outrun the cap."""
+    stamp = time.time()
+    _connects.setdefault(ip, []).append(stamp)
+    return stamp
+
+
+def release_connect(ip: str, stamp: float) -> None:
+    """Give the slot back when no Item was created."""
+    if stamp in _connects.get(ip, []):
+        _connects[ip].remove(stamp)
 
 
 def client_ip(request: Request) -> str:
@@ -126,6 +135,8 @@ def plaid_connect(req: TokenRequest, request: Request):
     ip = client_ip(request)
     if not connect_allowed(ip):
         return error(429, "rate_limited", "Too many banks linked from here in the last hour. Try again later or disconnect some first.")
+    slot = reserve_connect(ip)
+    created = False
     try:
         public_token = req.public_token
         if not public_token:
@@ -134,7 +145,7 @@ def plaid_connect(req: TokenRequest, request: Request):
             public_token = plaid.sandbox_public_token(req.institution_id)
         synthetic = not req.public_token
         access, item_id = plaid.exchange(public_token)
-        record_connect(ip)
+        created = True
         inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
         linked = []
         for sealed in req.existing:
@@ -154,6 +165,9 @@ def plaid_connect(req: TokenRequest, request: Request):
         return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "s": synthetic}), "institution": inst["name"]}
     except plaid.PlaidError as exc:
         return plaid_error(exc)
+    finally:
+        if not created:
+            release_connect(ip, slot)
 
 
 @app.post("/api/plaid/remove")
@@ -230,7 +244,7 @@ def overview(req: OverviewRequest):
                 rows += t
                 insts.append({**base, "accounts": len(a)})
             o = money.overview(accounts, rows, insts, money.primary_currency(accounts), date.today())
-            o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing}
+            o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
         if req.source == "demo":
             o["smoothing_rows"] = None
         return o

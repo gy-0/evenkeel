@@ -169,6 +169,9 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
         variable = change is None and statistics.pstdev(recent) > 0.03 * statistics.mean(recent)
         if variable and rows[-1]["category"] in ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL"):
             continue
+        # A fixed bill whose latest charge moved: budget the new charge now; the price alert still waits for a second one.
+        if variable and len(amounts) >= 3 and len(set(amounts[-3:-1])) == 1:
+            variable = False
         out.append({
             "merchant": rows[-1].get("merchant") or rows[-1]["name"],
             "category": rows[-1]["category"],
@@ -196,6 +199,36 @@ def primary_currency(accounts: list[dict]) -> str:
     return max(sorted(counts), key=lambda c: (counts[c], c == "USD")) if counts else "USD"
 
 
+PAYCHECK_MIN_DAYS = 84
+
+
+def paycheck_currency_for(checking: list[dict], txns: list[dict]) -> str:
+    """The checking currency Paycheck can run on: enough posted history first, then the most accounts."""
+    ids = {a["id"]: a["currency"] for a in checking}
+    span: dict[str, list[date]] = defaultdict(list)
+    for t in txns:
+        if t["account_id"] in ids and not t.get("pending"):
+            span[ids[t["account_id"]]].append(date.fromisoformat(t["date"]))
+    covered = {c for c, ds in span.items() if (max(ds) - min(ds)).days >= PAYCHECK_MIN_DAYS}
+    pool = [a for a in checking if a["currency"] in covered] or checking
+    return primary_currency(pool)
+
+
+def pair_card_payments(txns: list[dict]) -> None:
+    """A generic loan-payment debit from checking that matches a payment credit on a card is the same card payoff."""
+    credits = [t for t in txns if t.get("on_credit") and t["category"] == "LOAN_PAYMENTS" and t["amount_cents"] > 0 and not NON_CARD_LOAN.search(t["name"])]
+    used: set[str] = set()
+    for t in txns:
+        if t.get("on_credit") or t["category"] != "LOAN_PAYMENTS" or t["amount_cents"] >= 0 or NON_CARD_LOAN.search(t["name"]) or is_card_payment(t):
+            continue
+        d = date.fromisoformat(t["date"])
+        for c in credits:
+            if c["id"] not in used and c["amount_cents"] == -t["amount_cents"] and c.get("currency") == t.get("currency") and abs((date.fromisoformat(c["date"]) - d).days) <= 5:
+                used.add(c["id"])
+                t["subcategory"] = c["subcategory"] = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"
+                break
+
+
 def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], currency: str, as_of: date | None = None) -> dict:
     """Totals cover only accounts in `currency`; accounts in another currency are listed but never summed or converted."""
     as_of = as_of or max((date.fromisoformat(t["date"]) for t in txns), default=date.today())
@@ -207,13 +240,14 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         t["currency"] = a["currency"] if a else currency
         t["on_credit"] = bool(a and a["group"] == "credit")
     txns.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
+    pair_card_payments(txns)
     all_txns = txns
     accts = {k: a for k, a in all_accts.items() if a["currency"] == currency}
     txns = [t for t in all_txns if t["account_id"] in accts]
     foreign = sorted({a["currency"] for a in all_accts.values() if a["currency"] != currency})
     # Paycheck runs on checking accounts in one currency, chosen by where the checking accounts are, not by the overview total.
     checking = [a for a in all_accts.values() if a["type"] == "depository" and a.get("subtype") in ("checking", "chequing", None)]
-    paycheck_currency = primary_currency(checking) if checking else currency
+    paycheck_currency = paycheck_currency_for(checking, all_txns) if checking else currency
     paycheck_accts = [a for a in all_accts.values() if a["currency"] == paycheck_currency]
 
     assets = sum(a["balance_cents"] for a in accts.values() if not is_liability(a) and a["group"] != "other")

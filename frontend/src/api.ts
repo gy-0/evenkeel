@@ -106,7 +106,7 @@ export type Overview = {
   smoothing_rows: SmoothingRow[] | null;
   other_currencies?: string[];
   smoothing_currency?: string;
-  source: { kind: "demo" | "plaid" | "csv"; persona?: Persona; env?: string; syncing?: boolean; balance_known?: boolean; notes?: string[] };
+  source: { kind: "demo" | "plaid" | "csv"; persona?: Persona; env?: string; syncing?: boolean; balance_known?: boolean; notes?: string[]; missing?: string[] };
 };
 export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: string; name: string }[] };
 
