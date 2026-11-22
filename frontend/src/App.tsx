@@ -86,7 +86,8 @@ export default function App() {
     setError(null);
     try {
       const r = await postJson<{ connection: string; institution: string }>("/api/plaid/connect", payload);
-      const list = [...(source?.kind === "plaid" ? source.connections : []), r.connection];
+      const existing = source?.kind === "plaid" ? source.connections : savedConnections();
+      const list = [...existing.filter((c) => c !== r.connection), r.connection];
       localStorage.setItem(STORE, JSON.stringify(list));
       setTab("home");
       await load({ kind: "plaid", connections: list }, `Pulling accounts and transactions from ${r.institution}…`);
@@ -139,7 +140,9 @@ export default function App() {
   }, [data, source]);
 
   if (!data) {
+    const saved = savedConnections();
     return <Welcome personas={personas} plaid={plaid} busy={busy} error={error} onDismiss={() => setError(null)} onDemo={(id) => load({ kind: "demo", persona_id: id })}
+      linked={saved.length} onResume={() => load({ kind: "plaid", connections: saved }, "Refreshing your accounts…")}
       onLink={openLink} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => load({ kind: "csv", csv_text: t }, "Reading your file…")} />;
   }
 
@@ -184,7 +187,7 @@ export default function App() {
   );
 }
 
-function Welcome(p: { personas: Persona[]; plaid: PlaidStatus | null; busy: string | null; error: ApiError | null; onDismiss: () => void; onDemo: (id: string) => void; onLink: () => void; onSandbox: (id: string, name: string) => void; onCsv: (t: string) => void }) {
+function Welcome(p: { linked: number; onResume: () => void; personas: Persona[]; plaid: PlaidStatus | null; busy: string | null; error: ApiError | null; onDismiss: () => void; onDemo: (id: string) => void; onLink: () => void; onSandbox: (id: string, name: string) => void; onCsv: (t: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const readFile = (f: File | undefined) => {
@@ -207,6 +210,12 @@ function Welcome(p: { personas: Persona[]; plaid: PlaidStatus | null; busy: stri
       </section>
       {p.busy && <div className="toast" role="status">{p.busy}</div>}
       {p.error && <ErrorBox error={p.error} onDismiss={p.onDismiss} />}
+      {p.linked > 0 && (
+        <div className="notice resume">
+          <span>You have {p.linked} linked {p.linked === 1 ? "bank" : "banks"}. A bank you connect below is added to {p.linked === 1 ? "it" : "them"}.</span>
+          <button className="link" disabled={!!p.busy} onClick={p.onResume}>Back to my accounts</button>
+        </div>
+      )}
 
       <section className="card connect">
         <div className="connect-main">
