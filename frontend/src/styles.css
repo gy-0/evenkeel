@@ -2,7 +2,7 @@
   --bg: #faf8f4;
   --surface: #ffffff;
   --text: #1a1f1c;
-  --text-muted: rgba(26, 31, 28, 0.6);
+  --text-muted: rgba(26, 31, 28, 0.72);
   --border: rgba(26, 31, 28, 0.1);
   --accent: #1f5c4a;
   --accent-soft: #e6f0ec;
@@ -206,3 +206,9 @@ button.confirm { background: var(--surface); border: 1px solid var(--accent); co
   .drop-actions { align-items: flex-start; }
 }
 button.forget { margin-top: 18px; color: var(--bad); border-color: rgba(179, 65, 46, 0.3); }
+@media (max-width: 480px) {
+  .tabs { flex-wrap: wrap; overflow-x: visible; }
+  .tab { padding: 10px 10px; min-height: 44px; }
+  button.ghost, button.primary, select, input { min-height: 44px; }
+  .chart text { font-size: 22px; }
+}

@@ -12,7 +12,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "privacy", label: "Privacy & method" },
 ];
 
-const SESSION_URL = "https://app.devin.ai/sessions/049ce9340021469eaa184847f7444c4c";
 
 export default function App() {
   const [personas, setPersonas] = useState<Persona[]>([]);
@@ -42,12 +41,28 @@ export default function App() {
       const r = await analyze({ ...req, overrides: ov, settings: st });
       setData(r);
       setBase(req);
+      window.scrollTo(0, 0);
     } catch (e) {
       setError(e as ApiError);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const demo = q.get("demo");
+    if (demo) {
+      const t = q.get("tab") as Tab | null;
+      if (t && TABS.some((x) => x.id === t)) setTab(t);
+      run({ source: "demo", persona_id: demo }, {}, undefined);
+    }
+  }, [run]);
+
+  useEffect(() => {
+    const url = base?.source === "demo" && data ? `?demo=${base.persona_id}&tab=${tab}` : window.location.pathname;
+    window.history.replaceState(null, "", url);
+  }, [base, data, tab]);
 
   const start = (req: AnalyzeRequest) => {
     setOverrides({});
@@ -128,7 +143,6 @@ export default function App() {
 
       <footer className="foot">
         <span>Evenkeel is an estimate tool, not financial or tax advice. It never moves money.</span>
-        <a href={SESSION_URL} target="_blank" rel="noreferrer">Request changes</a>
       </footer>
 
       {showSettings && <SettingsPanel s={data.settings} cur={cur} onClose={() => setShowSettings(false)} onApply={applySettings} />}
@@ -363,7 +377,7 @@ function BacktestView({ d, cur }: { d: Analysis; cur: string }) {
             </tbody>
           </table>
         </div>
-        <p className="muted small">The buffer starts at your starting buffer ({money(Math.round(d.settings.starting_buffer * 100), cur)}) and only counts income after tax minus your paychecks, so it shows the smoothing on its own, not your real account balance.</p>
+        <p className="muted small">The buffer starts at {d.starting_buffer.source === "statement" ? `your statement balance on ${day(d.starting_buffer.date)}` : "your starting buffer"} ({money(d.starting_buffer.cents, cur)}) and only counts income after tax minus your paychecks, so it shows the smoothing on its own, not your real account balance.</p>
       </section>
     </>
   );
@@ -433,9 +447,9 @@ function TaxView({ d, cur }: { d: Analysis; cur: string }) {
   return (
     <>
       <section className="band compact">
-        <Stat label="Hold for taxes now" value={money(t.reserve_cents, cur)} sub={`set aside ${money(t.set_aside_ytd_cents, cur)} − paid ${money(t.paid_ytd_cents, cur)} this year`} />
+        <Stat label="Hold for taxes now" value={money(t.reserve_cents, cur)} sub={t.due_by_next_cents > t.accrued_cents ? `covers what's still owed by ${day(t.next_due?.due ?? "")}: ${t.next_due?.quarter ?? 4} × ${money(t.installment_cents, cur)} − ${money(t.paid_ytd_cents, cur)} paid` : `set aside ${money(t.set_aside_ytd_cents, cur)} − paid ${money(t.paid_ytd_cents, cur)} this year`} />
         <Stat label={nd ? `Next ${ca ? "instalment" : "estimated payment"}` : "Next payment"} value={nd ? money(nd.target_cents, cur) : "—"} sub={nd ? `due ${day(nd.due)}` : "none scheduled"} />
-        <Stat label={t.basis === "prior_year" ? "Safe-harbor target" : "Projected tax"} value={money(t.annual_target_cents, cur)} sub={t.basis === "prior_year" ? (ca ? "based on last year's tax (prior-year option)" : "pay at least this to avoid underpayment penalties") : `${(t.rate_bp / 100).toFixed(0)}% of projected self-employment income`} />
+        <Stat label={ca ? "Instalment target for the year" : t.basis === "prior_year" ? "Safe-harbor target" : "Projected tax"} value={money(t.annual_target_cents, cur)} sub={t.basis === "prior_year" ? (ca ? "based on last year's tax (prior-year option)" : "pay at least this to avoid underpayment penalties") : `${(t.rate_bp / 100).toFixed(0)}% of projected self-employment income`} />
       </section>
       <section className="card">
         <h3>{t.year} {ca ? "instalments" : "quarterly estimates"}</h3>
@@ -445,7 +459,7 @@ function TaxView({ d, cur }: { d: Analysis; cur: string }) {
               <span className="qn">{ca ? "Instalment" : "Q"}{ca ? " " : ""}{p.quarter}</span>
               <span className="qd">Due {day(p.due)}</span>
               <span className="qv">{money(p.target_cents, cur)}</span>
-              <span className="qs">{money(p.income_cents, cur)} earned · {money(p.set_aside_cents, cur)} set aside</span>
+              <span className="qs">{money(p.income_cents, cur)} earned · {money(p.set_aside_cents, cur)} set aside · {money(p.paid_cents, cur)} paid</span>
               <span className="qtag">{p.status === "past" ? "Past" : p.status === "current" ? "Current" : "Upcoming"}</span>
             </div>
           ))}
@@ -516,7 +530,7 @@ function SettingsPanel({ s, cur, onClose, onApply }: { s: Settings; cur: string;
     country: s.country,
     tax_rate_pct: String(s.tax_rate_pct),
     schedule: s.schedule,
-    starting_buffer: String(s.starting_buffer),
+    starting_buffer: s.starting_buffer === null ? "" : String(s.starting_buffer),
     floor: String(s.floor),
     current_balance: s.current_balance === null ? "" : String(s.current_balance),
     prior_year_tax: s.prior_year_tax === null ? "" : String(s.prior_year_tax),
@@ -536,7 +550,7 @@ function SettingsPanel({ s, cur, onClose, onApply }: { s: Settings; cur: string;
       country: f.country,
       tax_rate_pct: rate,
       schedule: f.schedule,
-      starting_buffer: num(f.starting_buffer) ?? 0,
+      starting_buffer: num(f.starting_buffer),
       floor: num(f.floor) ?? 0,
       current_balance: num(f.current_balance),
       prior_year_tax: num(f.prior_year_tax),
@@ -549,7 +563,7 @@ function SettingsPanel({ s, cur, onClose, onApply }: { s: Settings; cur: string;
       <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={submit} aria-label="Settings">
         <div className="card-head"><h3>Settings</h3><button type="button" className="ghost" onClick={onClose}>Close</button></div>
         <label>Country
-          <select value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })}>
+          <select value={f.country} onChange={(e) => setF({ ...f, country: e.target.value, tax_rate_pct: f.tax_rate_pct === (f.country === "CA" ? "25" : "28") ? (e.target.value === "CA" ? "25" : "28") : f.tax_rate_pct })}>
             <option value="US">United States</option><option value="CA">Canada</option>
           </select>
         </label>
@@ -560,7 +574,7 @@ function SettingsPanel({ s, cur, onClose, onApply }: { s: Settings; cur: string;
           </select>
         </label>
         <label>Set aside for tax (%)<input inputMode="decimal" value={f.tax_rate_pct} onChange={(e) => setF({ ...f, tax_rate_pct: e.target.value })} /></label>
-        <label>Starting buffer a year ago ({sym})<input inputMode="decimal" value={f.starting_buffer} onChange={(e) => setF({ ...f, starting_buffer: e.target.value })} /></label>
+        <label>Starting buffer a year ago ({sym}) <span className="muted">blank uses your statement balance</span><input inputMode="decimal" placeholder="from statement" value={f.starting_buffer} onChange={(e) => setF({ ...f, starting_buffer: e.target.value })} /></label>
         <label>Never let the buffer go below ({sym})<input inputMode="decimal" value={f.floor} onChange={(e) => setF({ ...f, floor: e.target.value })} /></label>
         <label>Current balance ({sym}) <span className="muted">optional, overrides the file</span><input inputMode="decimal" value={f.current_balance} onChange={(e) => setF({ ...f, current_balance: e.target.value })} /></label>
         <label>Last year's total tax ({sym}) <span className="muted">optional, for the safe-harbor target</span><input inputMode="decimal" value={f.prior_year_tax} onChange={(e) => setF({ ...f, prior_year_tax: e.target.value })} /></label>

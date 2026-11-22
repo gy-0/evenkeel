@@ -5,7 +5,7 @@ set-aside, a 12-month backtest and a runway forecast. Same input -> same output.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from .models import INCOME_LABELS, TAXABLE_LABELS, Classified
@@ -26,6 +26,7 @@ class Settings:
     tax_rate_bp: int = 2800  # basis points: 2800 = 28.00%
     schedule: str = "semimonthly"  # or "monthly"
     starting_buffer_cents: int = 0
+    starting_buffer_set: bool = False
     floor_cents: int = 0
     current_balance_cents: int | None = None
     prior_year_tax_cents: int | None = None
@@ -150,7 +151,12 @@ def backtest(events: list[dict], window_start: date, window_end: date, pay: int,
         carry = row["buffer_end_cents"]
 
     rows = list(months.values())
-    full = [r for r in rows if r["paychecks"] == checks_per_month(s.schedule)]
+    first_full = date(window_start.year, window_start.month, 1) if window_start.day == 1 else add_months(window_start, 1)
+    last_full = add_months(window_end, 1) - timedelta(days=1)
+    complete = last_full if window_end == last_full else date(window_end.year, window_end.month, 1) - timedelta(days=1)
+    for r in rows:
+        r["partial"] = not (first_full <= date.fromisoformat(r["month"] + "-01") <= complete)
+    full = [r for r in rows if not r["partial"] and r["paychecks"] == checks_per_month(s.schedule)]
     steady = pay * checks_per_month(s.schedule)
     lean = [r["month"] for r in full if r["net_cents"] < steady]
     nets = [r["net_cents"] for r in full]
@@ -199,11 +205,15 @@ def taxes(events: list[dict], rows: list[Classified], as_of: date, s: Settings) 
         annual_target = s.prior_year_tax_cents * mult // 100
     else:
         basis = "current_year"
-        annual_target = projected_tax * 90 // 100
+        annual_target = projected_tax * (100 if s.country == "CA" else 90) // 100
     installment = annual_target // 4
+    payments = sorted((c.txn.date, -c.txn.amount_cents) for c in rows if c.label == "tax_payment" and pay_from <= c.txn.date <= as_of)
 
     out = []
+    prev_due = pay_from - timedelta(days=1)
     for p in periods:
+        paid_p = sum(v for d, v in payments if prev_due < d <= p["due"]) if as_of > prev_due else 0
+        prev_due = p["due"]
         evs = [e for e in ytd if p["start"] <= e["date"] <= p["end"]]
         status = "upcoming" if as_of < p["start"] else ("current" if as_of <= p["end"] else ("due" if as_of <= p["due"] else "past"))
         out.append({
@@ -215,8 +225,16 @@ def taxes(events: list[dict], rows: list[Classified], as_of: date, s: Settings) 
             "income_cents": sum(e["gross"] for e in evs if e["tax"] > 0),
             "set_aside_cents": sum(e["tax"] for e in evs),
             "target_cents": installment,
+            "paid_cents": paid_p,
         })
     nxt = next((p for p in out if date.fromisoformat(p["due"]) >= as_of), None)
+    if nxt is None:
+        q1 = tax_periods(year + 1, s.country)[0]
+        nxt = {"quarter": 1, "start": q1["start"].isoformat(), "end": q1["end"].isoformat(), "due": q1["due"].isoformat(), "status": "upcoming", "income_cents": 0, "set_aside_cents": 0, "target_cents": installment, "paid_cents": 0, "next_year": True}
+        due_by_next = 0
+    else:
+        due_by_next = max(0, installment * nxt["quarter"] - paid)
+    accrued = max(0, set_aside_ytd - paid)
     return {
         "year": year,
         "basis": basis,
@@ -224,7 +242,9 @@ def taxes(events: list[dict], rows: list[Classified], as_of: date, s: Settings) 
         "se_income_ytd_cents": se_ytd,
         "set_aside_ytd_cents": set_aside_ytd,
         "paid_ytd_cents": paid,
-        "reserve_cents": max(0, set_aside_ytd - paid),
+        "reserve_cents": max(accrued, due_by_next),
+        "accrued_cents": accrued,
+        "due_by_next_cents": due_by_next,
         "projected_annual_tax_cents": projected_tax,
         "annual_target_cents": annual_target,
         "installment_cents": installment,
@@ -254,11 +274,14 @@ def runway(buffer_now: int, pay: int, as_of: date, monthly_income: int, s: Setti
             if kind == 0:
                 buf += amt
                 continue
-            if buf >= pay and first_short is None:
-                covered += 1
+            if buf >= pay:
+                if first_short is None:
+                    covered += 1
                 buf -= pay
-            elif first_short is None:
-                first_short = d
+            else:
+                if first_short is None:
+                    first_short = d
+                buf = 0
             series.append({"date": d.isoformat(), "buffer_cents": buf + s.floor_cents})
         return {
             "monthly_income_cents": monthly,
@@ -290,6 +313,24 @@ def analyze(rows: list[Classified], s: Settings, as_of: date | None = None) -> d
     if window_days < 360:
         warnings.append({"code": "short_history", "message": f"Only {window_days} days of history. The paycheck is based on that and gets more reliable with a full year."})
 
+    opening = None
+    for c in rows:
+        if c.txn.balance_cents is None:
+            continue
+        if c.txn.date <= window_start:
+            opening = c.txn.balance_cents
+        else:
+            if opening is None:
+                opening = c.txn.balance_cents - c.txn.amount_cents
+            break
+    if s.starting_buffer_set:
+        buffer_source = "you"
+    elif opening is not None:
+        s = replace(s, starting_buffer_cents=max(0, opening))
+        buffer_source = "statement"
+    else:
+        buffer_source = "none"
+
     events = _income_events(rows, s)
     if not events:
         raise InsufficientHistory("No income found. Check the labels in the Inbox: every inflow is marked as something other than income.")
@@ -303,7 +344,10 @@ def analyze(rows: list[Classified], s: Settings, as_of: date | None = None) -> d
     if s.current_balance_cents is not None:
         balance, balance_source = s.current_balance_cents, "you"
     elif balances and rows[-1].txn.balance_cents is not None:
-        balance, balance_source = rows[-1].txn.balance_cents, "statement"
+        last_day = [c.txn for c in rows if c.txn.date == rows[-1].txn.date and c.txn.balance_cents is not None]
+        before = {t.balance_cents - t.amount_cents for t in last_day}
+        closing = [t for t in last_day if t.balance_cents not in before] if len(last_day) > 1 else last_day
+        balance, balance_source = (closing or last_day)[-1].balance_cents, "statement"
     else:
         balance = s.starting_buffer_cents + sum(c.txn.amount_cents for c in rows if c.txn.date > window_start)
         balance_source = "estimated"
@@ -364,6 +408,7 @@ def analyze(rows: list[Classified], s: Settings, as_of: date | None = None) -> d
             "binding": {"kind": sp["binding"]["kind"], "date": sp["binding"]["date"].isoformat() if sp["binding"]["date"] else None},
             "total_net_cents": sp["total_net_cents"],
         },
+        "starting_buffer": {"cents": s.starting_buffer_cents, "source": buffer_source, "date": (window_start + timedelta(days=1)).isoformat()},
         "balance": {"current_cents": balance, "source": balance_source, "tax_reserve_cents": tx["reserve_cents"], "buffer_cents": buffer_now},
         "backtest": bt,
         "taxes": tx,

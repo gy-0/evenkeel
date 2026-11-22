@@ -15,7 +15,11 @@ from . import ai, csvimport, engine, evals, service, synthetic
 
 log = logging.getLogger("evenkeel")
 app = FastAPI(title="Evenkeel", docs_url="/api/docs", openapi_url="/api/openapi.json")
-STATIC = Path(os.environ.get("EVENKEEL_STATIC", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
+_HERE = Path(__file__).resolve()
+STATIC = Path(os.environ.get("EVENKEEL_STATIC") or next(
+    (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[1] / "public") if (p / "index.html").exists()),
+    _HERE.parents[2] / "frontend" / "dist",
+))
 
 
 class AnalyzeRequest(BaseModel):

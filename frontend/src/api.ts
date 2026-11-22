@@ -4,7 +4,7 @@ export type Explanation = { text: string; source: "template" | "ai"; facts: Reco
 
 export type Month = { month: string; gross_cents: number; tax_cents: number; net_cents: number; paid_cents: number; paychecks: number; buffer_end_cents: number };
 
-export type Period = { quarter: number; start: string; end: string; due: string; status: "past" | "current" | "future"; income_cents: number; set_aside_cents: number; target_cents: number };
+export type Period = { quarter: number; start: string; end: string; due: string; status: "past" | "current" | "future"; income_cents: number; set_aside_cents: number; target_cents: number; paid_cents: number };
 
 export type Scenario = { monthly_income_cents: number; paychecks_covered: number; covered_through: string | null; first_short: string | null; weeks_warning: number | null; series: { date: string; buffer_cents: number }[] };
 
@@ -14,7 +14,7 @@ export type InboxItem = {
 };
 
 export type Settings = {
-  country: string; tax_rate_pct: number; schedule: string; starting_buffer: number; floor: number;
+  country: string; tax_rate_pct: number; schedule: string; starting_buffer: number | null; floor: number;
   current_balance: number | null; prior_year_tax: number | null; high_income: boolean;
 };
 
@@ -25,6 +25,7 @@ export type Analysis = {
     amount_cents: number; monthly_cents: number; schedule: string; next_date: string; last_date: string; spent_since_cents: number;
     left_cents: number; per_day_cents: number; days_left: number; binding: { kind: string; date: string | null }; total_net_cents: number;
   };
+  starting_buffer: { cents: number; source: string; date: string };
   balance: { current_cents: number; source: string; tax_reserve_cents: number; buffer_cents: number };
   backtest: {
     months: Month[]; paydays: number; missed_paychecks: number; lean_months_without: string[]; full_months: number;
@@ -33,7 +34,7 @@ export type Analysis = {
   };
   taxes: {
     year: number; basis: string; rate_bp: number; se_income_ytd_cents: number; set_aside_ytd_cents: number; paid_ytd_cents: number;
-    reserve_cents: number; projected_annual_tax_cents: number; annual_target_cents: number; installment_cents: number;
+    reserve_cents: number; accrued_cents: number; due_by_next_cents: number; projected_annual_tax_cents: number; annual_target_cents: number; installment_cents: number;
     periods: Period[]; next_due: Period | null;
   };
   runway: { no_income: Scenario | null; conservative: Scenario | null; horizon: string };

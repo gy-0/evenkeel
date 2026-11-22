@@ -84,7 +84,7 @@ def test_validator_rejects_invented_numbers():
 
 def test_csv_variants():
     text = "Posting Date,Payee,Debit,Credit\n01/05/2026,STRIPE TRANSFER,,1200.50\n01/06/2026,RENT,1500.00,\n"
-    txns, notes = csvimport.parse(text)
+    txns, notes, _ = csvimport.parse(text)
     assert [t.amount_cents for t in txns] == [120050, -150000]
     assert csvimport.parse_amount("(12.30)") == -1230
     assert csvimport.parse_amount("$1,234.5") == 123450
@@ -100,6 +100,6 @@ def test_csv_errors():
 
 def test_csv_roundtrip_matches_demo_numbers():
     txns = synthetic.generate("diego", AS_OF)
-    r = service.run("csv", None, csvimport.sample_csv(txns), {"tax_rate_pct": 18, "starting_buffer": 1200, "prior_year_tax": 3100}, None)
+    r = service.run("csv", None, csvimport.sample_csv(txns), {"tax_rate_pct": 18, "prior_year_tax": 3100}, None)
     d = service.run("demo", "diego", None, None, None, today=AS_OF)
     assert r["paycheck"]["amount_cents"] == d["paycheck"]["amount_cents"]

@@ -7,14 +7,14 @@ from . import classify, csvimport, engine, explain, synthetic
 from .models import LABEL_NAMES, LABELS
 
 
-def settings_from(raw: dict | None, persona: synthetic.Persona | None) -> engine.Settings:
+def settings_from(raw: dict | None, persona: synthetic.Persona | None, inferred_country: str | None = None) -> engine.Settings:
     raw = raw or {}
-    country = raw.get("country") or (persona.country if persona else "US")
+    country = raw.get("country") or (persona.country if persona else inferred_country or "US")
     if country not in ("US", "CA"):
         country = "US"
     rate = raw.get("tax_rate_pct")
-    if rate is None:
-        rate = persona.tax_rate_pct if persona else (25.0 if country == "CA" else 28.0)
+    if rate is None or rate == "":
+        rate = persona.tax_rate_pct if persona and persona.country == country else (25.0 if country == "CA" else 28.0)
     rate = min(60.0, max(0.0, float(rate)))
 
     def cents(key: str, default: int | None) -> int | None:
@@ -27,10 +27,11 @@ def settings_from(raw: dict | None, persona: synthetic.Persona | None) -> engine
         country=country,
         tax_rate_bp=int(round(rate * 100)),
         schedule=raw.get("schedule") if raw.get("schedule") in ("semimonthly", "monthly") else "semimonthly",
-        starting_buffer_cents=max(0, cents("starting_buffer", persona.starting_buffer_cents if persona else 0)),
+        starting_buffer_cents=max(0, cents("starting_buffer", None) or 0),
+        starting_buffer_set=raw.get("starting_buffer") not in (None, ""),
         floor_cents=max(0, cents("floor", 0)),
         current_balance_cents=cents("current_balance", None),
-        prior_year_tax_cents=cents("prior_year_tax", persona.prior_year_tax_cents if persona else None) or None,
+        prior_year_tax_cents=(cents("prior_year_tax", None) if "prior_year_tax" in raw else (persona.prior_year_tax_cents if persona else None)) or None,
         high_income=bool(raw.get("high_income", False)),
     )
 
@@ -38,6 +39,7 @@ def settings_from(raw: dict | None, persona: synthetic.Persona | None) -> engine
 def run(source: str, persona_id: str | None, csv_text: str | None, settings: dict | None, overrides: dict | None, today: date | None = None) -> dict:
     persona = None
     notes: list[str] = []
+    meta: dict = {}
     if source == "demo":
         persona = synthetic.PERSONAS.get(persona_id or "")
         if not persona:
@@ -45,12 +47,12 @@ def run(source: str, persona_id: str | None, csv_text: str | None, settings: dic
         as_of = today or date.today()
         txns = synthetic.generate(persona.id, as_of)
     elif source == "csv":
-        txns, notes = csvimport.parse(csv_text or "")
+        txns, notes, meta = csvimport.parse(csv_text or "")
         as_of = None
     else:
         raise ValueError("source must be 'demo' or 'csv'")
 
-    s = settings_from(settings, persona)
+    s = settings_from(settings, persona, "CA" if meta.get("currency") == "CAD" else None)
     rows = classify.classify_all(txns, overrides)
     result = engine.analyze(rows, s, as_of)
     currency = persona.currency if persona else ("CAD" if s.country == "CA" else "USD")
@@ -59,12 +61,13 @@ def run(source: str, persona_id: str | None, csv_text: str | None, settings: dic
         "runway": explain.runway(result, currency),
         "backtest": explain.backtest(result, currency),
     }
-    result["source"] = {"kind": source, "persona": persona.__dict__ if persona else None, "currency": currency, "parse_notes": notes[:5]}
+    result["source"] = {"kind": source, "persona": persona.__dict__ if persona else None, "currency": currency, "parse_notes": notes[:5], "import": meta or None}
+    result["warnings"] = [{"code": "import_note", "message": n} for n in notes[:5]] + result["warnings"]
     result["settings"] = {
         "country": s.country,
         "tax_rate_pct": s.tax_rate_bp / 100,
         "schedule": s.schedule,
-        "starting_buffer": s.starting_buffer_cents / 100,
+        "starting_buffer": s.starting_buffer_cents / 100 if s.starting_buffer_set else None,
         "floor": s.floor_cents / 100,
         "current_balance": None if s.current_balance_cents is None else s.current_balance_cents / 100,
         "prior_year_tax": None if s.prior_year_tax_cents is None else s.prior_year_tax_cents / 100,
