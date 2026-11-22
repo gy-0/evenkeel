@@ -1,29 +1,84 @@
 # Evenkeel
 
-All-in-one, read-only money app. Evenkeel aggregates bank accounts, cards, investments and loans through Plaid (Sandbox in this build) and shows net worth, cash flow, spending, recurring bills and subscriptions in one place. Income smoothing, which turns lumpy deposits into a safe fixed paycheck with a tax set-aside and runway forecast, is an optional module inside it.
+[![CI](https://github.com/gy-0/evenkeel/actions/workflows/ci.yml/badge.svg)](https://github.com/gy-0/evenkeel/actions/workflows/ci.yml)
 
-This MVP needs no bank login: try one of three synthetic demo households, or import a bank CSV export. It never moves money.
+**A read-only, all-in-one money app built for people with uneven income.** Evenkeel connects bank accounts through Plaid and shows net worth, cash after upcoming bills, spending, subscriptions and cash flow in one place. You can ask it questions in plain English ("Can I afford $400 this week?"). For freelancers it can also turn lumpy deposits into a fixed paycheck, with tax held back.
 
-## What it does
+**Live demo:** https://evenkeel-realgaoyuans-projects.vercel.app. Pick a demo household; there's no sign-up and no real bank needed.
 
-| Page | What it shows |
+![Home: net worth, Ask, cash after bills and insights](docs/screenshots/home.png)
+
+## What's inside
+
+| Tab | What it does |
 | --- | --- |
-| Paycheck | Next fixed paycheck, what is left until payday per day, buffer after the tax reserve, runway with no new income and with slow-month income |
-| Last 12 months | Backtest: monthly after-tax income vs the fixed paycheck, missed paychecks, tightest buffer point |
-| Income inbox | Every inflow labelled as income, salary, transfer, refund or reimbursement; low-confidence labels ask for review; a correction becomes a rule for that payer |
-| Taxes | Reserve to hold now, quarterly due dates and safe-harbor target (US estimated payments, Canadian instalments) |
-| Privacy & method | Data handling, how numbers are computed, live classification and explanation checks |
+| **Home** | Net worth with a 12-month trend; cash available against bills due in the next 30 days; month-to-date spending by category against your usual pace; and insights such as price hikes, spending spikes and card utilization |
+| **Ask** (on Home) | Plain-language questions about spending, affordability, bills, subscriptions, income, cash flow and net worth, answered with the calculation shown |
+| **Accounts** | Every linked account grouped as cash, credit, investments or loans; accounts in another currency are listed but never converted or summed |
+| **Activity** | Searchable transactions with categories, transfers and card payoffs labelled |
+| **Bills** | Recurring charges detected from history (weekly, every two weeks or monthly), each with its next date, price-change alerts, and an option to ignore a false positive |
+| **Paycheck** | Income smoothing: the largest fixed paycheck your history could have paid every payday, a tax set-aside (US quarterly estimates or Canadian instalments), runway and a 12-month backtest |
+| **Privacy** | What is stored (nothing on the server), how each number is made, and per-bank disconnect |
 
-## How the numbers are made
+<table>
+<tr>
+<td width="62%"><img src="docs/screenshots/ask.png" alt="Ask: can I afford $2,500, with the working shown"></td>
+<td><img src="docs/screenshots/mobile.png" alt="Mobile layout with an answered question"></td>
+</tr>
+</table>
 
-- All money is integer cents (`backend/evenkeel/engine.py`). Tax uses basis points, rounded half up.
-- The paycheck is the largest amount, rounded down to $10, that would have been paid on every payday of the history window without the buffer dropping below the floor after tax. It is also capped so the window's paydays never exceed its after-tax income.
-- AI is optional and only labels ambiguous inflows and rewords explanations. With `ANTHROPIC_API_KEY` set, Claude gets only date, description and amount; a reworded explanation is rejected if it contains any number the engine did not produce. Without the key, deterministic rules and templates are used.
-- `backend/evenkeel/evals.py` measures labelling accuracy on the synthetic data (ground truth included) and explanation consistency, exposed at `/api/evals`.
+![Paycheck: fixed paycheck from irregular income](docs/screenshots/paycheck.png)
 
-## Error states
+## Design principles
 
-Empty, oversized or unreadable CSV; missing date/description/amount columns; invalid dates or amounts; under 12 weeks of history; no income found; no balance column (balance estimated, can be set in Settings); low-confidence labels; network and server errors.
+These shaped every decision, and the tests enforce them.
+
+1. **The math is deterministic, and AI never touches an amount.** All money is integer cents. Tax uses basis points rounded half up. An LLM is optional and is limited to three narrow jobs: routing a question to a calculation, labelling ambiguous deposits, and rewording an explanation. A reworded explanation is thrown away if it contains any number the engine didn't produce. An amount the router returns is used only if the user actually typed it.
+2. **Trust comes from showing the working.** Every answer lists the steps behind it ("Subtracted every recurring bill expected from Nov 22 to Dec 22 (9 payments)") and says whether rules or a model read the question.
+3. **It's read-only.** It uses Plaid's `transactions` product only: no Auth, no Transfer, nothing that can move money.
+4. **Money is counted once.** Card payoffs and transfers between your own accounts are neither spending nor income. A generic "AUTOMATIC PAYMENT" is paired with the matching card credit before it is treated as a transfer, and refunds net against spending.
+5. **One failure doesn't hide the rest.** If one bank fails, the others still show; balances turn to "unavailable" rather than $0; saved connections are never deleted on error.
+6. **It costs nothing to run by default.** Without an LLM key, everything (including Ask) runs on rules and templates.
+
+## How Ask works
+
+```
+"Can I afford $2,500 before December?"
+        │
+        ▼
+ 1. Understand ──► Query{intent: afford, amount: 250000¢, days: 30}
+    rules by default; optionally an LLM via any OpenAI-compatible API (DeepSeek by default)
+    the LLM sees only the question + category and merchant names: no balances, no amounts
+        │
+        ▼
+ 2. Calculate ──► available cash − bills due in window = safe to spend   (integer cents)
+        │
+        ▼
+ 3. Explain ───► headline, sentence, facts, matched bills or transactions, "how this was worked out"
+```
+
+The LLM's output is validated. An unknown intent falls back to the rules, an unknown merchant is dropped, and an amount the user didn't write is ignored (`backend/tests/test_ask.py`).
+
+## Architecture
+
+```
+frontend/  React + TypeScript (Vite), no UI framework
+  src/App.tsx         shell and tabs
+  src/Ask.tsx         question box and answer card
+  src/Smoothing.tsx   Paycheck module
+  e2e/                Playwright tests against the real app
+backend/   FastAPI, stateless, no database
+  evenkeel/money.py      overview math: net worth, cash vs bills, cash flow, categories, recurring detection, insights
+  evenkeel/ask.py        question → typed query → answer from the overview
+  evenkeel/engine.py     income-smoothing engine (paycheck, tax reserve, runway, backtest)
+  evenkeel/plaid.py      small httpx Plaid client (link, sync with pagination restarts, item removal)
+  evenkeel/vault.py      Fernet-sealed access tokens, held by the browser
+  evenkeel/csvimport.py  locale-aware CSV import (decimal comma, DD/MM, headerless bank exports)
+  evenkeel/ai.py         optional OpenAI-compatible LLM client (DeepSeek by default)
+  evenkeel/households.py three synthetic demo households (US and Canada)
+```
+
+All three sources (Plaid, demo and CSV) normalize into the same accounts and transactions shape and go through one `money.overview()` function. The Plaid access token is sealed server-side and kept in the browser's localStorage, so the server stores nothing. A production build would move tokens to server-side storage behind user accounts.
 
 ## Run locally
 
@@ -33,16 +88,31 @@ cd frontend && npm ci && npm run build && cd ..
 cd backend && python3 -m uvicorn evenkeel.app:app --port 8000
 ```
 
-Open http://localhost:8000. For frontend development, run `npm run dev` in `frontend/` (proxies `/api` to port 8000). Tests: `cd backend && python3 -m pytest`.
+Open http://localhost:8000 and pick a demo household. For frontend work, run `npm run dev` in `frontend/`; it proxies `/api` to port 8000.
 
-## Room for the Albert research tracks
+Optional environment variables:
 
-The product map and user-complaint research shape what this version does not do: no subscription, no money movement, nothing to cancel or unlink, and human-readable explanations instead of AI-only answers. Next steps that fit the engine without changing it:
+| Variable | Effect |
+| --- | --- |
+| `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox` | Enables "Connect with Plaid" and the one-tap Sandbox banks |
+| `EVENKEEL_LLM_API_KEY` (or `DEEPSEEK_API_KEY`) | Turns on the optional LLM layer |
+| `EVENKEEL_LLM_BASE_URL`, `EVENKEEL_LLM_MODEL` | Any OpenAI-compatible endpoint; defaults to `https://api.deepseek.com` and `deepseek-chat` |
+| `EVENKEEL_SEAL_KEY` | Key for sealing Plaid tokens; derived from `PLAID_SECRET` if unset |
 
-- Read-only bank connection (Plaid Transactions) as a third source next to `demo` and `csv` in `backend/evenkeel/service.py`.
-- Transparent pricing and one-click cancellation if a paid tier is added.
-- Typed question answering over engine results (`analyze()` output), keeping AI away from arithmetic.
+## Tests
 
-## Deploying to Vercel
+```bash
+cd backend && python3 -m pytest          # engine, overview math, Ask, API
+cd frontend && npm run build && npm run e2e   # type-check, build, Playwright end-to-end
+```
 
-`scripts/vercel-bundle.sh` builds the frontend and writes a self-contained `.vercel-bundle/` directory (`app.py` entrypoint, `evenkeel/` backend, `public/` static frontend) that Vercel deploys as a FastAPI app. The production deployment is https://evenkeel-realgaoyuans-projects.vercel.app. Vercel turns on Vercel Authentication for `*.vercel.app` URLs by default; it is disabled on this project so the demo opens without a login.
+CI runs all of these on every push and pull request.
+
+## Deploy
+
+`scripts/vercel-bundle.sh` builds the frontend and writes a self-contained `.vercel-bundle/` (FastAPI entrypoint, backend and static frontend) that Vercel deploys as a Python function:
+
+```bash
+bash scripts/vercel-bundle.sh
+cd .vercel-bundle && vercel deploy --prod
+```

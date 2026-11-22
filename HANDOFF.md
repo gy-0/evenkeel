@@ -4,7 +4,7 @@ State as of 2026-11-23, for whoever picks this up next (Claude Code).
 
 ## What it is
 
-Read-only, all-in-one money app: accounts, balances and transactions aggregated through Plaid (Sandbox), shown as net worth, cash, spending, recurring bills/subscriptions and activity. Income smoothing (fixed paycheck, tax set-aside, runway) is an optional "Paycheck" tab. It never moves money. The README's "What it does" table still describes the old standalone app and should be rewritten around the tabs below.
+Read-only, all-in-one money app: accounts, balances and transactions aggregated through Plaid (Sandbox), shown as net worth, cash, spending, recurring bills/subscriptions and activity. Income smoothing (fixed paycheck, tax set-aside, runway) is an optional "Paycheck" tab. It never moves money. Home also has **Ask**: plain-language questions answered by the deterministic engine (`ask.py`), with the working shown. The project is a portfolio piece aimed at fintech teams (Albert in particular), so README, screenshots, CI and the live demo matter as much as features.
 
 - Live: https://evenkeel-realgaoyuans-projects.vercel.app (public, no login)
 - Repo: https://github.com/gy-0/evenkeel
@@ -15,6 +15,8 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 | Path | Role |
 | --- | --- |
 | `backend/evenkeel/app.py` | FastAPI app. `/api/overview` (sources `plaid`, `demo`, `csv`), `/api/analyze` (Paycheck engine), `/api/plaid/{status,link-token,connect,remove}` |
+| `backend/evenkeel/ask.py` | Ask: rules (or an optional LLM) turn a question into a typed query; the answer is integer-cent math over the overview |
+| `backend/evenkeel/ai.py` | Optional OpenAI-compatible LLM client, DeepSeek by default. No Anthropic dependency: the owner does not want to pay for the Claude API |
 | `backend/evenkeel/money.py` | Deterministic overview math: net worth, cash vs bills, cash flow, spending by category, recurring detection, insights, `smoothing_rows()` |
 | `backend/evenkeel/plaid.py` | Small `httpx` Plaid client; Sandbox one-tap banks map to synthetic households via `user_custom` |
 | `backend/evenkeel/households.py` | Three synthetic demo households (Maya, Diego, Priya/Sam in CAD) |
@@ -22,6 +24,9 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 | `backend/evenkeel/vault.py` | Fernet-seals Plaid access tokens; the sealed token lives in the browser's localStorage. No database |
 | `backend/evenkeel/csvimport.py` | Locale-aware CSV import (decimal comma, DD/MM, headerless Canadian bank exports) |
 | `frontend/src/App.tsx` | Shell and tabs: Home, Accounts, Activity, Bills, Paycheck, Privacy |
+| `frontend/src/Ask.tsx` | Ask card on Home |
+| `frontend/e2e/` | Playwright end-to-end tests (`npm run e2e`, needs `npm run build` first) |
+| `.github/workflows/ci.yml` | pytest, type-check/build, Playwright on every push and PR |
 | `frontend/src/Smoothing.tsx` | Paycheck module (the former standalone app) |
 | `scripts/vercel-bundle.sh` | Builds `.vercel-bundle/` (FastAPI entrypoint + backend + built frontend) |
 
@@ -30,8 +35,8 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 ```bash
 pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
-cd backend && python3 -m pytest          # 38 tests
-cd frontend && npx tsc --noEmit
+cd backend && python3 -m pytest          # 53 tests
+cd frontend && npm run build && npm run e2e   # 5 Playwright tests
 cd backend && python3 -m uvicorn evenkeel.app:app --port 8000
 ```
 
@@ -46,7 +51,7 @@ bash scripts/vercel-bundle.sh
 cd .vercel-bundle && vercel link --project evenkeel --scope realgaoyuans-projects --yes && vercel deploy --prod
 ```
 
-Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`. Optional: `EVENKEEL_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `ANTHROPIC_API_KEY` (AI labels/explanations only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
+Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`. Optional: `EVENKEEL_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `EVENKEEL_LLM_API_KEY` or `DEEPSEEK_API_KEY` (+ optional `EVENKEEL_LLM_BASE_URL`, `EVENKEEL_LLM_MODEL`; question routing, inflow labels and explanation wording only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
 
 Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 holds the password, 2FA seed and recovery code in his password manager.
 
@@ -66,4 +71,5 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - Tokens live in localStorage (sealed). A production build should store them server-side with user accounts.
 - The link rate limit (20/hour per IP, 300/hour per instance) is in-memory per serverless instance, so best effort only.
 - Devin Review's last two findings on PR #2 (a recognised card payoff leaving its card credit free for an unrelated loan debit; a variable utility bill treated as fixed after one spike) were fixed after the merge, with regression tests.
-- No end-to-end tests; the UI was verified by hand in a browser.
+- Ask understands one question at a time (no follow-ups) and reads dates only as relative windows ("this week", "next 14 days"), not "before December".
+- README screenshots are regenerated by hand with Playwright (demo households, `?demo=maya`).
