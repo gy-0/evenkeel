@@ -12,6 +12,8 @@ SANDBOX_BANKS = (
     {"id": "ins_109509", "name": "First Gingham Credit Union"},
     {"id": "ins_109511", "name": "Tartan Bank"},
 )
+# Each one-tap test bank gets a different demo household's accounts, so linking several adds distinct data.
+SANDBOX_PERSONA = {"ins_109508": "maya", "ins_109509": "diego", "ins_109511": "priya"}
 
 
 class PlaidError(Exception):
@@ -55,7 +57,7 @@ def link_token(user_id: str) -> str:
     })["link_token"]
 
 
-def custom_user(persona_id: str = "maya") -> str:
+def custom_user(persona_id: str = "maya") -> str:  # amounts are sent as USD so linked banks share one currency
     """A Sandbox custom user whose accounts and last 89 days of transactions come from a demo household."""
     import json
     from datetime import date, timedelta
@@ -73,7 +75,7 @@ def custom_user(persona_id: str = "maya") -> str:
         if a["limit_cents"]:
             o["meta"]["limit"] = a["limit_cents"] / 100
         if txs:
-            o["transactions"] = [{"date_transacted": t["date"], "date_posted": t["date"], "amount": -t["amount_cents"] / 100, "description": t["name"], "currency": h["currency"]} for t in txs]
+            o["transactions"] = [{"date_transacted": t["date"], "date_posted": t["date"], "amount": -t["amount_cents"] / 100, "description": t["name"], "currency": "USD"} for t in txs]
         accts.append(o)
     return json.dumps({"override_accounts": accts})
 
@@ -81,7 +83,7 @@ def custom_user(persona_id: str = "maya") -> str:
 def sandbox_public_token(institution_id: str) -> str:
     base = {"institution_id": institution_id, "initial_products": ["transactions"]}
     attempts = (
-        {**base, "options": {"override_username": "user_custom", "override_password": custom_user(), "transactions": {"days_requested": 730}}},
+        {**base, "options": {"override_username": "user_custom", "override_password": custom_user(SANDBOX_PERSONA.get(institution_id, "maya")), "transactions": {"days_requested": 730}}},
         {**base, "options": {"override_username": "user_transactions_dynamic", "override_password": "pass_good", "transactions": {"days_requested": 730}}},
         {**base, "options": {"override_username": "user_good", "override_password": "pass_good"}},
     )
