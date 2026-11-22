@@ -8,3 +8,4 @@ __pycache__/
 .vercel-bundle/
 frontend/test-results/
 frontend/playwright-report/
+/public/

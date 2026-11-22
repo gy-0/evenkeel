@@ -22,7 +22,7 @@ log = logging.getLogger("plainsight")
 app = FastAPI(title="Plainsight", docs_url="/api/docs", openapi_url="/api/openapi.json")
 _HERE = Path(__file__).resolve()
 STATIC = Path(env("STATIC") or next(
-    (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[1] / "public") if (p / "index.html").exists()),
+    (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[2] / "public", _HERE.parents[1] / "public") if (p / "index.html").exists()),
     _HERE.parents[2] / "frontend" / "dist",
 ))
 
