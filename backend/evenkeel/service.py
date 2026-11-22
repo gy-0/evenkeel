@@ -55,6 +55,11 @@ def run(source: str, persona_id: str | None, csv_text: str | None, settings: dic
     s = settings_from(settings, persona, "CA" if meta.get("currency") == "CAD" else None)
     rows = classify.classify_all(txns, overrides)
     result = engine.analyze(rows, s, as_of)
+    if source == "csv" and txns:
+        last = max(t.date for t in txns)
+        age = ((today or date.today()) - last).days
+        if age > 21:
+            result["warnings"].insert(0, {"code": "stale", "message": f"This file ends on {last:%b %-d, %Y}, {age} days ago, so every date and number here is as of then. Export through today for a current paycheck."})
     currency = persona.currency if persona else ("CAD" if s.country == "CA" else "USD")
     result["explanations"] = {
         "paycheck": explain.paycheck(result, currency),

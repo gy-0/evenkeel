@@ -197,6 +197,8 @@ button.confirm { background: var(--surface); border: 1px solid var(--accent); co
   .grid2 { grid-template-columns: 1fr; }
   .quarters { grid-template-columns: 1fr 1fr; }
   .inbox .row, .inbox .row:not(.review) { grid-template-columns: 1fr auto; }
+  .inbox .row > * { min-width: 0; overflow-wrap: anywhere; }
+  .inbox .row > :nth-child(n+3) { grid-column: 1 / -1; }
   .pick { grid-column: 1 / -1; }
   .confirm { grid-column: 1 / -1; justify-self: start; }
 }
