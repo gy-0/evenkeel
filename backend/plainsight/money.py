@@ -9,6 +9,8 @@ import statistics
 from collections import defaultdict
 from datetime import date, timedelta
 
+from . import logos
+
 CATEGORY_NAMES = {
     "INCOME": "Income",
     "TRANSFER_IN": "Transfers in",
@@ -186,6 +188,7 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
             "interval_days": round(med),
             "count": len(rows),
             "account_id": rows[-1]["account_id"],
+            "logo": rows[-1].get("logo"),
             "price_change": change,
             "kind": "subscription" if rows[-1]["category"] in ("ENTERTAINMENT", "GENERAL_SERVICES") and amounts[-1] < 10000 else "bill",
         })
@@ -257,6 +260,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         t["account_name"] = f'{a["name"]} ··{a["mask"]}' if a and a.get("mask") else (a["name"] if a else "")
         t["currency"] = a["currency"] if a else currency
         t["on_credit"] = bool(a and a["group"] == "credit")
+        t["logo"] = t.get("logo") or logos.url(logos.merchant_domain(t.get("merchant") or t["name"]))
     txns.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
     pair_card_payments(txns)
     all_txns = txns
@@ -364,7 +368,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     return {
         "as_of": as_of.isoformat(),
         "currency": currency,
-        "institutions": institutions,
+        "institutions": [{**i, "logo": i.get("logo") or logos.url(logos.bank_domain(i.get("name") or ""))} for i in institutions],
         "accounts": sorted(all_accts.values(), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
         "net_worth": {"assets_cents": assets, "liabilities_cents": liabilities, "net_cents": nw_now, "history": history,
                       "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else 0},

@@ -7,7 +7,8 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+import httpx
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -16,7 +17,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 from .config import env
-from . import ai, ask, csvimport, engine, evals, households, money, plaid, service, synthetic, vault
+from . import ai, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
 app = FastAPI(title="Plainsight", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -44,6 +45,32 @@ def error(status: int, code: str, message: str, details: list[str] | None = None
 @app.get("/api/health")
 def health():
     return {"ok": True, "ai": ai.enabled(), "plaid": plaid.enabled(), "plaid_env": plaid.env()}
+
+
+_LOGOS: dict[str, tuple[bytes, str]] = {}
+LOGO_SOURCES = ("https://www.google.com/s2/favicons?domain={d}&sz=128", "https://icons.duckduckgo.com/ip3/{d}.ico")
+
+
+@app.get("/api/logo/{domain}")
+def logo(domain: str):
+    """A well-known merchant's or bank's icon, fetched here so the browser never calls an icon service itself."""
+    if domain not in logos.DOMAINS:
+        return Response(status_code=404)
+    hit = _LOGOS.get(domain)
+    if not hit:
+        for src in LOGO_SOURCES:
+            try:
+                r = httpx.get(src.format(d=domain), timeout=5, follow_redirects=True)
+            except httpx.HTTPError:
+                continue
+            kind = r.headers.get("content-type", "")
+            if r.status_code == 200 and kind.startswith("image/") and 0 < len(r.content) < 200_000:
+                hit = (r.content, kind)
+                break
+        if not hit:
+            return Response(status_code=404, headers={"Cache-Control": "public, max-age=3600"})
+        _LOGOS[domain] = hit
+    return Response(hit[0], media_type=hit[1], headers={"Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"})
 
 
 @app.get("/api/personas")

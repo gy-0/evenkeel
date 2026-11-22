@@ -207,7 +207,7 @@ def _day(d: date | str) -> str:
 
 
 def _txn_out(t: dict) -> dict:
-    return {k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name")}
+    return {k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name", "logo")}
 
 
 def answer(question: str, o: dict, hidden: list[str] | None = None) -> dict:
@@ -222,7 +222,61 @@ def answer(question: str, o: dict, hidden: list[str] | None = None) -> dict:
         q = parse_llm(question, txns)
         router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
-    hidden_set = set(hidden or [])
+    res = _respond(question, q, router, o, txns, set(hidden or []))
+    res["followups"] = followups(q, res, o)
+    return res
+
+
+# Phrases the rules parse back to the same category, used to build follow-up questions.
+CATEGORY_PHRASES = {
+    "FOOD_AND_DRINK": "food", "RENT_AND_UTILITIES": "rent and utilities", "GENERAL_MERCHANDISE": "shopping",
+    "TRANSPORTATION": "transportation", "TRAVEL": "travel", "ENTERTAINMENT": "entertainment", "MEDICAL": "health",
+    "LOAN_PAYMENTS": "loans", "BANK_FEES": "fees", "PERSONAL_CARE": "personal care", "HOME_IMPROVEMENT": "home",
+}
+
+
+def followups(q: Query, res: dict, o: dict) -> list[str]:
+    """Two or three natural next questions, each one the rules can answer."""
+    if q.intent == "spending":
+        what = q.merchant or {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}.get(q.subcategory or "") or CATEGORY_PHRASES.get(q.category or "")
+        out = []
+        if what:
+            prep = "at" if q.merchant else "on"
+            other = "last month" if q.period != "last_month" else "this month"
+            out.append(f"How much did I spend {prep} {what} {other}?")
+            if q.period != "this_year":
+                out.append(f"How much did I spend {prep} {what} this year?")
+        else:
+            out.append("Where is my money going this month?")
+        out.append("Can I afford $200 this week?")
+        return out
+    if q.intent == "afford":
+        return ["What bills are due in the next 2 weeks?", "Where is my money going this month?", "Did I save money last month?"]
+    if q.intent == "bills":
+        return ["Can I afford $300 this week?", "What am I paying for subscriptions?"]
+    if q.intent == "subscriptions":
+        subs = [r for r in o["recurring"] if r["kind"] == "subscription"]
+        word = next((w for r in subs for w in merchant_key(r["merchant"]).split() if len(w) >= 4 and w not in STOP), None)
+        out = [f"How much did I spend at {word} this year?"] if word else []
+        return out + ["What bills are due in the next 2 weeks?"]
+    if q.intent == "top_categories":
+        cats = [c for c in o["spending"]["categories"] if c["cents"] > 0 and c["id"] in CATEGORY_PHRASES]
+        out = [f"How much did I spend on {CATEGORY_PHRASES[cats[0]['id']]} last month?"] if cats else []
+        return out + ["Did I save money last month?", "What am I paying for subscriptions?"]
+    if q.intent == "income":
+        return ["Did I save money last month?", "What's my net worth?"]
+    if q.intent == "cash_flow":
+        return ["Where is my money going this month?", "How much did I make last month?"]
+    if q.intent == "net_worth":
+        return ["How much cash do I have?", "Did I save money last month?"]
+    if q.intent == "cash":
+        return ["Can I afford $400 this week?", "What bills are due in the next 2 weeks?"]
+    return []
+
+
+def _respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hidden_set: set[str]) -> dict:
+    cur = o["currency"]
+    as_of = date.fromisoformat(o["as_of"])
     m = lambda c: fmt(c, cur)
 
     res: dict = {"question": question, "intent": q.intent, "router": router, "currency": cur, "as_of": o["as_of"],
@@ -275,7 +329,7 @@ def answer(question: str, o: dict, hidden: list[str] | None = None) -> dict:
             f"Subtracted every recurring bill expected from {_day(as_of)} to {_day(horizon)} ({len(due)} payment{'s' if len(due) != 1 else ''}).",
             "Expected income is not counted, so this is the cautious number.",
         ]
-        res["items"] = [{"merchant": u["merchant"], "date": u["next_date"], "amount_cents": u["amount_cents"]} for u in due[:8]]
+        res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"]} for u in due[:8]]
         if q.amount_cents is None:
             res["headline"] = m(safe)
             res["answer"] = f"You can safely spend about {m(safe)} until {_day(horizon)} after the {len(due)} bills due by then."
@@ -319,7 +373,7 @@ def answer(question: str, o: dict, hidden: list[str] | None = None) -> dict:
         total = sum(u["amount_cents"] for u in due)
         res["headline"] = m(total)
         res["answer"] = f"{len(due)} recurring payment{'s' if len(due) != 1 else ''} totalling {m(total)} {'are' if len(due) != 1 else 'is'} expected by {_day(horizon)}."
-        res["items"] = [{"merchant": u["merchant"], "date": u["next_date"], "amount_cents": u["amount_cents"], "variable": u.get("variable")} for u in due]
+        res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"], "variable": u.get("variable")} for u in due]
         res["facts"] = [{"label": "Payments", "value": str(len(due))}, {"label": "Total", "value": m(total)}]
         res["method"] = ["Recurring payments are charges to the same merchant at a steady weekly, two-weekly or monthly rhythm.",
                          "Each next date is the last charge plus the usual gap; variable bills use the average of the last three charges.",
@@ -331,7 +385,7 @@ def answer(question: str, o: dict, hidden: list[str] | None = None) -> dict:
         total = sum(r["monthly_cents"] for r in subs)
         res["headline"] = f"{m(total)}/mo"
         res["answer"] = f"You have {len(subs)} subscription{'s' if len(subs) != 1 else ''} costing {m(total)} a month, about {m(total * 12)} a year."
-        res["items"] = [{"merchant": r["merchant"], "date": r["next_date"], "amount_cents": r["monthly_cents"], "price_change": r.get("price_change")} for r in subs]
+        res["items"] = [{"merchant": r["merchant"], "logo": r.get("logo"), "date": r["next_date"], "amount_cents": r["monthly_cents"], "price_change": r.get("price_change")} for r in subs]
         res["facts"] = [{"label": "Per month", "value": m(total)}, {"label": "Per year", "value": m(total * 12)}]
         ups = [r for r in subs if r.get("price_change")]
         if ups:

@@ -3,6 +3,8 @@ import { getJson, postJson, type AnalyzeRequest, type ApiError, type Overview, t
 import { day, money, month, pretty } from "./format";
 import Smoothing, { ErrorBox, Logo } from "./Smoothing";
 import Ask from "./Ask";
+import { NetWorthChart } from "./charts";
+import Avatar from "./Avatar";
 
 type Tab = "home" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy";
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -377,7 +379,7 @@ function Home({ d, cur, onTab, hidden, source }: { d: Overview; cur: string; onT
           <span className="sub">{unknown ? (d.source.kind === "csv" ? "Your file has no balance column, so balances are unknown." : "Your bank isn't answering right now, so balances are unavailable. Reconnect or remove it in Privacy.") : <><Delta cents={d.net_worth.change_cents} cur={cur} /> since last month</>}</span>
           {!unknown && missing.length > 0 && <span className="sub">Not included: {missing.join(", ")} (needs attention)</span>}
         </div>
-        {!unknown && <Spark points={d.net_worth.history.map((h) => h.net_cents)} />}
+        {!unknown && <NetWorthChart history={d.net_worth.history} currency={cur} />}
         <div className="nw-split">
           <div><span className="label">Assets</span><b>{unknown ? "—" : money(d.net_worth.assets_cents, cur)}</b></div>
           <div><span className="label">Debts</span><b>{unknown ? "—" : money(d.net_worth.liabilities_cents, cur)}</b></div>
@@ -435,7 +437,7 @@ function Home({ d, cur, onTab, hidden, source }: { d: Overview; cur: string; onT
           <ul className="list">
             {upcoming.slice(0, 6).map((r) => (
               <li key={recurringKey(r) + r.next_date}>
-                <Avatar name={r.merchant} />
+                <Avatar name={r.merchant} logo={r.logo} />
                 <div className="li-main"><b>{pretty(r.merchant)}</b><span className="muted small">Expected {day(r.next_date, false)} · {r.cadence}</span></div>
                 <span className="li-amt">{r.variable ? "~" : ""}{money(r.amount_cents, cur)}</span>
               </li>
@@ -465,18 +467,6 @@ function Meter({ used, total }: { used: number; total: number }) {
   return <div className="meter"><div className={used > total ? "fill over" : "fill"} style={{ width: `${pct}%` }} /></div>;
 }
 
-function Spark({ points }: { points: number[] }) {
-  if (points.length < 2) return null;
-  const w = 320, h = 70, min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
-  const xy = points.map((v, i) => [(i / (points.length - 1)) * w, h - 6 - ((v - min) / span) * (h - 12)]);
-  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  return (
-    <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label="Net worth over the last 12 months">
-      <path d={`${line} L${w},${h} L0,${h} Z`} className="spark-area" />
-      <path d={line} className="spark-line" />
-    </svg>
-  );
-}
 
 function FlowChart({ rows, cur }: { rows: Overview["cash_flow"]; cur: string }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -527,7 +517,7 @@ function Accounts({ d, cur }: { d: Overview; cur: string }) {
             <ul className="list">
               {accts.map((a) => (
                 <li key={a.id}>
-                  <Avatar name={a.name} />
+                  <Avatar name={a.name} logo={d.institutions.length === 1 ? d.institutions[0].logo : null} />
                   <div className="li-main">
                     <b>{a.name}{a.mask ? ` ··${a.mask}` : ""}</b>
                     <span className="muted small">{a.subtype || a.type}{a.reserved ? " · not counted as spendable" : ""}{a.available_cents !== null && a.group === "cash" && a.available_cents !== a.balance_cents ? ` · ${money(a.available_cents, a.currency || cur)} available` : ""}</span>
@@ -603,7 +593,7 @@ function Bills({ d, cur, hidden, onToggle }: { d: Overview; cur: string; hidden:
     <ul className="list">
       {rows.map((r) => (
         <li key={recurringKey(r)}>
-          <Avatar name={r.merchant} />
+          <Avatar name={r.merchant} logo={r.logo} />
           <div className="li-main">
             <b>{pretty(r.merchant)}</b>
             <span className="muted small">{r.cadence} · next expected {day(r.next_date, false)} · seen {r.count} times, last {day(r.last_date, false)}</span>
@@ -630,7 +620,7 @@ function Bills({ d, cur, hidden, onToggle }: { d: Overview; cur: string; hidden:
           <ul className="list">
             {ignored.map((r) => (
               <li key={recurringKey(r)}>
-                <Avatar name={r.merchant} />
+                <Avatar name={r.merchant} logo={r.logo} />
                 <div className="li-main"><b>{pretty(r.merchant)}</b><span className="muted small">{r.cadence} · {money(r.amount_cents, cur, true)}</span></div>
                 <button className="link small" onClick={() => onToggle(recurringKey(r))}>Restore</button>
               </li>
@@ -672,7 +662,7 @@ function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: { d: Overview; 
                 const idx = inst.connection_index ?? -1;
                 return (
                   <li key={inst.id}>
-                    <Avatar name={inst.name} />
+                    <Avatar name={inst.name} logo={inst.logo} />
                     <div className="li-main"><b>{inst.name}</b><span className={inst.error ? "small bad" : "muted small"}>{inst.duplicate ? "Duplicate link, not counted" : inst.error ? "Needs attention: couldn't be refreshed" : `${inst.accounts} ${inst.accounts === 1 ? "account" : "accounts"}`}{inst.synthetic ? " · demo data" : ""}</span></div>
                     {confirmOne === idx ? (
                       <div className="confirm-inline">
@@ -701,12 +691,4 @@ function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: { d: Overview; 
   );
 }
 
-const PALETTE = ["#1f5c4a", "#3b6ea8", "#a8653b", "#7a4ea8", "#3b8a8a", "#a83b5a", "#5a7a2e"];
-function Avatar({ name, logo }: { name: string; logo?: string | null }) {
-  const [bad, setBad] = useState(false);
-  if (logo && !bad) return <img className="avatar" src={logo} alt="" onError={() => setBad(true)} />;
-  const clean = pretty(name).replace(/[^A-Za-z]/g, "");
-  const color = PALETTE[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % PALETTE.length];
-  return <span className="avatar" style={{ background: color }} aria-hidden="true">{(clean[0] || "?").toUpperCase()}</span>;
-}
 

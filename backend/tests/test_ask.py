@@ -100,3 +100,25 @@ def test_llm_client_speaks_openai_compatible_json(monkeypatch):
     assert ai.chat_json("Reply in JSON.", "q") == {"intent": "bills"}
     assert seen["url"] == "https://api.deepseek.com/chat/completions" and seen["auth"] == "Bearer sk-test"
     assert seen["body"]["model"] == "deepseek-chat" and seen["body"]["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("persona", ["maya", "diego", "priya"])
+def test_every_follow_up_is_answerable(persona):
+    h = households.build(persona, date(2026, 11, 22))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    seen, queue = set(), list(ask.SUGGESTIONS)
+    while queue and len(seen) < 60:
+        q = queue.pop(0)
+        if q in seen:
+            continue
+        seen.add(q)
+        r = ask.answer(q, o)
+        assert r["intent"] != "help", q
+        assert r["answer"], q
+        queue += r["followups"]
+    assert len(seen) > len(ask.SUGGESTIONS)
+
+
+def test_merchant_follow_up_keeps_the_merchant(maya):
+    r = ask.answer("How much did I spend at netflix this year?", maya)
+    assert "How much did I spend at netflix last month?" in r["followups"]

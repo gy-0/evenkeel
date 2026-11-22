@@ -85,13 +85,13 @@ export type Txn = {
 };
 export type Recurring = {
   merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
-  last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription";
+  last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription"; logo?: string | null;
   price_change: { from_cents: number; to_cents: number; date: string } | null;
 };
 export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
 export type Overview = {
   as_of: string; currency: string;
-  institutions: { id: string; name: string; color: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string } }[];
+  institutions: { id: string; name: string; color: string | null; logo?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string } }[];
   accounts: Account[];
   net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[] };
   cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number };
