@@ -22,3 +22,9 @@ export function month(ym: string, short = true): string {
 export function scheduleName(s: string): string {
   return s === "monthly" ? "on the 1st" : "on the 1st and 15th";
 }
+
+export function pretty(s: string): string {
+  const t = s.replace(/^(PRE-AUTH DEBIT|POS|ACH|ZELLE PAYMENT TO)\s+/i, "").replace(/\s+(AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC)\b.*$/i, "");
+  if (t !== t.toUpperCase()) return t;
+  return t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bT-mobile\b/, "T-Mobile");
+}

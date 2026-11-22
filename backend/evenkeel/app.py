@@ -15,7 +15,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from . import ai, csvimport, engine, evals, households, money, plaid, service, synthetic, vault
+from . import ai, ask, csvimport, engine, evals, households, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("evenkeel")
 app = FastAPI(title="Evenkeel", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -186,6 +186,23 @@ def plaid_remove(req: RemoveRequest):
 
 @app.post("/api/overview")
 def overview(req: OverviewRequest):
+    return build_overview(req)
+
+
+class AskRequest(OverviewRequest):
+    question: str = Field(min_length=1, max_length=300)
+    hidden: list[str] = Field(default_factory=list, max_length=200)
+
+
+@app.post("/api/ask")
+def ask_question(req: AskRequest):
+    o = build_overview(req)
+    if isinstance(o, JSONResponse):
+        return o
+    return ask.answer(req.question.strip(), o, req.hidden)
+
+
+def build_overview(req: OverviewRequest) -> dict | JSONResponse:
     try:
         if req.source == "demo":
             h = households.build(req.persona_id or "")  if req.persona_id in synthetic.PERSONAS else None

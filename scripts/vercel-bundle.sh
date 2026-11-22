@@ -9,6 +9,6 @@ rm -rf "$out" && mkdir -p "$out"
 cp -r "$root/backend/evenkeel" "$out/evenkeel"
 find "$out/evenkeel" -name __pycache__ -prune -exec rm -rf {} +
 cp -r "$root/frontend/dist" "$out/public"
-printf 'fastapi>=0.110\nanthropic>=0.40\nhttpx>=0.27\ncryptography>=42\n' > "$out/requirements.txt"
+printf 'fastapi>=0.110\nhttpx>=0.27\ncryptography>=42\n' > "$out/requirements.txt"
 printf 'from evenkeel.app import app  # noqa: F401\n' > "$out/app.py"
 echo "$out"

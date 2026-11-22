@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson, type AnalyzeRequest, type ApiError, type Overview, type Persona, type PlaidStatus, type Recurring, type Txn } from "./api";
-import { day, money, month } from "./format";
+import { day, money, month, pretty } from "./format";
 import Smoothing, { ErrorBox, Logo } from "./Smoothing";
+import Ask from "./Ask";
 
 type Tab = "home" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy";
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -14,6 +15,9 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 ];
 type Source = { kind: "demo"; persona_id: string } | { kind: "plaid"; connections: string[] } | { kind: "csv"; csv_text: string };
 const STORE = "evenkeel.connections.v1";
+function sourceBody(src: Source): Record<string, unknown> {
+  return src.kind === "demo" ? { source: "demo", persona_id: src.persona_id } : src.kind === "plaid" ? { source: "plaid", connections: src.connections } : { source: "csv", csv_text: src.csv_text };
+}
 const HIDDEN = "evenkeel.hidden-recurring.v1";
 const recurringKey = (r: Recurring) => `${r.account_id}|${r.merchant}`;
 function hiddenRecurring(): string[] {
@@ -60,8 +64,7 @@ export default function App() {
     setBusy(label);
     setError(null);
     try {
-      const body = src.kind === "demo" ? { source: "demo", persona_id: src.persona_id } : src.kind === "plaid" ? { source: "plaid", connections: src.connections } : { source: "csv", csv_text: src.csv_text };
-      const o = await postJson<Overview>("/api/overview", body);
+      const o = await postJson<Overview>("/api/overview", sourceBody(src));
       setData(o);
       setSource(src);
       if (label) window.scrollTo(0, 0);
@@ -226,7 +229,7 @@ export default function App() {
           <div className="notice"><span>Accounts in {data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because Evenkeel doesn't convert currencies.</span></div>
         )}
         {data.source.syncing && <div className="notice"><span>Plaid is still pulling this bank's history. Balances are current; bills and spending fill in automatically as transactions arrive.</span><button className="link" onClick={() => source && load(source)}>Refresh now</button></div>}
-        {tab === "home" && <Home d={data} cur={cur} onTab={setTab} hidden={hidden} />}
+        {tab === "home" && <Home d={data} cur={cur} onTab={setTab} hidden={hidden} source={source} />}
         {tab === "accounts" && <Accounts d={data} cur={cur} />}
         {tab === "activity" && <Activity d={data} cur={cur} />}
         {tab === "recurring" && <Bills d={data} cur={cur} hidden={hidden} onToggle={toggleHidden} />}
@@ -347,7 +350,7 @@ function Delta({ cents, cur, invert = false }: { cents: number; cur: string; inv
   return <span className={good ? "delta up" : "delta down"}>{cents > 0 ? "▲" : "▼"} {money(Math.abs(cents), cur)}</span>;
 }
 
-function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: Tab) => void; hidden: string[] }) {
+function Home({ d, cur, onTab, hidden, source }: { d: Overview; cur: string; onTab: (t: Tab) => void; hidden: string[]; source: Source | null }) {
   const all = d.spending.categories;
   const rest = all.slice(5);
   const cats = rest.length > 1 ? [...all.slice(0, 5), { id: "_rest", name: `Everything else (${rest.length})`, cents: rest.reduce((s, c) => s + c.cents, 0), prior_avg_cents: rest.reduce((s, c) => s + c.prior_avg_cents, 0) }] : all;
@@ -373,6 +376,8 @@ function Home({ d, cur, onTab, hidden }: { d: Overview; cur: string; onTab: (t: 
           <div><span className="label">Accounts</span><b>{d.counts.accounts}</b></div>
         </div>
       </section>
+
+      {source && !unknown && <Ask key={`${source.kind}-${source.kind === "demo" ? source.persona_id : ""}-${d.as_of}-${d.counts.transactions}`} body={sourceBody(source)} hidden={hidden} />}
 
       <div className="grid2">
         <section className="card">
@@ -697,8 +702,3 @@ function Avatar({ name, logo }: { name: string; logo?: string | null }) {
   return <span className="avatar" style={{ background: color }} aria-hidden="true">{(clean[0] || "?").toUpperCase()}</span>;
 }
 
-function pretty(s: string): string {
-  const t = s.replace(/^(PRE-AUTH DEBIT|POS|ACH|ZELLE PAYMENT TO)\s+/i, "").replace(/\s+(AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC)\b.*$/i, "");
-  if (t !== t.toUpperCase()) return t;
-  return t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bT-mobile\b/, "T-Mobile");
-}

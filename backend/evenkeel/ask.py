@@ -1,0 +1,389 @@
+"""Ask Evenkeel: plain-language questions answered from the deterministic overview.
+
+Two steps, kept apart on purpose:
+1. Understand the question -> a small typed query (intent, category, merchant, period, amount).
+   Rules do this by default. If an LLM is configured it may do it instead, but it only ever
+   sees the question text plus category and merchant names, never balances or amounts.
+2. Answer the query with integer-cent arithmetic over the overview. The LLM is not involved,
+   so every number in an answer comes from the same calculation as the rest of the app.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from . import ai
+from .explain import money as fmt
+from .money import CATEGORY_NAMES, counts_as_flow, merchant_key
+
+INTENTS = ("spending", "afford", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "help")
+PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
+PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
+
+# Words people use -> (Plaid primary category, optional detailed-category prefix)
+CATEGORY_WORDS: tuple[tuple[str, str, str | None], ...] = (
+    (r"grocer", "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
+    (r"restaurant|dining|eating out|eat out|takeout|take-out|coffee|cafe", "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT"),
+    (r"\bfood\b|\bdrinks?\b", "FOOD_AND_DRINK", None),
+    (r"\brent\b|utilit|electric|hydro|phone bill|internet", "RENT_AND_UTILITIES", None),
+    (r"shopping|amazon|clothes|merchandise", "GENERAL_MERCHANDISE", None),
+    (r"\bgas\b|fuel|transport|uber|lyft|transit|parking|commut", "TRANSPORTATION", None),
+    (r"travel|flight|hotel|airbnb|vacation|trip", "TRAVEL", None),
+    (r"entertainment|streaming|movies|music|games", "ENTERTAINMENT", None),
+    (r"health|medical|doctor|pharmacy|dental", "MEDICAL", None),
+    (r"insurance|software|services|daycare|tuition|education", "GENERAL_SERVICES", None),
+    (r"loan|car payment|mortgage", "LOAN_PAYMENTS", None),
+    (r"\bfees?\b|overdraft", "BANK_FEES", None),
+    (r"personal care|haircut|salon|beauty", "PERSONAL_CARE", None),
+    (r"\bhome\b|furniture|hardware", "HOME_IMPROVEMENT", None),
+)
+SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "Groceries", "FOOD_AND_DRINK_RESTAURANT": "Restaurants & coffee"}
+STOP = set("the and for from with this that what how much many did does have has your you are was were can could would will "
+           "spend spent spending pay paid paying cost costs month months year week weeks last next days day money my on at in to of "
+           "afford buy bill bills total about over under left".split())
+
+SUGGESTIONS = [
+    "How much did I spend on groceries this month?",
+    "Can I afford $400 this week?",
+    "What bills are due in the next 2 weeks?",
+    "What am I paying for subscriptions?",
+    "Where is my money going this month?",
+    "How much did I make last month?",
+]
+
+
+@dataclass
+class Query:
+    intent: str = "help"
+    category: str | None = None
+    subcategory: str | None = None
+    merchant: str | None = None
+    period: str = "this_month"
+    days: int = 30
+    amount_cents: int | None = None
+    notes: list[str] = field(default_factory=list)
+
+
+AMOUNT = re.compile(r"(?:\$|c\$|usd|cad)\s*(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars|bucks|usd|cad)\b|\b(\d[\d,]*(?:\.\d{1,2})?)\b", re.I)
+
+
+def parse_amount(q: str) -> int | None:
+    for m in AMOUNT.finditer(q):
+        raw = m.group(1) or m.group(2) or m.group(3)
+        tail = q[m.end():m.end() + 6].lower()
+        if m.group(3) and re.match(r"\s*(days?|weeks?|months?|years?|%)", tail):
+            continue  # "next 14 days" is a period, not an amount
+        try:
+            cents = round(float(raw.replace(",", "")) * 100)
+        except ValueError:
+            continue
+        if cents > 0:
+            return cents
+    return None
+
+
+def parse_period(q: str) -> tuple[str, int]:
+    s = q.lower()
+    m = re.search(r"(?:next|in|within|coming)\s+(\d{1,3})\s*(day|week|month)", s)
+    days = 30
+    if m:
+        days = int(m.group(1)) * {"day": 1, "week": 7, "month": 30}[m.group(2)]
+    elif re.search(r"this week|next week|7 days|a week", s):
+        days = 7
+    elif re.search(r"two weeks|2 weeks|fortnight|payday", s):
+        days = 14
+    if "last month" in s or "previous month" in s:
+        return "last_month", days
+    m = re.search(r"(?:last|past)\s+(\d{1,3})\s*(day|week|month)", s)
+    if m:
+        n = int(m.group(1)) * {"day": 1, "week": 7, "month": 30}[m.group(2)]
+        return ("last_30" if n <= 45 else "last_90"), days
+    if re.search(r"(?:last|past) (?:few|three|3) months|quarter", s):
+        return "last_90", days
+    if re.search(r"this year|year to date|ytd|so far this year", s):
+        return "this_year", days
+    return "this_month", days
+
+
+def match_category(q: str) -> tuple[str | None, str | None]:
+    s = q.lower()
+    for pattern, cat, sub in CATEGORY_WORDS:
+        if re.search(pattern, s):
+            return cat, sub
+    return None, None
+
+
+def match_merchant(q: str, txns: list[dict]) -> str | None:
+    """A distinctive word from the question that names one of the user's merchants, e.g. "netflix"."""
+    words = {w for w in re.findall(r"[a-z]{4,}", q.lower()) if w not in STOP}
+    if not words:
+        return None
+    hits: dict[str, int] = {}
+    for t in txns:
+        for w in merchant_key(t.get("merchant") or t["name"]).split():
+            if w in words:
+                hits[w] = hits.get(w, 0) + 1
+    return max(hits, key=lambda w: (hits[w], len(w))) if hits else None
+
+
+def parse_rules(q: str, txns: list[dict]) -> Query:
+    s = q.lower()
+    period, days = parse_period(q)
+    cat, sub = match_category(q)
+    merchant = match_merchant(q, txns)
+    amount = parse_amount(q)
+    if re.search(r"afford|can i (buy|spend|pay)|is it ok(ay)? to (buy|spend)|safe to spend", s):
+        intent = "afford"
+    elif re.search(r"subscri", s):
+        intent = "subscriptions"
+    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b", s) and not re.search(r"spen[dt]", s):
+        intent = "bills"
+    elif re.search(r"net worth|worth|assets|debt|owe", s):
+        intent = "net_worth"
+    elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown", s):
+        intent = "top_categories"
+    elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|salary|revenue)\b", s):
+        intent = "income"
+    elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus", s):
+        intent = "cash_flow"
+    elif re.search(r"balance|how much (cash|money) (do i have|is there)|in (my )?(checking|bank)|cash", s):
+        intent = "cash"
+    elif re.search(r"spen[dt]|cost|pay(ing)? for|paid for|how much (on|for|at)", s) or cat or merchant:
+        intent = "spending"
+    else:
+        intent = "help"
+    return Query(intent, cat, sub, merchant, period, days, amount)
+
+
+def parse_llm(q: str, txns: list[dict]) -> Query | None:
+    """Let the LLM map the question to a query. It sees names only, never amounts; its output is validated."""
+    merchants = sorted({(t.get("merchant") or t["name"])[:40] for t in txns if t["amount_cents"] < 0})[:80]
+    system = (
+        "You turn a personal-finance question into a JSON query for a calculator. You never answer it yourself. "
+        'Reply with only a JSON object: {"intent": one of ' + ", ".join(INTENTS)
+        + ', "category": one of ' + ", ".join(CATEGORY_NAMES) + ' or null, "subcategory": "FOOD_AND_DRINK_GROCERIES" or '
+        '"FOOD_AND_DRINK_RESTAURANT" or null, "merchant": a single lowercase word from one of the merchant names or null, '
+        '"period": one of ' + ", ".join(PERIODS) + ', "days": integer 1-90 for upcoming bills, '
+        '"amount": the amount of money written in the question as a number, or null}.'
+    )
+    data = ai.chat_json(system, f"Merchants: {merchants}\nQuestion: {q}")
+    if not data or data.get("intent") not in INTENTS:
+        return None
+    cat = data.get("category") if data.get("category") in CATEGORY_NAMES else None
+    sub = data.get("subcategory") if data.get("subcategory") in SUB_NAMES else None
+    if sub:
+        cat = "FOOD_AND_DRINK"
+    merchant = data.get("merchant")
+    merchant = merchant.lower() if isinstance(merchant, str) and re.fullmatch(r"[a-zA-Z]{3,}", merchant) else None
+    if merchant and not any(merchant in merchant_key(t.get("merchant") or t["name"]).split() for t in txns):
+        merchant = None
+    period = data.get("period") if data.get("period") in PERIODS else "this_month"
+    try:
+        days = max(1, min(90, int(data.get("days") or 30)))
+    except (TypeError, ValueError):
+        days = 30
+    # The amount must be one the user actually wrote: the model may read it, never invent it.
+    amount = parse_amount(q) if data.get("amount") is not None else None
+    return Query(data["intent"], cat, sub, merchant, period, days, amount)
+
+
+def window(period: str, as_of: date) -> tuple[date, date]:
+    if period == "last_month":
+        end = as_of.replace(day=1) - timedelta(days=1)
+        return end.replace(day=1), end
+    if period == "last_30":
+        return as_of - timedelta(days=29), as_of
+    if period == "last_90":
+        return as_of - timedelta(days=89), as_of
+    if period == "this_year":
+        return as_of.replace(month=1, day=1), as_of
+    return as_of.replace(day=1), as_of
+
+
+def _day(d: date | str) -> str:
+    d = date.fromisoformat(d) if isinstance(d, str) else d
+    return f"{d.strftime('%b')} {d.day}"
+
+
+def _txn_out(t: dict) -> dict:
+    return {k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name")}
+
+
+def answer(question: str, o: dict, hidden: list[str] | None = None) -> dict:
+    """Answer one question from an overview dict (money.overview output)."""
+    cur = o["currency"]
+    as_of = date.fromisoformat(o["as_of"])
+    home_ids = {a["id"] for a in o["accounts"] if a["currency"] == cur}
+    txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
+    router = "rules"
+    q = None
+    if ai.enabled():
+        q = parse_llm(question, txns)
+        router = "llm" if q else "rules"
+    q = q or parse_rules(question, txns)
+    hidden_set = set(hidden or [])
+    m = lambda c: fmt(c, cur)
+
+    res: dict = {"question": question, "intent": q.intent, "router": router, "currency": cur, "as_of": o["as_of"],
+                 "facts": [], "method": [], "transactions": [], "items": [], "suggestions": []}
+
+    if q.intent == "spending":
+        start, end = window(q.period, as_of)
+        oldest = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
+        rows = []
+        for t in txns:
+            d = date.fromisoformat(t["date"])
+            if not (start <= d <= end) or not counts_as_flow(t) or (t["category"] == "INCOME" and t["amount_cents"] > 0):
+                continue
+            if q.merchant and q.merchant not in merchant_key(t.get("merchant") or t["name"]).split():
+                continue
+            if not q.merchant and q.category and t["category"] != q.category:
+                continue
+            if not q.merchant and q.subcategory and not (t.get("subcategory") or "").startswith(q.subcategory):
+                continue
+            rows.append(t)
+        total = -sum(t["amount_cents"] for t in rows)
+        refunds = sum(t["amount_cents"] for t in rows if t["amount_cents"] > 0)
+        what = q.merchant.title() if q.merchant else SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES.get(q.category, "") if q.category else "everything")
+        when = PERIOD_NAMES[q.period]
+        res["headline"] = m(total)
+        res["answer"] = f"You spent {m(total)} on {what} {when} ({_day(start)} to {_day(end)}), across {len(rows)} transaction{'s' if len(rows) != 1 else ''}."
+        res["facts"] = [{"label": "Spent", "value": m(total)}, {"label": "Transactions", "value": str(len(rows))}, {"label": "Period", "value": f"{_day(start)} – {_day(end)}"}]
+        if refunds:
+            res["facts"].append({"label": "Refunds netted", "value": m(refunds)})
+        res["method"] = [
+            f"Added every posted {cur} transaction from {_day(start)} to {_day(end)}" + (f" whose merchant contains “{q.merchant}”." if q.merchant else f" in {what}." if q.category else "."),
+            "Left out transfers between your own accounts, credit card payoffs and pending charges; refunds reduce the total.",
+        ]
+        if oldest > start:
+            res["method"].append(f"Your linked history starts on {_day(oldest)}, so earlier days are not included.")
+        res["transactions"] = [_txn_out(t) for t in sorted(rows, key=lambda t: t["amount_cents"])[:8]]
+        if not rows:
+            res["answer"] = f"I found no spending on {what} {when}."
+        return res
+
+    if q.intent == "afford":
+        avail = o["cash"]["available_cents"]
+        horizon = as_of + timedelta(days=q.days)
+        due = [u for u in o["upcoming"] if date.fromisoformat(u["next_date"]) <= horizon and f'{u["account_id"]}|{u["merchant"]}' not in hidden_set]
+        due_total = sum(u["amount_cents"] for u in due)
+        safe = max(0, avail - due_total)
+        res["facts"] = [{"label": "Cash available", "value": m(avail)}, {"label": f"Bills due by {_day(horizon)}", "value": m(due_total)}, {"label": "Safe to spend", "value": m(safe)}]
+        res["method"] = [
+            "Cash available is the spendable balance of your checking and savings, leaving out CDs, HSAs and accounts named for taxes.",
+            f"Subtracted every recurring bill expected from {_day(as_of)} to {_day(horizon)} ({len(due)} payment{'s' if len(due) != 1 else ''}).",
+            "Expected income is not counted, so this is the cautious number.",
+        ]
+        res["items"] = [{"merchant": u["merchant"], "date": u["next_date"], "amount_cents": u["amount_cents"]} for u in due[:8]]
+        if q.amount_cents is None:
+            res["headline"] = m(safe)
+            res["answer"] = f"You can safely spend about {m(safe)} until {_day(horizon)} after the {len(due)} bills due by then."
+            return res
+        amt = q.amount_cents
+        res["facts"].insert(0, {"label": "You asked about", "value": m(amt)})
+        if amt <= safe:
+            res["verdict"] = "yes"
+            res["headline"] = "Yes"
+            res["answer"] = f"After the bills due by {_day(horizon)} you have {m(safe)} free, so {m(amt)} leaves {m(safe - amt)}."
+        elif amt <= avail:
+            res["verdict"] = "tight"
+            res["headline"] = "Tight"
+            res["answer"] = f"You have the cash, but spending {m(amt)} would leave {m(avail - amt)}, short of the {m(due_total)} in bills due by {_day(horizon)}."
+        else:
+            res["verdict"] = "no"
+            res["headline"] = "Not right now"
+            res["answer"] = f"{m(amt)} is more than the {m(avail)} of cash available in your linked accounts."
+        return res
+
+    if q.intent == "net_worth":
+        nw = o["net_worth"]
+        res["headline"] = m(nw["net_cents"])
+        direction = "up" if nw["change_cents"] >= 0 else "down"
+        res["answer"] = f"Your net worth is {m(nw['net_cents'])}: {m(nw['assets_cents'])} in assets minus {m(nw['liabilities_cents'])} owed. It is {direction} {m(abs(nw['change_cents']))} since last month."
+        res["facts"] = [{"label": "Assets", "value": m(nw["assets_cents"])}, {"label": "Owed", "value": m(nw["liabilities_cents"])}, {"label": "Change since last month", "value": ("+" if nw["change_cents"] >= 0 else "−") + m(abs(nw["change_cents"]))}]
+        res["method"] = [f"Sum of every {cur} account balance, with cards and loans subtracted.", "The monthly change replays your transactions backwards from today's balances."]
+        return res
+
+    if q.intent == "cash":
+        c = o["cash"]
+        res["headline"] = m(c["available_cents"])
+        res["answer"] = f"You have {m(c['available_cents'])} available to spend, with {m(c['due_30_cents'])} in bills expected over the next 30 days."
+        res["facts"] = [{"label": "Available", "value": m(c["available_cents"])}, {"label": "Set aside (CDs, HSA, tax)", "value": m(c["reserved_cents"])}, {"label": "Bills next 30 days", "value": m(c["due_30_cents"])}]
+        res["method"] = ["Available is the spendable balance of checking and savings in the main currency; reserved accounts are shown separately."]
+        return res
+
+    if q.intent == "bills":
+        horizon = as_of + timedelta(days=q.days)
+        due = [u for u in o["upcoming"] if date.fromisoformat(u["next_date"]) <= horizon and f'{u["account_id"]}|{u["merchant"]}' not in hidden_set]
+        total = sum(u["amount_cents"] for u in due)
+        res["headline"] = m(total)
+        res["answer"] = f"{len(due)} recurring payment{'s' if len(due) != 1 else ''} totalling {m(total)} {'are' if len(due) != 1 else 'is'} expected by {_day(horizon)}."
+        res["items"] = [{"merchant": u["merchant"], "date": u["next_date"], "amount_cents": u["amount_cents"], "variable": u.get("variable")} for u in due]
+        res["facts"] = [{"label": "Payments", "value": str(len(due))}, {"label": "Total", "value": m(total)}]
+        res["method"] = ["Recurring payments are charges to the same merchant at a steady weekly, two-weekly or monthly rhythm.",
+                         "Each next date is the last charge plus the usual gap; variable bills use the average of the last three charges.",
+                         "Bills you marked as ignored are left out."]
+        return res
+
+    if q.intent == "subscriptions":
+        subs = [r for r in o["recurring"] if r["kind"] == "subscription" and f'{r["account_id"]}|{r["merchant"]}' not in hidden_set]
+        total = sum(r["monthly_cents"] for r in subs)
+        res["headline"] = f"{m(total)}/mo"
+        res["answer"] = f"You have {len(subs)} subscription{'s' if len(subs) != 1 else ''} costing {m(total)} a month, about {m(total * 12)} a year."
+        res["items"] = [{"merchant": r["merchant"], "date": r["next_date"], "amount_cents": r["monthly_cents"], "price_change": r.get("price_change")} for r in subs]
+        res["facts"] = [{"label": "Per month", "value": m(total)}, {"label": "Per year", "value": m(total * 12)}]
+        ups = [r for r in subs if r.get("price_change")]
+        if ups:
+            res["answer"] += f" {ups[0]['merchant']} went up from {m(ups[0]['price_change']['from_cents'])} to {m(ups[0]['price_change']['to_cents'])}."
+        res["method"] = ["Subscriptions are recurring entertainment and service charges under $100 per charge; the yearly figure is twelve times the monthly one."]
+        return res
+
+    if q.intent == "top_categories":
+        cats = [c for c in o["spending"]["categories"] if c["cents"] > 0][:5]
+        total = o["spending"]["total_cents"]
+        res["headline"] = m(total)
+        if cats:
+            top = cats[0]
+            res["answer"] = f"You've spent {m(total)} so far this month. The biggest share is {top['name']} at {m(top['cents'])}" + (
+                f", against a usual {m(top['prior_avg_cents'])} for a full month." if top["prior_avg_cents"] else ".")
+        else:
+            res["answer"] = "No spending recorded yet this month."
+        res["items"] = [{"merchant": c["name"], "amount_cents": c["cents"], "prior_avg_cents": c["prior_avg_cents"]} for c in cats]
+        res["method"] = ["Month-to-date spending by category, excluding transfers and card payoffs; the usual figure averages the last three full months."]
+        return res
+
+    if q.intent in ("income", "cash_flow"):
+        flows = o["cash_flow"]
+        full = [f for f in flows if not f["partial"]]
+        target = None
+        if q.period == "this_month":
+            target = flows[-1] if flows else None
+        elif full:
+            target = full[-1]
+        if not target:
+            res["headline"] = "—"
+            res["answer"] = "There isn't enough history yet to answer that."
+            return res
+        mon = date.fromisoformat(target["month"] + "-01")
+        label = mon.strftime("%B %Y") + (" so far" if target["partial"] else "")
+        if q.intent == "income":
+            res["headline"] = m(target["income_cents"])
+            res["answer"] = f"You brought in {m(target['income_cents'])} in {label}. Your monthly average over the last year is {m(o['income']['monthly_avg_cents'])}."
+            if o["income"]["irregular"]:
+                res["answer"] += " Your income swings a lot month to month; the Paycheck tab can turn it into a steady amount."
+            res["facts"] = [{"label": label, "value": m(target["income_cents"])}, {"label": "Monthly average", "value": m(o["income"]["monthly_avg_cents"])}]
+        else:
+            net = target["net_cents"]
+            res["headline"] = ("+" if net >= 0 else "−") + m(abs(net))
+            res["answer"] = f"In {label} you brought in {m(target['income_cents'])} and spent {m(target['spending_cents'])}, so you " + (f"kept {m(net)}." if net >= 0 else f"spent {m(-net)} more than you made.")
+            res["facts"] = [{"label": "In", "value": m(target["income_cents"])}, {"label": "Out", "value": m(target["spending_cents"])}, {"label": "Net", "value": res["headline"]}]
+        res["items"] = [{"merchant": date.fromisoformat(f["month"] + "-01").strftime("%b %Y"), "amount_cents": f["income_cents"] if q.intent == "income" else f["net_cents"]} for f in flows[-6:]]
+        res["method"] = ["Income is money in labelled as pay or deposits; transfers between your own accounts and refunds are not income.",
+                         "Spending excludes transfers and card payoffs, so paying a card is not counted twice."]
+        return res
+
+    res["headline"] = None
+    res["answer"] = "I can answer questions about your spending, bills, subscriptions, cash, income and net worth. Try one of these:"
+    res["suggestions"] = SUGGESTIONS
+    return res

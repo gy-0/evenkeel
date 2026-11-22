@@ -1,0 +1,102 @@
+from datetime import date
+
+import pytest
+
+from evenkeel import ai, ask, households, money
+
+
+@pytest.fixture(scope="module")
+def maya():
+    h = households.build("maya", date(2026, 11, 22))
+    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+
+
+@pytest.fixture(autouse=True)
+def no_llm(monkeypatch):
+    monkeypatch.delenv("EVENKEEL_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+
+@pytest.mark.parametrize("q,intent", [
+    ("How much did I spend on groceries this month?", "spending"),
+    ("Can I afford $400 this week?", "afford"),
+    ("What bills are due in the next 2 weeks?", "bills"),
+    ("What am I paying for subscriptions?", "subscriptions"),
+    ("Where is my money going?", "top_categories"),
+    ("How much did I make last month?", "income"),
+    ("what's my net worth", "net_worth"),
+    ("tell me a joke", "help"),
+])
+def test_rules_route_common_questions(maya, q, intent):
+    assert ask.answer(q, maya)["intent"] == intent
+
+
+def test_spending_total_matches_the_listed_transactions(maya):
+    r = ask.answer("How much did I spend on groceries this month?", maya)
+    assert r["router"] == "rules"
+    assert r["transactions"] and all(t["date"] >= "2026-11-01" for t in r["transactions"])
+    assert r["headline"] == money_fmt(-sum(t["amount_cents"] for t in r["transactions"]))
+
+
+def money_fmt(c):
+    from evenkeel.explain import money as fmt
+    return fmt(c, "USD")
+
+
+def test_afford_subtracts_bills_due_in_the_window(maya):
+    r = ask.answer("Can I afford $400 this week?", maya)
+    facts = {f["label"]: f["value"] for f in r["facts"]}
+    assert r["verdict"] == "yes" and facts["You asked about"] == "$400"
+    big = ask.answer("Can I afford $1,000,000?", maya)
+    assert big["verdict"] == "no"
+
+
+def test_periods_and_amounts_are_not_confused():
+    assert ask.parse_amount("bills in the next 14 days") is None
+    assert ask.parse_amount("can I afford $1,250.50") == 125_050
+    assert ask.parse_period("what's due in the next 3 weeks")[1] == 21
+    assert ask.parse_period("spending last month")[0] == "last_month"
+
+
+def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
+    monkeypatch.setenv("EVENKEEL_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: {"intent": "afford", "category": None, "subcategory": None, "merchant": None,
+                                                          "period": "this_month", "days": 7, "amount": 99999})
+    r = ask.answer("is a new couch a good idea this week?", maya)
+    assert r["router"] == "llm" and r["intent"] == "afford"
+    assert "verdict" not in r  # no amount in the question, so the model's number is ignored
+
+
+def test_bad_llm_output_falls_back_to_rules(maya, monkeypatch):
+    monkeypatch.setenv("EVENKEEL_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: {"intent": "transfer_all_my_money"})
+    r = ask.answer("What am I paying for subscriptions?", maya)
+    assert r["router"] == "rules" and r["intent"] == "subscriptions"
+
+
+def test_ask_endpoint(monkeypatch):
+    from fastapi.testclient import TestClient
+    from evenkeel.app import app
+    c = TestClient(app)
+    r = c.post("/api/ask", json={"source": "demo", "persona_id": "diego", "question": "What bills are due this week?"})
+    assert r.status_code == 200 and r.json()["intent"] == "bills"
+    assert c.post("/api/ask", json={"source": "demo", "persona_id": "nobody", "question": "hi"}).status_code == 400
+    assert c.post("/api/ask", json={"source": "demo", "persona_id": "diego", "question": ""}).status_code == 422
+
+
+def test_llm_client_speaks_openai_compatible_json(monkeypatch):
+    seen = {}
+
+    class Resp:
+        def raise_for_status(self): pass
+        def json(self): return {"choices": [{"message": {"content": '```json\n{"intent": "bills"}\n```'}}]}
+
+    def fake_post(url, json, headers, timeout):
+        seen.update(url=url, body=json, auth=headers["Authorization"])
+        return Resp()
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test")
+    monkeypatch.setattr(ai.httpx, "post", fake_post)
+    assert ai.chat_json("Reply in JSON.", "q") == {"intent": "bills"}
+    assert seen["url"] == "https://api.deepseek.com/chat/completions" and seen["auth"] == "Bearer sk-test"
+    assert seen["body"]["model"] == "deepseek-chat" and seen["body"]["response_format"] == {"type": "json_object"}

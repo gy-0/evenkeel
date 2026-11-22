@@ -1,6 +1,6 @@
 """Plain-language explanations built only from engine facts.
 
-The template is always computed. If Claude is enabled it may reword it, but the reworded
+The template is always computed. If an LLM is configured it may reword it, but the reworded
 text is used only when every number in it appears in the facts; otherwise the template wins.
 """
 from __future__ import annotations
