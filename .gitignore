@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 .env
 .vercel-bundle/
+frontend/test-results/
+frontend/playwright-report/
