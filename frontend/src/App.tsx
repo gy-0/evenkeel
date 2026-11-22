@@ -123,7 +123,7 @@ export default function App() {
         {tab === "backtest" && <BacktestView d={data} cur={cur} />}
         {tab === "income" && <IncomeView d={data} cur={cur} onRelabel={relabel} overrides={overrides} />}
         {tab === "taxes" && <TaxView d={data} cur={cur} />}
-        {tab === "privacy" && <PrivacyView aiEnabled={aiEnabled} />}
+        {tab === "privacy" && <PrivacyView aiEnabled={aiEnabled} onForget={reset} />}
       </main>
 
       <footer className="foot">
@@ -263,7 +263,11 @@ function PaycheckView({ d, cur, onTab }: { d: Analysis; cur: string; onTab: (t: 
         <div className="stats">
           <Stat label="Left until payday" value={money(p.left_cents, cur)} sub={`${money(Math.max(0, p.per_day_cents), cur)} a day for ${p.days_left} days`} tone={p.left_cents < 0 ? "bad" : undefined} />
           <Stat label="Buffer after taxes" value={money(d.balance.buffer_cents, cur)} sub={`${money(d.balance.current_cents, cur)} balance${d.balance.source === "estimated" ? " (estimated)" : ""} − ${money(d.balance.tax_reserve_cents, cur)} tax`} tone={d.balance.buffer_cents < 0 ? "bad" : undefined} />
-          <Stat label="Runway with no new income" value={`${rw.no_income.paychecks_covered} paychecks`} sub={rw.no_income.covered_through ? `through ${day(rw.no_income.covered_through)}` : "not one is covered yet"} tone={rw.no_income.paychecks_covered < 2 ? "warn" : undefined} />
+          {rw.no_income ? (
+            <Stat label="Runway with no new income" value={`${rw.no_income.paychecks_covered} ${rw.no_income.paychecks_covered === 1 ? "paycheck" : "paychecks"}`} sub={rw.no_income.covered_through ? `through ${day(rw.no_income.covered_through)}` : "not one is covered yet"} tone={rw.no_income.paychecks_covered < 2 ? "warn" : undefined} />
+          ) : (
+            <Stat label="Runway with no new income" value="—" sub="no paycheck to fund yet" tone="warn" />
+          )}
         </div>
       </section>
 
@@ -285,7 +289,11 @@ function PaycheckView({ d, cur, onTab }: { d: Analysis; cur: string; onTab: (t: 
           <h3>Runway</h3>
           <span className="muted small">Buffer left after each paycheck, next 12 months</span>
         </div>
-        <RunwayChart a={rw.no_income} b={rw.conservative} currency={cur} pay={p.amount_cents} />
+        {rw.no_income && rw.conservative ? (
+          <RunwayChart a={rw.no_income} b={rw.conservative} currency={cur} pay={p.amount_cents} />
+        ) : (
+          <div className="empty">No runway yet: there is no safe paycheck to forecast. Add a starting buffer in Settings or import more history.</div>
+        )}
         <Why e={d.explanations.runway} />
       </section>
     </>
@@ -453,9 +461,9 @@ function TaxView({ d, cur }: { d: Analysis; cur: string }) {
   );
 }
 
-type Evals = { mode: string; inflow_accuracy: number; inflow_n: number; all_accuracy: number; all_n: number; target: number; explanations: { consistent: number; total: number; rate: number; mutations_caught: number; mutations_total: number } };
+type Evals = { classification: { mode: string; inflow_accuracy: number; inflow_n: number; all_accuracy: number; all_n: number; target: number }; explanations: { consistent: number; total: number; rate: number; mutations_caught: number; mutations_total: number } };
 
-function PrivacyView({ aiEnabled }: { aiEnabled: boolean }) {
+function PrivacyView({ aiEnabled, onForget }: { aiEnabled: boolean; onForget: () => void }) {
   const [ev, setEv] = useState<Evals | null>(null);
   const [err, setErr] = useState(false);
   useEffect(() => {
@@ -471,8 +479,14 @@ function PrivacyView({ aiEnabled }: { aiEnabled: boolean }) {
           <li><b>No account or card numbers.</b> Only date, description, amount and balance are read.</li>
           <li><b>AI sees as little as possible.</b> {aiEnabled ? "When a payment is ambiguous, only its date, description and amount are sent to Claude to suggest a label." : "AI labelling is off in this deployment; rules label everything."} No names, balances or account details.</li>
           <li><b>Never sold, never used for ads, never used to train models.</b></li>
-          <li><b>Never moves money.</b> No transfers, advances or credit. You decide what to pay yourself.</li>
+          <li><b>Never moves money.</b> No transfers, advances or credit, so nothing can be pulled from your account. You decide what to pay yourself.</li>
         </ul>
+        <h4>Leaving is one click</h4>
+        <ul className="checks">
+          <li><b>No subscription, no fees, nothing to cancel.</b> If pricing ever comes, it will be shown before any charge and cancellable in the app.</li>
+          <li><b>Nothing to unlink.</b> There is no account, card or bank connection to close first.</li>
+        </ul>
+        <button className="ghost forget" onClick={onForget}>Forget everything and start over</button>
       </section>
       <section className="card">
         <h3>How the numbers are made</h3>
@@ -484,14 +498,14 @@ function PrivacyView({ aiEnabled }: { aiEnabled: boolean }) {
         <h4>Current checks</h4>
         {err && <p className="inline-error">Couldn't load the checks right now.</p>}
         {!ev && !err && <div className="skeleton line" />}
-        {ev && (
+        {ev && (() => { const c = ev.classification; return (
           <dl className="evals">
-            <div><dt>Inflow labelling accuracy</dt><dd>{(ev.inflow_accuracy * 100).toFixed(1)}% <span>of {ev.inflow_n} demo inflows · target {(ev.target * 100).toFixed(0)}%</span></dd></div>
-            <div><dt>All transactions</dt><dd>{(ev.all_accuracy * 100).toFixed(1)}% <span>of {ev.all_n}</span></dd></div>
+            <div><dt>Inflow labelling accuracy</dt><dd>{(c.inflow_accuracy * 100).toFixed(1)}% <span>of {c.inflow_n} demo inflows · target {(c.target * 100).toFixed(0)}%</span></dd></div>
+            <div><dt>All transactions</dt><dd>{(c.all_accuracy * 100).toFixed(1)}% <span>of {c.all_n}</span></dd></div>
             <div><dt>Explanations matching the math</dt><dd>{ev.explanations.consistent}/{ev.explanations.total} <span>· {ev.explanations.mutations_caught}/{ev.explanations.mutations_total} altered numbers caught</span></dd></div>
-            <div><dt>Labelling mode</dt><dd>{ev.mode === "ai" ? "Rules + Claude" : "Rules only"}</dd></div>
+            <div><dt>Labelling mode</dt><dd>{c.mode === "ai" ? "Rules + Claude" : "Rules only"}</dd></div>
           </dl>
-        )}
+        ); })()}
       </section>
     </div>
   );

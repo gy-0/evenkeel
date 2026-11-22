@@ -36,7 +36,7 @@ export type Analysis = {
     reserve_cents: number; projected_annual_tax_cents: number; annual_target_cents: number; installment_cents: number;
     periods: Period[]; next_due: Period | null;
   };
-  runway: { no_income: Scenario; conservative: Scenario; horizon: string };
+  runway: { no_income: Scenario | null; conservative: Scenario | null; horizon: string };
   inbox: InboxItem[];
   warnings: { code: string; message: string }[];
   counts: { transactions: number; income_events: number; needs_review: number };

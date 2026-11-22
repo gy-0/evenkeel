@@ -83,6 +83,7 @@ export function RunwayChart({ a, b, currency, pay }: { a: Scenario; b: Scenario;
   const y = (v: number) => PAD.t + ih - ((v - lo) / (hi - lo)) * ih;
   const path = (s: Scenario) => s.series.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.buffer_cents).toFixed(1)}`).join(" ");
   const labelEvery = Math.ceil(n / 6);
+  const same = a.monthly_income_cents === b.monthly_income_cents;
   return (
     <figure className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Buffer after each future paycheck under two income scenarios">
@@ -93,11 +94,15 @@ export function RunwayChart({ a, b, currency, pay }: { a: Scenario; b: Scenario;
           </g>
         ))}
         {a.series.map((p, i) => (i % labelEvery === 0 ? <text key={p.date} x={x(i)} y={H - 8} className="axis" textAnchor="middle">{day(p.date, false)}</text> : null))}
-        <path d={path(b)} className="run slow" />
-        <path d={path(a)} className="run none" />
+        {!same && <path d={path(b)} className="run slow" />}
+        <path d={path(a)} className={same ? "run slow" : "run none"} />
       </svg>
       <figcaption>
+        {same ? (
+          <span><i className="swatch slow" /> no new income. Your slowest months brought in nothing, so the cautious case is the same.</span>
+        ) : (<>
         <i className="swatch slow" /> income like your slow months ({money(b.monthly_income_cents, currency)}/mo) <i className="swatch none" /> no new income at all
+        </>)}
       </figcaption>
     </figure>
   );

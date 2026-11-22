@@ -205,3 +205,4 @@ button.confirm { background: var(--surface); border: 1px solid var(--accent); co
   .quarters { grid-template-columns: 1fr; }
   .drop-actions { align-items: flex-start; }
 }
+button.forget { margin-top: 18px; color: var(--bad); border-color: rgba(179, 65, 46, 0.3); }
