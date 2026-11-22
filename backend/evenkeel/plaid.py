@@ -124,7 +124,13 @@ def transactions(access_token: str, wait_seconds: float = 12) -> tuple[list[dict
             body = {"access_token": access_token, "count": 500}
             if cursor:
                 body["cursor"] = cursor
-            d = call("/transactions/sync", body)
+            try:
+                d = call("/transactions/sync", body)
+            except PlaidError as exc:
+                if exc.code != "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION" or time.monotonic() > deadline + 20:
+                    raise
+                cursor, added, modified, removed = None, {}, {}, set()
+                continue
             status = d.get("transactions_update_status")
             for t in d.get("added", []):
                 added[t["transaction_id"]] = t
