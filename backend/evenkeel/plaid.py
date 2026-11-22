@@ -1,0 +1,120 @@
+"""Minimal read-only Plaid client (Sandbox by default). Only the endpoints Evenkeel needs."""
+from __future__ import annotations
+
+import os
+import time
+
+import httpx
+
+ENVS = {"sandbox": "https://sandbox.plaid.com", "production": "https://production.plaid.com"}
+SANDBOX_BANKS = (
+    {"id": "ins_109508", "name": "First Platypus Bank"},
+    {"id": "ins_109509", "name": "First Gingham Credit Union"},
+    {"id": "ins_109511", "name": "Tartan Bank"},
+)
+
+
+class PlaidError(Exception):
+    def __init__(self, code: str, message: str, status: int = 502):
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+
+def env() -> str:
+    e = os.environ.get("PLAID_ENV", "sandbox").lower()
+    return e if e in ENVS else "sandbox"
+
+
+def enabled() -> bool:
+    return bool(os.environ.get("PLAID_CLIENT_ID") and os.environ.get("PLAID_SECRET"))
+
+
+def call(path: str, body: dict, timeout: float = 30) -> dict:
+    if not enabled():
+        raise PlaidError("plaid_not_configured", "Bank linking is not configured on this server yet. Try a demo household instead.", 503)
+    payload = {"client_id": os.environ["PLAID_CLIENT_ID"], "secret": os.environ["PLAID_SECRET"], **body}
+    try:
+        r = httpx.post(ENVS[env()] + path, json=payload, timeout=timeout)
+    except httpx.HTTPError as exc:
+        raise PlaidError("plaid_unreachable", "Could not reach Plaid. Try again in a minute.") from exc
+    data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+    if r.status_code >= 400:
+        raise PlaidError(data.get("error_code", "plaid_error"), data.get("display_message") or data.get("error_message") or "Plaid returned an error.", 400 if r.status_code < 500 else 502)
+    return data
+
+
+def link_token(user_id: str) -> str:
+    return call("/link/token/create", {
+        "client_name": "Evenkeel",
+        "language": "en",
+        "country_codes": ["US", "CA"],
+        "user": {"client_user_id": user_id},
+        "products": ["transactions"],
+        "transactions": {"days_requested": 730},
+    })["link_token"]
+
+
+def sandbox_public_token(institution_id: str) -> str:
+    base = {"institution_id": institution_id, "initial_products": ["transactions"]}
+    attempts = (
+        {**base, "options": {"override_username": "user_transactions_dynamic", "override_password": "pass_good", "transactions": {"days_requested": 730}}},
+        {**base, "options": {"override_username": "user_good", "override_password": "pass_good"}},
+    )
+    last: PlaidError | None = None
+    for body in attempts:
+        try:
+            return call("/sandbox/public_token/create", body)["public_token"]
+        except PlaidError as exc:
+            last = exc
+    raise last  # type: ignore[misc]
+
+
+def exchange(public_token: str) -> tuple[str, str]:
+    d = call("/item/public_token/exchange", {"public_token": public_token})
+    return d["access_token"], d["item_id"]
+
+
+def institution(institution_id: str | None) -> dict:
+    if not institution_id:
+        return {"name": "Your bank", "color": None}
+    try:
+        d = call("/institutions/get_by_id", {"institution_id": institution_id, "country_codes": ["US", "CA"], "options": {"include_optional_metadata": True}})["institution"]
+        return {"name": d.get("name") or "Your bank", "color": d.get("primary_color")}
+    except PlaidError:
+        return {"name": next((b["name"] for b in SANDBOX_BANKS if b["id"] == institution_id), "Your bank"), "color": None}
+
+
+def accounts(access_token: str) -> dict:
+    return call("/accounts/get", {"access_token": access_token})
+
+
+def transactions(access_token: str, wait_seconds: float = 12) -> tuple[list[dict], bool]:
+    """Full history via /transactions/sync. Returns (transactions, ready). Waits briefly for a new Item's first pull."""
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        cursor, added, modified, removed, status = None, {}, {}, set(), None
+        while True:
+            body = {"access_token": access_token, "count": 500}
+            if cursor:
+                body["cursor"] = cursor
+            d = call("/transactions/sync", body)
+            status = d.get("transactions_update_status")
+            for t in d.get("added", []):
+                added[t["transaction_id"]] = t
+            for t in d.get("modified", []):
+                modified[t["transaction_id"]] = t
+            removed |= {t["transaction_id"] for t in d.get("removed", [])}
+            cursor = d.get("next_cursor")
+            if not d.get("has_more"):
+                break
+        added.update(modified)
+        rows = [t for k, t in added.items() if k not in removed]
+        ready = bool(rows) or status in ("HISTORICAL_UPDATE_COMPLETE",)
+        if ready or time.monotonic() > deadline:
+            return rows, ready
+        time.sleep(1.5)
+
+
+def remove(access_token: str) -> None:
+    call("/item/remove", {"access_token": access_token})

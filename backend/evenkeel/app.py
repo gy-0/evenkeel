@@ -11,7 +11,9 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import ai, csvimport, engine, evals, service, synthetic
+import uuid
+
+from . import ai, csvimport, engine, evals, households, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("evenkeel")
 app = FastAPI(title="Evenkeel", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -23,9 +25,11 @@ STATIC = Path(os.environ.get("EVENKEEL_STATIC") or next(
 
 
 class AnalyzeRequest(BaseModel):
-    source: str = Field(pattern="^(demo|csv)$")
+    source: str = Field(pattern="^(demo|csv|linked)$")
     persona_id: str | None = None
     csv_text: str | None = Field(default=None, max_length=csvimport.MAX_BYTES * 2)
+    transactions: list[dict] | None = Field(default=None, max_length=20000)
+    currency: str | None = None
     settings: dict | None = None
     overrides: dict[str, str] | None = None
 
@@ -36,7 +40,7 @@ def error(status: int, code: str, message: str, details: list[str] | None = None
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "ai": ai.enabled()}
+    return {"ok": True, "ai": ai.enabled(), "plaid": plaid.enabled(), "plaid_env": plaid.env()}
 
 
 @app.get("/api/personas")
@@ -47,13 +51,125 @@ def personas():
 @app.post("/api/analyze")
 def analyze(req: AnalyzeRequest):
     try:
-        return service.run(req.source, req.persona_id, req.csv_text, req.settings, req.overrides)
+        return service.run(req.source, req.persona_id, req.csv_text, req.settings, req.overrides, linked=req.transactions, linked_currency=req.currency)
     except csvimport.CsvError as exc:
         return error(422, "csv_invalid", str(exc), exc.details)
     except engine.InsufficientHistory as exc:
         return error(422, "insufficient_history", str(exc))
     except (ValueError, TypeError) as exc:
         return error(400, "bad_request", str(exc))
+
+
+class OverviewRequest(BaseModel):
+    source: str = Field(pattern="^(demo|plaid|csv)$")
+    persona_id: str | None = None
+    connections: list[str] = Field(default_factory=list, max_length=10)
+    csv_text: str | None = Field(default=None, max_length=csvimport.MAX_BYTES * 2)
+
+
+class TokenRequest(BaseModel):
+    public_token: str | None = None
+    institution_id: str | None = None
+
+
+class RemoveRequest(BaseModel):
+    connection: str
+
+
+def plaid_error(exc: plaid.PlaidError) -> JSONResponse:
+    return error(exc.status, exc.code.lower(), str(exc))
+
+
+@app.get("/api/plaid/status")
+def plaid_status():
+    return {"enabled": plaid.enabled(), "env": plaid.env(), "sandbox_banks": list(plaid.SANDBOX_BANKS)}
+
+
+@app.post("/api/plaid/link_token")
+def plaid_link_token():
+    try:
+        return {"link_token": plaid.link_token(f"evenkeel-{uuid.uuid4().hex[:12]}")}
+    except plaid.PlaidError as exc:
+        return plaid_error(exc)
+
+
+@app.post("/api/plaid/connect")
+def plaid_connect(req: TokenRequest):
+    """Exchange a Link public token, or (Sandbox only) create one for a test bank without opening Link."""
+    try:
+        public_token = req.public_token
+        if not public_token:
+            if plaid.env() != "sandbox" or not any(b["id"] == req.institution_id for b in plaid.SANDBOX_BANKS):
+                return error(400, "bad_request", "Pick one of the Sandbox test banks.")
+            public_token = plaid.sandbox_public_token(req.institution_id)
+        access, item_id = plaid.exchange(public_token)
+        inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
+        inst = plaid.institution(inst_id)
+        return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"]}), "institution": inst["name"]}
+    except plaid.PlaidError as exc:
+        return plaid_error(exc)
+
+
+@app.post("/api/plaid/remove")
+def plaid_remove(req: RemoveRequest):
+    try:
+        conn = vault.unseal(req.connection)
+        plaid.remove(conn["a"])
+        return {"removed": True}
+    except vault.SealError:
+        return {"removed": True}
+    except plaid.PlaidError as exc:
+        if exc.code in ("ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN"):
+            return {"removed": True}
+        return plaid_error(exc)
+
+
+@app.post("/api/overview")
+def overview(req: OverviewRequest):
+    try:
+        if req.source == "demo":
+            h = households.build(req.persona_id or "")  if req.persona_id in synthetic.PERSONAS else None
+            if not h:
+                return error(400, "bad_request", "Unknown demo household")
+            o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+            o["source"] = {"kind": "demo", "persona": synthetic.PERSONAS[req.persona_id].__dict__}
+        elif req.source == "csv":
+            txns, notes, meta = csvimport.parse(req.csv_text or "")
+            currency = "CAD" if meta.get("currency") == "CAD" else "USD"
+            bal = next((t.balance_cents for t in reversed(txns) if t.balance_cents is not None), None)
+            acct = {"id": "csv", "name": "Imported account", "mask": None, "type": "depository", "subtype": "checking",
+                    "balance_cents": bal if bal is not None else sum(t.amount_cents for t in txns), "available_cents": None, "limit_cents": None, "currency": currency}
+            rows = []
+            for t in txns:
+                cat, sub = money.categorize(t.description, t.amount_cents)
+                rows.append({"id": t.id, "account_id": "csv", "date": t.date.isoformat(), "name": t.description, "merchant": None,
+                             "amount_cents": t.amount_cents, "category": cat, "subcategory": sub, "pending": False})
+            o = money.overview([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, date.today())
+            o["source"] = {"kind": "csv", "balance_known": bal is not None, "notes": notes[:5]}
+        else:
+            if not req.connections:
+                return error(400, "bad_request", "No bank connected yet.")
+            accounts, rows, insts, syncing = [], [], [], False
+            for sealed in req.connections:
+                conn = vault.unseal(sealed)
+                acct_resp = plaid.accounts(conn["a"])
+                raw, ready = plaid.transactions(conn["a"])
+                syncing = syncing or not ready
+                a, t = money.from_plaid(acct_resp, raw)
+                accounts += a
+                rows += t
+                insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "accounts": len(a)})
+            currency = "CAD" if accounts and all(a["currency"] == "CAD" for a in accounts) else "USD"
+            o = money.overview(accounts, rows, insts, currency, date.today())
+            o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing}
+        o["smoothing_rows"] = money.smoothing_rows(o["accounts"], o["transactions"]) if req.source != "demo" else None
+        return o
+    except vault.SealError as exc:
+        return error(401, "connection_invalid", str(exc))
+    except plaid.PlaidError as exc:
+        return plaid_error(exc)
+    except csvimport.CsvError as exc:
+        return error(422, "csv_invalid", str(exc), exc.details)
 
 
 @app.get("/api/evals")
