@@ -1,0 +1,72 @@
+export type Persona = { id: string; name: string; tagline: string; country: string; currency: string; tax_rate_pct: number };
+
+export type Explanation = { text: string; source: "template" | "ai"; facts: Record<string, string>; ai_rejected: boolean };
+
+export type Month = { month: string; gross_cents: number; tax_cents: number; net_cents: number; paid_cents: number; paychecks: number; buffer_end_cents: number; partial?: boolean };
+
+export type Period = { quarter: number; start: string; end: string; due: string; status: "past" | "current" | "future"; income_cents: number; set_aside_cents: number; target_cents: number; paid_cents: number };
+
+export type Scenario = { monthly_income_cents: number; paychecks_covered: number; covered_through: string | null; first_short: string | null; weeks_warning: number | null; series: { date: string; buffer_cents: number }[] };
+
+export type InboxItem = {
+  id: string; date: string; description: string; payer: string; amount_cents: number; label: string; confidence: number;
+  source: string; reason: string; needs_review: boolean; tax_cents: number; buffer_cents: number;
+};
+
+export type Settings = {
+  country: string; tax_rate_pct: number; schedule: string; starting_buffer: number | null; floor: number;
+  current_balance: number | null; prior_year_tax: number | null; high_income: boolean;
+};
+
+export type Analysis = {
+  as_of: string;
+  window: { start: string; end: string; days: number };
+  paycheck: {
+    amount_cents: number; monthly_cents: number; schedule: string; next_date: string; last_date: string; spent_since_cents: number;
+    left_cents: number; per_day_cents: number; days_left: number; binding: { kind: string; date: string | null }; total_net_cents: number;
+  };
+  starting_buffer: { cents: number; source: string; date: string };
+  balance: { current_cents: number; source: string; tax_reserve_cents: number; buffer_cents: number };
+  backtest: {
+    months: Month[]; paydays: number; missed_paychecks: number; lean_months_without: string[]; full_months: number;
+    lowest_buffer_cents: number; lowest_buffer_date: string | null; end_buffer_cents: number; best_month_net_cents: number;
+    worst_month_net_cents: number; p25_month_net_cents: number; median_month_net_cents: number;
+  };
+  taxes: {
+    year: number; basis: string; rate_bp: number; se_income_ytd_cents: number; set_aside_ytd_cents: number; paid_ytd_cents: number;
+    reserve_cents: number; accrued_cents: number; due_by_next_cents: number; projected_annual_tax_cents: number; annual_target_cents: number; installment_cents: number;
+    periods: Period[]; next_due: Period | null;
+  };
+  runway: { no_income: Scenario | null; conservative: Scenario | null; horizon: string };
+  inbox: InboxItem[];
+  warnings: { code: string; message: string }[];
+  counts: { transactions: number; income_events: number; needs_review: number };
+  explanations: { paycheck: Explanation; runway: Explanation; backtest: Explanation };
+  source: { kind: "demo" | "csv"; persona: Persona | null; currency: string; parse_notes: string[] };
+  settings: Settings;
+  labels: { id: string; name: string }[];
+};
+
+export type ApiError = { code: string; message: string; details: string[] };
+
+export type AnalyzeRequest = {
+  source: "demo" | "csv"; persona_id?: string; csv_text?: string; settings?: Partial<Settings>; overrides?: Record<string, string>;
+};
+
+export async function analyze(req: AnalyzeRequest): Promise<Analysis> {
+  let res: Response;
+  try {
+    res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) });
+  } catch {
+    throw { code: "network", message: "Could not reach Evenkeel. Check your connection and try again.", details: [] } as ApiError;
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw (body?.error ?? { code: "http_" + res.status, message: "Something went wrong. Try again.", details: [] }) as ApiError;
+  return body as Analysis;
+}
+
+export async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(path + " " + res.status);
+  return res.json();
+}

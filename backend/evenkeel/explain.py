@@ -1,0 +1,122 @@
+"""Plain-language explanations built only from engine facts.
+
+The template is always computed. If Claude is enabled it may reword it, but the reworded
+text is used only when every number in it appears in the facts; otherwise the template wins.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date
+
+from . import ai
+
+NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def money(cents: int, currency: str = "USD") -> str:
+    sign = "-" if cents < 0 else ""
+    cents = abs(cents)
+    whole, frac = divmod(cents, 100)
+    prefix = "C$" if currency == "CAD" else "$"
+    return f"{sign}{prefix}{whole:,}" + (f".{frac:02d}" if frac else "")
+
+
+def nice_date(iso: str) -> str:
+    d = date.fromisoformat(iso)
+    return f"{d.strftime('%b')} {d.day}, {d.year}"
+
+
+def allowed_numbers(facts: dict) -> set[str]:
+    allowed = {"1", "15", "12"}
+    for v in facts.values():
+        if isinstance(v, str):
+            allowed.update(n.replace(",", "") for n in NUM.findall(v))
+        elif isinstance(v, (int, float)):
+            allowed.add(str(v))
+    return allowed
+
+
+def numbers_in(text: str) -> list[str]:
+    return [n.replace(",", "").rstrip(".") for n in NUM.findall(text)]
+
+
+def is_consistent(text: str, facts: dict) -> bool:
+    allowed = allowed_numbers(facts)
+    return all(n in allowed for n in numbers_in(text))
+
+
+def _finish(template: str, facts: dict) -> dict:
+    assert is_consistent(template, facts), template
+    rewritten = ai.rewrite_explanation(template, facts)
+    if rewritten and is_consistent(rewritten, facts):
+        return {"text": rewritten.strip(), "source": "ai", "facts": facts}
+    return {"text": template, "source": "template", "facts": facts, "ai_rejected": bool(rewritten)}
+
+
+def paycheck(result: dict, currency: str) -> dict:
+    p = result["paycheck"]
+    bt = result["backtest"]
+    when = "the 1st and 15th" if p["schedule"] == "semimonthly" else "the 1st"
+    facts = {
+        "paycheck": money(p["amount_cents"], currency),
+        "monthly": money(p["monthly_cents"], currency),
+        "window_days": str(result["window"]["days"]),
+        "after_tax_income": money(p["total_net_cents"], currency),
+        "paydays": str(bt["paydays"]),
+    }
+    if p["amount_cents"] == 0:
+        text = f"Over the last {facts['window_days']} days your after-tax income was {facts['after_tax_income']}, which arrived too late or too thin to fund a fixed paycheck from the start. Add a starting buffer in Settings to see what you could pay yourself."
+        return _finish(text, facts)
+    text = f"Pay yourself {facts['paycheck']} on {when}, {facts['monthly']} a month. "
+    if p["binding"]["kind"] == "lean_stretch":
+        facts["binding_date"] = nice_date(p["binding"]["date"])
+        text += f"That is the most you could have paid yourself on all {facts['paydays']} paydays of the last {facts['window_days']} days without your buffer running dry; the tightest point was the payday on {facts['binding_date']}."
+    else:
+        text += f"It is capped by your average: {facts['paydays']} paydays sharing {facts['after_tax_income']} of after-tax income, so the buffer does not shrink over time."
+    return _finish(text, facts)
+
+
+def runway(result: dict, currency: str) -> dict:
+    rw = result["runway"]
+    bal = result["balance"]
+    facts = {"buffer": money(bal["buffer_cents"], currency), "reserve": money(bal["tax_reserve_cents"], currency)}
+    if not rw.get("no_income"):
+        return _finish("There is no fixed paycheck yet, so there is no runway to forecast.", facts)
+    ni, co = rw["no_income"], rw["conservative"]
+    if bal["buffer_cents"] <= 0:
+        facts["short_by"] = money(-bal["buffer_cents"], currency)
+        facts["balance"] = money(bal["current_cents"], currency)
+        return _finish(f"Your balance ({facts['balance']}) is less than the {facts['reserve']} you should be holding for taxes, so you are {facts['short_by']} short before paying yourself anything. Rebuild the tax reserve first.", facts)
+    facts["covered"] = str(ni["paychecks_covered"])
+    text = f"After keeping {facts['reserve']} for taxes, your buffer is {facts['buffer']}. With no new income it covers {facts['covered']} more {'paycheck' if ni['paychecks_covered'] == 1 else 'paychecks'}"
+    if ni["covered_through"]:
+        facts["through"] = nice_date(ni["covered_through"])
+        text += f", through {facts['through']}."
+    else:
+        text += "."
+    facts["p25"] = money(co["monthly_income_cents"], currency)
+    if co["first_short"]:
+        facts["short"] = nice_date(co["first_short"])
+        facts["weeks"] = str(co["weeks_warning"])
+        text += f" If income only matches a slow month ({facts['p25']}), the first short paycheck is {facts['short']}, {facts['weeks']} {'week' if co['weeks_warning'] == 1 else 'weeks'} from now."
+    else:
+        text += f" If income only matches a slow month ({facts['p25']}), every paycheck in the next 12 months is covered."
+    return _finish(text, facts)
+
+
+def backtest(result: dict, currency: str) -> dict:
+    bt = result["backtest"]
+    facts = {
+        "lean": str(len(bt["lean_months_without"])),
+        "full_months": str(bt["full_months"]),
+        "missed": str(bt["missed_paychecks"]),
+        "best": money(bt["best_month_net_cents"], currency),
+        "worst": money(bt["worst_month_net_cents"], currency),
+        "monthly": money(result["paycheck"]["monthly_cents"], currency),
+    }
+    text = (
+        f"Your after-tax income swung from {facts['worst']} to {facts['best']} a month. Living on what came in, "
+        f"{facts['lean']} of {facts['full_months']} months fell short of {facts['monthly']}. "
+        f"With a fixed paycheck from the buffer, {facts['missed']} paychecks would have been missed."
+    )
+    return _finish(text, facts)
