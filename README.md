@@ -1,6 +1,6 @@
 # Evenkeel
 
-Irregular-income assistant for US and Canadian freelancers. Evenkeel turns lumpy deposits into a safe fixed paycheck, a tax set-aside and a runway forecast.
+All-in-one, read-only money app. Evenkeel aggregates bank accounts, cards, investments and loans through Plaid (Sandbox in this build) and shows net worth, cash flow, spending, recurring bills and subscriptions in one place. Income smoothing, which turns lumpy deposits into a safe fixed paycheck with a tax set-aside and runway forecast, is an optional module inside it.
 
 This MVP needs no bank login: try one of three synthetic demo households, or import a bank CSV export. It never moves money.
 

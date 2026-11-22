@@ -1,7 +1,7 @@
 {
   "name": "Evenkeel",
   "short_name": "Evenkeel",
-  "description": "A steady paycheck from irregular income.",
+  "description": "All your money in one place: accounts, spending, bills and an optional steady paycheck.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FAF8F4",
