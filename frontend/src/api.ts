@@ -2,7 +2,7 @@ export type Persona = { id: string; name: string; tagline: string; country: stri
 
 export type Explanation = { text: string; source: "template" | "ai"; facts: Record<string, string>; ai_rejected: boolean };
 
-export type Month = { month: string; gross_cents: number; tax_cents: number; net_cents: number; paid_cents: number; paychecks: number; buffer_end_cents: number };
+export type Month = { month: string; gross_cents: number; tax_cents: number; net_cents: number; paid_cents: number; paychecks: number; buffer_end_cents: number; partial?: boolean };
 
 export type Period = { quarter: number; start: string; end: string; due: string; status: "past" | "current" | "future"; income_cents: number; set_aside_cents: number; target_cents: number; paid_cents: number };
 

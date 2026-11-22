@@ -125,6 +125,8 @@ button.link:hover, a.link:hover { text-decoration: underline; }
 .chart .axis { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .bar { fill: #8fc5b0; }
 .chart .bar.short { fill: var(--warm); }
+.chart .bar.partial { fill: #d9d4cb; }
+.swatch.partial { background: #d9d4cb; }
 .chart .payline { stroke: var(--accent); stroke-width: 2.5; }
 .chart .paylabel { fill: var(--accent); font-size: 12px; font-weight: 600; }
 .chart .run { fill: none; stroke-width: 2.5; stroke-linejoin: round; }

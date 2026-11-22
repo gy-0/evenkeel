@@ -50,7 +50,7 @@ export function BacktestChart({ months, paycheckMonthly, currency }: { months: M
           return (
             <g key={m.month} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <rect x={PAD.l + i * bw} y={PAD.t} width={bw} height={ih} fill="transparent" />
-              <rect x={x} y={y(m.net_cents)} width={bw * 0.64} height={Math.max(0, PAD.t + ih - y(m.net_cents))} rx={4} className={short ? "bar short" : "bar"} />
+              <rect x={x} y={y(m.net_cents)} width={bw * 0.64} height={Math.max(0, PAD.t + ih - y(m.net_cents))} rx={4} className={m.partial ? "bar partial" : short ? "bar short" : "bar"} />
               <text x={PAD.l + i * bw + bw / 2} y={H - 8} className="axis" textAnchor="middle">{month(m.month)}</text>
             </g>
           );
@@ -60,9 +60,9 @@ export function BacktestChart({ months, paycheckMonthly, currency }: { months: M
       </svg>
       <figcaption>
         {h ? (
-          <span><b>{month(h.month, false)}</b>: {money(h.net_cents, currency)} came in after tax · you paid yourself {money(h.paid_cents, currency)} · buffer ended at {money(h.buffer_end_cents, currency)}</span>
+          <span><b>{month(h.month, false)}</b>{h.partial ? " (partial month)" : ""}: {money(h.net_cents, currency)} came in after tax · you paid yourself {money(h.paid_cents, currency)} · buffer ended at {money(h.buffer_end_cents, currency)}</span>
         ) : (
-          <span><i className="swatch bar" /> after-tax income <i className="swatch short" /> months below the paycheck <i className="swatch line" /> fixed paycheck</span>
+          <span><i className="swatch bar" /> after-tax income <i className="swatch short" /> months below the paycheck <i className="swatch partial" /> partial month, not counted <i className="swatch line" /> fixed paycheck</span>
         )}
       </figcaption>
     </figure>
@@ -74,8 +74,8 @@ export function RunwayChart({ a, b, currency, pay }: { a: Scenario; b: Scenario;
   const max = Math.max(...all, pay);
   const min = Math.min(0, ...all);
   const ys = ticks(max, min);
-  const lo = ys[0];
-  const hi = ys[ys.length - 1];
+  const lo = Math.min(ys[0], min);
+  const hi = Math.max(ys[ys.length - 1], max);
   const iw = W - PAD.l - PAD.r;
   const ih = H - PAD.t - PAD.b;
   const n = Math.max(a.series.length, b.series.length);
