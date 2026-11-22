@@ -123,3 +123,25 @@ def test_monthly_total_follows_the_latest_charge():
     o = money.overview([_acct("chk")], txns, [], "USD", today)
     r = next(r for r in o["recurring"] if r["merchant"] == "STREAMCO")
     assert r["monthly_cents"] == 1500 and r["price_change"] is None
+
+
+def test_known_card_payment_keeps_its_credit_from_an_unrelated_loan():
+    today = date(2026, 11, 22)
+    card = {**_acct("cc", subtype="credit card", balance=0), "type": "credit"}
+    loan = lambda i, a, days, amt, name: {**_txn(i, a, today - timedelta(days=days), amt, name), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"}
+    txns = [loan("known", "chk", 3, -50_000, "CARD PAYMENT"), loan("credit", "cc", 3, 50_000, "PAYMENT THANK YOU"),
+            loan("other", "chk", 2, -50_000, "AUTOMATIC PAYMENT")]
+    money.overview([_acct("chk"), card], txns, [], "USD", today)
+    by = {t["id"]: t for t in txns}
+    assert not money.counts_as_flow(by["known"]) and money.counts_as_flow(by["other"])
+
+
+def test_variable_utility_keeps_its_average_after_a_spike():
+    today = date(2026, 11, 22)
+    amounts = [-10_000, -12_000, -9_000, -10_000, -10_000, -15_000]
+    n = len(amounts)
+    txns = [{**_txn(f"p{i}", "chk", today - timedelta(days=30 * (n - 1 - i) + 1), a, "CITY POWER"), "category": "RENT_AND_UTILITIES"}
+            for i, a in enumerate(amounts)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    r = next(r for r in o["recurring"] if r["merchant"] == "CITY POWER")
+    assert r["variable"] and r["monthly_cents"] == round((10_000 + 10_000 + 15_000) / 3)

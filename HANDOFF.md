@@ -8,7 +8,7 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 
 - Live: https://evenkeel-realgaoyuans-projects.vercel.app (public, no login)
 - Repo: https://github.com/gy-0/evenkeel
-- Open PR: https://github.com/gy-0/evenkeel/pull/2 (`devin/1795353081-plaid-money-app` → `main`), mergeable. The live deployment is built from this branch's head, not from `main`. `main` still holds the old standalone income-smoothing app from PR #1.
+- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. The live deployment was built from that PR's head (`f37c8fb`) and has not been redeployed since; later fixes on `main` are not live until someone runs the deploy below.
 
 ## Layout
 
@@ -30,7 +30,7 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 ```bash
 pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
-cd backend && python3 -m pytest          # 36 tests
+cd backend && python3 -m pytest          # 38 tests
 cd frontend && npx tsc --noEmit
 cd backend && python3 -m uvicorn evenkeel.app:app --port 8000
 ```
@@ -65,5 +65,5 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - Plaid Sandbox's standard `user_good` returns about 30 days of transactions, so Paycheck (needs 84 days) only has real numbers on the demo households and the one-tap banks.
 - Tokens live in localStorage (sealed). A production build should store them server-side with user accounts.
 - The link rate limit (20/hour per IP, 300/hour per instance) is in-memory per serverless instance, so best effort only.
-- Devin Review on PR #2 has reported new findings on each push. The last round (generic autopay legs, balances when every bank fails, Paycheck currency choice, bill total after a price change, link quota race) is fixed in the final commit, but that commit has not had a review pass yet. Check the PR for new comments before merging.
+- Devin Review's last two findings on PR #2 (a recognised card payoff leaving its card credit free for an unrelated loan debit; a variable utility bill treated as fixed after one spike) were fixed after the merge, with regression tests.
 - No end-to-end tests; the UI was verified by hand in a browser.

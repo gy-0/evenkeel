@@ -170,7 +170,8 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
         if variable and rows[-1]["category"] in ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL"):
             continue
         # A fixed bill whose latest charge moved: budget the new charge now; the price alert still waits for a second one.
-        if variable and len(amounts) >= 3 and len(set(amounts[-3:-1])) == 1:
+        # Fixed means every one of the (up to three) charges before the latest was the same, not just the last two.
+        if variable and len(amounts) >= 3 and len(set(amounts[-4:-1])) == 1:
             variable = False
         out.append({
             "merchant": rows[-1].get("merchant") or rows[-1]["name"],
@@ -215,18 +216,35 @@ def paycheck_currency_for(checking: list[dict], txns: list[dict]) -> str:
 
 
 def pair_card_payments(txns: list[dict]) -> None:
-    """A generic loan-payment debit from checking that matches a payment credit on a card is the same card payoff."""
+    """A generic loan-payment debit from checking that matches a payment credit on a card is the same card payoff.
+
+    Debits already recognised as card payments claim their card credit first, so a credit explained by one of them
+    cannot also turn an unrelated same-amount loan debit into a transfer. Each credit pairs with at most one debit,
+    always the closest in date; a generic debit with no free credit left stays in spending.
+    """
     credits = [t for t in txns if t.get("on_credit") and t["category"] == "LOAN_PAYMENTS" and t["amount_cents"] > 0 and not NON_CARD_LOAN.search(t["name"])]
+    if not credits:
+        return
     used: set[str] = set()
-    for t in txns:
-        if t.get("on_credit") or t["category"] != "LOAN_PAYMENTS" or t["amount_cents"] >= 0 or NON_CARD_LOAN.search(t["name"]) or is_card_payment(t):
-            continue
+
+    def closest(t: dict) -> dict | None:
         d = date.fromisoformat(t["date"])
-        for c in credits:
-            if c["id"] not in used and c["amount_cents"] == -t["amount_cents"] and c.get("currency") == t.get("currency") and abs((date.fromisoformat(c["date"]) - d).days) <= 5:
-                used.add(c["id"])
-                t["subcategory"] = c["subcategory"] = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"
-                break
+        fits = [(abs((date.fromisoformat(c["date"]) - d).days), c["id"], c) for c in credits
+                if c["id"] not in used and c["amount_cents"] == -t["amount_cents"] and c.get("currency") == t.get("currency")
+                and abs((date.fromisoformat(c["date"]) - d).days) <= 5]
+        return min(fits, key=lambda f: f[:2])[2] if fits else None
+
+    debits = [t for t in txns if not t.get("on_credit") and t["amount_cents"] < 0]
+    for t in sorted((t for t in debits if is_card_payment(t)), key=lambda t: (t["date"], t["id"])):
+        c = closest(t)
+        if c:
+            used.add(c["id"])
+    generic = [t for t in debits if t["category"] == "LOAN_PAYMENTS" and not NON_CARD_LOAN.search(t["name"]) and not is_card_payment(t)]
+    for t in sorted(generic, key=lambda t: (t["date"], t["id"])):
+        c = closest(t)
+        if c:
+            used.add(c["id"])
+            t["subcategory"] = c["subcategory"] = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"
 
 
 def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], currency: str, as_of: date | None = None) -> dict:
