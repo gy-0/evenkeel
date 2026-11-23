@@ -347,7 +347,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         insights.append({"tone": "bad", "title": "Bills due soon exceed your cash", "body": f"{len(upcoming)} recurring payments due in the next 30 days add up to more than the cash available in your linked accounts."})
     for r in rec:
         if r["price_change"]:
-            insights.append({"tone": "warn", "title": f'{r["merchant"]} went up', "body": f'Charged {_m(r["price_change"]["to_cents"], currency)} on {r["price_change"]["date"]}, up from {_m(r["price_change"]["from_cents"], currency)}.'})
+            insights.append({"tone": "warn", "title": f'{r["merchant"]} went up', "body": f'Charged {_m(r["price_change"]["to_cents"], currency)} on {_d(r["price_change"]["date"])}, up from {_m(r["price_change"]["from_cents"], currency)}.'})
     high = []
     for c in categories[:8]:
         same_point = int(sum(mtd[c["id"]].get(m, 0) for m in prior) / len(prior)) if prior else 0
@@ -398,6 +398,11 @@ def smoothing_rows(accounts: list[dict], txns: list[dict]) -> list[dict]:
         bal += t["amount_cents"]
         out.append({"id": t["id"], "date": t["date"], "description": t.get("merchant") or t["name"], "amount_cents": t["amount_cents"], "balance_cents": bal, "category": t.get("subcategory") or t["category"]})
     return out
+
+
+def _d(iso: str) -> str:
+    d = date.fromisoformat(iso)
+    return f"{d.strftime('%b')} {d.day}"
 
 
 def _m(cents: int, currency: str) -> str:

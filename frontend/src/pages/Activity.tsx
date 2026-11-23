@@ -1,0 +1,76 @@
+import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import type { Overview, Txn } from "@/api";
+import { PageHeader } from "@/components/AppShell";
+import MerchantLogo from "@/components/MerchantLogo";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { day, money, pretty } from "@/format";
+import { cn } from "@/lib/utils";
+
+const ALL = "__all";
+
+export default function Activity({ d }: { d: Overview }) {
+  const cur = d.currency;
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState(ALL);
+  const [acct, setAcct] = useState(ALL);
+  const [limit, setLimit] = useState(60);
+  const cats = useMemo(() => Array.from(new Set(d.transactions.map((t) => t.category_name))).sort(), [d]);
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return d.transactions.filter((t) => (cat === ALL || t.category_name === cat) && (acct === ALL || t.account_id === acct)
+      && (!needle || (t.merchant || t.name).toLowerCase().includes(needle) || t.name.toLowerCase().includes(needle)));
+  }, [d, q, cat, acct]);
+  const groups: [string, Txn[]][] = [];
+  for (const t of rows.slice(0, limit)) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === t.date) last[1].push(t); else groups.push([t.date, [t]]);
+  }
+  const netCur = acct !== ALL ? d.accounts.find((a) => a.id === acct)?.currency || cur : cur;
+  const filtered = q || cat !== ALL || acct !== ALL;
+  const total = rows.filter((t) => (t.currency || cur) === netCur).reduce((s, t) => s + t.amount_cents, 0);
+  return (
+    <div>
+      <PageHeader title="Transactions" description={`${rows.length.toLocaleString()} transactions${filtered ? ` · net ${total >= 0 ? "+" : "−"}${money(Math.abs(total), netCur)}` : ""}`} />
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" placeholder="Search merchants" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label="Search transactions" className="h-9 bg-card pl-9" />
+        </div>
+        <Select value={cat} onValueChange={setCat}>
+          <SelectTrigger className="h-9 w-full bg-card sm:w-48" aria-label="Category"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL}>All categories</SelectItem>{cats.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={acct} onValueChange={setAcct}>
+          <SelectTrigger className="h-9 w-full bg-card sm:w-56" aria-label="Account"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL}>All accounts</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` ··${a.mask}` : ""}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <Card className="gap-0 py-0">
+        {groups.length === 0 && <p className="p-10 text-center text-sm text-muted-foreground">No transactions match.</p>}
+        {groups.map(([date, ts]) => (
+          <section key={date}>
+            <h3 className="sticky top-14 z-10 border-b bg-muted/80 px-5 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur lg:top-0">{day(date)}</h3>
+            <ul className="divide-y">
+              {ts.map((t) => (
+                <li key={t.id} className="flex items-center gap-3 px-5 py-3">
+                  <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}{t.pending && <Badge variant="outline" className="ml-2 h-5 text-[10px]">Pending</Badge>}</p>
+                    <p className="truncate text-xs text-muted-foreground">{t.category_name} · {t.account_name}</p>
+                  </div>
+                  <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && "text-emerald-700")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {rows.length > limit && <div className="border-t p-3 text-center"><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>Show more</Button></div>}
+      </Card>
+    </div>
+  );
+}

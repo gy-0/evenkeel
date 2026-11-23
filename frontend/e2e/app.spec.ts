@@ -1,30 +1,30 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+const nav = (page: Page, name: string) => page.getByRole("navigation", { name: "Sections" }).first().getByRole("button", { name: new RegExp(`^${name}`) });
 
 test("welcome screen offers the demo households", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "All your money, in plain sight." })).toBeVisible();
   await expect(page.getByText("Maya", { exact: false }).first()).toBeVisible();
 });
 
-test("demo household loads the overview and every tab renders", async ({ page }) => {
+test("demo household loads and every section renders", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?demo=maya");
-  await expect(page.getByText("Net worth")).toBeVisible();
-  await expect(page.locator(".hero-card .big")).toHaveText(/^\$[\d,]+$/);
-  for (const tab of ["Accounts", "Activity", "Bills", "Paycheck", "Privacy", "Home"]) {
-    await page.locator(".toptab", { hasText: tab }).click();
-    await expect(page.locator(".toptab.on")).toHaveText(tab);
+  await expect(page.getByText("Net worth").first()).toBeVisible();
+  for (const [name, heading] of [["Accounts", "Accounts"], ["Transactions", "Transactions"], ["Recurring", "Recurring"], ["Paycheck", "Paycheck"], ["Privacy", "Privacy & data"], ["Overview", "Here's where your money stands"]]) {
+    await nav(page, name).click();
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
 
 test("net worth chart has value and month axes", async ({ page }) => {
   await page.goto("/?demo=maya");
-  const chart = page.locator(".nwchart");
-  await expect(chart.locator("text.nw-axis", { hasText: /^\$\d+k$/ }).first()).toBeVisible();
-  await expect(chart.locator("text.nw-axis", { hasText: /^Nov ’25$/ })).toBeVisible();
-  await chart.locator("svg").hover({ position: { x: 120, y: 60 } });
-  await expect(chart.locator(".nw-tip")).toContainText("$");
+  const ticks = page.locator(".recharts-cartesian-axis-tick-value");
+  await expect(ticks.filter({ hasText: /^\$\d+k$/ }).first()).toBeVisible();
+  await expect(ticks.filter({ hasText: /’25$/ }).first()).toBeVisible();
 });
 
 test("Ask holds a conversation: answers, follow-ups and history", async ({ page }) => {
@@ -40,14 +40,14 @@ test("Ask holds a conversation: answers, follow-ups and history", async ({ page 
   await expect(ask.locator(".ask-collapsed")).toHaveCount(1);
 
   const next = ask.locator(".chips .chip").first();
-  const followUp = await next.textContent();
+  const followUp = (await next.textContent())!;
   await next.click();
   await expect(ask.locator(".ask-turn")).toHaveCount(3);
-  await expect(ask.locator(".ask-turn.latest .ask-q")).toHaveText(followUp!);
+  await expect(ask.locator(".ask-turn.latest .ask-q")).toHaveText(followUp);
   await expect(ask.locator(".ask-turn.latest .ask-a p").first()).not.toBeEmpty();
 
   await ask.getByLabel("Your question").press("ArrowUp");
-  await expect(ask.getByLabel("Your question")).toHaveValue(followUp!);
+  await expect(ask.getByLabel("Your question")).toHaveValue(followUp);
 
   await ask.locator(".ask-turn.latest").getByText("How this was worked out").click();
   await expect(ask.locator(".ask-turn.latest").getByText("no AI was used")).toBeVisible();
@@ -64,9 +64,33 @@ test("Ask points to examples when it can't help", async ({ page }) => {
   await expect(ask.locator(".chips .chip").first()).toBeVisible();
 });
 
+test("a recurring charge can be ignored and restored from its menu", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=recurring");
+  const first = page.getByRole("button", { name: /^Options for / }).first();
+  const name = (await first.getAttribute("aria-label"))!.replace("Options for ", "");
+  await first.click();
+  await page.getByRole("menuitem", { name: "Not a recurring charge" }).click();
+  await page.getByRole("tab", { name: /Ignored/ }).click();
+  await expect(page.getByRole("button", { name: `Options for ${name}` })).toBeVisible();
+  await page.getByRole("button", { name: `Options for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Count it again" }).click();
+  await expect(page.getByRole("tab", { name: /Ignored/ })).toHaveCount(0);
+});
+
+test("Paycheck shows a paycheck and recalculates from settings", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=smoothing");
+  await expect(page.getByText("Your next paycheck")).toBeVisible();
+  await page.getByRole("button", { name: "Paycheck settings" }).click();
+  await expect(page.getByRole("dialog", { name: "Paycheck settings" })).toBeVisible();
+  await page.getByLabel(/Starting buffer a year ago/).fill("20000");
+  await page.getByRole("button", { name: "Recalculate" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Your next paycheck")).toBeVisible();
+});
+
 test("CSV import works end to end", async ({ page, request }) => {
   const csv = await (await request.get("/api/sample.csv")).text();
   await page.goto("/");
   await page.locator('input[type="file"]').setInputFiles({ name: "bank.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(page.getByText("Net worth")).toBeVisible();
+  await expect(page.getByText("Net worth").first()).toBeVisible();
 });

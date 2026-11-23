@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { postJson, type ApiError } from "./api";
-import Avatar from "./Avatar";
-import { day, money, pretty } from "./format";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUp, ChevronDown, RotateCcw, Sparkles } from "lucide-react";
+import { postJson, type ApiError } from "@/api";
+import MerchantLogo from "@/components/MerchantLogo";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { day, money, pretty } from "@/format";
+import { cn } from "@/lib/utils";
 
 export type AskAnswer = {
   question: string; intent: string; router: "rules" | "llm"; currency: string; as_of: string;
@@ -23,9 +28,36 @@ const EXAMPLES = [
   "Where is my money going this month?",
   "Did I save money last month?",
 ];
-const reduceMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-/** Counts a money headline like "$1,234.56" up from zero once, so a new answer reads as fresh. */
+/** Types an example question out, holds it, erases it, then moves to the next one. */
+function useTypewriter(active: boolean): string {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    if (!active) return;
+    if (reduceMotion()) { setText(EXAMPLES[0]); return; }
+    let i = 0, n = 0, deleting = false, timer = 0;
+    const tick = () => {
+      const full = EXAMPLES[i];
+      if (!deleting) {
+        n += 1;
+        setText(full.slice(0, n));
+        if (n === full.length) { deleting = true; timer = window.setTimeout(tick, 2200); return; }
+        timer = window.setTimeout(tick, 38 + Math.random() * 40);
+      } else {
+        n -= 2;
+        setText(full.slice(0, Math.max(0, n)));
+        if (n <= 0) { deleting = false; n = 0; i = (i + 1) % EXAMPLES.length; timer = window.setTimeout(tick, 380); return; }
+        timer = window.setTimeout(tick, 16);
+      }
+    };
+    timer = window.setTimeout(tick, 500);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+  return text;
+}
+
+/** Counts a money headline like "$1,234.56" up from zero once, so a fresh answer reads as fresh. */
 function useCountUp(text: string | null): string | null {
   const [shown, setShown] = useState(text);
   useEffect(() => {
@@ -37,7 +69,7 @@ function useCountUp(text: string | null): string | null {
     const start = performance.now();
     let raf = 0;
     const tick = (now: number) => {
-      const k = Math.min(1, (now - start) / 600);
+      const k = Math.min(1, (now - start) / 650);
       const v = target * (1 - (1 - k) ** 3);
       setShown(sign + cur + v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }) + rest);
       if (k < 1) raf = requestAnimationFrame(tick);
@@ -52,22 +84,14 @@ export default function Ask({ body, hidden }: { body: Record<string, unknown>; h
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
-  const [hint, setHint] = useState(0);
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const thread = useRef<HTMLOListElement>(null);
   const nextId = useRef(1);
   const busy = turns.some((t) => t.state === "loading");
-
-  // Rotate the example in the empty box so people see what they can ask.
-  useEffect(() => {
-    if (q || reduceMotion()) return;
-    const t = setInterval(() => setHint((h) => (h + 1) % EXAMPLES.length), 3200);
-    return () => clearInterval(t);
-  }, [q]);
-
-  // Bring the newest turn into view as it arrives and as its answer fills in.
+  const typed = useTypewriter(!q && !focused && turns.length === 0);
   const last = turns[turns.length - 1];
+
   useEffect(() => {
     const el = thread.current?.lastElementChild as HTMLElement | null;
     el?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest" });
@@ -89,77 +113,112 @@ export default function Ask({ body, hidden }: { body: Record<string, unknown>; h
   }
 
   function onKey(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "ArrowUp" && !q && turns.length) {
-      e.preventDefault();
-      setQ(turns[turns.length - 1].question);
-    } else if (e.key === "Escape") {
-      setQ("");
-    }
+    if (e.key === "ArrowUp" && !q && turns.length) { e.preventDefault(); setQ(turns[turns.length - 1].question); }
+    else if (e.key === "Escape") setQ("");
   }
 
   const follow = last?.state === "done" ? (last.res!.followups.length ? last.res!.followups : last.res!.suggestions) : [];
   const chips = turns.length === 0 ? EXAMPLES.slice(0, 4) : busy ? [] : follow;
 
   return (
-    <section className="card ask" aria-label="Ask about your money">
-      <div className="ask-top">
-        <div>
-          <h3>Ask Plainsight</h3>
-          <span className="muted small">Answers come from your own numbers, with the working shown.</span>
+    <Card className="ask gap-0 overflow-visible p-0" aria-label="Ask about your money">
+      <div className="flex items-start justify-between gap-3 px-6 pt-6">
+        <div className="flex items-center gap-3">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-sky-400 to-violet-400 text-white shadow-sm"><Sparkles className="size-4.5" /></span>
+          <div>
+            <h2 className="font-semibold leading-tight">Ask Plainsight</h2>
+            <p className="text-xs text-muted-foreground">Answers come from your own numbers, with the working shown.</p>
+          </div>
         </div>
-        {turns.length > 0 && <button className="link" onClick={() => { setTurns([]); setOpen(new Set()); input.current?.focus(); }}>New conversation</button>}
+        {turns.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => { setTurns([]); setOpen(new Set()); input.current?.focus(); }}>
+            <RotateCcw />New conversation
+          </Button>
+        )}
       </div>
 
       {turns.length > 0 && (
-        <ol className="ask-thread" ref={thread}>
-          {turns.map((t, i) => {
-            const latest = i === turns.length - 1;
-            const expanded = latest || open.has(t.id);
-            return (
-              <li key={t.id} className={"ask-turn" + (latest ? " latest" : "")}>
-                <div className="ask-q"><span>{t.question}</span></div>
-                {t.state === "loading" && <div className="ask-a"><span className="typing" aria-label="Working it out"><i /><i /><i /></span></div>}
-                {t.state === "error" && (
-                  <div className="ask-a">
-                    <p className="bad small" role="alert">{t.err?.message ?? "Something went wrong."}</p>
-                    <button className="link" onClick={() => { setTurns((ts) => ts.filter((x) => x.id !== t.id)); ask(t.question); }}>Try again</button>
-                  </div>
-                )}
-                {t.state === "done" && t.res && (
-                  expanded
+        <ol ref={thread} className="ask-thread mt-4 flex max-h-[min(68vh,720px)] flex-col gap-5 overflow-y-auto px-6 pt-2 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]">
+          <AnimatePresence initial={false}>
+            {turns.map((t, i) => {
+              const latest = i === turns.length - 1;
+              const expanded = latest || open.has(t.id);
+              return (
+                <motion.li key={t.id} className={cn("ask-turn flex flex-col gap-2", latest && "latest")}
+                  initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: "easeOut" }}>
+                  <div className="ask-q flex justify-end"><span className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2 text-sm text-primary-foreground">{t.question}</span></div>
+                  {t.state === "loading" && (
+                    <div className="ask-a w-fit rounded-2xl rounded-tl-md bg-muted px-4 py-3"><Dots /></div>
+                  )}
+                  {t.state === "error" && (
+                    <div className="ask-a rounded-2xl rounded-tl-md bg-muted px-4 py-3 text-sm">
+                      <p className="text-destructive" role="alert">{t.err?.message ?? "Something went wrong."}</p>
+                      <Button variant="link" size="sm" className="h-auto px-0" onClick={() => { setTurns((ts) => ts.filter((x) => x.id !== t.id)); ask(t.question); }}>Try again</Button>
+                    </div>
+                  )}
+                  {t.state === "done" && t.res && (expanded
                     ? <Answer res={t.res} latest={latest} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
                     : (
-                      <button className="ask-a ask-collapsed" onClick={() => setOpen((s) => new Set(s).add(t.id))} aria-expanded="false">
-                        {t.res.headline && <b className={t.res.verdict ? "v-" + t.res.verdict : ""}>{t.res.headline}</b>}
-                        <span>{t.res.answer}</span>
+                      <button className="ask-a ask-collapsed flex w-full items-baseline gap-3 rounded-2xl rounded-tl-md bg-muted/70 px-4 py-2.5 text-left text-sm hover:bg-muted"
+                        onClick={() => setOpen((s) => new Set(s).add(t.id))} aria-expanded="false">
+                        {t.res.headline && <b className={cn("tnum shrink-0 font-semibold", verdictColor(t.res.verdict))}>{t.res.headline}</b>}
+                        <span className="min-w-0 truncate text-muted-foreground">{t.res.answer}</span>
+                        <ChevronDown className="ml-auto size-4 shrink-0 self-center text-muted-foreground" />
                       </button>
-                    )
-                )}
-              </li>
-            );
-          })}
+                    ))}
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
         </ol>
       )}
 
-      {chips.length > 0 && (
-        <div className="chips" aria-label={turns.length ? "Ask next" : "Try asking"}>
-          {turns.length > 0 && <span className="chips-label">Ask next</span>}
-          {chips.map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}
-        </div>
-      )}
+      <div className="space-y-3 px-6 pb-6 pt-4">
+        {chips.length > 0 && (
+          <div className="chips flex flex-wrap items-center gap-2">
+            {turns.length > 0 && <span className="text-xs text-muted-foreground">Ask next</span>}
+            {chips.map((s) => (
+              <button key={s} onClick={() => ask(s)}
+                className="chip rounded-full border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
+          <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)]">
+            <Sparkles className="size-4 shrink-0 text-emerald-500" />
+            <div className="relative min-w-0 flex-1">
+              <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
+                onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} maxLength={300}
+                aria-label="Your question" autoComplete="off" enterKeyHint="send"
+                className="w-full bg-transparent py-2 text-[15px] text-foreground outline-none" />
+              {!q && (
+                <span className="pointer-events-none absolute inset-0 flex items-center truncate text-[15px] text-muted-foreground" aria-hidden="true">
+                  {turns.length ? "Ask a follow-up…" : focused ? "Ask anything about your money…" : <>{typed}<span className="ml-px inline-block h-5 w-px animate-pulse bg-emerald-500" /></>}
+                </span>
+              )}
+            </div>
+            <Button type="submit" size="icon" className="ask-send size-9 shrink-0 rounded-xl" disabled={busy || !q.trim()} aria-label="Ask"><ArrowUp /></Button>
+          </div>
+        </form>
+      </div>
+    </Card>
+  );
+}
 
-      <form className={"ask-bar" + (focused ? " focus" : "")} onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-        <svg className="ask-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" fill="currentColor" /><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="currentColor" opacity=".6" /></svg>
-        <div className="ask-field">
-          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            maxLength={300} aria-label="Your question" autoComplete="off" enterKeyHint="send" />
-          {!q && <span key={hint} className="ask-hint" aria-hidden="true">{turns.length ? "Ask a follow-up…" : `Try “${EXAMPLES[hint]}”`}</span>}
-        </div>
-        <button className="ask-send" disabled={busy || !q.trim()} aria-label="Ask">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-      </form>
-    </section>
+function verdictColor(v?: AskAnswer["verdict"]) {
+  return v === "yes" ? "text-emerald-700" : v === "tight" ? "text-amber-600" : v === "no" ? "text-destructive" : "";
+}
+
+function Dots() {
+  return (
+    <span className="flex gap-1.5" aria-label="Working it out">
+      {[0, 1, 2].map((i) => (
+        <motion.span key={i} className="size-1.5 rounded-full bg-primary" animate={{ opacity: [0.25, 1, 0.25], y: [0, -3, 0] }}
+          transition={{ duration: 1, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }} />
+      ))}
+    </span>
   );
 }
 
@@ -170,43 +229,51 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
   const rows = [...res.items.map((i, n) => ({ key: i.merchant + n, kind: "item" as const, i })), ...res.transactions.map((t) => ({ key: t.id, kind: "txn" as const, t }))];
   const shown = all ? rows : rows.slice(0, 4);
   return (
-    <div className="ask-a" aria-live={latest ? "polite" : undefined}>
-      {res.headline && <div className={"ask-head" + (res.verdict ? " v-" + res.verdict : "")}>{headline}</div>}
-      <p>{res.answer}</p>
+    <div className="ask-a rounded-2xl rounded-tl-md border bg-card p-4 sm:p-5" aria-live={latest ? "polite" : undefined}>
+      {res.headline && <div className={cn("ask-head tnum text-3xl font-semibold tracking-tight", verdictColor(res.verdict))}>{headline}</div>}
+      <p className="mt-1 text-sm leading-relaxed">{res.answer}</p>
       {res.facts.length > 0 && (
-        <dl className="ask-facts">{res.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {res.facts.map((f) => (
+            <div key={f.label} className="rounded-xl bg-muted/60 px-3 py-2">
+              <dt className="text-[11px] text-muted-foreground">{f.label}</dt>
+              <dd className="tnum text-sm font-semibold">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       {rows.length > 0 && (
-        <ul className="list compact">
+        <ul className="mt-3 divide-y">
           {shown.map((r) => r.kind === "item" ? (
-            <li key={r.key}>
-              <Avatar name={r.i.merchant} logo={r.i.logo} />
-              <div className="li-main"><b>{pretty(r.i.merchant)}</b>{r.i.date && <span className="muted small">{day(r.i.date, false)}</span>}</div>
-              <span className="li-amt">{r.i.variable ? "~" : ""}{money(r.i.amount_cents, cur, true)}</span>
+            <li key={r.key} className="flex items-center gap-3 py-2.5">
+              <MerchantLogo name={r.i.merchant} logo={r.i.logo} size="sm" />
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(r.i.merchant)}</p>{r.i.date && <p className="text-xs text-muted-foreground">{day(r.i.date, false)}</p>}</div>
+              <span className="tnum text-sm font-medium">{r.i.variable ? "~" : ""}{money(r.i.amount_cents, cur, true)}</span>
             </li>
           ) : (
-            <li key={r.key}>
-              <Avatar name={r.t.merchant || r.t.name} logo={r.t.logo} />
-              <div className="li-main"><b>{pretty(r.t.merchant || r.t.name)}</b><span className="muted small">{day(r.t.date, false)} · {r.t.account_name}</span></div>
-              <span className="li-amt">{money(-r.t.amount_cents, cur, true)}</span>
+            <li key={r.key} className="flex items-center gap-3 py-2.5">
+              <MerchantLogo name={r.t.merchant || r.t.name} logo={r.t.logo} size="sm" />
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(r.t.merchant || r.t.name)}</p><p className="truncate text-xs text-muted-foreground">{day(r.t.date, false)} · {r.t.account_name}</p></div>
+              <span className="tnum text-sm font-medium">{money(-r.t.amount_cents, cur, true)}</span>
             </li>
           ))}
         </ul>
       )}
-      {rows.length > 4 && <button className="link show-all" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}
-      {res.suggestions.length > 0 && !latest && <p className="muted small">{res.suggestions.join(" · ")}</p>}
-      <div className="ask-foot">
+      {rows.length > 4 && <Button variant="link" size="sm" className="show-all h-auto px-0" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</Button>}
+      <div className="mt-3 flex items-start justify-between gap-3">
         {res.method.length > 0 && (
-          <details className="ask-method">
-            <summary>How this was worked out</summary>
-            <ul>{res.method.map((m) => <li key={m}>{m}</li>)}</ul>
-            <p className="muted small">
+          <details className="ask-method group text-sm">
+            <summary className="cursor-pointer list-none font-medium text-primary marker:hidden">
+              <span className="inline-flex items-center gap-1">How this was worked out <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></span>
+            </summary>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">{res.method.map((m) => <li key={m}>{m}</li>)}</ul>
+            <p className="mt-2 text-xs text-muted-foreground">
               {res.router === "llm" ? "A language model read your question and picked the calculation; it saw no balances or amounts." : "Your question was matched by rules; no AI was used."}
               {" "}Every number comes from the same calculation as the rest of the app.
             </p>
           </details>
         )}
-        {onCollapse && <button className="link small" onClick={onCollapse}>Collapse</button>}
+        {onCollapse && <Button variant="ghost" size="xs" onClick={onCollapse}>Collapse</Button>}
       </div>
     </div>
   );

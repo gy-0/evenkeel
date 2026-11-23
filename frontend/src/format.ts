@@ -26,5 +26,14 @@ export function scheduleName(s: string): string {
 export function pretty(s: string): string {
   const t = s.replace(/^(PRE-AUTH DEBIT|POS|ACH|ZELLE PAYMENT TO)\s+/i, "").replace(/\s+(AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC)\b.*$/i, "");
   if (t !== t.toUpperCase()) return t;
-  return t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bT-mobile\b/, "T-Mobile");
+  return t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bT-mobile\b/, "T-Mobile")
+    .replace(/\b(Td|Cvs|Rbc|Bmo|Irs|Cra|Heb|Usa|Ach|Atm|Rei|Pge|Att)\b/g, (w) => w.toUpperCase());
+}
+
+/** Short axis labels: $1.2k, $45k, -$3k. */
+export function compact(cents: number, currency: string): string {
+  const v = cents / 100;
+  const p = currency === "CAD" ? "C$" : "$";
+  if (Math.abs(v) >= 1000) return (v < 0 ? "-" : "") + p + (Math.abs(v) / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k";
+  return (v < 0 ? "-" : "") + p + Math.abs(Math.round(v));
 }

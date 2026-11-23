@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { analyze, type Analysis, type AnalyzeRequest, type ApiError, type Explanation, type Settings } from "./api";
-import { BacktestChart, RunwayChart } from "./charts";
-import { day, money, month, scheduleName } from "./format";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { ArrowRight, Check, Loader2, Settings2, Wallet } from "lucide-react";
+import { analyze, type Analysis, type AnalyzeRequest, type ApiError, type Explanation, type Settings } from "@/api";
+import ErrorBanner, { Notice } from "@/components/ErrorBanner";
+import { PageHeader } from "@/components/AppShell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { compact, day, money, month, scheduleName } from "@/format";
+import { cn } from "@/lib/utils";
 
 type Tab = "paycheck" | "backtest" | "income" | "taxes";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "paycheck", label: "Paycheck" },
-  { id: "backtest", label: "Last 12 months" },
-  { id: "income", label: "Income inbox" },
-  { id: "taxes", label: "Taxes" },
-];
-
 
 export default function Smoothing({ request, cur: initialCur }: { request: AnalyzeRequest; cur: string }) {
   const [base, setBase] = useState<AnalyzeRequest | null>(null);
@@ -26,8 +33,7 @@ export default function Smoothing({ request, cur: initialCur }: { request: Analy
     setLoading(true);
     setError(null);
     try {
-      const r = await analyze({ ...req, overrides: ov, settings: st });
-      setData(r);
+      setData(await analyze({ ...req, overrides: ov, settings: st }));
       setBase(req);
       return true;
     } catch (e) {
@@ -42,7 +48,7 @@ export default function Smoothing({ request, cur: initialCur }: { request: Analy
     setOverrides({});
     setSettings(undefined);
     setData(null);
-    run(request, {}, undefined).then((ok) => ok && window.scrollTo(0, 0));
+    run(request, {}, undefined);
   }, [request, run]);
 
   // A change that makes the analysis fail is undone, so the numbers on screen always match the labels shown.
@@ -56,7 +62,6 @@ export default function Smoothing({ request, cur: initialCur }: { request: Analy
       setError((e) => (e ? { ...e, message: `${e.message} That change was undone.` } : e));
     }
   };
-
   const applySettings = async (st: Partial<Settings>) => {
     if (!base) return;
     const prev = settings;
@@ -68,216 +73,230 @@ export default function Smoothing({ request, cur: initialCur }: { request: Analy
     }
   };
 
+  const header = (
+    <PageHeader title="Paycheck" description={<>Turn uneven income into one steady paycheck, with taxes held back. <Badge variant="secondary" className="ml-1 align-middle text-[10px] font-semibold">PLUS</Badge></>}
+      actions={data && <Button variant="outline" onClick={() => setShowSettings(true)}><Settings2 />Paycheck settings</Button>} />
+  );
   if (!data) {
     return (
-      <div className="smoothing">
-        {error ? <ErrorBox error={error} onDismiss={() => setError(null)} onRetry={() => run(request, {}, undefined)} /> : <div className="skeleton line tall" aria-label="Working out your paycheck" />}
+      <div>
+        {header}
+        {error ? <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={() => run(request, {}, undefined)} /> : (
+          <div className="space-y-4" aria-label="Working out your paycheck"><Skeleton className="h-40 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div>
+        )}
       </div>
     );
   }
 
   const cur = data.source.currency || initialCur;
+  const warnings = data.warnings.filter((w) => w.code !== "zero_paycheck" && (w.code !== "needs_review" || tab !== "income"));
   return (
-    <div className="smoothing">
-      <div className="card-head module-head">
-        <div>
-          <h2 className="page-title">Income smoothing</h2>
-          <p className="muted small">A fixed paycheck from irregular income, with taxes held back. {data.source.kind === "demo" ? "Based on the demo household's checking account." : "Based on your checking account history."}</p>
+    <div>
+      {header}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+        <TabsList className="mb-5">
+          <TabsTrigger value="paycheck">Paycheck</TabsTrigger>
+          <TabsTrigger value="backtest">Last 12 months</TabsTrigger>
+          <TabsTrigger value="income">Income inbox{data.counts.needs_review > 0 && <Badge className="ml-1.5 h-4.5 min-w-4.5 bg-amber-500 px-1 text-[10px] text-white">{data.counts.needs_review}</Badge>}</TabsTrigger>
+          <TabsTrigger value="taxes">Taxes</TabsTrigger>
+        </TabsList>
+        <div className={cn("space-y-6 transition-opacity", loading && "pointer-events-none opacity-60")} aria-busy={loading}>
+          {loading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Recalculating…</p>}
+          {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={base ? () => run(base, overrides, settings) : undefined} />}
+          {warnings.map((w) => (
+            <Notice key={w.code} tone="warn" action={
+              w.code === "needs_review" ? <Button size="sm" variant="outline" onClick={() => setTab("income")}>Review</Button>
+                : w.code === "estimated_balance" ? <Button size="sm" variant="outline" onClick={() => setShowSettings(true)}>Settings</Button> : undefined
+            }>{w.message}</Notice>
+          ))}
+          <TabsContent value="paycheck" className="space-y-6"><PaycheckView d={data} cur={cur} onTab={setTab} onSettings={() => setShowSettings(true)} /></TabsContent>
+          <TabsContent value="backtest" className="space-y-6"><BacktestView d={data} cur={cur} /></TabsContent>
+          <TabsContent value="income" className="space-y-6"><IncomeView d={data} cur={cur} onRelabel={relabel} overrides={overrides} /></TabsContent>
+          <TabsContent value="taxes" className="space-y-6"><TaxView d={data} cur={cur} /></TabsContent>
         </div>
-        <button className="ghost" onClick={() => setShowSettings(true)}>Paycheck settings</button>
-      </div>
-      <nav className="tabs" aria-label="Sections">
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? "tab on" : "tab"} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.id === "income" && data.counts.needs_review > 0 && <span className="count">{data.counts.needs_review}</span>}
-          </button>
-        ))}
-      </nav>
-
-      <main className={loading ? "main busy" : "main"} aria-busy={loading}>
-        {error && <ErrorBox error={error} onDismiss={() => setError(null)} onRetry={base ? () => run(base, overrides, settings) : undefined} />}
-        {data.warnings.filter((w) => w.code !== "needs_review" || tab !== "income").map((w) => (
-          <div key={w.code} className={"notice " + w.code}>
-            <span>{w.message}</span>
-            {w.code === "needs_review" && <button className="link" onClick={() => setTab("income")}>Review now</button>}
-            {(w.code === "estimated_balance" || w.code === "zero_paycheck") && <button className="link" onClick={() => setShowSettings(true)}>Open settings</button>}
-          </div>
-        ))}
-        {tab === "paycheck" && <PaycheckView d={data} cur={cur} onTab={setTab} />}
-        {tab === "backtest" && <BacktestView d={data} cur={cur} />}
-        {tab === "income" && <IncomeView d={data} cur={cur} onRelabel={relabel} overrides={overrides} />}
-        {tab === "taxes" && <TaxView d={data} cur={cur} />}
-      </main>
-
-      {showSettings && <SettingsPanel s={data.settings} cur={cur} onClose={() => setShowSettings(false)} onApply={applySettings} />}
-    </div>
-  );
-}
-
-export function Logo() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="var(--accent)" />
-      <path d="M20 35a12 12 0 0 1 24 0z" fill="#F2C46D" />
-      <path d="M11 35h42" stroke="#FFF6E5" strokeWidth="4" strokeLinecap="round" />
-      <path d="M18 43h28" stroke="#9FD9C2" strokeWidth="4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function ErrorBox({ error, onDismiss, onRetry }: { error: ApiError; onDismiss: () => void; onRetry?: () => void }) {
-  const title: Record<string, string> = {
-    csv_invalid: "We couldn't read that file",
-    insufficient_history: "Not enough to plan from yet",
-    network: "Connection problem",
-    bad_request: "That request didn't work",
-    internal: "Something broke on our side",
-  };
-  return (
-    <div className="error" role="alert">
-      <div>
-        <b>{title[error.code] ?? "Something went wrong"}</b>
-        <p>{error.message}</p>
-        {error.details.length > 0 && (
-          <ul>
-            {error.details.slice(0, 6).map((d) => <li key={d}>{d}</li>)}
-          </ul>
-        )}
-      </div>
-      <div className="error-actions">
-        {onRetry && (error.code === "internal" || error.code === "network") && <button className="ghost" onClick={onRetry}>Try again</button>}
-        <button className="ghost" onClick={onDismiss} aria-label="Dismiss">Dismiss</button>
-      </div>
+      </Tabs>
+      <SettingsSheet open={showSettings} s={data.settings} cur={cur} onClose={() => setShowSettings(false)} onApply={applySettings} />
     </div>
   );
 }
 
 function Why({ e }: { e: Explanation }) {
   return (
-    <div className="why">
-      <p>{e.text}</p>
-      <span className="src">{e.source === "ai" ? "Worded by AI from the numbers above; every figure was checked against the calculation" : "Every number here comes from the deterministic calculation"}</span>
+    <div className="space-y-1.5">
+      <p className="text-sm leading-relaxed">{e.text}</p>
+      <p className="text-xs text-muted-foreground">{e.source === "ai" ? "Worded by AI from the numbers above; every figure was checked against the calculation." : "Every number here comes from the deterministic calculation."}</p>
     </div>
   );
 }
 
-function PaycheckView({ d, cur, onTab }: { d: Analysis; cur: string; onTab: (t: Tab) => void }) {
+function Metric({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "bad" | "warn" | "good" }) {
+  return (
+    <Card className="gap-1 py-5">
+      <CardHeader className="gap-1">
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className={cn("tnum text-2xl font-semibold", tone === "bad" && "text-destructive", tone === "warn" && "text-amber-600", tone === "good" && "text-emerald-700")}>{value}</CardTitle>
+        {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+      </CardHeader>
+    </Card>
+  );
+}
+
+function PaycheckView({ d, cur, onTab, onSettings }: { d: Analysis; cur: string; onTab: (t: Tab) => void; onSettings: () => void }) {
   const p = d.paycheck;
   const rw = d.runway;
+  if (p.amount_cents <= 0) {
+    return (
+      <Card className="border-dashed">
+        <CardContent className="flex flex-col items-start gap-4 py-8 sm:flex-row sm:items-center">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><Wallet className="size-6" /></span>
+          <div className="flex-1 space-y-1.5">
+            <p className="text-lg font-semibold">No safe paycheck yet</p>
+            <Why e={d.explanations.paycheck} />
+          </div>
+          <div className="flex flex-col gap-2 sm:items-end">
+            <Button onClick={onSettings}>Set a starting buffer</Button>
+            <Button variant="ghost" size="sm" onClick={() => onTab("income")}>Check what counts as income <ArrowRight /></Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+  const left = p.left_cents;
+  const spentPct = p.amount_cents > 0 ? Math.min(100, (p.spent_since_cents / p.amount_cents) * 100) : 0;
   return (
     <>
-      <section className="band">
-        <div className="hero-num">
-          <span className="label">Your next paycheck</span>
-          <span className="big">{money(p.amount_cents, cur)}</span>
-          <span className="sub">on {day(p.next_date)} · then every {p.schedule === "monthly" ? "month" : "1st and 15th"}</span>
-        </div>
-        <div className="stats">
-          <Stat label="Left until payday" value={money(p.left_cents, cur)} sub={`${money(Math.max(0, p.per_day_cents), cur)} a day for ${p.days_left} days`} tone={p.left_cents < 0 ? "bad" : undefined} />
-          <Stat label="Buffer after taxes" value={money(d.balance.buffer_cents, cur)} sub={`${money(d.balance.current_cents, cur)} balance${d.balance.source === "estimated" ? " (estimated)" : ""} − ${money(d.balance.tax_reserve_cents, cur)} tax`} tone={d.balance.buffer_cents < 0 ? "bad" : undefined} />
-          {rw.no_income ? (
-            <Stat label="Runway with no new income" value={`${rw.no_income.paychecks_covered} ${rw.no_income.paychecks_covered === 1 ? "paycheck" : "paychecks"}`} sub={rw.no_income.covered_through ? `through ${day(rw.no_income.covered_through)}` : "not one is covered yet"} tone={rw.no_income.paychecks_covered < 2 ? "warn" : undefined} />
-          ) : (
-            <Stat label="Runway with no new income" value="—" sub="no paycheck to fund yet" tone="warn" />
-          )}
-        </div>
-      </section>
+      <Card className="overflow-hidden bg-gradient-to-br from-primary to-emerald-900 text-primary-foreground ring-0">
+        <CardContent className="grid gap-6 py-2 md:grid-cols-[1.2fr_1fr]">
+          <div>
+            <p className="text-sm text-primary-foreground/75">Your next paycheck</p>
+            <p className="tnum mt-1 text-5xl font-semibold tracking-tight">{money(p.amount_cents, cur)}</p>
+            <p className="mt-2 text-sm text-primary-foreground/80">on {day(p.next_date)} · then every {p.schedule === "monthly" ? "month" : "1st and 15th"}</p>
+          </div>
+          <div className="rounded-xl bg-white/10 p-4">
+            <div className="flex items-baseline justify-between text-sm"><span className="text-primary-foreground/75">This pay period</span><span className="tnum font-medium">{money(Math.max(0, left), cur)} left</span></div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15"><div className={cn("h-full rounded-full", left < 0 ? "bg-red-300" : "bg-emerald-300")} style={{ width: `${spentPct}%` }} /></div>
+            <p className="mt-2 text-xs text-primary-foreground/75">
+              {left < 0 ? `${money(-left, cur)} over this period's paycheck` : `${money(p.spent_since_cents, cur)} spent since ${day(p.last_date, false)} · ${money(Math.max(0, p.per_day_cents), cur)} a day for ${p.days_left} days`}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
-      <div className="grid2">
-        <section className="card">
-          <h3>Why {money(p.amount_cents, cur)}</h3>
-          <Why e={d.explanations.paycheck} />
-          <button className="link" onClick={() => onTab("backtest")}>See how it would have worked over the last year →</button>
-        </section>
-        <section className="card">
-          <h3>Spending this pay period</h3>
-          <Meter used={p.spent_since_cents} total={p.amount_cents} cur={cur} />
-          <p className="muted small">Spending since your {day(p.last_date, false)} paycheck. Transfers, refunds and tax payments don't count.</p>
-        </section>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Metric label="Buffer after taxes" value={money(d.balance.buffer_cents, cur)} tone={d.balance.buffer_cents < 0 ? "bad" : undefined}
+          sub={`${money(d.balance.current_cents, cur)} balance${d.balance.source === "estimated" ? " (estimated)" : ""} − ${money(d.balance.tax_reserve_cents, cur)} for tax`} />
+        <Metric label="Runway with no new income" tone={rw.no_income && rw.no_income.paychecks_covered < 2 ? "warn" : undefined}
+          value={rw.no_income ? `${rw.no_income.paychecks_covered} ${rw.no_income.paychecks_covered === 1 ? "paycheck" : "paychecks"}` : "—"}
+          sub={rw.no_income?.covered_through ? `through ${day(rw.no_income.covered_through)}` : "not one is covered yet"} />
+        <Metric label="Per month" value={money(p.monthly_cents, cur)} sub={`${scheduleName(p.schedule)}, before your own spending`} />
       </div>
 
-      <section className="card">
-        <div className="card-head">
-          <h3>Runway</h3>
-          <span className="muted small">Buffer left after each paycheck, next 12 months</span>
-        </div>
-        {rw.no_income && rw.conservative ? (
-          <RunwayChart a={rw.no_income} b={rw.conservative} currency={cur} pay={p.amount_cents} />
-        ) : (
-          <div className="empty">No runway yet: there is no safe paycheck to forecast. Add a starting buffer in Settings or import more history.</div>
-        )}
-        <Why e={d.explanations.runway} />
-      </section>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card className="lg:col-span-2">
+          <CardHeader><CardTitle className="text-base font-semibold">Why {money(p.amount_cents, cur)}</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <Why e={d.explanations.paycheck} />
+            <Button variant="link" className="h-auto px-0 text-primary" onClick={() => onTab("backtest")}>See how it would have played out last year <ArrowRight /></Button>
+          </CardContent>
+        </Card>
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">Runway</CardTitle>
+            <CardDescription>Buffer left after each paycheck over the next 12 months</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {rw.no_income && rw.conservative ? <RunwayChart a={rw.no_income} b={rw.conservative} currency={cur} /> : <p className="text-sm text-muted-foreground">No runway yet: there's no safe paycheck to forecast.</p>}
+            <Why e={d.explanations.runway} />
+          </CardContent>
+        </Card>
+      </div>
     </>
   );
 }
 
-function Meter({ used, total, cur }: { used: number; total: number; cur: string }) {
-  const pct = total > 0 ? Math.min(100, (used / total) * 100) : 100;
-  const over = used > total;
+function RunwayChart({ a, b, currency }: { a: NonNullable<Analysis["runway"]["no_income"]>; b: NonNullable<Analysis["runway"]["conservative"]>; currency: string }) {
+  const data = a.series.map((p, i) => ({ date: p.date, none: p.buffer_cents, slow: b.series[i]?.buffer_cents ?? null }));
+  const config = { slow: { label: "Slow months", color: "var(--chart-1)" }, none: { label: "No new income", color: "var(--destructive)" } } satisfies ChartConfig;
   return (
-    <div className="meter-wrap">
-      <div className="meter"><div className={over ? "fill over" : "fill"} style={{ width: pct + "%" }} /></div>
-      <div className="meter-row">
-        <span>{money(used, cur)} spent</span>
-        <span className={over ? "bad" : ""}>{over ? `${money(used - total, cur)} over` : `${money(total - used, cur)} left`}</span>
+    <>
+      <ChartContainer config={config} className="aspect-auto h-56 w-full">
+        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 4 }}>
+          <CartesianGrid vertical={false} strokeDasharray="3 3" />
+          <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} tickFormatter={(v: string) => month(v.slice(0, 7))} />
+          <YAxis width={56} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, currency)} tickCount={4} />
+          <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.5} />
+          <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, pl) => day(pl?.[0]?.payload?.date)}
+            formatter={(v, name) => <div className="flex w-full justify-between gap-4"><span className="text-muted-foreground">{config[name as keyof typeof config]?.label}</span><span className="tnum font-medium">{money(Number(v), currency)}</span></div>} />} />
+          <Line dataKey="slow" type="stepAfter" stroke="var(--color-slow)" strokeWidth={2} dot={false} />
+          <Line dataKey="none" type="stepAfter" stroke="var(--color-none)" strokeWidth={2} strokeDasharray="5 4" dot={false} />
+        </LineChart>
+      </ChartContainer>
+      <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-chart-1" />Slow months: half your usual income ({money(b.monthly_income_cents, currency)}/mo)</span>
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 border-t-2 border-dashed border-destructive" />No new income at all</span>
       </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "bad" | "warn" }) {
-  return (
-    <div className={"stat " + (tone ?? "")}>
-      <span className="label">{label}</span>
-      <span className="val">{value}</span>
-      <span className="sub">{sub}</span>
-    </div>
+    </>
   );
 }
 
 function BacktestView({ d, cur }: { d: Analysis; cur: string }) {
   const b = d.backtest;
   const months = b.months.filter((m) => m.paychecks > 0 || m.net_cents > 0);
+  const config = { net: { label: "After-tax income", color: "var(--chart-1)" } } satisfies ChartConfig;
+  const pay = d.paycheck.monthly_cents;
+  const data = months.map((m) => ({ month: m.month, net: m.net_cents, lean: m.net_cents < pay }));
   return (
     <>
-      <section className="band compact">
-        <Stat label="Months below the paycheck, living on what came in" value={`${b.lean_months_without.length} of ${b.full_months}`} sub="each one a scramble" tone={b.lean_months_without.length ? "warn" : undefined} />
-        <Stat label="Paychecks missed with Plainsight" value={String(b.missed_paychecks)} sub={`${b.paydays} paydays of ${money(d.paycheck.amount_cents, cur)}`} />
-        <Stat label="Tightest point" value={money(b.lowest_buffer_cents, cur)} sub={b.lowest_buffer_date ? `buffer on ${day(b.lowest_buffer_date)}` : "—"} />
-      </section>
-      <section className="card">
-        <div className="card-head">
-          <h3>What a fixed paycheck would have done</h3>
-          <span className="muted small">{day(d.window.start)} – {day(d.window.end)}</span>
-        </div>
-        <BacktestChart months={b.months} paycheckMonthly={d.paycheck.monthly_cents} currency={cur} />
-        <Why e={d.explanations.backtest} />
-      </section>
-      <section className="card">
-        <h3>Month by month</h3>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Month</th><th className="num">Came in</th><th className="num">Set aside for tax</th><th className="num">After tax</th><th className="num">Paid yourself</th><th className="num">Buffer at month end</th></tr>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Metric label="Lean months without smoothing" value={`${b.lean_months_without.length} of ${b.full_months}`} sub="months where income fell short of the paycheck" tone={b.lean_months_without.length ? "warn" : undefined} />
+        <Metric label="Paychecks missed with Plainsight" value={String(b.missed_paychecks)} sub={`${b.paydays} paydays of ${money(d.paycheck.amount_cents, cur)}`} tone={b.missed_paychecks ? "bad" : "good"} />
+        <Metric label="Tightest point" value={money(b.lowest_buffer_cents, cur)} sub={b.lowest_buffer_date ? `buffer on ${day(b.lowest_buffer_date)}` : undefined} />
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">What a fixed paycheck would have done</CardTitle>
+          <CardDescription>{day(d.window.start)} – {day(d.window.end)}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <ChartContainer config={config} className="aspect-auto h-60 w-full">
+            <ComposedChart data={data} margin={{ top: 16, right: 8, bottom: 0, left: 4 }}>
+              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(m: string) => month(m)} />
+              <YAxis width={56} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, cur)} tickCount={4} />
+              <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent labelFormatter={(_, pl) => month(pl?.[0]?.payload?.month ?? "", false)}
+                formatter={(v) => <div className="flex w-full justify-between gap-4"><span className="text-muted-foreground">After tax</span><span className="tnum font-medium">{money(Number(v), cur)}</span></div>} />} />
+              <Bar dataKey="net" radius={[4, 4, 0, 0]} maxBarSize={28} fill="var(--color-net)" shape={(props: { x?: number; y?: number; width?: number; height?: number; payload?: { lean: boolean } }) => (
+                <rect x={props.x} y={props.y} width={props.width} height={Math.max(0, props.height ?? 0)} rx={4} fill={props.payload?.lean ? "var(--chart-2)" : "var(--chart-1)"} />
+              )} />
+              <ReferenceLine y={pay} stroke="var(--foreground)" strokeDasharray="4 4" label={{ value: `Paycheck ${money(pay, cur)}/mo`, position: "insideTopRight", fontSize: 11, fill: "var(--foreground)" }} />
+            </ComposedChart>
+          </ChartContainer>
+          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-1" />Covered the paycheck</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-2" />Below it: the buffer filled the gap</span>
+          </div>
+          <Why e={d.explanations.backtest} />
+        </CardContent>
+      </Card>
+      <Card className="gap-0 pb-0">
+        <CardHeader className="pb-4"><CardTitle className="text-base font-semibold">Month by month</CardTitle></CardHeader>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-y bg-muted/50 text-xs text-muted-foreground">
+              <tr>{["Month", "Came in", "Set aside for tax", "After tax", "Paid yourself", "Buffer at month end"].map((h, i) => <th key={h} className={cn("px-5 py-2 font-medium", i ? "text-right" : "text-left")}>{h}</th>)}</tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y">
               {months.map((m) => (
-                <tr key={m.month} className={m.net_cents < d.paycheck.monthly_cents ? "lean" : ""}>
-                  <td>{month(m.month, false)}</td>
-                  <td className="num">{money(m.gross_cents, cur)}</td>
-                  <td className="num">{money(m.tax_cents, cur)}</td>
-                  <td className="num">{money(m.net_cents, cur)}</td>
-                  <td className="num">{money(m.paid_cents, cur)}</td>
-                  <td className="num">{money(m.buffer_end_cents, cur)}</td>
+                <tr key={m.month} className={m.net_cents < pay ? "bg-amber-50/50" : ""}>
+                  <td className="px-5 py-2.5">{month(m.month, false)}</td>
+                  {[m.gross_cents, m.tax_cents, m.net_cents, m.paid_cents, m.buffer_end_cents].map((v, i) => <td key={i} className="tnum px-5 py-2.5 text-right">{money(v, cur)}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="muted small">The buffer starts at {d.starting_buffer.source === "statement" ? `your statement balance on ${day(d.starting_buffer.date)}` : "your starting buffer"} ({money(d.starting_buffer.cents, cur)}) and only counts income after tax minus your paychecks, so it shows the smoothing on its own, not your real account balance.</p>
-      </section>
+        <p className="px-5 py-4 text-xs text-muted-foreground">The buffer starts at {d.starting_buffer.source === "statement" ? `your statement balance on ${day(d.starting_buffer.date)}` : "your starting buffer"} ({money(d.starting_buffer.cents, cur)}) and only counts income after tax minus your paychecks, so it shows the smoothing on its own, not your real balance.</p>
+      </Card>
     </>
   );
 }
@@ -295,46 +314,44 @@ function IncomeView({ d, cur, onRelabel, overrides }: { d: Analysis; cur: string
   const inflowLabels = d.labels.filter((l) => l.id !== "expense" && l.id !== "tax_payment");
   return (
     <>
-      <section className="band compact">
-        <Stat label="Income in the last 12 months" value={money(tax + buf, cur)} sub={`${income.length} payments`} />
-        <Stat label="Kept for taxes" value={money(tax, cur)} sub={`${d.settings.tax_rate_pct}% of self-employment income`} />
-        <Stat label="To your paycheck buffer" value={money(buf, cur)} sub="salary is already taxed" />
-      </section>
-      <section className="card">
-        <div className="card-head">
-          <h3>Every inflow, sorted</h3>
-          <div className="seg">
-            <button className={filter === "review" ? "on" : ""} onClick={() => setFilter("review")}>Needs review ({d.counts.needs_review})</button>
-            <button className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>All ({d.inbox.length})</button>
-          </div>
-        </div>
-        <p className="muted small">Not everything that lands in your account is income. Transfers, refunds and reimbursements are left out of the paycheck and tax math. Change a label and it applies to every payment from that payer.</p>
-        {items.length === 0 && <div className="empty">{filter === "review" ? "Nothing left to review. Every inflow has a confident label." : "No inflows found in this file."}</div>}
-        <ul className="inbox">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Metric label="Income in the last 12 months" value={money(tax + buf, cur)} sub={`${income.length} payments`} />
+        <Metric label="Kept for taxes" value={money(tax, cur)} sub={`${d.settings.tax_rate_pct}% of self-employment income`} />
+        <Metric label="To your paycheck buffer" value={money(buf, cur)} sub="salary is already taxed" />
+      </div>
+      <Card className="gap-0 pb-0">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base font-semibold">Every deposit, sorted</CardTitle>
+          <CardDescription>Transfers, refunds and reimbursements stay out of the paycheck and tax math. Change a label and it applies to every payment from that payer.</CardDescription>
+          <CardAction>
+            <ToggleGroup type="single" size="sm" variant="outline" value={filter} onValueChange={(v) => v && setFilter(v as "review" | "all")}>
+              <ToggleGroupItem value="review" className="px-3 text-xs">To review · {d.counts.needs_review}</ToggleGroupItem>
+              <ToggleGroupItem value="all" className="px-3 text-xs">All · {d.inbox.length}</ToggleGroupItem>
+            </ToggleGroup>
+          </CardAction>
+        </CardHeader>
+        {items.length === 0 && <p className="border-t px-6 py-10 text-center text-sm text-muted-foreground">{filter === "review" ? "Nothing left to review. Every deposit has a confident label." : "No deposits found."}</p>}
+        <ul className="divide-y border-t">
           {items.map((i) => (
-            <li key={i.id} className={i.needs_review ? "row review" : "row"}>
-              <div className="who">
-                <span className="payer">{i.payer}</span>
-                <span className="desc">{day(i.date)} · {i.description}</span>
-                <span className="reason">
-                  {i.source === "user" ? "You set this" : i.source === "user_rule" ? "From your rule for this payer" : `${i.reason} · ${Math.round(i.confidence * 100)}% sure${i.source === "ai" ? " (AI)" : ""}`}
-                </span>
+            <li key={i.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3.5", i.needs_review && "bg-amber-50/40")}>
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="truncate text-sm font-medium">{i.payer}</p>
+                <p className="truncate text-xs text-muted-foreground">{day(i.date)} · {i.description}</p>
+                <p className="text-xs text-muted-foreground">{i.source === "user" ? "You set this" : i.source === "user_rule" ? "From your rule for this payer" : `${i.reason} · ${Math.round(i.confidence * 100)}% sure${i.source === "ai" ? " (AI)" : ""}`}</p>
               </div>
-              <div className="amt">
-                <span className="val">{money(i.amount_cents, cur, true)}</span>
-                {i.tax_cents > 0 ? <span className="split">{money(i.tax_cents, cur, true)} tax · {money(i.buffer_cents, cur, true)} buffer</span> : i.buffer_cents > 0 ? <span className="split">all to buffer</span> : <span className="split">not income</span>}
+              <div className="text-right">
+                <p className="tnum text-sm font-semibold">{money(i.amount_cents, cur, true)}</p>
+                <p className="tnum text-xs text-muted-foreground">{i.tax_cents > 0 ? `${money(i.tax_cents, cur, true)} tax · ${money(i.buffer_cents, cur, true)} buffer` : i.buffer_cents > 0 ? "all to buffer" : "not income"}</p>
               </div>
-              <label className="pick">
-                <span className="sr">Label for {i.description}</span>
-                <select value={overrides[i.id] ?? i.label} onChange={(e) => onRelabel(i.id, e.target.value)}>
-                  {inflowLabels.map((l) => <option key={l.id} value={l.id}>{labelName[l.id]}</option>)}
-                </select>
-              </label>
-              {i.needs_review && <button className="confirm" onClick={() => onRelabel(i.id, i.label)}>Looks right</button>}
+              <Select value={overrides[i.id] ?? i.label} onValueChange={(v) => onRelabel(i.id, v)}>
+                <SelectTrigger size="sm" className="w-40" aria-label={`Label for ${i.description}`}><SelectValue /></SelectTrigger>
+                <SelectContent>{inflowLabels.map((l) => <SelectItem key={l.id} value={l.id}>{labelName[l.id]}</SelectItem>)}</SelectContent>
+              </Select>
+              {i.needs_review && <Button size="sm" variant="outline" onClick={() => onRelabel(i.id, i.label)}><Check />Looks right</Button>}
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
     </>
   );
 }
@@ -345,48 +362,51 @@ function TaxView({ d, cur }: { d: Analysis; cur: string }) {
   const nd = t.next_due;
   return (
     <>
-      <section className="band compact">
-        <Stat label="Hold for taxes now" value={money(t.reserve_cents, cur)} sub={t.due_by_next_cents > t.accrued_cents ? `covers what's still owed by ${day(t.next_due?.due ?? "")}: ${t.next_due?.quarter ?? 4} × ${money(t.installment_cents, cur)} − ${money(t.paid_ytd_cents, cur)} paid` : `set aside ${money(t.set_aside_ytd_cents, cur)} − paid ${money(t.paid_ytd_cents, cur)} this year`} />
-        <Stat label={nd ? `Next ${ca ? "instalment" : "estimated payment"}` : "Next payment"} value={nd ? money(Math.max(nd.target_cents, t.due_by_next_cents), cur) : "—"} sub={nd ? (t.due_by_next_cents > nd.target_cents ? `due ${day(nd.due)}: this ${ca ? "instalment" : "quarter"}'s ${money(nd.target_cents, cur)} plus ${money(t.due_by_next_cents - nd.target_cents, cur)} to catch up` : `due ${day(nd.due)}`) : "none scheduled"} />
-        <Stat label={ca ? "Instalment target for the year" : "Payment target for the year"} value={money(t.annual_target_cents, cur)} sub={t.basis === "prior_year" ? (ca ? "last year's tax (the prior-year option)" : "last year's tax, paid as four quarterly estimates, avoids IRS underpayment penalties (the \"safe harbor\")") : `${ca ? "100%" : "90%"} of the ${money(t.projected_annual_tax_cents, cur)} projected tax (${(t.rate_bp / 100).toFixed(0)}% of projected self-employment income)`} />
-      </section>
-      <section className="card">
-        {ca && <p className="muted small">The set-aside rate should cover federal and provincial income tax plus both halves of CPP on self-employment income. GST/HST you collect isn't income: if it lands in this account, mark those deposits as Reimbursement in the Income inbox so the full amount stays aside.</p>}
-        <h3>{t.year} {ca ? "instalments" : "quarterly estimates"}</h3>
-        <div className="quarters">
-          {t.periods.map((p) => (
-            <div key={p.quarter} className={"q " + p.status}>
-              <span className="qn">{ca ? "Instalment" : "Q"}{ca ? " " : ""}{p.quarter}</span>
-              <span className="qd">Due {day(p.due)}</span>
-              <span className="qv">{money(p.target_cents, cur)}</span>
-              <span className="qs">{money(p.income_cents, cur)} earned · {money(p.set_aside_cents, cur)} set aside · {money(p.paid_cents, cur)} paid</span>
-              <span className="qtag">{p.status === "past" ? "Past" : p.status === "current" ? "Current" : "Upcoming"}</span>
-            </div>
-          ))}
-        </div>
-        <p className="muted small">
-          {ca
-            ? "Canada: quarterly instalments are due Mar 15, Jun 15, Sep 15 and Dec 15 when you owe more than $3,000 at filing. Plainsight uses the prior-year option when you enter last year's tax."
-            : "US: estimated payments are due Apr 15, Jun 15, Sep 15 and Jan 15. Paying 100% of last year's tax (110% above $150k AGI) avoids the underpayment penalty."}{" "}
-          This is an estimate to plan cash, not tax advice.
-        </p>
-      </section>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Metric label="Hold for taxes now" value={money(t.reserve_cents, cur)}
+          sub={t.due_by_next_cents > t.accrued_cents ? `covers what's still owed by ${day(nd?.due ?? "")}` : `set aside ${money(t.set_aside_ytd_cents, cur)} − paid ${money(t.paid_ytd_cents, cur)} this year`} />
+        <Metric label={nd ? `Next ${ca ? "instalment" : "estimated payment"}` : "Next payment"} value={nd ? money(Math.max(nd.target_cents, t.due_by_next_cents), cur) : "—"} sub={nd ? `due ${day(nd.due)}` : "none scheduled"} />
+        <Metric label={ca ? "Instalment target for the year" : "Payment target for the year"} value={money(t.annual_target_cents, cur)}
+          sub={t.basis === "prior_year" ? (ca ? "last year's tax (prior-year option)" : "last year's tax: the safe-harbor amount") : `${ca ? "100%" : "90%"} of ${money(t.projected_annual_tax_cents, cur)} projected tax`} />
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">{t.year} {ca ? "instalments" : "quarterly estimates"}</CardTitle>
+          {ca && <CardDescription>The set-aside rate should cover federal and provincial tax plus both halves of CPP. GST/HST you collect isn't income: mark those deposits as Reimbursement in the Income inbox.</CardDescription>}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {t.periods.map((p) => (
+              <div key={p.quarter} className={cn("rounded-xl border p-4", p.status === "current" && "border-primary/40 bg-accent/50", p.status === "past" && "opacity-70")}>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">{ca ? `Instalment ${p.quarter}` : `Q${p.quarter}`}</span>
+                  <Badge variant={p.status === "current" ? "default" : "secondary"} className="text-[10px]">{p.status === "past" ? "Past" : p.status === "current" ? "Current" : "Upcoming"}</Badge>
+                </div>
+                <p className="tnum mt-2 text-xl font-semibold">{money(p.target_cents, cur)}</p>
+                <p className="text-xs text-muted-foreground">Due {day(p.due)}</p>
+                <p className="tnum mt-2 text-xs text-muted-foreground">{money(p.income_cents, cur)} earned · {money(p.set_aside_cents, cur)} set aside · {money(p.paid_cents, cur)} paid</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {ca ? "Canada: instalments are due Mar 15, Jun 15, Sep 15 and Dec 15 when you owe more than $3,000 at filing." : "US: estimated payments are due Apr 15, Jun 15, Sep 15 and Jan 15. Paying 100% of last year's tax (110% above $150k AGI) avoids the underpayment penalty."} This is an estimate to plan cash, not tax advice.
+          </p>
+        </CardContent>
+      </Card>
     </>
   );
 }
 
-function SettingsPanel({ s, cur, onClose, onApply }: { s: Settings; cur: string; onClose: () => void; onApply: (s: Partial<Settings>) => void }) {
-  const [f, setF] = useState({
-    country: s.country,
-    tax_rate_pct: String(s.tax_rate_pct),
-    schedule: s.schedule,
-    starting_buffer: s.starting_buffer === null ? "" : String(s.starting_buffer),
-    floor: String(s.floor),
-    current_balance: s.current_balance === null ? "" : String(s.current_balance),
-    prior_year_tax: s.prior_year_tax === null ? "" : String(s.prior_year_tax),
+function SettingsSheet({ open, s, cur, onClose, onApply }: { open: boolean; s: Settings; cur: string; onClose: () => void; onApply: (s: Partial<Settings>) => void }) {
+  const init = () => ({
+    country: s.country, tax_rate_pct: String(s.tax_rate_pct), schedule: s.schedule,
+    starting_buffer: s.starting_buffer === null ? "" : String(s.starting_buffer), floor: String(s.floor),
+    current_balance: s.current_balance === null ? "" : String(s.current_balance), prior_year_tax: s.prior_year_tax === null ? "" : String(s.prior_year_tax),
     high_income: s.high_income,
   });
+  const [f, setF] = useState(init);
   const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (open) { setF(init()); setErr(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/[$,\s]/g, "")));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -396,53 +416,54 @@ function SettingsPanel({ s, cur, onClose, onApply }: { s: Settings; cur: string;
       const v = num(f[k]);
       if (v !== null && (isNaN(v) || v < -1e7 || v > 1e8)) return setErr(`${label} must be a number.`);
     }
-    onApply({
-      country: f.country,
-      tax_rate_pct: rate,
-      schedule: f.schedule,
-      starting_buffer: num(f.starting_buffer),
-      floor: num(f.floor) ?? 0,
-      current_balance: num(f.current_balance),
-      prior_year_tax: num(f.prior_year_tax),
-      high_income: f.high_income,
-    });
+    onApply({ country: f.country, tax_rate_pct: rate, schedule: f.schedule, starting_buffer: num(f.starting_buffer), floor: num(f.floor) ?? 0,
+      current_balance: num(f.current_balance), prior_year_tax: num(f.prior_year_tax), high_income: f.high_income });
   };
   const sym = cur === "CAD" ? "C$" : "$";
-  const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    formRef.current?.querySelector<HTMLElement>("select, input")?.focus();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", key);
-    document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = ""; prev?.focus(); };
-  }, [onClose]);
   return (
-    <div className="overlay" onClick={onClose}>
-      <form ref={formRef} className="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <div className="card-head"><h3 id="settings-title">Settings</h3><button type="button" className="ghost" onClick={onClose}>Close</button></div>
-        <label>Country
-          <select value={f.country} onChange={(e) => setF({ ...f, country: e.target.value, tax_rate_pct: f.tax_rate_pct === (f.country === "CA" ? "25" : "28") ? (e.target.value === "CA" ? "25" : "28") : f.tax_rate_pct })}>
-            <option value="US">United States</option><option value="CA">Canada</option>
-          </select>
-        </label>
-        <label>Pay me
-          <select value={f.schedule} onChange={(e) => setF({ ...f, schedule: e.target.value })}>
-            <option value="semimonthly">Twice a month ({scheduleName("semimonthly")})</option>
-            <option value="monthly">Once a month ({scheduleName("monthly")})</option>
-          </select>
-        </label>
-        <label>Set aside for tax (%)<input inputMode="decimal" value={f.tax_rate_pct} onChange={(e) => setF({ ...f, tax_rate_pct: e.target.value })} /></label>
-        <label>Starting buffer a year ago ({sym}) <span className="muted">blank uses your statement balance</span><input inputMode="decimal" placeholder="from statement" value={f.starting_buffer} onChange={(e) => setF({ ...f, starting_buffer: e.target.value })} /></label>
-        <label>Never let the buffer go below ({sym})<input inputMode="decimal" value={f.floor} onChange={(e) => setF({ ...f, floor: e.target.value })} /></label>
-        <label>Current balance ({sym}) <span className="muted">optional, overrides the file</span><input inputMode="decimal" value={f.current_balance} onChange={(e) => setF({ ...f, current_balance: e.target.value })} /></label>
-        <label>Last year's total tax ({sym}) <span className="muted">optional, {f.country === "CA" ? "for the prior-year instalment option" : "for the safe-harbor target"}</span><input inputMode="decimal" value={f.prior_year_tax} onChange={(e) => setF({ ...f, prior_year_tax: e.target.value })} /></label>
-        {f.country === "US" && (
-          <label className="check"><input type="checkbox" checked={f.high_income} onChange={(e) => setF({ ...f, high_income: e.target.checked })} /> Last year's AGI was over $150k (110% safe harbor)</label>
-        )}
-        {err && <p className="inline-error" role="alert">{err}</p>}
-        <button className="primary" type="submit">Recalculate</button>
-      </form>
-    </div>
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <form onSubmit={submit} className="flex h-full flex-col">
+          <SheetHeader>
+            <SheetTitle>Paycheck settings</SheetTitle>
+            <SheetDescription>Changes recalculate the paycheck, taxes and runway.</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 space-y-5 px-4">
+            <Field label="Country">
+              <Select value={f.country} onValueChange={(v) => setF({ ...f, country: v, tax_rate_pct: f.tax_rate_pct === (f.country === "CA" ? "25" : "28") ? (v === "CA" ? "25" : "28") : f.tax_rate_pct })}>
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="US">United States</SelectItem><SelectItem value="CA">Canada</SelectItem></SelectContent>
+              </Select>
+            </Field>
+            <Field label="Pay me">
+              <Select value={f.schedule} onValueChange={(v) => setF({ ...f, schedule: v })}>
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="semimonthly">Twice a month ({scheduleName("semimonthly")})</SelectItem><SelectItem value="monthly">Once a month ({scheduleName("monthly")})</SelectItem></SelectContent>
+              </Select>
+            </Field>
+            <Field label="Set aside for tax (%)"><Input inputMode="decimal" value={f.tax_rate_pct} onChange={(e) => setF({ ...f, tax_rate_pct: e.target.value })} /></Field>
+            <Field label={`Starting buffer a year ago (${sym})`} hint="Leave blank to use your statement balance."><Input inputMode="decimal" placeholder="From statement" value={f.starting_buffer} onChange={(e) => setF({ ...f, starting_buffer: e.target.value })} /></Field>
+            <Field label={`Never let the buffer go below (${sym})`}><Input inputMode="decimal" value={f.floor} onChange={(e) => setF({ ...f, floor: e.target.value })} /></Field>
+            <Field label={`Current balance (${sym})`} hint="Optional. Overrides the balance from your account."><Input inputMode="decimal" value={f.current_balance} onChange={(e) => setF({ ...f, current_balance: e.target.value })} /></Field>
+            <Field label={`Last year's total tax (${sym})`} hint={f.country === "CA" ? "Optional. For the prior-year instalment option." : "Optional. For the safe-harbor target."}><Input inputMode="decimal" value={f.prior_year_tax} onChange={(e) => setF({ ...f, prior_year_tax: e.target.value })} /></Field>
+            {f.country === "US" && (
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={f.high_income} onChange={(e) => setF({ ...f, high_income: e.target.checked })} /> Last year's AGI was over $150k (110% safe harbor)</label>
+            )}
+            {err && <p className="text-sm text-destructive" role="alert">{err}</p>}
+          </div>
+          <SheetFooter><Button type="submit">Recalculate</Button></SheetFooter>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+      {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+    </label>
   );
 }
