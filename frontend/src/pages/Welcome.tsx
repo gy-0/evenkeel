@@ -5,7 +5,7 @@ import { Brand } from "@/components/Brand";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import GradientCanvas from "@/components/GradientCanvas";
+import SilkRibbon from "@/components/SilkRibbon";
 import { HoverArrow, Reveal } from "@/components/motion";
 
 export default function Welcome(p: {
@@ -147,14 +147,12 @@ export default function Welcome(p: {
   );
 }
 
-/** The one bold visual: a live WebGL gradient in a skewed band, composed like Stripe's hero. */
+/** The one bold visual: a live silk ribbon sweeping diagonally behind the hero. */
 function Ribbon() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute -top-[30%] left-[38%] h-[115%] w-[90%] origin-top-left -skew-y-12 opacity-90 [mask-image:linear-gradient(to_bottom,black_55%,transparent),linear-gradient(to_right,transparent,black_18%)] [mask-composite:intersect]">
-        <GradientCanvas className="blur-2xl" />
-      </div>
-      <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-white" />
+      <SilkRibbon />
+      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-white" />
     </div>
   );
 }
