@@ -32,7 +32,8 @@ function useCount(target: number, ms = 700) {
   return v;
 }
 
-export default function HeroAccounts({ className }: { className?: string }) {
+export default function HeroAccounts({ className, lang = "en" }: { className?: string; lang?: "en" | "zh" }) {
+  const zh = lang === "zh";
   const [n, setN] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,8 +55,8 @@ export default function HeroAccounts({ className }: { className?: string }) {
       <div className="overflow-hidden rounded-[22px] border border-white/80 bg-white/90 shadow-float backdrop-blur-xl">
         <div className="px-6 pb-4 pt-5">
           <p className="flex items-center justify-between text-xs text-[#5b6b82]">
-            <span>Net worth</span>
-            <span className="tnum">{banks} {banks === 1 ? "bank" : "banks"} · {n} {n === 1 ? "account" : "accounts"}</span>
+            <span>{zh ? "净资产" : "Net worth"}</span>
+            <span className="tnum">{zh ? `${banks} 家银行 · ${n} 个账户` : `${banks} ${banks === 1 ? "bank" : "banks"} · ${n} ${n === 1 ? "account" : "accounts"}`}</span>
           </p>
           <p className="tnum mt-1 font-display text-[46px] leading-none tracking-[-0.02em]">{fmt(total, false)}</p>
         </div>
@@ -75,11 +76,11 @@ export default function HeroAccounts({ className }: { className?: string }) {
               </motion.li>
             ))}
           </AnimatePresence>
-          {n === 0 && <li className="px-6 py-10 text-center text-sm text-[#8792a2]">Connecting your banks…</li>}
+          {n === 0 && <li className="px-6 py-10 text-center text-sm text-[#8792a2]">{zh ? "正在连接你的银行…" : "Connecting your banks…"}</li>}
         </ul>
         <motion.div initial={false} animate={{ opacity: done ? 1 : 0, height: done ? "auto" : 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
           className="grid grid-cols-3 gap-3 overflow-hidden border-t border-[#e3e8ee]/80 bg-[#f8fafc] text-xs">
-          {[["Safe to spend", "$38,084"], ["Bills, 30 days", "$2,687"], ["Subscriptions", "$128/mo"]].map(([k, v]) => (
+          {(zh ? [["可安全花", "$38,084"], ["30 天内账单", "$2,687"], ["订阅", "$128/月"]] : [["Safe to spend", "$38,084"], ["Bills, 30 days", "$2,687"], ["Subscriptions", "$128/mo"]]).map(([k, v]) => (
             <div key={k} className="px-4 py-3.5 sm:px-6"><p className="text-[#5b6b82]">{k}</p><p className="tnum mt-0.5 text-sm font-semibold">{v}</p></div>
           ))}
         </motion.div>

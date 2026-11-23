@@ -33,11 +33,36 @@ export const HERO_TURNS: DemoTurn[] = [
   },
 ];
 
+export const ZH_TURNS: DemoTurn[] = [
+  {
+    q: "这周花 200 刀吃顿晚饭，你建议吗？",
+    steps: ["读取 5 家银行的 6 个账户", "对比你平时外出吃饭的花费", "检查这周要付的账单"],
+    headline: "可以，但算奢侈一顿", tone: "note",
+    answer: "这顿 $200 是你平时一顿外食 $36.55 的 5.5 倍，会让本月外食从 $63.45 涨到 $263.45（平常整月约 $113.01）。如果是纪念日或请客就去吧，这个月剩下的外食收着点。",
+    facts: [["平时一顿外食", "$36.55"], ["本月外食", "$63.45 → $263.45"], ["付完账单后可用", "$40,767.97"]],
+  },
+  {
+    q: "我看上了 1,199 刀的 iPhone，现在适合买吗？",
+    steps: ["读取 5 家银行的 6 个账户", "计算你近 6 个月的平均收支", "检查负债和账单"],
+    headline: "可以买，但属于大额支出", tone: "note",
+    answer: "现金没问题：付完未来 30 天的 $2,687.22 账单后还剩 $38,083.74。但这相当于你 2.3 个月的结余（每月 $530.47）。建议先还掉 Blue Cash Preferred 上 24.49% 利率的 $489.61，等下一笔收入到账再下单。",
+    facts: [["每月结余", "$530.47"], ["应急金可撑", "8.6 → 8.4 个月"], ["高息欠款", "$489.61 · 24.49%"]],
+  },
+  {
+    q: "我现在的财务状况怎么样？",
+    steps: ["读取 5 家银行的 6 个账户", "计算你近 6 个月的平均收支", "查找高息负债"],
+    headline: "底子稳，结余薄", tone: "good",
+    answer: "你的现金够撑 8.6 个月的必需开支，但每月只存下收入的 9%，过去 6 个月里有 2 个月没有收入。最容易的一步：还清 Amex 上利率 24.49% 的 $489.61。",
+    facts: [["月均收入", "$6,227.85"], ["月均支出", "$5,697.38"], ["储蓄率", "9%"]],
+  },
+];
+
 type Phase = "typing" | "thinking" | "answer" | "hold";
 const TONE = { good: "text-emerald-700", note: "text-sky-700", warn: "text-amber-600" };
 const cjk = (s: string) => /[぀-ヿ一-鿿]/.test(s);
 
-export default function AskDemo({ turns = HERO_TURNS, className }: { turns?: DemoTurn[]; className?: string }) {
+export default function AskDemo({ turns = HERO_TURNS, className, lang = "en" }: { turns?: DemoTurn[]; className?: string; lang?: "en" | "zh" }) {
+  const zh = lang === "zh";
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<Phase>("typing");
   const [typed, setTyped] = useState(0);
@@ -82,8 +107,8 @@ export default function AskDemo({ turns = HERO_TURNS, className }: { turns?: Dem
         <span className={cn("ask-aurora", phase === "thinking" && "on")} aria-hidden="true" />
         <div className="relative flex items-center gap-2.5 border-b border-[#e3e8ee]/70 px-5 py-3.5">
           <span className={cn("ai-orb size-6", phase === "thinking" && "is-thinking")} aria-hidden="true" />
-          <p className="text-sm font-semibold">Ask Plainsight</p>
-          <span className="ml-auto rounded-full bg-[#f1f4f8] px-2 py-0.5 text-[11px] font-medium text-[#5b6b82]">Demo · Maya</span>
+          <p className="text-sm font-semibold">{zh ? "问问 Plainsight" : "Ask Plainsight"}</p>
+          <span className="ml-auto rounded-full bg-[#f1f4f8] px-2 py-0.5 text-[11px] font-medium text-[#5b6b82]">{zh ? "演示 · Maya" : "Demo · Maya"}</span>
         </div>
 
         <div className="relative flex-1 space-y-4 overflow-hidden px-5 pt-5">
@@ -92,7 +117,7 @@ export default function AskDemo({ turns = HERO_TURNS, className }: { turns?: Dem
               <motion.div key="ctx" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }}
                 className="absolute inset-x-5 top-1/2 flex -translate-y-1/2 flex-col items-center gap-3 text-center">
                 <div className="flex -space-x-2">{MAYA_BANKS.map(([n, d]) => <MerchantLogo key={d} name={n} logo={`/api/logo/${d}`} size="sm" className="ring-2 ring-white" />)}</div>
-                <p className="text-sm text-[#5b6b82]">6 accounts at 5 banks · a year of transactions<br />Ask anything. In any language.</p>
+                <p className="text-sm text-[#5b6b82]">{zh ? <>5 家银行的 6 个账户 · 一整年的交易<br />随便问，用什么语言都行。</> : <>6 accounts at 5 banks · a year of transactions<br />Ask anything. In any language.</>}</p>
               </motion.div>
             )}
           </AnimatePresence>
@@ -141,7 +166,7 @@ export default function AskDemo({ turns = HERO_TURNS, className }: { turns?: Dem
           <div className="ask-glow rounded-2xl">
             <div className="flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2">
               <span className="min-w-0 flex-1 truncate py-1.5 text-[15px]">
-                {phase === "typing" ? <>{t.q.slice(0, typed)}<span className="ml-px inline-block h-4 w-px translate-y-0.5 animate-pulse bg-emerald-500" /></> : <span className="text-[#8792a2]">Ask a follow-up…</span>}
+                {phase === "typing" ? <>{t.q.slice(0, typed)}<span className="ml-px inline-block h-4 w-px translate-y-0.5 animate-pulse bg-emerald-500" /></> : <span className="text-[#8792a2]">{zh ? "接着问…" : "Ask a follow-up…"}</span>}
               </span>
               <span className={cn("flex size-8 items-center justify-center rounded-xl text-white transition-colors", phase === "typing" && typed > 0 ? "bg-[#0a2540]" : "bg-[#c9d2dd]")}><ArrowUp className="size-4" /></span>
             </div>

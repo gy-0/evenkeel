@@ -244,3 +244,7 @@
 .ask-aurora::before { content: ""; position: absolute; inset: -40%; filter: blur(60px); opacity: .22;
   background: conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399); animation: ask-spin 7s linear infinite; }
 .ask-aurora.on { opacity: 1; }
+
+/* Chinese landing page: Instrument Serif has no Chinese glyphs, so display type uses the system's Chinese sans. */
+.lang-zh .font-display { font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; letter-spacing: -0.02em; }
+.lang-zh .font-display .tnum, .lang-zh .tnum.font-display { font-family: var(--font-display); }

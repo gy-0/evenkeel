@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Check, FileUp, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, FileUp, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import type { ApiError, Member, Persona, PlaidStatus } from "@/api";
 import { Brand } from "@/components/Brand";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
@@ -8,8 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import SilkRibbon from "@/components/SilkRibbon";
 import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Reveal } from "@/components/motion";
-import AskDemo from "@/components/AskDemo";
+import AskDemo, { HERO_TURNS, ZH_TURNS } from "@/components/AskDemo";
 import HeroAccounts from "@/components/HeroAccounts";
+import FreeTools from "@/components/FreeTools";
+import { COPY, initialLang, type Copy, type Lang } from "@/copy";
+import { cn } from "@/lib/utils";
 
 // The institutions each demo household banks with, so the cards show the point: many banks, one view.
 const BANKS: Record<string, [string, string][]> = {
@@ -23,80 +26,88 @@ export default function Welcome(p: {
   onDismiss: () => void; onDemo: (id: string) => void; onLink: () => void; onSandbox: (id: string, name: string) => void; onCsv: (t: string) => void;
   member: Member | null; accountsOn: boolean; onSignIn: () => void; onSignUp: () => void; onSignOut: () => void;
 }) {
+  const [lang, setLang] = useState<Lang>(initialLang);
+  const c = COPY[lang];
+  useEffect(() => {
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    try { localStorage.setItem("plainsight.lang", lang); } catch { /* ignore */ }
+  }, [lang]);
   const fileRef = useRef<HTMLInputElement>(null);
   const demos = useRef<HTMLElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const readFile = (f: File | undefined) => {
     setFileError(null);
     if (!f) return;
-    if (f.size === 0) return setFileError("That file is empty.");
-    if (f.size > 2_000_000) return setFileError("That file is over 2 MB. Export at most two years of transactions and try again.");
+    if (f.size === 0) return setFileError(c.demos.empty);
+    if (f.size > 2_000_000) return setFileError(c.demos.big);
     f.text().then(p.onCsv);
   };
   const canLink = !!p.plaid?.enabled;
   const toDemos = () => demos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const switchLang = () => {
+    const next = lang === "en" ? "zh" : "en";
+    setLang(next);
+    window.history.replaceState(null, "", next === "zh" ? "/zh" : "/");
+  };
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-white">
+    <div className={cn("min-h-dvh overflow-x-hidden bg-white", lang === "zh" && "lang-zh")}>
       <header className="sticky top-0 z-40 border-b border-transparent bg-white/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
           <Brand />
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#425466] md:flex">
-            <a href="#product" className="hover:text-foreground">Product</a>
-            <a href="#security" className="hover:text-foreground">Security</a>
-            <a href="#pricing" className="hover:text-foreground">Pricing</a>
+            <a href="#product" className="hover:text-foreground">{c.nav.product}</a>
+            <a href="#security" className="hover:text-foreground">{c.nav.security}</a>
+            <a href="#pricing" className="hover:text-foreground">{c.nav.pricing}</a>
+            <a href="#faq" className="hover:text-foreground">{c.nav.faq}</a>
           </nav>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" className="hidden text-[#425466] sm:inline-flex" onClick={toDemos}>Try a demo</Button>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Button variant="ghost" size="sm" className="text-[#425466]" onClick={switchLang} aria-label={lang === "en" ? "切换到中文" : "Switch to English"}>{c.nav.other}</Button>
+            <Button variant="ghost" size="sm" className="hidden text-[#425466] lg:inline-flex" onClick={toDemos}>{c.nav.demo}</Button>
             {p.accountsOn && (p.member
-              ? <Button variant="ghost" size="sm" className="text-[#425466]" onClick={p.onSignOut}>Sign out</Button>
-              : <Button variant="ghost" size="sm" className="text-[#425466]" onClick={p.onSignIn}>Sign in</Button>)}
-            <Button size="sm" className="h-8 rounded-full px-4" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect a bank <HoverArrow /></Button>
+              ? <Button variant="ghost" size="sm" className="text-[#425466]" onClick={p.onSignOut}>{c.nav.signOut}</Button>
+              : <Button variant="ghost" size="sm" className="text-[#425466]" onClick={p.onSignIn}>{c.nav.signIn}</Button>)}
+            <Button size="sm" className="hidden h-8 rounded-full px-4 sm:inline-flex" disabled={!!p.busy || !canLink} onClick={p.onLink}>{c.nav.connect} <HoverArrow /></Button>
           </div>
         </div>
       </header>
 
       <main>
-        {/* Hero */}
+        {/* Hero: the one-app promise */}
         <section className="relative">
           <Ribbon />
           <div className="relative mx-auto grid max-w-6xl gap-14 border-x border-[#e3e8ee]/70 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-24">
             <div className="relative z-10">
-
-              <h1 className="font-display text-[44px] leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[76px]">
-                All your money,<br />in plain sight.
-                <span className="block text-[#5b6b82]">Every bank. One app.</span>
+              <h1 className={cn("font-display leading-[1.02] tracking-[-0.015em] text-foreground", lang === "zh" ? "text-[38px] font-semibold !leading-[1.2] sm:text-[56px]" : "text-[44px] sm:text-[76px]")}>
+                {c.hero.l1}<br />{c.hero.l2}
+                <span className="block text-[#5b6b82]">{c.hero.l3}</span>
               </h1>
-              <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#425466]">
-                Stop logging in to five banking apps. Plainsight brings every checking account, card, loan and investment into one place, so balances, bills and spending finally add up — with a planner on hand when you need a second opinion.
-              </p>
+              <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#425466]">{c.hero.body}</p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect your bank <HoverArrow /></Button>
-                <Button size="lg" variant="outline" className="h-11 rounded-full bg-white/70 px-6 text-[15px] backdrop-blur" onClick={toDemos}>Explore a demo</Button>
+                <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy || !canLink} onClick={p.onLink}>{c.hero.connect} <HoverArrow /></Button>
+                <Button size="lg" variant="outline" className="h-11 rounded-full bg-white/70 px-6 text-[15px] backdrop-blur" onClick={toDemos}>{c.hero.demo}</Button>
               </div>
-              {p.plaid && !canLink && <p className="mt-4 text-xs text-[#5b6b82]">Bank linking isn't switched on for this deployment yet. The demos use the same screens.</p>}
+              {p.plaid && !canLink && <p className="mt-4 text-xs text-[#5b6b82]">{c.hero.off}</p>}
               <div className="mt-6 max-w-lg space-y-3 empty:hidden">
-                {p.member && <Notice>Signed in as <b>{p.member.name}</b>. Connect your first bank and it will stay linked and sync on its own.</Notice>}
+                {p.member && <Notice>{c.hero.signedIn(p.member.name)}</Notice>}
                 {p.busy && <p className="flex items-center gap-2 text-sm text-[#425466]" role="status"><Loader2 className="size-4 animate-spin" />{p.busy}</p>}
                 {p.error && <ErrorBanner error={p.error} onDismiss={p.onDismiss} />}
                 {p.linked > 0 && (
-                  <Notice action={<Button size="sm" variant="outline" disabled={!!p.busy} onClick={p.onResume}>Open my accounts</Button>}>
-                    You have {p.linked} linked {p.linked === 1 ? "bank" : "banks"} in this browser.
-                  </Notice>
+                  <Notice action={<Button size="sm" variant="outline" disabled={!!p.busy} onClick={p.onResume}>{c.hero.open}</Button>}>{c.hero.linked(p.linked)}</Notice>
                 )}
               </div>
             </div>
-            <div className="relative z-10 w-full max-w-md justify-self-center lg:mt-4"><HeroAccounts /></div>
+            <div className="relative z-10 w-full max-w-md justify-self-center lg:mt-4"><HeroAccounts lang={lang} /></div>
           </div>
         </section>
 
-        <AskSection />
+        <AskSection c={c.ask} lang={lang} />
 
         {/* Demos */}
         <section ref={demos} className="scroll-mt-16 border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
           <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-16 sm:px-8">
-            <p className="text-sm font-medium text-brand">Try it without a bank</p>
-            <h2 className="mt-2 text-3xl font-light tracking-tight">Step into a demo household</h2>
-            <p className="mt-2 max-w-xl text-[#425466]">Synthetic people with a year of realistic transactions. The numbers are calculated live, exactly as they would be for you.</p>
+            <p className="text-sm font-medium text-brand">{c.demos.eyebrow}</p>
+            <h2 className="mt-2 text-3xl font-light tracking-tight">{c.demos.h}</h2>
+            <p className="mt-2 max-w-xl text-[#425466]">{c.demos.p}</p>
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {p.personas.length === 0 && [0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}
               {p.personas.map((x, i) => (
@@ -106,13 +117,13 @@ export default function Welcome(p: {
                     <div className="flex -space-x-2">
                       {(BANKS[x.id] ?? []).map(([name, domain]) => <MerchantLogo key={domain} name={name} logo={`/api/logo/${domain}`} size="sm" className="ring-2 ring-white" />)}
                     </div>
-                    <span className="text-xs text-[#5b6b82]">{(BANKS[x.id] ?? []).length} institutions</span>
+                    <span className="text-xs text-[#5b6b82]">{(BANKS[x.id] ?? []).length} {c.demos.inst}</span>
                   </div>
-                  <p className="font-medium">{x.name}</p>
-                  <p className="mt-1.5 text-sm text-[#5b6b82]">{x.tagline}</p>
+                  <p className="font-medium">{c.demos.names[x.id] ?? x.name}</p>
+                  <p className="mt-1.5 text-sm text-[#5b6b82]">{c.demos.taglines[x.id] ?? x.tagline}</p>
                   <div className="mt-6 flex items-center justify-between text-xs">
-                    <span className="text-[#5b6b82]">{x.country === "CA" ? "Canada · CAD" : "United States · USD"}</span>
-                    <span className="flex items-center gap-1.5 font-medium text-foreground">Open <HoverArrow /></span>
+                    <span className="text-[#5b6b82]">{x.country === "CA" ? c.demos.ca : c.demos.us}</span>
+                    <span className="flex items-center gap-1.5 font-medium text-foreground">{c.demos.open} <HoverArrow /></span>
                   </div>
                 </button></Reveal>
               ))}
@@ -120,13 +131,13 @@ export default function Welcome(p: {
             <div className="mt-10 flex flex-col gap-4 rounded-2xl border bg-white p-5 sm:flex-row sm:items-center">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f1f4f8]"><FileUp className="size-5 text-[#5b6b82]" /></span>
               <div className="flex-1">
-                <p className="font-medium">Prefer not to link a bank? Import a CSV.</p>
-                <p className="text-sm text-[#5b6b82]">One account's export with date, description and amount columns. Read in memory, never saved.</p>
+                <p className="font-medium">{c.demos.csvT}</p>
+                <p className="text-sm text-[#5b6b82]">{c.demos.csvB}</p>
                 {fileError && <p className="mt-1 text-sm text-destructive" role="alert">{fileError}</p>}
               </div>
               <div className="flex items-center gap-3">
-                <Button variant="outline" className="rounded-full" disabled={!!p.busy} onClick={() => fileRef.current?.click()}>Choose CSV</Button>
-                <a className="text-sm font-medium text-accent-foreground hover:underline" href="/api/sample.csv" download>Sample file</a>
+                <Button variant="outline" className="rounded-full" disabled={!!p.busy} onClick={() => fileRef.current?.click()}>{c.demos.choose}</Button>
+                <a className="text-sm font-medium text-accent-foreground hover:underline" href="/api/sample.csv" download>{c.demos.sample}</a>
               </div>
               <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />
             </div>
@@ -137,10 +148,10 @@ export default function Welcome(p: {
         <section id="product" className="border-t border-[#e3e8ee]/70">
           <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
             <Reveal>
-              <h2 className="max-w-2xl font-display text-[44px] leading-[1.05] tracking-[-0.01em] sm:text-[56px]">Every account you have. <span className="text-[#5b6b82]">One calm place to see them.</span></h2>
+              <h2 className="max-w-2xl font-display text-[44px] leading-[1.05] tracking-[-0.01em] sm:text-[56px]">{c.product.h1} <span className="text-[#5b6b82]">{c.product.h2}</span></h2>
             </Reveal>
             <div className="mt-12 grid gap-4 lg:grid-cols-6">
-              <Reveal className="lg:col-span-4"><Tile title="Every bank, one balance sheet" body="Checking at one bank, savings at another, a card, a 401(k), a loan. Plainsight lines them up and adds them up.">
+              <Reveal className="lg:col-span-4"><Tile title={c.product.t1} body={c.product.b1}>
                 <ul className="divide-y rounded-xl border bg-white">
                   {[["Chase", "chase.com", "Total Checking ··0042", "$22,370.96"], ["Ally Bank", "ally.com", "High Yield Savings ··4412", "$18,400.00"], ["Fidelity", "fidelity.com", "SEP IRA ··3307", "$32,150.00"], ["American Express", "americanexpress.com", "Blue Cash Preferred ··8821", "−$489.61"]].map(([n, d, a, v]) => (
                     <li key={d} className="flex items-center gap-3 px-4 py-3">
@@ -151,30 +162,34 @@ export default function Welcome(p: {
                   ))}
                 </ul>
               </Tile></Reveal>
-              <Reveal delay={90} className="lg:col-span-2"><Tile title="Ask, and see the working" body="Plain-English answers from your own numbers. Every figure comes from a calculation you can open.">
-                <div className="space-y-3 rounded-xl border bg-white p-4">
-                  <div className="flex justify-end"><span className="rounded-2xl rounded-br-md bg-[#0a2540] px-3 py-1.5 text-xs text-white">And last month?</span></div>
-                  <p className="text-sm leading-relaxed">You spent <b>$666.94</b> on groceries in October, about double this month so far.</p>
-                  <code className="inline-block rounded-md bg-[#f1f4f8] px-1.5 py-0.5 text-[11px] text-[#5b6b82]">spending(period=last month, groceries)</code>
+              <Reveal delay={90} className="lg:col-span-2"><Tile title={c.product.t2} body={c.product.b2}>
+                <div className="rounded-xl border bg-white p-4">
+                  <svg viewBox="0 0 200 70" className="w-full" aria-hidden="true">
+                    <defs><linearGradient id="fcp" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#10b981" stopOpacity=".22" /><stop offset="1" stopColor="#10b981" stopOpacity="0" /></linearGradient></defs>
+                    <path d="M0 40 H25 V28 H45 V14 H52 V52 H90 V44 H104 V50 H124 V30 H160 V32 H176 V18 H200 V70 H0Z" fill="url(#fcp)" />
+                    <path d="M0 40 H25 V28 H45 V14 H52 V52 H90 V44 H104 V50 H124 V30 H160 V32 H176 V18 H200" fill="none" stroke="#10b981" strokeWidth="2" />
+                    <circle cx="70" cy="52" r="3.5" fill="#10b981" stroke="#fff" strokeWidth="1.5" />
+                  </svg>
+                  <p className="mt-2 text-xs text-[#5b6b82]">{c.product.low}</p>
                 </div>
               </Tile></Reveal>
-              <Reveal className="lg:col-span-2"><Tile title="Bills before they land" body="Recurring charges found automatically, with the next date and a flag when a price goes up.">
+              <Reveal className="lg:col-span-2"><Tile title={c.product.t3} body={c.product.b3}>
                 <ul className="divide-y rounded-xl border bg-white">
                   {[["Netflix", "netflix.com", "Dec 7", "$17.99", true], ["Spotify", "spotify.com", "Dec 14", "$11.99", false], ["iCloud+", "apple.com", "Nov 27", "$2.99", false]].map(([n, d, dt, v, up]) => (
                     <li key={String(d)} className="flex items-center gap-3 px-4 py-2.5">
                       <MerchantLogo name={String(n)} logo={`/api/logo/${d}`} size="sm" />
-                      <div className="min-w-0 flex-1"><p className="text-sm font-medium">{n}</p><p className="text-xs text-[#5b6b82]">{dt}{up ? " · up from $15.49" : ""}</p></div>
+                      <div className="min-w-0 flex-1"><p className="text-sm font-medium">{n}</p><p className="text-xs text-[#5b6b82]">{dt}{up ? c.product.upFrom : ""}</p></div>
                       <span className="tnum text-sm font-semibold">{v}</span>
                     </li>
                   ))}
                 </ul>
               </Tile></Reveal>
-              <Reveal delay={90} className="lg:col-span-4"><Tile title="Uneven income, steady paycheck" badge="Plus" body="Freelance or commission? Plainsight works out the largest fixed paycheck your history could always have paid, with tax held back.">
+              <Reveal delay={90} className="lg:col-span-4"><Tile title={c.product.t4} badge="Plus" body={c.product.b4}>
                 <div className="rounded-xl border bg-white p-4">
                   <div className="flex items-end gap-1.5">
                     {[38, 12, 64, 20, 8, 72, 30, 16, 55, 24, 10, 46].map((h, i) => <div key={i} className="flex-1 rounded-t-sm bg-[#e3e8ee]" style={{ height: h * 1.4 }} />)}
                   </div>
-                  <div className="relative -mt-[42px] mb-[34px] border-t-2 border-dashed border-emerald-500"><span className="absolute -top-6 right-0 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">Your paycheck: $2,070 twice a month</span></div>
+                  <div className="relative -mt-[42px] mb-[34px] border-t-2 border-dashed border-emerald-500"><span className="absolute -top-6 right-0 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">{c.product.payLabel}</span></div>
                 </div>
               </Tile></Reveal>
             </div>
@@ -184,50 +199,99 @@ export default function Welcome(p: {
         {/* Trust */}
         <section id="security" className="border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
           <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#e3e8ee]/70 px-5 py-16 sm:px-8 md:grid-cols-3">
-            {[
-              { icon: Lock, t: "Read-only by design", b: "Bank access through Plaid with the transactions product only. No transfers, no advances, nothing can leave your account." },
-              { icon: Sparkles, t: "AI that can't make up numbers", b: "The model chooses which calculations to run and writes the reply; every figure in it is checked against those calculations first." },
-              { icon: ShieldCheck, t: "Leave in one tap", b: "Disconnect a bank and Plaid's access ends too. Your data is never sold or used for ads." },
-            ].map((x, i) => (
-              <Reveal key={x.t} delay={i * 90}>
-                <x.icon className="size-5 text-brand" />
-                <p className="mt-3 font-medium">{x.t}</p>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#5b6b82]">{x.b}</p>
-              </Reveal>
-            ))}
+            {c.trust.map(([t, b], i) => {
+              const Icon = [Lock, Sparkles, ShieldCheck][i];
+              return (
+                <Reveal key={t} delay={i * 90}>
+                  <Icon className="size-5 text-brand" />
+                  <p className="mt-3 font-medium">{t}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#5b6b82]">{b}</p>
+                </Reveal>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Free tools */}
+        <section id="tools" className="border-t border-[#e3e8ee]/70">
+          <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
+            <p className="text-sm font-medium text-brand">{c.tools.eyebrow}</p>
+            <h2 className="mb-8 mt-2 font-display text-[40px] leading-[1.05] tracking-[-0.01em]">{c.tools.h}</h2>
+            <FreeTools c={c.tools} lang={lang} />
+          </div>
+        </section>
+
+        {/* Compare */}
+        <section className="border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
+          <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
+            <h2 className="font-display text-[40px] leading-none tracking-[-0.01em]">{c.compare.h}</h2>
+            <div className="mt-8 overflow-x-auto rounded-2xl border bg-white">
+              <table className="w-full min-w-[680px] text-sm">
+                <thead><tr className="border-b">{c.compare.cols.map((h, i) => <th key={i} className={cn("px-4 py-3 text-left font-medium", i === 1 && "bg-emerald-50/70 text-emerald-800")}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {c.compare.rows.map((r) => (
+                    <tr key={r[0]} className="border-b last:border-b-0">
+                      {r.map((v, i) => <td key={i} className={cn("px-4 py-3", i === 0 ? "text-[#5b6b82]" : "tnum", i === 1 && "bg-emerald-50/70 font-semibold text-emerald-900")}>{v}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-4 max-w-2xl font-medium">{c.compare.ours}</p>
+            <p className="mt-2 text-xs text-[#5b6b82]">{c.compare.note}</p>
           </div>
         </section>
 
         {/* Pricing */}
         <section id="pricing" className="border-t border-[#e3e8ee]/70">
           <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
-            <h2 className="font-display text-[44px] leading-none tracking-[-0.01em]">Simple pricing</h2>
-            <p className="mt-3 max-w-xl text-[#5b6b82]">No trial that charges early, no phone call to cancel. Free while Plainsight is in preview.</p>
+            <h2 className="font-display text-[44px] leading-none tracking-[-0.01em]">{c.pricing.h}</h2>
+            <p className="mt-3 max-w-xl text-[#5b6b82]">{c.pricing.p}</p>
             <div className="mt-10 grid gap-4 md:grid-cols-2">
-              {[
-                { name: "Free", price: "$0", note: "forever", items: ["2 banks", "90 days of history", "Net worth, cash, bills and subscriptions", "10 Ask questions a month", "Export your data any time"] },
-                { name: "Plus", price: "$6.99", note: "a month, or $69 a year (two months free)", items: ["Unlimited banks and full history", "Unlimited Ask", "Investments and holdings", "Paycheck planner and tax set-aside", "Share with a partner"], highlight: true },
-              ].map((t) => (
-                <div key={t.name} className={t.highlight ? "rounded-2xl border border-[#0a2540] bg-[#0a2540] p-7 text-white" : "rounded-2xl border bg-white p-7"}>
-                  <p className="flex items-center justify-between text-sm font-medium">{t.name}{t.highlight && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">Coming soon</span>}</p>
-                  <p className="mt-3"><span className="font-display text-5xl">{t.price}</span> <span className={t.highlight ? "text-sm text-white/70" : "text-sm text-[#5b6b82]"}>{t.note}</span></p>
-                  <ul className="mt-6 space-y-2.5 text-sm">
-                    {t.items.map((it) => <li key={it} className="flex gap-2.5"><Check className={t.highlight ? "mt-0.5 size-4 shrink-0 text-emerald-300" : "mt-0.5 size-4 shrink-0 text-brand"} />{it}</li>)}
-                  </ul>
-                </div>
+              {[c.pricing.free, c.pricing.plus].map(([name, price, note, items], k) => {
+                const hi = k === 1;
+                return (
+                  <div key={String(name)} className={hi ? "flex flex-col rounded-2xl border border-[#0a2540] bg-[#0a2540] p-7 text-white" : "flex flex-col rounded-2xl border bg-white p-7"}>
+                    <p className="text-sm font-medium">{name as string}</p>
+                    <p className="mt-3"><span className="font-display text-5xl">{price as string}</span> <span className={hi ? "text-sm text-white/70" : "text-sm text-[#5b6b82]"}>{note as string}</span></p>
+                    <ul className="mt-6 flex-1 space-y-2.5 text-sm">
+                      {(items as string[]).map((it) => <li key={it} className="flex gap-2.5"><Check className={hi ? "mt-0.5 size-4 shrink-0 text-emerald-300" : "mt-0.5 size-4 shrink-0 text-brand"} />{it}</li>)}
+                    </ul>
+                    {p.accountsOn && !p.member && (
+                      <Button className={cn("mt-7 h-11 rounded-full", hi && "bg-white text-[#0a2540] hover:bg-white/90")} variant={hi ? "default" : "outline"} onClick={p.onSignUp}>
+                        {hi ? c.pricing.get : c.pricing.start}
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" className="border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
+          <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.6fr]">
+            <h2 className="font-display text-[44px] leading-[1.02] tracking-[-0.01em]">{c.faq.h}</h2>
+            <div className="divide-y rounded-2xl border bg-white">
+              {c.faq.items.map(([q, a]) => (
+                <details key={q} className="group px-5 py-4">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium marker:hidden">{q}<ChevronDown className="size-4 shrink-0 text-[#5b6b82] transition-transform group-open:rotate-180" /></summary>
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#425466]">{a}</p>
+                </details>
               ))}
             </div>
           </div>
         </section>
       </main>
-      <footer className="border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
+      <footer className="border-t border-[#e3e8ee]/70">
         <div className="mx-auto grid max-w-6xl gap-8 border-x border-[#e3e8ee]/70 px-5 py-12 text-sm sm:px-8 md:grid-cols-4">
           <div className="md:col-span-2">
             <Brand />
-            <p className="mt-3 max-w-xs text-[#5b6b82]">A read-only view of all your money. Not financial or tax advice. Never moves money.</p>
+            <p className="mt-3 max-w-xs text-[#5b6b82]">{c.footer.blurb}</p>
           </div>
-          <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">Product</p><a href="#product" className="block hover:text-foreground">Features</a><a href="#pricing" className="block hover:text-foreground">Pricing</a><a href="#security" className="block hover:text-foreground">Security</a></div>
-          <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">Open source</p><a href="https://github.com/gy-0/evenkeel" className="block hover:text-foreground">GitHub</a><a href="/api/docs" className="block hover:text-foreground">API reference</a></div>
+          <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">{c.footer.product}</p><a href="#product" className="block hover:text-foreground">{c.footer.features}</a><a href="#pricing" className="block hover:text-foreground">{c.nav.pricing}</a><a href="#faq" className="block hover:text-foreground">{c.nav.faq}</a></div>
+          <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">{c.footer.openSource}</p><a href="https://github.com/gy-0/evenkeel" className="block hover:text-foreground">GitHub</a><a href="/api/docs" className="block hover:text-foreground">{c.footer.api}</a></div>
         </div>
       </footer>
     </div>
@@ -257,24 +321,19 @@ function Ribbon() {
 }
 
 /** Ask, on a dark stage: the copy on the left, the product answering real questions on the right. */
-function AskSection() {
+function AskSection({ c, lang }: { c: Copy["ask"]; lang: Lang }) {
   return (
     <section className="relative overflow-hidden bg-[#0a2540] text-white">
       <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 size-[560px] rounded-full opacity-30 blur-[100px]" style={{ background: "conic-gradient(from 90deg, #34d399, #60a5fa, #a78bfa, #f472b6, #34d399)" }} />
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:py-28">
         <Reveal>
-          <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><span className="ai-orb size-4" />Ask Plainsight</p>
-          <h2 className="mt-4 font-display text-[42px] leading-[1.04] tracking-[-0.01em] sm:text-[56px]">Ask like a friend. <span className="text-white/55">Hear back like a planner.</span></h2>
-          <p className="mt-6 max-w-md text-[17px] leading-relaxed text-white/70">
-            Ask in your own words. Plainsight weighs it against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call, the charts behind it and one thing to do next.
-          </p>
-          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-white/70">
-            The AI never does the arithmetic. It picks the calculations, Plainsight runs them on your transactions, and any reply with a number that didn't come out of them is thrown away.
-          </p>
+          <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><span className="ai-orb size-4" />{c.eyebrow}</p>
+          <h2 className={cn("mt-4 font-display leading-[1.04] tracking-[-0.01em]", lang === "zh" ? "text-[38px] font-medium sm:text-[48px]" : "text-[42px] sm:text-[56px]")}>{c.h1} <span className="text-white/55">{c.h2}</span></h2>
+          <p className="mt-6 max-w-md text-[17px] leading-relaxed text-white/70">{c.p1}</p>
+          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-white/70">{c.p2}</p>
         </Reveal>
-        <AskDemo />
+        <AskDemo key={lang} turns={lang === "zh" ? ZH_TURNS : HERO_TURNS} lang={lang} />
       </div>
     </section>
   );
 }
-
