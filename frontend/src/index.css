@@ -1,13 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Instrument Serif', ui-serif, Georgia, serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -80,7 +83,7 @@
     --negative: #df1b41;
     --warning: #c27803;
     --brand: #10b981;
-    --radius: 0.75rem;
+    --radius: 0.625rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -175,7 +178,8 @@
 @utility ease-spring { transition-timing-function: var(--ease-spring); }
 
 @layer base {
-  h1, h2, h3 { letter-spacing: -0.015em; }
+  h1, h2, h3 { letter-spacing: -0.01em; }
+  body { font-feature-settings: "ss01", "cv11"; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   button, a, [role="tab"], [role="menuitem"] { transition-timing-function: var(--ease-out); }
 }
@@ -208,3 +212,7 @@
   .reveal.is-in, .ask-shimmer::after { animation: none; }
   .odo-strip, .hover-arrow .ha-tip, .hover-arrow .ha-line { transition: none; }
 }
+
+/* Editorial sections: no box, no shadow, a hairline rule on top. Unlayered so it beats card utilities. */
+[data-slot="card"].flat { --card-spacing: 0px; gap: 18px; padding: 28px 0 8px; background: transparent; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border); overflow: visible; }
+[data-slot="card"].flat.no-rule { border-top: 0; padding-top: 0; }

@@ -22,31 +22,28 @@ function greeting() {
   return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-export default function Home({ d, onTab, hidden, askBody }: { d: Overview; onTab: (t: Tab) => void; hidden: string[]; askBody: Record<string, unknown> | null }) {
+export default function Home({ d, onTab, hidden, askBody, askPrefill }: { d: Overview; onTab: (t: Tab) => void; hidden: string[]; askBody: Record<string, unknown> | null; askPrefill?: { q: string; n: number } | null }) {
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
   const due = upcoming.reduce((s, r) => s + r.amount_cents, 0);
   const missing = d.source.missing ?? [];
   const unknown = (d.source.kind === "csv" && !d.source.balance_known) || (missing.length > 0 && d.counts.accounts === 0);
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div>
         <p className="text-sm text-muted-foreground">{greeting()}</p>
-        <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">Here's where your money stands</h1>
+        <h1 className="mt-1 font-display text-[40px] leading-none tracking-[-0.01em]">Here's where your money stands</h1>
       </div>
 
-      <Reveal className="grid gap-6 lg:grid-cols-3">
-        <NetWorthCard d={d} unknown={unknown} className="lg:col-span-2" />
-        <SafeToSpendCard d={d} due={due} unknown={unknown} onTab={onTab} />
-      </Reveal>
+      <Reveal><NetWorthCard d={d} unknown={unknown} due={due} onTab={onTab} /></Reveal>
 
-      {askBody && !unknown && <Reveal delay={80}><Ask key={JSON.stringify(askBody).length + d.as_of + d.counts.transactions} body={askBody} hidden={hidden} /></Reveal>}
+      {askBody && !unknown && <Reveal delay={80}><Ask key={JSON.stringify(askBody).length + d.as_of + d.counts.transactions} body={askBody} hidden={hidden} prefill={askPrefill} /></Reveal>}
 
-      <Reveal delay={140} className="grid gap-6 lg:grid-cols-2">
+      <Reveal delay={140} className="grid gap-x-14 lg:grid-cols-2">
         <SpendingCard d={d} />
         <UpcomingCard d={d} upcoming={upcoming} onTab={onTab} />
       </Reveal>
 
-      <Reveal className="grid gap-6 lg:grid-cols-3">
+      <Reveal className="grid gap-x-14 lg:grid-cols-3">
         <CashFlowCard d={d} className="lg:col-span-2" />
         <InsightsCard d={d} onTab={onTab} />
       </Reveal>
@@ -66,7 +63,7 @@ function rangeStart(range: Range, asOf: string): string | null {
 }
 const RANGE_LABEL: Record<Range, string> = { "1M": "past month", "3M": "past 3 months", "6M": "past 6 months", YTD: "this year", "1Y": "past year", All: "all time" };
 
-function NetWorthCard({ d, unknown, className }: { d: Overview; unknown: boolean; className?: string }) {
+function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unknown: boolean; due: number; onTab: (t: Tab) => void; className?: string }) {
   const cur = d.currency;
   const [range, setRange] = useState<Range>("3M");
   const [hover, setHover] = useState<{ date: string; value: number } | null>(null);
@@ -85,7 +82,7 @@ function NetWorthCard({ d, unknown, className }: { d: Overview; unknown: boolean
   const span = points.length;
   const tick = (v: string) => (span > 200 ? month(v.slice(0, 7)) + (v.slice(5, 7) === "01" ? ` ’${v.slice(2, 4)}` : "") : day(v, false));
   return (
-    <Card className={className}>
+    <Card className={cn("flat no-rule", className)}>
       <CardHeader>
         <CardDescription className="flex items-center gap-1.5">
           {hover ? day(hover.date) : "Net worth"}
@@ -96,7 +93,7 @@ function NetWorthCard({ d, unknown, className }: { d: Overview; unknown: boolean
             </Tooltip>
           )}
         </CardDescription>
-        <CardTitle className="text-4xl font-semibold tracking-tight">
+        <CardTitle className="font-display text-[68px] font-normal leading-[0.95] tracking-[-0.02em]">
           {unknown ? "—" : hover ? <span className="tnum">{money(hover.value, cur)}</span> : <Odometer value={money(d.net_worth.net_cents, cur)} />}
         </CardTitle>
         {!unknown && enough && (
@@ -110,7 +107,7 @@ function NetWorthCard({ d, unknown, className }: { d: Overview; unknown: boolean
         {unknown ? (
           <p className="text-sm text-muted-foreground">{d.source.kind === "csv" ? "Your file has no balance column, so balances are unknown." : "Your bank isn't answering right now, so balances are unavailable. Reconnect or remove it in Privacy & data."}</p>
         ) : enough ? (
-          <ChartContainer config={config} className="aspect-auto h-56 w-full">
+          <ChartContainer config={config} className="aspect-auto h-64 w-full">
             <AreaChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
               onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); if (Number.isFinite(i) && points[i]) setHover(points[i]); }}
               onMouseLeave={() => setHover(null)}>
@@ -139,10 +136,12 @@ function NetWorthCard({ d, unknown, className }: { d: Overview; unknown: boolean
           </div>
         )}
         {!unknown && (
-          <div className="grid grid-cols-3 gap-4 border-t pt-4 text-sm">
-            <Stat label="Assets" value={money(d.net_worth.assets_cents, cur)} />
-            <Stat label="Debts" value={money(d.net_worth.liabilities_cents, cur)} />
-            <Stat label="Accounts" value={`${d.counts.accounts} at ${d.institutions.length}`} />
+          <div className="grid grid-cols-2 border-y sm:grid-cols-4 sm:divide-x">
+            <StripStat label="Safe to spend" value={money(d.cash.available_cents - due, cur)} tone={d.cash.available_cents - due < 0 ? "bad" : "good"}
+              hint="Spendable cash minus every bill expected in the next 30 days." onClick={() => onTab("accounts")} />
+            <StripStat label="Cash" value={money(d.cash.available_cents, cur)} hint="Checking and savings you can spend today." onClick={() => onTab("accounts")} />
+            <StripStat label="Bills, 30 days" value={money(due, cur)} hint="Recurring charges expected in the next 30 days." onClick={() => onTab("recurring")} />
+            <StripStat label="Debts" value={money(d.net_worth.liabilities_cents, cur)} hint={`Cards and loans across ${d.institutions.length} institutions.`} onClick={() => onTab("accounts")} />
           </div>
         )}
         {!unknown && missing.length > 0 && <p className="text-xs text-amber-700">Not included: {missing.join(", ")} (needs attention)</p>}
@@ -151,12 +150,17 @@ function NetWorthCard({ d, unknown, className }: { d: Overview; unknown: boolean
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function StripStat({ label, value, hint, tone, onClick }: { label: string; value: string; hint: string; tone?: "good" | "bad"; onClick: () => void }) {
   return (
-    <div className="min-w-0">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="tnum truncate font-semibold">{value}</p>
-    </div>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button onClick={onClick} className="group px-0 py-4 text-left transition-colors duration-200 hover:bg-muted/40 sm:px-5 sm:first:pl-0">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className={cn("tnum mt-1 text-xl font-semibold tracking-tight", tone === "bad" && "text-destructive", tone === "good" && "text-foreground")}>{value}</p>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -171,51 +175,6 @@ export function Delta({ cents, cur, invert = false }: { cents: number; cur: stri
   );
 }
 
-function SafeToSpendCard({ d, due, unknown, onTab }: { d: Overview; due: number; unknown: boolean; onTab: (t: Tab) => void }) {
-  const cur = d.currency;
-  const avail = d.cash.available_cents;
-  const free = avail - due;
-  const pct = avail > 0 ? Math.min(100, (due / avail) * 100) : 100;
-  const horizon = new Date(d.as_of + "T00:00:00");
-  horizon.setDate(horizon.getDate() + 30);
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>Safe to spend</CardDescription>
-        <CardTitle className={cn("tnum text-4xl font-semibold tracking-tight", !unknown && free < 0 && "text-destructive")}>
-          {unknown ? "—" : <Odometer value={money(free, cur)} />}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">{unknown ? "Needs a balance to work out." : free < 0 ? "Bills due in the next 30 days are more than your spendable cash." : `After every bill expected before ${horizon.toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`}</p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {!unknown && (
-          <div className="space-y-2">
-            <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <div className={cn("h-full rounded-full", free < 0 ? "bg-destructive" : "bg-amber-400")} style={{ width: `${pct}%` }} />
-            </div>
-            <div className="flex justify-between text-xs text-muted-foreground"><span>Bills {Math.round(pct)}%</span><span>Free {Math.max(0, 100 - Math.round(pct))}%</span></div>
-          </div>
-        )}
-        <dl className="space-y-2.5 text-sm">
-          <Row label="Cash available" value={unknown ? "—" : money(avail, cur)} />
-          <Row label="Bills, next 30 days" value={`−${money(due, cur)}`} />
-          {d.cash.reserved_cents > 0 && <Row label="Set aside (CDs, HSA, tax)" value={money(d.cash.reserved_cents, cur)} muted />}
-        </dl>
-        <Button variant="ghost" size="sm" className="-ml-2 text-accent-foreground" onClick={() => onTab("accounts")}>See accounts <HoverArrow /></Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
-  return (
-    <div className={cn("flex items-center justify-between gap-3", muted && "text-muted-foreground")}>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="tnum font-medium">{value}</dd>
-    </div>
-  );
-}
-
 function SpendingCard({ d }: { d: Overview }) {
   const cur = d.currency;
   const all = d.spending.categories;
@@ -223,7 +182,7 @@ function SpendingCard({ d }: { d: Overview }) {
   const cats = rest.length > 1 ? [...all.slice(0, 5), { id: "_rest", name: `Everything else`, cents: rest.reduce((s, c) => s + c.cents, 0), prior_avg_cents: rest.reduce((s, c) => s + c.prior_avg_cents, 0) }] : all;
   const max = Math.max(1, ...cats.map((c) => Math.max(c.cents, c.prior_avg_cents)));
   return (
-    <Card>
+    <Card className="flat">
       <CardHeader>
         <CardDescription>Spending in {month(d.spending.month, false)}</CardDescription>
         <CardTitle className="tnum text-2xl font-semibold">{money(d.spending.total_cents, cur)}</CardTitle>
@@ -257,7 +216,7 @@ function SpendingCard({ d }: { d: Overview }) {
 function UpcomingCard({ d, upcoming, onTab }: { d: Overview; upcoming: Recurring[]; onTab: (t: Tab) => void }) {
   const cur = d.currency;
   return (
-    <Card>
+    <Card className="flat">
       <CardHeader>
         <CardDescription>Coming up</CardDescription>
         <CardTitle className="text-base font-semibold">Bills in the next 30 days</CardTitle>
@@ -289,7 +248,7 @@ function CashFlowCard({ d, className }: { d: Overview; className?: string }) {
   const full = d.cash_flow.filter((m) => !m.partial);
   const avgNet = full.length ? Math.round(full.reduce((s, m) => s + m.net_cents, 0) / full.length) : 0;
   return (
-    <Card className={className}>
+    <Card className={cn("flat", className)}>
       <CardHeader>
         <CardDescription>Cash flow · transfers between your accounts excluded</CardDescription>
         <CardTitle className="text-base font-semibold">Money in vs. money out</CardTitle>
@@ -331,7 +290,7 @@ function InsightsCard({ d, onTab }: { d: Overview; onTab: (t: Tab) => void }) {
   const icon = { bad: CircleAlert, warn: TrendingUp, info: Lightbulb } as const;
   const tint = { bad: "bg-red-50 text-red-600", warn: "bg-amber-50 text-amber-600", info: "bg-sky-50 text-sky-600" } as const;
   return (
-    <Card>
+    <Card className="flat">
       <CardHeader>
         <CardDescription>For you</CardDescription>
         <CardTitle className="text-base font-semibold">Worth a look</CardTitle>

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FileUp, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, FileUp, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import type { ApiError, Persona, PlaidStatus } from "@/api";
 import { Brand } from "@/components/Brand";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
@@ -39,7 +39,7 @@ export default function Welcome(p: {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
           <Brand />
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#425466] md:flex">
-            <button onClick={toDemos} className="hover:text-foreground">Product</button>
+            <a href="#product" className="hover:text-foreground">Product</a>
             <a href="#security" className="hover:text-foreground">Security</a>
             <a href="#pricing" className="hover:text-foreground">Pricing</a>
           </nav>
@@ -59,7 +59,7 @@ export default function Welcome(p: {
               <p className="inline-flex items-center gap-2 rounded-full border bg-white/80 px-3 py-1 text-xs font-medium text-[#425466] backdrop-blur">
                 <ShieldCheck className="size-3.5 text-brand" />Read-only. Never moves money.
               </p>
-              <h1 className="mt-6 text-[44px] font-light leading-[1.08] tracking-[-0.03em] text-foreground sm:text-[60px]">
+              <h1 className="mt-6 font-display text-[52px] leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[76px]">
                 All your money,<br />in plain sight.
                 <span className="block text-[#5b6b82]">Every account, one calm view, answers you can check.</span>
               </h1>
@@ -134,12 +134,60 @@ export default function Welcome(p: {
           </div>
         </section>
 
+        {/* Product, as it really looks */}
+        <section id="product" className="border-t border-[#e3e8ee]/70">
+          <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
+            <Reveal>
+              <h2 className="max-w-2xl font-display text-[44px] leading-[1.05] tracking-[-0.01em] sm:text-[56px]">Every account you have. <span className="text-[#5b6b82]">One calm place to see them.</span></h2>
+            </Reveal>
+            <div className="mt-12 grid gap-4 lg:grid-cols-6">
+              <Reveal className="lg:col-span-4"><Tile title="Every bank, one balance sheet" body="Checking at one bank, savings at another, a card, a 401(k), a loan. Plainsight lines them up and adds them up.">
+                <ul className="divide-y rounded-xl border bg-white">
+                  {[["Chase", "chase.com", "Total Checking ··0042", "$22,370.96"], ["Ally Bank", "ally.com", "High Yield Savings ··4412", "$18,400.00"], ["Fidelity", "fidelity.com", "SEP IRA ··3307", "$32,150.00"], ["American Express", "americanexpress.com", "Blue Cash Preferred ··8821", "−$489.61"]].map(([n, d, a, v]) => (
+                    <li key={d} className="flex items-center gap-3 px-4 py-3">
+                      <MerchantLogo name={n} logo={`/api/logo/${d}`} size="sm" />
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{a.split(" ··")[0]}</p><p className="text-xs text-[#5b6b82]">{n} ··{a.split("··")[1]}</p></div>
+                      <span className="tnum text-sm font-semibold">{v}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Tile></Reveal>
+              <Reveal delay={90} className="lg:col-span-2"><Tile title="Ask, and see the working" body="Plain-English answers from your own numbers. Every figure comes from a calculation you can open.">
+                <div className="space-y-3 rounded-xl border bg-white p-4">
+                  <div className="flex justify-end"><span className="rounded-2xl rounded-br-md bg-[#0a2540] px-3 py-1.5 text-xs text-white">And last month?</span></div>
+                  <p className="text-sm leading-relaxed">You spent <b>$666.94</b> on groceries in October, about double this month so far.</p>
+                  <code className="inline-block rounded-md bg-[#f1f4f8] px-1.5 py-0.5 text-[11px] text-[#5b6b82]">spending(period=last month, groceries)</code>
+                </div>
+              </Tile></Reveal>
+              <Reveal className="lg:col-span-2"><Tile title="Bills before they land" body="Recurring charges found automatically, with the next date and a flag when a price goes up.">
+                <ul className="divide-y rounded-xl border bg-white">
+                  {[["Netflix", "netflix.com", "Dec 7", "$17.99", true], ["Spotify", "spotify.com", "Dec 14", "$11.99", false], ["iCloud+", "apple.com", "Nov 27", "$2.99", false]].map(([n, d, dt, v, up]) => (
+                    <li key={String(d)} className="flex items-center gap-3 px-4 py-2.5">
+                      <MerchantLogo name={String(n)} logo={`/api/logo/${d}`} size="sm" />
+                      <div className="min-w-0 flex-1"><p className="text-sm font-medium">{n}</p><p className="text-xs text-[#5b6b82]">{dt}{up ? " · up from $15.49" : ""}</p></div>
+                      <span className="tnum text-sm font-semibold">{v}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Tile></Reveal>
+              <Reveal delay={90} className="lg:col-span-4"><Tile title="Uneven income, steady paycheck" badge="Plus" body="Freelance or commission? Plainsight works out the largest fixed paycheck your history could always have paid, with tax held back.">
+                <div className="rounded-xl border bg-white p-4">
+                  <div className="flex items-end gap-1.5">
+                    {[38, 12, 64, 20, 8, 72, 30, 16, 55, 24, 10, 46].map((h, i) => <div key={i} className="flex-1 rounded-t-sm bg-[#e3e8ee]" style={{ height: h * 1.4 }} />)}
+                  </div>
+                  <div className="relative -mt-[42px] mb-[34px] border-t-2 border-dashed border-emerald-500"><span className="absolute -top-6 right-0 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">Your paycheck: $2,070 twice a month</span></div>
+                </div>
+              </Tile></Reveal>
+            </div>
+          </div>
+        </section>
+
         {/* Trust */}
-        <section id="security" className="border-t border-[#e3e8ee]/70">
+        <section id="security" className="border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
           <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#e3e8ee]/70 px-5 py-16 sm:px-8 md:grid-cols-3">
             {[
               { icon: Lock, t: "Read-only by design", b: "Bank access through Plaid with the transactions product only. No transfers, no advances, nothing can leave your account." },
-              { icon: Sparkles, t: "AI that shows its work", b: "Ask understands your question; the numbers come from plain arithmetic you can expand and check." },
+              { icon: Sparkles, t: "AI that shows its work", b: "Ask understands your question; the numbers come from plain arithmetic you can open and check." },
               { icon: ShieldCheck, t: "Leave in one tap", b: "Disconnect a bank and Plaid's access ends too. Your data is never sold or used for ads." },
             ].map((x, i) => (
               <Reveal key={x.t} delay={i * 90}>
@@ -150,12 +198,51 @@ export default function Welcome(p: {
             ))}
           </div>
         </section>
-        <section id="pricing" className="border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
-          <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-14 text-sm text-[#5b6b82] sm:px-8">
-            Free while in preview. Plainsight Plus, with unlimited banks and the Paycheck planner, comes later, with simple pricing and one-tap cancellation.
+
+        {/* Pricing */}
+        <section id="pricing" className="border-t border-[#e3e8ee]/70">
+          <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
+            <h2 className="font-display text-[44px] leading-none tracking-[-0.01em]">Simple pricing</h2>
+            <p className="mt-3 max-w-xl text-[#5b6b82]">No trial that charges early, no phone call to cancel. Free while Plainsight is in preview.</p>
+            <div className="mt-10 grid gap-4 md:grid-cols-2">
+              {[
+                { name: "Free", price: "$0", note: "forever", items: ["2 banks", "90 days of history", "Net worth, cash, bills and subscriptions", "10 Ask questions a month", "Export your data any time"] },
+                { name: "Plus", price: "$6.99", note: "a month, or $59 a year", items: ["Unlimited banks and full history", "Unlimited Ask", "Investments and holdings", "Paycheck planner and tax set-aside", "Share with a partner"], highlight: true },
+              ].map((t) => (
+                <div key={t.name} className={t.highlight ? "rounded-2xl border border-[#0a2540] bg-[#0a2540] p-7 text-white" : "rounded-2xl border bg-white p-7"}>
+                  <p className="flex items-center justify-between text-sm font-medium">{t.name}{t.highlight && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">Coming soon</span>}</p>
+                  <p className="mt-3"><span className="font-display text-5xl">{t.price}</span> <span className={t.highlight ? "text-sm text-white/70" : "text-sm text-[#5b6b82]"}>{t.note}</span></p>
+                  <ul className="mt-6 space-y-2.5 text-sm">
+                    {t.items.map((it) => <li key={it} className="flex gap-2.5"><Check className={t.highlight ? "mt-0.5 size-4 shrink-0 text-emerald-300" : "mt-0.5 size-4 shrink-0 text-brand"} />{it}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       </main>
+      <footer className="border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
+        <div className="mx-auto grid max-w-6xl gap-8 border-x border-[#e3e8ee]/70 px-5 py-12 text-sm sm:px-8 md:grid-cols-4">
+          <div className="md:col-span-2">
+            <Brand />
+            <p className="mt-3 max-w-xs text-[#5b6b82]">A read-only view of all your money. Not financial or tax advice. Never moves money.</p>
+          </div>
+          <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">Product</p><a href="#product" className="block hover:text-foreground">Features</a><a href="#pricing" className="block hover:text-foreground">Pricing</a><a href="#security" className="block hover:text-foreground">Security</a></div>
+          <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">Open source</p><a href="https://github.com/gy-0/evenkeel" className="block hover:text-foreground">GitHub</a><a href="/api/docs" className="block hover:text-foreground">API reference</a></div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function Tile({ title, body, badge, children }: { title: string; body: string; badge?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex h-full flex-col gap-6 rounded-2xl border bg-[#f6f9fc] p-6 transition-shadow duration-300 hover:shadow-raise">
+      <div>
+        <p className="flex items-center gap-2 font-medium">{title}{badge && <span className="rounded-full bg-[#0a2540] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">{badge}</span>}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#5b6b82]">{body}</p>
+      </div>
+      <div className="mt-auto">{children}</div>
     </div>
   );
 }
@@ -182,8 +269,8 @@ function ProductPreview() {
         <div className="flex items-start justify-between">
           <div>
             <p className="text-xs text-[#5b6b82]">Net worth</p>
-            <p className="tnum text-3xl font-semibold tracking-tight">$58,231</p>
-            <p className="mt-1 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-700">↗ $6,428 vs. last month</p>
+            <p className="tnum text-3xl font-semibold tracking-tight">$66,831</p>
+            <p className="mt-1 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-700">5 banks · 6 accounts</p>
           </div>
           <span className="rounded-md bg-[#f1f4f8] px-2 py-1 text-[10px] font-medium text-[#5b6b82]">Preview</span>
         </div>
@@ -193,7 +280,7 @@ function ProductPreview() {
           <path d={line} fill="none" stroke="#10b981" strokeWidth="2.2" strokeLinejoin="round" />
         </svg>
         <div className="mt-4 grid grid-cols-3 gap-3 border-t pt-4 text-xs">
-          <div><p className="text-[#5b6b82]">Safe to spend</p><p className="tnum mt-0.5 text-sm font-semibold">$19,684</p></div>
+          <div><p className="text-[#5b6b82]">Safe to spend</p><p className="tnum mt-0.5 text-sm font-semibold">$38,084</p></div>
           <div><p className="text-[#5b6b82]">Bills, 30 days</p><p className="tnum mt-0.5 text-sm font-semibold">$2,687</p></div>
           <div><p className="text-[#5b6b82]">Subscriptions</p><p className="tnum mt-0.5 text-sm font-semibold">$128/mo</p></div>
         </div>

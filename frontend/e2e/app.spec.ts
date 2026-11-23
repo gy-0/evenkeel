@@ -113,3 +113,18 @@ test("CSV import works end to end", async ({ page, request }) => {
   await page.locator('input[type="file"]').setInputFiles({ name: "bank.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await expect(page.getByText("Net worth").first()).toBeVisible();
 });
+
+test("⌘K palette opens, finds an account and hands a question to Ask", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  await expect(page.getByText("Net worth").first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByPlaceholder(/Ask a question/)).toBeVisible();
+  await dialog.getByPlaceholder(/Ask a question/).fill("What am I paying for subscriptions?");
+  await dialog.getByRole("option", { name: /Ask Plainsight/ }).click();
+  await expect(page.locator(".ask-turn.latest .ask-head")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog").getByPlaceholder(/Ask a question/).fill("Fidelity");
+  await page.getByRole("dialog").getByRole("option", { name: /SEP IRA/ }).click();
+  await expect(page.getByRole("dialog").getByText("Recent transactions")).toBeVisible();
+});

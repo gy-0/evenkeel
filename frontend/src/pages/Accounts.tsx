@@ -21,10 +21,10 @@ const isDebt = (a: Account) => a.group === "credit" || a.group === "loans";
 const SUBTYPE: Record<string, string> = { ira: "IRA", tfsa: "TFSA", rrsp: "RRSP", "credit card": "Credit card", brokerage: "Brokerage", student: "Student loan", auto: "Auto loan" };
 const kind = (a: Account) => SUBTYPE[a.subtype ?? ""] ?? (a.subtype ? a.subtype[0].toUpperCase() + a.subtype.slice(1) : a.type);
 
-export default function Accounts({ d, onShowTransactions }: { d: Overview; onShowTransactions: (accountId: string) => void }) {
+export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Overview; onShowTransactions: (accountId: string) => void; initialOpen?: string | null }) {
   const cur = d.currency;
   const [by, setBy] = useState<"type" | "institution">("type");
-  const [open, setOpen] = useState<Account | null>(null);
+  const [open, setOpen] = useState<Account | null>(() => d.accounts.find((a) => a.id === initialOpen) ?? null);
   const inst = useMemo(() => Object.fromEntries(d.institutions.map((i) => [i.id, i])), [d.institutions]);
   const instOf = (a: Account) => (a.institution_id ? inst[a.institution_id] : d.institutions.length === 1 ? d.institutions[0] : undefined);
   const home = d.accounts.filter((a) => a.currency === cur);

@@ -12,6 +12,7 @@ import Activity from "./pages/Activity";
 import Bills from "./pages/Bills";
 import Privacy from "./pages/Privacy";
 import Welcome from "./pages/Welcome";
+import CommandPalette from "./components/CommandPalette";
 
 const TABS = NAV;
 type Source = { kind: "demo"; persona_id: string } | { kind: "plaid"; connections: string[] } | { kind: "csv"; csv_text: string };
@@ -62,6 +63,15 @@ export default function App() {
   const [hidden, setHidden] = useState<string[]>(hiddenRecurring);
   const [smoothingOpened, setSmoothingOpened] = useState(false);
   const [activityAccount, setActivityAccount] = useState<string | null>(null);
+  const [activityQuery, setActivityQuery] = useState<string | null>(null);
+  const [openAccount, setOpenAccount] = useState<string | null>(null);
+  const [askPrefill, setAskPrefill] = useState<{ q: string; n: number } | null>(null);
+  const [palette, setPalette] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const syncTries = useRef(0);
 
   useEffect(() => {
@@ -212,7 +222,9 @@ export default function App() {
   const sourceNote = src.kind === "demo" ? "Demo household · synthetic data" : src.kind === "plaid" ? (src.env === "sandbox" ? "Plaid Sandbox" : "Plaid") + (data.institutions.some((i) => i.synthetic) ? " · demo data" : "") : `${data.counts.transactions} rows`;
   return (
     <TooltipProvider>
-      <AppShell tab={tab} onTab={(t) => { if (t === "activity") setActivityAccount(null); setTab(t); }} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" ? "Add account" : "Switch"}
+      <AppShell tab={tab} onTab={(t) => { if (t === "activity") { setActivityAccount(null); setActivityQuery(null); } if (t === "accounts") setOpenAccount(null); setTab(t); }}
+        currency={data.currency} onSearch={() => setPalette(true)}
+        institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" ? "Add account" : "Switch"}
         onAction={() => { setData(null); setSource(null); setTab("home"); }}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
@@ -232,9 +244,9 @@ export default function App() {
         </div>
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
           {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
-          {tab === "home" && <Home d={data} onTab={setTab} hidden={hidden} askBody={source ? sourceBody(source) : null} />}
-          {tab === "accounts" && <Accounts d={data} onShowTransactions={(id) => { setActivityAccount(id); setTab("activity"); }} />}
-          {tab === "activity" && <Activity key={activityAccount ?? "all"} d={data} initialAccount={activityAccount} />}
+          {tab === "home" && <Home d={data} onTab={setTab} hidden={hidden} askBody={source ? sourceBody(source) : null} askPrefill={askPrefill} />}
+          {tab === "accounts" && <Accounts d={data} initialOpen={openAccount} onShowTransactions={(id) => { setActivityAccount(id); setActivityQuery(null); setTab("activity"); }} />}
+          {tab === "activity" && <Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} />}
           {tab === "recurring" && <Bills d={data} hidden={hidden} onToggle={toggleHidden} />}
           {smoothingOpened && (
             <div hidden={tab !== "smoothing"}>
@@ -243,6 +255,10 @@ export default function App() {
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
         </div>
+        <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={setTab}
+          onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }}
+          onSearchTransactions={(q) => { setActivityAccount(null); setActivityQuery(q); setTab("activity"); }}
+          onAccount={(id) => { setOpenAccount(id); setTab("accounts"); }} />
         <footer className="mt-12 border-t pt-6 text-xs text-muted-foreground">Plainsight is a read-only money overview, not financial or tax advice. It never moves money.</footer>
       </AppShell>
     </TooltipProvider>

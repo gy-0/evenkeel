@@ -60,7 +60,7 @@ function useTypewriter(active: boolean): string {
   return text;
 }
 
-export default function Ask({ body, hidden }: { body: Record<string, unknown>; hidden: string[] }) {
+export default function Ask({ body, hidden, prefill }: { body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null }) {
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -71,6 +71,13 @@ export default function Ask({ body, hidden }: { body: Record<string, unknown>; h
   const busy = turns.some((t) => t.state === "loading");
   const typed = useTypewriter(!q && !focused && turns.length === 0);
   const last = turns[turns.length - 1];
+  const root = useRef<HTMLDivElement>(null);
+  // A question sent from the command palette: bring Ask into view and ask it.
+  useEffect(() => {
+    if (!prefill) return;
+    root.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    ask(prefill.q);
+  }, [prefill?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const el = thread.current?.lastElementChild as HTMLElement | null;
@@ -102,7 +109,7 @@ export default function Ask({ body, hidden }: { body: Record<string, unknown>; h
   const chips = turns.length === 0 ? EXAMPLES.slice(0, 4) : busy ? [] : follow;
 
   return (
-    <Card className="ask gap-0 overflow-visible p-0" aria-label="Ask about your money">
+    <Card ref={root} className="ask gap-0 overflow-visible p-0" aria-label="Ask about your money">
       <div className="flex items-start justify-between gap-3 px-6 pt-6">
         <div className="flex items-center gap-3">
           <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-sky-400 to-violet-400 text-white shadow-sm"><Sparkles className="size-4.5" /></span>

@@ -1,4 +1,6 @@
-import { ArrowLeftRight, CalendarClock, HandCoins, House, Landmark, Plus, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, HandCoins, House, Landmark, Plus, Search, ShieldCheck, type LucideIcon } from "lucide-react";
+import MerchantLogo from "./MerchantLogo";
+import { compact } from "@/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -14,8 +16,9 @@ export const NAV: { id: Tab; label: string; icon: LucideIcon; plus?: boolean }[]
   { id: "privacy", label: "Privacy & data", icon: ShieldCheck },
 ];
 
-export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLabel, onAction, children }: {
+export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLabel, onAction, children, institutions = [], currency = "USD", onSearch }: {
   tab: Tab; onTab: (t: Tab) => void; sourceLabel: string; sourceNote?: string; actionLabel: string; onAction: () => void; children: React.ReactNode;
+  institutions?: { id: string; name: string; logo?: string | null; cents: number }[]; currency?: string; onSearch?: () => void;
 }) {
   return (
     <div className="min-h-dvh bg-background">
@@ -24,7 +27,15 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         <div className="flex h-16 items-center px-5">
           <button onClick={() => onTab("home")} aria-label="Plainsight overview"><Brand /></button>
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label="Sections">
+        {onSearch && (
+          <div className="px-3 pb-3">
+            <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-lg border bg-background px-3 text-sm text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground">
+              <Search className="size-4" /><span className="flex-1 text-left">Search or ask…</span>
+              <kbd className="rounded border bg-muted px-1.5 font-sans text-[10px] font-medium">⌘K</kbd>
+            </button>
+          </div>
+        )}
+        <nav className="flex flex-col gap-0.5 px-3" aria-label="Sections">
           {NAV.map((n) => (
             <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
               className={cn("group flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
@@ -35,6 +46,24 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             </button>
           ))}
         </nav>
+        <div className="mt-6 min-h-0 flex-1 overflow-y-auto px-3">
+          {institutions.length > 0 && (
+            <>
+              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">Institutions</p>
+              <ul>
+                {institutions.map((i) => (
+                  <li key={i.id}>
+                    <button onClick={() => onTab("accounts")} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors hover:bg-muted">
+                      <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-5 text-[9px]" />
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">{i.name}</span>
+                      <span className={cn("tnum text-xs font-medium", i.cents < 0 && "text-muted-foreground")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
         <div className="m-3 rounded-xl border bg-card p-3">
           <p className="truncate text-sm font-medium">{sourceLabel}</p>
           {sourceNote && <p className="mt-0.5 truncate text-xs text-muted-foreground">{sourceNote}</p>}
@@ -73,8 +102,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        <h1 className="font-display text-[40px] leading-none tracking-[-0.01em]">{title}</h1>
+        {description && <p className="mt-2 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions}
     </div>
