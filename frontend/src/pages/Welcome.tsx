@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
-import { ArrowRight, ChevronRight, FileUp, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { FileUp, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import type { ApiError, Persona, PlaidStatus } from "@/api";
 import { Brand } from "@/components/Brand";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import GradientCanvas from "@/components/GradientCanvas";
+import { HoverArrow, Reveal } from "@/components/motion";
 
 export default function Welcome(p: {
   linked: number; onResume: () => void; personas: Persona[]; plaid: PlaidStatus | null; busy: string | null; error: ApiError | null;
@@ -35,7 +37,7 @@ export default function Welcome(p: {
           </nav>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" className="hidden text-[#425466] sm:inline-flex" onClick={toDemos}>Try a demo</Button>
-            <Button size="sm" className="h-8 rounded-full px-4" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect a bank <ChevronRight /></Button>
+            <Button size="sm" className="h-8 rounded-full px-4" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect a bank <HoverArrow /></Button>
           </div>
         </div>
       </header>
@@ -57,7 +59,7 @@ export default function Welcome(p: {
                 Plainsight brings your checking, cards, loans and investments together, shows what's safe to spend, and answers questions like “Can I afford this?” with the math on show.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect your bank <ArrowRight /></Button>
+                <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect your bank <HoverArrow /></Button>
                 <Button size="lg" variant="outline" className="h-11 rounded-full bg-white/70 px-6 text-[15px] backdrop-blur" onClick={toDemos}>Explore a demo</Button>
               </div>
               {sandbox && canLink && <p className="mt-4 text-xs text-[#5b6b82]">Preview build on Plaid Sandbox: pick any bank and sign in with <code className="rounded bg-muted px-1">user_good</code> / <code className="rounded bg-muted px-1">pass_good</code>.</p>}
@@ -85,16 +87,16 @@ export default function Welcome(p: {
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {p.personas.length === 0 && [0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}
               {p.personas.map((x, i) => (
-                <button key={x.id} disabled={!!p.busy} onClick={() => p.onDemo(x.id)}
-                  className="group relative overflow-hidden rounded-2xl border bg-white p-6 text-left shadow-[0_1px_2px_rgba(10,37,64,0.04)] transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(10,37,64,0.25)] disabled:opacity-60">
+                <Reveal key={x.id} delay={i * 90}><button disabled={!!p.busy} onClick={() => p.onDemo(x.id)}
+                  className="group relative h-full w-full overflow-hidden rounded-2xl border bg-white p-6 text-left shadow-[0_1px_2px_rgba(10,37,64,0.04)] transition-[transform,box-shadow] duration-300 ease-spring hover:-translate-y-1 hover:shadow-float disabled:opacity-60">
                   <span className={`absolute inset-x-0 top-0 h-1 ${["bg-gradient-to-r from-emerald-400 to-sky-400", "bg-gradient-to-r from-violet-500 to-pink-400", "bg-gradient-to-r from-amber-400 to-rose-400"][i % 3]}`} />
                   <p className="font-medium">{x.name}</p>
                   <p className="mt-1.5 text-sm text-[#5b6b82]">{x.tagline}</p>
                   <div className="mt-6 flex items-center justify-between text-xs">
                     <span className="text-[#5b6b82]">{x.country === "CA" ? "Canada · CAD" : "United States · USD"}</span>
-                    <span className="flex items-center gap-1 font-medium text-foreground">Open <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+                    <span className="flex items-center gap-1.5 font-medium text-foreground">Open <HoverArrow /></span>
                   </div>
-                </button>
+                </button></Reveal>
               ))}
             </div>
             {sandbox && canLink && p.plaid!.sandbox_banks.length > 0 && (
@@ -126,12 +128,12 @@ export default function Welcome(p: {
               { icon: Lock, t: "Read-only by design", b: "Bank access through Plaid with the transactions product only. No transfers, no advances, nothing can leave your account." },
               { icon: Sparkles, t: "AI that shows its work", b: "Ask understands your question; the numbers come from plain arithmetic you can expand and check." },
               { icon: ShieldCheck, t: "Leave in one tap", b: "Disconnect a bank and Plaid's access ends too. Your data is never sold or used for ads." },
-            ].map((x) => (
-              <div key={x.t}>
+            ].map((x, i) => (
+              <Reveal key={x.t} delay={i * 90}>
                 <x.icon className="size-5 text-brand" />
                 <p className="mt-3 font-medium">{x.t}</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-[#5b6b82]">{x.b}</p>
-              </div>
+              </Reveal>
             ))}
           </div>
         </section>
@@ -145,14 +147,14 @@ export default function Welcome(p: {
   );
 }
 
-/** The one bold visual, in the spirit of Stripe's ribbon: soft blurred colour behind the hero. */
+/** The one bold visual: a live WebGL gradient in a skewed band, composed like Stripe's hero. */
 function Ribbon() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute -right-40 -top-56 h-[720px] w-[900px] rotate-[-18deg] rounded-[45%] opacity-80 blur-3xl"
-        style={{ background: "conic-gradient(from 200deg at 50% 50%, #34d399, #22d3ee, #818cf8, #c084fc, #f472b6, #fbbf24, #34d399)" }} />
-      <div className="absolute -right-10 top-24 h-[420px] w-[520px] rounded-full bg-white/50 blur-3xl" />
-      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-white" />
+      <div className="absolute -top-[30%] left-[38%] h-[115%] w-[90%] origin-top-left -skew-y-12 opacity-90 [mask-image:linear-gradient(to_bottom,black_55%,transparent),linear-gradient(to_right,transparent,black_18%)] [mask-composite:intersect]">
+        <GradientCanvas className="blur-2xl" />
+      </div>
+      <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-white" />
     </div>
   );
 }
@@ -165,7 +167,7 @@ function ProductPreview() {
   const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   return (
     <div className="relative z-10 mx-auto mb-12 w-full max-w-md self-start lg:mt-10" aria-label="Product preview">
-      <div className="rounded-2xl border border-white/70 bg-white/90 p-5 shadow-[0_30px_60px_-20px_rgba(10,37,64,0.35),0_0_0_1px_rgba(10,37,64,0.04)] backdrop-blur">
+      <div className="rounded-2xl border border-white/70 bg-white/90 p-5 shadow-float backdrop-blur">
         <div className="flex items-start justify-between">
           <div>
             <p className="text-xs text-[#5b6b82]">Net worth</p>

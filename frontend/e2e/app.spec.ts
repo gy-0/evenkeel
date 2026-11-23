@@ -31,7 +31,7 @@ test("Ask holds a conversation: answers, follow-ups and history", async ({ page 
   await page.goto("/?demo=maya");
   const ask = page.locator(".ask");
   await ask.getByRole("button", { name: "What am I paying for subscriptions?" }).click();
-  await expect(ask.locator(".ask-turn.latest .ask-head")).toHaveText(/^\$[\d,.]+\/mo$/);
+  await expect(ask.locator(".ask-turn.latest .ask-head [aria-label]")).toHaveAttribute("aria-label", /^\$[\d,.]+\/mo$/);
 
   await ask.getByLabel("Your question").fill("Can I afford $1,000,000?");
   await ask.getByLabel("Your question").press("Enter");

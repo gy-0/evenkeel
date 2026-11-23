@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CircleAlert, Info, Lightbulb, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CircleAlert, Info, Lightbulb, TrendingUp } from "lucide-react";
 import type { Overview, Recurring } from "@/api";
 import Ask from "@/Ask";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import MerchantLogo from "@/components/MerchantLogo";
+import { HoverArrow, Odometer, Reveal } from "@/components/motion";
 import type { Tab } from "@/components/AppShell";
 import { compact, day, money, month, pretty } from "@/format";
 import { cn } from "@/lib/utils";
@@ -33,22 +34,22 @@ export default function Home({ d, onTab, hidden, askBody }: { d: Overview; onTab
         <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">Here's where your money stands</h1>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <Reveal className="grid gap-6 lg:grid-cols-3">
         <NetWorthCard d={d} unknown={unknown} className="lg:col-span-2" />
         <SafeToSpendCard d={d} due={due} unknown={unknown} onTab={onTab} />
-      </div>
+      </Reveal>
 
-      {askBody && !unknown && <Ask key={JSON.stringify(askBody).length + d.as_of + d.counts.transactions} body={askBody} hidden={hidden} />}
+      {askBody && !unknown && <Reveal delay={80}><Ask key={JSON.stringify(askBody).length + d.as_of + d.counts.transactions} body={askBody} hidden={hidden} /></Reveal>}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <Reveal delay={140} className="grid gap-6 lg:grid-cols-2">
         <SpendingCard d={d} />
         <UpcomingCard d={d} upcoming={upcoming} onTab={onTab} />
-      </div>
+      </Reveal>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <Reveal className="grid gap-6 lg:grid-cols-3">
         <CashFlowCard d={d} className="lg:col-span-2" />
         <InsightsCard d={d} onTab={onTab} />
-      </div>
+      </Reveal>
     </div>
   );
 }
@@ -74,7 +75,7 @@ function NetWorthCard({ d, unknown, className }: { d: Overview; unknown: boolean
             <TooltipContent className="max-w-64">Everything you own minus everything you owe, in {cur}. Past months are estimated by replaying your transactions back from today's balances.</TooltipContent>
           </Tooltip>
         </CardDescription>
-        <CardTitle className="tnum text-4xl font-semibold tracking-tight">{unknown ? "—" : money(d.net_worth.net_cents, cur)}</CardTitle>
+        <CardTitle className="text-4xl font-semibold tracking-tight">{unknown ? "—" : <Odometer value={money(d.net_worth.net_cents, cur)} />}</CardTitle>
         {!unknown && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <Delta cents={change} cur={cur} />
@@ -163,7 +164,7 @@ function SafeToSpendCard({ d, due, unknown, onTab }: { d: Overview; due: number;
       <CardHeader>
         <CardDescription>Safe to spend</CardDescription>
         <CardTitle className={cn("tnum text-4xl font-semibold tracking-tight", !unknown && free < 0 && "text-destructive")}>
-          {unknown ? "—" : money(free, cur)}
+          {unknown ? "—" : <Odometer value={money(free, cur)} />}
         </CardTitle>
         <p className="text-sm text-muted-foreground">{unknown ? "Needs a balance to work out." : free < 0 ? "Bills due in the next 30 days are more than your spendable cash." : `After every bill expected before ${horizon.toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`}</p>
       </CardHeader>
@@ -181,7 +182,7 @@ function SafeToSpendCard({ d, due, unknown, onTab }: { d: Overview; due: number;
           <Row label="Bills, next 30 days" value={`−${money(due, cur)}`} />
           {d.cash.reserved_cents > 0 && <Row label="Set aside (CDs, HSA, tax)" value={money(d.cash.reserved_cents, cur)} muted />}
         </dl>
-        <Button variant="ghost" size="sm" className="-ml-2 text-accent-foreground" onClick={() => onTab("accounts")}>See accounts <ArrowRight /></Button>
+        <Button variant="ghost" size="sm" className="-ml-2 text-accent-foreground" onClick={() => onTab("accounts")}>See accounts <HoverArrow /></Button>
       </CardContent>
     </Card>
   );
@@ -241,13 +242,13 @@ function UpcomingCard({ d, upcoming, onTab }: { d: Overview; upcoming: Recurring
       <CardHeader>
         <CardDescription>Coming up</CardDescription>
         <CardTitle className="text-base font-semibold">Bills in the next 30 days</CardTitle>
-        <CardAction><Button variant="ghost" size="sm" className="text-accent-foreground" onClick={() => onTab("recurring")}>All recurring <ArrowRight /></Button></CardAction>
+        <CardAction><Button variant="ghost" size="sm" className="text-accent-foreground" onClick={() => onTab("recurring")}>All recurring <HoverArrow /></Button></CardAction>
       </CardHeader>
       <CardContent>
         {upcoming.length === 0 && <p className="text-sm text-muted-foreground">{d.source.syncing ? "Still reading your transaction history…" : "No repeating payments expected in the next 30 days."}</p>}
         <ul className="-mx-2">
           {upcoming.slice(0, 6).map((r) => (
-            <li key={recurringKey(r) + r.next_date} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/60">
+            <li key={recurringKey(r) + r.next_date} className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-200 hover:bg-muted/60">
               <MerchantLogo name={r.merchant} logo={r.logo} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{pretty(r.merchant)}</p>
@@ -327,7 +328,7 @@ function InsightsCard({ d, onTab }: { d: Overview; onTab: (t: Tab) => void }) {
                 <div className="min-w-0 text-sm">
                   <p className="font-medium leading-snug">{i.title}</p>
                   <p className="mt-0.5 text-muted-foreground">{i.body}</p>
-                  {i.action === "smoothing" && <Button variant="link" size="sm" className="h-auto px-0 text-accent-foreground" onClick={() => onTab("smoothing")}>Set up a steady paycheck <ArrowRight /></Button>}
+                  {i.action === "smoothing" && <Button variant="link" size="sm" className="h-auto px-0 text-accent-foreground" onClick={() => onTab("smoothing")}>Set up a steady paycheck <HoverArrow /></Button>}
                 </div>
               </li>
             );

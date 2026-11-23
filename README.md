@@ -6,7 +6,9 @@
 
 **Live demo:** https://plainsight.gaoyuan.work. Pick a demo household; there's no sign-up and no real bank needed.
 
-![Home: net worth, Ask, cash after bills and insights](docs/screenshots/home.png)
+![Landing page](docs/screenshots/landing.png)
+
+![Overview: net worth, safe to spend, Ask, spending, bills and cash flow](docs/screenshots/home.png)
 
 ## What's inside
 
@@ -62,7 +64,7 @@ The LLM's output is validated. An unknown intent falls back to the rules, an unk
 ## Architecture
 
 ```
-frontend/  React + TypeScript (Vite), no UI framework
+frontend/  React 19 + TypeScript (Vite), Tailwind CSS v4, shadcn/ui (Radix), Recharts, Motion
   src/App.tsx         shell and tabs
   src/Ask.tsx         question box and answer card
   src/Smoothing.tsx   Paycheck module

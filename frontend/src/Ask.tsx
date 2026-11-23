@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, ChevronDown, RotateCcw, Sparkles } from "lucide-react";
 import { postJson, type ApiError } from "@/api";
 import MerchantLogo from "@/components/MerchantLogo";
+import { Odometer } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { day, money, pretty } from "@/format";
@@ -55,29 +56,6 @@ function useTypewriter(active: boolean): string {
     return () => window.clearTimeout(timer);
   }, [active]);
   return text;
-}
-
-/** Counts a money headline like "$1,234.56" up from zero once, so a fresh answer reads as fresh. */
-function useCountUp(text: string | null): string | null {
-  const [shown, setShown] = useState(text);
-  useEffect(() => {
-    const m = text?.match(/^([−+-]?)(C?\$)([\d,]+)(\.\d+)?(.*)$/);
-    if (!text || !m || reduceMotion()) { setShown(text); return; }
-    const [, sign, cur, whole, frac = "", rest] = m;
-    const target = Number(whole.replace(/,/g, "") + frac);
-    const digits = frac ? frac.length - 1 : 0;
-    const start = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const k = Math.min(1, (now - start) / 650);
-      const v = target * (1 - (1 - k) ** 3);
-      setShown(sign + cur + v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }) + rest);
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [text]);
-  return shown;
 }
 
 export default function Ask({ body, hidden }: { body: Record<string, unknown>; hidden: string[] }) {
@@ -187,6 +165,7 @@ export default function Ask({ body, hidden }: { body: Record<string, unknown>; h
         )}
         <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
           <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)]">
+            {turns.length === 0 && <span className="ask-shimmer" aria-hidden="true" />}
             <Sparkles className="size-4 shrink-0 text-brand" />
             <div className="relative min-w-0 flex-1">
               <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
@@ -224,13 +203,13 @@ function Dots() {
 
 function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; onCollapse?: () => void }) {
   const cur = res.currency;
-  const headline = useCountUp(latest ? res.headline : null) ?? res.headline;
+  const moneyHeadline = !!res.headline && /^[−+-]?C?\$[\d,]/.test(res.headline);
   const [all, setAll] = useState(false);
   const rows = [...res.items.map((i, n) => ({ key: i.merchant + n, kind: "item" as const, i })), ...res.transactions.map((t) => ({ key: t.id, kind: "txn" as const, t }))];
   const shown = all ? rows : rows.slice(0, 4);
   return (
     <div className="ask-a rounded-2xl rounded-tl-md border bg-card p-4 sm:p-5" aria-live={latest ? "polite" : undefined}>
-      {res.headline && <div className={cn("ask-head tnum text-3xl font-semibold tracking-tight", verdictColor(res.verdict))}>{headline}</div>}
+      {res.headline && <div className={cn("ask-head tnum text-3xl font-semibold tracking-tight", verdictColor(res.verdict))}>{latest && moneyHeadline ? <Odometer value={res.headline} /> : res.headline}</div>}
       <p className="mt-1 text-sm leading-relaxed">{res.answer}</p>
       {res.facts.length > 0 && (
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
