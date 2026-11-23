@@ -227,8 +227,8 @@ function RunwayChart({ a, b, currency }: { a: NonNullable<Analysis["runway"]["no
           <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.5} />
           <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, pl) => day(pl?.[0]?.payload?.date)}
             formatter={(v, name) => <div className="flex w-full justify-between gap-4"><span className="text-muted-foreground">{config[name as keyof typeof config]?.label}</span><span className="tnum font-medium">{money(Number(v), currency)}</span></div>} />} />
-          <Line dataKey="slow" type="stepAfter" stroke="var(--color-slow)" strokeWidth={2} dot={false} />
-          <Line dataKey="none" type="stepAfter" stroke="var(--color-none)" strokeWidth={2} strokeDasharray="5 4" dot={false} />
+          <Line dataKey="slow" type="monotone" stroke="var(--color-slow)" strokeWidth={2} dot={false} animationDuration={400} />
+          <Line dataKey="none" type="monotone" stroke="var(--color-none)" strokeWidth={2} strokeDasharray="5 4" dot={false} animationDuration={400} />
         </LineChart>
       </ChartContainer>
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">

@@ -13,11 +13,11 @@ import { cn } from "@/lib/utils";
 
 const ALL = "__all";
 
-export default function Activity({ d }: { d: Overview }) {
+export default function Activity({ d, initialAccount }: { d: Overview; initialAccount?: string | null }) {
   const cur = d.currency;
   const [q, setQ] = useState("");
   const [cat, setCat] = useState(ALL);
-  const [acct, setAcct] = useState(ALL);
+  const [acct, setAcct] = useState(initialAccount ?? ALL);
   const [limit, setLimit] = useState(60);
   const cats = useMemo(() => Array.from(new Set(d.transactions.map((t) => t.category_name))).sort(), [d]);
   const rows = useMemo(() => {

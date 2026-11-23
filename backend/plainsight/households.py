@@ -19,14 +19,43 @@ SUBSCRIPTIONS = {
     "diego": [("Spotify", "ENTERTAINMENT", 11.99, 11.99, 3), ("Planet Fitness", "PERSONAL_CARE", 10, 15, 17)],
     "priya": [("Netflix", "ENTERTAINMENT", 16.49, 18.99, 5), ("Crave", "ENTERTAINMENT", 9.99, 9.99, 12), ("Google One", "GENERAL_SERVICES", 3.99, 3.99, 23), ("GoodLife Fitness", "PERSONAL_CARE", 64.99, 64.99, 2)],
 }
+# (key, name, type, subtype, mask, balance or None for the card, credit limit, institution key, extra details)
 OTHER_ACCOUNTS = {
-    "maya": [("savings", "Tax savings", "depository", "savings", "4412", 1840000, None), ("card", "Sapphire Preferred", "credit", "credit card", "8821", 0, 1200000),
-             ("sep", "SEP IRA", "investment", "ira", "3307", 3215000, None), ("student", "Federal student loan", "loan", "student", "0915", 1420000, None)],
-    "diego": [("card", "Secured Visa", "credit", "credit card", "5520", 0, 100000), ("auto", "Auto loan", "loan", "auto", "7731", 980000, None)],
-    "priya": [("tfsa", "TFSA", "investment", "tfsa", "6610", 2140000, None), ("rrsp", "RRSP", "investment", "rrsp", "6611", 4630000, None),
-              ("card", "Cash Back Visa", "credit", "credit card", "3304", 0, 1000000), ("auto", "TD Auto Finance", "loan", "auto", "9902", 1410000, None)],
+    "maya": [("savings", "High Yield Savings", "depository", "savings", "4412", 1840000, None, "ally", {"apy": 3.8}),
+             ("card", "Blue Cash Preferred", "credit", "credit card", "8821", None, 1200000, "amex", {"apr": 24.49}),
+             ("sep", "SEP IRA", "investment", "ira", "3307", 3215000, None, "fidelity", {}),
+             ("brokerage", "Individual Brokerage", "investment", "brokerage", "3310", 860000, None, "fidelity", {}),
+             ("student", "Direct Loan", "loan", "student", "0915", 1420000, None, "nelnet", {"apr": 5.5})],
+    "diego": [("card", "Platinum Secured", "credit", "credit card", "5520", None, 100000, "capitalone", {"apr": 29.99}),
+              ("savings", "Savings", "depository", "savings", "1180", 64000, None, "chime", {"apy": 2.0}),
+              ("invest", "Investing", "investment", "brokerage", "7044", 118000, None, "robinhood", {}),
+              ("auto", "Auto Loan", "loan", "auto", "7731", 980000, None, "capitalone", {"apr": 8.9})],
+    "priya": [("tfsa", "TFSA", "investment", "tfsa", "6610", 2140000, None, "wealthsimple", {}),
+              ("rrsp", "RRSP", "investment", "rrsp", "6611", 4630000, None, "wealthsimple", {}),
+              ("savings", "Savings Plus", "depository", "savings", "2207", 950000, None, "eq", {"apy": 2.5}),
+              ("card", "Cash Back Visa", "credit", "credit card", "3304", None, 1000000, "td", {"apr": 20.99}),
+              ("auto", "TD Auto Finance", "loan", "auto", "9902", 1410000, None, "td", {"apr": 6.49})],
 }
-BANKS = {"maya": ("Chase", "#117ACA"), "diego": ("Capital One", "#004977"), "priya": ("TD Canada Trust", "#34A853")}
+# key: (name, brand colour, website)
+INSTITUTIONS = {
+    "chase": ("Chase", "#117ACA", "chase.com"), "ally": ("Ally Bank", "#650360", "ally.com"), "amex": ("American Express", "#016FD0", "americanexpress.com"),
+    "fidelity": ("Fidelity", "#368727", "fidelity.com"), "nelnet": ("Nelnet", "#00609C", "nelnet.com"),
+    "capitalone": ("Capital One", "#004977", "capitalone.com"), "chime": ("Chime", "#1EC677", "chime.com"), "robinhood": ("Robinhood", "#00C805", "robinhood.com"),
+    "td": ("TD Canada Trust", "#34A853", "td.com"), "wealthsimple": ("Wealthsimple", "#32302F", "wealthsimple.com"), "eq": ("EQ Bank", "#C8102E", "eqbank.ca"),
+}
+CHECKING_BANK = {"maya": "chase", "diego": "capitalone", "priya": "td"}
+
+
+def market_history(current_cents: int, as_of: date, seed: str, days: int = 400, drift: float = 0.00035, vol: float = 0.0085) -> list[dict]:
+    """A plausible daily value path for an investment account that ends at today's balance."""
+    rng = random.Random(seed)
+    vals = [float(current_cents)]
+    for _ in range(days):
+        r = rng.gauss(drift, vol)
+        vals.append(vals[-1] / (1 + r))
+    vals.reverse()
+    start = as_of - timedelta(days=days)
+    return [{"date": (start + timedelta(days=i)).isoformat(), "balance_cents": int(round(v))} for i, v in enumerate(vals)]
 
 
 def build(persona_id: str, as_of: date | None = None) -> dict:
@@ -34,9 +63,10 @@ def build(persona_id: str, as_of: date | None = None) -> dict:
     as_of = as_of or date.today()
     checking_txns = synthetic.generate(persona_id, as_of)
     rng = random.Random(f"card:{persona_id}:{as_of.isoformat()}")
-    bank, color = BANKS[persona_id]
-    accounts = [{"id": f"{persona_id}-checking", "name": "Chequing" if p.country == "CA" else "Checking", "mask": "0042", "type": "depository",
-                 "subtype": "checking", "balance_cents": checking_txns[-1].balance_cents if checking_txns else 0, "available_cents": None, "limit_cents": None, "currency": p.currency}]
+    home = CHECKING_BANK[persona_id]
+    accounts = [{"id": f"{persona_id}-checking", "name": "Chequing" if p.country == "CA" else ("Total Checking" if home == "chase" else "360 Checking"), "mask": "0042",
+                 "type": "depository", "subtype": "checking", "balance_cents": checking_txns[-1].balance_cents if checking_txns else 0, "available_cents": None,
+                 "limit_cents": None, "currency": p.currency, "institution_id": f"demo-{home}"}]
     txns = []
     for t in checking_txns:
         cat, sub = money.categorize(t.description, t.amount_cents)
@@ -72,8 +102,16 @@ def build(persona_id: str, as_of: date | None = None) -> dict:
         txns.append({"id": f"{persona_id}-card-{i:04d}", "account_id": f"{persona_id}-card", "date": d.isoformat(), "name": name, "merchant": name if cat != "LOAN_PAYMENTS" else None,
                      "amount_cents": cents, "category": cat, "subcategory": "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" if cat == "LOAN_PAYMENTS" else None, "pending": d == as_of})
 
-    for key, name, typ, sub, mask, bal, limit in OTHER_ACCOUNTS[persona_id]:
-        accounts.append({"id": f"{persona_id}-{key}", "name": name, "mask": mask, "type": typ, "subtype": sub,
-                         "balance_cents": card_balance if key == "card" else bal, "available_cents": None, "limit_cents": limit, "currency": p.currency})
-    inst = [{"id": f"demo-{persona_id}", "name": bank, "color": color, "accounts": len(accounts)}]
+    for key, name, typ, sub, mask, bal, limit, inst_key, extra in OTHER_ACCOUNTS[persona_id]:
+        acct = {"id": f"{persona_id}-{key}", "name": name, "mask": mask, "type": typ, "subtype": sub,
+                "balance_cents": card_balance if bal is None else bal, "available_cents": None, "limit_cents": limit, "currency": p.currency,
+                "institution_id": f"demo-{inst_key}", **{k: v for k, v in extra.items()}}
+        if typ == "investment":
+            acct["history"] = market_history(acct["balance_cents"], as_of, f"{persona_id}:{key}:{as_of.isoformat()}")
+        accounts.append(acct)
+    used = list(dict.fromkeys(a["institution_id"] for a in accounts))
+    inst = []
+    for iid in used:
+        name, color, site = INSTITUTIONS[iid.removeprefix("demo-")]
+        inst.append({"id": iid, "name": name, "color": color, "website": site, "accounts": sum(1 for a in accounts if a["institution_id"] == iid)})
     return {"accounts": accounts, "transactions": txns, "institutions": inst, "currency": p.currency, "as_of": as_of}

@@ -78,6 +78,7 @@ export type SmoothingRow = { id: string; date: string; description: string; amou
 export type Account = {
   id: string; name: string; mask: string | null; type: string; subtype: string | null; group: "cash" | "credit" | "investments" | "loans" | "other";
   balance_cents: number; available_cents: number | null; limit_cents: number | null; currency: string; reserved?: boolean;
+  institution_id?: string; apr?: number; apy?: number;
 };
 export type Txn = {
   id: string; account_id: string; account_name: string; date: string; name: string; merchant: string | null; amount_cents: number;
@@ -91,9 +92,10 @@ export type Recurring = {
 export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
 export type Overview = {
   as_of: string; currency: string;
-  institutions: { id: string; name: string; color: string | null; logo?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string } }[];
+  institutions: { id: string; name: string; color: string | null; logo?: string | null; website?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string } }[];
   accounts: Account[];
-  net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[] };
+  net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[]; daily: { date: string; net_cents: number }[] };
+  balances: { days: string[]; series: Record<string, number[]> };
   cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number };
   cash_flow: { month: string; income_cents: number; spending_cents: number; net_cents: number; partial: boolean }[];
   spending: { month: string; total_cents: number; prior_months: string[]; categories: { id: string; name: string; cents: number; prior_avg_cents: number }[] };

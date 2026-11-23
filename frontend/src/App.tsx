@@ -61,6 +61,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("home");
   const [hidden, setHidden] = useState<string[]>(hiddenRecurring);
   const [smoothingOpened, setSmoothingOpened] = useState(false);
+  const [activityAccount, setActivityAccount] = useState<string | null>(null);
   const syncTries = useRef(0);
 
   useEffect(() => {
@@ -211,7 +212,7 @@ export default function App() {
   const sourceNote = src.kind === "demo" ? "Demo household · synthetic data" : src.kind === "plaid" ? (src.env === "sandbox" ? "Plaid Sandbox" : "Plaid") + (data.institutions.some((i) => i.synthetic) ? " · demo data" : "") : `${data.counts.transactions} rows`;
   return (
     <TooltipProvider>
-      <AppShell tab={tab} onTab={setTab} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" ? "Add account" : "Switch"}
+      <AppShell tab={tab} onTab={(t) => { if (t === "activity") setActivityAccount(null); setTab(t); }} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" ? "Add account" : "Switch"}
         onAction={() => { setData(null); setSource(null); setTab("home"); }}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
@@ -232,8 +233,8 @@ export default function App() {
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
           {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           {tab === "home" && <Home d={data} onTab={setTab} hidden={hidden} askBody={source ? sourceBody(source) : null} />}
-          {tab === "accounts" && <Accounts d={data} />}
-          {tab === "activity" && <Activity d={data} />}
+          {tab === "accounts" && <Accounts d={data} onShowTransactions={(id) => { setActivityAccount(id); setTab("activity"); }} />}
+          {tab === "activity" && <Activity key={activityAccount ?? "all"} d={data} initialAccount={activityAccount} />}
           {tab === "recurring" && <Bills d={data} hidden={hidden} onToggle={toggleHidden} />}
           {smoothingOpened && (
             <div hidden={tab !== "smoothing"}>

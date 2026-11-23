@@ -263,6 +263,12 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         t["logo"] = t.get("logo") or logos.url(logos.merchant_domain(t.get("merchant") or t["name"]))
     txns.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
     pair_card_payments(txns)
+    # Transfers and card payoffs have no merchant: show the bank the money moves through.
+    inst_logo = {i["id"]: i.get("logo") or logos.url(logos.domain_from_url(i.get("website")) or logos.bank_domain(i.get("name") or "")) for i in institutions}
+    for t in txns:
+        if not t.get("logo") and (t["category"] in NEUTRAL or is_card_payment(t)):
+            a = all_accts.get(t["account_id"])
+            t["logo"] = inst_logo.get((a or {}).get("institution_id") or (institutions[0]["id"] if len(institutions) == 1 else ""))
     all_txns = txns
     accts = {k: a for k, a in all_accts.items() if a["currency"] == currency}
     txns = [t for t in all_txns if t["account_id"] in accts]
@@ -280,22 +286,22 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     available = sum((a["available_cents"] if a.get("available_cents") is not None else a["balance_cents"]) for a in accts.values() if a["group"] == "cash" and not a["reserved"])
     reserved = sum(a["balance_cents"] for a in accts.values() if a["reserved"])
 
-    # Net worth history: walk balances of accounts with transactions back month by month.
+    # Daily balances for every account, replayed back from today's balances; net worth is their daily sum.
     first = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
     months = _months_between(max(first, date(as_of.year - 1, as_of.month, 1)), as_of)
-    delta_after: dict[str, int] = defaultdict(int)  # month -> net-worth change after that month's end
-    for t in txns:
-        a = accts.get(t["account_id"])
-        if not a or t.get("pending"):
-            continue
-        sign = 1 if not is_liability(a) else 1  # a purchase on a card (negative) raises the debt: net worth falls either way
-        delta_after[t["date"][:7]] += sign * t["amount_cents"]
+    days, series = daily_balances(accts, txns, as_of)
     nw_now = assets - liabilities
-    history, running = [], nw_now
-    for m in reversed(months):
-        history.append({"month": m, "net_cents": running})
-        running -= delta_after.get(m, 0)
-    history.reverse()
+    counted = [a for a in accts.values() if a["group"] != "other"]
+    daily = []
+    for i, d in enumerate(days):
+        v = sum((-series[a["id"]][i] if is_liability(a) else series[a["id"]][i]) for a in counted)
+        daily.append({"date": d, "net_cents": v})
+    if daily:
+        daily[-1]["net_cents"] = nw_now
+    month_end: dict[str, int] = {}
+    for row in daily:
+        month_end[row["date"][:7]] = row["net_cents"]
+    history = [{"month": m, "net_cents": v} for m, v in month_end.items()]
 
     flows: dict[str, dict[str, int]] = {m: {"income": 0, "spending": 0} for m in months}
     cats: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -368,9 +374,10 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     return {
         "as_of": as_of.isoformat(),
         "currency": currency,
-        "institutions": [{**i, "logo": i.get("logo") or logos.url(logos.bank_domain(i.get("name") or ""))} for i in institutions],
-        "accounts": sorted(all_accts.values(), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
-        "net_worth": {"assets_cents": assets, "liabilities_cents": liabilities, "net_cents": nw_now, "history": history,
+        "institutions": [{**i, "logo": i.get("logo") or logos.url(logos.domain_from_url(i.get("website")) or logos.bank_domain(i.get("name") or ""))} for i in institutions],
+        "accounts": sorted(({k: v for k, v in a.items() if k != "history"} for a in all_accts.values()), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
+        "balances": {"days": days, "series": {k: v for k, v in series.items()}},
+        "net_worth": {"assets_cents": assets, "liabilities_cents": liabilities, "net_cents": nw_now, "history": history, "daily": daily,
                       "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else 0},
         "cash": {"balance_cents": cash, "available_cents": available, "reserved_cents": reserved, "due_30_cents": due_30},
         "cash_flow": cash_flow,
@@ -385,6 +392,41 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "other_currencies": foreign,
         "counts": {"transactions": len(txns), "accounts": len(accts)},
     }
+
+
+def daily_balances(accts: dict[str, dict], txns: list[dict], as_of: date, max_days: int = 366) -> tuple[list[str], dict[str, list[int]]]:
+    """End-of-day balance of each account from the earliest day there is data for (at most a year back) to today.
+
+    Accounts with a value history (investments) use it; the rest undo their posted transactions backwards from
+    today's balance. A purchase raises what is owed on a card or loan, so liabilities undo in the other direction.
+    """
+    earliest = [date.fromisoformat(t["date"]) for t in txns if not t.get("pending")]
+    earliest += [date.fromisoformat(a["history"][0]["date"]) for a in accts.values() if a.get("history")]
+    start = max(min(earliest, default=as_of), as_of - timedelta(days=max_days - 1))
+    days = [(start + timedelta(days=i)).isoformat() for i in range((as_of - start).days + 1)]
+    deltas: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for t in txns:
+        if not t.get("pending"):
+            deltas[t["account_id"]][t["date"]] += t["amount_cents"]
+    out: dict[str, list[int]] = {}
+    for aid, a in accts.items():
+        if a.get("history"):
+            hist = {h["date"]: h["balance_cents"] for h in a["history"]}
+            last = next((hist[d] for d in sorted(hist) if d >= days[0]), a["balance_cents"])
+            vals = []
+            for d in days:
+                last = hist.get(d, last)
+                vals.append(last)
+            vals[-1] = a["balance_cents"]
+        else:
+            liab = is_liability(a)
+            bal, vals = a["balance_cents"], [0] * len(days)
+            for i in range(len(days) - 1, -1, -1):
+                vals[i] = bal
+                delta = deltas[aid].get(days[i], 0)
+                bal = bal + delta if liab else bal - delta
+        out[aid] = vals
+    return days, out
 
 
 def smoothing_rows(accounts: list[dict], txns: list[dict]) -> list[dict]:

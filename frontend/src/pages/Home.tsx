@@ -54,76 +54,95 @@ export default function Home({ d, onTab, hidden, askBody }: { d: Overview; onTab
   );
 }
 
-const RANGES = { "3m": 4, "6m": 7, "1y": 13 } as const;
+const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "All"] as const;
+type Range = (typeof RANGES)[number];
+function rangeStart(range: Range, asOf: string): string | null {
+  const d = new Date(asOf + "T00:00:00");
+  if (range === "All") return null;
+  if (range === "YTD") return `${d.getFullYear()}-01-01`;
+  const months = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 }[range];
+  d.setMonth(d.getMonth() - months);
+  return d.toISOString().slice(0, 10);
+}
+const RANGE_LABEL: Record<Range, string> = { "1M": "past month", "3M": "past 3 months", "6M": "past 6 months", YTD: "this year", "1Y": "past year", All: "all time" };
 
 function NetWorthCard({ d, unknown, className }: { d: Overview; unknown: boolean; className?: string }) {
   const cur = d.currency;
-  const [range, setRange] = useState<keyof typeof RANGES>("1y");
-  const history = d.net_worth.history;
-  const points = useMemo(() => history.slice(-RANGES[range]).map((h) => ({ month: h.month, value: h.net_cents })), [history, range]);
+  const [range, setRange] = useState<Range>("3M");
+  const [hover, setHover] = useState<{ date: string; value: number } | null>(null);
+  const daily = d.net_worth.daily ?? [];
+  const points = useMemo(() => {
+    const start = rangeStart(range, d.as_of);
+    return daily.filter((p) => !start || p.date >= start).map((p) => ({ date: p.date, value: p.net_cents }));
+  }, [daily, range, d.as_of]);
   const config = { value: { label: "Net worth", color: "var(--chart-1)" } } satisfies ChartConfig;
-  const change = d.net_worth.change_cents;
-  const enough = history.length >= 3;
+  const enough = points.length >= 7;
+  const first = points[0]?.value ?? d.net_worth.net_cents;
+  const shown = hover?.value ?? d.net_worth.net_cents;
+  const change = shown - first;
+  const pct = first !== 0 ? (change / Math.abs(first)) * 100 : 0;
   const missing = d.source.missing ?? [];
+  const span = points.length;
+  const tick = (v: string) => (span > 200 ? month(v.slice(0, 7)) + (v.slice(5, 7) === "01" ? ` ’${v.slice(2, 4)}` : "") : day(v, false));
   return (
     <Card className={className}>
       <CardHeader>
         <CardDescription className="flex items-center gap-1.5">
-          Net worth
-          <Tooltip>
-            <TooltipTrigger asChild><Info className="size-3.5 cursor-help" aria-label="How net worth is calculated" /></TooltipTrigger>
-            <TooltipContent className="max-w-64">Everything you own minus everything you owe, in {cur}. Past months are estimated by replaying your transactions back from today's balances.</TooltipContent>
-          </Tooltip>
+          {hover ? day(hover.date) : "Net worth"}
+          {!hover && (
+            <Tooltip>
+              <TooltipTrigger asChild><Info className="size-3.5 cursor-help" aria-label="How net worth is calculated" /></TooltipTrigger>
+              <TooltipContent className="max-w-64">Everything you own minus everything you owe, in {cur}. Past days replay each account's transactions back from today's balance; investments follow their market value.</TooltipContent>
+            </Tooltip>
+          )}
         </CardDescription>
-        <CardTitle className="text-4xl font-semibold tracking-tight">{unknown ? "—" : <Odometer value={money(d.net_worth.net_cents, cur)} />}</CardTitle>
-        {!unknown && (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Delta cents={change} cur={cur} />
-            <span>vs. last month</span>
-          </div>
-        )}
-        {enough && !unknown && (
-          <CardAction>
-            <ToggleGroup type="single" size="sm" variant="outline" value={range} onValueChange={(v) => v && setRange(v as keyof typeof RANGES)}>
-              <ToggleGroupItem value="3m" className="px-2.5 text-xs">3M</ToggleGroupItem>
-              <ToggleGroupItem value="6m" className="px-2.5 text-xs">6M</ToggleGroupItem>
-              <ToggleGroupItem value="1y" className="px-2.5 text-xs">1Y</ToggleGroupItem>
-            </ToggleGroup>
-          </CardAction>
+        <CardTitle className="text-4xl font-semibold tracking-tight">
+          {unknown ? "—" : hover ? <span className="tnum">{money(hover.value, cur)}</span> : <Odometer value={money(d.net_worth.net_cents, cur)} />}
+        </CardTitle>
+        {!unknown && enough && (
+          <p className={cn("tnum text-sm font-medium", change >= 0 ? "text-emerald-600" : "text-destructive")}>
+            {change >= 0 ? "+" : "−"}{money(Math.abs(change), cur)} ({change >= 0 ? "+" : "−"}{Math.abs(pct).toFixed(1)}%)
+            <span className="ml-1.5 font-normal text-muted-foreground">{hover ? `since ${day(points[0].date, false)}` : RANGE_LABEL[range]}</span>
+          </p>
         )}
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-4">
         {unknown ? (
           <p className="text-sm text-muted-foreground">{d.source.kind === "csv" ? "Your file has no balance column, so balances are unknown." : "Your bank isn't answering right now, so balances are unavailable. Reconnect or remove it in Privacy & data."}</p>
         ) : enough ? (
-          <ChartContainer config={config} className="aspect-auto h-52 w-full">
-            <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 4 }}>
+          <ChartContainer config={config} className="aspect-auto h-56 w-full">
+            <AreaChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
+              onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); if (Number.isFinite(i) && points[i]) setHover(points[i]); }}
+              onMouseLeave={() => setHover(null)}>
               <defs>
                 <linearGradient id="nw-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.28} />
+                  <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} />
                   <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
-              <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24}
-                tickFormatter={(m: string, i: number) => (i === 0 || m.endsWith("-01") ? `${month(m)} ’${m.slice(2, 4)}` : month(m))} />
+              <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={48} tickFormatter={tick} />
               <YAxis width={56} tickLine={false} axisLine={false} tickMargin={4} tickFormatter={(v: number) => compact(v, cur)} domain={["auto", "auto"]} tickCount={4} />
-              <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent indicator="line"
-                labelFormatter={(_, p) => month(p?.[0]?.payload?.month ?? "", false)}
-                formatter={(v) => <span className="tnum font-medium">{money(Number(v), cur)}</span>} />} />
-              <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} fill="url(#nw-fill)" activeDot={{ r: 4 }} />
+              <ChartTooltip cursor={{ stroke: "var(--foreground)", strokeOpacity: 0.25, strokeDasharray: "3 3" }} content={() => null} />
+              <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} fill="url(#nw-fill)"
+                activeDot={{ r: 4.5, strokeWidth: 2, stroke: "#fff" }} animationDuration={400} animationEasing="ease-out" />
             </AreaChart>
           </ChartContainer>
         ) : (
-          <div className="flex h-40 items-center justify-center rounded-lg border border-dashed text-center text-sm text-muted-foreground">
-            Your trend line appears once there are three months of history.
+          <div className="flex h-40 items-center justify-center rounded-lg border border-dashed text-center text-sm text-muted-foreground">Your trend line appears after a week of history.</div>
+        )}
+        {!unknown && daily.length > 7 && (
+          <div className="flex items-center justify-between gap-3">
+            <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v as Range)} className="gap-0.5">
+              {RANGES.map((r) => <ToggleGroupItem key={r} value={r} className="h-7 rounded-full px-3 text-xs font-medium data-[state=on]:bg-foreground data-[state=on]:text-background">{r}</ToggleGroupItem>)}
+            </ToggleGroup>
           </div>
         )}
         {!unknown && (
           <div className="grid grid-cols-3 gap-4 border-t pt-4 text-sm">
             <Stat label="Assets" value={money(d.net_worth.assets_cents, cur)} />
             <Stat label="Debts" value={money(d.net_worth.liabilities_cents, cur)} />
-            <Stat label="Accounts" value={String(d.counts.accounts)} />
+            <Stat label="Accounts" value={`${d.counts.accounts} at ${d.institutions.length}`} />
           </div>
         )}
         {!unknown && missing.length > 0 && <p className="text-xs text-amber-700">Not included: {missing.join(", ")} (needs attention)</p>}
@@ -295,8 +314,8 @@ function CashFlowCard({ d, className }: { d: Overview; className?: string }) {
                   <span className="tnum font-medium">{money(Number(v), cur)}</span>
                 </div>
               )} />} />
-            <Bar dataKey="income" fill="var(--color-income)" radius={[4, 4, 0, 0]} maxBarSize={18} />
-            <Bar dataKey="spending" fill="var(--color-spending)" radius={[4, 4, 0, 0]} maxBarSize={18} />
+            <Bar dataKey="income" fill="var(--color-income)" radius={[4, 4, 0, 0]} maxBarSize={18} animationDuration={400} />
+            <Bar dataKey="spending" fill="var(--color-spending)" radius={[4, 4, 0, 0]} maxBarSize={18} animationDuration={400} />
           </BarChart>
         </ChartContainer>
         <div className="mt-3 flex gap-4 text-xs text-muted-foreground">

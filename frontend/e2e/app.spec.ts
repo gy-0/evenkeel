@@ -20,11 +20,30 @@ test("demo household loads and every section renders", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("net worth chart has value and month axes", async ({ page }) => {
+test("net worth chart: axes, ranges and scrubbing", async ({ page }) => {
   await page.goto("/?demo=maya");
-  const ticks = page.locator(".recharts-cartesian-axis-tick-value");
+  const card = page.locator("[data-slot=card]").first();
+  const ticks = card.locator(".recharts-cartesian-axis-tick-value");
   await expect(ticks.filter({ hasText: /^\$\d+k$/ }).first()).toBeVisible();
-  await expect(ticks.filter({ hasText: /’25$/ }).first()).toBeVisible();
+  await card.getByRole("radio", { name: "1Y" }).click();
+  await expect(card.getByText("past year")).toBeVisible();
+  const box = (await card.locator(".recharts-surface").first().boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2);
+  await expect(card.getByText(/^since /)).toBeVisible();
+});
+
+test("accounts span several banks and open into a detail panel", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=accounts");
+  await expect(page.getByText(/at 5 institutions/)).toBeVisible();
+  await page.getByRole("radio", { name: "By institution" }).click();
+  await expect(page.getByRole("heading", { name: /Fidelity/ })).toBeVisible();
+  await page.getByRole("button", { name: /Blue Cash Preferred/ }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Recent transactions")).toBeVisible();
+  await expect(sheet.getByText("APR")).toBeVisible();
+  await sheet.getByRole("button", { name: /View all/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Account" })).toContainText("Blue Cash Preferred");
 });
 
 test("Ask holds a conversation: answers, follow-ups and history", async ({ page }) => {

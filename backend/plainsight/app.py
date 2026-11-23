@@ -196,7 +196,7 @@ def plaid_connect(req: TokenRequest, request: Request):
             return error(409, "already_linked", f"{name} is already linked. Plainsight keeps one connection per bank so nothing is counted twice.")
         plaid.transactions(access, wait_seconds=30, settle_new=True)
         inst = plaid.institution(inst_id)
-        return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "s": synthetic}), "institution": inst["name"]}
+        return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "w": inst.get("url"), "s": synthetic}), "institution": inst["name"]}
     except plaid.PlaidError as exc:
         return plaid_error(exc)
     finally:
@@ -282,7 +282,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                     continue
                 if conn and conn.get("inst") and not isinstance(res, Exception):
                     seen_inst.add(conn["inst"])
-                base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None,
+                base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None, "website": conn.get("w") if conn else None,
                         "synthetic": bool(conn and conn.get("s")), "connection_index": idx}
                 if isinstance(res, Exception):
                     code = getattr(res, "code", "connection_invalid")
@@ -291,6 +291,8 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                 acct_resp, (raw, ready) = res
                 syncing = syncing or not ready
                 a, t = money.from_plaid(acct_resp, raw)
+                for x in a:
+                    x["institution_id"] = conn["i"]
                 accounts += a
                 rows += t
                 insts.append({**base, "accounts": len(a)})
