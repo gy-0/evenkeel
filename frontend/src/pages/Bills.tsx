@@ -16,7 +16,7 @@ export default function Bills({ d, hidden, onToggle }: { d: Overview; hidden: st
   const cur = d.currency;
   const shown = d.recurring.filter((r) => !hidden.includes(key(r)));
   const ignored = d.recurring.filter((r) => hidden.includes(key(r)));
-  const bills = shown.filter((r) => r.kind === "bill");
+  const bills = shown.filter((r) => r.kind !== "subscription");
   const subs = shown.filter((r) => r.kind === "subscription");
   const monthly = (rs: Recurring[]) => rs.reduce((s, r) => s + r.monthly_cents, 0);
   const upcoming = d.upcoming.filter((r) => !hidden.includes(key(r)));
@@ -30,7 +30,7 @@ export default function Bills({ d, hidden, onToggle }: { d: Overview; hidden: st
         <Summary label="Due in the next 30 days" value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={`${upcoming.length} payments`} />
       </div>
       {d.recurring.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No repeating payments found yet. Plainsight needs three or more charges at a steady interval.</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No repeating payments found yet. Plainsight needs a few charges at a steady rhythm: three for monthly bills, two a year apart for yearly ones.</CardContent></Card>
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>

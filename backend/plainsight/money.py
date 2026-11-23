@@ -129,39 +129,125 @@ def counts_as_flow(t: dict) -> bool:
     return t["category"] not in NEUTRAL and not is_card_payment(t) and not t.get("pending")
 
 
+# (name, median-gap range in days, months per step or None for day steps, charges per month, fewest charges)
+CADENCES = [
+    ("weekly", (6, 8), None, 52 / 12, 3),
+    ("every 2 weeks", (12, 16), None, 26 / 12, 3),
+    ("monthly", (26, 35), 1, 1.0, 3),
+    ("quarterly", (84, 98), 3, 1 / 3, 3),
+    ("yearly", (350, 380), 12, 1 / 12, 2),
+]
+VARIABLE_CATEGORIES = ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL")
+MEMBERSHIP = re.compile(r"fitness|\bgym\b|yoga|pilates|peloton|classpass|crossfit|orangetheory|equinox|ymca|membership|\bprime\b|costco|patreon|substack|onlyfans|duolingo|headspace|calm\b", re.I)
+# Estimated-tax payments follow the tax authority's calendar, not an even gap: (pattern, currency, (month, day) due dates).
+TAX_SCHEDULES = [
+    (re.compile(r"\birs\b|usataxpymt|eftps", re.I), "USD", [(1, 15), (4, 15), (6, 15), (9, 15)]),
+    (re.compile(r"\bcra\b|receiver general", re.I), "CAD", [(3, 15), (6, 15), (9, 15), (12, 15)]),
+]
+
+
+def add_months(d: date, months: int, day: int) -> date:
+    """The given day of the month `months` after d's month, clamped to that month's last day (Jan 31 + 1 → Feb 28)."""
+    y, m = divmod(d.month - 1 + months, 12)
+    y, m = d.year + y, m + 1
+    last = (date(y + m // 12, m % 12 + 1, 1) - timedelta(days=1)).day
+    return date(y, m, min(day, last))
+
+
+def next_charge(r: dict, after: date) -> date:
+    """The first charge of recurring item r strictly after `after`."""
+    if r.get("due_dates"):
+        for y in (after.year, after.year + 1):
+            for mo, dd in r["due_dates"]:
+                if date(y, mo, dd) > after:
+                    return date(y, mo, dd)
+    if r.get("interval_months"):
+        d = add_months(after, 0, r["day_of_month"])
+        while d <= after:
+            d = add_months(d, r["interval_months"], r["day_of_month"])
+        return d
+    return after + timedelta(days=r["interval_days"])
+
+
+def _tax_payments(txns: list[dict], as_of: date) -> list[dict]:
+    """Estimated-tax payments made on (or near) the authority's due dates become one recurring 'tax' item."""
+    out = []
+    for pattern, _currency, due in TAX_SCHEDULES:
+        rows = sorted((t for t in txns if t["amount_cents"] < 0 and t["category"] == "GOVERNMENT_AND_NON_PROFIT"
+                       and pattern.search(t["name"]) and (as_of - date.fromisoformat(t["date"])).days <= 400), key=lambda t: t["date"])
+        def on_schedule(t: dict) -> bool:
+            d = date.fromisoformat(t["date"])
+            return any(abs((d - date(y, mo, dd)).days) <= 12 for y in (d.year - 1, d.year, d.year + 1) for mo, dd in due)
+        rows = [t for t in rows if on_schedule(t)]
+        if len(rows) < 2 or (as_of - date.fromisoformat(rows[-1]["date"])).days > 200:
+            continue
+        year = rows[-4:]
+        amounts = [-t["amount_cents"] for t in year]
+        r = {"due_dates": due}
+        nxt = next_charge(r, as_of - timedelta(days=1))
+        out.append({
+            "merchant": rows[-1].get("merchant") or rows[-1]["name"],
+            "category": "GOVERNMENT_AND_NON_PROFIT",
+            "category_name": CATEGORY_NAMES["GOVERNMENT_AND_NON_PROFIT"],
+            "cadence": "estimated tax",
+            "amount_cents": amounts[-1],
+            "monthly_cents": int(round(sum(amounts) * (4 / len(amounts)) / 12)),
+            "variable": len(set(amounts)) > 1,
+            "last_date": rows[-1]["date"],
+            "next_date": nxt.isoformat(),
+            "interval_days": 91,
+            "interval_months": None,
+            "day_of_month": None,
+            "due_dates": due,
+            "count": len(rows),
+            "account_id": rows[-1]["account_id"],
+            "logo": rows[-1].get("logo"),
+            "price_change": None,
+            "kind": "tax",
+        })
+    return out
+
+
 def recurring(txns: list[dict], as_of: date) -> list[dict]:
     by: dict[str, list[dict]] = defaultdict(list)
     for t in txns:
-        if t["amount_cents"] < 0 and counts_as_flow(t) and t["category"] not in ("GOVERNMENT_AND_NON_PROFIT",):
+        if t["amount_cents"] < 0 and counts_as_flow(t) and t["category"] != "GOVERNMENT_AND_NON_PROFIT":
             by[t["account_id"] + "|" + merchant_key(t.get("merchant") or t["name"])].append(t)
     out = []
     for key, rows in by.items():
         rows.sort(key=lambda t: t["date"])
-        if len(rows) < 3:
+        if len(rows) < 2:
             continue
         dates = [date.fromisoformat(t["date"]) for t in rows]
         gaps = [(b - a).days for a, b in zip(dates, dates[1:])]
         med = statistics.median(gaps)
-        if 26 <= med <= 35:
-            cadence, per_month = "monthly", 1.0
-        elif 12 <= med <= 16:
-            cadence, per_month = "every 2 weeks", 26 / 12
-        elif 6 <= med <= 8:
-            cadence, per_month = "weekly", 52 / 12
-        else:
+        found = next((c for c in CADENCES if c[1][0] <= med <= c[1][1]), None)
+        if not found:
             continue
-        if sum(1 for g in gaps if abs(g - med) <= 4) < 0.7 * len(gaps):
+        cadence, _, months, per_month, fewest = found
+        if len(rows) < fewest:
+            continue
+        # Most gaps sit near the median; longer cadences drift more in days (a 31-day month, a weekend shift).
+        tol = 4 if months in (None, 1) else 10
+        if sum(1 for g in gaps if abs(g - med) <= tol) < 0.7 * len(gaps):
             continue
         amounts = [-t["amount_cents"] for t in rows]
         recent = amounts[-3:]
-        if statistics.pstdev(recent) > 0.25 * statistics.mean(recent):
+        if statistics.pstdev(recent) > (0.25 if len(recent) >= 3 else 0.05) * statistics.mean(recent):
             continue
         last = dates[-1]
-        if (as_of - last).days > med * 1.8:
+        grace = med * 0.8 if months is None or months == 1 else 31
+        if (as_of - last).days > med + grace:
             continue
-        nxt = last + timedelta(days=round(med))
+        # A monthly-style charge keeps its usual day of the month (rent on the 1st stays on the 1st, not "every 30 days").
+        dom = statistics.mode(d.day for d in dates[-6:]) if months else None
+        # Billing on the 29th-31st means "end of month" in short months; keep the highest recent day.
+        if dom and dom >= 28:
+            dom = max(d.day for d in dates[-6:])
+        r = {"interval_days": round(med), "interval_months": months, "day_of_month": dom}
+        nxt = next_charge(r, last)
         while nxt < as_of:
-            nxt += timedelta(days=round(med))
+            nxt = next_charge(r, nxt)
         change = None
         for k in range(len(amounts) - 1, max(len(amounts) - 4, 0), -1):
             before, after = amounts[max(0, k - 2):k], amounts[k:]
@@ -169,29 +255,39 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
                 change = {"from_cents": before[-1], "to_cents": after[0], "date": rows[k]["date"]}
                 break
         variable = change is None and statistics.pstdev(recent) > 0.03 * statistics.mean(recent)
-        if variable and rows[-1]["category"] in ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL"):
+        if variable and rows[-1]["category"] in VARIABLE_CATEGORIES:
+            continue
+        # Shops you visit every week on a fixed amount (a coffee, a transit pass) are habits, not bills: only the
+        # monthly-or-longer ones count from those categories, and only a membership-like name below a month.
+        name = rows[-1].get("merchant") or rows[-1]["name"]
+        if rows[-1]["category"] in VARIABLE_CATEGORIES and months is None and not MEMBERSHIP.search(name):
             continue
         # A fixed bill whose latest charge moved: budget the new charge now; the price alert still waits for a second one.
         # Fixed means every one of the (up to three) charges before the latest was the same, not just the last two.
         if variable and len(amounts) >= 3 and len(set(amounts[-4:-1])) == 1:
             variable = False
+        monthly = int(round((statistics.mean(recent) if variable else amounts[-1]) * per_month))
+        category = rows[-1]["category"]
+        subscription = monthly < 10000 and not variable and (
+            category in ("ENTERTAINMENT", "GENERAL_SERVICES") or MEMBERSHIP.search(name) is not None)
         out.append({
-            "merchant": rows[-1].get("merchant") or rows[-1]["name"],
-            "category": rows[-1]["category"],
-            "category_name": CATEGORY_NAMES.get(rows[-1]["category"], "Other"),
+            "merchant": name,
+            "category": category,
+            "category_name": CATEGORY_NAMES.get(category, "Other"),
             "cadence": cadence,
             "amount_cents": amounts[-1],
-            "monthly_cents": int(round((statistics.mean(recent) if variable else amounts[-1]) * per_month)),
+            "monthly_cents": monthly,
             "variable": variable,
             "last_date": last.isoformat(),
             "next_date": nxt.isoformat(),
-            "interval_days": round(med),
+            **r,
             "count": len(rows),
             "account_id": rows[-1]["account_id"],
             "logo": rows[-1].get("logo"),
             "price_change": change,
-            "kind": "subscription" if rows[-1]["category"] in ("ENTERTAINMENT", "GENERAL_SERVICES") and amounts[-1] < 10000 else "bill",
+            "kind": "subscription" if subscription else "bill",
         })
+    out += _tax_payments(txns, as_of)
     out.sort(key=lambda r: -r["monthly_cents"])
     return out
 
@@ -339,7 +435,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         d = date.fromisoformat(r["next_date"])
         while d <= horizon:
             upcoming.append({**r, "next_date": d.isoformat()})
-            d += timedelta(days=r["interval_days"])
+            d = next_charge(r, d)
     upcoming.sort(key=lambda r: r["next_date"])
     due_30 = sum(r["amount_cents"] for r in upcoming)
 

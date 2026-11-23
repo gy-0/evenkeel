@@ -86,7 +86,7 @@ export type Txn = {
 };
 export type Recurring = {
   merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
-  last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription"; logo?: string | null;
+  last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription" | "tax"; logo?: string | null;
   price_change: { from_cents: number; to_cents: number; date: string } | null;
 };
 export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
