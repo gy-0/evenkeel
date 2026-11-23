@@ -80,3 +80,9 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - Ask: `agent.py` is a DeepSeek tool-calling agent over eleven deterministic tools with a number guard; it falls back to the single-step router, then rules. AI answers are metered (30/h per visitor via `x-vercel-forwarded-for`, 600/h per instance). The key is read from `DEEPSEEK_API_KEY` or `PLAINSIGHT_LLM_API_KEY` and must be added to the Vercel project as a Sensitive production variable (not yet done; until then production answers with rules). Tests never call a real model.
 - Deploy: Vercel project `plainsight` builds from the repo root (`app.py`, `requirements.txt`, `vercel.json`); deploy a pushed commit with the Vercel connector's `create_deployment` (gitSource `gy-0/evenkeel`). DNS for plainsight.gaoyuan.work is a CNAME in Cloudflare (DNS only).
 - Product strategy and freemium plan: `docs/strategy.md`.
+
+## Ask as a planner (Nov 23)
+- `backend/plainsight/advisor.py`: `purchase()` weighs a purchase against habits (share of a usual month's leftover, typical charge in that category, month-to-date there, months of essentials covered, high-APR card debt, irregular income); `health()` answers "how am I doing". Rules and the agent both use it.
+- `agent.py`: language decided in code (`language()`), model returns JSON {headline, answer, followups}; one retry naming invented numbers; last step forces an answer; small counts allowed by `_stray`, money/percentages are not.
+- Landing: `components/AskDemo.tsx` plays real Maya answers in the hero; dark "Should I?" section shows the tool trace. Plus is $6.99/mo or $69/yr.
+- Recurring: monthly bills keep their day of month; quarterly/yearly cadences; estimated tax on IRS/CRA dates; linked banks also merge Plaid `/transactions/recurring/get` streams (`money.from_plaid_streams`, `merge_recurring`).
