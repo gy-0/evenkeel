@@ -216,3 +216,21 @@
 /* Editorial sections: no box, no shadow, a hairline rule on top. Unlayered so it beats card utilities. */
 [data-slot="card"].flat { --card-spacing: 0px; gap: 18px; padding: 28px 0 8px; background: transparent; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border); overflow: visible; }
 [data-slot="card"].flat.no-rule { border-top: 0; padding-top: 0; }
+
+/* ---- AI presence: an orb that breathes while Plainsight thinks, and text that shimmers ---- */
+.ai-orb { position: relative; border-radius: 9999px; isolation: isolate;
+  background: conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399);
+  animation: ask-spin 3s linear infinite; }
+.ai-orb::after { content: ""; position: absolute; inset: 22%; border-radius: inherit; background: rgba(255,255,255,.85); filter: blur(2px); }
+.ai-orb.is-thinking { animation: ask-spin 1.1s linear infinite, orb-breathe 1.6s ease-in-out infinite; }
+.ai-orb.is-thinking::before { content: ""; position: absolute; inset: -6px; border-radius: inherit; z-index: -1; filter: blur(10px); opacity: .7;
+  background: conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399); }
+@keyframes orb-breathe { 50% { transform: scale(1.12); } }
+.ai-shimmer { background: linear-gradient(90deg, #5b6b82 0%, #5b6b82 35%, #10b981 50%, #5b6b82 65%, #5b6b82 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: ai-shimmer 1.6s linear infinite; }
+@keyframes ai-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+/* While a question is being worked on, the whole Ask card picks up a slow aurora. */
+.ask-aurora { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .5s; }
+.ask-aurora::before { content: ""; position: absolute; inset: -40%; filter: blur(60px); opacity: .22;
+  background: conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399); animation: ask-spin 7s linear infinite; }
+.ask-aurora.on { opacity: 1; }

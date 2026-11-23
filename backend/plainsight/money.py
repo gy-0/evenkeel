@@ -292,6 +292,59 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
     return out
 
 
+PLAID_FREQ = {  # Plaid frequency -> (our cadence, months per step or None, days per step, charges per month)
+    "WEEKLY": ("weekly", None, 7, 52 / 12), "BIWEEKLY": ("every 2 weeks", None, 14, 26 / 12),
+    "SEMI_MONTHLY": ("twice a month", None, 15, 2.0), "MONTHLY": ("monthly", 1, 30, 1.0), "ANNUALLY": ("yearly", 12, 365, 1 / 12),
+}
+
+
+def from_plaid_streams(streams: list[dict], txns: list[dict], as_of: date) -> list[dict]:
+    """Plaid's recurring outflow streams in Plainsight's recurring shape. Transfers and card payoffs are left out."""
+    by_id = {t["id"]: t for t in txns}
+    out = []
+    for st in streams:
+        f = PLAID_FREQ.get(st.get("frequency") or "")
+        pfc = st.get("personal_finance_category") or {}
+        primary, detailed = pfc.get("primary") or "", pfc.get("detailed") or ""
+        if not f or not st.get("is_active", True) or st.get("status") == "TOMBSTONED" or primary in ("TRANSFER_IN", "TRANSFER_OUT", "INCOME") \
+                or detailed == "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" or not st.get("last_date"):
+            continue
+        cadence, months, days, per_month = f
+        last_amt = int(round(abs((st.get("last_amount") or {}).get("amount") or 0) * 100))
+        avg_amt = int(round(abs((st.get("average_amount") or {}).get("amount") or 0) * 100)) or last_amt
+        if last_amt <= 0:
+            continue
+        last = date.fromisoformat(st["last_date"])
+        if (as_of - last).days > days * 1.8 + (31 if months == 12 else 0):
+            continue
+        name = st.get("merchant_name") or st.get("description") or "Recurring charge"
+        variable = avg_amt > 0 and abs(avg_amt - last_amt) / avg_amt > 0.03
+        r = {"interval_days": days, "interval_months": months, "day_of_month": last.day if months else None}
+        pred = st.get("predicted_next_date")
+        nxt = date.fromisoformat(pred) if pred else next_charge(r, last)
+        while nxt < as_of:
+            nxt = next_charge(r, nxt)
+        monthly = int(round((avg_amt if variable else last_amt) * per_month))
+        category = primary or "GENERAL_SERVICES"
+        sample = next((by_id[i] for i in reversed(st.get("transaction_ids") or []) if i in by_id), None)
+        kind = "tax" if category == "GOVERNMENT_AND_NON_PROFIT" else "subscription" if monthly < 10000 and not variable and (
+            category in ("ENTERTAINMENT", "GENERAL_SERVICES") or MEMBERSHIP.search(name)) else "bill"
+        out.append({
+            "merchant": name, "category": category, "category_name": CATEGORY_NAMES.get(category, "Other"), "cadence": cadence,
+            "amount_cents": last_amt, "monthly_cents": monthly, "variable": variable, "last_date": last.isoformat(), "next_date": nxt.isoformat(),
+            **r, "count": len(st.get("transaction_ids") or []), "account_id": st.get("account_id"),
+            "logo": sample.get("logo") if sample else None, "price_change": None, "kind": kind, "source": "plaid",
+        })
+    return out
+
+
+def merge_recurring(found: list[dict], streams: list[dict]) -> list[dict]:
+    """Our own detection first; Plaid's streams add what we could not see (too little history, yearly charges)."""
+    have = {(r["account_id"], merchant_key(r["merchant"])) for r in found}
+    extra = [s for s in streams if (s["account_id"], merchant_key(s["merchant"])) not in have]
+    return sorted(found + extra, key=lambda r: -r["monthly_cents"])
+
+
 def primary_currency(accounts: list[dict]) -> str:
     counts: dict[str, int] = defaultdict(int)
     for a in accounts:
@@ -346,7 +399,8 @@ def pair_card_payments(txns: list[dict]) -> None:
             t["subcategory"] = c["subcategory"] = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"
 
 
-def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], currency: str, as_of: date | None = None) -> dict:
+def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], currency: str, as_of: date | None = None,
+             streams: list[dict] | None = None) -> dict:
     """Totals cover only accounts in `currency`; accounts in another currency are listed but never summed or converted."""
     as_of = as_of or max((date.fromisoformat(t["date"]) for t in txns), default=date.today())
     all_accts = {a["id"]: {**a, "group": group_of(a), "currency": a.get("currency") or currency} for a in accounts}
@@ -429,6 +483,9 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     categories.sort(key=lambda r: -r["cents"])
 
     rec = recurring(txns, as_of)
+    if streams:
+        home = {a["id"] for a in accounts if (a.get("currency") or currency) == currency}
+        rec = merge_recurring(rec, [r for r in from_plaid_streams(streams, txns, as_of) if r["account_id"] in home])
     horizon = as_of + timedelta(days=30)
     upcoming = []
     for r in rec:

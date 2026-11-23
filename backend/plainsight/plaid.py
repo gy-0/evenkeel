@@ -158,3 +158,12 @@ def transactions(access_token: str, wait_seconds: float = 20, settle_new: bool =
 
 def remove(access_token: str) -> None:
     call("/item/remove", {"access_token": access_token})
+
+
+def recurring(access_token: str) -> list[dict]:
+    """Plaid's own recurring outflow streams. They see the bank's full history, so they work even when a new link has
+    only a few weeks of transactions. Optional: any error (product not enabled, not ready yet) means none."""
+    try:
+        return call("/transactions/recurring/get", {"access_token": access_token}, timeout=20).get("outflow_streams", [])
+    except PlaidError:
+        return []

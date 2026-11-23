@@ -46,7 +46,8 @@ def money_fmt(c):
 def test_afford_subtracts_bills_due_in_the_window(maya):
     r = ask.answer("Can I afford $400 this week?", maya)
     facts = {f["label"]: f["value"] for f in r["facts"]}
-    assert r["verdict"] == "yes" and facts["You asked about"] == "$400"
+    assert r["verdict"] in ("yes", "big", "comfortable", "splurge") and facts["You asked about"] == "$400"
+    assert any(k.startswith("Free after bills due by") for k in facts)
     big = ask.answer("Can I afford $1,000,000?", maya)
     assert big["verdict"] == "no"
 
@@ -124,3 +125,17 @@ def test_every_follow_up_is_answerable(persona):
 def test_merchant_follow_up_keeps_the_merchant(maya):
     r = ask.answer("How much did I spend at netflix this year?", maya)
     assert "How much did I spend at netflix last month?" in r["followups"]
+
+
+def test_a_purchase_is_weighed_against_habits_not_just_the_balance(maya):
+    dinner = ask.answer("Should I spend $200 on dinner this week?", maya, use_llm=False)
+    assert dinner["verdict"] == "splurge" and "typical meal out" in dinner["answer"]
+    phone = ask.answer("Can I afford a $1,199 iPhone?", maya, use_llm=False)
+    assert phone["verdict"] in ("big", "stretch") and "months of what you usually have left" in phone["answer"]
+    assert "×" not in phone["answer"]  # a phone is not compared with a typical shopping trip
+
+
+def test_how_am_i_doing(maya):
+    r = ask.answer("How am I doing financially?", maya, use_llm=False)
+    labels = {f["label"] for f in r["facts"]}
+    assert r["intent"] == "health" and "Savings rate" in labels and "Cash covers essentials for" in labels

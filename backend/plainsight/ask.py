@@ -13,23 +13,23 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import ai
+from . import advisor, ai
 from .explain import money as fmt
 from .money import CATEGORY_NAMES, counts_as_flow, merchant_key
 
-INTENTS = ("spending", "afford", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "help")
+INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
 PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
 
 # Words people use -> (Plaid primary category, optional detailed-category prefix)
 CATEGORY_WORDS: tuple[tuple[str, str, str | None], ...] = (
     (r"grocer", "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
-    (r"restaurant|dining|eating out|eat out|takeout|take-out|coffee|cafe", "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT"),
+    (r"restaurant|dining|dinner|lunch|brunch|\bmeal|eating out|eat out|takeout|take-out|coffee|cafe|吃饭|晚饭|晚餐|午饭|餐厅|外卖|咖啡", "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT"),
     (r"\bfood\b|\bdrinks?\b", "FOOD_AND_DRINK", None),
     (r"\brent\b|utilit|electric|hydro|phone bill|internet", "RENT_AND_UTILITIES", None),
-    (r"shopping|amazon|clothes|merchandise", "GENERAL_MERCHANDISE", None),
+    (r"shopping|amazon|clothes|merchandise|phone|iphone|laptop|macbook|ipad|electronics|\btv\b|camera|手机|电脑|衣服|购物", "GENERAL_MERCHANDISE", None),
     (r"\bgas\b|fuel|transport|uber|lyft|transit|parking|commut", "TRANSPORTATION", None),
-    (r"travel|flight|hotel|airbnb|vacation|trip", "TRAVEL", None),
+    (r"travel|flight|hotel|airbnb|vacation|trip|旅行|旅游|机票|酒店", "TRAVEL", None),
     (r"entertainment|streaming|movies|music|games", "ENTERTAINMENT", None),
     (r"health|medical|doctor|pharmacy|dental", "MEDICAL", None),
     (r"insurance|software|services|daycare|tuition|education", "GENERAL_SERVICES", None),
@@ -45,7 +45,8 @@ STOP = set("the and for from with this that what how much many did does have has
 
 SUGGESTIONS = [
     "How much did I spend on groceries this month?",
-    "Can I afford $400 this week?",
+    "Should I spend $200 on dinner this week?",
+    "How am I doing financially?",
     "What bills are due in the next 2 weeks?",
     "What am I paying for subscriptions?",
     "Where is my money going this month?",
@@ -133,8 +134,10 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     cat, sub = match_category(q)
     merchant = match_merchant(q, txns)
     amount = parse_amount(q)
-    if re.search(r"afford|can i (buy|spend|pay)|is it ok(ay)? to (buy|spend)|safe to spend", s):
+    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? to (buy|spend)|worth (it|buying)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买", s):
         intent = "afford"
+    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务状况|财务健康|应急", s):
+        intent = "health"
     elif re.search(r"subscri", s):
         intent = "subscriptions"
     elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b", s) and not re.search(r"spen[dt]", s):
@@ -342,20 +345,14 @@ def _respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hi
             res["headline"] = m(safe)
             res["answer"] = f"You can safely spend about {m(safe)} until {_day(horizon)} after the {len(due)} bills due by then."
             return res
-        amt = q.amount_cents
-        res["facts"].insert(0, {"label": "You asked about", "value": m(amt)})
-        if amt <= safe:
-            res["verdict"] = "yes"
-            res["headline"] = "Yes"
-            res["answer"] = f"After the bills due by {_day(horizon)} you have {m(safe)} free, so {m(amt)} leaves {m(safe - amt)}."
-        elif amt <= avail:
-            res["verdict"] = "tight"
-            res["headline"] = "Tight"
-            res["answer"] = f"You have the cash, but spending {m(amt)} would leave {m(avail - amt)}, short of the {m(due_total)} in bills due by {_day(horizon)}."
-        else:
-            res["verdict"] = "no"
-            res["headline"] = "Not right now"
-            res["answer"] = f"{m(amt)} is more than the {m(avail)} of cash available in your linked accounts."
+        a = advisor.purchase(o, txns, q.amount_cents, q.days, due_total, q.category, q.subcategory, q.merchant.title() if q.merchant else None)
+        res.update({k: a[k] for k in ("verdict", "headline", "answer", "facts")})
+        res["method"] = a["method"] + res["method"][2:]
+        return res
+
+    if q.intent == "health":
+        h = advisor.health(o, txns)
+        res.update({k: h[k] for k in ("headline", "answer", "facts", "method")})
         return res
 
     if q.intent == "net_worth":

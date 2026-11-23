@@ -288,13 +288,13 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                 except vault.SealError as exc:
                     return None, exc
                 try:
-                    return conn, (plaid.accounts(conn["a"]), plaid.transactions(conn["a"]))
+                    return conn, (plaid.accounts(conn["a"]), plaid.transactions(conn["a"]), plaid.recurring(conn["a"]))
                 except plaid.PlaidError as exc:
                     return conn, exc
 
             with ThreadPoolExecutor(max_workers=len(req.connections)) as pool:
                 fetched = list(pool.map(fetch, req.connections))
-            accounts, rows, insts, syncing = [], [], [], False
+            accounts, rows, insts, syncing, streams = [], [], [], False, []
             seen_inst: set[str] = set()
             for idx, (conn, res) in enumerate(fetched):
                 if conn and conn.get("inst") and conn["inst"] in seen_inst:
@@ -309,7 +309,8 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                     code = getattr(res, "code", "connection_invalid")
                     insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})
                     continue
-                acct_resp, (raw, ready) = res
+                acct_resp, (raw, ready), outflows = res
+                streams += outflows
                 syncing = syncing or not ready
                 a, t = money.from_plaid(acct_resp, raw)
                 for x in a:
@@ -317,7 +318,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                 accounts += a
                 rows += t
                 insts.append({**base, "accounts": len(a)})
-            o = money.overview(accounts, rows, insts, money.primary_currency(accounts), date.today())
+            o = money.overview(accounts, rows, insts, money.primary_currency(accounts), date.today(), streams)
             o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
         if req.source == "demo":
             o["smoothing_rows"] = None

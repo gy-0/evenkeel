@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 
-from . import ai
+from . import advisor, ai
 from .ask import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, window
 from .explain import NUM, money as fmt
 
@@ -27,8 +27,15 @@ TOOLS = [
             "subcategory": {"type": "string", "enum": list(SUB_NAMES), "description": "Groceries or restaurants within food"},
             "merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}},
             "required": ["period"]}}},
-    {"type": "function", "function": {"name": "can_afford", "description": "Whether a purchase fits in cash available after the bills due within the next N days. Without an amount, returns the safe-to-spend figure.",
-        "parameters": {"type": "object", "properties": {"amount_dollars": {"type": "number"}, "days": {"type": "integer", "minimum": 1, "maximum": 90}}, "required": ["days"]}}},
+    {"type": "function", "function": {"name": "can_afford", "description": "Judge a purchase the way a financial planner would: cash left after bills due in the next N days, what share of a usual month's leftover it uses, how it compares with the user's typical spending on the same kind of thing and this month's total there, months of essentials their cash covers before and after, high-interest debt and income stability. Returns a verdict (no, tight, stretch, big, splurge, yes, comfortable) with reasons. Without an amount, returns the safe-to-spend figure. Use for any 'can I / should I buy / spend / is it OK' question.",
+        "parameters": {"type": "object", "properties": {
+            "amount_dollars": {"type": "number"},
+            "days": {"type": "integer", "minimum": 1, "maximum": 90, "description": "How far ahead to count bills: 7 for this week, 30 if not said"},
+            "category": {"type": "string", "enum": CATEGORY_ENUM, "description": "Plaid category of the purchase, e.g. GENERAL_MERCHANDISE for a phone or laptop, TRAVEL for a trip"},
+            "subcategory": {"type": "string", "enum": list(SUB_NAMES), "description": "Restaurants for a dinner or meal out, groceries for food shopping"},
+            "what": {"type": "string", "description": "Short English name of the thing, e.g. 'iPhone'"}},
+            "required": ["days"]}}},
+    {"type": "function", "function": {"name": "financial_health", "description": "A planner's overview: average monthly income, spending, essentials, leftover and savings rate over recent months, months of essentials the cash covers, high-interest debt, income stability. Use for 'how am I doing', saving, budgeting, emergency fund, 'what should I improve' and general advice questions.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "upcoming_bills", "description": "Recurring bills and subscriptions expected in the next N days.",
         "parameters": {"type": "object", "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 90}}, "required": ["days"]}}},
     {"type": "function", "function": {"name": "subscriptions", "description": "All subscriptions with their monthly and yearly cost, and any price increases.", "parameters": {"type": "object", "properties": {}}}},
@@ -44,12 +51,16 @@ TOOLS = [
     {"type": "function", "function": {"name": "accounts", "description": "Every linked account with its bank, type and balance.", "parameters": {"type": "object", "properties": {}}}},
 ]
 
-SYSTEM = """You are Plainsight's money assistant, inside a read-only personal finance app.
-Rules:
-- For any question about the user's money, call at least one tool first, even if you think you know the answer. Never compute, estimate or invent an amount yourself; quote amounts and dates exactly as the tools return them.
-- Answer in 1-3 short sentences of plain English, the way a sharp friend who is good with money would. Lead with the answer.
-- If a question needs two facts, call two tools. If the question is not about the user's money, do not answer it; say in one sentence what you can help with.
-- Never give investment, tax or legal advice beyond what the numbers show. Never suggest moving money; the app is read-only.
+SYSTEM = """You are Plainsight, the user's personal financial planner, inside a read-only app that sees all their bank accounts.
+How to answer:
+- Always reply in the language the user wrote in (Chinese question → Chinese answer, Spanish → Spanish). Keep amounts formatted exactly as the tools give them, e.g. $1,199.
+- Do no arithmetic of your own: no sums, differences, savings estimates, targets or rounded figures. If you want a number, it must be one a tool returned, written the same way.
+- For anything about the user's money, call tools first: often more than one (a purchase question usually wants can_afford; "how am I doing" wants financial_health; add spending or upcoming_bills when they sharpen the advice). Never compute, estimate or invent a number; every number you write must appear in a tool result.
+- Be the planner, not a calculator. The user can already see their balance, so never answer a purchase question with just "yes, you have the money". Weigh it against their habits and plans: how it compares with what they usually spend on that, what it does to this month and to what they normally keep, their cushion, expensive debt, irregular income. Give a clear call and one practical suggestion where useful (wait until after a payment lands, cap the rest of the month, pay down the card first).
+- General money questions (budgeting, saving, debt, whether something is worth it) are in scope: answer them for this user's situation using financial_health and other tools. Only decline things unrelated to money, in one friendly sentence in the user's language.
+- No specific investment, tax or legal advice; never suggest moving money for them.
+Final reply format: only a JSON object, no code fence:
+{{"headline": "2-5 word verdict or key figure in the user's language", "answer": "2-4 sentences in the user's language", "followups": ["2 or 3 short follow-up questions the user might ask next, in their language"]}}
 Today is {today}. Amounts are in {currency}."""
 
 
@@ -57,6 +68,8 @@ def _brief(res: dict) -> dict:
     """What the model sees from a tool: formatted text only, never raw cents."""
     cur = res.get("currency", "USD")
     out = {"answer": res.get("answer"), "facts": res.get("facts", [])}
+    if res.get("verdict"):
+        out["verdict"] = res["verdict"]
     if res.get("items"):
         out["items"] = [{"name": i["merchant"], "amount": fmt(i["amount_cents"], cur), **({"date": i["date"]} if i.get("date") else {})} for i in res["items"][:12]]
     if res.get("transactions"):
@@ -106,6 +119,16 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         amt = args.get("amount_dollars")
         q = Query("afford", days=max(1, min(90, int(args.get("days") or 7))),
                   amount_cents=int(round(float(amt) * 100)) if isinstance(amt, (int, float)) and amt > 0 else None)
+        cat = args.get("category") if args.get("category") in CATEGORY_NAMES else None
+        sub = args.get("subcategory") if args.get("subcategory") in SUB_NAMES else None
+        q.category, q.subcategory = ("FOOD_AND_DRINK" if sub else cat), sub
+        res = _respond(question, q, "llm", o, txns, hidden)
+        what = re.sub(r"[^\w\s'-]", "", str(args.get("what") or ""))[:30].strip()
+        if what and res.get("facts") and res["facts"][0]["label"] == "You asked about":
+            res["facts"] = [{**res["facts"][0], "label": what}] + res["facts"][1:]
+        return res, q
+    elif name == "financial_health":
+        q = Query("health")
     elif name == "upcoming_bills":
         q = Query("bills", days=max(1, min(90, int(args.get("days") or 30))))
     elif name in ("subscriptions", "net_worth", "cash"):
@@ -127,46 +150,113 @@ def _numbers(text: str) -> set[str]:
     return {n.replace(",", "").rstrip(".") for n in NUM.findall(text or "")}
 
 
-def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: list[dict] | None = None, max_steps: int = 4) -> dict | None:
+MONEYISH = re.compile(r"[$€£¥]\s*\d|\d\s*(?:%|美元|元|块|刀|dollars|bucks|k\b)", re.I)
+
+
+def _stray(text: str, allowed: set[str]) -> set[str]:
+    """Numbers in the reply that no tool, question or earlier turn produced. Small whole numbers that are not
+    amounts or percentages (\"2 bills\", \"next 7 days\", \"3 months\") are allowed; anything money-like is not."""
+    out = set()
+    for mt in NUM.finditer(text or ""):
+        n = mt.group(0).replace(",", "").rstrip(".")
+        if n in allowed:
+            continue
+        if "." not in n and any(a.split(".")[0] == n for a in allowed if "." in a):
+            continue  # 24.49% quoted as 24%: a rounding of a tool figure, not a new one
+        ctx = text[max(0, mt.start() - 2):mt.end() + 8]
+        if n.isdigit() and int(n) <= 31 and not MONEYISH.search(ctx):
+            continue
+        out.add(n)
+    return out
+
+
+def _parse_reply(raw: str) -> dict:
+    """The model's final JSON (headline, answer, followups); plain text is taken as the answer."""
+    body = re.sub(r"^```(?:json)?|```$", "", raw.strip()).strip()
+    try:
+        d = json.loads(body[body.index("{"): body.rindex("}") + 1])
+        fu = [str(x)[:120] for x in d.get("followups", []) if isinstance(x, str) and x.strip()][:3]
+        return {"headline": str(d.get("headline") or "")[:60].strip(), "answer": str(d.get("answer") or "").strip()[:900], "followups": fu}
+    except (ValueError, AttributeError):
+        return {"headline": "", "answer": body[:900], "followups": []}
+
+
+def language(text: str) -> str:
+    """The language to answer in, decided here rather than left to the model (which drifts into the prompt's examples)."""
+    if re.search(r"[\u3040-\u30ff]", text):
+        return "Japanese"
+    if re.search(r"[\uac00-\ud7af]", text):
+        return "Korean"
+    if re.search(r"[\u4e00-\u9fff]", text):
+        return "Simplified Chinese" if not re.search(r"[們這個麼錢買帳單]", text) else "Traditional Chinese"
+    if re.search(r"[áéíóúñ¿¡]", text, re.I) or re.search(r"\b(cuánto|puedo|gastar|dinero)\b", text, re.I):
+        return "Spanish"
+    if re.search(r"[àâçèêëîïôûùœ]", text, re.I):
+        return "French"
+    return "English"
+
+
+def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: list[dict] | None = None, max_steps: int = 6) -> dict | None:
     """Answer with the model and tools, or None to let the rules answer instead."""
     if not ai.enabled():
         return None
-    messages: list[dict] = [{"role": "system", "content": SYSTEM.format(today=o["as_of"], currency=o["currency"])}]
+    lang = language(question)
+    messages: list[dict] = [{"role": "system", "content": SYSTEM.format(today=o["as_of"], currency=o["currency"]) + f"\nThe user is writing in {lang}: write headline, answer and followups in {lang}."}]
     for h in (history or [])[-6:]:
         if h.get("question") and h.get("answer"):
             messages += [{"role": "user", "content": str(h["question"])[:300]}, {"role": "assistant", "content": str(h["answer"])[:600]}]
     messages.append({"role": "user", "content": question})
     calls: list[tuple[str, dict, dict, Query | None]] = []
+    retries = 1
     allowed = _numbers(question) | {n for h in (history or []) for n in _numbers(str(h.get("answer", "")) + " " + str(h.get("question", "")))}
-    for _ in range(max_steps):
-        msg = ai.chat(messages, TOOLS)
+    for step in range(max_steps):
+        # The last step offers no tools, so the model has to answer with what it has.
+        msg = ai.chat(messages, TOOLS if step < max_steps - 1 else None)
         if msg is None:
             return None
         tool_calls = msg.get("tool_calls") or []
         if not tool_calls:
-            text = (msg.get("content") or "").strip()
-            if not text:
+            raw = (msg.get("content") or "").strip()
+            if not raw:
                 return None
-            primary = calls[-1] if calls else None
-            if primary is None:
-                # An answer with no tool behind it may carry no numbers at all.
-                if _numbers(text):
-                    return None
-                return {"question": question, "intent": "help", "router": "llm", "currency": o["currency"], "as_of": o["as_of"], "headline": None,
-                        "answer": text, "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [], "followups": [], "tools": []}
-            name, args, res, q = primary
+            reply = _parse_reply(raw)
+            text = " ".join([reply["headline"], reply["answer"]])
             for _, _, r, _ in calls:
-                allowed |= _numbers(json.dumps(_brief(r)))
+                allowed |= _numbers(json.dumps(_brief(r), ensure_ascii=False))
+            stray = _stray(text, allowed)
+            if stray and retries > 0:
+                # Ask once more instead of giving up: name the numbers that no tool produced.
+                retries -= 1
+                messages += [{"role": "assistant", "content": raw},
+                             {"role": "user", "content": f"(System check) These numbers are not in any tool result: {', '.join(sorted(stray))}. Call the tools you need, or rewrite without them. Same JSON format, same language."}]
+                continue
+            if not calls:
+                if stray:
+                    return None
+                return {"question": question, "intent": "help", "router": "llm", "currency": o["currency"], "as_of": o["as_of"], "headline": reply["headline"] or None,
+                        "answer": reply["answer"], "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [],
+                        "followups": reply["followups"], "tools": [], "checked": True}
+            name, args, res, q = calls[-1]
             res = dict(res)
-            if _numbers(text) <= allowed:
-                res["answer"] = text
+            if not stray:
+                res["answer"] = reply["answer"]
+                if reply["headline"]:
+                    res["headline"] = reply["headline"]
                 res["checked"] = True
             else:
                 res["checked"] = False  # the model's wording carried a number no tool produced; keep the calculation's own words
+            # Facts from every tool called, so a two-tool answer shows both sides.
+            seen, facts = set(), []
+            for _, _, r, _ in calls:
+                for f in r.get("facts", []):
+                    if f["label"] not in seen:
+                        seen.add(f["label"])
+                        facts.append(f)
+            res["facts"] = facts[:8]
             res["router"] = "llm"
             res["tools"] = [{"name": n, "args": a} for n, a, _, _ in calls]
             res["method"] = list(res.get("method", [])) + [f"Ask called {', '.join(sorted({n for n, *_ in calls}))} to answer this."]
-            res["followups"] = followups(q, res, o) if q else []
+            res["followups"] = reply["followups"] if not stray and reply["followups"] else (followups(q, res, o) if q else [])
             return res
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": tool_calls})
         for tc in tool_calls[:4]:
@@ -175,8 +265,11 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                 args = json.loads(fn.get("arguments") or "{}")
                 res, q = _run_tool(fn.get("name", ""), args if isinstance(args, dict) else {}, question, o, txns, hidden)
                 calls.append((fn.get("name", ""), args, res, q))
-                content = json.dumps(_brief(res))
+                content = json.dumps(_brief(res), ensure_ascii=False)
             except Exception as exc:  # a bad call is reported back to the model, not to the user
                 content = json.dumps({"error": str(exc)[:200]})
             messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": content})
+    if calls:  # out of steps: fall back to the last calculation's own words
+        name, args, res, q = calls[-1]
+        return {**res, "router": "llm", "checked": False, "tools": [{"name": n, "args": a} for n, a, _, _ in calls], "followups": followups(q, res, o) if q else []}
     return None

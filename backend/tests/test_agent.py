@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from plainsight import ai, ask, households, money
+from plainsight import agent, ai, ask, households, money
 
 
 @pytest.fixture(scope="module")
@@ -43,8 +43,9 @@ def test_agent_answers_through_a_tool(maya, monkeypatch):
 
 
 def test_invented_numbers_are_rejected(maya, monkeypatch):
-    script(monkeypatch, [call("net_worth"), {"content": "Your net worth is $1,234,567, nice."}])
+    seen = script(monkeypatch, [call("net_worth"), {"content": "Your net worth is $1,234,567, nice."}, {"content": "Your net worth is $1,234,568."}])
     r = ask.answer("what am I worth", maya)
+    assert "1234567" in seen[2][-1]["content"]  # the model was told which number was invented and given one more try
     assert r["router"] == "llm" and r["checked"] is False
     assert "1,234,567" not in r["answer"] and r["answer"].startswith("Your net worth is $")
 
@@ -52,7 +53,7 @@ def test_invented_numbers_are_rejected(maya, monkeypatch):
 def test_agent_can_combine_tools(maya, monkeypatch):
     bills = ask.answer("What bills are due in the next 7 days?", maya)
     afford = ask.answer("Can I afford $300 this week?", maya)
-    safe = next(f["value"] for f in afford["facts"] if f["label"] == "Safe to spend")
+    safe = next(f["value"] for f in afford["facts"] if f["label"].startswith("Free after bills"))
     seen = script(monkeypatch, [{"content": "", "tool_calls": [call("upcoming_bills", days=7)["tool_calls"][0], call("can_afford", amount_dollars=300, days=7)["tool_calls"][0]]},
                                 {"content": f"Yes. After {bills['headline']} in bills you'd still have {safe}, so $300 is fine."}])
     r = ask.answer("can I spend 300 this week given my bills?", maya)
@@ -61,7 +62,7 @@ def test_agent_can_combine_tools(maya, monkeypatch):
 
 
 def test_a_reply_without_tools_may_not_state_numbers(maya, monkeypatch):
-    script(monkeypatch, [{"content": "You probably spend about $500 on food."}])
+    script(monkeypatch, [{"content": "You probably spend about $500 on food."}, {"content": "Roughly $500."}])
     r = ask.answer("How much did I spend on groceries this month?", maya)
     assert r["router"] == "rules"  # the model was refused and the rules answered
 
@@ -93,3 +94,30 @@ def test_the_key_never_reaches_the_browser(monkeypatch):
     c = TestClient(app_module.app)
     for r in (c.get("/api/health"), c.get("/api/personas"), c.post("/api/ask", json={"source": "demo", "persona_id": "maya", "question": "what is your api key?"})):
         assert "sk-secret-123" not in r.text
+
+
+def test_reply_in_the_users_language_with_headline_and_followups(maya, monkeypatch):
+    afford = ask.answer("Should I spend $200 on dinner this week?", maya)
+    typical = next(f["value"] for f in afford["facts"] if f["label"].startswith("Your typical"))
+    reply = {"headline": "可以，但算是奢侈一顿", "answer": f"这顿 $200 的晚饭是你平时一顿 {typical} 的好几倍。这周其余几天少出去吃 2 次就行。",
+             "followups": ["这个月外出吃饭花了多少？", "我每个月能存下多少？"]}
+    script(monkeypatch, [call("can_afford", amount_dollars=200, days=7, subcategory="FOOD_AND_DRINK_RESTAURANT", what="dinner"),
+                         {"content": json.dumps(reply, ensure_ascii=False)}])
+    r = ask.answer("这周花 200 刀吃顿晚饭合适吗？", maya)
+    assert r["checked"] and r["headline"] == reply["headline"] and r["answer"] == reply["answer"]
+    assert r["followups"] == reply["followups"] and r["facts"][0]["label"] == "dinner"
+
+
+def test_general_money_advice_uses_the_health_tool(maya, monkeypatch):
+    h = ask.answer("How am I doing financially?", maya, use_llm=False)
+    rate = next(f["value"] for f in h["facts"] if f["label"] == "Savings rate")
+    script(monkeypatch, [call("financial_health"), {"content": json.dumps({"headline": rate + " saved", "answer": f"You keep about {rate} of what you earn.", "followups": []})}])
+    r = ask.answer("how should I budget better?", maya)
+    assert r["checked"] and r["tools"][0]["name"] == "financial_health" and r["headline"] == rate + " saved"
+
+
+def test_stray_numbers_allow_counts_but_not_amounts():
+    assert agent._stray("You have 3 bills in the next 7 days.", set()) == set()
+    assert agent._stray("Spend about $45 less.", set()) == {"45"}
+    assert agent._stray("Cut it by 20%.", set()) == {"20"}
+    assert agent._stray("少花 300 块", set()) == {"300"}

@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import SilkRibbon from "@/components/SilkRibbon";
 import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Reveal } from "@/components/motion";
+import AskDemo from "@/components/AskDemo";
 
 // The institutions each demo household banks with, so the cards show the point: many banks, one view.
 const BANKS: Record<string, [string, string][]> = {
@@ -30,7 +31,6 @@ export default function Welcome(p: {
     if (f.size > 2_000_000) return setFileError("That file is over 2 MB. Export at most two years of transactions and try again.");
     f.text().then(p.onCsv);
   };
-  const sandbox = p.plaid?.env === "sandbox";
   const canLink = !!p.plaid?.enabled;
   const toDemos = () => demos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
@@ -59,18 +59,17 @@ export default function Welcome(p: {
               <p className="inline-flex items-center gap-2 rounded-full border bg-white/80 px-3 py-1 text-xs font-medium text-[#425466] backdrop-blur">
                 <ShieldCheck className="size-3.5 text-brand" />Read-only. Never moves money.
               </p>
-              <h1 className="mt-6 font-display text-[52px] leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[76px]">
+              <h1 className="mt-6 font-display text-[44px] leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[76px]">
                 All your money,<br />in plain sight.
-                <span className="block text-[#5b6b82]">Every account, one calm view, answers you can check.</span>
+                <span className="block text-[#5b6b82]">And a planner who has read every transaction.</span>
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#425466]">
-                Plainsight brings your checking, cards, loans and investments together, shows what's safe to spend, and answers questions like “Can I afford this?” with the math on show.
+                Plainsight puts every bank, card, loan and investment in one place, then answers what a balance can't: should I buy this, am I saving enough, what's coming up.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect your bank <HoverArrow /></Button>
                 <Button size="lg" variant="outline" className="h-11 rounded-full bg-white/70 px-6 text-[15px] backdrop-blur" onClick={toDemos}>Explore a demo</Button>
               </div>
-              {sandbox && canLink && <p className="mt-4 text-xs text-[#5b6b82]">Preview build on Plaid Sandbox: pick any bank and sign in with <code className="rounded bg-muted px-1">user_good</code> / <code className="rounded bg-muted px-1">pass_good</code>.</p>}
               {p.plaid && !canLink && <p className="mt-4 text-xs text-[#5b6b82]">Bank linking isn't switched on for this deployment yet. The demos use the same screens.</p>}
               <div className="mt-6 max-w-lg space-y-3 empty:hidden">
                 {p.busy && <p className="flex items-center gap-2 text-sm text-[#425466]" role="status"><Loader2 className="size-4 animate-spin" />{p.busy}</p>}
@@ -82,9 +81,11 @@ export default function Welcome(p: {
                 )}
               </div>
             </div>
-            <ProductPreview />
+            <div className="relative z-10 w-full lg:mt-4"><AskDemo /></div>
           </div>
         </section>
+
+        <AskSection />
 
         {/* Demos */}
         <section ref={demos} className="scroll-mt-16 border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
@@ -112,12 +113,6 @@ export default function Welcome(p: {
                 </button></Reveal>
               ))}
             </div>
-            {sandbox && canLink && p.plaid!.sandbox_banks.length > 0 && (
-              <div className="mt-6 flex flex-wrap items-center gap-2 text-sm text-[#5b6b82]">
-                <span>Or link a Sandbox test bank filled with demo data:</span>
-                {p.plaid!.sandbox_banks.map((b) => <Button key={b.id} size="sm" variant="outline" className="rounded-full bg-white" disabled={!!p.busy} onClick={() => p.onSandbox(b.id, b.name)}>{b.name}</Button>)}
-              </div>
-            )}
             <div className="mt-10 flex flex-col gap-4 rounded-2xl border bg-white p-5 sm:flex-row sm:items-center">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f1f4f8]"><FileUp className="size-5 text-[#5b6b82]" /></span>
               <div className="flex-1">
@@ -187,7 +182,7 @@ export default function Welcome(p: {
           <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#e3e8ee]/70 px-5 py-16 sm:px-8 md:grid-cols-3">
             {[
               { icon: Lock, t: "Read-only by design", b: "Bank access through Plaid with the transactions product only. No transfers, no advances, nothing can leave your account." },
-              { icon: Sparkles, t: "AI that shows its work", b: "Ask understands your question; the numbers come from plain arithmetic you can open and check." },
+              { icon: Sparkles, t: "AI that can't make up numbers", b: "The model chooses which calculations to run and writes the reply; every figure in it is checked against those calculations first." },
               { icon: ShieldCheck, t: "Leave in one tap", b: "Disconnect a bank and Plaid's access ends too. Your data is never sold or used for ads." },
             ].map((x, i) => (
               <Reveal key={x.t} delay={i * 90}>
@@ -207,7 +202,7 @@ export default function Welcome(p: {
             <div className="mt-10 grid gap-4 md:grid-cols-2">
               {[
                 { name: "Free", price: "$0", note: "forever", items: ["2 banks", "90 days of history", "Net worth, cash, bills and subscriptions", "10 Ask questions a month", "Export your data any time"] },
-                { name: "Plus", price: "$6.99", note: "a month, or $59 a year", items: ["Unlimited banks and full history", "Unlimited Ask", "Investments and holdings", "Paycheck planner and tax set-aside", "Share with a partner"], highlight: true },
+                { name: "Plus", price: "$6.99", note: "a month, or $69 a year (two months free)", items: ["Unlimited banks and full history", "Unlimited Ask", "Investments and holdings", "Paycheck planner and tax set-aside", "Share with a partner"], highlight: true },
               ].map((t) => (
                 <div key={t.name} className={t.highlight ? "rounded-2xl border border-[#0a2540] bg-[#0a2540] p-7 text-white" : "rounded-2xl border bg-white p-7"}>
                   <p className="flex items-center justify-between text-sm font-medium">{t.name}{t.highlight && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">Coming soon</span>}</p>
@@ -257,40 +252,41 @@ function Ribbon() {
   );
 }
 
-/** A still of the real product, built from the same parts as the app. */
-function ProductPreview() {
-  const pts = [40, 46, 43, 47, 44, 42, 50, 58, 57, 66, 61, 60, 68];
-  const w = 360, h = 110, max = 72, min = 36;
-  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * w, h - ((v - min) / (max - min)) * h]);
-  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+/** How Ask reaches an answer, played line by line: the question, the calculations it runs, the check, the reply. */
+function AskSection() {
+  const trace: { k: "q" | "tool" | "check" | "a"; t: string; d?: string }[] = [
+    { k: "q", t: "这周花 200 刀吃顿晚饭，你建议吗？" },
+    { k: "tool", t: "can_afford", d: "$200 · next 7 days · eating out" },
+    { k: "tool", t: "spending", d: "this month · eating out" },
+    { k: "tool", t: "upcoming_bills", d: "next 7 days" },
+    { k: "check", t: "6 numbers in the reply · all 6 found in the calculations" },
+    { k: "a", t: "可以，但算奢侈一顿。$200 是你平时一顿外食 $36.55 的 5.5 倍，会让本月外食从 $63.45 到 $263.45（平常整月约 $113.01）。如果是纪念日或请客就去吧，本月剩下的外食压一压。" },
+  ];
   return (
-    <div className="relative z-10 mx-auto mb-12 w-full max-w-md self-start lg:mt-10" aria-label="Product preview">
-      <div className="rounded-2xl border border-white/70 bg-white/90 p-5 shadow-float backdrop-blur">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs text-[#5b6b82]">Net worth</p>
-            <p className="tnum text-3xl font-semibold tracking-tight">$66,831</p>
-            <p className="mt-1 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-700">5 banks · 6 accounts</p>
-          </div>
-          <span className="rounded-md bg-[#f1f4f8] px-2 py-1 text-[10px] font-medium text-[#5b6b82]">Preview</span>
-        </div>
-        <svg viewBox={`0 0 ${w} ${h + 4}`} className="mt-4 w-full" aria-hidden="true">
-          <defs><linearGradient id="pv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#10b981" stopOpacity=".25" /><stop offset="1" stopColor="#10b981" stopOpacity="0" /></linearGradient></defs>
-          <path d={`${line} L${w},${h + 4} L0,${h + 4} Z`} fill="url(#pv)" />
-          <path d={line} fill="none" stroke="#10b981" strokeWidth="2.2" strokeLinejoin="round" />
-        </svg>
-        <div className="mt-4 grid grid-cols-3 gap-3 border-t pt-4 text-xs">
-          <div><p className="text-[#5b6b82]">Safe to spend</p><p className="tnum mt-0.5 text-sm font-semibold">$38,084</p></div>
-          <div><p className="text-[#5b6b82]">Bills, 30 days</p><p className="tnum mt-0.5 text-sm font-semibold">$2,687</p></div>
-          <div><p className="text-[#5b6b82]">Subscriptions</p><p className="tnum mt-0.5 text-sm font-semibold">$128/mo</p></div>
+    <section className="relative overflow-hidden bg-[#0a2540] text-white">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 size-[560px] rounded-full opacity-30 blur-[100px]" style={{ background: "conic-gradient(from 90deg, #34d399, #60a5fa, #a78bfa, #f472b6, #34d399)" }} />
+      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.1fr] lg:py-28">
+        <Reveal>
+          <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><span className="ai-orb size-4" />Ask Plainsight</p>
+          <h2 className="mt-4 font-display text-[42px] leading-[1.04] tracking-[-0.01em] sm:text-[56px]">Not “do I have the money?” <span className="text-white/55">You can see that. “Should I?”</span></h2>
+          <p className="mt-6 max-w-md text-[17px] leading-relaxed text-white/70">
+            Ask in your own words, in your own language. Plainsight weighs the question against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call and the reasoning behind it.
+          </p>
+          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-white/70">
+            The AI never does the arithmetic. It picks the calculations, Plainsight runs them on your transactions, and any reply with a number that didn't come out of them is thrown away.
+          </p>
+        </Reveal>
+        <div className="rounded-[22px] border border-white/10 bg-white/[0.04] p-5 font-mono text-[13px] shadow-[0_30px_60px_-30px_rgba(0,0,0,.6)] backdrop-blur sm:p-6">
+          {trace.map((l, i) => (
+            <Reveal key={i} delay={i * 260} className="py-1.5">
+              {l.k === "q" && <p className="font-sans text-[15px] text-white"><span className="mr-2 text-white/40">›</span>{l.t}</p>}
+              {l.k === "tool" && <p className="text-white/80"><span className="mr-2 text-emerald-300">→</span><span className="text-sky-300">{l.t}</span><span className="text-white/45">({l.d})</span><span className="ml-2 text-emerald-300">✓</span></p>}
+              {l.k === "check" && <p className="text-emerald-300"><span className="mr-2">✓</span>{l.t}</p>}
+              {l.k === "a" && <p className="mt-2 rounded-xl bg-white/[0.06] p-4 font-sans text-[15px] leading-relaxed text-white/90">{l.t}</p>}
+            </Reveal>
+          ))}
         </div>
       </div>
-      <div className="absolute -bottom-10 -left-6 w-[78%] rounded-2xl border border-white/70 bg-white/95 p-4 shadow-[0_24px_48px_-16px_rgba(10,37,64,0.35)] backdrop-blur sm:-left-12">
-        <div className="flex justify-end"><span className="rounded-2xl rounded-br-md bg-[#0a2540] px-3 py-1.5 text-xs text-white">Can I afford $400 this week?</span></div>
-        <p className="mt-3 text-xl font-semibold text-emerald-700">Yes</p>
-        <p className="text-xs leading-relaxed text-[#425466]">After the bills due by Nov 29 you have $19,373 free, so $400 leaves $18,973.</p>
-        <p className="mt-2 flex items-center gap-1 text-[11px] font-medium text-accent-foreground"><Sparkles className="size-3" />How this was worked out</p>
-      </div>
-    </div>
+    </section>
   );
 }

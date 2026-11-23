@@ -193,3 +193,19 @@ def test_estimated_tax_follows_the_irs_calendar():
 def test_a_weekly_coffee_is_a_habit_not_a_bill():
     txns = [_cat(_txn(f"c{i}", "chk", date(2026, 9, 1) + timedelta(days=7 * i), -550, "Stumptown Coffee"), "FOOD_AND_DRINK") for i in range(10)]
     assert money.recurring(txns, date(2026, 11, 10)) == []
+
+
+def test_plaid_streams_fill_in_what_short_history_cannot_show():
+    txns = [_txn("n1", "chk", date(2026, 11, 6), -1_799, "Netflix")]
+    streams = [
+        {"stream_id": "s1", "account_id": "chk", "merchant_name": "Netflix", "description": "NETFLIX", "frequency": "MONTHLY", "is_active": True,
+         "status": "MATURE", "last_date": "2026-11-06", "last_amount": {"amount": 17.99}, "average_amount": {"amount": 17.99},
+         "personal_finance_category": {"primary": "ENTERTAINMENT", "detailed": "ENTERTAINMENT_TV_AND_MOVIES"}, "transaction_ids": ["n1"]},
+        {"stream_id": "s2", "account_id": "chk", "merchant_name": "Chase card", "frequency": "MONTHLY", "is_active": True, "status": "MATURE",
+         "last_date": "2026-11-10", "last_amount": {"amount": 500}, "personal_finance_category": {"primary": "LOAN_PAYMENTS", "detailed": "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"}},
+        {"stream_id": "s3", "account_id": "chk", "merchant_name": "Old Gym", "frequency": "MONTHLY", "is_active": False, "status": "TOMBSTONED",
+         "last_date": "2026-05-01", "last_amount": {"amount": 30}, "personal_finance_category": {"primary": "PERSONAL_CARE"}},
+    ]
+    o = money.overview([_acct("chk")], txns, [{"id": "i", "name": "Bank"}], "USD", date(2026, 11, 23), streams)
+    assert [(r["merchant"], r["kind"], r["next_date"], r["source"]) for r in o["recurring"]] == [("Netflix", "subscription", "2026-12-06", "plaid")]
+    assert [u["merchant"] for u in o["upcoming"]] == ["Netflix"]

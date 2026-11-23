@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export type AskAnswer = {
   question: string; intent: string; router: "rules" | "llm"; currency: string; as_of: string;
-  headline: string | null; answer: string; verdict?: "yes" | "tight" | "no";
+  headline: string | null; answer: string; verdict?: "yes" | "comfortable" | "splurge" | "big" | "stretch" | "tight" | "no";
   facts: { label: string; value: string }[]; method: string[];
   transactions: { id: string; date: string; name: string; merchant: string | null; amount_cents: number; category_name: string; account_name: string; logo?: string | null }[];
   items: { merchant: string; date?: string; amount_cents: number; prior_avg_cents?: number; variable?: boolean; logo?: string | null }[];
@@ -24,12 +24,13 @@ export type AskAnswer = {
 type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
 
 const EXAMPLES = [
-  "Can I afford $400 this week?",
-  "How much did I spend on groceries this month?",
-  "What bills are due in the next 2 weeks?",
+  "Should I spend $200 on dinner this week?",
+  "Can I afford a $1,199 iPhone right now?",
+  "How am I doing financially?",
   "What am I paying for subscriptions?",
-  "Where is my money going this month?",
-  "Did I save money last month?",
+  "这个月外出吃饭花了多少？",
+  "How can I save more each month?",
+  "What bills are due in the next 2 weeks?",
 ];
 const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -109,24 +110,25 @@ export default function Ask({ body, hidden, prefill }: { body: Record<string, un
   const chips = turns.length === 0 ? EXAMPLES.slice(0, 4) : busy ? [] : follow;
 
   return (
-    <Card ref={root} className="ask gap-0 overflow-visible p-0" aria-label="Ask about your money">
-      <div className="flex items-start justify-between gap-3 px-6 pt-6">
+    <Card ref={root} className="ask relative gap-0 overflow-visible p-0" aria-label="Ask about your money">
+      <span className={cn("ask-aurora", busy && "on")} aria-hidden="true" />
+      <div className="relative flex items-start justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-6">
         <div className="flex items-center gap-3">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-sky-400 to-violet-400 text-white shadow-sm"><Sparkles className="size-4.5" /></span>
+          <span className={cn("ai-orb size-9 shrink-0", busy && "is-thinking")} aria-hidden="true" />
           <div>
             <h2 className="font-semibold leading-tight">Ask Plainsight</h2>
-            <p className="text-xs text-muted-foreground">Answers come from your own numbers, with the working shown.</p>
+            <p className="text-xs text-muted-foreground">Your planner. Every number checked.</p>
           </div>
         </div>
         {turns.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => { setTurns([]); setOpen(new Set()); input.current?.focus(); }}>
-            <RotateCcw />New conversation
+            <RotateCcw /><span className="sr-only sm:not-sr-only">New conversation</span>
           </Button>
         )}
       </div>
 
       {turns.length > 0 && (
-        <ol ref={thread} className="ask-thread mt-4 flex max-h-[min(68vh,720px)] flex-col gap-5 overflow-y-auto px-6 pt-2 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]">
+        <ol ref={thread} className="ask-thread relative mt-4 flex max-h-[min(72vh,760px)] flex-col gap-5 overflow-y-auto px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]">
           <AnimatePresence initial={false}>
             {turns.map((t, i) => {
               const latest = i === turns.length - 1;
@@ -136,7 +138,7 @@ export default function Ask({ body, hidden, prefill }: { body: Record<string, un
                   initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: "easeOut" }}>
                   <div className="ask-q flex justify-end"><span className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2 text-sm text-primary-foreground">{t.question}</span></div>
                   {t.state === "loading" && (
-                    <div className="ask-a w-fit rounded-2xl rounded-tl-md bg-muted px-4 py-3"><Dots /></div>
+                    <Thinking question={t.question} />
                   )}
                   {t.state === "error" && (
                     <div className="ask-a rounded-2xl rounded-tl-md bg-muted px-4 py-3 text-sm">
@@ -161,7 +163,7 @@ export default function Ask({ body, hidden, prefill }: { body: Record<string, un
         </ol>
       )}
 
-      <div className="space-y-3 px-6 pb-6 pt-4">
+      <div className="relative space-y-3 px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
         {chips.length > 0 && (
           <div className="chips flex flex-wrap items-center gap-2">
             {turns.length > 0 && <span className="text-xs text-muted-foreground">Ask next</span>}
@@ -197,18 +199,56 @@ export default function Ask({ body, hidden, prefill }: { body: Record<string, un
 }
 
 function verdictColor(v?: AskAnswer["verdict"]) {
-  return v === "yes" ? "text-emerald-700" : v === "tight" ? "text-amber-600" : v === "no" ? "text-destructive" : "";
+  return v === "yes" || v === "comfortable" ? "text-emerald-700" : v === "splurge" || v === "big" ? "text-sky-700" : v === "tight" || v === "stretch" ? "text-amber-600" : v === "no" ? "text-destructive" : "";
 }
 
-function Dots() {
+/** What Ask is doing while the model and the calculations run, in the order it really does them. */
+function steps(q: string): string[] {
+  const s = q.toLowerCase();
+  const buy = /afford|should i|buy|spend \$|worth|买|花|吃饭|值得/.test(s);
+  const health = /doing|save|saving|budget|存|预算|财务/.test(s);
+  return [
+    "Reading your accounts",
+    buy ? "Comparing it with how you usually spend" : health ? "Averaging your last six months" : "Finding the transactions that matter",
+    buy ? "Checking bills before your next payday" : "Checking what's coming up",
+    "Writing it up, numbers checked",
+  ];
+}
+
+function Thinking({ question }: { question: string }) {
+  const list = steps(question);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setN((x) => Math.min(x + 1, list.length - 1)), 1300);
+    return () => window.clearInterval(t);
+  }, [list.length]);
   return (
-    <span className="flex gap-1.5" aria-label="Working it out">
-      {[0, 1, 2].map((i) => (
-        <motion.span key={i} className="size-1.5 rounded-full bg-primary" animate={{ opacity: [0.25, 1, 0.25], y: [0, -3, 0] }}
-          transition={{ duration: 1, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }} />
+    <div className="ask-a flex w-full max-w-sm flex-col gap-1.5 rounded-2xl rounded-tl-md border border-white/60 bg-white/70 px-4 py-3 backdrop-blur" role="status" aria-label="Working it out">
+      {list.slice(0, n + 1).map((label, i) => (
+        <motion.p key={label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
+          className={cn("flex items-center gap-2 text-sm", i < n ? "text-muted-foreground" : "")}>
+          {i < n
+            ? <span className="flex size-4 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-700">✓</span>
+            : <span className="ai-orb is-thinking size-4" />}
+          <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>
+        </motion.p>
       ))}
-    </span>
+    </div>
   );
+}
+
+/** Reveals an answer the way it would be spoken: a few words at a time (characters, for Chinese and Japanese). */
+function Streamed({ text, live }: { text: string; live: boolean }) {
+  const parts = useRef<string[]>([]);
+  parts.current = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text) ? Array.from(text) : text.split(/(?<=\s)/);
+  const [n, setN] = useState(live ? 0 : parts.current.length);
+  useEffect(() => {
+    if (!live) return;
+    const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text);
+    const t = window.setInterval(() => setN((x) => { if (x >= parts.current.length) { window.clearInterval(t); return x; } return x + (cjk ? 3 : 2); }), 28);
+    return () => window.clearInterval(t);
+  }, [text, live]);
+  return <>{parts.current.slice(0, n).join("")}{n < parts.current.length && <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-emerald-500/70" />}</>;
 }
 
 function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; onCollapse?: () => void }) {
@@ -219,15 +259,21 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
   const shown = all ? rows : rows.slice(0, 4);
   return (
     <div className="ask-a rounded-2xl rounded-tl-md border bg-card p-4 sm:p-5" aria-live={latest ? "polite" : undefined}>
-      {res.headline && <div className={cn("ask-head tnum text-3xl font-semibold tracking-tight", verdictColor(res.verdict))}>{latest && moneyHeadline ? <Odometer value={res.headline} /> : res.headline}</div>}
-      <p className="mt-1 text-sm leading-relaxed">{res.answer}</p>
-      {res.facts.length > 0 && (
-        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {res.facts.map((f) => (
-            <div key={f.label} className="rounded-xl bg-muted/60 px-3 py-2">
-              <dt className="text-[11px] text-muted-foreground">{f.label}</dt>
+      {res.headline && (
+        <motion.div initial={latest ? { opacity: 0, y: 6, filter: "blur(6px)" } : false} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}
+          className={cn("ask-head tnum font-display text-[32px] leading-[1.1] tracking-[-0.01em] sm:text-4xl", verdictColor(res.verdict))}>
+          {latest && moneyHeadline ? <Odometer value={res.headline} /> : res.headline}
+        </motion.div>
+      )}
+      <p className="mt-2 text-[15px] leading-relaxed text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
+      {res.facts.some((f) => f.label !== "You asked about") && (
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {res.facts.filter((f) => f.label !== "You asked about").slice(0, 6).map((f, i) => (
+            <motion.div key={f.label} initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.5 + i * 0.06 : 0, duration: 0.3 }}
+              className="rounded-xl bg-muted/60 px-3 py-2">
+              <dt className="text-[11px] leading-snug text-muted-foreground">{f.label}</dt>
               <dd className="tnum text-sm font-semibold">{f.value}</dd>
-            </div>
+            </motion.div>
           ))}
         </dl>
       )}
