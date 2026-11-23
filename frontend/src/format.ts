@@ -37,3 +37,10 @@ export function compact(cents: number, currency: string): string {
   if (Math.abs(v) >= 1000) return (v < 0 ? "-" : "") + p + (Math.abs(v) / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k";
   return (v < 0 ? "-" : "") + p + Math.abs(Math.round(v));
 }
+
+export const CATEGORY_LABELS: Record<string, string> = {
+  INCOME: "Income", TRANSFER_IN: "Transfers in", TRANSFER_OUT: "Transfers out", LOAN_PAYMENTS: "Loan payments", BANK_FEES: "Bank fees",
+  ENTERTAINMENT: "Entertainment", FOOD_AND_DRINK: "Food & drink", GENERAL_MERCHANDISE: "Shopping", HOME_IMPROVEMENT: "Home", MEDICAL: "Health",
+  PERSONAL_CARE: "Personal care", GENERAL_SERVICES: "Services & subscriptions", GOVERNMENT_AND_NON_PROFIT: "Taxes & government",
+  TRANSPORTATION: "Transportation", TRAVEL: "Travel", RENT_AND_UTILITIES: "Rent & utilities", OTHER: "Other",
+};

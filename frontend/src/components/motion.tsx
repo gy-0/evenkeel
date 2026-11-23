@@ -36,6 +36,8 @@ export function Odometer({ value, className }: { value: string; className?: stri
           const delay = (digits - ++seen) * 35;
           return (
             <span key={i} className="odo-col">
+              {/* the column is as wide as its final digit, so proportional figures (a serif "1") leave no gap */}
+              <span className="odo-size">{c}</span>
               <span className="odo-strip" style={{ transform: `translateY(-${shown ? d : 0}em)`, ["--odo-delay" as string]: `${delay}ms` }}>
                 {Array.from({ length: 10 }, (_, n) => <span key={n}>{n}</span>)}
               </span>

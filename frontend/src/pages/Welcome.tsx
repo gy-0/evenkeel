@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Check, FileUp, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
-import type { ApiError, Persona, PlaidStatus } from "@/api";
+import type { ApiError, Member, Persona, PlaidStatus } from "@/api";
 import { Brand } from "@/components/Brand";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ const BANKS: Record<string, [string, string][]> = {
 export default function Welcome(p: {
   linked: number; onResume: () => void; personas: Persona[]; plaid: PlaidStatus | null; busy: string | null; error: ApiError | null;
   onDismiss: () => void; onDemo: (id: string) => void; onLink: () => void; onSandbox: (id: string, name: string) => void; onCsv: (t: string) => void;
+  member: Member | null; accountsOn: boolean; onSignIn: () => void; onSignUp: () => void; onSignOut: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const demos = useRef<HTMLElement>(null);
@@ -46,6 +47,9 @@ export default function Welcome(p: {
           </nav>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" className="hidden text-[#425466] sm:inline-flex" onClick={toDemos}>Try a demo</Button>
+            {p.accountsOn && (p.member
+              ? <Button variant="ghost" size="sm" className="text-[#425466]" onClick={p.onSignOut}>Sign out</Button>
+              : <Button variant="ghost" size="sm" className="text-[#425466]" onClick={p.onSignIn}>Sign in</Button>)}
             <Button size="sm" className="h-8 rounded-full px-4" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect a bank <HoverArrow /></Button>
           </div>
         </div>
@@ -71,6 +75,7 @@ export default function Welcome(p: {
               </div>
               {p.plaid && !canLink && <p className="mt-4 text-xs text-[#5b6b82]">Bank linking isn't switched on for this deployment yet. The demos use the same screens.</p>}
               <div className="mt-6 max-w-lg space-y-3 empty:hidden">
+                {p.member && <Notice>Signed in as <b>{p.member.name}</b>. Connect your first bank and it will stay linked and sync on its own.</Notice>}
                 {p.busy && <p className="flex items-center gap-2 text-sm text-[#425466]" role="status"><Loader2 className="size-4 animate-spin" />{p.busy}</p>}
                 {p.error && <ErrorBanner error={p.error} onDismiss={p.onDismiss} />}
                 {p.linked > 0 && (

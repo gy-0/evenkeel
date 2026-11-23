@@ -10,9 +10,9 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, or_, select, update
 
-from . import ai, ask, money, plaid, store, vault
+from . import ai, alerts, ask, money, plaid, store, vault
 from .auth import current_user, public_user
 
 router = APIRouter()
@@ -108,6 +108,7 @@ def build(u: dict) -> dict:
                    "synced_at": max((r.get("synced_at") or 0 for r in rows), default=None)}
     from .plan import goals as _goals
     o["goals"] = _goals(o, o["transactions"], prefs.get("goals", []))
+    o["attention"] = [a for a in alerts.compute(o) if a["kind"] != "weekly"]
     o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", [])}
     return o
 
@@ -206,13 +207,13 @@ def my_remove(item_id: str, request: Request):
     u = _user(request)
     if not u:
         return _err(401, "signed_out", "Sign in first.")
-    r = store.one(select(store.items).where(store.items.c.user_id == u["id"], store.items.c.id == item_id))
+    r = store.one(select(store.items).where(store.items.c.user_id == u["id"], or_(store.items.c.id == item_id, store.items.c.plaid_item_id == item_id)))
     if r:
         try:
             plaid.remove(vault.unseal(r["sealed"])["a"])
         except (plaid.PlaidError, vault.SealError):
             pass
-        store.run(delete(store.items).where(store.items.c.id == item_id))
+        store.run(delete(store.items).where(store.items.c.id == r["id"]))
     return build(u)
 
 

@@ -17,7 +17,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 from .config import env
-from . import ai, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
+from . import ai, alerts, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
 app = FastAPI(title="Plainsight", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -105,6 +105,7 @@ def analyze(req: AnalyzeRequest):
 class OverviewRequest(BaseModel):
     source: str = Field(pattern="^(demo|plaid|csv)$")
     goals: list[dict] = Field(default_factory=list, max_length=20)
+    hidden: list[str] = Field(default_factory=list, max_length=200)
     persona_id: str | None = None
     connections: list[str] = Field(default_factory=list, max_length=10)
     csv_text: str | None = Field(default=None, max_length=csvimport.MAX_BYTES * 2)
@@ -305,6 +306,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
         if req.source == "demo":
             o["smoothing_rows"] = None
         o["goals"] = plan.goals(o, o["transactions"], req.goals)
+        o["attention"] = [a for a in alerts.compute({**o, "prefs": {"hidden": req.hidden}}) if a["kind"] != "weekly"]
         return o
     except vault.SealError as exc:
         return error(401, "connection_invalid", str(exc))

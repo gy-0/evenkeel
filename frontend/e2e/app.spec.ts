@@ -128,3 +128,28 @@ test("⌘K palette opens, finds an account and hands a question to Ask", async (
   await page.getByRole("dialog").getByRole("option", { name: /SEP IRA/ }).click();
   await expect(page.getByRole("dialog").getByText("Recent transactions")).toBeVisible();
 });
+
+test("create an account with a passkey, sign out and back in", async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await page.getByPlaceholder("First name").fill("Ana");
+  await page.getByRole("button", { name: "Create account with a passkey" }).click();
+  await expect(page.getByText("Signed in as")).toContainText("Ana");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page.getByText("Signed in as")).toContainText("Ana");
+});
+
+test("demo overview shows the 30-day forecast, goals and editable transactions prompt", async ({ page }) => {
+  await page.goto("/?demo=diego");
+  await expect(page.getByText("Next 30 days", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Counts paychecks from/)).toBeVisible();
+  await page.getByRole("navigation", { name: "Sections" }).first().getByRole("button", { name: /^Transactions/ }).click();
+  await page.locator("li.cursor-pointer").first().click();
+  await expect(page.getByRole("dialog")).toContainText("needs a free account");
+});

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, ChevronDown, RotateCcw, Sparkles } from "lucide-react";
-import { postJson, type ApiError } from "@/api";
+import { postJson, type ApiError, type GoalSpec } from "@/api";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Odometer } from "@/components/motion";
 import AnswerCards, { Tip, type Card as AnswerCard } from "@/components/AnswerCards";
@@ -22,6 +22,8 @@ export type AskAnswer = {
   checked?: boolean;
   widgets?: AnswerCard[];
   tip?: string;
+  goal?: GoalSpec;
+  asks_left?: number | null;
 };
 
 type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
@@ -64,7 +66,9 @@ function useTypewriter(active: boolean): string {
   return text;
 }
 
-export default function Ask({ body, hidden, prefill }: { body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null }) {
+export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, className }: {
+  body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null; endpoint?: string; onGoal?: (g: GoalSpec) => void; className?: string;
+}) {
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -96,7 +100,7 @@ export default function Ask({ body, hidden, prefill }: { body: Record<string, un
     setTurns((ts) => [...ts.slice(-19), { id, question: text, state: "loading" }]);
     try {
       const history = turns.filter((t) => t.state === "done" && t.res).slice(-6).map((t) => ({ question: t.question, answer: t.res!.answer }));
-      const res = await postJson<AskAnswer>("/api/ask", { ...body, question: text, hidden, history });
+      const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history });
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "done", res } : t)));
     } catch (e) {
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "error", err: e as ApiError } : t)));
@@ -113,7 +117,7 @@ export default function Ask({ body, hidden, prefill }: { body: Record<string, un
   const chips = turns.length === 0 ? EXAMPLES.slice(0, 4) : busy ? [] : follow;
 
   return (
-    <Card ref={root} className="ask relative gap-0 overflow-visible p-0" aria-label="Ask about your money">
+    <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", className)} aria-label="Ask about your money">
       <span className={cn("ask-aurora", busy && "on")} aria-hidden="true" />
       <div className="relative flex items-start justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-6">
         <div className="flex items-center gap-3">
@@ -150,7 +154,7 @@ export default function Ask({ body, hidden, prefill }: { body: Record<string, un
                     </div>
                   )}
                   {t.state === "done" && t.res && (expanded
-                    ? <Answer res={t.res} latest={latest} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
+                    ? <Answer res={t.res} latest={latest} onGoal={onGoal} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
                     : (
                       <button className="ask-a ask-collapsed flex w-full items-baseline gap-3 rounded-2xl rounded-tl-md bg-muted/70 px-4 py-2.5 text-left text-sm hover:bg-muted"
                         onClick={() => setOpen((s) => new Set(s).add(t.id))} aria-expanded="false">
@@ -179,7 +183,7 @@ export default function Ask({ body, hidden, prefill }: { body: Record<string, un
           </div>
         )}
         <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-          <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)]">
+          <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 dark:bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)]">
             {turns.length === 0 && <span className="ask-shimmer" aria-hidden="true" />}
             <Sparkles className="size-4 shrink-0 text-brand" />
             <div className="relative min-w-0 flex-1">
@@ -226,7 +230,7 @@ function Thinking({ question }: { question: string }) {
     return () => window.clearInterval(t);
   }, [list.length]);
   return (
-    <div className="ask-a flex w-full max-w-sm flex-col gap-1.5 rounded-2xl rounded-tl-md border border-white/60 bg-white/70 px-4 py-3 backdrop-blur" role="status" aria-label="Working it out">
+    <div className="ask-a flex w-full max-w-sm flex-col gap-1.5 rounded-2xl rounded-tl-md border border-white/60 bg-white/70 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-white/5" role="status" aria-label="Working it out">
       {list.slice(0, n + 1).map((label, i) => (
         <motion.p key={label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
           className={cn("flex items-center gap-2 text-sm", i < n ? "text-muted-foreground" : "")}>
@@ -254,7 +258,16 @@ function Streamed({ text, live }: { text: string; live: boolean }) {
   return <>{parts.current.slice(0, n).join("")}{n < parts.current.length && <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-emerald-500/70" />}</>;
 }
 
-function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; onCollapse?: () => void }) {
+function GoalButton({ goal, onGoal }: { goal: GoalSpec; onGoal: (g: GoalSpec) => void }) {
+  const [done, setDone] = useState(false);
+  return (
+    <Button size="sm" className="mt-3 rounded-full" disabled={done} onClick={() => { onGoal(goal); setDone(true); }}>
+      {done ? "Tracking it on your Overview" : `Track “${goal.label}” every month`}
+    </Button>
+  );
+}
+
+function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: boolean; onCollapse?: () => void; onGoal?: (g: GoalSpec) => void }) {
   const cur = res.currency;
   const moneyHeadline = !!res.headline && /^[−+-]?C?\$[\d,]/.test(res.headline);
   const [all, setAll] = useState(false);
@@ -282,6 +295,8 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
         </dl>
       )}
       {res.tip && <Tip text={res.tip} />}
+      {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} />}
+      {typeof res.asks_left === "number" && res.asks_left <= 3 && <p className="mt-3 text-xs text-muted-foreground">{res.asks_left} AI answers left this month on the free plan. Plus answers without limits.</p>}
       {rows.length > 0 && (
         <ul className="mt-3 divide-y">
           {shown.map((r) => r.kind === "item" ? (

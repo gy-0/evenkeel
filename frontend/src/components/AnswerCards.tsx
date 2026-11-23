@@ -21,7 +21,7 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
     <div className={cn("mt-4 grid gap-3", cards.length > 1 && "sm:grid-cols-2")}>
       {cards.map((c, i) => (
         <motion.section key={c.id} initial={live ? { opacity: 0, y: 10 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: live ? 0.35 + i * 0.12 : 0, duration: 0.45, ease }}
-          className={cn("answer-card rounded-xl border bg-gradient-to-b from-white to-[#f8fafc] p-4", cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1 && "sm:col-span-2")}>
+          className={cn("answer-card rounded-xl border bg-gradient-to-b from-white to-[#f8fafc] dark:from-card dark:to-card p-4", cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1 && "sm:col-span-2")}>
           <h4 className="mb-3 text-xs font-medium text-muted-foreground">{c.title}</h4>
           {c.type === "bars" && <Bars c={c} cur={cur} live={live} />}
           {c.type === "meter" && <Meter c={c} live={live} />}
@@ -36,7 +36,7 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
 
 export function Tip({ text }: { text: string }) {
   return (
-    <div className="mt-3 flex gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-4 py-3 text-sm text-emerald-950">
+    <div className="mt-3 flex gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-4 py-3 text-sm text-emerald-950 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100">
       <Lightbulb className="mt-0.5 size-4 shrink-0 text-emerald-600" />
       <p>{text}</p>
     </div>
@@ -55,9 +55,9 @@ function Bars({ c, cur, live }: { c: Extract<Card, { type: "bars" }>; cur: strin
             </span>
             <span className={cn("tnum shrink-0", r.highlight ? "font-semibold" : "text-muted-foreground")}>{money(r.cents, cur, true)}</span>
           </div>
-          <div className="relative h-2 rounded-full bg-[#eef2f6]">
+          <div className="relative h-2 rounded-full bg-[#eef2f6] dark:bg-white/10">
             <motion.div {...grow(i, live)} style={{ width: `${(Math.abs(r.cents) / max) * 100}%`, transformOrigin: "left" }}
-              className={cn("h-full rounded-full", r.highlight ? "bg-gradient-to-r from-emerald-500 to-teal-400" : r.muted ? "bg-[#cfd8e3]" : "bg-[#0a2540]/70")} />
+              className={cn("h-full rounded-full", r.highlight ? "bg-gradient-to-r from-emerald-500 to-teal-400" : r.muted ? "bg-[#cfd8e3]" : "bg-[#0a2540]/70 dark:bg-white/60")} />
             {r.mark_cents ? <span className="absolute -top-0.5 h-3 w-0.5 rounded bg-[#0a2540]" style={{ left: `${(r.mark_cents / max) * 100}%` }} title="A usual month" /> : null}
           </div>
         </div>
@@ -77,7 +77,7 @@ function Meter({ c, live }: { c: Extract<Card, { type: "meter" }>; live: boolean
         {c.after !== null && c.after !== c.before ? <><span className="text-muted-foreground">{c.before}</span> → {c.after}</> : c.before}
         <span className="ml-1.5 font-sans text-sm text-muted-foreground">{c.unit}</span>
       </p>
-      <div className="relative mt-4 h-2.5 rounded-full bg-[#eef2f6]">
+      <div className="relative mt-4 h-2.5 rounded-full bg-[#eef2f6] dark:bg-white/10">
         <motion.div initial={live ? { width: 0 } : false} animate={{ width: pct(now) }} transition={{ delay: live ? 0.3 : 0, duration: 0.9, ease }}
           className={cn("h-full rounded-full bg-gradient-to-r", tone)} />
         {c.after !== null && c.after !== c.before && <span className="absolute top-0 h-full rounded-r-full bg-[#0a2540]/10" style={{ left: pct(c.after), width: `calc(${pct(c.before)} - ${pct(c.after)})` }} />}
@@ -91,13 +91,13 @@ function Meter({ c, live }: { c: Extract<Card, { type: "meter" }>; live: boolean
   );
 }
 
-const SPLIT = ["bg-[#0a2540]", "bg-sky-400", "bg-emerald-500", "bg-violet-400"];
+const SPLIT = ["bg-[#0a2540] dark:bg-white/80", "bg-sky-400", "bg-emerald-500", "bg-violet-400"];
 function Split({ c, cur, live }: { c: Extract<Card, { type: "split" }>; cur: string; live: boolean }) {
   const sum = Math.max(c.parts.reduce((s, p) => s + Math.max(0, p.cents), 0), c.total, 1);
   return (
     <div>
       <p className="tnum font-display text-3xl leading-none">{money(c.total, cur)}<span className="ml-1.5 font-sans text-sm text-muted-foreground">a month in</span></p>
-      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-[#eef2f6]">
+      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-[#eef2f6] dark:bg-white/10">
         {c.parts.map((p, i) => (
           <motion.div key={p.label} initial={live ? { width: 0 } : false} animate={{ width: `${(Math.max(0, p.cents) / sum) * 100}%` }}
             transition={{ delay: live ? 0.3 + i * 0.12 : 0, duration: 0.7, ease }} className={cn("h-full border-r-2 border-white last:border-r-0", SPLIT[i])} />
@@ -168,7 +168,7 @@ function Bar({ i, h, live, partial, last, up }: { i: number; h: number; live: bo
   return (
     <motion.div initial={live ? { scaleY: 0 } : false} animate={{ scaleY: 1 }} transition={{ delay: live ? 0.2 + i * 0.06 : 0, duration: 0.6, ease }}
       style={{ height: `${h}%`, transformOrigin: up ? "bottom" : "top" }}
-      className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-rose-400/80" : last ? "bg-gradient-to-t from-emerald-500 to-teal-400" : "bg-[#0a2540]/70", partial && "opacity-60")} />
+      className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-rose-400/80" : last ? "bg-gradient-to-t from-emerald-500 to-teal-400" : "bg-[#0a2540]/70 dark:bg-white/60", partial && "opacity-60")} />
   );
 }
 

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarClock, HandCoins, House, Landmark, Plus, Search, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { Badge } from "@/components/ui/badge";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 
-export type Tab = "home" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy";
+export type Tab = "home" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy" | "settings";
 export const NAV: { id: Tab; label: string; icon: LucideIcon; plus?: boolean }[] = [
   { id: "home", label: "Overview", icon: House },
   { id: "accounts", label: "Accounts", icon: Landmark },
@@ -14,18 +14,20 @@ export const NAV: { id: Tab; label: string; icon: LucideIcon; plus?: boolean }[]
   { id: "recurring", label: "Recurring", icon: CalendarClock },
   { id: "smoothing", label: "Paycheck", icon: HandCoins, plus: true },
   { id: "privacy", label: "Privacy & data", icon: ShieldCheck },
+  { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
-export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLabel, onAction, children, institutions = [], currency = "USD", onSearch }: {
+export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLabel, onAction, children, institutions = [], currency = "USD", onSearch, bell, cta }: {
   tab: Tab; onTab: (t: Tab) => void; sourceLabel: string; sourceNote?: string; actionLabel: string; onAction: () => void; children: React.ReactNode;
-  institutions?: { id: string; name: string; logo?: string | null; cents: number }[]; currency?: string; onSearch?: () => void;
+  institutions?: { id: string; name: string; logo?: string | null; cents: number }[]; currency?: string; onSearch?: () => void; bell?: React.ReactNode; cta?: React.ReactNode;
 }) {
   return (
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-card/60 backdrop-blur lg:flex">
-        <div className="flex h-16 items-center px-5">
+        <div className="flex h-16 items-center justify-between pl-5 pr-3">
           <button onClick={() => onTab("home")} aria-label="Plainsight overview"><Brand /></button>
+          {bell}
         </div>
         {onSearch && (
           <div className="px-3 pb-3">
@@ -68,6 +70,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           <p className="truncate text-sm font-medium">{sourceLabel}</p>
           {sourceNote && <p className="mt-0.5 truncate text-xs text-muted-foreground">{sourceNote}</p>}
           <Button variant="outline" size="sm" className="mt-3 w-full" onClick={onAction}><Plus />{actionLabel}</Button>
+          {cta && <div className="mt-2 [&>button]:w-full">{cta}</div>}
         </div>
       </aside>
 
@@ -75,8 +78,9 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl lg:hidden">
         <Brand />
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => onTab("privacy")} aria-label="Privacy & data"><ShieldCheck /></Button>
-          <Button variant="outline" size="sm" onClick={onAction}><Plus />{actionLabel}</Button>
+          {bell ?? cta}
+          <Button variant="ghost" size="icon" onClick={() => onTab("settings")} aria-label="Settings"><Settings2 /></Button>
+          <Button variant="outline" size="sm" onClick={onAction} aria-label={actionLabel}><Plus /><span className="hidden min-[400px]:inline">{actionLabel}</span></Button>
         </div>
       </header>
 
@@ -86,7 +90,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
 
       {/* Mobile tab bar */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
-        {NAV.filter((n) => n.id !== "privacy").map((n) => (
+        {NAV.filter((n) => n.id !== "privacy" && n.id !== "settings").map((n) => (
           <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
             className={cn("flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium", tab === n.id ? "text-primary" : "text-muted-foreground")}>
             <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />

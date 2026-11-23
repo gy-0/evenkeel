@@ -3,6 +3,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "rec
 import { ArrowDownRight, ArrowUpRight, CircleAlert, Info, Lightbulb, TrendingUp } from "lucide-react";
 import type { Overview, Recurring } from "@/api";
 import Ask from "@/Ask";
+import { AttentionPanel, ForecastCard, GoalsCard } from "@/components/Planning";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +23,10 @@ function greeting() {
   return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-export default function Home({ d, onTab, hidden, askBody, askPrefill }: { d: Overview; onTab: (t: Tab) => void; hidden: string[]; askBody: Record<string, unknown> | null; askPrefill?: { q: string; n: number } | null }) {
+export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefill, onAsk, onGoal, onRemoveGoal }: {
+  d: Overview; onTab: (t: Tab) => void; hidden: string[]; askBody: Record<string, unknown> | null; askEndpoint?: string; askPrefill?: { q: string; n: number } | null;
+  onAsk: (q: string) => void; onGoal: (g: NonNullable<Overview["goals"]>[number] | import("@/api").GoalSpec) => void; onRemoveGoal: (i: number) => void;
+}) {
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
   const due = upcoming.reduce((s, r) => s + r.amount_cents, 0);
   const missing = d.source.missing ?? [];
@@ -34,9 +38,18 @@ export default function Home({ d, onTab, hidden, askBody, askPrefill }: { d: Ove
         <h1 className="mt-1 font-display text-[40px] leading-none tracking-[-0.01em]">Here's where your money stands</h1>
       </div>
 
+      {!!d.attention?.length && <AttentionPanel items={d.attention} />}
+
       <Reveal><NetWorthCard d={d} unknown={unknown} due={due} onTab={onTab} /></Reveal>
 
-      {askBody && !unknown && <Reveal delay={80}><Ask key={JSON.stringify(askBody).length + d.as_of + d.counts.transactions} body={askBody} hidden={hidden} prefill={askPrefill} /></Reveal>}
+      {askBody && !unknown && <Reveal delay={80}><Ask key={JSON.stringify(askBody).length + d.as_of + d.counts.transactions} body={askBody} endpoint={askEndpoint} hidden={hidden} prefill={askPrefill} onGoal={onGoal} /></Reveal>}
+
+      {!unknown && d.forecast && (
+        <Reveal delay={100} className="grid gap-x-14 gap-y-10 lg:grid-cols-5">
+          <ForecastCard f={d.forecast} cur={d.currency} className="lg:col-span-3" />
+          <GoalsCard goals={d.goals ?? []} cur={d.currency} className="lg:col-span-2" onRemove={onRemoveGoal} onAsk={() => onAsk("Help me set a monthly cap for eating out")} />
+        </Reveal>
+      )}
 
       <Reveal delay={140} className="grid gap-x-14 lg:grid-cols-2">
         <SpendingCard d={d} />
