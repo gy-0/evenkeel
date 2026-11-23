@@ -78,3 +78,36 @@ def test_stripe_webhook_turns_on_plus_and_off_again(client, monkeypatch):  # noq
     assert client.get("/api/me").json()["user"]["plan"] == "plus"
     post({"type": "customer.subscription.deleted", "data": {"object": {"customer": "cus_1", "status": "canceled"}}})
     assert client.get("/api/me").json()["user"]["plan"] == "free"
+
+
+def test_dodo_webhook_turns_on_plus_and_off_again(client, monkeypatch):  # noqa: F811
+    import base64
+    import hashlib
+    import hmac
+    import time as t
+    key = base64.b64encode(b"dodo-test-secret").decode()
+    monkeypatch.setenv("DODO_PAYMENTS_WEBHOOK_KEY", "whsec_" + key)
+    uid = sign_in(client)
+
+    def post(event, good=True):
+        body = json.dumps(event).encode()
+        wid, ts = "msg_1", str(int(t.time()))
+        sig = base64.b64encode(hmac.new(b"dodo-test-secret" if good else b"x", f"{wid}.{ts}.".encode() + body, hashlib.sha256).digest()).decode()
+        return client.post("/api/dodo/webhook", content=body, headers={"webhook-id": wid, "webhook-timestamp": ts, "webhook-signature": f"v1,{sig}"})
+    active = {"type": "subscription.active", "data": {"payload_type": "Subscription", "subscription_id": "sub_1", "status": "active",
+                                                      "customer": {"customer_id": "cus_d1", "email": "a@b.c"}, "metadata": {"user_id": uid},
+                                                      "next_billing_date": "2027-01-01T00:00:00Z"}}
+    assert post(active, good=False).status_code == 400
+    assert post(active).status_code == 200
+    assert client.get("/api/me").json()["user"]["plan"] == "plus"
+    post({"type": "subscription.cancelled", "data": {"subscription_id": "sub_1", "status": "cancelled", "customer": {"customer_id": "cus_d1"}}})
+    assert client.get("/api/me").json()["user"]["plan"] == "free"
+
+
+def test_dodo_is_preferred_when_configured(monkeypatch):
+    from plainsight import billing
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test")
+    assert billing.provider() == "stripe"
+    for k, v in {"DODO_PAYMENTS_API_KEY": "k", "DODO_PRODUCT_MONTHLY": "pdt_m", "DODO_PRODUCT_YEARLY": "pdt_y"}.items():
+        monkeypatch.setenv(k, v)
+    assert billing.provider() == "dodo"

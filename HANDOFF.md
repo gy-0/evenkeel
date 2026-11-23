@@ -91,8 +91,8 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - Accounts: passkeys (`auth.py`), SQLAlchemy store (`store.py`; Postgres via DATABASE_URL/POSTGRES_URL, SQLite locally). Accounts switch on only when a real database is configured on Vercel (`/api/me` → `accounts_enabled`).
 - Members' banks live server-side (`me.py`): incremental `/transactions/sync`, edits and rules, goals, Free limits (2 banks, 90 days, 10 AI answers/month).
 - `jobs.py`: verified Plaid webhook (PLAID_WEBHOOK_URL), daily Vercel cron `/api/cron/daily` (CRON_SECRET), alerts (`alerts.py`) pushed with our own Web Push (`webpush.py`, PLAINSIGHT_VAPID_PRIVATE).
-- `billing.py`: Stripe Checkout with inline prices + portal + signed webhook. Needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (endpoint /api/stripe/webhook; events checkout.session.completed, customer.subscription.*).
+- `billing.py`: Dodo Payments (preferred; Merchant of Record, accepts sellers with a Chinese ID) or Stripe. Dodo needs DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY, DODO_PRODUCT_MONTHLY, DODO_PRODUCT_YEARLY (+ DODO_PAYMENTS_ENV=test while testing); webhook /api/dodo/webhook, events subscription.*. Stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (/api/stripe/webhook).
 - `plan.py`: 30-day cash forecast (steady paychecks only) and monthly goal caps; Ask's `set_goal` tool proposes one.
 - Frontend: Settings page, bell, Planning cards (attention, forecast, goals), transaction edit sheet, MobileAsk orb, RevealDialog, dark theme (app only), /zh landing (`copy.ts`), FreeTools.
-- Set on Vercel already: PLAINSIGHT_VAPID_PRIVATE, CRON_SECRET, PLAID_WEBHOOK_URL. Still needed from the owner: a Postgres database (Vercel → Storage → Neon), Stripe keys.
+- Set on Vercel already: PLAINSIGHT_VAPID_PRIVATE, CRON_SECRET, PLAID_WEBHOOK_URL. Still needed from the owner: a Postgres database (Vercel → Storage → Neon), Dodo Payments keys and products.
 - Do not set PLAINSIGHT_SEAL_KEY in production: the sealing key falls back to PLAID_SECRET, and changing it invalidates every saved connection.
