@@ -50,8 +50,10 @@ def link_token(user_id: str) -> str:
     # Banks that sign in on their own site (Chase, Bank of America, Wells Fargo, Capital One, ...) send the user back to
     # this address with ?oauth_state_id=…; it must be registered under Allowed redirect URIs in the Plaid dashboard.
     redirect = os.environ.get("PLAID_REDIRECT_URI")
+    hook = os.environ.get("PLAID_WEBHOOK_URL")
     return call("/link/token/create", {
         **({"redirect_uri": redirect} if redirect else {}),
+        **({"webhook": hook} if hook else {}),
         "client_name": "Plainsight",
         "language": "en",
         "country_codes": ["US", "CA"],
@@ -86,11 +88,14 @@ def custom_user(persona_id: str = "maya") -> str:  # amounts are sent as USD so 
 
 def sandbox_public_token(institution_id: str) -> str:
     base = {"institution_id": institution_id, "initial_products": ["transactions"]}
+    hook = os.environ.get("PLAID_WEBHOOK_URL")
     attempts = (
         {**base, "options": {"override_username": "user_custom", "override_password": custom_user(SANDBOX_PERSONA.get(institution_id, "maya")), "transactions": {"days_requested": 730}}},
         {**base, "options": {"override_username": "user_transactions_dynamic", "override_password": "pass_good", "transactions": {"days_requested": 730}}},
         {**base, "options": {"override_username": "user_good", "override_password": "pass_good"}},
     )
+    if hook:
+        attempts = tuple({**b, "options": {**b["options"], "webhook": hook}} for b in attempts)
     last: PlaidError | None = None
     for body in attempts:
         try:
@@ -171,3 +176,29 @@ def recurring(access_token: str) -> list[dict]:
         return call("/transactions/recurring/get", {"access_token": access_token}, timeout=20).get("outflow_streams", [])
     except PlaidError:
         return []
+
+
+def sync_changes(access_token: str, cursor: str | None) -> tuple[list[dict], list[dict], list[str], str | None, str | None]:
+    """Changes since `cursor` via /transactions/sync: (added, modified, removed ids, next cursor, update status).
+    A mutation during pagination restarts from the same cursor, as Plaid asks."""
+    for _ in range(4):
+        added, modified, removed, cur, status = [], [], [], cursor, None
+        try:
+            while True:
+                body = {"access_token": access_token, "count": 500, **({"cursor": cur} if cur else {})}
+                d = call("/transactions/sync", body)
+                added += d.get("added", [])
+                modified += d.get("modified", [])
+                removed += [t["transaction_id"] for t in d.get("removed", [])]
+                status = d.get("transactions_update_status") or status
+                cur = d.get("next_cursor")
+                if not d.get("has_more"):
+                    return added, modified, removed, cur, status
+        except PlaidError as exc:
+            if exc.code != "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION":
+                raise
+    raise PlaidError("plaid_busy", "Plaid is updating this bank right now. Try again in a minute.")
+
+
+def webhook_verification_key(key_id: str) -> dict:
+    return call("/webhook_verification_key/get", {"key_id": key_id}).get("key", {})

@@ -1,0 +1,82 @@
+"""What's worth interrupting someone for, decided from their overview. Each alert has a dedupe key, so it is raised
+once however often the daily job or a bank webhook runs.
+"""
+from __future__ import annotations
+
+import statistics
+from collections import defaultdict
+from datetime import date, timedelta
+
+from .explain import money as fmt
+from .money import counts_as_flow, merchant_key
+
+
+def compute(o: dict, today: date | None = None) -> list[dict]:
+    today = today or date.fromisoformat(o["as_of"])
+    cur = o["currency"]
+    m = lambda c: fmt(c, cur)  # noqa: E731
+    out: list[dict] = []
+    hidden = set(o.get("prefs", {}).get("hidden", []))
+    upcoming = [u for u in o.get("upcoming", []) if f'{u["account_id"]}|{u["merchant"]}' not in hidden]
+
+    # Bills in the next three days that the spendable cash can't cover.
+    soon = [u for u in upcoming if today.isoformat() <= u["next_date"] <= (today + timedelta(days=3)).isoformat()]
+    due = sum(u["amount_cents"] for u in soon)
+    cash = o["cash"]["available_cents"]
+    if soon and due > cash:
+        out.append({"kind": "low_balance", "title": "Not enough cash for bills due soon",
+                    "body": f"{len(soon)} bills totalling {m(due)} are due by {(today + timedelta(days=3)):%b %-d}, and you have {m(cash)} available.",
+                    "dedupe": f"low:{today.isoformat()}"})
+
+    # Large bills due tomorrow.
+    for u in upcoming:
+        if u["next_date"] == (today + timedelta(days=1)).isoformat() and u["amount_cents"] >= 5000:
+            out.append({"kind": "bill_tomorrow", "title": f"{u['merchant'][:40]} is due tomorrow",
+                        "body": f"{'About ' if u.get('variable') else ''}{m(u['amount_cents'])} from your linked account.",
+                        "dedupe": f"due:{u['merchant']}:{u['next_date']}"})
+
+    # Price rises on recurring charges in the last five weeks.
+    for r in o.get("recurring", []):
+        pc = r.get("price_change")
+        if pc and pc["date"] >= (today - timedelta(days=35)).isoformat():
+            out.append({"kind": "price_up", "title": f"{r['merchant'][:40]} went up",
+                        "body": f"From {m(pc['from_cents'])} to {m(pc['to_cents'])} a charge, about {m((pc['to_cents'] - pc['from_cents']) * 12 if r['cadence'] == 'monthly' else pc['to_cents'] - pc['from_cents'])} more a year.",
+                        "dedupe": f"price:{r['merchant']}:{pc['date']}"})
+
+    # Unusual charges in the last two days: far above what that merchant usually costs, or big and new.
+    txns = [t for t in o.get("transactions", []) if t["amount_cents"] < 0 and counts_as_flow(t) and not t.get("pending")]
+    by = defaultdict(list)
+    for t in txns:
+        by[merchant_key(t.get("merchant") or t["name"])].append(-t["amount_cents"])
+    for t in txns:
+        if t["date"] < (today - timedelta(days=2)).isoformat():
+            continue
+        amt = -t["amount_cents"]
+        past = by[merchant_key(t.get("merchant") or t["name"])]
+        others = [a for a in past if a != amt] or []
+        typical = statistics.median(others) if len(others) >= 3 else None
+        if (typical and amt >= 10_000 and amt > typical * 3) or (not others and amt >= 50_000):
+            name = t.get("merchant") or t["name"]
+            out.append({"kind": "unusual", "title": f"Unusual charge: {name[:40]}",
+                        "body": f"{m(amt)} on {date.fromisoformat(t['date']):%b %-d}" + (f", about {round(amt / typical)}× what it usually costs." if typical else ", the first charge from them."),
+                        "dedupe": f"unusual:{t['id']}"})
+
+    # Paycheck (or client payment) landed.
+    for t in o.get("transactions", []):
+        if t["amount_cents"] >= 50_000 and t["category"] == "INCOME" and t["date"] >= (today - timedelta(days=1)).isoformat():
+            out.append({"kind": "income", "title": "Money in", "body": f"{m(t['amount_cents'])} from {(t.get('merchant') or t['name'])[:40]} landed.",
+                        "dedupe": f"income:{t['id']}"})
+
+    # Monday recap of the past week.
+    if today.weekday() == 0:
+        week = [t for t in txns if (today - timedelta(days=7)).isoformat() <= t["date"] < today.isoformat()]
+        spent = sum(-t["amount_cents"] for t in week)
+        weeks = []
+        for k in range(2, 10):
+            s, e = today - timedelta(days=7 * k), today - timedelta(days=7 * (k - 1))
+            weeks.append(sum(-t["amount_cents"] for t in txns if s.isoformat() <= t["date"] < e.isoformat()))
+        usual = int(statistics.median(weeks)) if any(weeks) else 0
+        delta = "" if not usual else f", {round(abs(spent - usual) / usual * 100)}% {'more' if spent > usual else 'less'} than a usual week ({m(usual)})"
+        out.append({"kind": "weekly", "title": "Your week in money", "body": f"You spent {m(spent)} last week{delta}. {len([u for u in upcoming if u['next_date'] <= (today + timedelta(days=7)).isoformat()])} bills are due this week.",
+                    "dedupe": f"weekly:{today.isoformat()}"})
+    return out

@@ -49,6 +49,11 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {"period": {"type": "string", "enum": ["this_month", "last_month"]}}, "required": ["period"]}}},
     {"type": "function", "function": {"name": "search_transactions", "description": "Find individual transactions whose merchant or description contains some text, newest first.",
         "parameters": {"type": "object", "properties": {"text": {"type": "string"}, "period": {"type": "string", "enum": PERIOD_ENUM}}, "required": ["text"]}}},
+    {"type": "function", "function": {"name": "set_goal", "description": "Propose a monthly spending cap the user can track, e.g. 'eating out under $300 a month'. Shows this month's progress and a button for the user to confirm. Use when they ask to budget, limit or cut back on something.",
+        "parameters": {"type": "object", "properties": {
+            "amount_dollars": {"type": "number"}, "category": {"type": "string", "enum": CATEGORY_ENUM},
+            "subcategory": {"type": "string", "enum": list(SUB_NAMES)}, "label": {"type": "string", "description": "Short English label, e.g. 'Eating out'"}},
+            "required": ["amount_dollars", "label"]}}},
     {"type": "function", "function": {"name": "accounts", "description": "Every linked account with its bank, type and balance.", "parameters": {"type": "object", "properties": {}}}},
 ]
 
@@ -97,6 +102,28 @@ def _search(o: dict, txns: list[dict], text: str, period: str | None) -> dict:
             "answer": f"{len(rows)} transactions match “{text}”.", "facts": [], "items": [],
             "transactions": [{k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name", "logo")} for t in rows],
             "method": [f"Searched transaction names for “{text}”" + (f" in {period.replace('_', ' ')}" if period else "") + "."], "suggestions": []}
+
+
+def _goal(o: dict, txns: list[dict], args: dict) -> dict:
+    from .plan import goals
+    cur = o["currency"]
+    sub = args.get("subcategory") if args.get("subcategory") in SUB_NAMES else None
+    cat = "FOOD_AND_DRINK" if sub else (args.get("category") if args.get("category") in CATEGORY_NAMES else None)
+    amt = args.get("amount_dollars")
+    if not (isinstance(amt, (int, float)) and amt > 0) or not (cat or sub):
+        raise ValueError("A goal needs an amount and a category")
+    label = re.sub(r"[^\w\s&'-]", "", str(args.get("label") or CATEGORY_NAMES.get(cat or "", "Spending")))[:30].strip() or "Spending"
+    g = goals(o, txns, [{"id": "proposed", "kind": "cap", "category": cat, "subcategory": sub, "cents": int(round(amt * 100)), "label": label}])[0]
+    facts = [{"label": "Monthly cap", "value": fmt(g["cents"], cur)}, {"label": "Spent so far this month", "value": fmt(g["spent_cents"], cur)},
+             {"label": "On pace for", "value": fmt(g["pace_cents"], cur)}]
+    status = {"on_track": "on track", "at_risk": "on pace to go over", "over": "already over"}[g["status"]]
+    return {"question": "goal", "intent": "goal", "currency": cur, "as_of": o["as_of"], "headline": f"{label}: {fmt(g['cents'], cur)} a month",
+            "answer": f"So far this month you've spent {fmt(g['spent_cents'], cur)} on {label.lower()}, so you're {status}.", "facts": facts,
+            "items": [], "transactions": [], "suggestions": [], "goal": {k: g[k] for k in ("kind", "category", "subcategory", "cents", "label")},
+            "widgets": [{"id": "goal_1", "type": "bars", "title": f"{label} this month", "rows": [
+                {"label": "Spent so far", "cents": g["spent_cents"], "highlight": True}, {"label": "On pace for", "cents": g["pace_cents"]},
+                {"label": "Your cap", "cents": g["cents"], "muted": True}]}],
+            "method": ["Spending this month in that category, excluding transfers and card payoffs; pace assumes the rest of the month goes like the days so far."]}
 
 
 def _accounts(o: dict) -> dict:
@@ -151,6 +178,8 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         return _search(o, txns, str(args.get("text") or "")[:40], args.get("period") if args.get("period") in PERIODS else None), None
     elif name == "accounts":
         return _accounts(o), None
+    elif name == "set_goal":
+        return _goal(o, txns, args), None
     else:
         raise ValueError(f"unknown tool {name}")
     return _respond(question, q, "llm", o, txns, hidden), q
@@ -270,6 +299,9 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             res["widgets"] = chosen or list(res.get("widgets", []))[:3]
             res["tip"] = reply["tip"] if not stray else ""
             res["router"] = "llm"
+            proposed = next((r["goal"] for _, _, r, _ in calls if r.get("goal")), None)
+            if proposed:
+                res["goal"] = proposed
             res["tools"] = [{"name": n, "args": a} for n, a, _, _ in calls]
             res["method"] = list(res.get("method", [])) + [f"Ask called {', '.join(sorted({n for n, *_ in calls}))} to answer this."]
             # Built-in follow-ups are English; for another language, none is better than the wrong language.

@@ -17,7 +17,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 from .config import env
-from . import ai, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
+from . import ai, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
 app = FastAPI(title="Plainsight", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -26,6 +26,12 @@ STATIC = Path(env("STATIC") or next(
     (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[2] / "public", _HERE.parents[1] / "public") if (p / "index.html").exists()),
     _HERE.parents[2] / "frontend" / "dist",
 ))
+
+from . import auth as _auth, billing as _billing, jobs as _jobs, me as _me  # noqa: E402
+app.include_router(_auth.router)
+app.include_router(_me.router)
+app.include_router(_jobs.router)
+app.include_router(_billing.router)
 
 
 class AnalyzeRequest(BaseModel):
@@ -98,6 +104,7 @@ def analyze(req: AnalyzeRequest):
 
 class OverviewRequest(BaseModel):
     source: str = Field(pattern="^(demo|plaid|csv)$")
+    goals: list[dict] = Field(default_factory=list, max_length=20)
     persona_id: str | None = None
     connections: list[str] = Field(default_factory=list, max_length=10)
     csv_text: str | None = Field(default=None, max_length=csvimport.MAX_BYTES * 2)
@@ -294,34 +301,10 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
 
             with ThreadPoolExecutor(max_workers=len(req.connections)) as pool:
                 fetched = list(pool.map(fetch, req.connections))
-            accounts, rows, insts, syncing, streams = [], [], [], False, []
-            seen_inst: set[str] = set()
-            for idx, (conn, res) in enumerate(fetched):
-                if conn and conn.get("inst") and conn["inst"] in seen_inst:
-                    insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "synthetic": bool(conn.get("s")), "connection_index": idx,
-                                  "accounts": 0, "duplicate": True})
-                    continue
-                if conn and conn.get("inst") and not isinstance(res, Exception):
-                    seen_inst.add(conn["inst"])
-                base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None, "website": conn.get("w") if conn else None,
-                        "synthetic": bool(conn and conn.get("s")), "connection_index": idx}
-                if isinstance(res, Exception):
-                    code = getattr(res, "code", "connection_invalid")
-                    insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})
-                    continue
-                acct_resp, (raw, ready), outflows = res
-                streams += outflows
-                syncing = syncing or not ready
-                a, t = money.from_plaid(acct_resp, raw)
-                for x in a:
-                    x["institution_id"] = conn["i"]
-                accounts += a
-                rows += t
-                insts.append({**base, "accounts": len(a)})
-            o = money.overview(accounts, rows, insts, money.primary_currency(accounts), date.today(), streams)
-            o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
+            o = plaid_overview(fetched)
         if req.source == "demo":
             o["smoothing_rows"] = None
+        o["goals"] = plan.goals(o, o["transactions"], req.goals)
         return o
     except vault.SealError as exc:
         return error(401, "connection_invalid", str(exc))
@@ -329,6 +312,40 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
         return plaid_error(exc)
     except csvimport.CsvError as exc:
         return error(422, "csv_invalid", str(exc), exc.details)
+
+
+def plaid_overview(fetched: list, as_of: date | None = None, edit=None) -> dict:
+    """One overview from several banks' data. Each entry is (connection meta, (accounts response, (transactions, ready),
+    recurring streams)) or (meta, exception) for a bank that failed; a broken bank never hides the others."""
+    accounts, rows, insts, syncing, streams = [], [], [], False, []
+    seen_inst: set[str] = set()
+    for idx, (conn, res) in enumerate(fetched):
+        if conn and conn.get("inst") and conn["inst"] in seen_inst:
+            insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "synthetic": bool(conn.get("s")), "connection_index": idx,
+                          "accounts": 0, "duplicate": True})
+            continue
+        if conn and conn.get("inst") and not isinstance(res, Exception):
+            seen_inst.add(conn["inst"])
+        base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None, "website": conn.get("w") if conn else None,
+                "synthetic": bool(conn and conn.get("s")), "connection_index": idx}
+        if isinstance(res, Exception):
+            code = getattr(res, "code", "connection_invalid")
+            insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})
+            continue
+        acct_resp, (raw, ready), outflows = res
+        streams += outflows
+        syncing = syncing or not ready
+        a, t = money.from_plaid(acct_resp, raw)
+        for x in a:
+            x["institution_id"] = conn["i"]
+        accounts += a
+        rows += t
+        insts.append({**base, "accounts": len(a)})
+    if edit:
+        edit(rows)
+    o = money.overview(accounts, rows, insts, money.primary_currency(accounts), as_of or date.today(), streams)
+    o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
+    return o
 
 
 @app.get("/api/evals")

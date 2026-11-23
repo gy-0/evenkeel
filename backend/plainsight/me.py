@@ -1,0 +1,288 @@
+"""Everything a signed-in member does: link banks (kept server-side), sync them, see one overview, edit transactions,
+ask questions, and delete it all. Free members get two banks, 90 days of history and 10 AI answers a month; Plus
+lifts all three.
+"""
+from __future__ import annotations
+
+import time
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, insert, select, update
+
+from . import ai, ask, money, plaid, store, vault
+from .auth import current_user, public_user
+
+router = APIRouter()
+
+FREE_BANKS = 2
+FREE_DAYS = 90
+FREE_ASKS = 10
+
+
+def _err(status: int, code: str, msg: str) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": msg, "details": []}}, status_code=status)
+
+
+def _user(request: Request) -> dict | None:
+    return current_user(request) if store.configured() else None
+
+
+def is_plus(u: dict) -> bool:
+    return public_user(u)["plan"] == "plus"
+
+
+def _meta(row: dict) -> dict:
+    """The connection metadata the overview expects, without the access token."""
+    i = row["institution"]
+    return {"i": i["id"], "inst": i.get("plaid_id"), "n": i["name"], "c": i.get("color"), "w": i.get("website"), "s": i.get("synthetic", False)}
+
+
+def sync_item(row: dict) -> dict:
+    """Pull what changed at Plaid since the last sync into the stored copy. Returns the updated row."""
+    conn = vault.unseal(row["sealed"])
+    access = conn["a"]
+    txns = dict(row.get("transactions") or {})
+    try:
+        added, modified, removed, cursor, status = plaid.sync_changes(access, row.get("cursor"))
+        for t in added + modified:
+            txns[t["transaction_id"]] = t
+        for k in removed:
+            txns.pop(k, None)
+        accts = plaid.accounts(access)
+        streams = plaid.recurring(access)
+        values = {"cursor": cursor, "transactions": txns, "accounts": accts, "streams": streams, "synced_at": time.time(),
+                  "status": "ok" if status in (None, "HISTORICAL_UPDATE_COMPLETE") else "syncing", "error": None}
+    except plaid.PlaidError as exc:
+        values = {"status": "error", "error": f"{exc.code}: {exc}"}
+    store.run(update(store.items).where(store.items.c.id == row["id"]).values(**values))
+    return {**row, **values}
+
+
+def apply_edits(rows: list[dict], prefs: dict) -> None:
+    """The member's own corrections win over the bank's: renamed merchants, re-filed categories, notes, then rules."""
+    edits = prefs.get("edits", {})
+    rules = prefs.get("rules", [])
+    for t in rows:
+        text = f"{t.get('merchant') or ''} {t['name']}".lower()
+        for r in rules:
+            if r.get("match") and r["match"].lower() in text:
+                if r.get("category") in money.CATEGORY_NAMES:
+                    t["category"] = r["category"]
+                if r.get("merchant"):
+                    t["merchant"] = r["merchant"]
+        e = edits.get(t["id"])
+        if e:
+            if e.get("category") in money.CATEGORY_NAMES:
+                t["category"] = e["category"]
+                t["subcategory"] = None
+            if e.get("merchant"):
+                t["merchant"] = e["merchant"]
+            if e.get("note"):
+                t["note"] = e["note"]
+            t["edited"] = True
+
+
+def build(u: dict) -> dict:
+    """The member's overview from stored data (no Plaid calls)."""
+    rows = store.all_(select(store.items).where(store.items.c.user_id == u["id"]).order_by(store.items.c.created_at))
+    prefs = store.get_prefs(u["id"])
+    plus = is_plus(u)
+    cutoff = (date.today() - timedelta(days=FREE_DAYS)).isoformat()
+    fetched = []
+    for r in rows:
+        if r["status"] == "error" and not r.get("accounts"):
+            fetched.append((_meta(r), plaid.PlaidError("item_error", r.get("error") or "This bank needs attention.")))
+            continue
+        raw = list((r.get("transactions") or {}).values())
+        if not plus:
+            raw = [t for t in raw if (t.get("date") or "") >= cutoff]
+        fetched.append((_meta(r), (r.get("accounts") or {"accounts": []}, (raw, r["status"] != "syncing"), r.get("streams") or [])))
+    from .app import plaid_overview  # the app module builds the multi-bank overview; imported late to avoid a cycle
+    o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs)) if fetched else money.overview([], [], [], "USD", date.today())
+    o["source"] = {**o.get("source", {"kind": "plaid"}), "kind": "account", "env": plaid.env()}
+    o["member"] = {**public_user(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
+                   "asks_used": _asks_used(u["id"]), "banks": len(rows),
+                   "synced_at": max((r.get("synced_at") or 0 for r in rows), default=None)}
+    from .plan import goals as _goals
+    o["goals"] = _goals(o, o["transactions"], prefs.get("goals", []))
+    o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", [])}
+    return o
+
+
+def _month() -> str:
+    return date.today().isoformat()[:7]
+
+
+def _asks_used(user_id: str) -> int:
+    r = store.one(select(store.usage.c.asks).where(store.usage.c.user_id == user_id, store.usage.c.month == _month()))
+    return r["asks"] if r else 0
+
+
+def _count_ask(user_id: str) -> None:
+    with store.engine().begin() as c:
+        if c.execute(select(store.usage.c.asks).where(store.usage.c.user_id == user_id, store.usage.c.month == _month())).first():
+            c.execute(update(store.usage).where(store.usage.c.user_id == user_id, store.usage.c.month == _month()).values(asks=store.usage.c.asks + 1))
+        else:
+            c.execute(insert(store.usage).values(user_id=user_id, month=_month(), asks=1))
+
+
+# ---- routes -------------------------------------------------------------------------------------------------------
+
+@router.get("/api/me")
+def me(request: Request):
+    if not store.configured():
+        return {"user": None, "accounts_enabled": False}
+    u = _user(request)
+    return {"user": public_user(u) if u else None, "accounts_enabled": True}
+
+
+@router.get("/api/me/overview")
+def my_overview(request: Request):
+    u = _user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in to see your accounts.")
+    return build(u)
+
+
+@router.post("/api/me/sync")
+def my_sync(request: Request):
+    u = _user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in to see your accounts.")
+    for r in store.all_(select(store.items).where(store.items.c.user_id == u["id"])):
+        sync_item(r)
+    return build(u)
+
+
+class Connect(BaseModel):
+    public_token: str | None = Field(default=None, max_length=200)
+    institution_id: str | None = Field(default=None, max_length=40)
+    sealed: str | None = Field(default=None, max_length=4000)      # a connection made before signing in, to keep
+
+
+@router.post("/api/me/connect")
+def my_connect(req: Connect, request: Request):
+    u = _user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in first.")
+    existing = store.all_(select(store.items).where(store.items.c.user_id == u["id"]))
+    if not is_plus(u) and len(existing) >= FREE_BANKS:
+        return _err(402, "plan_limit", f"The free plan links {FREE_BANKS} banks. Plus links as many as you have.")
+    try:
+        if req.sealed:
+            conn = vault.unseal(req.sealed)
+        else:
+            public_token = req.public_token
+            synthetic = not public_token
+            if not public_token:
+                if plaid.env() != "sandbox" or not any(b["id"] == req.institution_id for b in plaid.SANDBOX_BANKS):
+                    return _err(400, "bad_request", "Pick one of the Sandbox test banks.")
+                public_token = plaid.sandbox_public_token(req.institution_id)
+            access, item_id = plaid.exchange(public_token)
+            inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
+            inst = plaid.institution(inst_id)
+            conn = {"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "w": inst.get("url"), "s": synthetic}
+        if conn.get("inst") and any(e["institution"].get("plaid_id") == conn["inst"] for e in existing):
+            return _err(409, "already_linked", f"{conn['n']} is already linked.")
+        row = {"id": store.new_id(), "user_id": u["id"], "plaid_item_id": conn["i"], "sealed": vault.seal(conn),
+               "institution": {"id": conn["i"], "plaid_id": conn.get("inst"), "name": conn["n"], "color": conn.get("c"), "website": conn.get("w"), "synthetic": conn.get("s", False)},
+               "status": "syncing", "created_at": time.time(), "transactions": {}}
+        store.run(insert(store.items).values(**row))
+        if not req.sealed:
+            plaid.transactions(conn["a"], wait_seconds=30, settle_new=True)  # let a new Item finish its first pull
+        sync_item(row)
+        return build(u)
+    except vault.SealError as exc:
+        return _err(400, "connection_invalid", str(exc))
+    except plaid.PlaidError as exc:
+        return _err(exc.status, exc.code, str(exc))
+
+
+@router.delete("/api/me/items/{item_id}")
+def my_remove(item_id: str, request: Request):
+    u = _user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in first.")
+    r = store.one(select(store.items).where(store.items.c.user_id == u["id"], store.items.c.id == item_id))
+    if r:
+        try:
+            plaid.remove(vault.unseal(r["sealed"])["a"])
+        except (plaid.PlaidError, vault.SealError):
+            pass
+        store.run(delete(store.items).where(store.items.c.id == item_id))
+    return build(u)
+
+
+class Prefs(BaseModel):
+    hidden: list[str] | None = Field(default=None, max_length=300)
+    edit: dict | None = None        # {"id": txn id, "category"?, "merchant"?, "note"?} ; empty fields clear
+    rule: dict | None = None        # {"match", "category"?, "merchant"?}
+    remove_rule: int | None = None
+    goals: list[dict] | None = Field(default=None, max_length=20)
+
+
+@router.post("/api/me/prefs")
+def my_prefs(req: Prefs, request: Request):
+    u = _user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in first.")
+    p = store.get_prefs(u["id"])
+    if req.hidden is not None:
+        p["hidden"] = [str(h)[:200] for h in req.hidden]
+    if req.edit and req.edit.get("id"):
+        e = {k: str(v)[:80] for k, v in req.edit.items() if k in ("category", "merchant", "note") and v}
+        edits = dict(p.get("edits", {}))
+        if e:
+            edits[str(req.edit["id"])[:128]] = e
+        else:
+            edits.pop(str(req.edit["id"]), None)
+        p["edits"] = edits
+    if req.rule and req.rule.get("match"):
+        rule = {"match": str(req.rule["match"])[:60].strip(), **{k: str(req.rule[k])[:60] for k in ("category", "merchant") if req.rule.get(k)}}
+        p["rules"] = [r for r in p.get("rules", []) if r["match"].lower() != rule["match"].lower()] + [rule]
+    if req.remove_rule is not None:
+        p["rules"] = [r for i, r in enumerate(p.get("rules", [])) if i != req.remove_rule]
+    if req.goals is not None:
+        p["goals"] = req.goals[:20]
+    store.set_prefs(u["id"], p)
+    return build(u)
+
+
+class MyAsk(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    history: list[dict] = Field(default_factory=list, max_length=12)
+
+
+@router.post("/api/me/ask")
+def my_ask(req: MyAsk, request: Request):
+    u = _user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in first.")
+    o = build(u)
+    used = _asks_used(u["id"])
+    use_llm = ai.enabled() and (is_plus(u) or used < FREE_ASKS)
+    res = ask.answer(req.question.strip(), o, o["prefs"]["hidden"], req.history, use_llm=use_llm)
+    if res.get("router") == "llm":
+        _count_ask(u["id"])
+    res["asks_left"] = None if is_plus(u) else max(0, FREE_ASKS - used - (1 if res.get("router") == "llm" else 0))
+    return res
+
+
+@router.delete("/api/me")
+def delete_me(request: Request):
+    u = _user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in first.")
+    for r in store.all_(select(store.items).where(store.items.c.user_id == u["id"])):
+        try:
+            plaid.remove(vault.unseal(r["sealed"])["a"])
+        except (plaid.PlaidError, vault.SealError):
+            pass
+    store.delete_user(u["id"])
+    resp = JSONResponse({"deleted": True})
+    resp.delete_cookie("ps_session", path="/")
+    return resp
+
