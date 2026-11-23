@@ -204,7 +204,10 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
     answer = reasons[0][0].upper() + reasons[0][1:] + ("; " + reasons[1] if len(reasons) > 1 else "") + "."
     if len(reasons) > 2:
         answer += " " + reasons[2][0].upper() + reasons[2][1:] + "."
-    return {"verdict": verdict, "headline": headline, "answer": answer, "facts": facts, "reasons": reasons, "profile": p,
+    data = {"amount": amount, "safe": safe, "cash": cash, "due": due_cents, "days": days, "typical": typical if comparable else None, "largest": largest if comparable else None,
+            "one": one, "label": label, "this_month": this_month, "usual_month": usual_month, "cushion_before": p["cushion_months"], "cushion_after": cushion_after,
+            "surplus": p["surplus_cents"]}
+    return {"verdict": verdict, "headline": headline, "answer": answer, "facts": facts, "reasons": reasons, "profile": p, "data": data,
             "method": [f"Compared {m(amount)} with your cash after the {m(due_cents)} of bills due in the next {days} days.",
                        f"Your usual month is the average of the last {p['months']} full months: {m(p['income_cents'])} in, {m(p['spending_cents'])} out.",
                        "Typical purchase is the median of your charges in the same category over the past year.",

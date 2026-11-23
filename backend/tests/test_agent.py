@@ -121,3 +121,20 @@ def test_stray_numbers_allow_counts_but_not_amounts():
     assert agent._stray("Spend about $45 less.", set()) == {"45"}
     assert agent._stray("Cut it by 20%.", set()) == {"20"}
     assert agent._stray("少花 300 块", set()) == {"300"}
+
+
+def test_the_model_picks_cards_but_never_writes_their_numbers(maya, monkeypatch):
+    afford = ask.answer("Should I spend $200 on dinner this week?", maya, use_llm=False)
+    assert afford["widgets"] and all(w["type"] in ("bars", "meter", "split", "timeline", "trend") for w in afford["widgets"])
+    reply = {"headline": "Splurge", "answer": "It's a big dinner for you.", "cards": ["c1_meter_4", "c1_bars_1", "made_up"], "tip": "Cook at home twice this week.", "followups": []}
+    seen = script(monkeypatch, [call("can_afford", amount_dollars=200, days=7, subcategory="FOOD_AND_DRINK_RESTAURANT"), {"content": json.dumps(reply)}])
+    r = ask.answer("dinner for $200?", maya)
+    assert [w["id"] for w in r["widgets"]] == ["c1_meter_4", "c1_bars_1"] and r["tip"] == reply["tip"]
+    assert "c1_bars_1" in seen[1][-1]["content"]  # the model saw the card ids and titles
+
+
+def test_a_tip_with_an_invented_number_is_not_shown(maya, monkeypatch):
+    reply = {"headline": "Fine", "answer": "You're fine.", "tip": "Save $250 a month.", "cards": [], "followups": []}
+    script(monkeypatch, [call("cash"), {"content": json.dumps(reply)}, {"content": json.dumps(reply)}])
+    r = ask.answer("how much cash do I have", maya)
+    assert r["checked"] is False and not r.get("tip")

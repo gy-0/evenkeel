@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import advisor, ai
+from . import advisor, ai, widgets
 from .explain import money as fmt
 from .money import CATEGORY_NAMES, counts_as_flow, merchant_key
 
@@ -234,6 +234,7 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
         router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
     res = _respond(question, q, router, o, txns, set(hidden or []))
+    res["widgets"] = res["widgets"][:3]
     res["followups"] = followups(q, res, o)
     return res
 
@@ -286,6 +287,16 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
 
 
 def _respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hidden_set: set[str]) -> dict:
+    """One calculation's answer, with the cards that illustrate it."""
+    res = _calc(question, q, router, o, txns, hidden_set)
+    ctx = res.pop("_ctx", {})
+    if q.intent == "spending":
+        ctx = {"category": q.category, "subcategory": q.subcategory}
+    res["widgets"] = widgets.build(q.intent, res, o, txns, ctx)
+    return res
+
+
+def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidden_set: set[str]) -> dict:
     cur = o["currency"]
     as_of = date.fromisoformat(o["as_of"])
     m = lambda c: fmt(c, cur)
@@ -347,12 +358,14 @@ def _respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hi
             return res
         a = advisor.purchase(o, txns, q.amount_cents, q.days, due_total, q.category, q.subcategory, q.merchant.title() if q.merchant else None)
         res.update({k: a[k] for k in ("verdict", "headline", "answer", "facts")})
+        res["_ctx"] = {"purchase": a["data"]}
         res["method"] = a["method"] + res["method"][2:]
         return res
 
     if q.intent == "health":
         h = advisor.health(o, txns)
         res.update({k: h[k] for k in ("headline", "answer", "facts", "method")})
+        res["_ctx"] = {"profile": h["profile"]}
         return res
 
     if q.intent == "net_worth":

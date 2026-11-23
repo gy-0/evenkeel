@@ -9,6 +9,7 @@ import SilkRibbon from "@/components/SilkRibbon";
 import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Reveal } from "@/components/motion";
 import AskDemo from "@/components/AskDemo";
+import HeroAccounts from "@/components/HeroAccounts";
 
 // The institutions each demo household banks with, so the cards show the point: many banks, one view.
 const BANKS: Record<string, [string, string][]> = {
@@ -61,10 +62,10 @@ export default function Welcome(p: {
               </p>
               <h1 className="mt-6 font-display text-[44px] leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[76px]">
                 All your money,<br />in plain sight.
-                <span className="block text-[#5b6b82]">And a planner who has read every transaction.</span>
+                <span className="block text-[#5b6b82]">Every bank. One app.</span>
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#425466]">
-                Plainsight puts every bank, card, loan and investment in one place, then answers what a balance can't: should I buy this, am I saving enough, what's coming up.
+                Stop logging in to five banking apps. Plainsight brings every checking account, card, loan and investment into one place, so balances, bills and spending finally add up — with a planner on hand when you need a second opinion.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy || !canLink} onClick={p.onLink}>Connect your bank <HoverArrow /></Button>
@@ -81,7 +82,7 @@ export default function Welcome(p: {
                 )}
               </div>
             </div>
-            <div className="relative z-10 w-full lg:mt-4"><AskDemo /></div>
+            <div className="relative z-10 w-full max-w-md justify-self-center lg:mt-4"><HeroAccounts /></div>
           </div>
         </section>
 
@@ -252,41 +253,25 @@ function Ribbon() {
   );
 }
 
-/** How Ask reaches an answer, played line by line: the question, the calculations it runs, the check, the reply. */
+/** Ask, on a dark stage: the copy on the left, the product answering real questions on the right. */
 function AskSection() {
-  const trace: { k: "q" | "tool" | "check" | "a"; t: string; d?: string }[] = [
-    { k: "q", t: "这周花 200 刀吃顿晚饭，你建议吗？" },
-    { k: "tool", t: "can_afford", d: "$200 · next 7 days · eating out" },
-    { k: "tool", t: "spending", d: "this month · eating out" },
-    { k: "tool", t: "upcoming_bills", d: "next 7 days" },
-    { k: "check", t: "6 numbers in the reply · all 6 found in the calculations" },
-    { k: "a", t: "可以，但算奢侈一顿。$200 是你平时一顿外食 $36.55 的 5.5 倍，会让本月外食从 $63.45 到 $263.45（平常整月约 $113.01）。如果是纪念日或请客就去吧，本月剩下的外食压一压。" },
-  ];
   return (
     <section className="relative overflow-hidden bg-[#0a2540] text-white">
       <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 size-[560px] rounded-full opacity-30 blur-[100px]" style={{ background: "conic-gradient(from 90deg, #34d399, #60a5fa, #a78bfa, #f472b6, #34d399)" }} />
-      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.1fr] lg:py-28">
+      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:py-28">
         <Reveal>
           <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><span className="ai-orb size-4" />Ask Plainsight</p>
           <h2 className="mt-4 font-display text-[42px] leading-[1.04] tracking-[-0.01em] sm:text-[56px]">Not “do I have the money?” <span className="text-white/55">You can see that. “Should I?”</span></h2>
           <p className="mt-6 max-w-md text-[17px] leading-relaxed text-white/70">
-            Ask in your own words, in your own language. Plainsight weighs the question against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call and the reasoning behind it.
+            Ask in your own words. Plainsight weighs it against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call, the charts behind it and one thing to do next.
           </p>
           <p className="mt-4 max-w-md text-[17px] leading-relaxed text-white/70">
             The AI never does the arithmetic. It picks the calculations, Plainsight runs them on your transactions, and any reply with a number that didn't come out of them is thrown away.
           </p>
         </Reveal>
-        <div className="rounded-[22px] border border-white/10 bg-white/[0.04] p-5 font-mono text-[13px] shadow-[0_30px_60px_-30px_rgba(0,0,0,.6)] backdrop-blur sm:p-6">
-          {trace.map((l, i) => (
-            <Reveal key={i} delay={i * 260} className="py-1.5">
-              {l.k === "q" && <p className="font-sans text-[15px] text-white"><span className="mr-2 text-white/40">›</span>{l.t}</p>}
-              {l.k === "tool" && <p className="text-white/80"><span className="mr-2 text-emerald-300">→</span><span className="text-sky-300">{l.t}</span><span className="text-white/45">({l.d})</span><span className="ml-2 text-emerald-300">✓</span></p>}
-              {l.k === "check" && <p className="text-emerald-300"><span className="mr-2">✓</span>{l.t}</p>}
-              {l.k === "a" && <p className="mt-2 rounded-xl bg-white/[0.06] p-4 font-sans text-[15px] leading-relaxed text-white/90">{l.t}</p>}
-            </Reveal>
-          ))}
-        </div>
+        <AskDemo />
       </div>
     </section>
   );
 }
+

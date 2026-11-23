@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ArrowDownRight, ArrowUpRight, CircleAlert, Info, Lightbulb, TrendingUp } from "lucide-react";
 import type { Overview, Recurring } from "@/api";
@@ -51,6 +51,26 @@ export default function Home({ d, onTab, hidden, askBody, askPrefill }: { d: Ove
   );
 }
 
+/** Eases a tuple of numbers to a new target (Stripe's ease-out-quart, cubic-bezier(.25,1,.5,1) in spirit). */
+function useTween<T extends number[]>(target: T, ms: number): T {
+  const [v, setV] = useState<T>(target);
+  const cur = useRef<T>(target);
+  useEffect(() => {
+    const from = cur.current, start = performance.now();
+    if (from.every((x, i) => x === target[i])) return;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms), e = 1 - Math.pow(1 - k, 4);
+      const next = target.map((t, i) => from[i] + (t - from[i]) * e) as T;
+      cur.current = next; setV(next);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}
+
 const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "All"] as const;
 type Range = (typeof RANGES)[number];
 function rangeStart(range: Range, asOf: string): string | null {
@@ -68,10 +88,25 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
   const [range, setRange] = useState<Range>("3M");
   const [hover, setHover] = useState<{ date: string; value: number } | null>(null);
   const daily = d.net_worth.daily ?? [];
+  const all = useMemo(() => daily.map((p) => ({ date: p.date, t: Date.parse(p.date + "T00:00:00Z"), value: p.net_cents })), [daily]);
   const points = useMemo(() => {
     const start = rangeStart(range, d.as_of);
-    return daily.filter((p) => !start || p.date >= start).map((p) => ({ date: p.date, value: p.net_cents }));
-  }, [daily, range, d.as_of]);
+    return all.filter((p) => !start || p.date >= start);
+  }, [all, range, d.as_of]);
+  // The chart keeps every day and moves its window: switching ranges zooms, so the days a longer range adds slide in
+  // from the edge and the line you were looking at stays put, instead of being redrawn from scratch.
+  const target = useMemo<[number, number, number, number]>(() => {
+    if (!points.length) return [0, 1, 0, 1];
+    const vs = points.map((p) => p.value);
+    const lo = Math.min(...vs), hi = Math.max(...vs), pad = Math.max((hi - lo) * 0.08, Math.abs(hi) * 0.01, 100);
+    return [points[0].t, points[points.length - 1].t, lo - pad, hi + pad];
+  }, [points]);
+  const [x0, x1, y0, y1] = useTween(target, 520);
+  const ticks = useMemo(() => {
+    const span = (target[1] - target[0]) / 864e5;
+    const pick = (p: { date: string }) => span > 120 ? p.date.endsWith("-01") : span > 45 ? /-(01|15)$/.test(p.date) : new Date(p.date + "T00:00:00Z").getUTCDay() === 1;
+    return all.filter((p) => p.t >= x0 && p.t <= x1 && pick(p)).map((p) => p.t);
+  }, [all, x0, x1, target]);
   const config = { value: { label: "Net worth", color: "var(--chart-1)" } } satisfies ChartConfig;
   const enough = points.length >= 7;
   const first = points[0]?.value ?? d.net_worth.net_cents;
@@ -79,8 +114,8 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
   const change = shown - first;
   const pct = first !== 0 ? (change / Math.abs(first)) * 100 : 0;
   const missing = d.source.missing ?? [];
-  const span = points.length;
-  const tick = (v: string) => (span > 200 ? month(v.slice(0, 7)) + (v.slice(5, 7) === "01" ? ` ’${v.slice(2, 4)}` : "") : day(v, false));
+  const spanDays = (target[1] - target[0]) / 864e5;
+  const tick = (t: number) => { const v = new Date(t).toISOString().slice(0, 10); return spanDays > 120 ? month(v.slice(0, 7)) + (v.slice(5, 7) === "01" ? ` ’${v.slice(2, 4)}` : "") : day(v, false); };
   return (
     <Card className={cn("flat no-rule", className)}>
       <CardHeader>
@@ -108,8 +143,8 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
           <p className="text-sm text-muted-foreground">{d.source.kind === "csv" ? "Your file has no balance column, so balances are unknown." : "Your bank isn't answering right now, so balances are unavailable. Reconnect or remove it in Privacy & data."}</p>
         ) : enough ? (
           <ChartContainer config={config} className="aspect-auto h-64 w-full">
-            <AreaChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
-              onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); if (Number.isFinite(i) && points[i]) setHover(points[i]); }}
+            <AreaChart data={all} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
+              onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); const p = all[i]; if (Number.isFinite(i) && p && p.t >= x0 && p.t <= x1) setHover(p); }}
               onMouseLeave={() => setHover(null)}>
               <defs>
                 <linearGradient id="nw-fill" x1="0" y1="0" x2="0" y2="1">
@@ -118,11 +153,11 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
-              <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={48} tickFormatter={tick} />
-              <YAxis width={56} tickLine={false} axisLine={false} tickMargin={4} tickFormatter={(v: number) => compact(v, cur)} domain={["auto", "auto"]} tickCount={4} />
+              <XAxis dataKey="t" type="number" scale="time" domain={[x0, x1]} allowDataOverflow ticks={ticks} interval="preserveStartEnd" tickLine={false} axisLine={false} tickMargin={8} minTickGap={48} tickFormatter={tick} />
+              <YAxis width={56} tickLine={false} axisLine={false} tickMargin={4} tickFormatter={(v: number) => compact(v, cur)} domain={[y0, y1]} allowDataOverflow ticks={[0.12, 0.42, 0.72, 0.98].map((f) => y0 + (y1 - y0) * f)} />
               <ChartTooltip cursor={{ stroke: "var(--foreground)", strokeOpacity: 0.25, strokeDasharray: "3 3" }} content={() => null} />
               <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} fill="url(#nw-fill)"
-                activeDot={{ r: 4.5, strokeWidth: 2, stroke: "#fff" }} animationDuration={400} animationEasing="ease-out" />
+                activeDot={{ r: 4.5, strokeWidth: 2, stroke: "#fff" }} isAnimationActive={false} />
             </AreaChart>
           </ChartContainer>
         ) : (

@@ -101,6 +101,13 @@ export default function App() {
     if (t && TABS.some((x) => x.id === t)) setTab(t);
     const demo = q.get("demo");
     const saved = savedConnections();
+    const token = sessionStorage.getItem("plainsight-link-token");
+    if (q.get("oauth_state_id") && token) {
+      const uri = window.location.href;
+      window.history.replaceState(null, "", window.location.pathname);
+      openLink({ token, uri });
+      return;
+    }
     if (demo) load({ kind: "demo", persona_id: demo });
     else if (saved.length) load({ kind: "plaid", connections: saved }, "Refreshing your accounts…");
   }, [load]);
@@ -126,14 +133,17 @@ export default function App() {
     }
   };
 
-  const openLink = async () => {
-    setBusy("Opening Plaid…");
+  const openLink = async (resume?: { token: string; uri: string }) => {
+    setBusy(resume ? "Finishing your bank sign-in…" : "Opening Plaid…");
     setError(null);
     try {
-      const [{ link_token }] = await Promise.all([postJson<{ link_token: string }>("/api/plaid/link_token", {}), loadPlaidScript()]);
+      const [{ link_token }] = resume ? [{ link_token: resume.token }, await loadPlaidScript()] : await Promise.all([postJson<{ link_token: string }>("/api/plaid/link_token", {}), loadPlaidScript()]);
+      // OAuth banks leave this page for their own sign-in and come back; Link resumes with the same token.
+      sessionStorage.setItem("plainsight-link-token", link_token);
       setBusy(null);
       const h = window.Plaid!.create({
         token: link_token,
+        ...(resume ? { receivedRedirectUri: resume.uri } : {}),
         onSuccess: (public_token: string, meta: { institution?: { name?: string } }) => { h.destroy(); addConnection({ public_token }, meta?.institution?.name || "your bank"); },
         onExit: (err: { display_message?: string; error_message?: string } | null) => {
           h.destroy();
@@ -212,7 +222,7 @@ export default function App() {
       <TooltipProvider>
         <Welcome personas={personas} plaid={plaid} busy={busy} error={error} onDismiss={() => setError(null)} onDemo={(id) => load({ kind: "demo", persona_id: id })}
           linked={saved.length} onResume={() => load({ kind: "plaid", connections: saved }, "Refreshing your accounts…")}
-          onLink={openLink} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => load({ kind: "csv", csv_text: t }, "Reading your file…")} />
+          onLink={() => openLink()} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => load({ kind: "csv", csv_text: t }, "Reading your file…")} />
       </TooltipProvider>
     );
   }

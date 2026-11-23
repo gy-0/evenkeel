@@ -18,11 +18,11 @@ export const HERO_TURNS: DemoTurn[] = [
     facts: [["Typical meal out", "$36.55"], ["Eating out, this month", "$63.45 → $263.45"], ["Free after bills", "$40,767.97"]],
   },
   {
-    q: "我看上了 1,199 刀的 iPhone，现在适合买吗？",
+    q: "Can I afford a $1,199 iPhone right now?",
     steps: ["Reading 6 accounts at 5 banks", "Averaging your last six months", "Checking debts and bills"],
-    headline: "可以买，但属于大额支出", tone: "note",
-    answer: "现金没问题：付完未来 30 天的 $2,687.22 账单后还剩 $38,083.74。但这相当于你 2.3 个月的结余（每月 $530.47）。建议先还掉 Blue Cash Preferred 上 24.49% 利率的 $489.61，等下一笔收入到账再下单。",
-    facts: [["每月结余", "$530.47"], ["应急金可撑", "8.6 → 8.4 个月"], ["高息欠款", "$489.61 · 24.49%"]],
+    headline: "Yes, but it's a big one", tone: "note",
+    answer: "The cash is there: $38,083.74 is free after the next 30 days of bills. But $1,199 is 2.3 months of what you usually keep ($530.47 a month), and your income is irregular. I'd clear the $489.61 on your Amex at 24.49% APR first, then buy it after your next client pays.",
+    facts: [["Kept each month", "$530.47"], ["Cushion", "8.6 → 8.4 months"], ["Card at 24.49%", "$489.61"]],
   },
   {
     q: "How am I doing financially?",
@@ -77,7 +77,7 @@ export default function AskDemo({ turns = HERO_TURNS, className }: { turns?: Dem
 
   const asked = phase !== "typing";
   return (
-    <div ref={root} className={cn("relative w-full", className)} aria-label="Ask Plainsight, playing example questions">
+    <div ref={root} className={cn("relative w-full text-[#0a2540]", className)} aria-label="Ask Plainsight, playing example questions">
       <div className="relative flex h-[460px] flex-col overflow-hidden rounded-[22px] border border-white/80 bg-white/90 shadow-float backdrop-blur-xl sm:h-[470px]">
         <span className={cn("ask-aurora", phase === "thinking" && "on")} aria-hidden="true" />
         <div className="relative flex items-center gap-2.5 border-b border-[#e3e8ee]/70 px-5 py-3.5">

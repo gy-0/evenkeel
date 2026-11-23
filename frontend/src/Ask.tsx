@@ -4,6 +4,7 @@ import { ArrowUp, ChevronDown, RotateCcw, Sparkles } from "lucide-react";
 import { postJson, type ApiError } from "@/api";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Odometer } from "@/components/motion";
+import AnswerCards, { Tip, type Card as AnswerCard } from "@/components/AnswerCards";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { day, money, pretty } from "@/format";
@@ -19,6 +20,8 @@ export type AskAnswer = {
   followups: string[];
   tools?: { name: string; args: Record<string, unknown> }[];
   checked?: boolean;
+  widgets?: AnswerCard[];
+  tip?: string;
 };
 
 type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
@@ -255,7 +258,8 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
   const cur = res.currency;
   const moneyHeadline = !!res.headline && /^[−+-]?C?\$[\d,]/.test(res.headline);
   const [all, setAll] = useState(false);
-  const rows = [...res.items.map((i, n) => ({ key: i.merchant + n, kind: "item" as const, i })), ...res.transactions.map((t) => ({ key: t.id, kind: "txn" as const, t }))];
+  const cardsCoverItems = !!res.widgets?.some((w) => w.type === "timeline" || (w.type === "bars" && w.rows.some((r) => r.logo !== undefined)) || (w.type === "trend" && ["income", "cash_flow"].includes(res.intent)) || res.intent === "top_categories");
+  const rows = [...(cardsCoverItems ? [] : res.items.map((i, n) => ({ key: i.merchant + n, kind: "item" as const, i }))), ...res.transactions.map((t) => ({ key: t.id, kind: "txn" as const, t }))];
   const shown = all ? rows : rows.slice(0, 4);
   return (
     <div className="ask-a rounded-2xl rounded-tl-md border bg-card p-4 sm:p-5" aria-live={latest ? "polite" : undefined}>
@@ -266,7 +270,7 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
         </motion.div>
       )}
       <p className="mt-2 text-[15px] leading-relaxed text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
-      {res.facts.some((f) => f.label !== "You asked about") && (
+      {res.widgets?.length ? <AnswerCards cards={res.widgets} cur={cur} live={latest} /> : res.facts.some((f) => f.label !== "You asked about") && (
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {res.facts.filter((f) => f.label !== "You asked about").slice(0, 6).map((f, i) => (
             <motion.div key={f.label} initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.5 + i * 0.06 : 0, duration: 0.3 }}
@@ -277,6 +281,7 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
           ))}
         </dl>
       )}
+      {res.tip && <Tip text={res.tip} />}
       {rows.length > 0 && (
         <ul className="mt-3 divide-y">
           {shown.map((r) => r.kind === "item" ? (
@@ -301,6 +306,11 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
             <summary className="cursor-pointer list-none font-medium text-accent-foreground marker:hidden">
               <span className="inline-flex items-center gap-1">How this was worked out <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></span>
             </summary>
+            {res.widgets?.length ? (
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+                {res.facts.map((f) => <div key={f.label} className="contents"><dt className="text-muted-foreground">{f.label}</dt><dd className="tnum font-medium">{f.value}</dd></div>)}
+              </dl>
+            ) : null}
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">{res.method.map((m) => <li key={m}>{m}</li>)}</ul>
             {res.tools && res.tools.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">

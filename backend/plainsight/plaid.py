@@ -47,7 +47,11 @@ def call(path: str, body: dict, timeout: float = 30) -> dict:
 
 
 def link_token(user_id: str) -> str:
+    # Banks that sign in on their own site (Chase, Bank of America, Wells Fargo, Capital One, ...) send the user back to
+    # this address with ?oauth_state_id=…; it must be registered under Allowed redirect URIs in the Plaid dashboard.
+    redirect = os.environ.get("PLAID_REDIRECT_URI")
     return call("/link/token/create", {
+        **({"redirect_uri": redirect} if redirect else {}),
         "client_name": "Plainsight",
         "language": "en",
         "country_codes": ["US", "CA"],

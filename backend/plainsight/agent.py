@@ -13,6 +13,7 @@ import re
 from datetime import date, timedelta
 
 from . import advisor, ai
+from .config import env
 from .ask import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, window
 from .explain import NUM, money as fmt
 
@@ -51,6 +52,8 @@ TOOLS = [
     {"type": "function", "function": {"name": "accounts", "description": "Every linked account with its bank, type and balance.", "parameters": {"type": "object", "properties": {}}}},
 ]
 
+PERSONA = env("ASK_PERSONA", "Warm, direct and plain-spoken, like a friend who happens to be a certified financial planner: you say what you'd actually do, you don't lecture, and a light touch of humour is fine when the news is good.")
+
 SYSTEM = """You are Plainsight, the user's personal financial planner, inside a read-only app that sees all their bank accounts.
 How to answer:
 - Always reply in the language the user wrote in (Chinese question → Chinese answer, Spanish → Spanish). Keep amounts formatted exactly as the tools give them, e.g. $1,199.
@@ -59,8 +62,13 @@ How to answer:
 - Be the planner, not a calculator. The user can already see their balance, so never answer a purchase question with just "yes, you have the money". Weigh it against their habits and plans: how it compares with what they usually spend on that, what it does to this month and to what they normally keep, their cushion, expensive debt, irregular income. Give a clear call and one practical suggestion where useful (wait until after a payment lands, cap the rest of the month, pay down the card first).
 - General money questions (budgeting, saving, debt, whether something is worth it) are in scope: answer them for this user's situation using financial_health and other tools. Only decline things unrelated to money, in one friendly sentence in the user's language.
 - No specific investment, tax or legal advice; never suggest moving money for them.
+Personality: {persona}
+Tool results may list "cards": ready-made visuals (charts, comparisons, timelines) whose numbers are already computed. Pick the ones that best back up your answer.
 Final reply format: only a JSON object, no code fence:
-{{"headline": "2-5 word verdict or key figure in the user's language", "answer": "2-4 sentences in the user's language", "followups": ["always 2 or 3 short follow-up questions the user might ask next, in their language"]}}
+{{"headline": "2-5 word verdict or key figure in the user's language", "answer": "2-4 sentences in the user's language",
+ "cards": ["up to 3 card ids from the tool results, most useful first"],
+ "tip": "optional: one concrete next step in one sentence, in the user's language, or empty",
+ "followups": ["always 2 or 3 short follow-up questions the user might ask next, in their language"]}}
 Today is {today}. Amounts are in {currency}."""
 
 
@@ -68,6 +76,8 @@ def _brief(res: dict) -> dict:
     """What the model sees from a tool: formatted text only, never raw cents."""
     cur = res.get("currency", "USD")
     out = {"answer": res.get("answer"), "facts": res.get("facts", [])}
+    if res.get("widgets"):
+        out["cards"] = [{"id": w["id"], "title": w["title"]} for w in res["widgets"]]
     if res.get("verdict"):
         out["verdict"] = res["verdict"]
     if res.get("items"):
@@ -176,9 +186,11 @@ def _parse_reply(raw: str) -> dict:
     try:
         d = json.loads(body[body.index("{"): body.rindex("}") + 1])
         fu = [str(x)[:120] for x in d.get("followups", []) if isinstance(x, str) and x.strip()][:3]
-        return {"headline": str(d.get("headline") or "")[:60].strip(), "answer": str(d.get("answer") or "").strip()[:900], "followups": fu}
+        cards = [str(x) for x in d.get("cards", []) if isinstance(x, str)][:3] if isinstance(d.get("cards"), list) else []
+        return {"headline": str(d.get("headline") or "")[:60].strip(), "answer": str(d.get("answer") or "").strip()[:900], "followups": fu,
+                "cards": cards, "tip": str(d.get("tip") or "").strip()[:300]}
     except (ValueError, AttributeError):
-        return {"headline": "", "answer": body[:900], "followups": []}
+        return {"headline": "", "answer": body[:900], "followups": [], "cards": [], "tip": ""}
 
 
 def language(text: str) -> str:
@@ -201,7 +213,7 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
     if not ai.enabled():
         return None
     lang = language(question)
-    messages: list[dict] = [{"role": "system", "content": SYSTEM.format(today=o["as_of"], currency=o["currency"]) + f"\nThe user is writing in {lang}: write headline, answer and followups in {lang}."}]
+    messages: list[dict] = [{"role": "system", "content": SYSTEM.format(today=o["as_of"], currency=o["currency"], persona=PERSONA) + f"\nThe user is writing in {lang}: write headline, answer and followups in {lang}."}]
     for h in (history or [])[-6:]:
         if h.get("question") and h.get("answer"):
             messages += [{"role": "user", "content": str(h["question"])[:300]}, {"role": "assistant", "content": str(h["answer"])[:600]}]
@@ -220,7 +232,7 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             if not raw:
                 return None
             reply = _parse_reply(raw)
-            text = " ".join([reply["headline"], reply["answer"]])
+            text = " ".join([reply["headline"], reply["answer"], reply["tip"]])
             for _, _, r, _ in calls:
                 allowed |= _numbers(json.dumps(_brief(r), ensure_ascii=False))
             stray = _stray(text, allowed)
@@ -234,7 +246,7 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                 if stray:
                     return None
                 return {"question": question, "intent": "help", "router": "llm", "currency": o["currency"], "as_of": o["as_of"], "headline": reply["headline"] or None,
-                        "answer": reply["answer"], "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [],
+                        "answer": reply["answer"], "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [], "widgets": [], "tip": reply["tip"],
                         "followups": reply["followups"], "tools": [], "checked": True}
             name, args, res, q = calls[-1]
             res = dict(res)
@@ -253,6 +265,10 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                         seen.add(f["label"])
                         facts.append(f)
             res["facts"] = facts[:8]
+            cards = {w["id"]: w for _, _, r, _ in calls for w in r.get("widgets", [])}
+            chosen = [cards[c] for c in reply["cards"] if c in cards] if not stray else []
+            res["widgets"] = chosen or list(res.get("widgets", []))[:3]
+            res["tip"] = reply["tip"] if not stray else ""
             res["router"] = "llm"
             res["tools"] = [{"name": n, "args": a} for n, a, _, _ in calls]
             res["method"] = list(res.get("method", [])) + [f"Ask called {', '.join(sorted({n for n, *_ in calls}))} to answer this."]
@@ -265,6 +281,8 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             try:
                 args = json.loads(fn.get("arguments") or "{}")
                 res, q = _run_tool(fn.get("name", ""), args if isinstance(args, dict) else {}, question, o, txns, hidden)
+                for w in res.get("widgets", []):
+                    w["id"] = f"c{len(calls) + 1}_{w['id']}"
                 calls.append((fn.get("name", ""), args, res, q))
                 content = json.dumps(_brief(res), ensure_ascii=False)
             except Exception as exc:  # a bad call is reported back to the model, not to the user
@@ -272,5 +290,5 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": content})
     if calls:  # out of steps: fall back to the last calculation's own words
         name, args, res, q = calls[-1]
-        return {**res, "router": "llm", "checked": False, "tools": [{"name": n, "args": a} for n, a, _, _ in calls], "followups": followups(q, res, o) if q and lang == "English" else []}
+        return {**res, "widgets": list(res.get("widgets", []))[:3], "router": "llm", "checked": False, "tools": [{"name": n, "args": a} for n, a, _, _ in calls], "followups": followups(q, res, o) if q and lang == "English" else []}
     return None
