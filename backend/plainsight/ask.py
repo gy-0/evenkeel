@@ -210,15 +210,23 @@ def _txn_out(t: dict) -> dict:
     return {k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name", "logo")}
 
 
-def answer(question: str, o: dict, hidden: list[str] | None = None) -> dict:
-    """Answer one question from an overview dict (money.overview output)."""
+def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True) -> dict:
+    """Answer one question from an overview dict (money.overview output).
+
+    With a language model configured, the tool-calling agent answers; if it fails, the model only routes the
+    question; without a model, rules do. Every number comes from the same calculations either way.
+    """
+    from . import agent  # imported here: agent builds on this module
+
     cur = o["currency"]
-    as_of = date.fromisoformat(o["as_of"])
     home_ids = {a["id"] for a in o["accounts"] if a["currency"] == cur}
     txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
     router = "rules"
     q = None
-    if ai.enabled():
+    if use_llm and ai.enabled():
+        res = agent.run(question, o, txns, set(hidden or []), history)
+        if res is not None:
+            return res
         q = parse_llm(question, txns)
         router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)

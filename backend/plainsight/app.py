@@ -226,14 +226,35 @@ def overview(req: OverviewRequest):
 class AskRequest(OverviewRequest):
     question: str = Field(min_length=1, max_length=300)
     hidden: list[str] = Field(default_factory=list, max_length=200)
+    history: list[dict] = Field(default_factory=list, max_length=12)
+
+
+# The language model costs money per call, so it is metered: per visitor and per server instance, per hour.
+# Past either limit, Ask keeps working on rules alone; the API key itself never leaves the server.
+LLM_PER_IP_HOUR = 30
+LLM_PER_INSTANCE_HOUR = 600
+_llm_calls: dict[str, list[float]] = {}
+
+
+def llm_allowed(ip: str) -> bool:
+    now = time.time()
+    for k in list(_llm_calls):
+        _llm_calls[k] = [t for t in _llm_calls[k] if now - t < 3600]
+        if not _llm_calls[k]:
+            del _llm_calls[k]
+    if len(_llm_calls.get(ip, [])) >= LLM_PER_IP_HOUR or sum(map(len, _llm_calls.values())) >= LLM_PER_INSTANCE_HOUR:
+        return False
+    _llm_calls.setdefault(ip, []).append(now)
+    return True
 
 
 @app.post("/api/ask")
-def ask_question(req: AskRequest):
+def ask_question(req: AskRequest, request: Request):
     o = build_overview(req)
     if isinstance(o, JSONResponse):
         return o
-    return ask.answer(req.question.strip(), o, req.hidden)
+    use_llm = ai.enabled() and llm_allowed(client_ip(request))
+    return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm)
 
 
 def build_overview(req: OverviewRequest) -> dict | JSONResponse:

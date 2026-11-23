@@ -60,6 +60,7 @@ def test_periods_and_amounts_are_not_confused():
 
 def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
     monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", lambda *a, **k: None)  # the agent is unavailable, so the model only routes
     monkeypatch.setattr(ai, "chat_json", lambda *a, **k: {"intent": "afford", "category": None, "subcategory": None, "merchant": None,
                                                           "period": "this_month", "days": 7, "amount": 99999})
     r = ask.answer("is a new couch a good idea this week?", maya)
@@ -69,6 +70,7 @@ def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
 
 def test_bad_llm_output_falls_back_to_rules(maya, monkeypatch):
     monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", lambda *a, **k: None)
     monkeypatch.setattr(ai, "chat_json", lambda *a, **k: {"intent": "transfer_all_my_money"})
     r = ask.answer("What am I paying for subscriptions?", maya)
     assert r["router"] == "rules" and r["intent"] == "subscriptions"

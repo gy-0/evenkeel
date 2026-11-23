@@ -55,6 +55,24 @@ def _chat(system: str, user: str, max_tokens: int = 800, as_json: bool = False) 
         return None
 
 
+def chat(messages: list[dict], tools: list[dict] | None = None, max_tokens: int = 700, timeout: float = 25) -> dict | None:
+    """One assistant message (content and/or tool_calls) from an OpenAI-compatible chat API, or None on any failure."""
+    if not enabled():
+        return None
+    base = env("LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    body: dict = {"model": model(), "max_tokens": max_tokens, "temperature": 0.2, "messages": messages}
+    if tools:
+        body["tools"] = tools
+        body["tool_choice"] = "auto"
+    try:
+        r = httpx.post(f"{base}/chat/completions", json=body, headers={"Authorization": f"Bearer {_key()}"}, timeout=timeout)
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]
+    except Exception as exc:  # network, auth, rate limit, odd payload: the caller falls back to rules
+        log.warning("llm chat failed: %s", exc)
+        return None
+
+
 def chat_json(system: str, user: str, max_tokens: int = 400) -> dict | None:
     """One JSON object from the model, or None. The system prompt must mention JSON (DeepSeek's JSON mode requires it)."""
     if not enabled():

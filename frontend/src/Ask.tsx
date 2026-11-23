@@ -17,6 +17,8 @@ export type AskAnswer = {
   items: { merchant: string; date?: string; amount_cents: number; prior_avg_cents?: number; variable?: boolean; logo?: string | null }[];
   suggestions: string[];
   followups: string[];
+  tools?: { name: string; args: Record<string, unknown> }[];
+  checked?: boolean;
 };
 
 type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
@@ -82,7 +84,8 @@ export default function Ask({ body, hidden }: { body: Record<string, unknown>; h
     setQ("");
     setTurns((ts) => [...ts.slice(-19), { id, question: text, state: "loading" }]);
     try {
-      const res = await postJson<AskAnswer>("/api/ask", { ...body, question: text, hidden });
+      const history = turns.filter((t) => t.state === "done" && t.res).slice(-6).map((t) => ({ question: t.question, answer: t.res!.answer }));
+      const res = await postJson<AskAnswer>("/api/ask", { ...body, question: text, hidden, history });
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "done", res } : t)));
     } catch (e) {
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "error", err: e as ApiError } : t)));
@@ -246,9 +249,23 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
               <span className="inline-flex items-center gap-1">How this was worked out <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></span>
             </summary>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">{res.method.map((m) => <li key={m}>{m}</li>)}</ul>
+            {res.tools && res.tools.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {res.tools.map((t, i) => (
+                  <code key={i} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    {t.name}({Object.entries(t.args).map(([k, v]) => `${k}=${typeof v === "string" ? v.toLowerCase().replace(/_/g, " ") : v}`).join(", ")})
+                  </code>
+                ))}
+              </div>
+            )}
             <p className="mt-2 text-xs text-muted-foreground">
-              {res.router === "llm" ? "A language model read your question and picked the calculation; it saw no balances or amounts." : "Your question was matched by rules; no AI was used."}
-              {" "}Every number comes from the same calculation as the rest of the app.
+              {res.router === "llm"
+                ? res.tools?.length
+                  ? res.checked === false
+                    ? "Plainsight AI called these calculations; its wording mentioned a number they didn't produce, so the calculation's own words are shown instead."
+                    : "Plainsight AI called these calculations and wrote the answer from their results. Every number in it was checked against them."
+                  : "Plainsight AI read your question and picked the calculation; it saw no balances or amounts."
+                : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app."}
             </p>
           </details>
         )}
