@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getJson, postJson, type AnalyzeRequest, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
-import Smoothing from "./Smoothing";
 import AppShell, { NAV, type Tab } from "./components/AppShell";
 import ErrorBanner, { Notice } from "./components/ErrorBanner";
 import { Button } from "./components/ui/button";
 import { TooltipProvider } from "./components/ui/tooltip";
-import Home from "./pages/Home";
-import Accounts from "./pages/Accounts";
-import Activity from "./pages/Activity";
-import Bills from "./pages/Bills";
-import Privacy from "./pages/Privacy";
 import Welcome from "./pages/Welcome";
+// Pages beyond the first screen load on demand, so the landing page and Overview arrive first.
+const Home = lazy(() => import("./pages/Home"));
+const Smoothing = lazy(() => import("./Smoothing"));
+const Accounts = lazy(() => import("./pages/Accounts"));
+const Activity = lazy(() => import("./pages/Activity"));
+const Bills = lazy(() => import("./pages/Bills"));
+const Privacy = lazy(() => import("./pages/Privacy"));
 import CommandPalette from "./components/CommandPalette";
 
 const TABS = NAV;
@@ -254,6 +255,7 @@ export default function App() {
         </div>
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
           {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
+          <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           {tab === "home" && <Home d={data} onTab={setTab} hidden={hidden} askBody={source ? sourceBody(source) : null} askPrefill={askPrefill} />}
           {tab === "accounts" && <Accounts d={data} initialOpen={openAccount} onShowTransactions={(id) => { setActivityAccount(id); setActivityQuery(null); setTab("activity"); }} />}
           {tab === "activity" && <Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} />}
@@ -264,6 +266,7 @@ export default function App() {
             </div>
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
+          </Suspense>
         </div>
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={setTab}
           onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }}
