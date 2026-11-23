@@ -60,7 +60,7 @@ How to answer:
 - General money questions (budgeting, saving, debt, whether something is worth it) are in scope: answer them for this user's situation using financial_health and other tools. Only decline things unrelated to money, in one friendly sentence in the user's language.
 - No specific investment, tax or legal advice; never suggest moving money for them.
 Final reply format: only a JSON object, no code fence:
-{{"headline": "2-5 word verdict or key figure in the user's language", "answer": "2-4 sentences in the user's language", "followups": ["2 or 3 short follow-up questions the user might ask next, in their language"]}}
+{{"headline": "2-5 word verdict or key figure in the user's language", "answer": "2-4 sentences in the user's language", "followups": ["always 2 or 3 short follow-up questions the user might ask next, in their language"]}}
 Today is {today}. Amounts are in {currency}."""
 
 
@@ -256,7 +256,8 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             res["router"] = "llm"
             res["tools"] = [{"name": n, "args": a} for n, a, _, _ in calls]
             res["method"] = list(res.get("method", [])) + [f"Ask called {', '.join(sorted({n for n, *_ in calls}))} to answer this."]
-            res["followups"] = reply["followups"] if not stray and reply["followups"] else (followups(q, res, o) if q else [])
+            # Built-in follow-ups are English; for another language, none is better than the wrong language.
+            res["followups"] = reply["followups"] if not stray and reply["followups"] else (followups(q, res, o) if q and lang == "English" else [])
             return res
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": tool_calls})
         for tc in tool_calls[:4]:
@@ -271,5 +272,5 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": content})
     if calls:  # out of steps: fall back to the last calculation's own words
         name, args, res, q = calls[-1]
-        return {**res, "router": "llm", "checked": False, "tools": [{"name": n, "args": a} for n, a, _, _ in calls], "followups": followups(q, res, o) if q else []}
+        return {**res, "router": "llm", "checked": False, "tools": [{"name": n, "args": a} for n, a, _, _ in calls], "followups": followups(q, res, o) if q and lang == "English" else []}
     return None

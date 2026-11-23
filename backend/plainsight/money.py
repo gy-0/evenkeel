@@ -138,7 +138,7 @@ CADENCES = [
     ("yearly", (350, 380), 12, 1 / 12, 2),
 ]
 VARIABLE_CATEGORIES = ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL")
-MEMBERSHIP = re.compile(r"fitness|\bgym\b|yoga|pilates|peloton|classpass|crossfit|orangetheory|equinox|ymca|membership|\bprime\b|costco|patreon|substack|onlyfans|duolingo|headspace|calm\b", re.I)
+MEMBERSHIP = re.compile(r"netflix|spotify|hulu|disney|max\b|hbo|paramount|peacock|crave|youtube|apple\.com|icloud|google one|adobe|figma|notion|dropbox|microsoft 365|chatgpt|openai|claude|github|audible|kindle|nytimes|new york times|wsj|economist|xbox|playstation|nintendo|fitness|\bgym\b|yoga|pilates|peloton|classpass|crossfit|orangetheory|equinox|ymca|membership|\bprime\b|costco|patreon|substack|onlyfans|duolingo|headspace|calm\b", re.I)
 # Estimated-tax payments follow the tax authority's calendar, not an even gap: (pattern, currency, (month, day) due dates).
 TAX_SCHEDULES = [
     (re.compile(r"\birs\b|usataxpymt|eftps", re.I), "USD", [(1, 15), (4, 15), (6, 15), (9, 15)]),
@@ -327,8 +327,8 @@ def from_plaid_streams(streams: list[dict], txns: list[dict], as_of: date) -> li
         monthly = int(round((avg_amt if variable else last_amt) * per_month))
         category = primary or "GENERAL_SERVICES"
         sample = next((by_id[i] for i in reversed(st.get("transaction_ids") or []) if i in by_id), None)
-        kind = "tax" if category == "GOVERNMENT_AND_NON_PROFIT" else "subscription" if monthly < 10000 and not variable and (
-            category in ("ENTERTAINMENT", "GENERAL_SERVICES") or MEMBERSHIP.search(name)) else "bill"
+        kind = "tax" if category == "GOVERNMENT_AND_NON_PROFIT" else "subscription" if monthly < 10000 and (
+            MEMBERSHIP.search(name) or (not variable and category in ("ENTERTAINMENT", "GENERAL_SERVICES"))) else "bill"
         out.append({
             "merchant": name, "category": category, "category_name": CATEGORY_NAMES.get(category, "Other"), "cadence": cadence,
             "amount_cents": last_amt, "monthly_cents": monthly, "variable": variable, "last_date": last.isoformat(), "next_date": nxt.isoformat(),
@@ -340,8 +340,13 @@ def from_plaid_streams(streams: list[dict], txns: list[dict], as_of: date) -> li
 
 def merge_recurring(found: list[dict], streams: list[dict]) -> list[dict]:
     """Our own detection first; Plaid's streams add what we could not see (too little history, yearly charges)."""
-    have = {(r["account_id"], merchant_key(r["merchant"])) for r in found}
-    extra = [s for s in streams if (s["account_id"], merchant_key(s["merchant"])) not in have]
+    # Matched on the merchant alone: Plaid often files the same charge under another account (the card that pays it).
+    generic = {"zelle", "payment", "ach", "pos", "debit", "pre", "auth", "online", "transfer", "the", "autopay", "bill", "to", "from", "for"}
+    def key(name: str) -> str:
+        words = [w for w in merchant_key(name).split() if w not in generic]
+        return words[0] if words else merchant_key(name)
+    have = {key(r["merchant"]) for r in found}
+    extra = [s for s in streams if key(s["merchant"]) not in have]
     return sorted(found + extra, key=lambda r: -r["monthly_cents"])
 
 
