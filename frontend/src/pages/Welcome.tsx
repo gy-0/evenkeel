@@ -6,7 +6,15 @@ import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import SilkRibbon from "@/components/SilkRibbon";
+import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Reveal } from "@/components/motion";
+
+// The institutions each demo household banks with, so the cards show the point: many banks, one view.
+const BANKS: Record<string, [string, string][]> = {
+  maya: [["Chase", "chase.com"], ["Ally", "ally.com"], ["American Express", "americanexpress.com"], ["Fidelity", "fidelity.com"], ["Nelnet", "nelnet.com"]],
+  diego: [["Capital One", "capitalone.com"], ["Chime", "chime.com"], ["Robinhood", "robinhood.com"]],
+  priya: [["TD", "td.com"], ["Wealthsimple", "wealthsimple.com"], ["EQ Bank", "eqbank.ca"]],
+};
 
 export default function Welcome(p: {
   linked: number; onResume: () => void; personas: Persona[]; plaid: PlaidStatus | null; busy: string | null; error: ApiError | null;
@@ -89,7 +97,12 @@ export default function Welcome(p: {
               {p.personas.map((x, i) => (
                 <Reveal key={x.id} delay={i * 90}><button disabled={!!p.busy} onClick={() => p.onDemo(x.id)}
                   className="group relative h-full w-full overflow-hidden rounded-2xl border bg-white p-6 text-left shadow-[0_1px_2px_rgba(10,37,64,0.04)] transition-[transform,box-shadow] duration-300 ease-spring hover:-translate-y-1 hover:shadow-float disabled:opacity-60">
-                  <span className={`absolute inset-x-0 top-0 h-1 ${["bg-gradient-to-r from-emerald-400 to-sky-400", "bg-gradient-to-r from-violet-500 to-pink-400", "bg-gradient-to-r from-amber-400 to-rose-400"][i % 3]}`} />
+                  <div className="mb-5 flex items-center justify-between">
+                    <div className="flex -space-x-2">
+                      {(BANKS[x.id] ?? []).map(([name, domain]) => <MerchantLogo key={domain} name={name} logo={`/api/logo/${domain}`} size="sm" className="ring-2 ring-white" />)}
+                    </div>
+                    <span className="text-xs text-[#5b6b82]">{(BANKS[x.id] ?? []).length} institutions</span>
+                  </div>
                   <p className="font-medium">{x.name}</p>
                   <p className="mt-1.5 text-sm text-[#5b6b82]">{x.tagline}</p>
                   <div className="mt-6 flex items-center justify-between text-xs">
