@@ -187,7 +187,7 @@ export default function Ask({ body, hidden }: { body: Record<string, unknown>; h
         )}
         <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
           <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)]">
-            <Sparkles className="size-4 shrink-0 text-emerald-500" />
+            <Sparkles className="size-4 shrink-0 text-brand" />
             <div className="relative min-w-0 flex-1">
               <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
                 onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} maxLength={300}
@@ -263,7 +263,7 @@ function Answer({ res, latest, onCollapse }: { res: AskAnswer; latest: boolean; 
       <div className="mt-3 flex items-start justify-between gap-3">
         {res.method.length > 0 && (
           <details className="ask-method group text-sm">
-            <summary className="cursor-pointer list-none font-medium text-primary marker:hidden">
+            <summary className="cursor-pointer list-none font-medium text-accent-foreground marker:hidden">
               <span className="inline-flex items-center gap-1">How this was worked out <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></span>
             </summary>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">{res.method.map((m) => <li key={m}>{m}</li>)}</ul>

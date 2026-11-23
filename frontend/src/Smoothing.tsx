@@ -165,7 +165,7 @@ function PaycheckView({ d, cur, onTab, onSettings }: { d: Analysis; cur: string;
   const spentPct = p.amount_cents > 0 ? Math.min(100, (p.spent_since_cents / p.amount_cents) * 100) : 0;
   return (
     <>
-      <Card className="overflow-hidden bg-gradient-to-br from-primary to-emerald-900 text-primary-foreground ring-0">
+      <Card className="overflow-hidden bg-gradient-to-br from-[#0a2540] via-[#123a63] to-[#0b5d4a] text-primary-foreground ring-0">
         <CardContent className="grid gap-6 py-2 md:grid-cols-[1.2fr_1fr]">
           <div>
             <p className="text-sm text-primary-foreground/75">Your next paycheck</p>
@@ -196,7 +196,7 @@ function PaycheckView({ d, cur, onTab, onSettings }: { d: Analysis; cur: string;
           <CardHeader><CardTitle className="text-base font-semibold">Why {money(p.amount_cents, cur)}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <Why e={d.explanations.paycheck} />
-            <Button variant="link" className="h-auto px-0 text-primary" onClick={() => onTab("backtest")}>See how it would have played out last year <ArrowRight /></Button>
+            <Button variant="link" className="h-auto px-0 text-accent-foreground" onClick={() => onTab("backtest")}>See how it would have played out last year <ArrowRight /></Button>
           </CardContent>
         </Card>
         <Card className="lg:col-span-3">

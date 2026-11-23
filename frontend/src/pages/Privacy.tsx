@@ -29,7 +29,7 @@ export default function Privacy({ d, onDisconnect, onDisconnectOne, onForget }: 
             <ul className="grid gap-5 sm:grid-cols-2">
               {POINTS.map((p) => (
                 <li key={p.title} className="flex gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"><p.icon className="size-4" /></span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground"><p.icon className="size-4" /></span>
                   <div className="text-sm"><p className="font-medium">{p.title}</p><p className="mt-0.5 text-muted-foreground">{p.body}</p></div>
                 </li>
               ))}

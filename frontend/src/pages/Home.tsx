@@ -181,7 +181,7 @@ function SafeToSpendCard({ d, due, unknown, onTab }: { d: Overview; due: number;
           <Row label="Bills, next 30 days" value={`−${money(due, cur)}`} />
           {d.cash.reserved_cents > 0 && <Row label="Set aside (CDs, HSA, tax)" value={money(d.cash.reserved_cents, cur)} muted />}
         </dl>
-        <Button variant="ghost" size="sm" className="-ml-2 text-primary" onClick={() => onTab("accounts")}>See accounts <ArrowRight /></Button>
+        <Button variant="ghost" size="sm" className="-ml-2 text-accent-foreground" onClick={() => onTab("accounts")}>See accounts <ArrowRight /></Button>
       </CardContent>
     </Card>
   );
@@ -221,7 +221,7 @@ function SpendingCard({ d }: { d: Overview }) {
                   <span className="tnum shrink-0 font-medium">{money(c.cents, cur)}</span>
                 </div>
                 <div className="relative h-1.5 rounded-full bg-muted">
-                  <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-amber-400" : "bg-primary/70")} style={{ width: `${(c.cents / max) * 100}%` }} />
+                  <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-amber-400" : "bg-brand")} style={{ width: `${(c.cents / max) * 100}%` }} />
                   {c.prior_avg_cents > 0 && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/40" style={{ left: `${(c.prior_avg_cents / max) * 100}%` }} title={`Usual month: ${money(c.prior_avg_cents, cur)}`} />}
                 </div>
               </li>
@@ -241,7 +241,7 @@ function UpcomingCard({ d, upcoming, onTab }: { d: Overview; upcoming: Recurring
       <CardHeader>
         <CardDescription>Coming up</CardDescription>
         <CardTitle className="text-base font-semibold">Bills in the next 30 days</CardTitle>
-        <CardAction><Button variant="ghost" size="sm" className="text-primary" onClick={() => onTab("recurring")}>All recurring <ArrowRight /></Button></CardAction>
+        <CardAction><Button variant="ghost" size="sm" className="text-accent-foreground" onClick={() => onTab("recurring")}>All recurring <ArrowRight /></Button></CardAction>
       </CardHeader>
       <CardContent>
         {upcoming.length === 0 && <p className="text-sm text-muted-foreground">{d.source.syncing ? "Still reading your transaction history…" : "No repeating payments expected in the next 30 days."}</p>}
@@ -327,7 +327,7 @@ function InsightsCard({ d, onTab }: { d: Overview; onTab: (t: Tab) => void }) {
                 <div className="min-w-0 text-sm">
                   <p className="font-medium leading-snug">{i.title}</p>
                   <p className="mt-0.5 text-muted-foreground">{i.body}</p>
-                  {i.action === "smoothing" && <Button variant="link" size="sm" className="h-auto px-0 text-primary" onClick={() => onTab("smoothing")}>Set up a steady paycheck <ArrowRight /></Button>}
+                  {i.action === "smoothing" && <Button variant="link" size="sm" className="h-auto px-0 text-accent-foreground" onClick={() => onTab("smoothing")}>Set up a steady paycheck <ArrowRight /></Button>}
                 </div>
               </li>
             );
