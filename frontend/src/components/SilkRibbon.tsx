@@ -76,12 +76,15 @@ vec3 palette(float x) {
 }
 
 void main() {
-  const float FIBRES = 300.0;
+  const float FIBRES = 140.0;
   float f = v_uv.y * FIBRES;
-  float d = fwidth(f);                              // how compressed the fibres are on screen
-  float thickness = clamp(0.06 + d * 0.85, 0.06, 1.0);
+  float d = fwidth(f);                              // fibres per pixel on screen
+  float thickness = clamp(0.08 + d * 0.85, 0.08, 1.0);
   float line = abs(sin(f * 3.14159265));
   float fibre = smoothstep(thickness, 0.0, line);   // 1 on a fibre, 0 between fibres
+  // Band-limit: once fibres get closer than a few pixels apart the screen can't draw them, and sampling them anyway
+  // is what makes moire. Fade the threads into their average coverage before that happens.
+  fibre = mix(fibre, thickness * 0.65, smoothstep(0.18, 0.45, d));
   float body = clamp(d * 0.55, 0.0, 1.0);           // folds read as solid colour
 
   float shade = 0.5 + 0.5 * clamp(v_depth, -1.0, 1.0);

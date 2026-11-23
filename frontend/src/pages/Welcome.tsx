@@ -57,10 +57,8 @@ export default function Welcome(p: {
           <Ribbon />
           <div className="relative mx-auto grid max-w-6xl gap-14 border-x border-[#e3e8ee]/70 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-24">
             <div className="relative z-10">
-              <p className="inline-flex items-center gap-2 rounded-full border bg-white/80 px-3 py-1 text-xs font-medium text-[#425466] backdrop-blur">
-                <ShieldCheck className="size-3.5 text-brand" />Read-only. Never moves money.
-              </p>
-              <h1 className="mt-6 font-display text-[44px] leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[76px]">
+
+              <h1 className="font-display text-[44px] leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[76px]">
                 All your money,<br />in plain sight.
                 <span className="block text-[#5b6b82]">Every bank. One app.</span>
               </h1>
@@ -261,7 +259,7 @@ function AskSection() {
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:py-28">
         <Reveal>
           <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><span className="ai-orb size-4" />Ask Plainsight</p>
-          <h2 className="mt-4 font-display text-[42px] leading-[1.04] tracking-[-0.01em] sm:text-[56px]">Not “do I have the money?” <span className="text-white/55">You can see that. “Should I?”</span></h2>
+          <h2 className="mt-4 font-display text-[42px] leading-[1.04] tracking-[-0.01em] sm:text-[56px]">Ask like a friend. <span className="text-white/55">Hear back like a planner.</span></h2>
           <p className="mt-6 max-w-md text-[17px] leading-relaxed text-white/70">
             Ask in your own words. Plainsight weighs it against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call, the charts behind it and one thing to do next.
           </p>

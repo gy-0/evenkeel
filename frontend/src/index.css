@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/geist";
 @import "@fontsource/instrument-serif/400.css";
 @import "@fontsource/instrument-serif/400-italic.css";
 
@@ -142,7 +143,10 @@
     }
   body { overscroll-behavior: none; }
 }
-@utility tnum { font-variant-numeric: tabular-nums; }
+/* Figures: Geist's tabular digits read cleaner than Instrument Sans's; inside serif display text the serif keeps them. */
+:root { --font-num: 'Geist Variable', var(--font-sans); }
+.font-display { --font-num: var(--font-display); }
+@utility tnum { font-variant-numeric: tabular-nums; font-family: var(--font-num); }
 
 /* Ask: soft animated "AI light" around the input */
 @property --ask-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
