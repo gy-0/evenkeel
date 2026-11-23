@@ -423,6 +423,7 @@ def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict
         rows.append({
             "id": t["transaction_id"], "account_id": t["account_id"], "date": t.get("date"), "name": t.get("name") or "",
             "merchant": t.get("merchant_name"), "amount_cents": amt, "category": primary,
-            "subcategory": pfc.get("detailed"), "pending": bool(t.get("pending")), "logo": t.get("logo_url"),
+            "subcategory": pfc.get("detailed"), "pending": bool(t.get("pending")),
+            "logo": t.get("logo_url") or logos.url(logos.domain_from_url(t.get("website") or next((c.get("website") for c in t.get("counterparties") or [] if c.get("website")), None))),
         })
     return accounts, rows

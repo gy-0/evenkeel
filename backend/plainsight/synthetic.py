@@ -31,6 +31,9 @@ PERSONAS = {
 }
 
 
+CUSHION_CENTS = 50_000
+
+
 def _months_back(as_of: date, n: int) -> date:
     y, m = as_of.year, as_of.month - n
     while m <= 0:
@@ -155,7 +158,14 @@ def generate(persona_id: str, as_of: date) -> list[Txn]:
                 add(d, "CRA INSTALLMENT RECEIVER GENERAL", -2750, "tax_payment")
 
     rows.sort(key=lambda r: (r[0], -r[2]))
-    bal = p.opening_balance_cents
+    # The history is regenerated relative to today, so on some dates the random draws would push checking
+    # below zero a year back. A real household's account doesn't, so lift the opening balance just enough
+    # to keep at least a small cushion on every day.
+    low, run = 0, 0
+    for _, _, cents, _ in rows:
+        run += cents
+        low = min(low, run)
+    bal = max(p.opening_balance_cents, CUSHION_CENTS - low)
     out = []
     for i, (d, desc, cents, label) in enumerate(rows):
         bal += cents

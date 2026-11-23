@@ -150,5 +150,21 @@ def bank_domain(name: str) -> str | None:
     return _find(_B, name)
 
 
+_DOMAIN = re.compile(r"^(?=.{4,100}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$")
+
+
+def valid_domain(domain: str) -> bool:
+    return bool(_DOMAIN.match(domain or ""))
+
+
+def domain_from_url(website: str | None) -> str | None:
+    """'https://www.starbucks.com/store' or 'starbucks.com' -> 'starbucks.com'."""
+    if not website:
+        return None
+    d = re.sub(r"^[a-z]+://", "", website.strip().lower()).split("/")[0].split(":")[0]
+    d = d[4:] if d.startswith("www.") else d
+    return d if valid_domain(d) else None
+
+
 def url(domain: str | None) -> str | None:
     return f"/api/logo/{domain}" if domain else None

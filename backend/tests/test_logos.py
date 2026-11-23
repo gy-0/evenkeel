@@ -11,7 +11,7 @@ def test_known_names_map_to_domains():
     assert logos.bank_domain("TD Canada Trust") == "td.com"
 
 
-def test_logo_endpoint_only_fetches_listed_domains(monkeypatch):
+def test_logo_endpoint_only_calls_the_icon_services(monkeypatch):
     calls = []
 
     class R:
@@ -26,9 +26,16 @@ def test_logo_endpoint_only_fetches_listed_domains(monkeypatch):
     monkeypatch.setattr(app_module.httpx, "get", fake_get)
     app_module._LOGOS.clear()
     c = TestClient(app_module.app)
-    assert c.get("/api/logo/attacker.example").status_code == 404
+    for bad in ("localhost", "a..b.com", "-x.com", "evil.com:8080"):
+        assert c.get(f"/api/logo/{bad}").status_code == 404
     assert calls == []
     r = c.get("/api/logo/netflix.com")
     assert r.status_code == 200 and r.content == b"\x89PNG fake" and "max-age" in r.headers["cache-control"]
     c.get("/api/logo/netflix.com")
     assert len(calls) == 1  # cached after the first fetch
+    assert all(u.startswith(("https://t1.gstatic.com/", "https://icons.duckduckgo.com/")) for u in calls)
+
+
+def test_plaid_website_gives_a_logo():
+    assert logos.domain_from_url("https://www.starbucks.com/store-locator") == "starbucks.com"
+    assert logos.domain_from_url("not a url") is None

@@ -48,13 +48,19 @@ def health():
 
 
 _LOGOS: dict[str, tuple[bytes, str]] = {}
-LOGO_SOURCES = ("https://www.google.com/s2/favicons?domain={d}&sz=128", "https://icons.duckduckgo.com/ip3/{d}.ico")
+LOGO_SOURCES = (
+    "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://{d}&size=128",
+    "https://icons.duckduckgo.com/ip3/{d}.ico",
+)
 
 
 @app.get("/api/logo/{domain}")
 def logo(domain: str):
-    """A well-known merchant's or bank's icon, fetched here so the browser never calls an icon service itself."""
-    if domain not in logos.DOMAINS:
+    """A merchant's or bank's icon, fetched here so the browser never calls an icon service itself.
+
+    Only the two fixed icon services are ever contacted, so any well-formed domain is safe to accept.
+    """
+    if not logos.valid_domain(domain):
         return Response(status_code=404)
     hit = _LOGOS.get(domain)
     if not hit:
