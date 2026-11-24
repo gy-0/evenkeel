@@ -113,6 +113,19 @@ test("interest questions answer with per-account costs and their method", async 
   await expect(page.getByText(/24\.49/).first()).toBeVisible();
 });
 
+test("paycheck tabs stay inside the viewport on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?demo=maya&tab=smoothing");
+  const list = page.getByRole("tablist").first();
+  await expect(list).toBeVisible();
+  const box = await list.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  // every tab can be scrolled into view and clicked
+  await page.getByRole("tab", { name: "Taxes" }).click();
+  await expect(page.getByRole("tab", { name: "Taxes" })).toHaveAttribute("data-state", "active");
+});
+
 test("the app is installable as a PWA shell without caching account data", async ({ page }) => {
   await page.goto("/?demo=maya");
   const manifest = await page.evaluate(async () => (await fetch("/manifest.webmanifest")).json());

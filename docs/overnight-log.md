@@ -2,6 +2,21 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 27 — Paycheck tabs fit on a phone
+
+**Why.** Auditing the never-reviewed Paycheck page at 390px showed the tab strip (Paycheck / Last 12 months / Income inbox / Taxes) overflowing the viewport, with "Taxes" clipped mid-glyph at the screen edge. The desktop page is strong; the phone strip was broken.
+
+**Changed.**
+
+- `TabsList` in the design system now caps at its container width and scrolls horizontally with the scrollbar hidden, instead of overflowing the viewport. Any tab strip in the app gets the fix.
+- Verified by measurement: the strip now sits inside the 16px content margins (x=16, width 358 on a 390px screen) and every tab remains reachable.
+- Regression test at 390px asserts the strip's right edge stays within the viewport and the Taxes tab can be activated.
+- Also audited Settings and Privacy & data while here: both are honest and well-composed (screenshots archived in `docs/screenshots/overnight/subpages-current/`); no changes needed.
+
+**Before / after.** `docs/screenshots/overnight/subpages-current/paycheck-phone.png` → `paycheck-phone-fixed.png`.
+
+**Verification.** Backend 119 passed. End-to-end 29/29 passed.
+
 ## Batch 26 — Interest questions get a real answer
 
 **Why.** "How much interest am I paying on my credit card?" used to fall through to a spending search, match the word "credit" as a merchant and answer $0 — a confidently wrong answer to one of the most important debt questions. The overview already knows every account's APR/APY and balance, and the account pages already turn that into a rough yearly cost; Ask simply had no intent for it.
