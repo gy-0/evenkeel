@@ -2,6 +2,16 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 6 — Accounts explain what money costs and earns
+
+**Why.** Accounts already showed APR and APY, but a rate alone does not answer the owner's real question: what is this account costing or earning? The sheet now translates rates into a clearly labelled annual estimate without pretending to predict exact interest.
+
+**Changed.** Credit and loan sheets show a rough yearly cost beside APR; savings sheets show a rough yearly yield beside APY. A footnote states exactly what the estimate leaves out. Recent transactions inside account sheets now use the same neutral treatment for card payments and own-account transfers as the Activity ledger, and account masks read as bullet-masked numbers rather than typographic noise.
+
+**Look at.** `docs/screenshots/overnight/accounts-cost-after/account-sheet-desktop.png`.
+
+**Verification.** Frontend typecheck/build and the end-to-end suite were run for this batch; Impeccable detector reports no findings on the changed file.
+
 ## Batch 5 — Transactions as a ledger, not a table
 
 **Why.** Activity was functionally fine but visually generic: a boxed table with heavy grey date bars. It also had a trust problem: a credit-card payment moving money between the owner's own accounts was rendered in positive-income green. Money movement must not masquerade as earnings.

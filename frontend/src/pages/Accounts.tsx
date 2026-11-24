@@ -127,7 +127,7 @@ function AccountRow({ a, d, institution, showInstitution, onOpen }: { a: Account
       <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{a.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? `${institution.name} · ` : ""}{kind(a)}{a.mask ? ` ··${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
+        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? `${institution.name} · ` : ""}{kind(a)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
       </div>
       <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
       <div className="w-32 text-right">
@@ -155,11 +155,11 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
   const txns = d.transactions.filter((t) => t.account_id === a.id).slice(0, 12);
   const used = a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
   const info: [string, string][] = [
-    ["Institution", institution?.name ?? "—"], ["Type", kind(a)], ["Account", a.mask ? `··${a.mask}` : "—"], ["Currency", a.currency],
+    ["Institution", institution?.name ?? "—"], ["Type", kind(a)], ["Account", a.mask ? `•• ${a.mask}` : "—"], ["Currency", a.currency],
     ...(a.available_cents !== null ? [["Available", money(a.available_cents, a.currency, true)] as [string, string]] : []),
     ...(a.limit_cents ? [["Credit limit", money(a.limit_cents, a.currency)] as [string, string]] : []),
-    ...(a.apr ? [["APR", `${a.apr.toFixed(2)}%`] as [string, string]] : []),
-    ...(a.apy ? [["APY", `${a.apy.toFixed(2)}%`] as [string, string]] : []),
+    ...(a.apr ? [["APR", `${a.apr.toFixed(2)}%`] as [string, string], ["Rough yearly cost", money(Math.abs(a.balance_cents) * a.apr / 100, a.currency)] as [string, string]] : []),
+    ...(a.apy ? [["APY", `${a.apy.toFixed(2)}%`] as [string, string], ["Rough yearly yield", money(Math.max(0, a.balance_cents) * a.apy / 100, a.currency)] as [string, string]] : []),
   ];
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
@@ -169,7 +169,7 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
             <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="lg" />
             <div className="min-w-0">
               <SheetTitle className="truncate text-lg">{a.name}</SheetTitle>
-              <SheetDescription>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a)}{a.mask ? ` ··${a.mask}` : ""}</SheetDescription>
+              <SheetDescription>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a)}{a.mask ? ` •• ${a.mask}` : ""}</SheetDescription>
             </div>
           </div>
         </SheetHeader>
@@ -208,9 +208,12 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
               <p className="mt-1.5 text-xs text-muted-foreground">Keeping cards under 30% of the limit helps your credit score.</p>
             </div>
           )}
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl bg-muted/50 p-4 text-sm">
-            {info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="tnum mt-0.5 font-medium">{v}</dd></div>)}
-          </dl>
+          <div>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl bg-muted/50 p-4 text-sm">
+              {info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="tnum mt-0.5 font-medium">{v}</dd></div>)}
+            </dl>
+            {(a.apr || a.apy) && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Yearly cost or yield is a simple estimate from today's balance and rate, before compounding, fees, payments or rate changes.</p>}
+          </div>
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-sm font-semibold">Recent transactions</h3>
@@ -222,7 +225,7 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
                   <li key={t.id} className="flex items-center gap-3 py-2.5">
                     <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="sm" />
                     <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {t.category_name}</p></div>
-                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && "text-emerald-600")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
+                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-emerald-600")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
                   </li>
                 ))}
               </ul>
