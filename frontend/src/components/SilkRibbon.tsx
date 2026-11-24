@@ -61,12 +61,12 @@ uniform float u_time;
 out vec4 outColor;
 
 vec3 palette(float x) {
-  vec3 c0 = vec3(0.204, 0.827, 0.600);  // emerald
-  vec3 c1 = vec3(0.133, 0.827, 0.933);  // cyan
-  vec3 c2 = vec3(0.388, 0.400, 0.945);  // indigo
-  vec3 c3 = vec3(0.659, 0.333, 0.969);  // violet
-  vec3 c4 = vec3(0.925, 0.282, 0.600);  // pink
-  vec3 c5 = vec3(0.976, 0.620, 0.043);  // amber
+  vec3 c0 = vec3(0.039, 0.145, 0.251);  // deep navy
+  vec3 c1 = vec3(0.035, 0.380, 0.360);  // deep teal
+  vec3 c2 = vec3(0.063, 0.725, 0.506);  // emerald
+  vec3 c3 = vec3(0.553, 0.941, 0.824);  // pale mint
+  vec3 c4 = vec3(0.055, 0.647, 0.659);  // teal
+  vec3 c5 = vec3(0.039, 0.145, 0.251);  // back to navy
   x = clamp(x, 0.0, 1.0) * 5.0;
   if (x < 1.0) return mix(c0, c1, x);
   if (x < 2.0) return mix(c1, c2, x - 1.0);

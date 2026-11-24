@@ -2,6 +2,28 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 2 — one coherent visual world, plus better Chinese routing
+
+**Why.** The product had strong ingredients but two visual systems competing: a rainbow AI/ribbon language and a navy/emerald money language. Award-level craft comes from commitment, so the whole product now uses one deep-navy, emerald, pale-mint spectrum.
+
+**Changed.**
+
+- Rebuilt the WebGL silk ribbon palette around deep navy, teal, emerald and pale mint; removed the violet/pink/amber rainbow.
+- Rebuilt the Ask orb as a dark lens with an emerald rim instead of a generic rainbow AI sphere; Ask glows and auroras now use the same spectrum.
+- Refined the Plainsight mark into a simpler navy/emerald horizon and regenerated app icons.
+- Designed browser-owned details: selection, caret and scrollbars now come from the same palette.
+- Answer cards are quieter and more report-like: solid bars, uppercase evidence labels, and a clear “Still to clear” section before listed bills.
+- Chinese questions now route through rules for subscriptions, bills, net worth, spending, income, cash flow, cash and category/period phrases such as 上个月, 过去90天 and 未来两周. Added regression tests.
+
+**Look at.**
+
+- Before: `docs/screenshots/overnight/baseline/landing-desktop.png`, `docs/screenshots/overnight/baseline/landing-phone.png`
+- After: `docs/screenshots/overnight/aesthetic-after/landing-final-desktop.png`, `docs/screenshots/overnight/aesthetic-after/landing-final-phone.png`, `docs/screenshots/overnight/aesthetic-after/ask-answer-desktop.png`
+
+**Verification.** Backend 97 passed. Frontend typecheck/build passed. End-to-end 14/14 passed.
+
+**Left undone.** Rule-based fallback answers are still English when the LLM is unavailable; production has the model enabled, but Chinese fallback copy deserves a dedicated pass.
+
 ## Batch 1 — first-run reveal and attention that actually appears
 
 **Why.** The first run ended too abruptly: a demo or bank simply appeared as a dashboard. The product already had the ingredients for a memorable “here's what we found” moment, but it did not use them. Separately, the Overview had an attention surface that was almost always empty because price rises disappeared after five weeks and spending-pace insights never became alerts.
@@ -23,7 +45,7 @@ This log is written for the owner: what changed, why, and where to look. Newest 
 - Reveal after: `docs/screenshots/overnight/first-run-after/reveal-desktop.png`, `docs/screenshots/overnight/first-run-after/reveal-phone.png`
 - Overview after: `docs/screenshots/overnight/first-run-after/overview-final-desktop.png`, `docs/screenshots/overnight/first-run-after/overview-final-phone.png`
 
-**Verification.** Backend 96 passed. Frontend typecheck/build passed. New reveal end-to-end test passed; full end-to-end run passed: 14/14.
+**Verification.** Backend 96 passed. Frontend typecheck/build passed. Full end-to-end run passed: 14/14. Deployed to production and verified `/api/health` plus demo attention alerts.
 
 **Left undone.** The reveal copy is English-only like the app shell. The desktop Overview still needs a deeper hierarchy pass beyond the attention rail.
 

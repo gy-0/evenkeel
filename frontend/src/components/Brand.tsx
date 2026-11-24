@@ -5,9 +5,9 @@ export function BrandMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={cn("size-7", className)} aria-hidden="true">
       <rect width="64" height="64" rx="15" className="fill-primary dark:fill-[#163a63]" />
-      <path d="M20 35a12 12 0 0 1 24 0z" fill="#F2C46D" />
-      <path d="M11 35h42" stroke="#FFF6E5" strokeWidth="4" strokeLinecap="round" />
-      <path d="M18 43h28" stroke="#9FD9C2" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="32" cy="29" r="10" fill="#34d399" />
+      <path d="M12 34h40" stroke="#ffffff" strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M19 43h26" stroke="#ffffff" strokeOpacity="0.48" strokeWidth="4" strokeLinecap="round" />
     </svg>
   );
 }

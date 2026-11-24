@@ -73,7 +73,7 @@ def parse_amount(q: str) -> int | None:
     for m in AMOUNT.finditer(q):
         raw = m.group(1) or m.group(2) or m.group(3)
         tail = q[m.end():m.end() + 6].lower()
-        if m.group(3) and re.match(r"\s*(days?|weeks?|months?|years?|%)", tail):
+        if m.group(3) and re.match(r"\s*(days?|weeks?|months?|years?|%|天|周|个?月|年|％)", tail):
             continue  # "next 14 days" is a period, not an amount
         try:
             cents = round(float(raw.replace(",", "")) * 100)
@@ -94,15 +94,24 @@ def parse_period(q: str) -> tuple[str, int]:
         days = 7
     elif re.search(r"two weeks|2 weeks|fortnight|payday", s):
         days = 14
-    if "last month" in s or "previous month" in s:
+    else:
+        zh = re.search(r"(?:未来|接下来|今后)\s*([0-9]{1,3}|两)?\s*(天|周|个?月)", s)
+        if zh:
+            n = 2 if zh.group(1) == "两" else int(zh.group(1) or 1)
+            days = n * {"天": 1, "周": 7, "月": 30, "个月": 30}[zh.group(2)]
+    if "last month" in s or "previous month" in s or "上个月" in s or "上月" in s:
         return "last_month", days
     m = re.search(r"(?:last|past)\s+(\d{1,3})\s*(day|week|month)", s)
     if m:
         n = int(m.group(1)) * {"day": 1, "week": 7, "month": 30}[m.group(2)]
         return ("last_30" if n <= 45 else "last_90"), days
+    m = re.search(r"(?:过去|最近)\s*(\d{1,3})\s*(天|周|个?月)", s)
+    if m:
+        n = int(m.group(1)) * {"天": 1, "周": 7, "月": 30, "个月": 30}[m.group(2)]
+        return ("last_30" if n <= 45 else "last_90"), days
     if re.search(r"(?:last|past) (?:few|three|3) months|quarter", s):
         return "last_90", days
-    if re.search(r"this year|year to date|ytd|so far this year", s):
+    if re.search(r"this year|year to date|ytd|so far this year|今年|年初至今", s):
         return "this_year", days
     return "this_month", days
 
@@ -138,21 +147,21 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "afford"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务状况|财务健康|应急", s):
         intent = "health"
-    elif re.search(r"subscri", s):
+    elif re.search(r"subscri|订阅|续费|会员", s):
         intent = "subscriptions"
-    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b", s) and not re.search(r"spen[dt]", s):
+    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)", s) and not re.search(r"spen[dt]", s):
         intent = "bills"
-    elif re.search(r"net worth|worth|assets|debt|owe", s):
+    elif re.search(r"net worth|worth|assets|debt|owe|净资产|资产|负债|欠", s):
         intent = "net_worth"
-    elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown", s):
+    elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|花在.*最多|最大.*开支|主要花", s):
         intent = "top_categories"
-    elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|salary|revenue)\b", s):
+    elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|salary|revenue)\b|收入|工资|赚|到账", s):
         intent = "income"
-    elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus", s):
+    elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus|结余|存下|现金流|剩下", s):
         intent = "cash_flow"
-    elif re.search(r"balance|how much (cash|money) (do i have|is there)|in (my )?(checking|bank)|cash", s):
+    elif re.search(r"balance|how much (cash|money) (do i have|is there)|in (my )?(checking|bank)|cash|余额|现金|可用|还有多少钱", s):
         intent = "cash"
-    elif re.search(r"spen[dt]|cost|pay(ing)? for|paid for|how much (on|for|at)", s) or cat or merchant:
+    elif re.search(r"spen[dt]|cost|pay(ing)? for|paid for|how much (on|for|at)|花|消费|支出", s) or cat or merchant:
         intent = "spending"
     else:
         intent = "help"

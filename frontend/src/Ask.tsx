@@ -298,7 +298,9 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
       {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} />}
       {typeof res.asks_left === "number" && res.asks_left <= 3 && <p className="mt-3 text-xs text-muted-foreground">{res.asks_left} AI answers left this month on the free plan. Plus answers without limits.</p>}
       {rows.length > 0 && (
-        <ul className="mt-3 divide-y">
+        <>
+          <p className="mt-5 border-t pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{res.intent === "afford" ? "Still to clear" : "Transactions behind the answer"}</p>
+          <ul className="divide-y">
           {shown.map((r) => r.kind === "item" ? (
             <li key={r.key} className="flex items-center gap-3 py-2.5">
               <MerchantLogo name={r.i.merchant} logo={r.i.logo} size="sm" />
@@ -312,7 +314,8 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
               <span className="tnum text-sm font-medium">{money(-r.t.amount_cents, cur, true)}</span>
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       )}
       {rows.length > 4 && <Button variant="link" size="sm" className="show-all h-auto px-0" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</Button>}
       <div className="mt-3 flex items-start justify-between gap-3">

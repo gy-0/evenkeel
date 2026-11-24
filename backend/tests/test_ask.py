@@ -57,6 +57,17 @@ def test_periods_and_amounts_are_not_confused():
     assert ask.parse_amount("can I afford $1,250.50") == 125_050
     assert ask.parse_period("what's due in the next 3 weeks")[1] == 21
     assert ask.parse_period("spending last month")[0] == "last_month"
+    assert ask.parse_amount("未来14天要付什么账单") is None
+    assert ask.parse_period("上个月吃饭花了多少")[0] == "last_month"
+    assert ask.parse_period("过去90天收入怎么样")[0] == "last_90"
+    assert ask.parse_period("未来两周有什么账单")[1] == 14
+
+
+def test_rules_route_common_chinese_questions(maya):
+    assert ask.answer("我每个月订阅多少钱？", maya)["intent"] == "subscriptions"
+    assert ask.answer("未来两周有什么账单？", maya)["intent"] == "bills"
+    assert ask.answer("我的净资产是多少？", maya)["intent"] == "net_worth"
+    assert ask.answer("上个月外出吃饭花了多少？", maya)["intent"] == "spending"
 
 
 def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
