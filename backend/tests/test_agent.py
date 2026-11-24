@@ -60,6 +60,15 @@ def test_interest_questions_have_a_tool(maya, monkeypatch):
     assert "24.49" in tool_msg["content"]
 
 
+def test_cancel_questions_have_a_tool(maya, monkeypatch):
+    seen = script(monkeypatch, [call("cancel_saving", merchant="netflix"),
+                                {"content": "Cancelling Netflix saves $17.99 a month — $215.88 a year — and it just went up, so it's a good time."}])
+    r = ask.answer("what if I cancel Netflix?", maya)
+    assert r["checked"] and r["intent"] == "cancel" and r["tools"][0]["name"] == "cancel_saving"
+    tool_msg = seen[1][-1]
+    assert "$215.88" in tool_msg["content"]
+
+
 def test_agent_can_combine_tools(maya, monkeypatch):
     bills = ask.answer("What bills are due in the next 7 days?", maya)
     afford = ask.answer("Can I afford $300 this week?", maya)

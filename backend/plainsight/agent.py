@@ -41,6 +41,8 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 90}}, "required": ["days"]}}},
     {"type": "function", "function": {"name": "subscriptions", "description": "All subscriptions with their monthly and yearly cost, and any price increases.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "interest_cost", "description": "What each interest-bearing debt costs a year at today's balance and rate, and what each savings account earns at its APY. Use for questions about interest, APR, APY, rates, or what debt costs.", "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "cancel_saving", "description": "What cancelling one subscription saves a month and a year, the next charge date, any recent price rise and where to manage it. Use for 'what if I cancel X' or 'should I cancel X' questions.",
+        "parameters": {"type": "object", "properties": {"merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}}, "required": ["merchant"]}}},
     {"type": "function", "function": {"name": "net_worth", "description": "Net worth, assets, debts and the change since last month.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "cash", "description": "Spendable cash, money set aside, and bills due in 30 days.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "spending_breakdown", "description": "This month's spending by category against the usual month.", "parameters": {"type": "object", "properties": {}}}},
@@ -173,6 +175,11 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         q = Query(name)
     elif name == "interest_cost":
         q = Query("interest")
+    elif name == "cancel_saving":
+        q = Query("cancel")
+        m = str(args.get("merchant") or "").lower().strip()
+        if re.fullmatch(r"[a-z]{3,}", m):
+            q.merchant = m
     elif name == "spending_breakdown":
         q = Query("top_categories")
     elif name in ("income", "cash_flow"):

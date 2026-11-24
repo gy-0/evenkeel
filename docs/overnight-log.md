@@ -2,6 +2,17 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 31 — The agent can answer cancel questions precisely
+
+**Why.** After Batch 29 the deterministic fallback answered "what if I cancel Netflix?" perfectly, but production answers mostly come through the LLM agent — and the agent had no cancel tool. A live check showed it composing the right sentiment from generic tools while the answer got mislabeled `health` because no tool carries the cancel intent.
+
+**Changed.**
+
+- New `cancel_saving` tool: monthly and yearly saving, next charge date, any price rise and the manage link for one merchant — the deterministic cancel calculation, exposed to the model.
+- The answer's primary intent now stays `cancel` end to end, verified by regression: the tool returns the real figures ($215.88 reaches the model) and the answer remains checked.
+
+**Verification.** Backend 137 passed (+1).
+
 ## Batch 30 — "When do I get paid?" looks forward
 
 **Why.** Payday timing questions used to route to the backward-looking income answer ("you brought in $0 so far this month"), which is true but does not answer when money next arrives. The forecasting engine already detects steady-rhythm income — the answer just never used it.
