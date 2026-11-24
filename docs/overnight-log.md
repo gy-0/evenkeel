@@ -2,6 +2,23 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 11 — actually installable, without caching money data
+
+**Why.** Mobile is the primary device, but the app only looked installable. The service worker was registered only after someone enabled push, it had no fetch handler, the manifest lacked maskable icons, and the viewport did not opt into edge-to-edge phone layouts. A first paying user adding Plainsight to their home screen would have had a worse product than the screenshots promised.
+
+**Changed.**
+
+- Registered the service worker automatically in production builds. It caches only the static app shell, including the hashed scripts, styles and font assets discovered from the built HTML/CSS, so the shell can launch offline after install.
+- API responses are explicitly excluded from the cache. Account and transaction data must always come from the live read-only API rather than a stale local copy.
+- Added a network-first navigation fallback, while keeping the existing push-notification behaviour.
+- Completed the manifest with `id`, `scope`, maskable icons and a navy splash background; generated full-bleed maskable icons so Android/iOS masks cannot crop the mark into transparent corners.
+- Added `viewport-fit=cover` and the Apple web-app metadata needed for a proper phone shell.
+- Added a Playwright regression that verifies the manifest, service-worker registration, static shell cache, absence of cached `/api/` entries and offline relaunch.
+
+**Look at.** `frontend/public/icon-maskable-512.png` for the new full-bleed install icon; the visible app UI is intentionally unchanged in this batch.
+
+**Verification.** Backend 100 passed. Frontend `tsc -b` and build passed. End-to-end 16/16 passed, including the PWA regression. Impeccable detector reports no findings on the changed frontend entry file.
+
 ## Batch 10 — the landing hero can no longer drift from the real demo
 
 **Why.** The hero account card was marked internally as real Maya data but used frozen balances from an older snapshot. Its net worth, safe-to-spend and credit-card balance no longer agreed with the demo household a visitor could open one click later. That is exactly the kind of small inconsistency that damages trust in a money product.

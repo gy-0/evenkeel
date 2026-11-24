@@ -19,6 +19,29 @@ test("landing hero uses the live demo snapshot", async ({ page }) => {
   await expect(hero).toContainText(money(snap.due_30_cents));
 });
 
+
+test("the app is installable as a PWA shell without caching account data", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  const manifest = await page.evaluate(async () => (await fetch("/manifest.webmanifest")).json());
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === "maskable")).toBe(true);
+  await expect.poll(async () => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration()))).toBe(true);
+  const worker = await page.evaluate(async () => (await fetch("/sw.js")).text());
+  expect(worker).toContain('url.pathname.startsWith("/api/")');
+  await expect.poll(async () => page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active))).toBe(true);
+  const cachedPaths = await page.evaluate(async () => {
+    const names = await caches.keys();
+    const cache = await caches.open(names[0]);
+    return (await cache.keys()).map((request) => new URL(request.url).pathname);
+  });
+  expect(cachedPaths).toContain("/");
+  expect(cachedPaths.some((path: string) => path.startsWith("/api/"))).toBe(false);
+  await page.context().setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "All your money, in plain sight." })).toBeVisible();
+  await page.context().setOffline(false);
+});
+
 test("opening a demo explains what Plainsight found before the overview", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button").filter({ hasText: "Maya" }).first().click();
