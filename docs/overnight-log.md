@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 37 — First-five-minutes audit: the flow holds up (verification, no code changes)
+
+**Why.** Work-plan item 1 — landing → demo → reveal → Overview — was the one core surface never systematically audited. Captured the real click-through at desktop and phone sizes (`docs/screenshots/overnight/first-five/`).
+
+**What the audit found.**
+
+- The persona reveal is genuinely strong: net worth counts up with an odometer, evidence rows stagger in one at a time (accounts → transactions → monthly recurring → due in 30 days → safe to spend), and the honest footer — "Synthetic data for a fictional household. Calculations are real; the person is not." — is exactly the trust tone the bar asks for.
+- The Overview entry lands fully formed: dateline, attention item with real math ("Netflix went up… about $30 more a year" — $2.50 × 12 checks out), net worth with 3-month change, the four-stat grid, chart with range picker, and "Demo household · synthetic data" disclosure in the sidebar.
+- Direct links to `/?demo=maya` skip the reveal ceremony and go straight to the dashboard — correct for returning visitors; the reveal is a first-click moment.
+- Error handling exists: with the API blocked, the landing shows a designed toast ("Could not reach Plainsight. Check your connection and try again.") rather than a broken page.
+- Numbers are consistent live: the landing hero, the snapshot endpoint, the reveal and the Overview all derive from the same `as_of`. Production vs local differ only because the demo is relative to the server's date (UTC vs local) — internally consistent on each. The static hero fallback matches a recent snapshot and only shows if the API is slow or down.
+
+**Left undone (small, noted for later).** The hero animation can start with fallback rows and swap to live mid-count-up on a slow connection — usually won in practice; a future batch could gate the animation on the snapshot. The truncated sidebar institution names ("American Expre…") could use the available width better.
+
+**Verification.** No code changed; backend 148 passed, e2e 29/29 (unchanged). Evidence screenshots committed.
+
 ## Batch 36 — Chinese category words reach the matcher
 
 **Why.** The category matcher knew Chinese words for food, shopping and travel, but not for the rest — so `我的房租是多少？` fell all the way into the generic help answer. Rent is the biggest expense in most households; a Chinese-first product cannot whiff it.
