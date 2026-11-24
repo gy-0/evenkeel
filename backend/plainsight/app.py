@@ -90,6 +90,43 @@ def personas():
     return {"personas": [p.__dict__ for p in synthetic.PERSONAS.values()], "ai_enabled": ai.enabled()}
 
 
+_DEMO_SNAPSHOTS: dict[tuple[str, str], dict] = {}
+
+
+@app.get("/api/demo_snapshot/{persona_id}")
+def demo_snapshot(persona_id: str, response: Response):
+    """The small, live snapshot behind the landing-page hero: enough to be truthful without shipping a whole overview."""
+    if persona_id not in synthetic.PERSONAS:
+        return error(404, "not_found", "Unknown demo household.")
+    key = (persona_id, date.today().isoformat())
+    hit = _DEMO_SNAPSHOTS.get(key)
+    if hit is None:
+        h = households.build(persona_id)
+        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        insts = {i["id"]: i for i in o["institutions"]}
+        rows = []
+        for a in o["accounts"]:
+            inst = insts.get(a.get("institution_id"), {})
+            balance = a["balance_cents"]
+            rows.append({
+                "bank": inst.get("name") or "Bank", "domain": inst.get("website"), "name": a["name"], "mask": a.get("mask") or "",
+                "cents": -abs(balance) if a.get("group") in ("credit", "loans") else balance,
+            })
+        hit = {
+            "as_of": o["as_of"], "currency": o["currency"], "net_cents": o["net_worth"]["net_cents"],
+            "safe_cents": max(0, o["cash"]["available_cents"] - o["cash"]["due_30_cents"]),
+            "due_30_cents": o["cash"]["due_30_cents"],
+            "subscriptions_monthly_cents": sum(r["monthly_cents"] for r in o["recurring"] if r.get("kind") == "subscription"),
+            "accounts": rows,
+        }
+        for old in list(_DEMO_SNAPSHOTS):
+            if old[1] != key[1]:
+                del _DEMO_SNAPSHOTS[old]
+        _DEMO_SNAPSHOTS[key] = hit
+    response.headers["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
+    return hit
+
+
 @app.post("/api/analyze")
 def analyze(req: AnalyzeRequest):
     try:

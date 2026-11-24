@@ -2,6 +2,21 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 10 — the landing hero can no longer drift from the real demo
+
+**Why.** The hero account card was marked internally as real Maya data but used frozen balances from an older snapshot. Its net worth, safe-to-spend and credit-card balance no longer agreed with the demo household a visitor could open one click later. That is exactly the kind of small inconsistency that damages trust in a money product.
+
+**Changed.**
+
+- Added a lightweight `/api/demo_snapshot/{persona}` endpoint that computes only the hero-sized truth: account names, masks, signed balances, net worth, safe-to-spend, 30-day bills and monthly subscriptions. It is cached per household per day and does not ship the full transaction list.
+- The hero still has a close static fallback for resilience, but hydrates from the live snapshot whenever the API is available. Net worth remains the sum of the visible signed account rows.
+- Refreshed the fallback to the current Maya shape and corrected the account mask bullets.
+- Added backend coverage proving the snapshot is small, signed correctly and sums exactly to net worth, plus a Playwright test proving the landing hero renders the live snapshot rather than the frozen fallback.
+
+**Look at.** Before `docs/screenshots/overnight/aesthetic-after/landing-final-phone.png`; after `docs/screenshots/overnight/hero-live-after/landing-phone-card.png` and `zh-phone-card.png`.
+
+**Verification.** Backend 100 passed. Frontend typecheck/build passed. End-to-end 15/15 passed, including the new live-hero regression. Impeccable detector reports no findings on the changed UI file.
+
 ## Batch 9 — landing trust details and truly Chinese fallback advice
 
 **Why.** The landing page still had two visible inconsistencies: the dark Ask section retained a blue/violet/pink glow outside the navy/emerald world, and the Chinese headline broke “规划师” across lines on phones. More importantly, the scripted Ask examples had drifted away from Maya's current calculated outputs, and Chinese afford questions such as “你建议吗 / 适合买吗” did not always reach the purchase calculator.

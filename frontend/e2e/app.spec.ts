@@ -8,6 +8,17 @@ test("welcome screen offers the demo households", async ({ page }) => {
   await expect(page.getByText("Maya", { exact: false }).first()).toBeVisible();
 });
 
+
+test("landing hero uses the live demo snapshot", async ({ page }) => {
+  await page.goto("/");
+  const snap = await page.evaluate(async () => (await fetch("/api/demo_snapshot/maya")).json());
+  const money = (cents: number) => "$" + (Math.abs(cents) / 100).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const hero = page.locator('[aria-label^="Six accounts at five banks"]');
+  await expect(hero).toContainText(money(snap.net_cents), { timeout: 8000 });
+  await expect(hero).toContainText(money(snap.safe_cents));
+  await expect(hero).toContainText(money(snap.due_30_cents));
+});
+
 test("opening a demo explains what Plainsight found before the overview", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button").filter({ hasText: "Maya" }).first().click();

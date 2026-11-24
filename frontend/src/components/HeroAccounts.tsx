@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import MerchantLogo from "./MerchantLogo";
+import { getJson } from "@/api";
 import { cn } from "@/lib/utils";
 
-/** The core promise, played once: five banks' accounts land in one list and add up to one number. Real demo balances. */
-const ROWS: { bank: string; domain: string; name: string; mask: string; cents: number }[] = [
-  { bank: "Chase", domain: "chase.com", name: "Total Checking", mask: "0042", cents: 2237096 },
+type HeroRow = { bank: string; domain: string | null; name: string; mask: string; cents: number };
+type Snapshot = { as_of: string; currency: string; net_cents: number; safe_cents: number; due_30_cents: number; subscriptions_monthly_cents: number; accounts: HeroRow[] };
+
+/** The core promise, played once: five banks' accounts land in one list and add up to one number. The small
+ * fallback below is replaced by a live server-side Maya snapshot, so the marketing example cannot drift from the demo. */
+const FALLBACK_ROWS: HeroRow[] = [
+  { bank: "Chase", domain: "chase.com", name: "Total Checking", mask: "0042", cents: 4957177 },
   { bank: "Ally Bank", domain: "ally.com", name: "High Yield Savings", mask: "4412", cents: 1840000 },
-  { bank: "American Express", domain: "americanexpress.com", name: "Blue Cash Preferred", mask: "8821", cents: -48961 },
+  { bank: "American Express", domain: "americanexpress.com", name: "Blue Cash Preferred", mask: "8821", cents: -65639 },
   { bank: "Fidelity", domain: "fidelity.com", name: "SEP IRA", mask: "3307", cents: 3215000 },
   { bank: "Fidelity", domain: "fidelity.com", name: "Individual Brokerage", mask: "3310", cents: 860000 },
   { bank: "Nelnet", domain: "nelnet.com", name: "Direct Loan", mask: "0915", cents: -1420000 },
 ];
+const FALLBACK_STATS = { safe_cents: 6525952, due_30_cents: 271225, subscriptions_monthly_cents: 12796 };
+let snapshotRequest: Promise<Snapshot> | null = null;
 const fmt = (c: number, cents = true) => (c < 0 ? "−" : "") + "$" + (Math.abs(c) / 100).toLocaleString("en-US", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
 
 function useCount(target: number, ms = 700) {
@@ -35,21 +42,30 @@ function useCount(target: number, ms = 700) {
 export default function HeroAccounts({ className, lang = "en" }: { className?: string; lang?: "en" | "zh" }) {
   const zh = lang === "zh";
   const [n, setN] = useState(0);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let live = true;
+    snapshotRequest ??= getJson<Snapshot>("/api/demo_snapshot/maya");
+    snapshotRequest.then((s) => { if (live) setSnapshot(s); }).catch(() => { /* the static fallback remains a close, clearly synthetic example */ });
+    return () => { live = false; };
+  }, []);
   useEffect(() => {
     let id = 0;
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      const tick = (k: number) => { setN(k); if (k < ROWS.length) id = window.setTimeout(() => tick(k + 1), k === 0 ? 500 : 520); };
+      const tick = (k: number) => { setN(k); if (k < rows.length) id = window.setTimeout(() => tick(k + 1), k === 0 ? 500 : 520); };
       tick(0);
     }, { threshold: 0.3 });
     if (root.current) io.observe(root.current);
     return () => { io.disconnect(); window.clearTimeout(id); };
   }, []);
-  const total = useCount(ROWS.slice(0, n).reduce((s, r) => s + r.cents, 0));
-  const banks = new Set(ROWS.slice(0, n).map((r) => r.bank)).size;
-  const done = n === ROWS.length;
+  const rows = snapshot?.accounts ?? FALLBACK_ROWS;
+  const stats = snapshot ?? FALLBACK_STATS;
+  const total = useCount(rows.slice(0, n).reduce((s, r) => s + r.cents, 0));
+  const banks = new Set(rows.slice(0, n).map((r) => r.bank)).size;
+  const done = n === rows.length;
   return (
     <div ref={root} className={cn("relative w-full", className)} aria-label="Six accounts at five banks adding up to one net worth">
       <div className="overflow-hidden rounded-[22px] border border-white/80 bg-white/90 shadow-float backdrop-blur-xl">
@@ -62,14 +78,14 @@ export default function HeroAccounts({ className, lang = "en" }: { className?: s
         </div>
         <ul className="border-t border-[#e3e8ee]/80">
           <AnimatePresence initial={false}>
-            {ROWS.slice(0, n).map((r) => (
+            {rows.slice(0, n).map((r) => (
               <motion.li key={r.mask} layout initial={{ opacity: 0, height: 0, y: -8 }} animate={{ opacity: 1, height: "auto", y: 0 }}
                 transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }} className="border-b border-[#e3e8ee]/60 last:border-b-0">
                 <div className="flex items-center gap-3 px-6 py-3">
-                  <MerchantLogo name={r.bank} logo={`/api/logo/${r.domain}`} size="sm" />
+                  <MerchantLogo name={r.bank} logo={r.domain ? `/api/logo/${r.domain}` : undefined} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{r.name}</p>
-                    <p className="text-xs text-[#5b6b82]">{r.bank} ··{r.mask}</p>
+                    <p className="text-xs text-[#5b6b82]">{r.bank} ••{r.mask}</p>
                   </div>
                   <span className={cn("tnum text-sm font-semibold", r.cents < 0 && "text-[#5b6b82]")}>{fmt(r.cents)}</span>
                 </div>
@@ -80,7 +96,10 @@ export default function HeroAccounts({ className, lang = "en" }: { className?: s
         </ul>
         <motion.div initial={false} animate={{ opacity: done ? 1 : 0, height: done ? "auto" : 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
           className="grid grid-cols-3 gap-3 overflow-hidden border-t border-[#e3e8ee]/80 bg-[#f8fafc] text-xs">
-          {(zh ? [["可安全花", "$38,084"], ["30 天内账单", "$2,687"], ["订阅", "$128/月"]] : [["Safe to spend", "$38,084"], ["Bills, 30 days", "$2,687"], ["Subscriptions", "$128/mo"]]).map(([k, v]) => (
+          {(zh
+            ? [["可安全花", fmt(stats.safe_cents, false)], ["30 天内账单", fmt(stats.due_30_cents, false)], ["订阅", fmt(stats.subscriptions_monthly_cents, false) + "/月"]]
+            : [["Safe to spend", fmt(stats.safe_cents, false)], ["Bills, 30 days", fmt(stats.due_30_cents, false)], ["Subscriptions", fmt(stats.subscriptions_monthly_cents, false) + "/mo"]]
+          ).map(([k, v]) => (
             <div key={k} className="px-4 py-3.5 sm:px-6"><p className="text-[#5b6b82]">{k}</p><p className="tnum mt-0.5 text-sm font-semibold">{v}</p></div>
           ))}
         </motion.div>

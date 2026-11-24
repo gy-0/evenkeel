@@ -27,3 +27,16 @@ def test_settings_accept_the_former_env_names(monkeypatch):
     assert env("SEAL_KEY") == "old"
     monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "new")
     assert env("SEAL_KEY") == "new"
+
+
+def test_demo_hero_snapshot_is_small_truthful_and_signed():
+    r = client.get("/api/demo_snapshot/maya")
+    assert r.status_code == 200
+    d = r.json()
+    assert set(d) == {"as_of", "currency", "net_cents", "safe_cents", "due_30_cents", "subscriptions_monthly_cents", "accounts"}
+    assert len(d["accounts"]) == 6 and "transactions" not in d
+    assert sum(a["cents"] for a in d["accounts"]) == d["net_cents"]
+    assert next(a for a in d["accounts"] if a["name"] == "Blue Cash Preferred")["cents"] < 0
+    assert d["subscriptions_monthly_cents"] == 12796
+    assert d["safe_cents"] >= 0
+    assert client.get("/api/demo_snapshot/nobody").status_code == 404
