@@ -141,7 +141,7 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
             </Tooltip>
           )}
         </CardDescription>
-        <CardTitle className="font-display text-[68px] font-normal leading-[0.95] tracking-[-0.02em]">
+        <CardTitle className="font-display text-[56px] font-normal leading-[0.95] sm:text-[68px] tracking-[-0.02em]">
           {unknown ? "—" : hover ? <span className="tnum">{money(hover.value, cur)}</span> : <Odometer value={money(d.net_worth.net_cents, cur)} />}
         </CardTitle>
         {!unknown && enough && (
@@ -155,7 +155,7 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
         {unknown ? (
           <p className="text-sm text-muted-foreground">{d.source.kind === "csv" ? "Your file has no balance column, so balances are unknown." : "Your bank isn't answering right now, so balances are unavailable. Reconnect or remove it in Privacy & data."}</p>
         ) : enough ? (
-          <ChartContainer config={config} className="aspect-auto h-64 w-full">
+          <ChartContainer config={config} className="aspect-auto h-52 w-full sm:h-64">
             <AreaChart data={all} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
               onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); const p = all[i]; if (Number.isFinite(i) && p && p.t >= x0 && p.t <= x1) setHover(p); }}
               onMouseLeave={() => setHover(null)}>
@@ -204,7 +204,7 @@ function StripStat({ label, value, hint, tone, onClick }: { label: string; value
       <TooltipTrigger asChild>
         <button onClick={onClick} className="group px-0 py-4 text-left transition-colors duration-200 hover:bg-muted/40 sm:px-5 sm:first:pl-0">
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className={cn("figure mt-1.5 text-[32px]", tone === "bad" && "text-destructive", tone === "good" && "text-foreground")}>{value}</p>
+          <p className={cn("figure mt-1.5 text-[28px] sm:text-[32px]", tone === "bad" && "text-destructive", tone === "good" && "text-foreground")}>{value}</p>
         </button>
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>

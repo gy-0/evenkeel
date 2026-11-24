@@ -2,6 +2,16 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 3 — Overview tuned for the phone first
+
+**Why.** On a phone the net-worth chart consumed the whole first viewport, hiding the range control and pushing the cash facts below the tab bar. The phone is the primary device, so the chart now yields space to the decisions around it.
+
+**Changed.** Slightly smaller mobile net-worth figure and chart, smaller mobile strip statistics, preserving the desktop composition. The new Ask lens is now visible in mobile captures.
+
+**Look at.** Before `docs/screenshots/overnight/first-run-after/overview-final-phone.png`; after `docs/screenshots/overnight/overview-mobile-after/home-phone.png`.
+
+**Verification.** Frontend typecheck/build passed. End-to-end 14/14 passed.
+
 ## Batch 2 — one coherent visual world, plus better Chinese routing
 
 **Why.** The product had strong ingredients but two visual systems competing: a rainbow AI/ribbon language and a navy/emerald money language. Award-level craft comes from commitment, so the whole product now uses one deep-navy, emerald, pale-mint spectrum.
