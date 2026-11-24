@@ -333,7 +333,7 @@ export default function Welcome(p: {
             <p className="mt-3 max-w-xs text-[#5b6b82]">{c.footer.blurb}</p>
           </div>
           <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">{c.footer.product}</p><a href="#product" className="block hover:text-foreground">{c.footer.features}</a><a href="#pricing" className="block hover:text-foreground">{c.nav.pricing}</a><a href="#faq" className="block hover:text-foreground">{c.nav.faq}</a></div>
-          <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">{c.footer.openSource}</p><a href="https://github.com/gy-0/evenkeel" className="block hover:text-foreground">GitHub</a><a href="/api/docs" className="block hover:text-foreground">{c.footer.api}</a></div>
+          <div className="space-y-2 text-[#5b6b82]"><p className="font-medium text-foreground">{c.footer.explore}</p><button type="button" onClick={toDemos} className="block hover:text-foreground">{c.footer.demo}</button><a href="/api/docs" className="block hover:text-foreground">{c.footer.api}</a></div>
         </div>
       </footer>
     </div>

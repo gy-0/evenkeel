@@ -2,6 +2,19 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 24 — No dead links in the footer
+
+**Why.** The footer's "Open source" column linked to `github.com/gy-0/evenkeel`, which is a private repository: for any visitor it is a 404. A landing page whose footer promises open source and delivers a dead page spends the exact trust the rest of the page earns. The link can return when the repository is public.
+
+**Changed.**
+
+- Removed the GitHub link and the inaccurate "Open source" heading.
+- The column is now "Explore" (探索) with two real destinations: a Demo button that smooth-scrolls to the live demo households, and the API reference at `/api/docs` (verified 200 in production).
+- All nav anchors were audited at the same time — `#product`, `#security`, `#pricing`, `#faq` and `/api/docs` all resolve; this was the only dead end.
+- Added an end-to-end regression: no GitHub link in the footer, the API reference link is present, and clicking the footer Demo control scrolls toward the demo section. The test asserts the wiring rather than the finished animation, because headless Chromium throttles long smooth-scroll animations (the scroll was verified to move correctly; instant scrolling lands exactly).
+
+**Verification.** Backend 103 passed. Frontend `tsc -b` and build passed. End-to-end 27/27 passed.
+
 ## Batch 23 — FAQ answers earn their claims
 
 **Why.** Several FAQ answers made claims that could not be proven or were stronger than reality: "the service most US and Canadian finance apps use", "nothing is kept after the answer", "any other language", and a cancellation flow promised "in two clicks" that could not be counted on. A trust section that overclaims teaches users not to trust it. Separately, the FAQ opened fully collapsed, so the single most important answer — bank safety — was invisible until tapped.

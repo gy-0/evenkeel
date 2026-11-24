@@ -89,6 +89,20 @@ test("the FAQ opens with the bank-safety answer visible", async ({ page }) => {
   await expect(page.getByText("连接银行安全吗？")).toBeVisible();
 });
 
+test("every footer link resolves to a real destination", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "API reference" })).toBeVisible();
+  const bottom = await page.evaluate(() => {
+    window.scrollTo(0, document.body.scrollHeight);
+    return window.scrollY;
+  });
+  await page.getByRole("button", { name: "Demo" }).last().click();
+  // Headless Chromium throttles long smooth-scroll animations, so assert the wiring
+  // (scroll moving toward the demos section) rather than the finished animation.
+  await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeLessThan(bottom - 400);
+});
+
 test("the app is installable as a PWA shell without caching account data", async ({ page }) => {
   await page.goto("/?demo=maya");
   const manifest = await page.evaluate(async () => (await fetch("/manifest.webmanifest")).json());

@@ -81,7 +81,7 @@ const en = {
       ["How do I cancel?", "From Settings — no phone call, no email, no retention script. Deleting your account erases everything."],
     ],
   },
-  footer: { blurb: "Every bank, one app. Read-only. Not financial or tax advice. Never moves money.", product: "Product", features: "Features", openSource: "Open source", api: "API reference" },
+  footer: { blurb: "Every bank, one app. Read-only. Not financial or tax advice. Never moves money.", product: "Product", features: "Features", explore: "Explore", demo: "Demo", api: "API reference" },
 };
 
 const zh: typeof en = {
@@ -156,7 +156,7 @@ const zh: typeof en = {
       ["怎么取消？", "在设置里就能取消，不用打电话、不用发邮件、没有挽留话术。删除账户会清除所有数据。"],
     ],
   },
-  footer: { blurb: "所有银行，一个 App。只读，不提供理财或税务建议，从不动你的钱。", product: "产品", features: "功能", openSource: "开源", api: "API 文档" },
+  footer: { blurb: "所有银行，一个 App。只读，不提供理财或税务建议，从不动你的钱。", product: "产品", features: "功能", explore: "探索", demo: "演示", api: "API 文档" },
 };
 
 export const COPY = { en, zh };
