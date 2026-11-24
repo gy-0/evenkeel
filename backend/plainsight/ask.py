@@ -77,6 +77,8 @@ class Query:
     period: str = "this_month"
     days: int = 30
     amount_cents: int | None = None
+    biggest: bool = False
+    merchant_missing: str | None = None
     notes: list[str] = field(default_factory=list)
 
 
@@ -173,6 +175,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "interest"
     elif re.search(r"net worth|worth|assets|debt|owe|净资产|资产|负债|欠", s):
         intent = "net_worth"
+    elif re.search(r"(biggest|largest|big) (purchase|expense|transaction|spending)|大额(支出|消费)|最大笔|最大的一?笔", s):
+        intent = "spending"
     elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
         intent = "top_categories"
     elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账)|工资什么时候|下次(发工资|发薪)|发工资", s):
@@ -187,7 +191,14 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "spending"
     else:
         intent = "help"
-    return Query(intent, cat, sub, merchant, period, days, amount)
+    query = Query(intent, cat, sub, merchant, period, days, amount)
+    if intent == "spending":
+        query.biggest = bool(re.search(r"(biggest|largest|big) (purchase|expense|transaction|spending)|大额(支出|消费)|最大笔|最大的一?笔", s))
+        if not merchant:
+            miss = re.search(r"(?:\bat|\bfrom|在)\s*([A-Z][A-Za-z0-9&']{2,})", q) or re.search(r"在\s*([A-Za-z][A-Za-z0-9&']{2,})", q)
+            if miss and miss.group(1).lower() not in STOP and not match_category(miss.group(1))[0]:
+                query.merchant_missing = miss.group(1)
+    return query
 
 
 def parse_llm(q: str, txns: list[dict]) -> Query | None:
@@ -511,6 +522,25 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["transactions"] = [_txn_out(t) for t in sorted(rows, key=lambda t: t["amount_cents"])[:8]]
         if not rows:
             res["answer"] = f"{when}没有找到{what}消费。" if zh else f"I found no spending on {what} {when}."
+        if q.merchant_missing:
+            res["headline"] = m(0)
+            res["facts"] = []
+            res["transactions"] = []
+            if zh:
+                res["answer"] = f"{when}没有找到在 {q.merchant_missing} 的消费——要么最近没去过，要么银行流水里它用了别的名字。可以换个名字再问我。"
+                res["method"] = [f"把“{q.merchant_missing}”与{when}所有交易的商家名逐一比对，没有任何匹配。"]
+            else:
+                res["answer"] = f"I don't see any spending at {q.merchant_missing} {when} — either you haven't been there lately, or your bank records it under a different name. Try the name as it appears on your statement."
+                res["method"] = [f"Compared “{q.merchant_missing}” against the merchant name on every transaction {when}; nothing matched."]
+            return res
+        if q.biggest and rows:
+            top = sorted(rows, key=lambda t: t["amount_cents"])[:3]
+            if zh:
+                items = "；".join(f"{zh_day(date.fromisoformat(t['date']))} {pretty_merchant(t.get('merchant') or t['name'])} {m(-t['amount_cents'])}" for t in top)
+                res["answer"] = f"{when}最大的几笔支出：{items}。{when}总共花了 {m(total)}。"
+            else:
+                items = "; ".join(f"{pretty_merchant(t.get('merchant') or t['name'])} {m(-t['amount_cents'])} on {_day(date.fromisoformat(t['date']))}" for t in top)
+                res["answer"] = f"Your biggest purchases {when}: {items}. Altogether you spent {m(total)}."
         if re.search(r"than usual|than normal|compared|比平时|比平常|比以前", question.lower()) and q.period == "this_month" and rows and not q.merchant and not q.category:
             full = [f["spending_cents"] for f in o.get("cash_flow", []) if not f.get("partial") and f.get("spending_cents")]
             if full:

@@ -2,6 +2,21 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 35 — Biggest purchases are transactions, unknown merchants are honest
+
+**Why.** Two answer-quality gaps from a natural-question sweep:
+
+- "What are my biggest purchases?" answered with spending *categories* — but a purchase is a transaction, not a category. The user wants to see the actual big charges.
+- "What did I spend at Target?" silently answered with spending on *everything* when Target appears nowhere in the user's transactions — a quietly misleading non-answer.
+
+**Changed.**
+
+- Biggest/largest purchase/expense/transaction questions (plus `大额支出`, `最大笔`) now list the actual biggest transactions: merchant, amount, date — `Your biggest purchases this month: Riverside Properties Rent $1,850 on Nov 1; Providence Health Plan $478.20 on Nov 3…`
+- When a question names a merchant (capitalized after `at`/`from`, or Latin name after 在) that matches nothing in the user's transactions, the answer says so honestly and suggests the bank may record it under a different name — instead of pretending the question was about everything.
+- `pretty_merchant` polish: store numbers (`#542`) stripped, apostrophes fixed (`Trader Joe'S` → `Trader Joe's`).
+
+**Verification.** Backend 145 passed (+4). End-to-end 29/29 passed.
+
 ## Batch 34 — "Am I spending more than usual?" compares the pace
 
 **Why.** Comparison questions used to get a flat total: "am I spending more than usual?" answered "you spent $3,869.69 this month" with no comparison at all — the one piece of information the question actually asks for.

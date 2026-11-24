@@ -149,6 +149,31 @@ def test_payday_answer_is_chinese_for_chinese_questions(diego):
     assert "11月23日" in str(r["answer"] + str(r["facts"]))
 
 
+def test_biggest_purchases_list_transactions(maya):
+    r = ask.answer("what are my biggest purchases this month?", maya)
+    assert r["intent"] == "spending"
+    assert "rent" in str(r["answer"]).lower() or "1,850" in str(r["answer"])
+    assert r["transactions"] and r["transactions"][0]["amount_cents"] <= r["transactions"][-1]["amount_cents"]
+
+
+def test_largest_expenses_zh(maya):
+    r = ask.answer("我这个月最大笔的支出是什么？", maya)
+    assert r["intent"] == "spending" and "1,850" in str(r["answer"])
+
+
+def test_unknown_merchant_is_honest(maya):
+    r = ask.answer("what did I spend at Target?", maya)
+    ans = str(r["answer"]).lower()
+    assert "target" in ans and ("don't see" in ans or "no transactions" in ans or "haven't" in ans)
+    assert "everything" not in ans
+
+
+def test_known_merchant_still_matches(maya):
+    names = {t["merchant"] or t["name"] for t in maya["transactions"] if t["amount_cents"] < 0}
+    r = ask.answer("what did I spend at Netflix?", maya)
+    assert "netflix" in str(r["answer"]).lower() and "everything" not in str(r["answer"]).lower()
+
+
 def test_more_than_usual_compares_the_pace(maya):
     r = ask.answer("am I spending more than usual?", maya)
     assert r["intent"] == "spending"
