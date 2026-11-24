@@ -50,6 +50,16 @@ def test_invented_numbers_are_rejected(maya, monkeypatch):
     assert "1,234,567" not in r["answer"] and r["answer"].startswith("Your net worth is $")
 
 
+def test_interest_questions_have_a_tool(maya, monkeypatch):
+    expected = ask.answer("how much interest am I paying?", maya)["headline"]
+    seen = script(monkeypatch, [call("interest_cost"),
+                                {"content": f"Interest costs you about {expected} a year at current balances."}])
+    r = ask.answer("how much interest am I paying?", maya)
+    assert r["checked"] and r["tools"][0]["name"] == "interest_cost" and expected in r["answer"]
+    tool_msg = seen[1][-1]
+    assert "24.49" in tool_msg["content"]
+
+
 def test_agent_can_combine_tools(maya, monkeypatch):
     bills = ask.answer("What bills are due in the next 7 days?", maya)
     afford = ask.answer("Can I afford $300 this week?", maya)

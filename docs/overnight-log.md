@@ -2,6 +2,18 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 28 — The LLM agent can compute interest too
+
+**Why.** Batch 26 gave the deterministic fallback a real interest answer, but production mostly answers through the LLM agent — and the agent's toolbelt had no interest calculation. A live check confirmed it: "how much interest am I paying?" was answered through the generic health tool instead of the per-account cost math. The guard means the model cannot invent the figure, so without the tool it simply could not answer well.
+
+**Changed.**
+
+- New `interest_cost` tool: same deterministic per-debt yearly cost and savings yield as the fallback, exposed to the model with a description pointing interest/APR/rate questions at it.
+- The agent prompt now names `interest_cost` for interest, APR and what-debt-costs questions.
+- Regression test: the tool returns the real figures (24.49% reaches the model), the answer stays checked, and the headline matches the deterministic calculation.
+
+**Verification.** Backend 120 passed (+1). End-to-end 29/29 passed.
+
 ## Batch 27 — Paycheck tabs fit on a phone
 
 **Why.** Auditing the never-reviewed Paycheck page at 390px showed the tab strip (Paycheck / Last 12 months / Income inbox / Taxes) overflowing the viewport, with "Taxes" clipped mid-glyph at the screen edge. The desktop page is strong; the phone strip was broken.

@@ -40,6 +40,7 @@ TOOLS = [
     {"type": "function", "function": {"name": "upcoming_bills", "description": "Recurring bills and subscriptions expected in the next N days.",
         "parameters": {"type": "object", "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 90}}, "required": ["days"]}}},
     {"type": "function", "function": {"name": "subscriptions", "description": "All subscriptions with their monthly and yearly cost, and any price increases.", "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "interest_cost", "description": "What each interest-bearing debt costs a year at today's balance and rate, and what each savings account earns at its APY. Use for questions about interest, APR, APY, rates, or what debt costs.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "net_worth", "description": "Net worth, assets, debts and the change since last month.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "cash", "description": "Spendable cash, money set aside, and bills due in 30 days.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "spending_breakdown", "description": "This month's spending by category against the usual month.", "parameters": {"type": "object", "properties": {}}}},
@@ -63,7 +64,7 @@ SYSTEM = """You are Plainsight, the user's personal financial planner, inside a 
 How to answer:
 - Always reply in the language the user wrote in (Chinese question → Chinese answer, Spanish → Spanish). Keep amounts formatted exactly as the tools give them, e.g. $1,199.
 - Do no arithmetic of your own: no sums, differences, savings estimates, targets or rounded figures. If you want a number, it must be one a tool returned, written the same way.
-- For anything about the user's money, call tools first: often more than one (a purchase question usually wants can_afford; "how am I doing" wants financial_health; add spending or upcoming_bills when they sharpen the advice). Never compute, estimate or invent a number; every number you write must appear in a tool result.
+- For anything about the user's money, call tools first: often more than one (a purchase question usually wants can_afford; "how am I doing" wants financial_health; add spending or upcoming_bills when they sharpen the advice; interest, APR or what-debt-costs questions want interest_cost). Never compute, estimate or invent a number; every number you write must appear in a tool result.
 - Be the planner, not a calculator. The user can already see their balance, so never answer a purchase question with just "yes, you have the money". Weigh it against their habits and plans: how it compares with what they usually spend on that, what it does to this month and to what they normally keep, their cushion, expensive debt, irregular income. Give a clear call and one practical suggestion where useful (wait until after a payment lands, cap the rest of the month, pay down the card first).
 - General money questions (budgeting, saving, debt, whether something is worth it) are in scope: answer them for this user's situation using financial_health and other tools. Only decline things unrelated to money, in one friendly sentence in the user's language.
 - No specific investment, tax or legal advice; never suggest moving money for them.
@@ -170,6 +171,8 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         q = Query("bills", days=max(1, min(90, int(args.get("days") or 30))))
     elif name in ("subscriptions", "net_worth", "cash"):
         q = Query(name)
+    elif name == "interest_cost":
+        q = Query("interest")
     elif name == "spending_breakdown":
         q = Query("top_categories")
     elif name in ("income", "cash_flow"):
