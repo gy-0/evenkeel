@@ -9,7 +9,7 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 - Live: https://plainsight.gaoyuan.work (custom domain, attached to the Vercel project; DNS is a CNAME in Cloudflare, where gaoyuan.work is hosted, to `7d148d9006bc247a.vercel-dns-017.com`). Fallback: https://plainsight-realgaoyuans-projects.vercel.app
 - The app was renamed from Evenkeel to Plainsight. The GitHub repo (`gy-0/evenkeel`, until the owner renames it) and the token-sealing salt keep the old name; `PLAINSIGHT_*` env vars fall back to `EVENKEEL_*`, and the browser migrates `evenkeel.*` localStorage keys once.
 - Repo: https://github.com/gy-0/evenkeel
-- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. Later work (Ask, CI, Plainsight rename) is on branch `claude/confident-galileo-xt0z91`, and production is deployed from that branch's commit 1437825; it is not merged into `main` yet.
+- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. Later work (Ask, CI, Plainsight rename) is on branch `claude/confident-galileo-xt0z91`, and production is deployed manually from the current tip of that branch; it is not merged into `main` yet.
 
 ## Layout
 
@@ -36,8 +36,8 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 ```bash
 pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
-cd backend && python3 -m pytest          # 53 tests
-cd frontend && npm run build && npm run e2e   # 5 Playwright tests
+cd backend && python3 -m pytest          # 98 tests
+cd frontend && npm run build && npm run e2e   # 14 Playwright tests
 cd backend && python3 -m uvicorn plainsight.app:app --port 8000
 ```
 
@@ -86,7 +86,7 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 
 - Read `docs/overnight-log.md` first for the batch-by-batch owner summary and screenshot paths.
 - The visual world is now deliberately unified: deep navy, emerald, pale mint. The WebGL silk ribbon, Ask orb/glow, product mark and browser selection/caret/scrollbars all use it. Do not reintroduce rainbow AI styling.
-- The first-run demo/connect flow now opens a reveal dialog before the Overview; e2e covers it. Attention alerts include 90-day price rises and month-to-date spending pace.
+- The first-run demo/connect flow now opens a reveal dialog before the Overview; e2e covers it. Attention alerts include 90-day price rises and month-to-date spending pace. Overview now puts safe-to-spend, cash, bills and debts before the net-worth chart; Activity is an editorial ledger with neutral transfer treatment; account sheets estimate yearly cost/yield from APR/APY; Chinese rule-fallback Ask answers and followups are in Chinese.
 - Local dev often needs port 8001 because port 8000 is occupied on the owner's Mac: run the API on 8001 and start Vite with `PLAINSIGHT_API_ORIGIN=http://localhost:8001`.
 - Production deploys were made with `vercel deploy --prod --yes` after linking the repo to `realgaoyuans-projects/plainsight`. `.vercel` and `.env*` are gitignored; never commit them.
 
