@@ -2,6 +2,24 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 23 — FAQ answers earn their claims
+
+**Why.** Several FAQ answers made claims that could not be proven or were stronger than reality: "the service most US and Canadian finance apps use", "nothing is kept after the answer", "any other language", and a cancellation flow promised "in two clicks" that could not be counted on. A trust section that overclaims teaches users not to trust it. Separately, the FAQ opened fully collapsed, so the single most important answer — bank safety — was invisible until tapped.
+
+**Changed.**
+
+- Safety answer now describes Plaid as "a bank-connection network used by finance apps across the US and Canada" instead of claiming most apps use it.
+- The AI answer now says Plainsight keeps no copy of the conversation after the answer, which is the true, verifiable claim, instead of the sweeping "nothing is kept".
+- Chinese support is described accurately: Chinese is a first-class path with the same checked calculations; other languages are available without promising perfection in every language.
+- Cancellation is described honestly — from Settings, no phone call, no email, no retention script — without inventing a click count.
+- Chinese copy updated to match, in natural phrasing.
+- The first FAQ item (bank safety) is now open by default, so the trust section shows its most important answer without interaction; the rest stay collapsed.
+- Added an end-to-end regression verifying the safety answer is visible on load.
+
+**Before / after.** `docs/screenshots/overnight/landing-sections-current/faq-desktop.png` → `docs/screenshots/overnight/faq-after/faq-desktop.png` (mobile Chinese: `faq-phone-zh.png`). Tablet evidence: `docs/screenshots/overnight/tablet-current/`.
+
+**Verification.** Backend 103 passed. Frontend `tsc -b` and build passed. End-to-end 26/26 passed.
+
 ## Batch 22 — Ask cards feel designed in dark mode
 
 **Why.** Ask's answer cards were structurally strong, but the dark theme still behaved like an inversion: muted comparison bars became bright white, split segments were separated by literal white lines, timeline logos carried white halos, and one fallback colour was violet. The split card also said `a month in`, broken English that undermined the otherwise report-like tone.

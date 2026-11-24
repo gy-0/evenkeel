@@ -316,8 +316,8 @@ export default function Welcome(p: {
           <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.6fr]">
             <h2 className="font-display text-[44px] leading-[1.02] tracking-[-0.01em]">{c.faq.h}</h2>
             <div className="divide-y rounded-2xl border bg-white">
-              {c.faq.items.map(([q, a]) => (
-                <details key={q} className="group px-5 py-4">
+              {c.faq.items.map(([q, a], i) => (
+                <details key={q} className="group px-5 py-4" open={i === 0}>
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium marker:hidden">{q}<ChevronDown className="size-4 shrink-0 text-[#5b6b82] transition-transform group-open:rotate-180" /></summary>
                   <p className="mt-2 text-[15px] leading-relaxed text-[#425466]">{a}</p>
                 </details>

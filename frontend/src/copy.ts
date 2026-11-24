@@ -73,12 +73,12 @@ const en = {
   faq: {
     h: "Questions, answered",
     items: [
-      ["Is it safe to connect my bank?", "Plainsight connects through Plaid, the service most US and Canadian finance apps use. Your bank login goes to Plaid, never to us, and the access is read-only: nothing can move money. Disconnect a bank or delete your account and the access ends."],
-      ["What does the AI see?", "Your question and the results of the calculations it needs: amounts, dates, merchant and account names. Never account numbers or logins, and nothing is kept after the answer. The arithmetic is done by Plainsight, not the AI, and replies are checked against it."],
+      ["Is it safe to connect my bank?", "Plainsight connects through Plaid, a bank-connection network used by finance apps across the US and Canada. Your bank login goes to Plaid, never to us, and the access is read-only: nothing can move money. Disconnect a bank or delete your account and the access ends."],
+      ["What does the AI see?", "Your question and the results of the calculations it needs: amounts, dates, merchant and account names. Never account numbers or logins, and Plainsight keeps no copy of the conversation after the answer. The arithmetic is done by Plainsight, not the AI, and replies are checked against it."],
       ["Which banks work?", "Thousands of banks, card issuers, brokerages and lenders in the US and Canada, from Chase and Bank of America to TD, Wealthsimple and local credit unions."],
       ["How is this different from my bank's app?", "Your bank's app shows that bank. Plainsight shows all of them together: one net worth, every bill, every subscription, and a 30-day forecast across every account."],
-      ["Can I ask in Chinese?", "Yes. Ask in Chinese, Spanish or any other language and the answer comes back in that language."],
-      ["How do I cancel?", "From Settings, in two clicks. No call, no email. Deleting your account erases everything."],
+      ["Can I ask in Chinese?", "Yes. Chinese is a first-class path: the same checked calculations, answered in Chinese. You can also ask in Spanish, French and other languages."],
+      ["How do I cancel?", "From Settings — no phone call, no email, no retention script. Deleting your account erases everything."],
     ],
   },
   footer: { blurb: "Every bank, one app. Read-only. Not financial or tax advice. Never moves money.", product: "Product", features: "Features", openSource: "Open source", api: "API reference" },
@@ -148,12 +148,12 @@ const zh: typeof en = {
   faq: {
     h: "常见问题",
     items: [
-      ["连接银行安全吗？", "Plainsight 通过 Plaid 连接，这是美国和加拿大大多数理财 App 都在用的服务。你的银行登录信息只交给 Plaid，不经过我们；权限是只读的，任何人都无法动你的钱。断开银行或删除账户，权限立即终止。"],
-      ["AI 能看到什么？", "你的问题，以及回答所需的计算结果：金额、日期、商家和账户名。看不到账号和登录信息，回答完也不保留。计算由 Plainsight 完成，不是 AI，回答还会和计算结果核对。"],
+      ["连接银行安全吗？", "Plainsight 通过 Plaid 连接，这是美国和加拿大许多理财 App 使用的银行连接网络。你的银行登录信息只交给 Plaid，不经过我们；权限是只读的，任何人都无法动你的钱。断开银行或删除账户，权限立即终止。"],
+      ["AI 能看到什么？", "你的问题，以及回答所需的计算结果：金额、日期、商家和账户名。看不到账号和登录信息，回答完后 Plainsight 不保留对话副本。计算由 Plainsight 完成，不是 AI，回答还会和计算结果核对。"],
       ["支持哪些银行？", "美国和加拿大的数千家银行、信用卡、券商和贷款机构，从 Chase、美国银行到 TD、Wealthsimple，以及本地信用社。"],
       ["和银行自己的 App 有什么不同？", "银行 App 只显示它自己。Plainsight 把所有银行放在一起：一个净资产、所有账单、所有订阅，以及跨所有账户的 30 天预测。"],
-      ["可以用中文提问吗？", "可以。用中文、西班牙语或任何语言提问，都会用同样的语言回答。"],
-      ["怎么取消？", "在设置里点两下就行，不用打电话、不用发邮件。删除账户会清除所有数据。"],
+      ["可以用中文提问吗？", "可以。中文是完整支持的路径：同样经过核对的计算，用中文回答。也可以用西班牙语、法语等其他语言提问。"],
+      ["怎么取消？", "在设置里就能取消，不用打电话、不用发邮件、没有挽留话术。删除账户会清除所有数据。"],
     ],
   },
   footer: { blurb: "所有银行，一个 App。只读，不提供理财或税务建议，从不动你的钱。", product: "产品", features: "功能", openSource: "开源", api: "API 文档" },
