@@ -37,7 +37,7 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
 cd backend && python3 -m pytest          # 101 tests
-cd frontend && npm run build && npm run e2e   # 22 Playwright tests
+cd frontend && npm run build && npm run e2e   # 23 Playwright tests
 cd backend && python3 -m uvicorn plainsight.app:app --port 8000
 ```
 

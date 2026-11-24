@@ -268,6 +268,23 @@ test("demo overview shows the 30-day forecast, goals and editable transactions p
   await expect(page.getByRole("dialog")).toContainText("Create a free account to rename");
 });
 
+test("recurring rows open their evidence and management details", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?demo=maya&tab=recurring");
+  await page.getByRole("tab", { name: /Subscriptions/ }).click();
+  await page.getByRole("button", { name: /Open details for Netflix/ }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText("Why Plainsight counts it");
+  await expect(sheet).toContainText(/Seen \d+ times/);
+  await expect(sheet).toContainText("Price rise");
+  await expect(sheet).toContainText("Recent charges");
+  const manage = sheet.getByRole("link", { name: /Cancel or change plan/ });
+  await expect(manage).toBeVisible();
+  expect(await sheet.evaluate((el) => el.getBoundingClientRect().width)).toBe(390);
+  expect((await manage.boundingBox())!.y).toBeLessThan(844);
+});
+
 test("recurring subscriptions link straight to their manage page", async ({ page }) => {
   await page.goto("/?demo=maya&tab=recurring");
   await page.getByRole("tab", { name: /Subscriptions/ }).click();

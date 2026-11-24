@@ -2,6 +2,25 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 17 — recurring charges explain themselves
+
+**Why.** Recurring rows showed a merchant, a date and sometimes a management link, but the row itself was inert. A user could not see why Plainsight believed the charge repeated, what evidence sat underneath a price rise, what the charge cost over a year, or the recent charges behind the prediction. For a money product, “trust us” is not enough.
+
+**Changed.**
+
+- Recurring rows now open a detail sheet from a real keyboard-focusable button.
+- The sheet puts the high-intent actions first: manage or cancel at the merchant, call customer service when a verified number exists, or mark the item as not recurring.
+- It shows exact per-charge, monthly and yearly figures; Netflix is `$17.99` and `$215.88`, not a rounded `$18` and `$216`.
+- Price rises are shown as a before/after calculation with the date and percentage.
+- A plain “Why Plainsight counts it” section explains the repetition evidence and states clearly that the date and amount are predictions from transactions, not provider bills.
+- Recent charges are listed as evidence, newest first.
+- Fixed the shared right-side sheet primitive so `w-full` actually wins on phones; detail sheets are now full-width at 390px instead of being compressed into 75% by the base component.
+- Added an end-to-end regression that opens Netflix, checks the evidence, exact management link, full phone width and that the manage action is visible in the first phone viewport.
+
+**Before / after.** `docs/screenshots/overnight/recurring-detail-before/recurring-desktop.png` and `recurring-phone.png` → `docs/screenshots/overnight/recurring-detail-after/recurring-sheet-desktop.png` and `recurring-sheet-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 23/23 passed. Impeccable detector reports no findings on `Bills.tsx`, `TxnSheet.tsx` or `ui/sheet.tsx`.
+
 ## Batch 16 — competitor claims with dates and caveats
 
 **Why.** The comparison table used precise-looking competitor prices, but those prices are volatile and Rocket Money does not actually sell an annual plan. It also used the absolute claim “Only on Plainsight”, which is impossible to keep proving as competitors add AI features. A trust-first money product should not make marketing claims it cannot maintain.
