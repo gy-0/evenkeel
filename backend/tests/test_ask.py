@@ -103,6 +103,32 @@ def test_chinese_afford_fallback_is_chinese_and_numeric(maya):
     assert "Averaged" not in " ".join(h["method"])
 
 
+def test_chinese_fallbacks_cover_the_core_money_intents(maya):
+    bills = ask.answer("未来两周有什么账单？", maya, use_llm=False)
+    assert "笔定期付款" in bills["answer"] and "合计" in {f["label"] for f in bills["facts"]}
+    assert "Recurring payments" not in " ".join(bills["method"])
+
+    subs = ask.answer("我每个月订阅多少钱？", maya, use_llm=False)
+    assert "项订阅" in subs["answer"] and "一年约" in subs["answer"]
+    assert any(f["label"] == "每月" for f in subs["facts"])
+
+    worth = ask.answer("我的净资产是多少？", maya, use_llm=False)
+    assert "资产" in worth["answer"] and "负债" in worth["answer"]
+    assert any(f["label"] == "比上月变化" for f in worth["facts"])
+
+    cash = ask.answer("现在还有多少现金？", maya, use_llm=False)
+    assert "可动用现金" in cash["answer"] and any(f["label"] == "未来30天账单" for f in cash["facts"])
+
+    top = ask.answer("这个月钱都花在哪里了？", maya, use_llm=False)
+    assert "本月至今" in top["answer"] or "本月还没有" in top["answer"]
+
+    income = ask.answer("上个月收入怎么样？", maya, use_llm=False)
+    assert "入账" in income["answer"] and any(f["label"] == "月均收入" for f in income["facts"])
+
+    flow = ask.answer("上个月结余多少？", maya, use_llm=False)
+    assert "入账" in flow["answer"] and "支出" in flow["answer"]
+
+
 def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
     monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
     monkeypatch.setattr(ai, "chat", lambda *a, **k: None)  # the agent is unavailable, so the model only routes

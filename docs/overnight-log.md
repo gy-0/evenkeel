@@ -2,6 +2,26 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 20 — Chinese Ask answers stay Chinese across the core money questions
+
+**Why.** Ask promises answers in the person's own language, but only spending, purchase advice and financial health had Chinese fallbacks. Common Chinese questions about bills, subscriptions, net worth, cash, income and cash flow still received English sentences, which made the product feel partially translated rather than genuinely bilingual.
+
+**Changed.**
+
+- Bills, subscriptions, net worth, cash, top categories, income and cash-flow fallback answers are now written in Chinese when the question is Chinese.
+- Facts, method explanations, monthly labels and chart item labels are localized with the answer; the underlying integer-cent calculations are unchanged.
+- Natural Chinese phrasing such as `钱都花在哪里了` now routes to category breakdown instead of a flat total-spending answer.
+- Regression coverage now exercises the core Chinese money intents end to end.
+
+Examples after the fix:
+
+- `未来两周有什么账单？` → `到12月9日前，预计有 6 笔定期付款，共 $2,424.17。`
+- `我每个月订阅多少钱？` → `你有 6 项订阅，每月 $127.96，一年约 $1,535.52。Netflix 从 $15.49 涨到 $17.99。`
+- `我的净资产是多少？` → `你的净资产是 $93,865.38：资产 $108,721.77 减去负债 $14,856.39。比上月减少 $837.29。`
+- `上个月结余多少？` → `2026年10月，你入账 $13,212.45，支出 $4,424.43，因此结余 $8,788.02。`
+
+**Verification.** Backend 102 passed. End-to-end 24/24 passed. No frontend files changed.
+
 ## Batch 19 — Ask understands Chinese currency amounts
 
 **Why.** A real Chinese purchase question — `我适合买1200美元的相机吗？` — did not parse `1200美元` as money because the amount parser depended on ASCII word boundaries. Ask therefore fell back to a generic English safe-to-spend answer instead of a Chinese purchase recommendation. This was a core product failure, not a copy issue.

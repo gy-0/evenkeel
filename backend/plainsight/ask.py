@@ -169,7 +169,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "bills"
     elif re.search(r"net worth|worth|assets|debt|owe|净资产|资产|负债|欠", s):
         intent = "net_worth"
-    elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|花在.*最多|最大.*开支|主要花", s):
+    elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
         intent = "top_categories"
     elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|salary|revenue)\b|收入|工资|赚|到账", s):
         intent = "income"
@@ -532,17 +532,28 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         nw = o["net_worth"]
         res["headline"] = m(nw["net_cents"])
         direction = "up" if nw["change_cents"] >= 0 else "down"
-        res["answer"] = f"Your net worth is {m(nw['net_cents'])}: {m(nw['assets_cents'])} in assets minus {m(nw['liabilities_cents'])} owed. It is {direction} {m(abs(nw['change_cents']))} since last month."
-        res["facts"] = [{"label": "Assets", "value": m(nw["assets_cents"])}, {"label": "Owed", "value": m(nw["liabilities_cents"])}, {"label": "Change since last month", "value": ("+" if nw["change_cents"] >= 0 else "−") + m(abs(nw["change_cents"]))}]
-        res["method"] = [f"Sum of every {cur} account balance, with cards and loans subtracted.", "The monthly change replays your transactions backwards from today's balances."]
+        if chinese(question):
+            direction_zh = "增加" if nw["change_cents"] >= 0 else "减少"
+            res["answer"] = f"你的净资产是 {m(nw['net_cents'])}：资产 {m(nw['assets_cents'])} 减去负债 {m(nw['liabilities_cents'])}。比上月{direction_zh} {m(abs(nw['change_cents']))}。"
+            res["facts"] = [{"label": "资产", "value": m(nw["assets_cents"])}, {"label": "负债", "value": m(nw["liabilities_cents"])}, {"label": "比上月变化", "value": ("+" if nw["change_cents"] >= 0 else "−") + m(abs(nw["change_cents"]))}]
+            res["method"] = [f"汇总所有{cur}账户余额，信用卡和贷款按负债扣减。", "月度变化会从当前余额倒推你的交易来重算。"]
+        else:
+            res["answer"] = f"Your net worth is {m(nw['net_cents'])}: {m(nw['assets_cents'])} in assets minus {m(nw['liabilities_cents'])} owed. It is {direction} {m(abs(nw['change_cents']))} since last month."
+            res["facts"] = [{"label": "Assets", "value": m(nw["assets_cents"])}, {"label": "Owed", "value": m(nw["liabilities_cents"])}, {"label": "Change since last month", "value": ("+" if nw["change_cents"] >= 0 else "−") + m(abs(nw["change_cents"]))}]
+            res["method"] = [f"Sum of every {cur} account balance, with cards and loans subtracted.", "The monthly change replays your transactions backwards from today's balances."]
         return res
 
     if q.intent == "cash":
         c = o["cash"]
         res["headline"] = m(c["available_cents"])
-        res["answer"] = f"You have {m(c['available_cents'])} available to spend, with {m(c['due_30_cents'])} in bills expected over the next 30 days."
-        res["facts"] = [{"label": "Available", "value": m(c["available_cents"])}, {"label": "Set aside (CDs, HSA, tax)", "value": m(c["reserved_cents"])}, {"label": "Bills next 30 days", "value": m(c["due_30_cents"])}]
-        res["method"] = ["Available is the spendable balance of checking and savings in the main currency; reserved accounts are shown separately."]
+        if chinese(question):
+            res["answer"] = f"你现在有 {m(c['available_cents'])} 可动用现金；未来30天预计还有 {m(c['due_30_cents'])} 账单。"
+            res["facts"] = [{"label": "可用现金", "value": m(c["available_cents"])}, {"label": "已预留（CD、HSA、税务）", "value": m(c["reserved_cents"])}, {"label": "未来30天账单", "value": m(c["due_30_cents"])}]
+            res["method"] = ["可用现金是主要币种下支票和储蓄账户的可花余额；预留账户单独列出。"]
+        else:
+            res["answer"] = f"You have {m(c['available_cents'])} available to spend, with {m(c['due_30_cents'])} in bills expected over the next 30 days."
+            res["facts"] = [{"label": "Available", "value": m(c["available_cents"])}, {"label": "Set aside (CDs, HSA, tax)", "value": m(c["reserved_cents"])}, {"label": "Bills next 30 days", "value": m(c["due_30_cents"])}]
+            res["method"] = ["Available is the spendable balance of checking and savings in the main currency; reserved accounts are shown separately."]
         return res
 
     if q.intent == "bills":
@@ -550,39 +561,57 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         due = [u for u in o["upcoming"] if date.fromisoformat(u["next_date"]) <= horizon and f'{u["account_id"]}|{u["merchant"]}' not in hidden_set]
         total = sum(u["amount_cents"] for u in due)
         res["headline"] = m(total)
-        res["answer"] = f"{len(due)} recurring payment{'s' if len(due) != 1 else ''} totalling {m(total)} {'are' if len(due) != 1 else 'is'} expected by {_day(horizon)}."
+        zh = chinese(question)
+        res["answer"] = (f"到{zh_day(horizon)}前，预计有 {len(due)} 笔定期付款，共 {m(total)}。" if zh else
+                         f"{len(due)} recurring payment{'s' if len(due) != 1 else ''} totalling {m(total)} {'are' if len(due) != 1 else 'is'} expected by {_day(horizon)}.")
         res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"], "variable": u.get("variable")} for u in due]
-        res["facts"] = [{"label": "Payments", "value": str(len(due))}, {"label": "Total", "value": m(total)}]
-        res["method"] = ["Recurring payments are charges to the same merchant at a steady weekly, two-weekly or monthly rhythm.",
-                         "Each next date is the last charge plus the usual gap; variable bills use the average of the last three charges.",
-                         "Bills you marked as ignored are left out."]
+        res["facts"] = ([{"label": "付款笔数", "value": str(len(due))}, {"label": "合计", "value": m(total)}] if zh else
+                        [{"label": "Payments", "value": str(len(due))}, {"label": "Total", "value": m(total)}])
+        res["method"] = (["定期付款是同一商家按每周、双周或每月稳定节奏重复扣款。",
+                          "每个下次日期都是上次扣款加上通常间隔；金额会变的账单取最近三次平均。",
+                          "你已忽略的账单不计入。"] if zh else
+                         ["Recurring payments are charges to the same merchant at a steady weekly, two-weekly or monthly rhythm.",
+                          "Each next date is the last charge plus the usual gap; variable bills use the average of the last three charges.",
+                          "Bills you marked as ignored are left out."])
         return res
 
     if q.intent == "subscriptions":
         subs = [r for r in o["recurring"] if r["kind"] == "subscription" and f'{r["account_id"]}|{r["merchant"]}' not in hidden_set]
         total = sum(r["monthly_cents"] for r in subs)
-        res["headline"] = f"{m(total)}/mo"
-        res["answer"] = f"You have {len(subs)} subscription{'s' if len(subs) != 1 else ''} costing {m(total)} a month, about {m(total * 12)} a year."
+        zh = chinese(question)
+        res["headline"] = f"{m(total)}/月" if zh else f"{m(total)}/mo"
+        res["answer"] = (f"你有 {len(subs)} 项订阅，每月 {m(total)}，一年约 {m(total * 12)}。" if zh else
+                         f"You have {len(subs)} subscription{'s' if len(subs) != 1 else ''} costing {m(total)} a month, about {m(total * 12)} a year.")
         res["items"] = [{"merchant": r["merchant"], "logo": r.get("logo"), "date": r["next_date"], "amount_cents": r["monthly_cents"], "price_change": r.get("price_change")} for r in subs]
-        res["facts"] = [{"label": "Per month", "value": m(total)}, {"label": "Per year", "value": m(total * 12)}]
+        res["facts"] = ([{"label": "每月", "value": m(total)}, {"label": "每年", "value": m(total * 12)}] if zh else
+                        [{"label": "Per month", "value": m(total)}, {"label": "Per year", "value": m(total * 12)}])
         ups = [r for r in subs if r.get("price_change")]
         if ups:
-            res["answer"] += f" {ups[0]['merchant']} went up from {m(ups[0]['price_change']['from_cents'])} to {m(ups[0]['price_change']['to_cents'])}."
-        res["method"] = ["Subscriptions are recurring entertainment and service charges under $100 per charge; the yearly figure is twelve times the monthly one."]
+            res["answer"] += (f" {ups[0]['merchant']} 从 {m(ups[0]['price_change']['from_cents'])} 涨到 {m(ups[0]['price_change']['to_cents'])}。" if zh else
+                              f" {ups[0]['merchant']} went up from {m(ups[0]['price_change']['from_cents'])} to {m(ups[0]['price_change']['to_cents'])}.")
+        res["method"] = (["订阅是单笔低于 $100、按稳定节奏重复出现的娱乐和服务扣款；年度金额是月金额乘以十二。"] if zh else
+                         ["Subscriptions are recurring entertainment and service charges under $100 per charge; the yearly figure is twelve times the monthly one."])
         return res
 
     if q.intent == "top_categories":
         cats = [c for c in o["spending"]["categories"] if c["cents"] > 0][:5]
         total = o["spending"]["total_cents"]
         res["headline"] = m(total)
+        zh = chinese(question)
         if cats:
             top = cats[0]
-            res["answer"] = f"You've spent {m(total)} so far this month. The biggest share is {top['name']} at {m(top['cents'])}" + (
-                f", against a usual {m(top['prior_avg_cents'])} for a full month." if top["prior_avg_cents"] else ".")
+            name = ZH_CATEGORIES.get(top["id"], top["name"]) if zh else top["name"]
+            if zh:
+                res["answer"] = f"本月至今你已花 {m(total)}。占比最高的是{name}，为 {m(top['cents'])}" + (
+                    f"；完整月份通常是 {m(top['prior_avg_cents'])}。" if top["prior_avg_cents"] else "。")
+            else:
+                res["answer"] = f"You've spent {m(total)} so far this month. The biggest share is {name} at {m(top['cents'])}" + (
+                    f", against a usual {m(top['prior_avg_cents'])} for a full month." if top["prior_avg_cents"] else ".")
         else:
-            res["answer"] = "No spending recorded yet this month."
+            res["answer"] = "本月还没有记录到消费。" if zh else "No spending recorded yet this month."
         res["items"] = [{"merchant": c["name"], "amount_cents": c["cents"], "prior_avg_cents": c["prior_avg_cents"]} for c in cats]
-        res["method"] = ["Month-to-date spending by category, excluding transfers and card payoffs; the usual figure averages the last three full months."]
+        res["method"] = (["按类别汇总本月至今消费，排除转账和信用卡还款；通常值取最近三个完整月的平均。"] if zh else
+                         ["Month-to-date spending by category, excluding transfers and card payoffs; the usual figure averages the last three full months."])
         return res
 
     if q.intent in ("income", "cash_flow"):
@@ -593,26 +622,40 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             target = flows[-1] if flows else None
         elif full:
             target = full[-1]
+        zh = chinese(question)
         if not target:
             res["headline"] = "—"
-            res["answer"] = "There isn't enough history yet to answer that."
+            res["answer"] = "历史数据还不够，暂时无法回答。" if zh else "There isn't enough history yet to answer that."
             return res
         mon = date.fromisoformat(target["month"] + "-01")
-        label = mon.strftime("%B %Y") + (" so far" if target["partial"] else "")
+        label = (f"{mon.year}年{mon.month}月" + ("至今" if target["partial"] else "")) if zh else mon.strftime("%B %Y") + (" so far" if target["partial"] else "")
         if q.intent == "income":
             res["headline"] = m(target["income_cents"])
-            res["answer"] = f"You brought in {m(target['income_cents'])} in {label}. Your monthly average over the last year is {m(o['income']['monthly_avg_cents'])}."
-            if o["income"]["irregular"]:
-                res["answer"] += " Your income swings a lot month to month; the Paycheck tab can turn it into a steady amount."
-            res["facts"] = [{"label": label, "value": m(target["income_cents"])}, {"label": "Monthly average", "value": m(o["income"]["monthly_avg_cents"])}]
+            if zh:
+                res["answer"] = f"{label}，你有 {m(target['income_cents'])} 入账。过去一年月均收入是 {m(o['income']['monthly_avg_cents'])}。"
+                if o["income"]["irregular"]:
+                    res["answer"] += "你的收入每月波动很大；Paycheck 页面可以把它整理成稳定金额。"
+                res["facts"] = [{"label": label, "value": m(target["income_cents"])}, {"label": "月均收入", "value": m(o["income"]["monthly_avg_cents"])}]
+            else:
+                res["answer"] = f"You brought in {m(target['income_cents'])} in {label}. Your monthly average over the last year is {m(o['income']['monthly_avg_cents'])}."
+                if o["income"]["irregular"]:
+                    res["answer"] += " Your income swings a lot month to month; the Paycheck tab can turn it into a steady amount."
+                res["facts"] = [{"label": label, "value": m(target["income_cents"])}, {"label": "Monthly average", "value": m(o["income"]["monthly_avg_cents"])}]
         else:
             net = target["net_cents"]
             res["headline"] = ("+" if net >= 0 else "−") + m(abs(net))
-            res["answer"] = f"In {label} you brought in {m(target['income_cents'])} and spent {m(target['spending_cents'])}, so you " + (f"kept {m(net)}." if net >= 0 else f"spent {m(-net)} more than you made.")
-            res["facts"] = [{"label": "In", "value": m(target["income_cents"])}, {"label": "Out", "value": m(target["spending_cents"])}, {"label": "Net", "value": res["headline"]}]
-        res["items"] = [{"merchant": date.fromisoformat(f["month"] + "-01").strftime("%b %Y"), "amount_cents": f["income_cents"] if q.intent == "income" else f["net_cents"]} for f in flows[-6:]]
-        res["method"] = ["Income is money in labelled as pay or deposits; transfers between your own accounts and refunds are not income.",
-                         "Spending excludes transfers and card payoffs, so paying a card is not counted twice."]
+            if zh:
+                ending = f"因此结余 {m(net)}。" if net >= 0 else f"因此支出比收入多 {m(-net)}。"
+                res["answer"] = f"{label}，你入账 {m(target['income_cents'])}，支出 {m(target['spending_cents'])}，{ending}"
+                res["facts"] = [{"label": "入账", "value": m(target["income_cents"])}, {"label": "支出", "value": m(target["spending_cents"])}, {"label": "净额", "value": res["headline"]}]
+            else:
+                res["answer"] = f"In {label} you brought in {m(target['income_cents'])} and spent {m(target['spending_cents'])}, so you " + (f"kept {m(net)}." if net >= 0 else f"spent {m(-net)} more than you made.")
+                res["facts"] = [{"label": "In", "value": m(target["income_cents"])}, {"label": "Out", "value": m(target["spending_cents"])}, {"label": "Net", "value": res["headline"]}]
+        res["items"] = [{"merchant": ((lambda fm: f"{fm.year}年{fm.month}月")(date.fromisoformat(f["month"] + "-01")) if zh else date.fromisoformat(f["month"] + "-01").strftime("%b %Y")), "amount_cents": f["income_cents"] if q.intent == "income" else f["net_cents"]} for f in flows[-6:]]
+        res["method"] = (["收入是标记为工资或存款的入账；你自己的账户间转账和退款不算收入。",
+                          "支出不含转账和信用卡还款，所以还信用卡不会被重复计算。"] if zh else
+                         ["Income is money in labelled as pay or deposits; transfers between your own accounts and refunds are not income.",
+                          "Spending excludes transfers and card payoffs, so paying a card is not counted twice."])
         return res
 
     res["headline"] = None
