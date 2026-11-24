@@ -73,6 +73,20 @@ def categorize(description: str, amount_cents: int) -> tuple[str, str]:
     return "OTHER", "OTHER_OTHER"
 
 
+def pretty_merchant(s: str) -> str:
+    """A bank memo a person can read: strip payment noise and title-case shouty uppercase."""
+    t = re.sub(r"^(PRE-AUTH DEBIT|POS DEBIT|POS|ACH|ZELLE PAYMENT TO)\s+", "", s, flags=re.I)
+    t = re.sub(r"\s+(PAYROLL.*|DIR\s+DEP.*|DIRECT\s+DEP.*|PAYOUT|AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC)\b.*$", "", t, flags=re.I).strip()
+    if not t:
+        t = s.strip()
+    if t == t.upper():
+        t = t.lower()
+        t = re.sub(r"\b[a-z]", lambda m: m.group(0).upper(), t)
+    for wrong, right in (("Doordash", "DoorDash"), ("T-mobile", "T-Mobile"), ("Mktplace", "Marketplace"), ("Fastpass", "FastPass"), ("Geico", "GEICO")):
+        t = re.sub(rf"\b{wrong}\b", right, t, flags=re.I)
+    return t
+
+
 def merchant_key(name: str) -> str:
     s = re.sub(r"[^a-z ]", " ", name.lower())
     s = re.sub(r"\b(inc|llc|ltd|pmt|payment|autopay|subscription|purchase|pos|debit|pre auth|online)\b", " ", s)

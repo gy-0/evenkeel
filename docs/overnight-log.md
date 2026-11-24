@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 30 — "When do I get paid?" looks forward
+
+**Why.** Payday timing questions used to route to the backward-looking income answer ("you brought in $0 so far this month"), which is true but does not answer when money next arrives. The forecasting engine already detects steady-rhythm income — the answer just never used it.
+
+**Changed.**
+
+- New deterministic `payday` intent, routed for timing phrasings in English (`when do I get paid`, `when is my next paycheck`, `when does my salary arrive`) and Chinese (`什么时候发工资`, `工资什么时候到账`).
+- Steady income gets a forward answer: `Your next pay: $569.93 from DoorDash Dasher on Nov 23 (weekly); $612.44 from Blue Bottle Cafe on Nov 27 (every 2 weeks).` — amount, source, date and cadence per income stream, plus a "Money coming in" timeline card.
+- Irregular income (Maya) gets an honest answer instead of a fake date: no steady rhythm means no predictable payday, with the real monthly average and a pointer to the Paycheck page, which exists for exactly this.
+- Merchant names in answers are humanized: a new backend `pretty_merchant` strips payment noise (`DOORDASH DASHER PAYOUT` → `DoorDash Dasher`, `BLUE BOTTLE CAFE PAYROLL DIR DEP` → `Blue Bottle Cafe`) — bank memos no longer leak into answer text.
+- Cadences localized in Chinese answers (每周 / 每两周); follow-up suggestions added for the intent in both languages.
+- The two older routing expectations for these questions were updated from `income` to `payday` — a deliberate behaviour improvement, not a weakened test.
+- Eight regression tests covering routing, exact dates/amounts, the irregular-income honest path and Chinese localization.
+
+**Verification.** Backend 136 passed (+8). End-to-end 29/29 passed.
+
 ## Batch 29 — "What if I cancel Netflix?" gets a real answer
 
 **Why.** The single most natural subscription question — what happens if I cancel — used to land in a merchant spending search answering "you spent $17.99", which does not answer the question at all.

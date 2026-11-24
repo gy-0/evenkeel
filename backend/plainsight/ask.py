@@ -13,11 +13,11 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import advisor, ai, widgets
+from . import advisor, ai, plan, widgets
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, merchant_key
+from .money import CATEGORY_NAMES, counts_as_flow, merchant_key, pretty_merchant
 
-INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "help")
+INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
 PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
 
@@ -175,6 +175,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "net_worth"
     elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
         intent = "top_categories"
+    elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账)|工资什么时候|下次(发工资|发薪)|发工资", s):
+        intent = "payday"
     elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|get paid|salary|revenue|paychecks?|pay ?days?)\b|收入|工资|赚|到账", s):
         intent = "income"
     elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus|结余|存下|现金流|剩下", s):
@@ -292,6 +294,8 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
             return ["这个月钱都花在哪里了？", "未来两周有什么账单？"]
         if q.intent == "cancel":
             return ["我每个月订阅多少钱？", "未来两周有什么账单？"]
+        if q.intent == "payday":
+            return ["上个月收入怎么样？", "未来两周有什么账单？"]
         if q.intent == "interest":
             return ["我的净资产是多少？", "现在还有多少现金？"]
         return ["这个月钱都花在哪里了？", "我的净资产是多少？", "我每个月订阅多少钱？"]
@@ -327,6 +331,8 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
         return ["Where is my money going this month?", "How much did I make last month?"]
     if q.intent == "net_worth":
         return ["How much cash do I have?", "Did I save money last month?"]
+    if q.intent == "payday":
+        return ["How much did I make last month?", "What bills are due in the next 2 weeks?"]
     if q.intent == "cancel":
         return ["What am I paying for subscriptions?", "What bills are due in the next 2 weeks?"]
     if q.intent == "interest":
@@ -553,6 +559,41 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["answer"] = f"Your net worth is {m(nw['net_cents'])}: {m(nw['assets_cents'])} in assets minus {m(nw['liabilities_cents'])} owed. It is {direction} {m(abs(nw['change_cents']))} since last month."
             res["facts"] = [{"label": "Assets", "value": m(nw["assets_cents"])}, {"label": "Owed", "value": m(nw["liabilities_cents"])}, {"label": "Change since last month", "value": ("+" if nw["change_cents"] >= 0 else "−") + m(abs(nw["change_cents"]))}]
             res["method"] = [f"Sum of every {cur} account balance, with cards and loans subtracted.", "The monthly change replays your transactions backwards from today's balances."]
+        return res
+
+    if q.intent == "payday":
+        zh = chinese(question)
+        pays = sorted(plan.paychecks(txns, as_of), key=lambda p: p["next_date"])
+        res["items"] = [{"merchant": pretty_merchant(p["merchant"]), "logo": p.get("logo"), "date": p["next_date"], "amount_cents": p["amount_cents"]} for p in pays[:6]]
+        if pays:
+            first = pays[0]
+            res["headline"] = m(first["amount_cents"])
+            res["method"] = ([
+                "只统计按稳定节奏到账的收入（工资、固定客户）；不稳定的收入不计入，因为预测不该指望未必会来的钱。",
+            ] if zh else [
+                "Only income arriving on a steady rhythm counts (salary, regular retainers); irregular income is left out because a forecast should not count money that may not come.",
+            ])
+            if zh:
+                cad_zh = {"weekly": "每周", "every 2 weeks": "每两周", "monthly": "每月"}
+                parts = [f"{pretty_merchant(p['merchant'])} {m(p['amount_cents'])}（{zh_day(date.fromisoformat(p['next_date']))}，{cad_zh.get(p['cadence'], p['cadence'])}）" for p in pays[:3]]
+                res["answer"] = "下一笔到账：" + "；".join(parts) + "。"
+                res["facts"] = [{"label": pretty_merchant(p["merchant"]), "value": f"{m(p['amount_cents'])} · {zh_day(date.fromisoformat(p['next_date']))}"} for p in pays[:4]]
+            else:
+                parts = [f"{m(p['amount_cents'])} from {pretty_merchant(p['merchant'])} on {_day(date.fromisoformat(p['next_date']))} ({p['cadence']})" for p in pays[:3]]
+                res["answer"] = "Your next pay: " + "; ".join(parts) + "."
+                res["facts"] = [{"label": pretty_merchant(p["merchant"]), "value": f"{m(p['amount_cents'])} · {_day(date.fromisoformat(p['next_date']))}"} for p in pays[:4]]
+        else:
+            avg = o.get("income", {}).get("monthly_avg_cents", 0)
+            res["headline"] = m(avg)
+            if zh:
+                res["answer"] = f"你的收入不按稳定节奏到账，所以无法预测确切的发工资日期。过去一年平均每月到账 {m(avg)}，但有些月份间隔很长。Paycheck 页能把不规则收入算成一份固定工资。"
+                res["facts"] = [{"label": "过去一年的月均收入", "value": m(avg)}]
+                res["method"] = ["在收入记录里没有找到稳定节奏（每周、每两周或每月）重复出现的同一来源。"]
+            else:
+                res["answer"] = (f"Your income doesn't arrive on a steady rhythm, so there is no exact payday to predict. Over the last year it averaged {m(avg)} a month, with long gaps between payments. "
+                                 "The Paycheck page can turn uneven income into one steady amount.")
+                res["facts"] = [{"label": "Average monthly income, last year", "value": m(avg)}]
+                res["method"] = ["No income source repeating on a steady rhythm (weekly, every two weeks or monthly) was found in the income history."]
         return res
 
     if q.intent == "interest":

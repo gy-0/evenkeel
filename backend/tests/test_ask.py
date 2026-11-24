@@ -35,8 +35,8 @@ def test_rules_route_common_questions(maya, q, intent):
     ("did anything go up in price?", "subscriptions"),
     ("have any of my subscriptions gotten more expensive?", "subscriptions"),
     ("what went up in price recently?", "subscriptions"),
-    ("when is my next paycheck?", "income"),
-    ("when do I get paid?", "income"),
+    ("when is my next payday?", "payday"),
+    ("when do I get paid?", "payday"),
     ("有什么东西涨价了吗？", "subscriptions"),
     ("最近什么涨价了？", "subscriptions"),
 ])
@@ -111,6 +111,42 @@ def test_cancel_of_a_non_subscription_merchant_is_honest(maya):
 def test_cancel_answer_is_chinese_for_chinese_questions(maya):
     r = ask.answer("如果我取消 Netflix 会怎样？", maya)
     assert "取消" in r["answer"] and "$215.88" in str(r["facts"])
+
+
+@pytest.fixture(scope="module")
+def diego():
+    h = households.build("diego", date(2026, 11, 22))
+    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+
+
+@pytest.mark.parametrize("q", [
+    "when do I get paid?",
+    "when is my next paycheck?",
+    "when does my salary arrive?",
+    "什么时候发工资？",
+    "工资什么时候到账？",
+])
+def test_payday_questions_route_to_payday(maya, q):
+    assert ask.answer(q, maya)["intent"] == "payday"
+
+
+def test_payday_answer_names_the_next_payouts(diego):
+    r = ask.answer("when do I get paid?", diego)
+    assert "Nov 23" in str(r["facts"]) and "Nov 27" in str(r["facts"])
+    assert "$569.93" in str(r["facts"]) and "$612.44" in str(r["facts"])
+    assert r["method"]
+
+
+def test_payday_answer_for_irregular_income_is_honest(maya):
+    r = ask.answer("when is my next paycheck?", maya)
+    assert r["intent"] == "payday"
+    assert "steady rhythm" in r["answer"] or "irregular" in r["answer"].lower()
+    assert "$" in r["answer"]  # still concrete: the monthly average
+
+
+def test_payday_answer_is_chinese_for_chinese_questions(diego):
+    r = ask.answer("什么时候发工资？", diego)
+    assert "11月23日" in str(r["answer"] + str(r["facts"]))
 
 
 def test_spending_total_matches_the_listed_transactions(maya):
