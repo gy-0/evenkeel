@@ -2,6 +2,17 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 36 — Chinese category words reach the matcher
+
+**Why.** The category matcher knew Chinese words for food, shopping and travel, but not for the rest — so `我的房租是多少？` fell all the way into the generic help answer. Rent is the biggest expense in most households; a Chinese-first product cannot whiff it.
+
+**Changed.**
+
+- Chinese category words added across the board: `房租/租金/水电/电费/网费` → rent & utilities; `买菜/杂货/超市` → groceries; `交通/打车/油费/停车/通勤` → transportation; `娱乐/电影/游戏` → entertainment; `医疗/看病/买药/医保` → medical; `家居/家具` → home improvement.
+- `我这个月交通花了多少？` now answers `…你在交通上花了 $152.27，共 6 笔交易。` instead of a shrug.
+
+**Verification.** Backend 148 passed (+3). End-to-end unaffected (backend-only).
+
 ## Batch 35 — Biggest purchases are transactions, unknown merchants are honest
 
 **Why.** Two answer-quality gaps from a natural-question sweep:

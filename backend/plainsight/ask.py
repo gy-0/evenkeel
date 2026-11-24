@@ -23,20 +23,20 @@ PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30
 
 # Words people use -> (Plaid primary category, optional detailed-category prefix)
 CATEGORY_WORDS: tuple[tuple[str, str, str | None], ...] = (
-    (r"grocer", "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
+    (r"grocer|买菜|杂货|超市", "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
     (r"restaurant|dining|dinner|lunch|brunch|\bmeal|eating out|eat out|takeout|take-out|coffee|cafe|吃饭|晚饭|晚餐|午饭|餐厅|外卖|咖啡", "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT"),
     (r"\bfood\b|\bdrinks?\b", "FOOD_AND_DRINK", None),
-    (r"\brent\b|utilit|electric|hydro|phone bill|internet", "RENT_AND_UTILITIES", None),
+    (r"\brent\b|utilit|electric|hydro|phone bill|internet|房租|租金|水电|电费|网费", "RENT_AND_UTILITIES", None),
     (r"shopping|amazon|clothes|merchandise|phone|iphone|laptop|macbook|ipad|electronics|\btv\b|camera|手机|电脑|衣服|购物|相机", "GENERAL_MERCHANDISE", None),
-    (r"\bgas\b|fuel|transport|uber|lyft|transit|parking|commut", "TRANSPORTATION", None),
+    (r"\bgas\b|fuel|transport|uber|lyft|transit|parking|commut|交通|打车|油费|停车|通勤", "TRANSPORTATION", None),
     (r"travel|flight|hotel|airbnb|vacation|trip|旅行|旅游|机票|酒店", "TRAVEL", None),
-    (r"entertainment|streaming|movies|music|games", "ENTERTAINMENT", None),
-    (r"health|medical|doctor|pharmacy|dental", "MEDICAL", None),
+    (r"entertainment|streaming|movies|music|games|娱乐|电影|游戏", "ENTERTAINMENT", None),
+    (r"health|medical|doctor|pharmacy|dental|医疗|看病|买药|医保", "MEDICAL", None),
     (r"insurance|software|services|daycare|tuition|education", "GENERAL_SERVICES", None),
     (r"loan|car payment|mortgage", "LOAN_PAYMENTS", None),
     (r"\bfees?\b|overdraft", "BANK_FEES", None),
     (r"personal care|haircut|salon|beauty", "PERSONAL_CARE", None),
-    (r"\bhome\b|furniture|hardware", "HOME_IMPROVEMENT", None),
+    (r"\bhome\b|furniture|hardware|家居|家具", "HOME_IMPROVEMENT", None),
 )
 SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "Groceries", "FOOD_AND_DRINK_RESTAURANT": "Restaurants & coffee"}
 ZH_CATEGORIES = {

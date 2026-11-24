@@ -149,6 +149,21 @@ def test_payday_answer_is_chinese_for_chinese_questions(diego):
     assert "11月23日" in str(r["answer"] + str(r["facts"]))
 
 
+def test_chinese_rent_question(maya):
+    r = ask.answer("我的房租是多少？", maya)
+    assert r["intent"] == "spending" and "房租" in r["answer"] and "$" in r["answer"]
+
+
+def test_chinese_grocery_question(maya):
+    r = ask.answer("这个月买菜花了多少钱？", maya)
+    assert r["intent"] == "spending" and "餐饮" in r["answer"] or "杂货" in r["answer"] or "$" in r["answer"]
+
+
+def test_chinese_transport_question(maya):
+    r = ask.answer("我这个月交通花了多少？", maya)
+    assert r["intent"] == "spending" and "交通" in r["answer"]
+
+
 def test_biggest_purchases_list_transactions(maya):
     r = ask.answer("what are my biggest purchases this month?", maya)
     assert r["intent"] == "spending"
