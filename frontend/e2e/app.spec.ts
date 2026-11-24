@@ -8,6 +8,16 @@ test("welcome screen offers the demo households", async ({ page }) => {
   await expect(page.getByText("Maya", { exact: false }).first()).toBeVisible();
 });
 
+test("opening a demo explains what Plainsight found before the overview", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button").filter({ hasText: "Maya" }).first().click();
+  const dialog = page.getByRole("dialog").filter({ hasText: "Here's what Plainsight found." });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/\d+ transactions/)).toBeVisible();
+  await page.getByRole("button", { name: "Explore the Overview" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Here's where your money stands" })).toBeVisible();
+});
+
 test("demo household loads and every section renders", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

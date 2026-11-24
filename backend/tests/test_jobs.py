@@ -39,6 +39,14 @@ def test_alerts_from_a_demo_household():
     assert len(keys) == len(set(keys))
 
 
+def test_attention_surfaces_real_warning_insights():
+    expected = {"maya": {"price_up"}, "diego": {"price_up", "spend_pace"}, "priya": {"price_up", "spend_pace"}}
+    for pid, wanted in expected.items():
+        h = households.build(pid)
+        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        assert wanted <= {a["kind"] for a in alerts.compute(o)}
+
+
 def test_alerts_are_raised_once(client, monkeypatch):  # noqa: F811
     fake_plaid(monkeypatch)
     uid = sign_in(client)

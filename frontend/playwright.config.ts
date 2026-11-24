@@ -10,7 +10,7 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
   webServer: {
-    command: "python3 -m uvicorn plainsight.app:app --port 8765",
+    command: "if [ -x .venv/bin/python ]; then PY=.venv/bin/python; elif [ -x .venv/bin/python3.13 ]; then PY=.venv/bin/python3.13; else PY=python3; fi; $PY -m uvicorn plainsight.app:app --port 8765",
     cwd: "../backend",
     url: "http://localhost:8765/api/health",
     reuseExistingServer: false,

@@ -107,13 +107,22 @@ export default function App() {
       setData(o);
       setSource(src);
       if (label) window.scrollTo(0, 0);
+      return o;
     } catch (e) {
       const err = e as ApiError;
       setError(err);
+      return null;
     } finally {
       setBusy(null);
     }
   }, []);
+
+  const startDemo = useCallback(async (id: string) => {
+    const persona = personas.find((p) => p.id === id);
+    const name = persona?.name ?? "the demo household";
+    const o = await load({ kind: "demo", persona_id: id }, `Reading ${name}'s money…`);
+    if (o) setReveal(persona?.name ?? "Demo household");
+  }, [load, personas]);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -305,7 +314,7 @@ export default function App() {
     const saved = savedConnections();
     return (
       <TooltipProvider>
-        <Welcome personas={personas} plaid={plaid} busy={busy} error={error} onDismiss={() => setError(null)} onDemo={(id) => load({ kind: "demo", persona_id: id })}
+        <Welcome personas={personas} plaid={plaid} busy={busy} error={error} onDismiss={() => setError(null)} onDemo={startDemo}
           linked={saved.length} onResume={() => load({ kind: "plaid", connections: saved }, "Refreshing your accounts…")}
           onLink={() => openLink()} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => load({ kind: "csv", csv_text: t }, "Reading your file…")}
           member={member} accountsOn={accountsOn} onSignIn={() => setAuthOpen({ mode: "signin" })} onSignUp={() => setAuthOpen({ mode: "signup" })} onSignOut={doSignOut} />

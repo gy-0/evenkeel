@@ -35,6 +35,8 @@ export default function Welcome(p: {
   const fileRef = useRef<HTMLInputElement>(null);
   const demos = useRef<HTMLElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [pendingDemo, setPendingDemo] = useState<string | null>(null);
+  useEffect(() => { if (!p.busy) setPendingDemo(null); }, [p.busy]);
   const readFile = (f: File | undefined) => {
     setFileError(null);
     if (!f) return;
@@ -111,7 +113,7 @@ export default function Welcome(p: {
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {p.personas.length === 0 && [0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}
               {p.personas.map((x, i) => (
-                <Reveal key={x.id} delay={i * 90}><button disabled={!!p.busy} onClick={() => p.onDemo(x.id)}
+                <Reveal key={x.id} delay={i * 90}><button disabled={!!p.busy} onClick={() => { setPendingDemo(x.id); p.onDemo(x.id); }}
                   className="group relative h-full w-full overflow-hidden rounded-2xl border bg-white p-6 text-left shadow-[0_1px_2px_rgba(10,37,64,0.04)] transition-[transform,box-shadow] duration-300 ease-spring hover:-translate-y-1 hover:shadow-float disabled:opacity-60">
                   <div className="mb-5 flex items-center justify-between">
                     <div className="flex -space-x-2">
@@ -123,7 +125,7 @@ export default function Welcome(p: {
                   <p className="mt-1.5 text-sm text-[#5b6b82]">{c.demos.taglines[x.id] ?? x.tagline}</p>
                   <div className="mt-6 flex items-center justify-between text-xs">
                     <span className="text-[#5b6b82]">{x.country === "CA" ? c.demos.ca : c.demos.us}</span>
-                    <span className="flex items-center gap-1.5 font-medium text-foreground">{c.demos.open} <HoverArrow /></span>
+                    <span className="flex items-center gap-1.5 font-medium text-foreground">{pendingDemo === x.id ? <>{c.demos.opening} <Loader2 className="size-3.5 animate-spin" /></> : <>{c.demos.open} <HoverArrow /></>}</span>
                   </div>
                 </button></Reveal>
               ))}

@@ -14,39 +14,29 @@ export function HoverArrow({ className }: { className?: string }) {
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * A money figure whose digits roll into place, like Stripe's live GDP counter.
- * Screen readers get the plain value; the rolling columns are decorative.
+ * A money figure that counts up into place, like Stripe's live GDP counter.
+ * Screen readers always get the final value; intermediate frames are decorative.
  */
 export function Odometer({ value, className }: { value: string; className?: string }) {
-  const [shown, setShown] = useState(reduced());
+  const [shown, setShown] = useState(value);
   useEffect(() => {
-    if (shown) return;
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
-    return () => cancelAnimationFrame(id);
-  }, [shown]);
-  const chars = [...value];
-  const digits = chars.filter((c) => /\d/.test(c)).length;
-  let seen = 0;
-  return (
-    <span className={cn("tnum", className)} aria-label={value} role="text">
-      <span className="odo" aria-hidden="true">
-        {chars.map((c, i) => {
-          if (!/\d/.test(c)) return <span key={i}>{c}</span>;
-          const d = Number(c);
-          const delay = (digits - ++seen) * 35;
-          return (
-            <span key={i} className="odo-col">
-              {/* the column is as wide as its final digit, so proportional figures (a serif "1") leave no gap */}
-              <span className="odo-size">{c}</span>
-              <span className="odo-strip" style={{ transform: `translateY(-${shown ? d : 0}em)`, ["--odo-delay" as string]: `${delay}ms` }}>
-                {Array.from({ length: 10 }, (_, n) => <span key={n}>{n}</span>)}
-              </span>
-            </span>
-          );
-        })}
-      </span>
-    </span>
-  );
+    const parsed = value.match(/^([^0-9+\-−]*)([+\-−]?)([\d,]+(?:\.\d+)?)(.*)$/);
+    if (!parsed || reduced()) { setShown(value); return; }
+    const [, prefix, sign, number, suffix] = parsed;
+    const target = Number(number.replace(/,/g, "")) * (sign === "-" || sign === "−" ? -1 : 1);
+    const decimals = number.includes(".") ? number.split(".")[1].length : 0;
+    const format = (n: number) => prefix + (n < 0 ? "−" : sign === "+" ? "+" : "") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+    let raf = 0;
+    const start = performance.now(), ms = 760;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms), eased = 1 - Math.pow(1 - k, 4);
+      setShown(format(target * eased));
+      if (k < 1) raf = requestAnimationFrame(step); else setShown(value);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <span className={cn("tnum", className)} aria-label={value} role="text"><span aria-hidden="true">{shown}</span></span>;
 }
 
 /** Plaid-style reveal: children rise 16px and fade in the first time they scroll into view. */

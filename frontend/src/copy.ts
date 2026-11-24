@@ -27,7 +27,7 @@ const en = {
   demos: {
     eyebrow: "Try it without a bank", h: "Step into a demo household",
     p: "Synthetic people with a year of realistic transactions. The numbers are calculated live, exactly as they would be for you.",
-    inst: "institutions", us: "United States · USD", ca: "Canada · CAD", open: "Open",
+    inst: "institutions", us: "United States · USD", ca: "Canada · CAD", open: "Open", opening: "Opening…",
     csvT: "Prefer not to link a bank? Import a CSV.", csvB: "One account's export with date, description and amount columns. Read in memory, never saved.",
     choose: "Choose CSV", sample: "Sample file", empty: "That file is empty.", big: "That file is over 2 MB. Export at most two years of transactions and try again.",
     taglines: {} as Record<string, string>, names: {} as Record<string, string>,
@@ -99,7 +99,7 @@ const zh: typeof en = {
   demos: {
     eyebrow: "不用连接银行也能试", h: "走进一个演示家庭",
     p: "虚构的人物，一整年逼真的交易记录。所有数字都是实时计算的，和你真实使用时一模一样。",
-    inst: "家机构", us: "美国 · 美元", ca: "加拿大 · 加元", open: "打开",
+    inst: "家机构", us: "美国 · 美元", ca: "加拿大 · 加元", open: "打开", opening: "正在打开…",
     csvT: "不想连接银行？导入 CSV。", csvB: "一个账户导出的文件，包含日期、描述和金额列。只在内存中读取，不会保存。",
     choose: "选择 CSV", sample: "示例文件", empty: "这个文件是空的。", big: "文件超过 2 MB，请最多导出两年的交易再试。",
     taglines: { maya: "俄勒冈州波特兰 · 3–6 个客户 · 两次收款之间间隔很长", diego: "得州奥斯汀 · 每周平台结算 + 一份小工资", priya: "安大略省多伦多 · 加元 · Sam 领工资，Priya 接翻译单" },
