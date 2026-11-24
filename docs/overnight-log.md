@@ -2,6 +2,23 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 13 — every landing number is a live calculation
+
+**Why.** The landing page had quietly accumulated three kinds of drift: the Ask examples were copied from real calculations but frozen in copy, and the product tiles still showed older hardcoded balances, a stale forecast low and a stale $2,070 paycheck. On the day inspected, Maya's real paycheck was $1,830 and the real forecast low was $65,259.52 on Dec 21. A product whose promise is “every number is computed and checked” cannot market itself with stale arithmetic.
+
+**Changed.**
+
+- Added `/api/demo_ask_examples/<persona>?lang=en|zh`. It runs the same deterministic Ask engine used by the app, once per persona/language/day, and returns the three landing examples with no transaction data.
+- AskDemo now replaces its bundled fallback with those live answers. Fact tiles use compact labels and compact values for the small landing layout, but the numbers themselves are unchanged.
+- Extended `/api/demo_snapshot/<persona>` with the forecast low, live paycheck amount and the next three subscriptions. The hero and product section share the same snapshot hook.
+- Product tiles now render live account balances, subscription dates and price rises, the real 30-day forecast low and the real paycheck amount in both English and Chinese.
+- Negative amounts in the marketing product sheet use the same proper minus sign as the app.
+- Added backend and end-to-end coverage proving the examples and product tiles come from the live snapshot rather than static copy.
+
+**Before / after.** `docs/screenshots/overnight/landing-live-before/product-desktop.png` → `docs/screenshots/overnight/landing-live-after/product-desktop.png` and `product-phone.png` / `product-zh-phone.png`. Live Ask check: `docs/screenshots/overnight/askdemo-live/ask-desktop.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 19/19 passed, including the new live-landing regressions. Impeccable detector reports no findings on the changed UI files.
+
 ## Batch 12 — mobile accounts people can actually read
 
 **Why.** On a 390px phone the Accounts ledger compressed names into “Total Chec…”, and the floating Ask orb could sit directly on top of the 30-day balance change. A money app cannot hide either the account name or the number.

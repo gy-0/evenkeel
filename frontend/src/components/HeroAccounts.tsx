@@ -5,7 +5,7 @@ import { getJson } from "@/api";
 import { cn } from "@/lib/utils";
 
 type HeroRow = { bank: string; domain: string | null; name: string; mask: string; cents: number };
-type Snapshot = { as_of: string; currency: string; net_cents: number; safe_cents: number; due_30_cents: number; subscriptions_monthly_cents: number; accounts: HeroRow[] };
+export type Snapshot = { as_of: string; currency: string; net_cents: number; safe_cents: number; due_30_cents: number; subscriptions_monthly_cents: number; accounts: HeroRow[]; forecast_low_cents: number; forecast_low_date: string; paycheck_cents: number; paycheck_schedule: string; subscriptions: { merchant: string; logo?: string | null; next_date: string; amount_cents: number; price_change?: { from_cents: number; to_cents: number; date: string } | null }[] };
 
 /** The core promise, played once: five banks' accounts land in one list and add up to one number. The small
  * fallback below is replaced by a live server-side Maya snapshot, so the marketing example cannot drift from the demo. */
@@ -39,17 +39,22 @@ function useCount(target: number, ms = 700) {
   return v;
 }
 
-export default function HeroAccounts({ className, lang = "en" }: { className?: string; lang?: "en" | "zh" }) {
-  const zh = lang === "zh";
-  const [n, setN] = useState(0);
+export function useDemoSnapshot() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let live = true;
     snapshotRequest ??= getJson<Snapshot>("/api/demo_snapshot/maya");
     snapshotRequest.then((s) => { if (live) setSnapshot(s); }).catch(() => { /* the static fallback remains a close, clearly synthetic example */ });
     return () => { live = false; };
   }, []);
+  return snapshot;
+}
+
+export default function HeroAccounts({ className, lang = "en" }: { className?: string; lang?: "en" | "zh" }) {
+  const zh = lang === "zh";
+  const [n, setN] = useState(0);
+  const snapshot = useDemoSnapshot();
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let id = 0;
     const io = new IntersectionObserver(([e]) => {

@@ -38,7 +38,7 @@ const en = {
     t2: "See what's coming", b2: "A 30-day forecast of your cash: every bill Plainsight expects and every steady paycheck, with the lowest point marked.",
     t3: "Bills before they land", b3: "Recurring charges found automatically, with the next date and a flag when a price goes up.",
     t4: "Uneven income, steady paycheck", b4: "Freelance or commission? Plainsight works out the largest fixed paycheck your history could always have paid, with tax held back.",
-    payLabel: "Your paycheck: $2,070 twice a month", upFrom: " · up from $15.49", low: "Lowest: $10,266 on Dec 3",
+    payLabel: "Your paycheck: {amount} twice a month", upFrom: " · up from {amount}", low: "Lowest: {amount} on {date}",
   },
   trust: [
     ["Read-only by design", "Bank access through Plaid with the transactions product only. No transfers, no advances, nothing can leave your account."],
@@ -111,7 +111,7 @@ const zh: typeof en = {
     t2: "提前看到接下来的钱", b2: "未来 30 天的现金预测：每一笔预计的账单、每一笔固定工资，并标出余额最低的那天。",
     t3: "账单到来之前就知道", b3: "自动找出周期性扣款，告诉你下次扣款日期，涨价时提醒你。",
     t4: "收入不稳定，工资也能稳定", b4: "自由职业或提成收入？Plainsight 根据你的历史，算出一份始终发得出的固定“工资”，并预留好税。",
-    payLabel: "你的工资：每月两次，每次 $2,070", upFrom: " · 从 $15.49 涨价", low: "最低：12 月 3 日 $10,266",
+    payLabel: "你的工资：每月两次，每次 {amount}", upFrom: " · 从 {amount} 涨价", low: "最低：{date} {amount}",
   },
   trust: [
     ["天生只读", "通过 Plaid 连接，只开通交易数据权限。不能转账、不能借款，任何钱都不会离开你的账户。"],

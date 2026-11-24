@@ -9,9 +9,10 @@ import SilkRibbon from "@/components/SilkRibbon";
 import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Reveal } from "@/components/motion";
 import AskDemo, { HERO_TURNS, ZH_TURNS } from "@/components/AskDemo";
-import HeroAccounts from "@/components/HeroAccounts";
+import HeroAccounts, { useDemoSnapshot } from "@/components/HeroAccounts";
 import FreeTools from "@/components/FreeTools";
 import { COPY, initialLang, type Copy, type Lang } from "@/copy";
+import { day, money, pretty } from "@/format";
 import { cn } from "@/lib/utils";
 
 // The institutions each demo household banks with, so the cards show the point: many banks, one view.
@@ -28,6 +29,29 @@ export default function Welcome(p: {
 }) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const c = COPY[lang];
+  const snapshot = useDemoSnapshot();
+  const cur = snapshot?.currency ?? "USD";
+  const cents = (v: number) => money(v, cur, true).replace(/^-/, "−");
+  const shortDay = (iso: string) => {
+    if (lang !== "zh") return day(iso, false);
+    const [, m, d] = iso.split("-").map(Number);
+    return `${m}月${d}日`;
+  };
+  const fill = (text: string, values: Record<string, string>) => Object.entries(values).reduce((out, [k, v]) => out.replace(`{${k}}`, v), text);
+  const productAccounts = snapshot?.accounts.slice(0, 4) ?? [
+    { bank: "Chase", domain: "chase.com", name: "Total Checking", mask: "0042", cents: 4957177 },
+    { bank: "Ally Bank", domain: "ally.com", name: "High Yield Savings", mask: "4412", cents: 1840000 },
+    { bank: "American Express", domain: "americanexpress.com", name: "Blue Cash Preferred", mask: "8821", cents: -65639 },
+    { bank: "Fidelity", domain: "fidelity.com", name: "SEP IRA", mask: "3307", cents: 3215000 },
+  ];
+  const productSubs = snapshot?.subscriptions ?? [
+    { merchant: "Netflix", logo: "/api/logo/netflix.com", next_date: "2026-12-06", amount_cents: 1799, price_change: { from_cents: 1549, to_cents: 1799, date: "2026-10-06" } },
+    { merchant: "Spotify", logo: "/api/logo/spotify.com", next_date: "2026-12-14", amount_cents: 1199, price_change: null },
+    { merchant: "iCloud+", logo: "/api/logo/apple.com", next_date: "2026-11-27", amount_cents: 299, price_change: null },
+  ];
+  const lowCents = snapshot?.forecast_low_cents ?? 6525952;
+  const lowDate = snapshot?.forecast_low_date ?? "2026-12-21";
+  const paycheckCents = snapshot?.paycheck_cents ?? 183000;
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
     try { localStorage.setItem("plainsight.lang", lang); } catch { /* ignore */ }
@@ -155,11 +179,11 @@ export default function Welcome(p: {
             <div className="mt-12 grid gap-4 lg:grid-cols-6">
               <Reveal className="lg:col-span-4"><Tile title={c.product.t1} body={c.product.b1}>
                 <ul className="divide-y rounded-xl border bg-white">
-                  {[["Chase", "chase.com", "Total Checking ··0042", "$22,370.96"], ["Ally Bank", "ally.com", "High Yield Savings ··4412", "$18,400.00"], ["Fidelity", "fidelity.com", "SEP IRA ··3307", "$32,150.00"], ["American Express", "americanexpress.com", "Blue Cash Preferred ··8821", "−$489.61"]].map(([n, d, a, v]) => (
-                    <li key={d} className="flex items-center gap-3 px-4 py-3">
-                      <MerchantLogo name={n} logo={`/api/logo/${d}`} size="sm" />
-                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{a.split(" ··")[0]}</p><p className="text-xs text-[#5b6b82]">{n} ··{a.split("··")[1]}</p></div>
-                      <span className="tnum text-sm font-semibold">{v}</span>
+                  {productAccounts.map((a) => (
+                    <li key={a.mask} className="flex items-center gap-3 px-4 py-3">
+                      <MerchantLogo name={a.bank} logo={a.domain ? `/api/logo/${a.domain}` : undefined} size="sm" />
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{a.name}</p><p className="text-xs text-[#5b6b82]">{a.bank} ••{a.mask}</p></div>
+                      <span className={cn("tnum text-sm font-semibold", a.cents < 0 && "text-[#5b6b82]")}>{cents(a.cents)}</span>
                     </li>
                   ))}
                 </ul>
@@ -172,16 +196,16 @@ export default function Welcome(p: {
                     <path d="M0 40 H25 V28 H45 V14 H52 V52 H90 V44 H104 V50 H124 V30 H160 V32 H176 V18 H200" fill="none" stroke="#10b981" strokeWidth="2" />
                     <circle cx="70" cy="52" r="3.5" fill="#10b981" stroke="#fff" strokeWidth="1.5" />
                   </svg>
-                  <p className="mt-2 text-xs text-[#5b6b82]">{c.product.low}</p>
+                  <p className="mt-2 text-xs text-[#5b6b82]">{fill(c.product.low, { amount: cents(lowCents), date: shortDay(lowDate) })}</p>
                 </div>
               </Tile></Reveal>
               <Reveal className="lg:col-span-2"><Tile title={c.product.t3} body={c.product.b3}>
                 <ul className="divide-y rounded-xl border bg-white">
-                  {[["Netflix", "netflix.com", "Dec 7", "$17.99", true], ["Spotify", "spotify.com", "Dec 14", "$11.99", false], ["iCloud+", "apple.com", "Nov 27", "$2.99", false]].map(([n, d, dt, v, up]) => (
-                    <li key={String(d)} className="flex items-center gap-3 px-4 py-2.5">
-                      <MerchantLogo name={String(n)} logo={`/api/logo/${d}`} size="sm" />
-                      <div className="min-w-0 flex-1"><p className="text-sm font-medium">{n}</p><p className="text-xs text-[#5b6b82]">{dt}{up ? c.product.upFrom : ""}</p></div>
-                      <span className="tnum text-sm font-semibold">{v}</span>
+                  {productSubs.map((sub) => (
+                    <li key={sub.merchant} className="flex items-center gap-3 px-4 py-2.5">
+                      <MerchantLogo name={pretty(sub.merchant)} logo={sub.logo} size="sm" />
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(sub.merchant)}</p><p className="truncate text-xs text-[#5b6b82]">{shortDay(sub.next_date)}{sub.price_change ? fill(c.product.upFrom, { amount: cents(sub.price_change.from_cents) }) : ""}</p></div>
+                      <span className="tnum text-sm font-semibold">{cents(sub.amount_cents)}</span>
                     </li>
                   ))}
                 </ul>
@@ -191,7 +215,7 @@ export default function Welcome(p: {
                   <div className="flex items-end gap-1.5">
                     {[38, 12, 64, 20, 8, 72, 30, 16, 55, 24, 10, 46].map((h, i) => <div key={i} className="flex-1 rounded-t-sm bg-[#e3e8ee]" style={{ height: h * 1.4 }} />)}
                   </div>
-                  <div className="relative -mt-[42px] mb-[34px] border-t-2 border-dashed border-emerald-500"><span className="absolute -top-6 right-0 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">{c.product.payLabel}</span></div>
+                  <div className="relative -mt-[42px] mb-[34px] border-t-2 border-dashed border-emerald-500"><span className="absolute -top-6 right-0 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">{fill(c.product.payLabel, { amount: cents(paycheckCents) })}</span></div>
                 </div>
               </Tile></Reveal>
             </div>

@@ -20,6 +20,25 @@ test("landing hero uses the live demo snapshot", async ({ page }) => {
 });
 
 
+test("landing product examples use the live demo snapshot", async ({ page }) => {
+  await page.goto("/");
+  const snapshot = await page.evaluate(async () => (await fetch("/api/demo_snapshot/maya")).json());
+  await page.locator("#product").scrollIntoViewIfNeeded();
+  const dollars = snapshot.paycheck_cents / 100, digits = dollars % 1 ? 2 : 0;
+  const paycheck = "$" + dollars.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  await expect(page.getByText(paycheck)).toBeVisible();
+});
+
+test("the landing Ask demo loads live calculated examples", async ({ page }) => {
+  const responsePromise = page.waitForResponse((r) => r.url().includes("/api/demo_ask_examples/maya") && r.status() === 200);
+  await page.goto("/");
+  const response = await responsePromise;
+  const data = await response.json();
+  expect(data.examples).toHaveLength(3);
+  expect(data.examples[0].answer).toMatch(/\$200/);
+  await expect(page.getByLabel("Ask Plainsight, playing example questions")).toBeVisible();
+});
+
 test("the app is installable as a PWA shell without caching account data", async ({ page }) => {
   await page.goto("/?demo=maya");
   const manifest = await page.evaluate(async () => (await fetch("/manifest.webmanifest")).json());

@@ -29,14 +29,31 @@ def test_settings_accept_the_former_env_names(monkeypatch):
     assert env("SEAL_KEY") == "new"
 
 
+def test_demo_ask_examples_are_live_deterministic_outputs():
+    for lang, first_question in [("en", "Should I spend $200 on dinner this week?"), ("zh", "这周花 200 刀吃顿晚饭，你建议吗？")]:
+        r = client.get(f"/api/demo_ask_examples/maya?lang={lang}")
+        assert r.status_code == 200
+        d = r.json()
+        assert set(d) == {"as_of", "currency", "examples"}
+        assert len(d["examples"]) == 3
+        assert d["examples"][0]["q"] == first_question
+        assert all(e["answer"] and e["headline"] and len(e["facts"]) >= 3 for e in d["examples"])
+        assert all("usual" not in value and "通常" not in value for e in d["examples"] for _, value in e["facts"])
+        assert "transactions" not in d
+    assert client.get("/api/demo_ask_examples/nobody").status_code == 404
+
+
 def test_demo_hero_snapshot_is_small_truthful_and_signed():
     r = client.get("/api/demo_snapshot/maya")
     assert r.status_code == 200
     d = r.json()
-    assert set(d) == {"as_of", "currency", "net_cents", "safe_cents", "due_30_cents", "subscriptions_monthly_cents", "accounts"}
+    assert set(d) == {"as_of", "currency", "net_cents", "safe_cents", "due_30_cents", "subscriptions_monthly_cents", "accounts",
+                      "forecast_low_cents", "forecast_low_date", "paycheck_cents", "paycheck_schedule", "subscriptions"}
     assert len(d["accounts"]) == 6 and "transactions" not in d
     assert sum(a["cents"] for a in d["accounts"]) == d["net_cents"]
     assert next(a for a in d["accounts"] if a["name"] == "Blue Cash Preferred")["cents"] < 0
     assert d["subscriptions_monthly_cents"] == 12796
+    assert d["forecast_low_cents"] > 0 and d["paycheck_cents"] > 0
+    assert len(d["subscriptions"]) == 3 and all(s["amount_cents"] > 0 for s in d["subscriptions"])
     assert d["safe_cents"] >= 0
     assert client.get("/api/demo_snapshot/nobody").status_code == 404
