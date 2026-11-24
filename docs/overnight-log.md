@@ -2,6 +2,23 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 22 — Ask cards feel designed in dark mode
+
+**Why.** Ask's answer cards were structurally strong, but the dark theme still behaved like an inversion: muted comparison bars became bright white, split segments were separated by literal white lines, timeline logos carried white halos, and one fallback colour was violet. The split card also said `a month in`, broken English that undermined the otherwise report-like tone.
+
+**Changed.**
+
+- Dark-mode muted bars now recede to low-emphasis slate/white tints; the highlighted answer remains the brightest element.
+- Comparison ticks, meter marks, zero lines and timeline dividers now adapt to the dark surface instead of staying light-theme navy or disappearing.
+- Split segments use a deliberate navy / teal / emerald / slate sequence rather than the old sky/violet accent mix, and their separators follow the card surface.
+- Timeline merchant logos ring the card colour rather than white.
+- The split total is labelled `total income`, replacing `a month in`.
+- Added an end-to-end regression that asks `How am I doing financially?` and verifies the report cards render with the corrected label.
+
+**Before / after.** `docs/screenshots/overnight/ask-cards-before/health-desktop-dark.png` and `afford-phone-dark.png` → `docs/screenshots/overnight/ask-cards-after/health-desktop-dark.png` and `afford-phone-dark-settled.png`.
+
+**Verification.** Backend 103 passed. Frontend `tsc -b` and build passed. End-to-end 25/25 passed. Impeccable detector reports no findings on `AnswerCards.tsx`.
+
 ## Batch 21 — LLM answers keep the user's real intent
 
 **Why.** When the model used supporting tools, the response inherited the intent of whichever tool ran last. A purchase question could be labelled `bills` because the model checked upcoming bills after `can_afford`; a bills question could be labelled `cash` because cash was supporting evidence. The answer text looked right, but the structure underneath was wrong.

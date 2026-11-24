@@ -70,6 +70,17 @@ test("free tools format money and explain their arithmetic", async ({ page }) =>
   await expect(page.getByText("How this was worked out:")).toBeVisible();
 });
 
+test("health answers render as a clear visual report", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  const input = page.getByLabel("Your question");
+  await input.scrollIntoViewIfNeeded();
+  await input.fill("How am I doing financially?");
+  await input.press("Enter");
+  await expect(page.getByText("Where a typical month's income goes")).toBeVisible();
+  await expect(page.getByText("total income", { exact: true })).toBeVisible();
+  await expect(page.getByText("Months of essentials your cash covers")).toBeVisible();
+});
+
 test("the app is installable as a PWA shell without caching account data", async ({ page }) => {
   await page.goto("/?demo=maya");
   const manifest = await page.evaluate(async () => (await fetch("/manifest.webmanifest")).json());
