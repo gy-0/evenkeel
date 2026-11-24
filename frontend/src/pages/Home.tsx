@@ -152,6 +152,15 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
         )}
       </CardHeader>
       <CardContent className="space-y-4">
+        {!unknown && (
+          <div className="grid grid-cols-2 border-y sm:grid-cols-4 sm:divide-x">
+            <StripStat label="Safe to spend" value={money(d.cash.available_cents - due, cur)} tone={d.cash.available_cents - due < 0 ? "bad" : "good"}
+              hint="Spendable cash minus every bill expected in the next 30 days." onClick={() => onTab("accounts")} />
+            <StripStat label="Cash" value={money(d.cash.available_cents, cur)} hint="Checking and savings you can spend today." onClick={() => onTab("accounts")} />
+            <StripStat label="Bills, 30 days" value={money(due, cur)} hint="Recurring charges expected in the next 30 days." onClick={() => onTab("recurring")} />
+            <StripStat label="Debts" value={money(d.net_worth.liabilities_cents, cur)} hint={`Cards and loans across ${d.institutions.length} institutions.`} onClick={() => onTab("accounts")} />
+          </div>
+        )}
         {unknown ? (
           <p className="text-sm text-muted-foreground">{d.source.kind === "csv" ? "Your file has no balance column, so balances are unknown." : "Your bank isn't answering right now, so balances are unavailable. Reconnect or remove it in Privacy & data."}</p>
         ) : enough ? (
@@ -179,17 +188,8 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
         {!unknown && daily.length > 7 && (
           <div className="flex items-center justify-between gap-3">
             <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v as Range)} className="gap-0.5">
-              {RANGES.map((r) => <ToggleGroupItem key={r} value={r} className="h-7 rounded-full px-3 text-xs font-medium data-[state=on]:bg-foreground data-[state=on]:text-background">{r}</ToggleGroupItem>)}
+              {RANGES.map((r) => <ToggleGroupItem key={r} value={r} className="h-7 rounded-full px-3 text-xs font-medium data-[state=on]:bg-foreground data-[state=on]:text-background dark:data-[state=on]:bg-emerald-400 dark:data-[state=on]:text-[#061523]">{r}</ToggleGroupItem>)}
             </ToggleGroup>
-          </div>
-        )}
-        {!unknown && (
-          <div className="grid grid-cols-2 border-y sm:grid-cols-4 sm:divide-x">
-            <StripStat label="Safe to spend" value={money(d.cash.available_cents - due, cur)} tone={d.cash.available_cents - due < 0 ? "bad" : "good"}
-              hint="Spendable cash minus every bill expected in the next 30 days." onClick={() => onTab("accounts")} />
-            <StripStat label="Cash" value={money(d.cash.available_cents, cur)} hint="Checking and savings you can spend today." onClick={() => onTab("accounts")} />
-            <StripStat label="Bills, 30 days" value={money(due, cur)} hint="Recurring charges expected in the next 30 days." onClick={() => onTab("recurring")} />
-            <StripStat label="Debts" value={money(d.net_worth.liabilities_cents, cur)} hint={`Cards and loans across ${d.institutions.length} institutions.`} onClick={() => onTab("accounts")} />
           </div>
         )}
         {!unknown && missing.length > 0 && <p className="text-xs text-amber-700">Not included: {missing.join(", ")} (needs attention)</p>}
@@ -204,7 +204,7 @@ function StripStat({ label, value, hint, tone, onClick }: { label: string; value
       <TooltipTrigger asChild>
         <button onClick={onClick} className="group px-0 py-4 text-left transition-colors duration-200 hover:bg-muted/40 sm:px-5 sm:first:pl-0">
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className={cn("figure mt-1.5 text-[28px] sm:text-[32px]", tone === "bad" && "text-destructive", tone === "good" && "text-foreground")}>{value}</p>
+          <p className={cn("figure mt-1.5 text-[28px] sm:text-[32px]", tone === "bad" && "text-destructive", tone === "good" && "text-emerald-700 dark:text-emerald-300")}>{value}</p>
         </button>
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>

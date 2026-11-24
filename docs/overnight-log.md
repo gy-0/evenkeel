@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 4 — cash facts first, with quieter motion
+
+**Why.** The Overview had the right facts but not the right order: on a phone, safe-to-spend still sat below the chart. A money home screen should answer “am I okay today?” before asking the reader to interpret a trend. Two remaining motion details also broke the product's own restraint rule: gradient shimmer text and a spring curve with visible overshoot.
+
+**Changed.**
+
+- Moved safe-to-spend, cash, next-30-day bills and debts above the net-worth chart, so the phone first screen now carries the decision facts.
+- Made safe-to-spend emerald rather than just neutral foreground, giving it a clear role without adding another card.
+- Kept the attention heading on one line at desktop width.
+- Made the active chart range emerald in dark mode instead of a bright white pill.
+- Replaced gradient shimmer text with a simple opacity pulse and removed the overshooting spring curve; motion now stays within the stated 150–350ms ease-out language.
+
+**Look at.** Light/dark desktop and phone captures in `docs/screenshots/overnight/overview-hierarchy-after/`.
+
+**Verification.** Frontend typecheck/build passed. End-to-end 14/14 passed. Impeccable detector reports no findings on the changed UI files.
+
 ## Batch 3 — Overview tuned for the phone first
 
 **Why.** On a phone the net-worth chart consumed the whole first viewport, hiding the range control and pushing the cash facts below the tab bar. The phone is the primary device, so the chart now yields space to the decisions around it.

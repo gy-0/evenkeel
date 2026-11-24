@@ -184,7 +184,7 @@
    cubic-bezier(.23,1.2,.32,1) at 350ms. Every animation below stops under prefers-reduced-motion. */
 :root {
   --ease-out: cubic-bezier(.25, 1, .5, 1);
-  --ease-spring: cubic-bezier(.23, 1.2, .32, 1);
+  --ease-spring: cubic-bezier(.25, 1, .5, 1);
   --ease-in-out: cubic-bezier(.65, .05, .36, 1);
   --shadow-float: 0 27px 40px -27px rgba(50, 50, 93, .25), 0 16px 32px -16px rgba(0, 0, 0, .10);
   --shadow-raise: 0 13px 27px -5px rgba(50, 50, 93, .18), 0 8px 16px -8px rgba(0, 0, 0, .12);
@@ -247,9 +247,8 @@
 .ai-orb.is-thinking::before { content: ""; position: absolute; inset: -6px; border-radius: inherit; z-index: -1; filter: blur(10px); opacity: .7;
   background: conic-gradient(from var(--ask-angle), #0a2540, #10b981, #8df0d2, #0ea5a8, #0a2540); }
 @keyframes orb-breathe { 50% { transform: scale(1.12); } }
-.ai-shimmer { background: linear-gradient(90deg, #5b6b82 0%, #5b6b82 35%, #10b981 50%, #5b6b82 65%, #5b6b82 100%); background-size: 250% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent; animation: ai-shimmer 1.6s linear infinite; }
-@keyframes ai-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.ai-shimmer { color: var(--foreground); animation: ai-thinking-pulse 1.5s ease-in-out infinite; }
+@keyframes ai-thinking-pulse { 0%, 100% { opacity: .48; } 50% { opacity: 1; } }
 /* While a question is being worked on, the whole Ask card picks up a slow aurora. */
 .ask-aurora { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .5s; }
 .ask-aurora::before { content: ""; position: absolute; inset: -40%; filter: blur(60px); opacity: .22;

@@ -26,7 +26,7 @@ export function AttentionPanel({ items }: { items: Attention[] }) {
   const dismiss = (k: string) => { const next = [...gone, k].slice(-200); setGone(next); localStorage.setItem(DISMISSED, JSON.stringify(next)); };
   return (
     <section aria-label="Needs your attention" className="grid gap-x-10 gap-y-3 border-y py-4 sm:grid-cols-[170px_1fr]">
-      <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Needs your attention</p>
+      <p className="whitespace-nowrap text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Needs your attention</p>
       <ul className="divide-y divide-border/70">
         {shown.map((a, i) => {
           const Icon = ICON[a.kind] ?? Flag;
