@@ -53,14 +53,14 @@ const en = {
     subsP: "Tick what you pay for. Most people underestimate this by about half.", perYear: "a year", perMonth: "a month",
   },
   compare: {
-    h: "How Plainsight compares", note: "Approximate yearly prices from public pricing pages and reviews, November 2026. Rocket Money lets you pick a monthly price. Check each company's site for the latest.",
+    h: "How Plainsight compares", note: "Official pricing pages checked November 25, 2026. Rocket Money has no annual plan; its figure annualizes the $7–14 choose-your-price Premium tier, not Premium+. Prices can change, so check each company before deciding.",
     cols: ["", "Plainsight", "Monarch", "Copilot", "YNAB", "Rocket Money"],
     rows: [
       ["A year of the paid plan", "$79.99", "$99.99", "$95", "$109", "$84–168"],
       ["Free plan, not just a trial", "Yes", "No", "No", "No", "Yes"],
       ["Works on", "Web, iPhone, Android", "Web, iPhone, Android", "iPhone, Mac", "Web, iPhone, Android", "Web, iPhone, Android"],
     ],
-    ours: "Only on Plainsight: a planner that answers “should I?” from your own transactions, in your own language, with every number checked.",
+    ours: "The difference we focus on: a planner that answers “should I?” from your own transactions, in your own language, with every number checked.",
   },
   pricing: {
     h: "Simple pricing", p: "No trial that charges early, no phone call to cancel.",
@@ -128,14 +128,14 @@ const zh: typeof en = {
     subsP: "勾选你正在付费的订阅。大多数人会低估一半左右。", perYear: "每年", perMonth: "每月",
   },
   compare: {
-    h: "和其他产品比一比", note: "年费为 2026 年 11 月公开定价页和评测中的大致价格；Rocket Money 允许自选月费。请以各公司官网为准。",
+    h: "和其他产品比一比", note: "官方定价页核查于 2026 年 11 月 25 日。Rocket Money 没有年费；表中数字把 $7–14 自选月费的 Premium 档折算成一年，不包括 Premium+。价格会变化，决定前请以各公司官网为准。",
     cols: ["", "Plainsight", "Monarch", "Copilot", "YNAB", "Rocket Money"],
     rows: [
       ["付费版一年", "$79.99", "$99.99", "$95", "$109", "$84–168"],
       ["有永久免费版（不只是试用）", "有", "没有", "没有", "没有", "有"],
       ["可用平台", "网页、iPhone、安卓", "网页、iPhone、安卓", "iPhone、Mac", "网页、iPhone、安卓", "网页、iPhone、安卓"],
     ],
-    ours: "只有 Plainsight 有：根据你自己的交易回答“该不该花”的规划师，用你的语言回答，每个数字都经过核对。",
+    ours: "我们专注的不同点：根据你自己的交易回答“该不该花”的规划师，用你的语言回答，每个数字都经过核对。",
   },
   pricing: {
     h: "简单的价格", p: "不会提前扣费的试用，也不用打电话才能取消。",

@@ -2,6 +2,21 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 16 — competitor claims with dates and caveats
+
+**Why.** The comparison table used precise-looking competitor prices, but those prices are volatile and Rocket Money does not actually sell an annual plan. It also used the absolute claim “Only on Plainsight”, which is impossible to keep proving as competitors add AI features. A trust-first money product should not make marketing claims it cannot maintain.
+
+**Changed.**
+
+- The comparison note now gives the exact verification date (November 25, 2026), explains that Rocket's number annualizes its $7–14 choose-your-price Premium tier, excludes Premium+, and tells readers to check current pricing before deciding.
+- The differentiator copy no longer says “Only on Plainsight”. It now states what Plainsight focuses on without making an unprovable claim about every competitor.
+- Chinese copy carries the same verification date, Rocket caveat and non-absolute wording.
+- Added an end-to-end regression covering the dated source note, Rocket explanation and removal of the absolute claim.
+
+**Before / after.** `docs/screenshots/overnight/comparison-truth-before/comparison-desktop.png` → `docs/screenshots/overnight/comparison-truth-after/comparison-desktop.png`; Chinese phone check at `comparison-zh-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 22/22 passed. Impeccable detector reports no findings.
+
 ## Batch 15 — pricing promises only what Plus really does
 
 **Why.** The pricing page and Settings were selling the wrong thing. They listed phone alerts and the paycheck planner as Plus-only even though the product definition only gates bank count, history depth and AI answers; worse, they listed partner sharing as a paid benefit before it exists. The Paycheck screen and the landing product tile also carried PLUS badges although the feature is not actually paywalled. That is not a launch-worthy pricing page.

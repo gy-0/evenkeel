@@ -42,6 +42,14 @@ test("pricing only promises the shipped Plus differences", async ({ page }) => {
   await expect(page.locator("main")).not.toContainText("PLUS");
 });
 
+test("the comparison table is precise about volatile competitor pricing", async ({ page }) => {
+  await page.goto("/");
+  const compare = page.locator("section", { has: page.getByRole("heading", { name: "How Plainsight compares" }) }).last();
+  await expect(compare).toContainText("Official pricing pages checked November 25, 2026");
+  await expect(compare).toContainText("annualizes the $7–14 choose-your-price Premium tier");
+  await expect(compare).not.toContainText("Only on Plainsight");
+});
+
 test("the landing Ask demo loads live calculated examples", async ({ page }) => {
   const responsePromise = page.waitForResponse((r) => r.url().includes("/api/demo_ask_examples/maya") && r.status() === 200);
   await page.goto("/");
