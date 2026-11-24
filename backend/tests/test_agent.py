@@ -105,7 +105,7 @@ def test_reply_in_the_users_language_with_headline_and_followups(maya, monkeypat
                          {"content": json.dumps(reply, ensure_ascii=False)}])
     r = ask.answer("这周花 200 刀吃顿晚饭合适吗？", maya)
     assert r["checked"] and r["headline"] == reply["headline"] and r["answer"] == reply["answer"]
-    assert r["followups"] == reply["followups"] and r["facts"][0]["label"] == "dinner"
+    assert r["followups"] == reply["followups"] and r["facts"][0]["label"] == "你想花的钱"
 
 
 def test_general_money_advice_uses_the_health_tool(maya, monkeypatch):

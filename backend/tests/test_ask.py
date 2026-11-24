@@ -68,6 +68,10 @@ def test_rules_route_common_chinese_questions(maya):
     assert ask.answer("未来两周有什么账单？", maya)["intent"] == "bills"
     assert ask.answer("我的净资产是多少？", maya)["intent"] == "net_worth"
     assert ask.answer("上个月外出吃饭花了多少？", maya)["intent"] == "spending"
+    r = ask.answer("这周花 200 刀吃顿晚饭，你建议吗？", maya)
+    assert r["intent"] == "afford"
+    assert "11月29日" in r["facts"][1]["label"]
+    assert ask.answer("我看上了 1,199 刀的 iPhone，现在适合买吗？", maya)["intent"] == "afford"
 
 
 def test_chinese_rule_answers_are_chinese_and_followups_move_forward(maya):
@@ -78,6 +82,19 @@ def test_chinese_rule_answers_are_chinese_and_followups_move_forward(maya):
     help_res = ask.answer("给我讲个笑话", maya, use_llm=False)
     assert help_res["intent"] == "help" and "真实交易" in help_res["answer"]
     assert help_res["suggestions"] == ask.ZH_SUGGESTIONS
+
+
+def test_chinese_afford_fallback_is_chinese_and_numeric(maya):
+    r = ask.answer("这周花 200 刀吃顿晚饭，你建议吗？", maya, use_llm=False)
+    assert r["verdict"] in ("yes", "comfortable", "splurge", "big", "stretch", "tight", "no")
+    assert "每月通常结余" in r["answer"] or "外出吃饭" in r["answer"]
+    assert any(f["label"] == "你想花的钱" and f["value"] == "$200" for f in r["facts"])
+    assert "Compared" not in " ".join(r["method"])
+
+    h = ask.answer("我现在的财务状况怎么样？", maya, use_llm=False)
+    assert "现金可以覆盖" in h["answer"]
+    assert any(f["label"] == "月均支出" for f in h["facts"])
+    assert "Averaged" not in " ".join(h["method"])
 
 
 def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):

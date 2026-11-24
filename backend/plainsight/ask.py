@@ -113,6 +113,8 @@ def parse_period(q: str) -> tuple[str, int]:
         if zh:
             n = 2 if zh.group(1) == "两" else int(zh.group(1) or 1)
             days = n * {"天": 1, "周": 7, "月": 30, "个月": 30}[zh.group(2)]
+        elif re.search(r"这周|本周|下周|下个周", s):
+            days = 7
     if "last month" in s or "previous month" in s or "上个月" in s or "上月" in s:
         return "last_month", days
     m = re.search(r"(?:last|past)\s+(\d{1,3})\s*(day|week|month)", s)
@@ -157,7 +159,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     cat, sub = match_category(q)
     merchant = match_merchant(q, txns)
     amount = parse_amount(q)
-    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? to (buy|spend)|worth (it|buying)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买", s):
+    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? to (buy|spend)|worth (it|buying)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买|建议吗|适合买|要不要买|值不值得买|负担得起|能承受", s):
         intent = "afford"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务状况|财务健康|应急", s):
         intent = "health"
@@ -332,6 +334,113 @@ def _respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hi
     return res
 
 
+def _zh_purchase_what(q: Query) -> str:
+    return q.merchant or ZH_SUB_NAMES.get(q.subcategory or "") or ZH_CATEGORIES.get(q.category or "", "这类东西")
+
+
+ZH_MONTHS = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}
+
+
+def _zh_fact_label(label: str, q: Query) -> str:
+    if label == "You asked about":
+        return "你想花的钱"
+    mdate = re.match(r"Free after bills due by ([A-Z][a-z]{2}) (\d+)$", label)
+    if mdate:
+        return f"付完{ZH_MONTHS.get(mdate.group(1), '')}月{mdate.group(2)}日前的账单后可用"
+    if label == "Usually left over per month":
+        return "每月通常结余"
+    if label == "Months of essentials covered":
+        return "现金可覆盖必需开支"
+    if label.startswith("Your typical"):
+        return "平时一次（同类）"
+    if " this month → with it" in label:
+        return f"本月{_zh_purchase_what(q)} → 加上这笔"
+    if label == "Share of a month's leftover":
+        return "占每月结余"
+    if label == "Months of leftover it equals":
+        return "相当于几个月结余"
+    return label
+
+
+def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
+    """Use the structured purchase calculation to write the fallback in Chinese; numbers are unchanged."""
+    m = lambda c: fmt(c, cur)
+    d = dict(a["data"])
+    amount, typical, usual_month, this_month = d["amount"], d.get("typical"), d.get("usual_month"), d.get("this_month")
+    surplus, safe = d["surplus"], d["safe"]
+    what = _zh_purchase_what(q)
+    headlines = {"yes": "可以买", "comfortable": "可以轻松承担", "splurge": "可以，但有点奢侈", "big": "可以，但金额不小",
+                 "stretch": "有点吃力", "tight": "会很紧", "no": "现在不建议"}
+    parts: list[str] = []
+    if a["verdict"] == "no":
+        parts.append(f"{m(amount)}超过你当前可动用的现金 {m(d['cash'])}")
+    elif a["verdict"] == "tight":
+        parts.append(f"虽然有这些现金，但花完后会低于接下来 {d['days']} 天应付的账单")
+    else:
+        if typical and amount >= typical * 2:
+            parts.append(f"它相当于你平时一次{what} {m(typical)} 的 {amount / typical:.1f} 倍")
+        if this_month is not None and usual_month and this_month + amount > usual_month:
+            parts.append(f"本月{what}会达到 {m(this_month + amount)}，通常是 {m(usual_month)}")
+        if surplus > 0:
+            share = round(amount / surplus * 100)
+            if share > 100:
+                parts.insert(0, f"这相当于你 {amount / surplus:.1f} 个月的通常结余（每月 {m(surplus)}）")
+            else:
+                parts.append(f"会用掉你每月通常结余 {m(surplus)} 的 {share}%")
+        elif surplus <= 0:
+            parts.append("最近你的支出大约高于收入，所以这笔钱会直接动用存款")
+        if a["profile"].get("irregular") and amount > max(1, a["profile"].get("flexible_cents", 0)) * 0.2:
+            parts.append("你的收入不稳定，大额一次性支出最好等下一笔收入到账后再付")
+        if a["profile"].get("high_apr_debt") and amount > 10_000:
+            debt = a["profile"]["high_apr_debt"][0]
+            parts.append(f"{debt['name']}还有 {m(debt['balance_cents'])}、利率 {debt['apr']}% 的欠款；先还它相当于确定获得同样利率的回报")
+        if not parts:
+            parts.append(f"付完接下来 {d['days']} 天的账单后，你仍有约 {m(safe - amount)} 可自由支配")
+    answer = "；".join(parts[:3]) + "。"
+    facts = [{"label": _zh_fact_label(f["label"], q), "value": f["value"].replace("usual", "通常")} for f in a["facts"]]
+    method = [f"把 {m(amount)} 与付完未来 {d['days']} 天 {m(d['due'])} 账单后的现金进行比较。",
+              "你的通常月份取最近几个完整月的平均：收入减去支出后得到每月结余。",
+              "同类消费的中位数来自过去一年你的真实交易。",
+              "必需开支包括住房、水电、贷款、保险、医疗、交通、税费和食品杂货。"]
+    return {**a, "headline": headlines.get(a["verdict"], a["headline"]), "answer": answer, "facts": facts, "method": method}
+
+
+def localize_health_zh(a: dict) -> dict:
+    """Write the deterministic financial-health fallback in Chinese from its structured profile."""
+    p = dict(a["profile"])
+    cur = a["currency"]
+    m = lambda c: fmt(c, cur)
+    notes: list[str] = []
+    if p.get("cushion_months") is not None:
+        tail = "，缓冲很扎实" if p["cushion_months"] >= 6 else "，低于常见的一到三个月缓冲" if p["cushion_months"] < 3 else ""
+        notes.append(f"你的现金可以覆盖 {p['cushion_months']} 个月的必需开支{tail}")
+    if p.get("savings_rate") is not None:
+        notes.append(f"你大约能存下收入的 {p['savings_rate']}%" if p["savings_rate"] >= 0 else f"你的支出大约比收入多 {-p['savings_rate']}%")
+    if p.get("high_apr_debt"):
+        d = p["high_apr_debt"][0]
+        notes.append(f"{d['name']}还有 {m(d['balance_cents'])}、利率 {d['apr']}% 的欠款，这是成本最高的一笔钱")
+    if p.get("irregular"):
+        notes.append(f"收入不稳定（最近 {p['months']} 个月里有 {p['months_without_income']} 个月没有入账），所以现金缓冲更重要")
+    answer = "；".join(notes) + "。" if notes else "历史数据还不够，暂时无法完整判断。"
+    labelmap = {"Average monthly spending": "月均支出", "Of which essentials": "其中必需开支", "Left over per month": "每月结余", "Savings rate": "储蓄率", "Cash covers essentials for": "现金可覆盖必需开支"}
+    facts = []
+    for f in a["facts"]:
+        label = labelmap.get(f["label"], f["label"])
+        im = re.match(r"Average monthly income \((\d+) mo\)", label)
+        if im:
+            label = f"月均收入（近{im.group(1)}个月）"
+        dm = re.match(r"(.+) balance at ([\d.]+)% APR", label)
+        if dm:
+            label = f"{dm.group(1)}欠款（利率 {dm.group(2)}%）"
+        value = f["value"].replace(" months", " 个月")
+        facts.append({"label": label, "value": value})
+    headline = f"每月存下 {p['savings_rate']}%" if p.get("savings_rate") is not None and p["savings_rate"] >= 0 else (f"每月超支 {-p['savings_rate']}%" if p.get("savings_rate") is not None else a.get("headline"))
+    method = [f"取最近 {p['months']} 个完整月的收入和支出平均值（不含转账和信用卡还款）。",
+              "必需开支包括住房、水电、贷款、保险和服务、医疗、交通、税费以及食品杂货。",
+              "现金缓冲等于可动用现金除以一个月的必需开支。"]
+    return {**a, "headline": headline, "answer": answer, "facts": facts, "method": method}
+
+
 def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidden_set: set[str]) -> dict:
     cur = o["currency"]
     as_of = date.fromisoformat(o["as_of"])
@@ -404,6 +513,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["answer"] = f"You can safely spend about {m(safe)} until {_day(horizon)} after the {len(due)} bills due by then."
             return res
         a = advisor.purchase(o, txns, q.amount_cents, q.days, due_total, q.category, q.subcategory, q.merchant.title() if q.merchant else None)
+        if chinese(question):
+            a = localize_purchase_zh(a, q, cur)
         res.update({k: a[k] for k in ("verdict", "headline", "answer", "facts")})
         res["_ctx"] = {"purchase": a["data"]}
         res["method"] = a["method"] + res["method"][2:]
@@ -411,6 +522,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
 
     if q.intent == "health":
         h = advisor.health(o, txns)
+        if chinese(question):
+            h = localize_health_zh(h)
         res.update({k: h[k] for k in ("headline", "answer", "facts", "method")})
         res["_ctx"] = {"profile": h["profile"]}
         return res

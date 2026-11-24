@@ -2,6 +2,23 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 9 — landing trust details and truly Chinese fallback advice
+
+**Why.** The landing page still had two visible inconsistencies: the dark Ask section retained a blue/violet/pink glow outside the navy/emerald world, and the Chinese headline broke “规划师” across lines on phones. More importantly, the scripted Ask examples had drifted away from Maya's current calculated outputs, and Chinese afford questions such as “你建议吗 / 适合买吗” did not always reach the purchase calculator.
+
+**Changed.**
+
+- Replaced the remaining multicolor Ask glow with a navy/emerald/mint aura and balanced headline wrapping.
+- Rewrote the Chinese Ask headline as a short parallel pair and forced the two clauses onto intentional lines on phones.
+- Refreshed the English and Chinese scripted Ask examples using current deterministic Maya calculations, including the stronger 14.5-month cushion and 42% savings-rate picture.
+- Chinese “建议吗”, “适合买”, “要不要买”, “值不值得买”, “负担得起” and “能承受” now route to the afford intent; “这周 / 本周 / 下周” correctly uses a seven-day bill horizon.
+- Rule-based purchase and financial-health fallbacks now answer in natural Chinese with Chinese fact labels and Chinese explanations of method. The numbers still come only from the same integer-cent calculations.
+- Updated the agent regression expectation so the Chinese answer path is explicitly expected to carry Chinese evidence labels.
+
+**Look at.** `docs/screenshots/overnight/landing-after/en-desktop-ask-answer.png`, `zh-phone-hero-final.png` and `zh-phone-ask-copy.png`.
+
+**Verification.** Backend 99 passed. Frontend typecheck/build passed. End-to-end 14/14 passed. Impeccable detector reports no findings on the changed UI files.
+
 ## Batch 8 — Recurring becomes a bill ledger with real exits
 
 **Why.** Recurring payments were presented as three generic metric cards above a boxed table, unlike the rest of the product's editorial ledger language. Several important billers also had no direct account link, and raw bank strings such as “IRS USATAXPYMT EFTPS” made the product feel less trustworthy than the underlying calculation really is.
