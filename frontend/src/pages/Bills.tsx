@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { EllipsisVertical, EyeOff, RotateCcw, TrendingUp } from "lucide-react";
+import { ArrowUpRight, EllipsisVertical, EyeOff, Phone, RotateCcw, Search, TrendingUp } from "lucide-react";
 import type { Overview, Recurring } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -56,7 +56,7 @@ function Summary({ label, value, note }: { label: string; value: string; note: s
     <Card className="gap-1 py-5">
       <CardHeader className="gap-1">
         <CardDescription>{label}</CardDescription>
-        <CardTitle className="tnum text-2xl font-semibold">{value}</CardTitle>
+        <CardTitle className="figure font-display text-[34px] font-normal">{value}</CardTitle>
         <p className="text-xs text-muted-foreground">{note}</p>
       </CardHeader>
     </Card>
@@ -83,6 +83,13 @@ function List({ rows, cur, onToggle, ignored, empty }: { rows: Recurring[]; cur:
                 {r.cadence} · {ignored ? `last ${day(r.last_date, false)}` : `next ${day(r.next_date, false)}`} · {r.category_name}
               </p>
             </div>
+            {!ignored && r.merchant_info?.manage_url && (
+              <Button asChild variant="outline" size="sm" className="hidden h-7 rounded-full px-3 text-xs sm:inline-flex">
+                <a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer" aria-label={`${r.merchant_info.manage_label ?? "Manage"} at ${pretty(r.merchant)}`}>
+                  {r.kind === "subscription" ? "Manage" : "Account"}<ArrowUpRight />
+                </a>
+              </Button>
+            )}
             <div className="text-right">
               <p className="tnum text-sm font-semibold">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</p>
               {r.cadence !== "monthly" && <p className="tnum text-xs text-muted-foreground">{money(r.monthly_cents, cur)}/mo</p>}
@@ -93,6 +100,9 @@ function List({ rows, cur, onToggle, ignored, empty }: { rows: Recurring[]; cur:
               </DropdownMenuTrigger>
               {/* Act only once the menu has closed: removing the row while Radix is still closing its menu leaves the page unclickable. */}
               <DropdownMenuContent align="end" onCloseAutoFocus={(e) => { if (pending.current === key(r)) { e.preventDefault(); pending.current = null; onToggle(key(r)); } }}>
+                {!ignored && r.merchant_info?.manage_url && <DropdownMenuItem asChild><a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer"><ArrowUpRight />{r.merchant_info.manage_label ?? "Manage"}</a></DropdownMenuItem>}
+                {!ignored && !r.merchant_info?.manage_url && r.merchant_info?.search_url && <DropdownMenuItem asChild><a href={r.merchant_info.search_url} target="_blank" rel="noopener noreferrer"><Search />How to cancel</a></DropdownMenuItem>}
+                {!ignored && r.merchant_info?.phone && <DropdownMenuItem asChild><a href={`tel:${r.merchant_info.phone.replace(/[^\d+]/g, "")}`}><Phone />Call {r.merchant_info.phone}</a></DropdownMenuItem>}
                 {ignored
                   ? <DropdownMenuItem onSelect={() => { pending.current = key(r); }}><RotateCcw />Count it again</DropdownMenuItem>
                   : <DropdownMenuItem onSelect={() => { pending.current = key(r); }}><EyeOff />Not a recurring charge</DropdownMenuItem>}

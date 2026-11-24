@@ -150,6 +150,17 @@ test("demo overview shows the 30-day forecast, goals and editable transactions p
   await expect(page.getByText("Next 30 days", { exact: true })).toBeVisible();
   await expect(page.getByText(/Counts paychecks from/)).toBeVisible();
   await page.getByRole("navigation", { name: "Sections" }).first().getByRole("button", { name: /^Transactions/ }).click();
+  await page.getByPlaceholder("Search merchants").fill("spotify");
   await page.locator("li.cursor-pointer").first().click();
-  await expect(page.getByRole("dialog")).toContainText("needs a free account");
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("link", { name: /Manage plan at Spotify/ })).toHaveAttribute("href", /spotify\.com/);
+  await expect(sheet.getByText("spotify.com", { exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Rename or re-file" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Create a free account to rename");
+});
+
+test("recurring subscriptions link straight to their manage page", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=recurring");
+  await page.getByRole("tab", { name: /Subscriptions/ }).click();
+  await expect(page.getByRole("link", { name: /at Spotify/ })).toHaveAttribute("href", "https://www.spotify.com/account/subscription/");
 });

@@ -57,7 +57,7 @@
 }
 
 :root {
-    --background: #f6f9fc;
+    --background: #ffffff;
     --foreground: #0a2540;
     --card: #ffffff;
     --card-foreground: #0a2540;
@@ -248,3 +248,9 @@
 /* Chinese landing page: Instrument Serif has no Chinese glyphs, so display type uses the system's Chinese sans. */
 .lang-zh .font-display { font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; letter-spacing: -0.02em; }
 .lang-zh .font-display .tnum, .lang-zh .tnum.font-display { font-family: var(--font-display); }
+
+/* Important amounts: Instrument Serif, tall and narrow, everywhere a total matters. */
+@utility figure { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: -0.02em; line-height: 0.95; --font-num: var(--font-display); }
+
+/* Datelines and section labels: small caps, wide tracking, the way a statement or a well-set report labels things. */
+@utility kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-foreground); }

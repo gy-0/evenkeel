@@ -6,7 +6,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Query, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 import httpx
 from fastapi.staticfiles import StaticFiles
@@ -348,6 +348,13 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None) -> dict:
     o = money.overview(accounts, rows, insts, money.primary_currency(accounts), as_of or date.today(), streams)
     o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
     return o
+
+
+@app.get("/api/merchant")
+def merchant(name: str = Query(min_length=1, max_length=120), logo: str | None = Query(default=None, max_length=200)):
+    """Website, subscription-management link, phone and tip for a merchant name."""
+    from . import merchants
+    return merchants.info(name, logo)
 
 
 @app.get("/api/evals")

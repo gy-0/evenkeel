@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, YAxis } from "recharts";
 import { ChevronRight } from "lucide-react";
 import type { Account, Overview } from "@/api";
 import { PageHeader } from "@/components/AppShell";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { compact, day, money, pretty } from "@/format";
+import { day, money, pretty } from "@/format";
 import { cn } from "@/lib/utils";
 
 const GROUPS = [
@@ -51,11 +51,11 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-sm text-muted-foreground">Net worth</p>
-            <p className="mt-1 text-4xl font-semibold tracking-tight"><Odometer value={money(d.net_worth.net_cents, cur)} /></p>
+            <p className="figure mt-1.5 text-[56px]"><Odometer value={money(d.net_worth.net_cents, cur)} /></p>
           </div>
-          <div className="flex gap-8 text-sm">
-            <div><p className="text-muted-foreground">Assets</p><p className="tnum mt-0.5 font-semibold">{money(d.net_worth.assets_cents, cur)}</p></div>
-            <div><p className="text-muted-foreground">Debts</p><p className="tnum mt-0.5 font-semibold">{money(d.net_worth.liabilities_cents, cur)}</p></div>
+          <div className="flex gap-10 text-sm">
+            <div><p className="text-muted-foreground">Assets</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.assets_cents, cur)}</p></div>
+            <div><p className="text-muted-foreground">Debts</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.liabilities_cents, cur)}</p></div>
           </div>
         </div>
         <div className="mt-6 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
@@ -78,7 +78,7 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
                   {s.logo && <MerchantLogo name={s.logo.name} logo={s.logo.logo} size="sm" />}
                   {s.title}<span className="font-normal text-muted-foreground">{s.accounts.length}</span>
                 </h2>
-                <span className="tnum text-sm font-semibold">{total < 0 ? "−" : ""}{money(Math.abs(total), cur)}</span>
+                <span className="figure text-2xl">{total < 0 ? "−" : ""}{money(Math.abs(total), cur)}</span>
               </div>
               <ul className="overflow-hidden rounded-2xl border bg-card">
                 {s.accounts.map((a) => (
@@ -174,35 +174,33 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
           </div>
         </SheetHeader>
         <div className="space-y-8 px-6 py-6">
-          <div>
-            <p className="text-sm text-muted-foreground">{debt ? "Balance owed" : "Balance"}</p>
-            <p className="mt-1 text-4xl font-semibold tracking-tight"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
+          <div className="grid items-end gap-5 sm:grid-cols-[1fr_200px]">
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">{debt ? "Balance owed" : "Balance"}</p>
+              <p className="figure mt-1.5 text-[52px]"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
+              {pts.length > 1 && (
+                <p className={cn("tnum mt-2 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600" : "text-muted-foreground")}>
+                  {change >= 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} over {range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`}
+                </p>
+              )}
+            </div>
             {pts.length > 1 && (
-              <p className={cn("tnum mt-1 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600" : "text-muted-foreground")}>
-                {change >= 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} over {range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`}
-              </p>
-            )}
-          </div>
-          {pts.length > 1 && (
-            <div>
-              <div className="mb-3 flex justify-end">
-                <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)}>
-                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-7 px-2.5 text-xs">{k}</ToggleGroupItem>)}
+              <div>
+                <ChartContainer config={config} className="aspect-auto h-20 w-full">
+                  <AreaChart data={pts} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
+                    <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
+                    <YAxis hide domain={["auto", "auto"]} />
+                    <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent hideIndicator labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
+                      formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
+                    <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.8} fill="url(#acct-fill)" animationDuration={350} animationEasing="ease-out" />
+                  </AreaChart>
+                </ChartContainer>
+                <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)} className="mt-1.5 w-full justify-between">
+                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-6 flex-1 rounded-full px-0 text-[11px] data-[state=on]:bg-foreground data-[state=on]:text-background">{k}</ToggleGroupItem>)}
                 </ToggleGroup>
               </div>
-              <ChartContainer config={config} className="aspect-auto h-44 w-full">
-                <AreaChart data={pts} margin={{ top: 6, right: 4, bottom: 0, left: 0 }}>
-                  <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.25} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                  <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={40} tickFormatter={(v: string) => day(v, false)} />
-                  <YAxis width={52} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, a.currency)} domain={["auto", "auto"]} tickCount={4} />
-                  <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent indicator="line" labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
-                    formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
-                  <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} fill="url(#acct-fill)" animationDuration={350} animationEasing="ease-out" />
-                </AreaChart>
-              </ChartContainer>
-            </div>
-          )}
+            )}
+          </div>
           {used !== null && (
             <div>
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">Credit used</span><span className="tnum font-medium">{Math.round(used)}% of {money(a.limit_cents!, a.currency)}</span></div>

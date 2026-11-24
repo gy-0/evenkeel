@@ -24,41 +24,43 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   return (
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-card/60 backdrop-blur lg:flex">
-        <div className="flex h-16 items-center justify-between pl-5 pr-3">
+      {/* The sidebar is ink: a deep navy column (the app's dark tokens, scoped) that frames a white page. */}
+      <aside className="dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#0a2540] text-foreground lg:flex">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-60" style={{ background: "radial-gradient(120% 80% at 0% 0%, rgba(52,211,153,0.16), transparent 60%)" }} />
+        <div className="relative flex h-16 items-center justify-between pl-5 pr-3">
           <button onClick={() => onTab("home")} aria-label="Plainsight overview"><Brand /></button>
           {bell}
         </div>
         {onSearch && (
           <div className="px-3 pb-3">
-            <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-lg border bg-background px-3 text-sm text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground">
+            <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm text-white/60 transition-colors hover:border-white/20 hover:text-white">
               <Search className="size-4" /><span className="flex-1 text-left">Search or ask…</span>
-              <kbd className="rounded border bg-muted px-1.5 font-sans text-[10px] font-medium">⌘K</kbd>
+              <kbd className="rounded border border-white/15 px-1.5 font-sans text-[10px] font-medium text-white/60">⌘K</kbd>
             </button>
           </div>
         )}
         <nav className="flex flex-col gap-0.5 px-3" aria-label="Sections">
           {NAV.map((n) => (
             <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
-              className={cn("group flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
-                tab === n.id ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-              <n.icon className={cn("size-4", tab === n.id ? "text-primary" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
+              className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200",
+                tab === n.id ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
+              <n.icon className={cn("size-4", tab === n.id ? "text-emerald-300" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
               <span className="flex-1 text-left">{n.label}</span>
-              {n.plus && <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-semibold tracking-wide">PLUS</Badge>}
+              {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[10px] font-semibold tracking-wide text-emerald-200">PLUS</Badge>}
             </button>
           ))}
         </nav>
         <div className="mt-6 min-h-0 flex-1 overflow-y-auto px-3">
           {institutions.length > 0 && (
             <>
-              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">Institutions</p>
+              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-white/40">Institutions</p>
               <ul>
                 {institutions.map((i) => (
                   <li key={i.id}>
-                    <button onClick={() => onTab("accounts")} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors hover:bg-muted">
+                    <button onClick={() => onTab("accounts")} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors hover:bg-white/[0.05]">
                       <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-5 text-[9px]" />
-                      <span className="min-w-0 flex-1 truncate text-muted-foreground">{i.name}</span>
-                      <span className={cn("tnum text-xs font-medium", i.cents < 0 && "text-muted-foreground")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
+                      <span className="min-w-0 flex-1 truncate text-white/70">{i.name}</span>
+                      <span className={cn("tnum text-xs font-medium text-white", i.cents < 0 && "text-white/50")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
                     </button>
                   </li>
                 ))}
@@ -66,11 +68,11 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             </>
           )}
         </div>
-        <div className="m-3 rounded-xl border bg-card p-3">
+        <div className="m-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
           <p className="truncate text-sm font-medium">{sourceLabel}</p>
           {sourceNote && <p className="mt-0.5 truncate text-xs text-muted-foreground">{sourceNote}</p>}
-          <Button variant="outline" size="sm" className="mt-3 w-full" onClick={onAction}><Plus />{actionLabel}</Button>
-          {cta && <div className="mt-2 [&>button]:w-full">{cta}</div>}
+          <Button variant="outline" size="sm" className="mt-3 w-full border-white/15 bg-transparent text-white hover:bg-white/10" onClick={onAction}><Plus />{actionLabel}</Button>
+          {cta && <div className="mt-2 [&>button]:w-full [&>button]:bg-emerald-400 [&>button]:text-[#0a2540] [&>button:hover]:bg-emerald-300">{cta}</div>}
         </div>
       </aside>
 
@@ -92,7 +94,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
         {NAV.filter((n) => n.id !== "privacy" && n.id !== "settings").map((n) => (
           <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
-            className={cn("flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium", tab === n.id ? "text-primary" : "text-muted-foreground")}>
+            className={cn("relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
             <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />
             {n.label === "Transactions" ? "Activity" : n.label}
           </button>
@@ -102,14 +104,20 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode }) {
+export const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
+/** Every page opens the same way: a small-caps dateline, a serif title, a plain sentence, a hairline. */
+export function PageHeader({ title, description, actions, kicker }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; kicker?: string }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="font-display text-[40px] leading-none tracking-[-0.01em]">{title}</h1>
-        {description && <p className="mt-2 text-sm text-muted-foreground">{description}</p>}
+    <div className="mb-8 border-b pb-6">
+      <p className="kicker">{kicker ?? today()}</p>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-[48px] leading-[0.95] tracking-[-0.015em]">{title}</h1>
+          {description && <p className="mt-3 text-[15px] text-muted-foreground">{description}</p>}
+        </div>
+        {actions}
       </div>
-      {actions}
     </div>
   );
 }

@@ -352,7 +352,8 @@ export default function App() {
           {tab === "accounts" && <Accounts d={data} initialOpen={openAccount} onShowTransactions={(id) => { setActivityAccount(id); setActivityQuery(null); setTab("activity"); }} />}
           {tab === "activity" && <Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery}
             onEdit={src.kind === "account" ? (edit) => savePrefs({ edit }) : undefined} onRule={src.kind === "account" ? (rule) => savePrefs({ rule }) : undefined}
-            onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined)} />}
+            onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined)}
+            onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }} />}
           {tab === "recurring" && <Bills d={data} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} onToggle={toggleHidden} />}
           {smoothingOpened && (
             <div hidden={tab !== "smoothing"}>

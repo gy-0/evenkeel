@@ -14,6 +14,7 @@ MERCHANTS: tuple[tuple[str, str], ...] = (
     # streaming, software, subscriptions
     (r"netflix", "netflix.com"),
     (r"spotify", "spotify.com"),
+    (r"audible", "audible.com"),
     (r"disney ?\+|disney plus|disneyplus", "disneyplus.com"),
     (r"\bhulu\b", "hulu.com"),
     (r"\bhbo\b|\bmax\.com", "max.com"),

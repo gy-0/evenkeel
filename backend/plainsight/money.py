@@ -491,6 +491,9 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     if streams:
         home = {a["id"] for a in accounts if (a.get("currency") or currency) == currency}
         rec = merge_recurring(rec, [r for r in from_plaid_streams(streams, txns, as_of) if r["account_id"] in home])
+    from .merchants import info as merchant_info  # late import keeps the module graph simple
+    for r in rec:
+        r["merchant_info"] = merchant_info(r["merchant"], r.get("logo"))
     horizon = as_of + timedelta(days=30)
     upcoming = []
     for r in rec:

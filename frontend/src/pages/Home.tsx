@@ -12,7 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Odometer, Reveal } from "@/components/motion";
-import type { Tab } from "@/components/AppShell";
+import { today, type Tab } from "@/components/AppShell";
 import { compact, day, money, month, pretty } from "@/format";
 import { cn } from "@/lib/utils";
 
@@ -34,8 +34,8 @@ export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefil
   return (
     <div className="space-y-10">
       <div>
-        <p className="text-sm text-muted-foreground">{greeting()}</p>
-        <h1 className="mt-1 font-display text-[40px] leading-none tracking-[-0.01em]">Here's where your money stands</h1>
+        <p className="kicker">{today()} · {greeting()}</p>
+        <h1 className="mt-3 font-display text-[48px] leading-[0.95] tracking-[-0.015em]">Here's where your money stands</h1>
       </div>
 
       {!!d.attention?.length && <AttentionPanel items={d.attention} />}
@@ -204,7 +204,7 @@ function StripStat({ label, value, hint, tone, onClick }: { label: string; value
       <TooltipTrigger asChild>
         <button onClick={onClick} className="group px-0 py-4 text-left transition-colors duration-200 hover:bg-muted/40 sm:px-5 sm:first:pl-0">
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className={cn("tnum mt-1 text-xl font-semibold tracking-tight", tone === "bad" && "text-destructive", tone === "good" && "text-foreground")}>{value}</p>
+          <p className={cn("figure mt-1.5 text-[32px]", tone === "bad" && "text-destructive", tone === "good" && "text-foreground")}>{value}</p>
         </button>
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>
@@ -233,7 +233,7 @@ function SpendingCard({ d }: { d: Overview }) {
     <Card className="flat">
       <CardHeader>
         <CardDescription>Spending in {month(d.spending.month, false)}</CardDescription>
-        <CardTitle className="tnum text-2xl font-semibold">{money(d.spending.total_cents, cur)}</CardTitle>
+        <CardTitle className="figure font-display text-[40px] font-normal">{money(d.spending.total_cents, cur)}</CardTitle>
         <CardAction><span className="text-xs text-muted-foreground">so far</span></CardAction>
       </CardHeader>
       <CardContent>

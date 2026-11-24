@@ -77,7 +77,7 @@ export default function Welcome(p: {
           <Ribbon />
           <div className="relative mx-auto grid max-w-6xl gap-14 border-x border-[#e3e8ee]/70 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-24">
             <div className="relative z-10">
-              <h1 className={cn("font-display leading-[1.02] tracking-[-0.015em] text-foreground", lang === "zh" ? "text-[38px] font-semibold !leading-[1.2] sm:text-[56px]" : "text-[44px] sm:text-[76px]")}>
+              <h1 className={cn("font-display tracking-[-0.015em] text-foreground", lang === "zh" ? "text-[38px] font-semibold sm:text-[56px] !leading-[1.2]" : "text-[44px] sm:text-[76px] !leading-[1.02]")}>
                 {c.hero.l1}<br />{c.hero.l2}
                 <span className="block text-[#5b6b82]">{c.hero.l3}</span>
               </h1>
@@ -314,7 +314,8 @@ function Tile({ title, body, badge, children }: { title: string; body: string; b
 function Ribbon() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <SilkRibbon />
+      {/* On phones the ribbon would sit under the copy; there it stays a quiet wash at the bottom of the hero. */}
+      <div className="absolute inset-0 opacity-35 [mask-image:linear-gradient(to_bottom,transparent_45%,black_85%)] lg:opacity-100 lg:[mask-image:none]"><SilkRibbon /></div>
       <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-white" />
     </div>
   );
@@ -328,7 +329,7 @@ function AskSection({ c, lang }: { c: Copy["ask"]; lang: Lang }) {
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:py-28">
         <Reveal>
           <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><span className="ai-orb size-4" />{c.eyebrow}</p>
-          <h2 className={cn("mt-4 font-display leading-[1.04] tracking-[-0.01em]", lang === "zh" ? "text-[38px] font-medium sm:text-[48px]" : "text-[42px] sm:text-[56px]")}>{c.h1} <span className="text-white/55">{c.h2}</span></h2>
+          <h2 className={cn("mt-4 font-display tracking-[-0.01em]", lang === "zh" ? "text-[38px] font-medium sm:text-[48px] !leading-[1.2]" : "text-[42px] sm:text-[56px] !leading-[1.04]")}>{c.h1} <span className="text-white/55">{c.h2}</span></h2>
           <p className="mt-6 max-w-md text-[17px] leading-relaxed text-white/70">{c.p1}</p>
           <p className="mt-4 max-w-md text-[17px] leading-relaxed text-white/70">{c.p2}</p>
         </Reveal>

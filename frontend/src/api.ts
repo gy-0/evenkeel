@@ -91,6 +91,7 @@ export type Recurring = {
   merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
   last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription" | "tax"; logo?: string | null;
   price_change: { from_cents: number; to_cents: number; date: string } | null;
+  merchant_info?: { website: string | null; manage_url: string | null; manage_label: string | null; phone: string | null; tip: string | null; search_url: string };
 };
 export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
 export type Overview = {

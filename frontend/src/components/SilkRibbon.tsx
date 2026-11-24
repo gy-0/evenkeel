@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
  *  - a finely subdivided strip in 3D, viewed in perspective;
  *  - the vertex shader twists the strip progressively along its length and lets the twist and the
  *    centreline drift with noise over time, so it never stops moving;
- *  - the fragment shader colours it from a palette along its length and draws hundreds of fibres whose
- *    thickness follows the screen-space derivative: where the ribbon faces you the fibres are fine
- *    threads, where it folds away they merge into solid colour.
+ *  - the fragment shader colours it from a palette along its length and lights it like satin: a soft
+ *    sheen, broad bands and darker folds, dithered so the gradient never bands. There is deliberately no
+ *    fine line texture, because any pattern near pixel spacing turns into moire on some screen.
  */
 
 const VERT = `#version 300 es
@@ -75,24 +75,24 @@ vec3 palette(float x) {
   return mix(c4, c5, x - 4.0);
 }
 
-void main() {
-  const float FIBRES = 140.0;
-  float f = v_uv.y * FIBRES;
-  float d = fwidth(f);                              // fibres per pixel on screen
-  float thickness = clamp(0.08 + d * 0.85, 0.08, 1.0);
-  float line = abs(sin(f * 3.14159265));
-  float fibre = smoothstep(thickness, 0.0, line);   // 1 on a fibre, 0 between fibres
-  // Band-limit: once fibres get closer than a few pixels apart the screen can't draw them, and sampling them anyway
-  // is what makes moire. Fade the threads into their average coverage before that happens.
-  fibre = mix(fibre, thickness * 0.65, smoothstep(0.18, 0.45, d));
-  float body = clamp(d * 0.55, 0.0, 1.0);           // folds read as solid colour
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 
+void main() {
+  // No fine line pattern at all: a line spacing near the pixel grid is what produces moire, and no filtering
+  // removes it completely. The silk reads from light instead: a soft sheen that follows the twist, a few broad
+  // satin bands, and a darker fold where the ribbon turns away.
   float shade = 0.5 + 0.5 * clamp(v_depth, -1.0, 1.0);
   vec3 col = palette(v_uv.x * 0.9 + 0.05 + 0.08 * sin(u_time * 0.2 + v_uv.y * 3.0));
-  col = mix(col, col * 0.82, 1.0 - shade);          // a touch darker where the ribbon turns away
+  float across = v_uv.y * 2.0 - 1.0;
+  float sheen = pow(1.0 - abs(across), 2.2);                                  // light along the middle of the ribbon
+  float satin = 0.5 + 0.5 * sin(v_uv.y * 18.0 + v_uv.x * 6.0 + u_time * 0.25);  // broad, slow satin bands (wide enough never to alias)
+  col = mix(col, col * 0.78, 1.0 - shade);
+  col += vec3(1.0) * (0.10 * sheen + 0.05 * satin * sheen);
+  // Dither by a fraction of one 8-bit step so the long gradient never shows bands.
+  col += (hash12(gl_FragCoord.xy + fract(u_time) * 97.0) - 0.5) / 255.0;
 
-  float alpha = max(fibre, body);
-  alpha *= smoothstep(0.0, 0.04, v_uv.y) * smoothstep(1.0, 0.96, v_uv.y);   // soft side edges
+  float alpha = 0.92;
+  alpha *= smoothstep(0.0, 0.10, v_uv.y) * smoothstep(1.0, 0.90, v_uv.y);   // soft side edges
   alpha *= smoothstep(0.0, 0.10, v_uv.x) * smoothstep(1.0, 0.82, v_uv.x);   // fade at both ends
   outColor = vec4(col * alpha, alpha);
 }`;
