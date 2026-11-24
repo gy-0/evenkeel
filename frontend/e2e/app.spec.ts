@@ -39,6 +39,16 @@ test("the landing Ask demo loads live calculated examples", async ({ page }) => 
   await expect(page.getByLabel("Ask Plainsight, playing example questions")).toBeVisible();
 });
 
+test("free tools format money and explain their arithmetic", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#tools").scrollIntoViewIfNeeded();
+  const savings = page.getByLabel("Savings you could spend");
+  await expect(savings).toHaveValue("12,000");
+  await savings.fill("2000");
+  await expect(page.getByText(/0\.2 months of essentials/)).toBeVisible();
+  await expect(page.getByText("How this was worked out:")).toBeVisible();
+});
+
 test("the app is installable as a PWA shell without caching account data", async ({ page }) => {
   await page.goto("/?demo=maya");
   const manifest = await page.evaluate(async () => (await fetch("/manifest.webmanifest")).json());

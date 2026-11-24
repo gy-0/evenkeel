@@ -1,9 +1,33 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import type { Copy, Lang } from "@/copy";
 import { cn } from "@/lib/utils";
 
 const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+const grouped = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** Money inputs are formatted when resting; while editing, punctuation is ignored and the text is never rewritten underneath the caret. */
+function MoneyField({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (input.current && document.activeElement !== input.current) input.current.value = grouped(value);
+  }, [value]);
+  return (
+    <label className="block text-sm">
+      <span className="text-[#5b6b82]">{label}</span>
+      <div className="mt-1 flex items-center rounded-xl border bg-white px-3 transition-colors focus-within:border-emerald-400">
+        <span className="text-[#8792a2]">$</span>
+        <input ref={input} type="text" inputMode="numeric" autoComplete="off" defaultValue={grouped(value)}
+          onChange={(e) => {
+            const raw = e.target.value.replace(/[^0-9]/g, "").slice(0, 9);
+            onChange(Number(raw || 0));
+          }}
+          onBlur={(e) => { e.currentTarget.value = grouped(value); }}
+          className="tnum h-10 w-full bg-transparent px-1.5 outline-none" />
+      </div>
+    </label>
+  );
+}
 
 /** The planner's purchase math, without a bank: the same rules Ask uses, on numbers you type in. */
 function Afford({ c, lang }: { c: Copy["tools"]; lang: Lang }) {
@@ -35,15 +59,7 @@ function Afford({ c, lang }: { c: Copy["tools"]; lang: Lang }) {
     tone = "text-sky-700"; head = zh ? "可以，但属于大额" : "Yes, but it's a big one";
     body = zh ? `相当于你 ${share.toFixed(1)} 个月的结余。存款仍能撑 ${after.toFixed(1)} 个月，建议等下一笔收入到账再买。` : `It's ${share.toFixed(1)} months of what you keep. Your savings still cover ${after.toFixed(1)} months; buying after your next payday keeps the cushion intact.`;
   }
-  const field = (label: string, v: number, set: (n: number) => void) => (
-    <label className="block text-sm">
-      <span className="text-[#5b6b82]">{label}</span>
-      <div className="mt-1 flex items-center rounded-xl border bg-white px-3 focus-within:border-emerald-400">
-        <span className="text-[#8792a2]">$</span>
-        <input type="number" min={0} value={v} onChange={(e) => set(Math.max(0, Number(e.target.value) || 0))} className="tnum h-10 w-full bg-transparent px-1.5 outline-none" />
-      </div>
-    </label>
-  );
+  const field = (label: string, v: number, set: (n: number) => void) => <MoneyField label={label} value={v} onChange={set} />;
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <div className="space-y-3">
@@ -52,14 +68,18 @@ function Afford({ c, lang }: { c: Copy["tools"]; lang: Lang }) {
         {field(c.savings, savings, setSavings)}
         {field(c.price, price, setPrice)}
       </div>
-      <div className="flex flex-col justify-center rounded-2xl border bg-white p-6">
+      <div className="flex flex-col justify-center rounded-2xl border bg-white p-6" aria-live="polite">
         <p className="text-xs font-medium uppercase tracking-wide text-[#5b6b82]">{c.verdictTitle}</p>
         <motion.p key={head} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className={cn("mt-2 font-display text-4xl leading-none", tone)}>{head}</motion.p>
         <p className="mt-3 text-[15px] leading-relaxed text-[#1a2b3f]">{body}</p>
         <div className="mt-5 h-2.5 rounded-full bg-[#eef2f6]">
-          <motion.div animate={{ width: `${Math.min(100, (Math.max(0, after) / 12) * 100)}%` }} transition={{ duration: 0.5 }} className={cn("h-full rounded-full", after < 3 ? "bg-amber-500" : after < 6 ? "bg-sky-500" : "bg-emerald-500")} />
+          <motion.div animate={{ width: `${Math.min(100, (Math.max(0, after) / 12) * 100)}%` }} transition={{ duration: 0.5 }} className={cn("h-full rounded-full", after < 3 ? "bg-amber-500" : after < 6 ? "bg-teal-500" : "bg-emerald-500")} />
         </div>
         <p className="mt-1.5 text-xs text-[#5b6b82]">{zh ? `存款能撑的月数：${cushion.toFixed(1)} → ${Math.max(0, after).toFixed(1)}` : `Months of essentials covered: ${cushion.toFixed(1)} → ${Math.max(0, after).toFixed(1)}`}</p>
+        <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-[#5b6b82]">
+          {zh ? "计算方法：每月结余 = 到手收入 − 必需开支；现金缓冲 = 可动用存款 ÷ 每月必需开支。不假设投资收益、税率变化或未来加薪。"
+            : "How this was worked out: monthly leftover is take-home pay minus essentials; the cushion is spendable savings divided by one month of essentials. No investment return, tax change or future raise is assumed."}
+        </p>
       </div>
     </div>
   );

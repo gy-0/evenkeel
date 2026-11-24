@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 14 — free tools that behave like financial inputs
+
+**Why.** The free tools were useful, but the details still felt like a form demo: money appeared as raw `12000`, the result card did not explain its arithmetic, and one status colour sat outside the navy/emerald system. A regression test also exposed a real editing flaw: rewriting a controlled input while it was being selected could turn `12,000` into `120002000`.
+
+**Changed.**
+
+- Money fields now show grouped amounts when resting (`5,200`, `12,000`) but use an uncontrolled input while editing, so selection, replacement and caret position behave normally. Amounts are formatted again on blur.
+- The afford result now includes a concise “How this was worked out” note in English and Chinese: leftover means take-home pay minus essentials; cushion means spendable savings divided by one month of essentials; no return, tax change or raise is assumed.
+- The verdict region is announced politely to assistive technology when the answer changes.
+- The middle cushion state moved from bright sky blue to teal, staying inside the product palette.
+- Added an end-to-end regression covering comma formatting, replacement editing and the visible calculation explanation.
+
+**Before / after.** `docs/screenshots/overnight/free-tools-before/tools-desktop.png` → `docs/screenshots/overnight/free-tools-after/tools-desktop.png`; phone checks at `tools-phone.png` and `tools-zh-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 20/20 passed. Impeccable detector reports no findings on `FreeTools.tsx`.
+
 ## Batch 13 — every landing number is a live calculation
 
 **Why.** The landing page had quietly accumulated three kinds of drift: the Ask examples were copied from real calculations but frozen in copy, and the product tiles still showed older hardcoded balances, a stale forecast low and a stale $2,070 paycheck. On the day inspected, Maya's real paycheck was $1,830 and the real forecast low was $65,259.52 on Dec 21. A product whose promise is “every number is computed and checked” cannot market itself with stale arithmetic.
