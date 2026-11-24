@@ -24,12 +24,15 @@ export function scheduleName(s: string): string {
 }
 
 export function pretty(s: string): string {
+  if (/usataxpymt|eftps/i.test(s)) return "IRS estimated tax";
   if (/autopay payment|payment thank you/i.test(s)) return "Card payment";
+  if (/riverside properties rent/i.test(s)) return "Riverside Properties";
+  if (/geico auto insurance/i.test(s)) return "GEICO";
   const t = s.replace(/^(PRE-AUTH DEBIT|POS|ACH|ZELLE PAYMENT TO)\s+/i, "").replace(/\s+(AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC)\b.*$/i, "");
   const fixed = t.replace(/\bMktplace\b/gi, "Marketplace").replace(/\bFastpass\b/gi, "FastPass").replace(/\bGeico\b/gi, "GEICO");
   if (fixed !== fixed.toUpperCase()) return fixed;
   return fixed.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bT-mobile\b/, "T-Mobile")
-    .replace(/\b(Td|Cvs|Rbc|Bmo|Irs|Cra|Heb|Usa|Ach|Atm|Rei|Pge|Att)\b/g, (w) => w.toUpperCase());
+    .replace(/\b(Td|Cvs|Rbc|Bmo|Irs|Cra|Heb|Usa|Ach|Atm|Rei|Pge|Att|Geico)\b/g, (w) => w.toUpperCase());
 }
 
 /** Short axis labels: $1.2k, $45k, -$3k. */

@@ -37,6 +37,17 @@ DIRECTORY: dict[str, tuple[str, str, str, str | None, str | None]] = {
     "progressive.com": ("Progressive", "https://www.progressive.com/manage-policy/", "Manage policy", "1-800-776-4737", None),
     "t-mobile.com": ("T-Mobile", "https://account.t-mobile.com/", "Manage account", "1-800-937-8997", None),
     "rogers.com": ("Rogers", "https://www.rogers.com/consumer/self-serve", "Manage account", None, None),
+    "xfinity.com": ("Xfinity", "https://customer.xfinity.com/", "Manage account", None, None),
+    "verizon.com": ("Verizon", "https://www.verizon.com/my-verizon/", "Manage account", None, None),
+    "bell.ca": ("Bell", "https://www.bell.ca/mybell", "Manage account", None, None),
+    "statefarm.com": ("State Farm", "https://www.statefarm.com/customer-care", "Customer care", None, None),
+    "portlandgeneral.com": ("Portland General Electric", "https://portlandgeneral.com/auth/sign-in", "Sign in to PGE", "1-800-542-8818", None),
+    "providencehealthplan.com": ("Providence Health Plan", "https://www.providencehealthplan.com/members", "Member portal", "1-800-878-4445", "The myProvidence portal handles premiums, benefits, claims and member services."),
+    "duolingo.com": ("Duolingo", "https://www.duolingo.com/settings/super", "Manage Super", None, "If you subscribed through Apple or Google, manage it in that app store instead."),
+    "linkedin.com": ("LinkedIn", "https://www.linkedin.com/psettings/premium", "Manage Premium", None, None),
+    "onepeloton.com": ("Peloton", "https://www.onepeloton.com/membership", "Manage membership", None, None),
+    "paramountplus.com": ("Paramount+", "https://www.paramountplus.com/account/", "Manage subscription", None, "If you subscribed through Apple, Google, Amazon or Roku, manage it there instead."),
+    "peacocktv.com": ("Peacock", "https://www.peacocktv.com/account", "Manage subscription", None, "If you subscribed through Apple, Google, Amazon or Roku, manage it there instead."),
 }
 
 

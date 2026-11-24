@@ -2,6 +2,23 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 8 — Recurring becomes a bill ledger with real exits
+
+**Why.** Recurring payments were presented as three generic metric cards above a boxed table, unlike the rest of the product's editorial ledger language. Several important billers also had no direct account link, and raw bank strings such as “IRS USATAXPYMT EFTPS” made the product feel less trustworthy than the underlying calculation really is.
+
+**Changed.**
+
+- Rebuilt the summary as one quiet hairline strip and the rows as a recurring-payment ledger, matching Activity.
+- Canonicalised visible names: IRS estimated tax, Riverside Properties and GEICO now read as people would say them.
+- On phones the category is omitted from each row's second line so cadence and next date remain readable instead of truncating the meaningful part.
+- Manage buttons now use the merchant's real action label (“Manage policy”, “Member portal”, “Sign in to PGE”) rather than the generic “Account”.
+- Extended the verified merchant directory with Xfinity, Verizon, Bell, State Farm, Portland General Electric, Providence Health Plan, Duolingo, LinkedIn, Peloton, Paramount+ and Peacock, including app-store caveats where subscriptions may be billed elsewhere. Added logo-domain recognition for the new subscription brands and Providence.
+- Added backend regression coverage for the new directory entries.
+
+**Look at.** Before `docs/screenshots/overnight/dark-before/recurring-desktop.png`; after `docs/screenshots/overnight/recurring-after/recurring-desktop.png` and `recurring-phone.png`.
+
+**Verification.** Backend and frontend suites were run for this batch; Impeccable detector reports no findings on the changed UI files.
+
 ## Batch 7 — Chinese rule fallback answers in Chinese
 
 **Why.** Chinese questions already routed to the right calculations, but if the model was unavailable the fallback answered in English and offered English next steps. A planner that claims “in their own language” must degrade in the same language too.

@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { day, money, pretty } from "@/format";
@@ -24,10 +24,10 @@ export default function Bills({ d, hidden, onToggle }: { d: Overview; hidden: st
   return (
     <div>
       <PageHeader title="Recurring" description="Bills and subscriptions found from charges that repeat on a steady rhythm." />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-3 border-y sm:divide-x">
         <Summary label="Bills" value={`${money(monthly(bills), cur)}/mo`} note={`${bills.length} recurring`} />
         <Summary label="Subscriptions" value={`${money(monthly(subs), cur)}/mo`} note={`${money(monthly(subs) * 12, cur)} a year`} />
-        <Summary label="Due in the next 30 days" value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={`${upcoming.length} payments`} />
+        <Summary label="Due, 30 days" value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={`${upcoming.length} payments`} />
       </div>
       {d.recurring.length === 0 ? (
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No repeating payments found yet. Plainsight needs a few charges at a steady rhythm: three for monthly bills, two a year apart for yearly ones.</CardContent></Card>
@@ -53,13 +53,11 @@ export default function Bills({ d, hidden, onToggle }: { d: Overview; hidden: st
 
 function Summary({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <Card className="gap-1 py-5">
-      <CardHeader className="gap-1">
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="figure font-display text-[34px] font-normal">{value}</CardTitle>
-        <p className="text-xs text-muted-foreground">{note}</p>
-      </CardHeader>
-    </Card>
+    <div className="min-w-0 px-2 py-4 first:pl-0 last:pr-0 sm:px-5 sm:first:pl-0">
+      <p className="truncate text-xs text-muted-foreground">{label}</p>
+      <p className="figure mt-1.5 truncate text-[24px] sm:text-[34px]">{value}</p>
+      <p className="mt-0.5 truncate text-xs text-muted-foreground">{note}</p>
+    </div>
   );
 }
 
@@ -67,10 +65,10 @@ function List({ rows, cur, onToggle, ignored, empty }: { rows: Recurring[]; cur:
   const pending = useRef<string | null>(null);
   if (!rows.length) return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{empty}</CardContent></Card>;
   return (
-    <Card className="gap-0 py-0">
-      <ul className="divide-y">
+    <div className="border-y">
+      <ul className="divide-y divide-border/70">
         {rows.map((r) => (
-          <li key={key(r)} className="flex items-center gap-3 py-3.5 pl-5 pr-3">
+          <li key={key(r)} className="flex items-center gap-3 py-3.5">
             <MerchantLogo name={r.merchant} logo={r.logo} />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 truncate text-sm font-medium">
@@ -80,13 +78,13 @@ function List({ rows, cur, onToggle, ignored, empty }: { rows: Recurring[]; cur:
                 )}
               </p>
               <p className="truncate text-xs capitalize text-muted-foreground">
-                {r.cadence} · {ignored ? `last ${day(r.last_date, false)}` : `next ${day(r.next_date, false)}`} · {r.category_name}
+                {r.cadence} · {ignored ? `last ${day(r.last_date, false)}` : `next ${day(r.next_date, false)}`}<span className="hidden sm:inline"> · {r.category_name}</span>
               </p>
             </div>
             {!ignored && r.merchant_info?.manage_url && (
               <Button asChild variant="outline" size="sm" className="hidden h-7 rounded-full px-3 text-xs sm:inline-flex">
                 <a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer" aria-label={`${r.merchant_info.manage_label ?? "Manage"} at ${pretty(r.merchant)}`}>
-                  {r.kind === "subscription" ? "Manage" : "Account"}<ArrowUpRight />
+                  {r.merchant_info.manage_label ?? (r.kind === "subscription" ? "Manage" : "Account")}<ArrowUpRight />
                 </a>
               </Button>
             )}
@@ -111,6 +109,6 @@ function List({ rows, cur, onToggle, ignored, empty }: { rows: Recurring[]; cur:
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }

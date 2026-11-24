@@ -215,6 +215,10 @@ def test_subscriptions_carry_a_manage_link():
     from plainsight import merchants
     n = merchants.info("NETFLIX.COM 866-579-7172")
     assert n["manage_url"].startswith("https://www.netflix.com/") and n["website"] == "https://netflix.com" and n["phone"]
+    pge = merchants.info("PORTLAND GENERAL ELECTRIC")
+    assert pge["manage_url"] == "https://portlandgeneral.com/auth/sign-in" and pge["phone"] == "1-800-542-8818"
+    duo = merchants.info("DUOLINGO SUPER")
+    assert duo["manage_url"] == "https://www.duolingo.com/settings/super" and "app store" in duo["tip"]
     unknown = merchants.info("LOCAL YOGA STUDIO")
     assert unknown["manage_url"] is None and "cancel" in unknown["search_url"]
     h = households.build("maya")
