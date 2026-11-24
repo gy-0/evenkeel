@@ -81,7 +81,7 @@ function List({ rows, cur, onToggle, onOpen, ignored, empty }: { rows: Recurring
                 <span className="flex items-center gap-2 truncate text-sm font-medium">
                   {pretty(r.merchant)}
                   {r.price_change && !ignored && (
-                    <Badge variant="secondary" className="gap-1 bg-amber-50 text-[11px] text-amber-700"><TrendingUp className="size-3" />Up from {money(r.price_change.from_cents, cur, true)}</Badge>
+                    <Badge variant="secondary" className="gap-1 bg-amber-50 text-[11px] text-amber-700 dark:bg-amber-400/10 dark:text-amber-300"><TrendingUp className="size-3" />Up from {money(r.price_change.from_cents, cur, true)}</Badge>
                   )}
                 </span>
                 <span className="block truncate text-xs capitalize text-muted-foreground">

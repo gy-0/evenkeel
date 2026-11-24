@@ -165,17 +165,17 @@ function PaycheckView({ d, cur, onTab, onSettings }: { d: Analysis; cur: string;
   const spentPct = p.amount_cents > 0 ? Math.min(100, (p.spent_since_cents / p.amount_cents) * 100) : 0;
   return (
     <>
-      <Card className="overflow-hidden bg-gradient-to-br from-[#0a2540] via-[#123a63] to-[#0b5d4a] text-primary-foreground ring-0">
+      <Card className="overflow-hidden bg-gradient-to-br from-[#0a2540] via-[#123a63] to-[#0b5d4a] text-white ring-0">
         <CardContent className="grid gap-6 py-2 md:grid-cols-[1.2fr_1fr]">
           <div>
-            <p className="text-sm text-primary-foreground/75">Your next paycheck</p>
+            <p className="text-sm text-white/75">Your next paycheck</p>
             <p className="figure mt-1.5 text-[64px]">{money(p.amount_cents, cur)}</p>
-            <p className="mt-2 text-sm text-primary-foreground/80">on {day(p.next_date)} · then every {p.schedule === "monthly" ? "month" : "1st and 15th"}</p>
+            <p className="mt-2 text-sm text-white/80">on {day(p.next_date)} · then every {p.schedule === "monthly" ? "month" : "1st and 15th"}</p>
           </div>
           <div className="rounded-xl bg-white/10 p-4">
-            <div className="flex items-baseline justify-between text-sm"><span className="text-primary-foreground/75">This pay period</span><span className="tnum font-medium">{money(Math.max(0, left), cur)} left</span></div>
+            <div className="flex items-baseline justify-between text-sm"><span className="text-white/75">This pay period</span><span className="tnum font-medium">{money(Math.max(0, left), cur)} left</span></div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15"><div className={cn("h-full rounded-full", left < 0 ? "bg-red-300" : "bg-emerald-300")} style={{ width: `${spentPct}%` }} /></div>
-            <p className="mt-2 text-xs text-primary-foreground/75">
+            <p className="mt-2 text-xs text-white/75">
               {left < 0 ? `${money(-left, cur)} over this period's paycheck` : `${money(p.spent_since_cents, cur)} spent since ${day(p.last_date, false)} · ${money(Math.max(0, p.per_day_cents), cur)} a day for ${p.days_left} days`}
             </p>
           </div>

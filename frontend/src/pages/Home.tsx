@@ -192,7 +192,7 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
             </ToggleGroup>
           </div>
         )}
-        {!unknown && missing.length > 0 && <p className="text-xs text-amber-700">Not included: {missing.join(", ")} (needs attention)</p>}
+        {!unknown && missing.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">Not included: {missing.join(", ")} (needs attention)</p>}
       </CardContent>
     </Card>
   );
@@ -336,7 +336,7 @@ function CashFlowCard({ d, className }: { d: Overview; className?: string }) {
 
 function InsightsCard({ d, onTab }: { d: Overview; onTab: (t: Tab) => void }) {
   const icon = { bad: CircleAlert, warn: TrendingUp, info: Lightbulb } as const;
-  const tint = { bad: "bg-red-50 text-red-600", warn: "bg-amber-50 text-amber-600", info: "bg-sky-50 text-sky-600" } as const;
+  const tint = { bad: "bg-red-50 text-red-600 dark:bg-red-400/10 dark:text-red-300", warn: "bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300", info: "bg-sky-50 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300" } as const;
   return (
     <Card className="flat">
       <CardHeader>

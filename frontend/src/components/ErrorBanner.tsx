@@ -20,7 +20,7 @@ export default function ErrorBanner({ error, onDismiss, onRetry }: { error: ApiE
 
 export function Notice({ children, action, tone = "info" }: { children: React.ReactNode; action?: React.ReactNode; tone?: "info" | "warn" }) {
   return (
-    <div className={tone === "warn" ? "flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" : "flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground"}>
+    <div className={tone === "warn" ? "flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-100" : "flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground"}>
       <div className="min-w-0 flex-1">{children}</div>
       {action}
     </div>

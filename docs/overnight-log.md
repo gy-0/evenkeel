@@ -2,6 +2,21 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 32 — Dark mode reaches the Paycheck page
+
+**Why.** A dark-mode audit of the remaining screens found the Paycheck hero broken: the card uses a hardcoded navy-to-emerald gradient in both themes, but its text used `text-primary-foreground` — a token that flips dark in dark mode, leaving the big paycheck figure and its subtitle nearly invisible. The amber warning banner was also a hardcoded pale-yellow strip that glared against the navy UI.
+
+**Changed.**
+
+- Paycheck hero text is now hardcoded white at the same opacities, correct on the always-dark gradient in both themes: `$1,830` and its schedule line are crisp in dark mode.
+- Warning notices (`Notice` warn tone) get designed dark variants: amber tint at low alpha with warm light text instead of a pale strip.
+- Same class of fix swept in three more spots: the "Worth a look" insight tints on Home, the price-rise badge on Recurring, and a warning text in goals — all were light-only amber/red/sky.
+- Accounts and Recurring dark modes were audited and already pass (screenshots archived).
+
+**Before / after.** `docs/screenshots/overnight/dark-audit/paycheck-dark.png` → `paycheck-dark-fixed.png`.
+
+**Verification.** End-to-end 29/29 passed.
+
 ## Batch 31 — The agent can answer cancel questions precisely
 
 **Why.** After Batch 29 the deterministic fallback answered "what if I cancel Netflix?" perfectly, but production answers mostly come through the LLM agent — and the agent had no cancel tool. A live check showed it composing the right sentiment from generic tools while the answer got mislabeled `health` because no tool carries the cancel intent.
