@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 7 — Chinese rule fallback answers in Chinese
+
+**Why.** Chinese questions already routed to the right calculations, but if the model was unavailable the fallback answered in English and offered English next steps. A planner that claims “in their own language” must degrade in the same language too.
+
+**Changed.** Rule-based spending answers now use natural Chinese copy, Chinese category names, Chinese date ranges and Chinese fact/method labels. Chinese follow-up questions stay in Chinese and move forward in time instead of repeating the question just asked. The help fallback and its starter questions are also Chinese. The calculation itself is unchanged: every number still comes from the deterministic overview. Added regression tests; backend coverage is now 98 tests.
+
+**Verification.** Backend 98 passed. No frontend bundle change.
+
 ## Batch 6 — Accounts explain what money costs and earns
 
 **Why.** Accounts already showed APR and APY, but a rate alone does not answer the owner's real question: what is this account costing or earning? The sheet now translates rates into a clearly labelled annual estimate without pretending to predict exact interest.

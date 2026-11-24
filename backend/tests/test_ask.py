@@ -70,6 +70,16 @@ def test_rules_route_common_chinese_questions(maya):
     assert ask.answer("上个月外出吃饭花了多少？", maya)["intent"] == "spending"
 
 
+def test_chinese_rule_answers_are_chinese_and_followups_move_forward(maya):
+    r = ask.answer("上个月外出吃饭花了多少？", maya, use_llm=False)
+    assert "上个月" in r["answer"] and "笔交易" in r["answer"]
+    assert r["followups"][0] == "这个月外出吃饭花了多少？"
+    assert any(f["label"] == "花费" for f in r["facts"])
+    help_res = ask.answer("给我讲个笑话", maya, use_llm=False)
+    assert help_res["intent"] == "help" and "真实交易" in help_res["answer"]
+    assert help_res["suggestions"] == ask.ZH_SUGGESTIONS
+
+
 def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
     monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
     monkeypatch.setattr(ai, "chat", lambda *a, **k: None)  # the agent is unavailable, so the model only routes

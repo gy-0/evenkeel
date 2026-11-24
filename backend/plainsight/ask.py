@@ -39,6 +39,20 @@ CATEGORY_WORDS: tuple[tuple[str, str, str | None], ...] = (
     (r"\bhome\b|furniture|hardware", "HOME_IMPROVEMENT", None),
 )
 SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "Groceries", "FOOD_AND_DRINK_RESTAURANT": "Restaurants & coffee"}
+ZH_CATEGORIES = {
+    "FOOD_AND_DRINK": "餐饮", "RENT_AND_UTILITIES": "房租和水电", "GENERAL_MERCHANDISE": "购物", "TRANSPORTATION": "交通",
+    "TRAVEL": "旅行", "ENTERTAINMENT": "娱乐", "MEDICAL": "医疗", "GENERAL_SERVICES": "服务和订阅", "LOAN_PAYMENTS": "贷款",
+    "BANK_FEES": "银行费用", "PERSONAL_CARE": "个人护理", "HOME_IMPROVEMENT": "家居", "GOVERNMENT_AND_NON_PROFIT": "税费和政府",
+}
+ZH_SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "食品杂货", "FOOD_AND_DRINK_RESTAURANT": "外出吃饭和咖啡"}
+ZH_PERIODS = {"this_month": "本月", "last_month": "上个月", "last_30": "过去30天", "last_90": "过去90天", "this_year": "今年"}
+ZH_SUGGESTIONS = ["这个月外出吃饭花了多少？", "未来两周有什么账单？", "我每个月订阅多少钱？", "我的净资产是多少？", "上个月收入怎么样？"]
+
+def chinese(text: str) -> bool:
+    return bool(re.search(r"[\u4e00-\u9fff]", text))
+
+def zh_day(d: date) -> str:
+    return f"{d.month}月{d.day}日"
 STOP = set("the and for from with this that what how much many did does have has your you are was were can could would will "
            "spend spent spending pay paid paying cost costs month months year week weeks last next days day money my on at in to of "
            "afford buy bill bills total about over under left".split())
@@ -258,6 +272,19 @@ CATEGORY_PHRASES = {
 
 def followups(q: Query, res: dict, o: dict) -> list[str]:
     """Two or three natural next questions, each one the rules can answer."""
+    if chinese(res.get("question", "")):
+        if q.intent == "spending":
+            other = "这个月外出吃饭花了多少？" if q.period == "last_month" else "上个月外出吃饭花了多少？"
+            return [other, "未来两周有什么账单？", "我每个月订阅多少钱？"]
+        if q.intent == "bills":
+            return ["我每个月订阅多少钱？", "现在还有多少现金？", "这个月外出吃饭花了多少？"]
+        if q.intent == "subscriptions":
+            return ["未来两周有什么账单？", "这个月外出吃饭花了多少？"]
+        if q.intent == "net_worth":
+            return ["现在还有多少现金？", "上个月收入怎么样？"]
+        if q.intent in ("income", "cash_flow"):
+            return ["这个月钱都花在哪里了？", "未来两周有什么账单？"]
+        return ["这个月钱都花在哪里了？", "我的净资产是多少？", "我每个月订阅多少钱？"]
     if q.intent == "spending":
         what = q.merchant or {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}.get(q.subcategory or "") or CATEGORY_PHRASES.get(q.category or "")
         out = []
@@ -330,22 +357,33 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             rows.append(t)
         total = -sum(t["amount_cents"] for t in rows)
         refunds = sum(t["amount_cents"] for t in rows if t["amount_cents"] > 0)
-        what = q.merchant.title() if q.merchant else SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES.get(q.category, "") if q.category else "everything")
-        when = PERIOD_NAMES[q.period]
+        zh = chinese(question)
+        if zh:
+            what = q.merchant or ZH_SUB_NAMES.get(q.subcategory or "") or (ZH_CATEGORIES.get(q.category or "", "所有消费") if q.category else "所有消费")
+            when = ZH_PERIODS[q.period]
+        else:
+            what = q.merchant.title() if q.merchant else SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES.get(q.category, "") if q.category else "everything")
+            when = PERIOD_NAMES[q.period]
         res["headline"] = m(total)
-        res["answer"] = f"You spent {m(total)} on {what} {when} ({_day(start)} to {_day(end)}), across {len(rows)} transaction{'s' if len(rows) != 1 else ''}."
-        res["facts"] = [{"label": "Spent", "value": m(total)}, {"label": "Transactions", "value": str(len(rows))}, {"label": "Period", "value": f"{_day(start)} – {_day(end)}"}]
+        if zh:
+            res["answer"] = f"{when}（{zh_day(start)}到{zh_day(end)}），你在{what}上花了 {m(total)}，共 {len(rows)} 笔交易。"
+            res["facts"] = [{"label": "花费", "value": m(total)}, {"label": "交易数", "value": str(len(rows))}, {"label": "时间范围", "value": f"{zh_day(start)} – {zh_day(end)}"}]
+        else:
+            res["answer"] = f"You spent {m(total)} on {what} {when} ({_day(start)} to {_day(end)}), across {len(rows)} transaction{'s' if len(rows) != 1 else ''}."
+            res["facts"] = [{"label": "Spent", "value": m(total)}, {"label": "Transactions", "value": str(len(rows))}, {"label": "Period", "value": f"{_day(start)} – {_day(end)}"}]
         if refunds:
-            res["facts"].append({"label": "Refunds netted", "value": m(refunds)})
+            res["facts"].append({"label": "已扣除退款" if zh else "Refunds netted", "value": m(refunds)})
         res["method"] = [
+            (f"汇总了{zh_day(start)}到{zh_day(end)}之间所有已入账的{cur}交易" + (f"，商家包含“{q.merchant}”。" if q.merchant else f"，类别为{what}。" if q.category else "。"))
+            if zh else
             f"Added every posted {cur} transaction from {_day(start)} to {_day(end)}" + (f" whose merchant contains “{q.merchant}”." if q.merchant else f" in {what}." if q.category else "."),
-            "Left out transfers between your own accounts, credit card payoffs and pending charges; refunds reduce the total.",
+            "已排除你自己的账户间转账、信用卡还款和待入账交易；退款会减少总额。" if zh else "Left out transfers between your own accounts, credit card payoffs and pending charges; refunds reduce the total.",
         ]
         if oldest > start:
-            res["method"].append(f"Your linked history starts on {_day(oldest)}, so earlier days are not included.")
+            res["method"].append(f"已连接账户的记录从{zh_day(oldest)}开始，更早的日期不包括在内。" if zh else f"Your linked history starts on {_day(oldest)}, so earlier days are not included.")
         res["transactions"] = [_txn_out(t) for t in sorted(rows, key=lambda t: t["amount_cents"])[:8]]
         if not rows:
-            res["answer"] = f"I found no spending on {what} {when}."
+            res["answer"] = f"{when}没有找到{what}消费。" if zh else f"I found no spending on {what} {when}."
         return res
 
     if q.intent == "afford":
@@ -465,6 +503,10 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         return res
 
     res["headline"] = None
-    res["answer"] = "I can answer questions about your spending, bills, subscriptions, cash, income and net worth. Try one of these:"
-    res["suggestions"] = SUGGESTIONS
+    if chinese(question):
+        res["answer"] = "我可以根据你的真实交易回答消费、账单、订阅、现金、收入和净资产问题。可以试试："
+        res["suggestions"] = ZH_SUGGESTIONS
+    else:
+        res["answer"] = "I can answer questions about your spending, bills, subscriptions, cash, income and net worth. Try one of these:"
+        res["suggestions"] = SUGGESTIONS
     return res
