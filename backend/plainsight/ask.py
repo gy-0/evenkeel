@@ -163,7 +163,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "afford"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务状况|财务健康|应急", s):
         intent = "health"
-    elif re.search(r"subscri|订阅|续费|会员", s):
+    elif re.search(r"subscri|订阅|续费|会员|(go|went|gone|going) up|price (rise|increase|hike)|more expensive|raised? the price|涨价|加价", s):
         intent = "subscriptions"
     elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)", s) and not re.search(r"spen[dt]", s):
         intent = "bills"
@@ -171,7 +171,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "net_worth"
     elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
         intent = "top_categories"
-    elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|salary|revenue)\b|收入|工资|赚|到账", s):
+    elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|get paid|salary|revenue|paychecks?|pay ?days?)\b|收入|工资|赚|到账", s):
         intent = "income"
     elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus|结余|存下|现金流|剩下", s):
         intent = "cash_flow"
@@ -587,7 +587,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                         [{"label": "Per month", "value": m(total)}, {"label": "Per year", "value": m(total * 12)}])
         ups = [r for r in subs if r.get("price_change")]
         if ups:
-            res["answer"] += (f" {ups[0]['merchant']} 从 {m(ups[0]['price_change']['from_cents'])} 涨到 {m(ups[0]['price_change']['to_cents'])}。" if zh else
+            res["answer"] += (f"{ups[0]['merchant']} 从 {m(ups[0]['price_change']['from_cents'])} 涨到 {m(ups[0]['price_change']['to_cents'])}。" if zh else
                               f" {ups[0]['merchant']} went up from {m(ups[0]['price_change']['from_cents'])} to {m(ups[0]['price_change']['to_cents'])}.")
         res["method"] = (["订阅是单笔低于 $100、按稳定节奏重复出现的娱乐和服务扣款；年度金额是月金额乘以十二。"] if zh else
                          ["Subscriptions are recurring entertainment and service charges under $100 per charge; the yearly figure is twelve times the monthly one."])

@@ -31,6 +31,24 @@ def test_rules_route_common_questions(maya, q, intent):
     assert ask.answer(q, maya)["intent"] == intent
 
 
+@pytest.mark.parametrize("q,intent", [
+    ("did anything go up in price?", "subscriptions"),
+    ("have any of my subscriptions gotten more expensive?", "subscriptions"),
+    ("what went up in price recently?", "subscriptions"),
+    ("when is my next paycheck?", "income"),
+    ("when do I get paid?", "income"),
+    ("有什么东西涨价了吗？", "subscriptions"),
+    ("最近什么涨价了？", "subscriptions"),
+])
+def test_price_rise_and_paycheck_questions_route_to_the_evidence(maya, q, intent):
+    assert ask.answer(q, maya)["intent"] == intent
+
+
+def test_price_rise_answer_names_the_risen_subscription(maya):
+    r = ask.answer("did anything go up in price?", maya)
+    assert "Netflix" in str(r.get("items") or r.get("facts") or r.get("headline"))
+
+
 def test_spending_total_matches_the_listed_transactions(maya):
     r = ask.answer("How much did I spend on groceries this month?", maya)
     assert r["router"] == "rules"

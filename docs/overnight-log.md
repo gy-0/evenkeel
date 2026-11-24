@@ -2,6 +2,18 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 25 — Price-rise and payday questions reach their evidence
+
+**Why.** A sweep of natural questions against the demo household exposed routing gaps in Ask's deterministic layer: "did anything go up in price?" fell through to the generic help answer even though price-rise evidence is one of the product's best features, and "when is my next paycheck?" never reached income because the pattern knew `salary` but not `paycheck`. Chinese twins of both questions had the same gaps.
+
+**Changed.**
+
+- Price-rise phrasings now route to subscriptions, whose answer already names the risen merchant with before/after amounts: `(go|went|gone) up`, `price rise/increase/hike`, `more expensive`, `raised the price`, `涨价`, `加价`.
+- Payday phrasings now route to income: `paycheck`, `payday`, `pay day`, `get paid` in addition to the existing `salary`, `got paid`, `工资`, `到账`.
+- Eight regression tests cover both directions in English and Chinese, including one asserting the price-rise answer actually names Netflix.
+
+**Verification.** Backend 111 passed (+8). End-to-end 27/27 passed.
+
 ## Batch 24 — No dead links in the footer
 
 **Why.** The footer's "Open source" column linked to `github.com/gy-0/evenkeel`, which is a private repository: for any visitor it is a 404. A landing page whose footer promises open source and delivers a dead page spends the exact trust the rest of the page earns. The link can return when the repository is public.
