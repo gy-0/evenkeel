@@ -2,6 +2,17 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 33 — The agent knows when pay arrives
+
+**Why.** Same shape as interest and cancel: the deterministic payday answer existed, but the LLM agent had no paydays tool, so production answers were composed from generic tools and the answer's intent label got stolen (`cash`).
+
+**Changed.**
+
+- New `paydays` tool exposing the deterministic forward income calculation to the model, with a description pointing payday/salary-timing questions at it.
+- Regression test: the answer stays checked, keeps intent `payday` and uses the tool.
+
+**Verification.** Backend 138 passed (+1).
+
 ## Batch 32 — Dark mode reaches the Paycheck page
 
 **Why.** A dark-mode audit of the remaining screens found the Paycheck hero broken: the card uses a hardcoded navy-to-emerald gradient in both themes, but its text used `text-primary-foreground` — a token that flips dark in dark mode, leaving the big paycheck figure and its subtitle nearly invisible. The amber warning banner was also a hardcoded pale-yellow strip that glared against the navy UI.

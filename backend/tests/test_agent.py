@@ -69,6 +69,13 @@ def test_cancel_questions_have_a_tool(maya, monkeypatch):
     assert "$215.88" in tool_msg["content"]
 
 
+def test_payday_questions_have_a_tool(maya, monkeypatch):
+    seen = script(monkeypatch, [call("paydays"),
+                                {"content": "Your income is irregular, so there's no fixed payday — it averages out over the year."}])
+    r = ask.answer("when do I get paid?", maya)
+    assert r["checked"] and r["intent"] == "payday" and r["tools"][0]["name"] == "paydays"
+
+
 def test_agent_can_combine_tools(maya, monkeypatch):
     bills = ask.answer("What bills are due in the next 7 days?", maya)
     afford = ask.answer("Can I afford $300 this week?", maya)
