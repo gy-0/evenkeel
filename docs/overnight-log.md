@@ -2,6 +2,21 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 19 — Ask understands Chinese currency amounts
+
+**Why.** A real Chinese purchase question — `我适合买1200美元的相机吗？` — did not parse `1200美元` as money because the amount parser depended on ASCII word boundaries. Ask therefore fell back to a generic English safe-to-spend answer instead of a Chinese purchase recommendation. This was a core product failure, not a copy issue.
+
+**Changed.**
+
+- The deterministic amount parser now understands Chinese currency units written directly after the number: `美元`, `美金`, `加元`, `澳元`, `元`, `块` and `刀`.
+- `相机` now maps to the shopping/merchandise category, so camera purchase questions compare against the right spending history.
+- The parser still ignores numbers that are really periods, such as `未来14天`.
+- Added red-green regression coverage proving `1200美元` becomes a `$1,200` purchase calculation and the fallback answer is Chinese, specific and numeric.
+
+Example after the fix: `我适合买1200美元的相机吗？` now answers with a Chinese recommendation explaining that monthly shopping would rise to `$1,505.11` versus a usual `$443.67`, that the purchase uses 28% of normal monthly leftover, and why irregular income matters.
+
+**Verification.** Backend 101 passed. End-to-end 24/24 passed. No frontend files changed.
+
 ## Batch 18 — transactions are keyboard-accessible and masks are consistent
 
 **Why.** Transaction rows looked clickable but were implemented as `li` elements with click handlers. Keyboard and assistive-technology users could not reliably open the transaction detail sheet, even though that sheet contains the merchant evidence, actions and editing flows. Account masks were also written three different ways across the product (`··8821`, `••8821` and `•• 8821`).

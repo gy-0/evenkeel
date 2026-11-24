@@ -58,6 +58,8 @@ def test_periods_and_amounts_are_not_confused():
     assert ask.parse_period("what's due in the next 3 weeks")[1] == 21
     assert ask.parse_period("spending last month")[0] == "last_month"
     assert ask.parse_amount("未来14天要付什么账单") is None
+    assert ask.parse_amount("我适合买1200美元的相机吗？") == 120_000
+    assert ask.parse_amount("可以买800元的耳机吗？") == 80_000
     assert ask.parse_period("上个月吃饭花了多少")[0] == "last_month"
     assert ask.parse_period("过去90天收入怎么样")[0] == "last_90"
     assert ask.parse_period("未来两周有什么账单")[1] == 14
@@ -72,6 +74,10 @@ def test_rules_route_common_chinese_questions(maya):
     assert r["intent"] == "afford"
     assert "11月29日" in r["facts"][1]["label"]
     assert ask.answer("我看上了 1,199 刀的 iPhone，现在适合买吗？", maya)["intent"] == "afford"
+    r = ask.answer("我适合买1200美元的相机吗？", maya, use_llm=False)
+    assert r["intent"] == "afford" and r["verdict"]
+    assert any(f["label"] == "你想花的钱" and f["value"] == "$1,200" for f in r["facts"])
+    assert "每月通常结余" in r["answer"] or "购物" in r["answer"]
 
 
 def test_chinese_rule_answers_are_chinese_and_followups_move_forward(maya):

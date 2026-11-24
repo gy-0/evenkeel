@@ -27,7 +27,7 @@ CATEGORY_WORDS: tuple[tuple[str, str, str | None], ...] = (
     (r"restaurant|dining|dinner|lunch|brunch|\bmeal|eating out|eat out|takeout|take-out|coffee|cafe|吃饭|晚饭|晚餐|午饭|餐厅|外卖|咖啡", "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT"),
     (r"\bfood\b|\bdrinks?\b", "FOOD_AND_DRINK", None),
     (r"\brent\b|utilit|electric|hydro|phone bill|internet", "RENT_AND_UTILITIES", None),
-    (r"shopping|amazon|clothes|merchandise|phone|iphone|laptop|macbook|ipad|electronics|\btv\b|camera|手机|电脑|衣服|购物", "GENERAL_MERCHANDISE", None),
+    (r"shopping|amazon|clothes|merchandise|phone|iphone|laptop|macbook|ipad|electronics|\btv\b|camera|手机|电脑|衣服|购物|相机", "GENERAL_MERCHANDISE", None),
     (r"\bgas\b|fuel|transport|uber|lyft|transit|parking|commut", "TRANSPORTATION", None),
     (r"travel|flight|hotel|airbnb|vacation|trip|旅行|旅游|机票|酒店", "TRAVEL", None),
     (r"entertainment|streaming|movies|music|games", "ENTERTAINMENT", None),
@@ -80,14 +80,14 @@ class Query:
     notes: list[str] = field(default_factory=list)
 
 
-AMOUNT = re.compile(r"(?:\$|c\$|usd|cad)\s*(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars|bucks|usd|cad)\b|\b(\d[\d,]*(?:\.\d{1,2})?)\b", re.I)
+AMOUNT = re.compile(r"(?:\$|c\$|usd|cad)\s*(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars|bucks|usd|cad)\b|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:美元|美金|加元|澳元|元|块|刀)|\b(\d[\d,]*(?:\.\d{1,2})?)\b", re.I)
 
 
 def parse_amount(q: str) -> int | None:
     for m in AMOUNT.finditer(q):
-        raw = m.group(1) or m.group(2) or m.group(3)
+        raw = m.group(1) or m.group(2) or m.group(3) or m.group(4)
         tail = q[m.end():m.end() + 6].lower()
-        if m.group(3) and re.match(r"\s*(days?|weeks?|months?|years?|%|天|周|个?月|年|％)", tail):
+        if m.group(4) and re.match(r"\s*(days?|weeks?|months?|years?|%|天|周|个?月|年|％)", tail):
             continue  # "next 14 days" is a period, not an amount
         try:
             cents = round(float(raw.replace(",", "")) * 100)
