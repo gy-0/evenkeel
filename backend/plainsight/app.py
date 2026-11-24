@@ -1,0 +1,378 @@
+"""HTTP API and static frontend. Stateless: nothing a user uploads is stored."""
+from __future__ import annotations
+
+import logging
+import os
+from datetime import date
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+import httpx
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+
+from .config import env
+from . import ai, alerts, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
+
+log = logging.getLogger("plainsight")
+app = FastAPI(title="Plainsight", docs_url="/api/docs", openapi_url="/api/openapi.json")
+_HERE = Path(__file__).resolve()
+STATIC = Path(env("STATIC") or next(
+    (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[2] / "public", _HERE.parents[1] / "public") if (p / "index.html").exists()),
+    _HERE.parents[2] / "frontend" / "dist",
+))
+
+from . import auth as _auth, billing as _billing, jobs as _jobs, me as _me  # noqa: E402
+app.include_router(_auth.router)
+app.include_router(_me.router)
+app.include_router(_jobs.router)
+app.include_router(_billing.router)
+
+
+class AnalyzeRequest(BaseModel):
+    source: str = Field(pattern="^(demo|csv|linked)$")
+    persona_id: str | None = None
+    csv_text: str | None = Field(default=None, max_length=csvimport.MAX_BYTES * 2)
+    transactions: list[dict] | None = Field(default=None, max_length=20000)
+    currency: str | None = None
+    settings: dict | None = None
+    overrides: dict[str, str] | None = None
+
+
+def error(status: int, code: str, message: str, details: list[str] | None = None) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"error": {"code": code, "message": message, "details": details or []}})
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "ai": ai.enabled(), "plaid": plaid.enabled(), "plaid_env": plaid.env()}
+
+
+_LOGOS: dict[str, tuple[bytes, str]] = {}
+LOGO_SOURCES = (
+    "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://{d}&size=128",
+    "https://icons.duckduckgo.com/ip3/{d}.ico",
+)
+
+
+@app.get("/api/logo/{domain}")
+def logo(domain: str):
+    """A merchant's or bank's icon, fetched here so the browser never calls an icon service itself.
+
+    Only the two fixed icon services are ever contacted, so any well-formed domain is safe to accept.
+    """
+    if not logos.valid_domain(domain):
+        return Response(status_code=404)
+    hit = _LOGOS.get(domain)
+    if not hit:
+        for src in LOGO_SOURCES:
+            try:
+                r = httpx.get(src.format(d=domain), timeout=5, follow_redirects=True)
+            except httpx.HTTPError:
+                continue
+            kind = r.headers.get("content-type", "")
+            if r.status_code == 200 and kind.startswith("image/") and 0 < len(r.content) < 200_000:
+                hit = (r.content, kind)
+                break
+        if not hit:
+            return Response(status_code=404, headers={"Cache-Control": "public, max-age=3600"})
+        _LOGOS[domain] = hit
+    return Response(hit[0], media_type=hit[1], headers={"Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"})
+
+
+@app.get("/api/personas")
+def personas():
+    return {"personas": [p.__dict__ for p in synthetic.PERSONAS.values()], "ai_enabled": ai.enabled()}
+
+
+@app.post("/api/analyze")
+def analyze(req: AnalyzeRequest):
+    try:
+        return service.run(req.source, req.persona_id, req.csv_text, req.settings, req.overrides, linked=req.transactions, linked_currency=req.currency)
+    except csvimport.CsvError as exc:
+        return error(422, "csv_invalid", str(exc), exc.details)
+    except engine.InsufficientHistory as exc:
+        return error(422, "insufficient_history", str(exc))
+    except (ValueError, TypeError) as exc:
+        return error(400, "bad_request", str(exc))
+
+
+class OverviewRequest(BaseModel):
+    source: str = Field(pattern="^(demo|plaid|csv)$")
+    goals: list[dict] = Field(default_factory=list, max_length=20)
+    hidden: list[str] = Field(default_factory=list, max_length=200)
+    persona_id: str | None = None
+    connections: list[str] = Field(default_factory=list, max_length=10)
+    csv_text: str | None = Field(default=None, max_length=csvimport.MAX_BYTES * 2)
+
+
+class TokenRequest(BaseModel):
+    public_token: str | None = None
+    institution_id: str | None = None
+    existing: list[str] = Field(default_factory=list, max_length=10)
+
+
+class RemoveRequest(BaseModel):
+    connection: str
+
+
+def plaid_error(exc: plaid.PlaidError) -> JSONResponse:
+    return error(exc.status, exc.code.lower(), str(exc))
+
+
+@app.get("/api/plaid/status")
+def plaid_status():
+    return {"enabled": plaid.enabled(), "env": plaid.env(), "sandbox_banks": list(plaid.SANDBOX_BANKS)}
+
+
+@app.post("/api/plaid/link_token")
+def plaid_link_token():
+    try:
+        return {"link_token": plaid.link_token(f"plainsight-{uuid.uuid4().hex[:12]}")}
+    except plaid.PlaidError as exc:
+        return plaid_error(exc)
+
+
+CONNECT_LIMIT_PER_IP = 20
+CONNECT_LIMIT_TOTAL = 300
+_connects: dict[str, list[float]] = {}
+
+
+def connect_allowed(ip: str) -> bool:
+    """Best-effort hourly cap on new Plaid Items per client and per server instance. Only created Items count."""
+    now = time.time()
+    for k in list(_connects):
+        _connects[k] = [t for t in _connects[k] if now - t < 3600]
+        if not _connects[k]:
+            del _connects[k]
+    return len(_connects.get(ip, [])) < CONNECT_LIMIT_PER_IP and sum(map(len, _connects.values())) < CONNECT_LIMIT_TOTAL
+
+
+def reserve_connect(ip: str) -> float:
+    """Claim a slot before talking to Plaid so overlapping links can't outrun the cap."""
+    stamp = time.time()
+    _connects.setdefault(ip, []).append(stamp)
+    return stamp
+
+
+def release_connect(ip: str, stamp: float) -> None:
+    """Give the slot back when no Item was created."""
+    if stamp in _connects.get(ip, []):
+        _connects[ip].remove(stamp)
+
+
+def client_ip(request: Request) -> str:
+    # Vercel sets x-vercel-forwarded-for itself and overwrites any client-supplied value; never trust x-forwarded-for.
+    return (request.headers.get("x-vercel-forwarded-for") or (request.client.host if request.client else "") or "?").split(",")[0].strip()
+
+
+@app.post("/api/plaid/connect")
+def plaid_connect(req: TokenRequest, request: Request):
+    """Exchange a Link public token, or (Sandbox only) create one for a test bank without opening Link."""
+    ip = client_ip(request)
+    if not connect_allowed(ip):
+        return error(429, "rate_limited", "Too many banks linked from here in the last hour. Try again later or disconnect some first.")
+    slot = reserve_connect(ip)
+    created = False
+    try:
+        public_token = req.public_token
+        if not public_token:
+            if plaid.env() != "sandbox" or not any(b["id"] == req.institution_id for b in plaid.SANDBOX_BANKS):
+                return error(400, "bad_request", "Pick one of the Sandbox test banks.")
+            public_token = plaid.sandbox_public_token(req.institution_id)
+        synthetic = not req.public_token
+        access, item_id = plaid.exchange(public_token)
+        created = True
+        inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
+        linked = []
+        for sealed in req.existing:
+            try:
+                linked.append(vault.unseal(sealed).get("inst"))
+            except vault.SealError:
+                pass
+        if inst_id and inst_id in linked:
+            try:
+                plaid.remove(access)
+            except plaid.PlaidError:
+                pass
+            name = plaid.institution(inst_id)["name"]
+            return error(409, "already_linked", f"{name} is already linked. Plainsight keeps one connection per bank so nothing is counted twice.")
+        plaid.transactions(access, wait_seconds=30, settle_new=True)
+        inst = plaid.institution(inst_id)
+        return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "w": inst.get("url"), "s": synthetic}), "institution": inst["name"]}
+    except plaid.PlaidError as exc:
+        return plaid_error(exc)
+    finally:
+        if not created:
+            release_connect(ip, slot)
+
+
+@app.post("/api/plaid/remove")
+def plaid_remove(req: RemoveRequest):
+    try:
+        conn = vault.unseal(req.connection)
+        plaid.remove(conn["a"])
+        return {"removed": True}
+    except vault.SealError:
+        return {"removed": True}
+    except plaid.PlaidError as exc:
+        if exc.code in ("ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN"):
+            return {"removed": True}
+        return plaid_error(exc)
+
+
+@app.post("/api/overview")
+def overview(req: OverviewRequest):
+    return build_overview(req)
+
+
+class AskRequest(OverviewRequest):
+    question: str = Field(min_length=1, max_length=300)
+    hidden: list[str] = Field(default_factory=list, max_length=200)
+    history: list[dict] = Field(default_factory=list, max_length=12)
+
+
+# The language model costs money per call, so it is metered: per visitor and per server instance, per hour.
+# Past either limit, Ask keeps working on rules alone; the API key itself never leaves the server.
+LLM_PER_IP_HOUR = 30
+LLM_PER_INSTANCE_HOUR = 600
+_llm_calls: dict[str, list[float]] = {}
+
+
+def llm_allowed(ip: str) -> bool:
+    now = time.time()
+    for k in list(_llm_calls):
+        _llm_calls[k] = [t for t in _llm_calls[k] if now - t < 3600]
+        if not _llm_calls[k]:
+            del _llm_calls[k]
+    if len(_llm_calls.get(ip, [])) >= LLM_PER_IP_HOUR or sum(map(len, _llm_calls.values())) >= LLM_PER_INSTANCE_HOUR:
+        return False
+    _llm_calls.setdefault(ip, []).append(now)
+    return True
+
+
+@app.post("/api/ask")
+def ask_question(req: AskRequest, request: Request):
+    o = build_overview(req)
+    if isinstance(o, JSONResponse):
+        return o
+    use_llm = ai.enabled() and llm_allowed(client_ip(request))
+    return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm)
+
+
+def build_overview(req: OverviewRequest) -> dict | JSONResponse:
+    try:
+        if req.source == "demo":
+            h = households.build(req.persona_id or "")  if req.persona_id in synthetic.PERSONAS else None
+            if not h:
+                return error(400, "bad_request", "Unknown demo household")
+            o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+            o["source"] = {"kind": "demo", "persona": synthetic.PERSONAS[req.persona_id].__dict__}
+        elif req.source == "csv":
+            txns, notes, meta = csvimport.parse(req.csv_text or "")
+            currency = "CAD" if meta.get("currency") == "CAD" else "USD"
+            bal = next((t.balance_cents for t in reversed(txns) if t.balance_cents is not None), None)
+            acct = {"id": "csv", "name": "Imported account", "mask": None, "type": "depository", "subtype": "checking",
+                    "balance_cents": bal if bal is not None else 0, "available_cents": None, "limit_cents": None, "currency": currency}
+            rows = []
+            for t in txns:
+                cat, sub = money.categorize(t.description, t.amount_cents)
+                rows.append({"id": t.id, "account_id": "csv", "date": t.date.isoformat(), "name": t.description, "merchant": None,
+                             "amount_cents": t.amount_cents, "category": cat, "subcategory": sub, "pending": False})
+            o = money.overview([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, date.today())
+            o["source"] = {"kind": "csv", "balance_known": bal is not None, "notes": notes[:5]}
+        else:
+            if not req.connections:
+                return error(400, "bad_request", "No bank connected yet.")
+            def fetch(sealed: str):
+                """One bank's data, or the error that bank alone hit; a broken bank never hides the others."""
+                try:
+                    conn = vault.unseal(sealed)
+                except vault.SealError as exc:
+                    return None, exc
+                try:
+                    return conn, (plaid.accounts(conn["a"]), plaid.transactions(conn["a"]), plaid.recurring(conn["a"]))
+                except plaid.PlaidError as exc:
+                    return conn, exc
+
+            with ThreadPoolExecutor(max_workers=len(req.connections)) as pool:
+                fetched = list(pool.map(fetch, req.connections))
+            o = plaid_overview(fetched)
+        if req.source == "demo":
+            o["smoothing_rows"] = None
+        o["goals"] = plan.goals(o, o["transactions"], req.goals)
+        o["attention"] = [a for a in alerts.compute({**o, "prefs": {"hidden": req.hidden}}) if a["kind"] != "weekly"]
+        return o
+    except vault.SealError as exc:
+        return error(401, "connection_invalid", str(exc))
+    except plaid.PlaidError as exc:
+        return plaid_error(exc)
+    except csvimport.CsvError as exc:
+        return error(422, "csv_invalid", str(exc), exc.details)
+
+
+def plaid_overview(fetched: list, as_of: date | None = None, edit=None) -> dict:
+    """One overview from several banks' data. Each entry is (connection meta, (accounts response, (transactions, ready),
+    recurring streams)) or (meta, exception) for a bank that failed; a broken bank never hides the others."""
+    accounts, rows, insts, syncing, streams = [], [], [], False, []
+    seen_inst: set[str] = set()
+    for idx, (conn, res) in enumerate(fetched):
+        if conn and conn.get("inst") and conn["inst"] in seen_inst:
+            insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "synthetic": bool(conn.get("s")), "connection_index": idx,
+                          "accounts": 0, "duplicate": True})
+            continue
+        if conn and conn.get("inst") and not isinstance(res, Exception):
+            seen_inst.add(conn["inst"])
+        base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None, "website": conn.get("w") if conn else None,
+                "synthetic": bool(conn and conn.get("s")), "connection_index": idx}
+        if isinstance(res, Exception):
+            code = getattr(res, "code", "connection_invalid")
+            insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})
+            continue
+        acct_resp, (raw, ready), outflows = res
+        streams += outflows
+        syncing = syncing or not ready
+        a, t = money.from_plaid(acct_resp, raw)
+        for x in a:
+            x["institution_id"] = conn["i"]
+        accounts += a
+        rows += t
+        insts.append({**base, "accounts": len(a)})
+    if edit:
+        edit(rows)
+    o = money.overview(accounts, rows, insts, money.primary_currency(accounts), as_of or date.today(), streams)
+    o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
+    return o
+
+
+@app.get("/api/evals")
+def get_evals():
+    return evals.run()
+
+
+@app.get("/api/sample.csv")
+def sample():
+    text = csvimport.sample_csv(synthetic.generate("maya", date.today()))
+    return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=plainsight-sample.csv"})
+
+
+@app.exception_handler(Exception)
+async def unhandled(request: Request, exc: Exception):
+    log.exception("unhandled error on %s", request.url.path)
+    return error(500, "internal", "Something went wrong on our side. Nothing you uploaded was stored.")
+
+
+if STATIC.exists():
+    app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
+
+    @app.get("/{path:path}")
+    def spa(path: str):
+        target = STATIC / path
+        if path and target.is_file() and STATIC in target.resolve().parents:
+            return FileResponse(target)
+        return FileResponse(STATIC / "index.html")

@@ -4,4 +4,4 @@ set -euo pipefail
 cd "$(dirname "$0")"
 PORT="${PORT:-8000}"
 (cd frontend && npm ci --silent && npm run build)
-cd backend && exec python3 -m uvicorn evenkeel.app:app --host 0.0.0.0 --port "$PORT" --workers 2
+cd backend && exec python3 -m uvicorn plainsight.app:app --host 0.0.0.0 --port "$PORT" --workers 2

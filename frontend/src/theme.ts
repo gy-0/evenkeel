@@ -1,0 +1,24 @@
+import { useEffect, useState } from "react";
+
+export type Theme = "light" | "dark" | "system";
+const KEY = "plainsight.theme";
+const listeners = new Set<(t: Theme) => void>();
+
+export function getTheme(): Theme {
+  try { return (localStorage.getItem(KEY) as Theme) || "system"; } catch { return "system"; }
+}
+export function isDark(t: Theme = getTheme()): boolean {
+  return t === "dark" || (t === "system" && typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches);
+}
+
+/** The app follows the chosen theme; the marketing pages are designed light and stay light. */
+export function applyTheme(inApp: boolean) {
+  document.documentElement.classList.toggle("dark", inApp && isDark());
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", inApp && isDark() ? "#0b1526" : "#ffffff");
+}
+
+export function useTheme(): [Theme, (t: Theme) => void] {
+  const [t, setT] = useState<Theme>(getTheme);
+  useEffect(() => { const f = (x: Theme) => setT(x); listeners.add(f); return () => { listeners.delete(f); }; }, []);
+  return [t, (x: Theme) => { try { localStorage.setItem(KEY, x); } catch { /* ignore */ } applyTheme(true); listeners.forEach((f) => f(x)); }];
+}

@@ -1,0 +1,237 @@
+import { useMemo, useState } from "react";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { ChevronRight } from "lucide-react";
+import type { Account, Overview } from "@/api";
+import { PageHeader } from "@/components/AppShell";
+import { Notice } from "@/components/ErrorBanner";
+import MerchantLogo from "@/components/MerchantLogo";
+import { HoverArrow, Odometer } from "@/components/motion";
+import { Button } from "@/components/ui/button";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { compact, day, money, pretty } from "@/format";
+import { cn } from "@/lib/utils";
+
+const GROUPS = [
+  { id: "cash", name: "Cash", color: "#10b981" }, { id: "investments", name: "Investments", color: "#635bff" },
+  { id: "credit", name: "Credit cards", color: "#f59e0b" }, { id: "loans", name: "Loans", color: "#ef4444" }, { id: "other", name: "Other", color: "#94a3b8" },
+] as const;
+const isDebt = (a: Account) => a.group === "credit" || a.group === "loans";
+const SUBTYPE: Record<string, string> = { ira: "IRA", tfsa: "TFSA", rrsp: "RRSP", "credit card": "Credit card", brokerage: "Brokerage", student: "Student loan", auto: "Auto loan" };
+const kind = (a: Account) => SUBTYPE[a.subtype ?? ""] ?? (a.subtype ? a.subtype[0].toUpperCase() + a.subtype.slice(1) : a.type);
+
+export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Overview; onShowTransactions: (accountId: string) => void; initialOpen?: string | null }) {
+  const cur = d.currency;
+  const [by, setBy] = useState<"type" | "institution">("type");
+  const [open, setOpen] = useState<Account | null>(() => d.accounts.find((a) => a.id === initialOpen) ?? null);
+  const inst = useMemo(() => Object.fromEntries(d.institutions.map((i) => [i.id, i])), [d.institutions]);
+  const instOf = (a: Account) => (a.institution_id ? inst[a.institution_id] : d.institutions.length === 1 ? d.institutions[0] : undefined);
+  const home = d.accounts.filter((a) => a.currency === cur);
+  const totals = GROUPS.map((g) => ({ ...g, cents: home.filter((a) => a.group === g.id).reduce((s, a) => s + a.balance_cents, 0) })).filter((g) => g.cents > 0);
+  const gross = totals.reduce((s, g) => s + g.cents, 0) || 1;
+  const synthetic = d.institutions.filter((i) => i.synthetic);
+
+  const sections = by === "type"
+    ? GROUPS.map((g) => ({ key: g.id, title: g.name, logo: null as null | { name: string; logo?: string | null }, accounts: d.accounts.filter((a) => a.group === g.id) }))
+    : d.institutions.map((i) => ({ key: i.id, title: i.name, logo: { name: i.name, logo: i.logo }, accounts: d.accounts.filter((a) => instOf(a)?.id === i.id) }));
+
+  return (
+    <div>
+      <PageHeader title="Accounts" description={`${d.accounts.length} accounts at ${d.institutions.length} ${d.institutions.length === 1 ? "institution" : "institutions"}`}
+        actions={
+          <ToggleGroup type="single" size="sm" variant="outline" value={by} onValueChange={(v) => v && setBy(v as "type" | "institution")}>
+            <ToggleGroupItem value="type" className="px-3 text-xs">By type</ToggleGroupItem>
+            <ToggleGroupItem value="institution" className="px-3 text-xs">By institution</ToggleGroupItem>
+          </ToggleGroup>
+        } />
+      {synthetic.length > 0 && <div className="mb-4"><Notice>{synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test {synthetic.length === 1 ? "bank" : "banks"} filled with Plainsight's synthetic demo data.</Notice></div>}
+
+      <section className="mb-8 rounded-2xl border bg-card p-6">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <p className="text-sm text-muted-foreground">Net worth</p>
+            <p className="mt-1 text-4xl font-semibold tracking-tight"><Odometer value={money(d.net_worth.net_cents, cur)} /></p>
+          </div>
+          <div className="flex gap-8 text-sm">
+            <div><p className="text-muted-foreground">Assets</p><p className="tnum mt-0.5 font-semibold">{money(d.net_worth.assets_cents, cur)}</p></div>
+            <div><p className="text-muted-foreground">Debts</p><p className="tnum mt-0.5 font-semibold">{money(d.net_worth.liabilities_cents, cur)}</p></div>
+          </div>
+        </div>
+        <div className="mt-6 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+          {totals.map((g) => <div key={g.id} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(g.cents / gross) * 100}%`, background: g.color }} title={`${g.name} ${money(g.cents, cur)}`} />)}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
+          {totals.map((g) => (
+            <span key={g.id} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name}<span className="tnum font-medium text-foreground">{money(g.cents, cur)}</span><span>{Math.round((g.cents / gross) * 100)}%</span></span>
+          ))}
+        </div>
+      </section>
+
+      <div className="space-y-8">
+        {sections.filter((s) => s.accounts.length).map((s) => {
+          const total = s.accounts.filter((a) => a.currency === cur).reduce((t, a) => t + (isDebt(a) ? -a.balance_cents : a.balance_cents), 0);
+          return (
+            <section key={s.key}>
+              <div className="mb-2 flex items-center justify-between px-1">
+                <h2 className="flex items-center gap-2.5 text-sm font-semibold">
+                  {s.logo && <MerchantLogo name={s.logo.name} logo={s.logo.logo} size="sm" />}
+                  {s.title}<span className="font-normal text-muted-foreground">{s.accounts.length}</span>
+                </h2>
+                <span className="tnum text-sm font-semibold">{total < 0 ? "−" : ""}{money(Math.abs(total), cur)}</span>
+              </div>
+              <ul className="overflow-hidden rounded-2xl border bg-card">
+                {s.accounts.map((a) => (
+                  <li key={a.id} className="border-b last:border-b-0">
+                    <AccountRow a={a} d={d} institution={instOf(a)} showInstitution={by === "type"} onOpen={() => setOpen(a)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+
+      <AccountSheet a={open} d={d} institution={open ? instOf(open) : undefined} onClose={() => setOpen(null)}
+        onShowTransactions={(id) => { setOpen(null); onShowTransactions(id); }} />
+    </div>
+  );
+}
+
+function seriesOf(d: Overview, a: Account, days: number) {
+  const s = d.balances?.series?.[a.id] ?? [];
+  const ds = d.balances?.days ?? [];
+  const n = Math.min(days, s.length);
+  return s.slice(-n).map((v, i) => ({ date: ds[ds.length - n + i], value: v }));
+}
+
+function Sparkline({ points, up }: { points: number[]; up: boolean }) {
+  if (points.length < 2) return <span className="w-24" />;
+  const min = Math.min(...points), max = Math.max(...points), span = max - min || 1, w = 96, h = 28;
+  const path = points.map((v, i) => `${i ? "L" : "M"}${((i / (points.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(" ");
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="hidden h-7 w-24 sm:block" aria-hidden="true">
+      <path d={path} fill="none" stroke={up ? "#10b981" : "#94a3b8"} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function AccountRow({ a, d, institution, showInstitution, onOpen }: { a: Account; d: Overview; institution?: Overview["institutions"][number]; showInstitution: boolean; onOpen: () => void }) {
+  const pts = seriesOf(d, a, 90).map((p) => p.value);
+  const debt = isDebt(a);
+  const month = seriesOf(d, a, 31);
+  const change = month.length > 1 ? month[month.length - 1].value - month[0].value : 0;
+  const good = debt ? change < 0 : change > 0;
+  return (
+    <button onClick={onOpen} className="group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors duration-200 hover:bg-muted/50">
+      <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{a.name}</p>
+        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? `${institution.name} · ` : ""}{kind(a)}{a.mask ? ` ··${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
+      </div>
+      <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
+      <div className="w-32 text-right">
+        <p className="tnum text-sm font-semibold">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
+        {change !== 0 && <p className={cn("tnum text-xs", good ? "text-emerald-600" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} 30d</p>}
+      </div>
+      <ChevronRight className="size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
+    </button>
+  );
+}
+
+const RANGES = [["1M", 31], ["3M", 92], ["6M", 183], ["1Y", 366]] as const;
+
+function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
+  a: Account | null; d: Overview; institution?: Overview["institutions"][number]; onClose: () => void; onShowTransactions: (id: string) => void;
+}) {
+  const [range, setRange] = useState<string>("3M");
+  if (!a) return <Sheet open={false} onOpenChange={() => onClose()}><SheetContent /></Sheet>;
+  const debt = isDebt(a);
+  const days = RANGES.find(([k]) => k === range)?.[1] ?? 92;
+  const pts = seriesOf(d, a, days);
+  const first = pts[0]?.value ?? a.balance_cents;
+  const change = a.balance_cents - first;
+  const config = { value: { label: "Balance", color: debt ? "#f59e0b" : "#10b981" } } satisfies ChartConfig;
+  const txns = d.transactions.filter((t) => t.account_id === a.id).slice(0, 12);
+  const used = a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
+  const info: [string, string][] = [
+    ["Institution", institution?.name ?? "—"], ["Type", kind(a)], ["Account", a.mask ? `··${a.mask}` : "—"], ["Currency", a.currency],
+    ...(a.available_cents !== null ? [["Available", money(a.available_cents, a.currency, true)] as [string, string]] : []),
+    ...(a.limit_cents ? [["Credit limit", money(a.limit_cents, a.currency)] as [string, string]] : []),
+    ...(a.apr ? [["APR", `${a.apr.toFixed(2)}%`] as [string, string]] : []),
+    ...(a.apy ? [["APY", `${a.apy.toFixed(2)}%`] as [string, string]] : []),
+  ];
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
+        <SheetHeader className="border-b px-6 py-5">
+          <div className="flex items-center gap-3">
+            <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="lg" />
+            <div className="min-w-0">
+              <SheetTitle className="truncate text-lg">{a.name}</SheetTitle>
+              <SheetDescription>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a)}{a.mask ? ` ··${a.mask}` : ""}</SheetDescription>
+            </div>
+          </div>
+        </SheetHeader>
+        <div className="space-y-8 px-6 py-6">
+          <div>
+            <p className="text-sm text-muted-foreground">{debt ? "Balance owed" : "Balance"}</p>
+            <p className="mt-1 text-4xl font-semibold tracking-tight"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
+            {pts.length > 1 && (
+              <p className={cn("tnum mt-1 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600" : "text-muted-foreground")}>
+                {change >= 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} over {range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`}
+              </p>
+            )}
+          </div>
+          {pts.length > 1 && (
+            <div>
+              <div className="mb-3 flex justify-end">
+                <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)}>
+                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-7 px-2.5 text-xs">{k}</ToggleGroupItem>)}
+                </ToggleGroup>
+              </div>
+              <ChartContainer config={config} className="aspect-auto h-44 w-full">
+                <AreaChart data={pts} margin={{ top: 6, right: 4, bottom: 0, left: 0 }}>
+                  <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.25} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                  <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={40} tickFormatter={(v: string) => day(v, false)} />
+                  <YAxis width={52} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, a.currency)} domain={["auto", "auto"]} tickCount={4} />
+                  <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent indicator="line" labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
+                    formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
+                  <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} fill="url(#acct-fill)" animationDuration={350} animationEasing="ease-out" />
+                </AreaChart>
+              </ChartContainer>
+            </div>
+          )}
+          {used !== null && (
+            <div>
+              <div className="flex justify-between text-sm"><span className="text-muted-foreground">Credit used</span><span className="tnum font-medium">{Math.round(used)}% of {money(a.limit_cents!, a.currency)}</span></div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", used >= 30 ? "bg-amber-400" : "bg-emerald-500")} style={{ width: `${used}%` }} /></div>
+              <p className="mt-1.5 text-xs text-muted-foreground">Keeping cards under 30% of the limit helps your credit score.</p>
+            </div>
+          )}
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl bg-muted/50 p-4 text-sm">
+            {info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="tnum mt-0.5 font-medium">{v}</dd></div>)}
+          </dl>
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Recent transactions</h3>
+              {txns.length > 0 && <Button variant="ghost" size="sm" className="text-accent-foreground" onClick={() => onShowTransactions(a.id)}>View all <HoverArrow /></Button>}
+            </div>
+            {txns.length === 0 ? <p className="text-sm text-muted-foreground">No transactions on this account{a.group === "investments" ? "; its value moves with the market" : ""}.</p> : (
+              <ul className="divide-y">
+                {txns.map((t) => (
+                  <li key={t.id} className="flex items-center gap-3 py-2.5">
+                    <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="sm" />
+                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {t.category_name}</p></div>
+                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && "text-emerald-600")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

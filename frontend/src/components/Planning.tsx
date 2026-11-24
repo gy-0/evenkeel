@@ -1,0 +1,142 @@
+import { useMemo, useState } from "react";
+import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
+import { motion } from "motion/react";
+import { AlertTriangle, ArrowDownLeft, BellRing, CalendarClock, Flag, Sparkles, Target, TrendingUp, X } from "lucide-react";
+import type { Attention, Forecast, Goal } from "@/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import MerchantLogo from "./MerchantLogo";
+import { day, money, pretty } from "@/format";
+import { cn } from "@/lib/utils";
+
+const ICON: Record<string, typeof AlertTriangle> = { low_balance: AlertTriangle, bill_tomorrow: CalendarClock, price_up: TrendingUp, unusual: BellRing, income: ArrowDownLeft };
+const TONE: Record<string, string> = {
+  low_balance: "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300", unusual: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
+  price_up: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300", income: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  bill_tomorrow: "bg-sky-50 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
+};
+const DISMISSED = "plainsight.dismissed-attention.v1";
+
+/** The few things worth knowing today, before any chart. Dismissed items stay dismissed on this device. */
+export function AttentionPanel({ items }: { items: Attention[] }) {
+  const [gone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
+  const shown = items.filter((a) => !gone.includes(a.dedupe)).slice(0, 4);
+  if (!shown.length) return null;
+  const dismiss = (k: string) => { const next = [...gone, k].slice(-200); setGone(next); localStorage.setItem(DISMISSED, JSON.stringify(next)); };
+  return (
+    <section aria-label="Needs your attention" className="space-y-2">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Needs your attention</p>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {shown.map((a, i) => {
+          const Icon = ICON[a.kind] ?? Flag;
+          return (
+            <motion.li key={a.dedupe} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06, duration: 0.35, ease: [0.25, 1, 0.5, 1] }}
+              className="group relative flex gap-3 rounded-xl border bg-card p-3.5 pr-9 shadow-[0_1px_2px_rgba(10,37,64,0.04)]">
+              <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", TONE[a.kind] ?? "bg-muted")}><Icon className="size-4" /></span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium leading-snug">{a.title}</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{a.body}</p>
+              </div>
+              <button className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground opacity-60 hover:bg-muted hover:opacity-100" aria-label={`Dismiss ${a.title}`} onClick={() => dismiss(a.dedupe)}><X className="size-3.5" /></button>
+            </motion.li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The next 30 days of spendable cash: today's balance, minus the bills Plainsight expects, plus steady paychecks. */
+export function ForecastCard({ f, cur, className }: { f: Forecast; cur: string; className?: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const data = useMemo(() => f.days.map((d, i) => ({ ...d, i })), [f]);
+  const config = { cents: { label: "Cash", color: "var(--chart-1)" } } satisfies ChartConfig;
+  const point = hover !== null ? data[hover] : null;
+  const lowIdx = data.findIndex((d) => d.date === f.low.date);
+  const negative = f.low.cents < 0;
+  const events = data.filter((d) => d.events.length).slice(0, 6);
+  const vals = data.map((d) => d.cents);
+  const span = Math.max(...vals) - Math.min(...vals);
+  return (
+    <Card className={cn("flat", className)}>
+      <CardHeader>
+        <CardTitle>Next 30 days</CardTitle>
+        <CardDescription>
+          {point ? <>{day(point.date)}: <b className="tnum text-foreground">{money(point.cents, cur)}</b>{point.events.length > 0 && <> after {point.events.map((e) => pretty(e.label)).join(", ")}</>}</>
+            : negative ? <span className="text-destructive">Your cash dips to {money(f.low.cents, cur)} on {day(f.low.date, false)} unless money comes in first.</span>
+            : <>Lowest point: <b className="tnum text-foreground">{money(f.low.cents, cur)}</b> on {day(f.low.date, false)}.{f.income_counted.length ? ` Counts paychecks from ${f.income_counted.map(pretty).join(" and ")}.` : " Irregular income isn't counted, so this is the cautious view."}</>}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ChartContainer config={config} className="aspect-auto h-44 w-full">
+          <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 4 }} onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); setHover(Number.isFinite(i) ? i : null); }} onMouseLeave={() => setHover(null)}>
+            <defs>
+              <linearGradient id="fc-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-cents)" stopOpacity={0.2} /><stop offset="100%" stopColor="var(--color-cents)" stopOpacity={0} /></linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={40} tickFormatter={(v: string) => day(v, false)} />
+            <YAxis width={60} tickLine={false} axisLine={false} tickFormatter={(v: number) => axisMoney(v, cur, span)} domain={["auto", "auto"]} tickCount={4} />
+            {negative && <ReferenceLine y={0} stroke="var(--destructive)" strokeDasharray="4 4" />}
+            <ChartTooltip cursor={{ stroke: "var(--foreground)", strokeOpacity: 0.2 }} content={() => null} />
+            <Area dataKey="cents" type="stepAfter" stroke="var(--color-cents)" strokeWidth={2} fill="url(#fc-fill)" isAnimationActive animationDuration={700} />
+            {lowIdx >= 0 && <ReferenceDot x={data[lowIdx].date} y={f.low.cents} r={4} fill={negative ? "var(--destructive)" : "var(--color-cents)"} stroke="var(--card)" strokeWidth={2} />}
+          </AreaChart>
+        </ChartContainer>
+        {events.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {events.flatMap((d) => d.events.slice(0, 2).map((e, k) => (
+              <li key={d.date + k} className="flex items-center gap-1.5 rounded-full border bg-card py-1 pl-1 pr-2.5 text-xs">
+                <MerchantLogo name={e.label} logo={e.logo} size="sm" className="size-5" />
+                <span className="text-muted-foreground">{day(d.date, false)}</span>
+                <span className={cn("tnum font-medium", e.cents > 0 && "text-emerald-600")}>{e.cents > 0 ? "+" : "−"}{money(Math.abs(e.cents), cur)}</span>
+              </li>
+            )))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Axis labels precise enough to tell ticks apart: $10.5k when the range is narrow, $12k when it isn't. */
+function axisMoney(cents: number, cur: string, span: number) {
+  const v = cents / 100, sym = cur === "CAD" ? "C$" : "$", sign = v < 0 ? "−" : "";
+  if (Math.abs(v) < 1000) return sign + sym + Math.round(Math.abs(v));
+  return sign + sym + (Math.abs(v) / 1000).toFixed(span < 500_000 ? 1 : 0) + "k";
+}
+
+/** Monthly spending caps with this month's progress and pace. */
+export function GoalsCard({ goals, cur, onRemove, onAsk, className }: { goals: Goal[]; cur: string; onRemove?: (i: number) => void; onAsk: () => void; className?: string }) {
+  return (
+    <Card className={cn("flat", className)}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Target className="size-4" />Goals</CardTitle>
+        <CardDescription>{goals.length ? "This month, against the caps you set." : "Set a monthly cap by asking, e.g. “keep eating out under $300 a month”."}</CardDescription>
+        {!goals.length && <CardAction><Button variant="outline" size="sm" onClick={onAsk}><Sparkles className="text-emerald-500" />Ask for a goal</Button></CardAction>}
+      </CardHeader>
+      {goals.length > 0 && (
+        <CardContent className="space-y-4">
+          {goals.map((g, i) => {
+            const pct = Math.min(1, g.spent_cents / g.cents), pace = Math.min(1, g.pace_cents / g.cents);
+            return (
+              <div key={(g.id ?? g.label) + i}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-medium">{g.label}</span>
+                  <span className="tnum text-muted-foreground"><b className="text-foreground">{money(g.spent_cents, cur)}</b> of {money(g.cents, cur)}
+                    {onRemove && <button className="ml-2 text-xs underline-offset-2 hover:underline" onClick={() => onRemove(i)}>Remove</button>}</span>
+                </div>
+                <div className="relative h-2.5 rounded-full bg-muted">
+                  <motion.div initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
+                    className={cn("h-full rounded-full", g.status === "over" ? "bg-rose-500" : g.status === "at_risk" ? "bg-amber-500" : "bg-emerald-500")} />
+                  <span className="absolute -top-1 h-4.5 w-0.5 rounded bg-foreground/50" style={{ left: `calc(${pace * 100}% - 1px)` }} title="Where this month's pace lands" />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{g.status === "over" ? `Over by ${money(-g.left_cents, cur)}.` : g.status === "at_risk" ? `On pace for ${money(g.pace_cents, cur)}: slow down a little.` : `On track, ${money(g.left_cents, cur)} left.`}</p>
+              </div>
+            );
+          })}
+        </CardContent>
+      )}
+    </Card>
+  );
+}

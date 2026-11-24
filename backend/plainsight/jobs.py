@@ -1,0 +1,162 @@
+"""Keeping members' data fresh without them opening the app: Plaid's webhook syncs a bank the moment it has news,
+a daily job catches everything else, and both raise alerts and send them as push notifications."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import time
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, insert, select, update
+
+from . import alerts, plaid, store, webpush
+from .auth import current_user
+from .me import build, sync_item
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+
+
+def _err(status: int, code: str, msg: str) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": msg, "details": []}}, status_code=status)
+
+
+def refresh_user(user_id: str, sync: bool = True) -> list[dict]:
+    """Sync a member's banks, raise any new alerts and push them. Returns the alerts that were new."""
+    u = store.one(select(store.users).where(store.users.c.id == user_id))
+    if not u:
+        return []
+    if sync:
+        for r in store.all_(select(store.items).where(store.items.c.user_id == user_id)):
+            sync_item(r)
+    o = build(u)
+    seen = {r["dedupe"] for r in store.all_(select(store.notifications.c.dedupe).where(store.notifications.c.user_id == user_id))}
+    new = [a for a in alerts.compute(o) if a["dedupe"] not in seen]
+    for a in new:
+        a["id"] = store.new_id()
+        store.run(insert(store.notifications).values(id=a["id"], user_id=user_id, kind=a["kind"], title=a["title"], body=a["body"],
+                                                     dedupe=a["dedupe"], created_at=time.time(), read=False, pushed=False))
+    if new and webpush.enabled():
+        subs = store.all_(select(store.push_subs).where(store.push_subs.c.user_id == user_id))
+        for a in new[:3]:  # never more than three buzzes at once
+            for s in subs:
+                try:
+                    status = webpush.send(s, {"title": a["title"], "body": a["body"], "tag": a["kind"], "url": "/?tab=home"})
+                    if status in (404, 410):
+                        store.run(delete(store.push_subs).where(store.push_subs.c.endpoint == s["endpoint"]))
+                except Exception as exc:  # noqa: BLE001 - one bad endpoint never stops the rest
+                    log.warning("push failed: %s", exc)
+            store.run(update(store.notifications).where(store.notifications.c.id == a["id"]).values(pushed=True))
+    return new
+
+
+# ---- push subscriptions and the notification centre ----------------------------------------------------------------
+
+@router.get("/api/push/key")
+def push_key():
+    return {"key": webpush.public_key()}
+
+
+class PushSub(BaseModel):
+    endpoint: str = Field(max_length=1024)
+    keys: dict
+
+
+@router.post("/api/me/push")
+def push_subscribe(req: PushSub, request: Request):
+    u = current_user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in first.")
+    if not req.endpoint.startswith("https://") or not req.keys.get("p256dh") or not req.keys.get("auth"):
+        return _err(400, "bad_request", "That push subscription is incomplete.")
+    store.run(delete(store.push_subs).where(store.push_subs.c.endpoint == req.endpoint),
+              insert(store.push_subs).values(endpoint=req.endpoint, user_id=u["id"], p256dh=str(req.keys["p256dh"])[:200],
+                                             auth=str(req.keys["auth"])[:100], created_at=time.time()))
+    return {"ok": True}
+
+
+@router.get("/api/me/notifications")
+def notifications(request: Request):
+    u = current_user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in first.")
+    rows = store.all_(select(store.notifications).where(store.notifications.c.user_id == u["id"]).order_by(store.notifications.c.created_at.desc()).limit(50))
+    return {"items": [{k: r[k] for k in ("id", "kind", "title", "body", "created_at", "read")} for r in rows]}
+
+
+@router.post("/api/me/notifications/read")
+def notifications_read(request: Request):
+    u = current_user(request)
+    if not u:
+        return _err(401, "signed_out", "Sign in first.")
+    store.run(update(store.notifications).where(store.notifications.c.user_id == u["id"]).values(read=True))
+    return {"ok": True}
+
+
+# ---- Plaid webhook and the daily job --------------------------------------------------------------------------------
+
+def _verify_plaid(request: Request, body: bytes) -> bool:
+    """Plaid signs each webhook with a short-lived ES256 JWT over the body's SHA-256 (Plaid-Verification header)."""
+    token = request.headers.get("plaid-verification")
+    if not token:
+        return False
+    try:
+        import base64
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+
+        def d(s: str) -> bytes:
+            return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+        h64, c64, s64 = token.split(".")
+        header = json.loads(d(h64))
+        if header.get("alg") != "ES256":
+            return False
+        jwk = plaid.webhook_verification_key(header["kid"])
+        pub = ec.EllipticCurvePublicNumbers(int.from_bytes(d(jwk["x"]), "big"), int.from_bytes(d(jwk["y"]), "big"), ec.SECP256R1()).public_key()
+        sig = d(s64)
+        pub.verify(encode_dss_signature(int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big")), f"{h64}.{c64}".encode(), ec.ECDSA(hashes.SHA256()))
+        claims = json.loads(d(c64))
+        return abs(time.time() - claims["iat"]) < 300 and hmac.compare_digest(claims["request_body_sha256"], hashlib.sha256(body).hexdigest())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+@router.post("/api/plaid/webhook")
+async def plaid_webhook(request: Request):
+    body = await request.body()
+    if not _verify_plaid(request, body):
+        return _err(401, "unverified", "Webhook signature didn't verify.")
+    msg = json.loads(body)
+    if msg.get("webhook_type") in ("TRANSACTIONS", "ITEM") and msg.get("item_id"):
+        row = store.one(select(store.items).where(store.items.c.plaid_item_id == msg["item_id"]))
+        if row:
+            if msg.get("webhook_code") in ("SYNC_UPDATES_AVAILABLE", "DEFAULT_UPDATE", "INITIAL_UPDATE", "HISTORICAL_UPDATE"):
+                sync_item(row)
+                refresh_user(row["user_id"], sync=False)
+            elif msg.get("webhook_code") in ("ERROR", "PENDING_EXPIRATION", "PENDING_DISCONNECT", "USER_PERMISSION_REVOKED"):
+                store.run(update(store.items).where(store.items.c.id == row["id"]).values(status="error", error=json.dumps(msg.get("error") or msg.get("webhook_code"))[:500]))
+    return {"ok": True}
+
+
+@router.get("/api/cron/daily")
+def daily(request: Request):
+    secret = os.environ.get("CRON_SECRET")
+    if not secret or request.headers.get("authorization") != f"Bearer {secret}":
+        return _err(401, "unauthorized", "Not allowed.")
+    started, done, raised = time.time(), 0, 0
+    for u in store.all_(select(store.users.c.id)):
+        if time.time() - started > 250:  # stay inside the function's time limit; the rest run tomorrow first
+            break
+        try:
+            raised += len(refresh_user(u["id"]))
+            done += 1
+        except Exception as exc:  # noqa: BLE001
+            log.warning("daily refresh failed for a member: %s", exc)
+    return {"members": done, "alerts": raised}

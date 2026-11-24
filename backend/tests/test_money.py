@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from evenkeel import households, money
+from plainsight import households, money
 
 
 def _acct(id, currency="USD", subtype="checking", balance=100_000):
@@ -123,3 +123,89 @@ def test_monthly_total_follows_the_latest_charge():
     o = money.overview([_acct("chk")], txns, [], "USD", today)
     r = next(r for r in o["recurring"] if r["merchant"] == "STREAMCO")
     assert r["monthly_cents"] == 1500 and r["price_change"] is None
+
+
+def test_known_card_payment_keeps_its_credit_from_an_unrelated_loan():
+    today = date(2026, 11, 22)
+    card = {**_acct("cc", subtype="credit card", balance=0), "type": "credit"}
+    loan = lambda i, a, days, amt, name: {**_txn(i, a, today - timedelta(days=days), amt, name), "category": "LOAN_PAYMENTS", "subcategory": "LOAN_PAYMENTS_OTHER_PAYMENT"}
+    txns = [loan("known", "chk", 3, -50_000, "CARD PAYMENT"), loan("credit", "cc", 3, 50_000, "PAYMENT THANK YOU"),
+            loan("other", "chk", 2, -50_000, "AUTOMATIC PAYMENT")]
+    money.overview([_acct("chk"), card], txns, [], "USD", today)
+    by = {t["id"]: t for t in txns}
+    assert not money.counts_as_flow(by["known"]) and money.counts_as_flow(by["other"])
+
+
+def test_variable_utility_keeps_its_average_after_a_spike():
+    today = date(2026, 11, 22)
+    amounts = [-10_000, -12_000, -9_000, -10_000, -10_000, -15_000]
+    n = len(amounts)
+    txns = [{**_txn(f"p{i}", "chk", today - timedelta(days=30 * (n - 1 - i) + 1), a, "CITY POWER"), "category": "RENT_AND_UTILITIES"}
+            for i, a in enumerate(amounts)]
+    o = money.overview([_acct("chk")], txns, [], "USD", today)
+    r = next(r for r in o["recurring"] if r["merchant"] == "CITY POWER")
+    assert r["variable"] and r["monthly_cents"] == round((10_000 + 10_000 + 15_000) / 3)
+
+
+def _cat(t, category):
+    t["category"] = category
+    return t
+
+
+def test_monthly_bill_keeps_its_day_of_month():
+    """Rent on the 1st is next due on the 1st, not 30 or 31 days after the last one."""
+    txns = [_txn(f"r{i}", "chk", date(2026, m, 1), -185_000, "RIVERSIDE PROPERTY RENT") for i, m in enumerate(range(6, 12))]
+    r = money.recurring(txns, date(2026, 11, 23))[0]
+    assert r["next_date"] == "2026-12-01"
+
+
+def test_end_of_month_billing_clamps_to_short_months():
+    days = [date(2026, 8, 31), date(2026, 9, 30), date(2026, 10, 31), date(2026, 11, 30)]
+    txns = [_txn(f"s{i}", "chk", d, -1_500, "Netflix") for i, d in enumerate(days)]
+    r = money.recurring(txns, date(2026, 12, 1))[0]
+    assert r["next_date"] == "2026-12-31"
+    assert money.next_charge(r, date(2027, 1, 31)) == date(2027, 2, 28)
+
+
+def test_quarterly_and_yearly_charges_are_found():
+    q = [_txn(f"q{i}", "chk", d, -30_000, "STATE FARM HOME") for i, d in enumerate([date(2026, 2, 10), date(2026, 5, 10), date(2026, 8, 10), date(2026, 11, 10)])]
+    y = [_txn(f"y{i}", "chk", d, -13_900, "Amazon Prime") for i, d in enumerate([date(2025, 3, 4), date(2026, 3, 4)])]
+    got = {r["merchant"]: r for r in money.recurring(q + y, date(2026, 11, 23))}
+    assert got["STATE FARM HOME"]["cadence"] == "quarterly" and got["STATE FARM HOME"]["next_date"] == "2027-02-10"
+    assert got["STATE FARM HOME"]["monthly_cents"] == 10_000
+    assert got["Amazon Prime"]["cadence"] == "yearly" and got["Amazon Prime"]["next_date"] == "2027-03-04"
+    assert got["Amazon Prime"]["kind"] == "subscription"
+
+
+def test_gym_membership_is_a_subscription():
+    txns = [_cat(_txn(f"g{i}", "chk", date(2026, m, 17), -1_500, "Planet Fitness"), "PERSONAL_CARE") for i, m in enumerate(range(6, 12))]
+    assert money.recurring(txns, date(2026, 11, 23))[0]["kind"] == "subscription"
+
+
+def test_estimated_tax_follows_the_irs_calendar():
+    days = [date(2026, 1, 15), date(2026, 4, 15), date(2026, 6, 15), date(2026, 9, 15)]
+    txns = [_cat(_txn(f"t{i}", "chk", d, -410_000, "IRS USATAXPYMT EFTPS"), "GOVERNMENT_AND_NON_PROFIT") for i, d in enumerate(days)]
+    r = money.recurring(txns, date(2026, 11, 23))[0]
+    assert r["kind"] == "tax" and r["next_date"] == "2027-01-15"
+    assert r["monthly_cents"] == round(410_000 * 4 / 12)
+
+
+def test_a_weekly_coffee_is_a_habit_not_a_bill():
+    txns = [_cat(_txn(f"c{i}", "chk", date(2026, 9, 1) + timedelta(days=7 * i), -550, "Stumptown Coffee"), "FOOD_AND_DRINK") for i in range(10)]
+    assert money.recurring(txns, date(2026, 11, 10)) == []
+
+
+def test_plaid_streams_fill_in_what_short_history_cannot_show():
+    txns = [_txn("n1", "chk", date(2026, 11, 6), -1_799, "Netflix")]
+    streams = [
+        {"stream_id": "s1", "account_id": "chk", "merchant_name": "Netflix", "description": "NETFLIX", "frequency": "MONTHLY", "is_active": True,
+         "status": "MATURE", "last_date": "2026-11-06", "last_amount": {"amount": 17.99}, "average_amount": {"amount": 17.99},
+         "personal_finance_category": {"primary": "ENTERTAINMENT", "detailed": "ENTERTAINMENT_TV_AND_MOVIES"}, "transaction_ids": ["n1"]},
+        {"stream_id": "s2", "account_id": "chk", "merchant_name": "Chase card", "frequency": "MONTHLY", "is_active": True, "status": "MATURE",
+         "last_date": "2026-11-10", "last_amount": {"amount": 500}, "personal_finance_category": {"primary": "LOAN_PAYMENTS", "detailed": "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"}},
+        {"stream_id": "s3", "account_id": "chk", "merchant_name": "Old Gym", "frequency": "MONTHLY", "is_active": False, "status": "TOMBSTONED",
+         "last_date": "2026-05-01", "last_amount": {"amount": 30}, "personal_finance_category": {"primary": "PERSONAL_CARE"}},
+    ]
+    o = money.overview([_acct("chk")], txns, [{"id": "i", "name": "Bank"}], "USD", date(2026, 11, 23), streams)
+    assert [(r["merchant"], r["kind"], r["next_date"], r["source"]) for r in o["recurring"]] == [("Netflix", "subscription", "2026-12-06", "plaid")]
+    assert [u["merchant"] for u in o["upcoming"]] == ["Netflix"]

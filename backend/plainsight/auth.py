@@ -1,0 +1,176 @@
+"""Sign-in with passkeys (Face ID, Touch ID, Windows Hello, a phone or a security key). No passwords, no email
+service, nothing to leak: the server keeps only each passkey's public key.
+
+Challenges travel in a short-lived sealed cookie, so no server-side challenge store is needed. Sessions are random
+tokens in an HttpOnly cookie; the database keeps only their SHA-256.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import secrets
+import time
+
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, insert, select, update
+from webauthn import (generate_authentication_options, generate_registration_options, options_to_json,
+                      verify_authentication_response, verify_registration_response)
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
+from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor, ResidentKeyRequirement,
+                                      UserVerificationRequirement)
+
+from . import store, vault
+
+router = APIRouter()
+SESSION_COOKIE = "ps_session"
+CHALLENGE_COOKIE = "ps_challenge"
+SESSION_DAYS = 60
+
+
+def _rp(request: Request) -> tuple[str, str]:
+    """Relying-party id and expected origin, from the host the browser actually used."""
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "localhost").split(",")[0].strip()
+    name = host.split(":")[0]
+    scheme = "http" if name in ("localhost", "127.0.0.1") else "https"
+    return name, f"{scheme}://{host}"
+
+
+def _secure(request: Request) -> bool:
+    return _rp(request)[1].startswith("https://")
+
+
+def _err(status: int, code: str, msg: str) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": msg, "details": []}}, status_code=status)
+
+
+def _set_challenge(resp: Response, request: Request, challenge: bytes, kind: str, extra: dict | None = None) -> None:
+    sealed = vault.seal({"c": bytes_to_base64url(challenge), "k": kind, "t": time.time(), **(extra or {})})
+    resp.set_cookie(CHALLENGE_COOKIE, sealed, max_age=300, httponly=True, secure=_secure(request), samesite="strict", path="/api/auth")
+
+
+def _get_challenge(request: Request, kind: str) -> dict | None:
+    raw = request.cookies.get(CHALLENGE_COOKIE)
+    if not raw:
+        return None
+    try:
+        c = vault.unseal(raw)
+    except vault.SealError:
+        return None
+    if c.get("k") != kind or time.time() - c.get("t", 0) > 300:
+        return None
+    return c
+
+
+def _start_session(resp: Response, request: Request, user_id: str) -> None:
+    token = secrets.token_urlsafe(32)
+    store.run(insert(store.sessions).values(token_hash=hashlib.sha256(token.encode()).hexdigest(), user_id=user_id,
+                                            expires_at=time.time() + SESSION_DAYS * 86400))
+    resp.set_cookie(SESSION_COOKIE, token, max_age=SESSION_DAYS * 86400, httponly=True, secure=_secure(request), samesite="lax", path="/")
+    resp.delete_cookie(CHALLENGE_COOKIE, path="/api/auth")
+
+
+def current_user(request: Request) -> dict | None:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        return None
+    s = store.one(select(store.sessions).where(store.sessions.c.token_hash == hashlib.sha256(token.encode()).hexdigest()))
+    if not s or s["expires_at"] < time.time():
+        return None
+    return store.one(select(store.users).where(store.users.c.id == s["user_id"]))
+
+
+def public_user(u: dict) -> dict:
+    plus = u["plan"] == "plus" and (u.get("plan_until") or 0) > time.time()
+    return {"id": u["id"], "name": u["name"], "plan": "plus" if plus else "free", "plan_until": u.get("plan_until"), "created_at": u["created_at"]}
+
+
+class RegisterStart(BaseModel):
+    name: str = Field(default="", max_length=60)
+
+
+@router.post("/api/auth/register/options")
+def register_options(req: RegisterStart, request: Request):
+    if not store.configured():
+        return _err(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
+    rp_id, _ = _rp(request)
+    user_id = store.new_id()
+    name = req.name.strip() or "Plainsight member"
+    opts = generate_registration_options(
+        rp_id=rp_id, rp_name="Plainsight", user_id=user_id.encode(), user_name=name, user_display_name=name,
+        authenticator_selection=AuthenticatorSelectionCriteria(resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.PREFERRED))
+    resp = JSONResponse(json.loads(options_to_json(opts)))
+    _set_challenge(resp, request, opts.challenge, "register", {"u": user_id, "n": name})
+    return resp
+
+
+@router.post("/api/auth/register/verify")
+async def register_verify(request: Request):
+    c = _get_challenge(request, "register")
+    if not c:
+        return _err(400, "challenge_expired", "That took too long. Try again.")
+    rp_id, origin = _rp(request)
+    body = await request.json()
+    try:
+        v = verify_registration_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin)
+    except Exception:  # noqa: BLE001 - any verification failure is the same answer to the browser
+        return _err(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+    t = time.time()
+    store.run(insert(store.users).values(id=c["u"], name=c["n"], created_at=t, plan="free"),
+              insert(store.passkeys).values(id=bytes_to_base64url(v.credential_id), user_id=c["u"], public_key=v.credential_public_key,
+                                            sign_count=v.sign_count, transports=body.get("response", {}).get("transports"), created_at=t))
+    resp = JSONResponse({"user": public_user(store.one(select(store.users).where(store.users.c.id == c["u"])))})
+    _start_session(resp, request, c["u"])
+    return resp
+
+
+@router.post("/api/auth/login/options")
+def login_options(request: Request):
+    if not store.configured():
+        return _err(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
+    rp_id, _ = _rp(request)
+    opts = generate_authentication_options(rp_id=rp_id, user_verification=UserVerificationRequirement.PREFERRED)
+    resp = JSONResponse(json.loads(options_to_json(opts)))
+    _set_challenge(resp, request, opts.challenge, "login")
+    return resp
+
+
+@router.post("/api/auth/login/verify")
+async def login_verify(request: Request):
+    c = _get_challenge(request, "login")
+    if not c:
+        return _err(400, "challenge_expired", "That took too long. Try again.")
+    rp_id, origin = _rp(request)
+    body = await request.json()
+    pk = store.one(select(store.passkeys).where(store.passkeys.c.id == str(body.get("id", ""))[:512]))
+    if not pk:
+        return _err(404, "unknown_passkey", "This passkey isn't registered with Plainsight. Create an account instead.")
+    try:
+        v = verify_authentication_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin,
+                                           credential_public_key=pk["public_key"], credential_current_sign_count=pk["sign_count"])
+    except Exception:  # noqa: BLE001
+        return _err(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+    store.run(update(store.passkeys).where(store.passkeys.c.id == pk["id"]).values(sign_count=v.new_sign_count))
+    u = store.one(select(store.users).where(store.users.c.id == pk["user_id"]))
+    resp = JSONResponse({"user": public_user(u)})
+    _start_session(resp, request, u["id"])
+    return resp
+
+
+@router.post("/api/auth/logout")
+def logout(request: Request):
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        store.run(delete(store.sessions).where(store.sessions.c.token_hash == hashlib.sha256(token.encode()).hexdigest()))
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(SESSION_COOKIE, path="/")
+    return resp
+
+
+def b64(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+__all__ = ["router", "current_user", "public_user", "PublicKeyCredentialDescriptor"]

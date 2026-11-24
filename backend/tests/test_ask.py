@@ -1,0 +1,141 @@
+from datetime import date
+
+import pytest
+
+from plainsight import ai, ask, households, money
+
+
+@pytest.fixture(scope="module")
+def maya():
+    h = households.build("maya", date(2026, 11, 22))
+    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+
+
+@pytest.fixture(autouse=True)
+def no_llm(monkeypatch):
+    monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+
+@pytest.mark.parametrize("q,intent", [
+    ("How much did I spend on groceries this month?", "spending"),
+    ("Can I afford $400 this week?", "afford"),
+    ("What bills are due in the next 2 weeks?", "bills"),
+    ("What am I paying for subscriptions?", "subscriptions"),
+    ("Where is my money going?", "top_categories"),
+    ("How much did I make last month?", "income"),
+    ("what's my net worth", "net_worth"),
+    ("tell me a joke", "help"),
+])
+def test_rules_route_common_questions(maya, q, intent):
+    assert ask.answer(q, maya)["intent"] == intent
+
+
+def test_spending_total_matches_the_listed_transactions(maya):
+    r = ask.answer("How much did I spend on groceries this month?", maya)
+    assert r["router"] == "rules"
+    assert r["transactions"] and all(t["date"] >= "2026-11-01" for t in r["transactions"])
+    assert r["headline"] == money_fmt(-sum(t["amount_cents"] for t in r["transactions"]))
+
+
+def money_fmt(c):
+    from plainsight.explain import money as fmt
+    return fmt(c, "USD")
+
+
+def test_afford_subtracts_bills_due_in_the_window(maya):
+    r = ask.answer("Can I afford $400 this week?", maya)
+    facts = {f["label"]: f["value"] for f in r["facts"]}
+    assert r["verdict"] in ("yes", "big", "comfortable", "splurge") and facts["You asked about"] == "$400"
+    assert any(k.startswith("Free after bills due by") for k in facts)
+    big = ask.answer("Can I afford $1,000,000?", maya)
+    assert big["verdict"] == "no"
+
+
+def test_periods_and_amounts_are_not_confused():
+    assert ask.parse_amount("bills in the next 14 days") is None
+    assert ask.parse_amount("can I afford $1,250.50") == 125_050
+    assert ask.parse_period("what's due in the next 3 weeks")[1] == 21
+    assert ask.parse_period("spending last month")[0] == "last_month"
+
+
+def test_llm_routes_but_cannot_invent_an_amount(maya, monkeypatch):
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", lambda *a, **k: None)  # the agent is unavailable, so the model only routes
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: {"intent": "afford", "category": None, "subcategory": None, "merchant": None,
+                                                          "period": "this_month", "days": 7, "amount": 99999})
+    r = ask.answer("is a new couch a good idea this week?", maya)
+    assert r["router"] == "llm" and r["intent"] == "afford"
+    assert "verdict" not in r  # no amount in the question, so the model's number is ignored
+
+
+def test_bad_llm_output_falls_back_to_rules(maya, monkeypatch):
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", lambda *a, **k: None)
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: {"intent": "transfer_all_my_money"})
+    r = ask.answer("What am I paying for subscriptions?", maya)
+    assert r["router"] == "rules" and r["intent"] == "subscriptions"
+
+
+def test_ask_endpoint(monkeypatch):
+    from fastapi.testclient import TestClient
+    from plainsight.app import app
+    c = TestClient(app)
+    r = c.post("/api/ask", json={"source": "demo", "persona_id": "diego", "question": "What bills are due this week?"})
+    assert r.status_code == 200 and r.json()["intent"] == "bills"
+    assert c.post("/api/ask", json={"source": "demo", "persona_id": "nobody", "question": "hi"}).status_code == 400
+    assert c.post("/api/ask", json={"source": "demo", "persona_id": "diego", "question": ""}).status_code == 422
+
+
+def test_llm_client_speaks_openai_compatible_json(monkeypatch):
+    seen = {}
+
+    class Resp:
+        def raise_for_status(self): pass
+        def json(self): return {"choices": [{"message": {"content": '```json\n{"intent": "bills"}\n```'}}]}
+
+    def fake_post(url, json, headers, timeout):
+        seen.update(url=url, body=json, auth=headers["Authorization"])
+        return Resp()
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test")
+    monkeypatch.setattr(ai.httpx, "post", fake_post)
+    assert ai.chat_json("Reply in JSON.", "q") == {"intent": "bills"}
+    assert seen["url"] == "https://api.deepseek.com/chat/completions" and seen["auth"] == "Bearer sk-test"
+    assert seen["body"]["model"] == "deepseek-chat" and seen["body"]["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("persona", ["maya", "diego", "priya"])
+def test_every_follow_up_is_answerable(persona):
+    h = households.build(persona, date(2026, 11, 22))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    seen, queue = set(), list(ask.SUGGESTIONS)
+    while queue and len(seen) < 60:
+        q = queue.pop(0)
+        if q in seen:
+            continue
+        seen.add(q)
+        r = ask.answer(q, o)
+        assert r["intent"] != "help", q
+        assert r["answer"], q
+        queue += r["followups"]
+    assert len(seen) > len(ask.SUGGESTIONS)
+
+
+def test_merchant_follow_up_keeps_the_merchant(maya):
+    r = ask.answer("How much did I spend at netflix this year?", maya)
+    assert "How much did I spend at netflix last month?" in r["followups"]
+
+
+def test_a_purchase_is_weighed_against_habits_not_just_the_balance(maya):
+    dinner = ask.answer("Should I spend $200 on dinner this week?", maya, use_llm=False)
+    assert dinner["verdict"] == "splurge" and "typical meal out" in dinner["answer"]
+    phone = ask.answer("Can I afford a $1,199 iPhone?", maya, use_llm=False)
+    assert phone["verdict"] in ("big", "stretch") and "months of what you usually have left" in phone["answer"]
+    assert "×" not in phone["answer"]  # a phone is not compared with a typical shopping trip
+
+
+def test_how_am_i_doing(maya):
+    r = ask.answer("How am I doing financially?", maya, use_llm=False)
+    labels = {f["label"] for f in r["facts"]}
+    assert r["intent"] == "health" and "Savings rate" in labels and "Cash covers essentials for" in labels

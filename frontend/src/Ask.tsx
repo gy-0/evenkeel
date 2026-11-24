@@ -1,0 +1,354 @@
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUp, ChevronDown, RotateCcw, Sparkles } from "lucide-react";
+import { postJson, type ApiError, type GoalSpec } from "@/api";
+import MerchantLogo from "@/components/MerchantLogo";
+import { Odometer } from "@/components/motion";
+import AnswerCards, { Tip, type Card as AnswerCard } from "@/components/AnswerCards";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { day, money, pretty } from "@/format";
+import { cn } from "@/lib/utils";
+
+export type AskAnswer = {
+  question: string; intent: string; router: "rules" | "llm"; currency: string; as_of: string;
+  headline: string | null; answer: string; verdict?: "yes" | "comfortable" | "splurge" | "big" | "stretch" | "tight" | "no";
+  facts: { label: string; value: string }[]; method: string[];
+  transactions: { id: string; date: string; name: string; merchant: string | null; amount_cents: number; category_name: string; account_name: string; logo?: string | null }[];
+  items: { merchant: string; date?: string; amount_cents: number; prior_avg_cents?: number; variable?: boolean; logo?: string | null }[];
+  suggestions: string[];
+  followups: string[];
+  tools?: { name: string; args: Record<string, unknown> }[];
+  checked?: boolean;
+  widgets?: AnswerCard[];
+  tip?: string;
+  goal?: GoalSpec;
+  asks_left?: number | null;
+};
+
+type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
+
+const EXAMPLES = [
+  "Should I spend $200 on dinner this week?",
+  "Can I afford a $1,199 iPhone right now?",
+  "How am I doing financially?",
+  "What am I paying for subscriptions?",
+  "这个月外出吃饭花了多少？",
+  "How can I save more each month?",
+  "What bills are due in the next 2 weeks?",
+];
+const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Types an example question out, holds it, erases it, then moves to the next one. */
+function useTypewriter(active: boolean): string {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    if (!active) return;
+    if (reduceMotion()) { setText(EXAMPLES[0]); return; }
+    let i = 0, n = 0, deleting = false, timer = 0;
+    const tick = () => {
+      const full = EXAMPLES[i];
+      if (!deleting) {
+        n += 1;
+        setText(full.slice(0, n));
+        if (n === full.length) { deleting = true; timer = window.setTimeout(tick, 2200); return; }
+        timer = window.setTimeout(tick, 38 + Math.random() * 40);
+      } else {
+        n -= 2;
+        setText(full.slice(0, Math.max(0, n)));
+        if (n <= 0) { deleting = false; n = 0; i = (i + 1) % EXAMPLES.length; timer = window.setTimeout(tick, 380); return; }
+        timer = window.setTimeout(tick, 16);
+      }
+    };
+    timer = window.setTimeout(tick, 500);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+  return text;
+}
+
+export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, className }: {
+  body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null; endpoint?: string; onGoal?: (g: GoalSpec) => void; className?: string;
+}) {
+  const [q, setQ] = useState("");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const [focused, setFocused] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const thread = useRef<HTMLOListElement>(null);
+  const nextId = useRef(1);
+  const busy = turns.some((t) => t.state === "loading");
+  const typed = useTypewriter(!q && !focused && turns.length === 0);
+  const last = turns[turns.length - 1];
+  const root = useRef<HTMLDivElement>(null);
+  // A question sent from the command palette: bring Ask into view and ask it.
+  useEffect(() => {
+    if (!prefill) return;
+    root.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    ask(prefill.q);
+  }, [prefill?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const el = thread.current?.lastElementChild as HTMLElement | null;
+    el?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest" });
+  }, [turns.length, last?.state]);
+
+  async function ask(question: string) {
+    const text = question.trim();
+    if (!text || busy) return;
+    const id = nextId.current++;
+    setQ("");
+    setTurns((ts) => [...ts.slice(-19), { id, question: text, state: "loading" }]);
+    try {
+      const history = turns.filter((t) => t.state === "done" && t.res).slice(-6).map((t) => ({ question: t.question, answer: t.res!.answer }));
+      const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history });
+      setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "done", res } : t)));
+    } catch (e) {
+      setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "error", err: e as ApiError } : t)));
+    }
+    input.current?.focus({ preventScroll: true });
+  }
+
+  function onKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowUp" && !q && turns.length) { e.preventDefault(); setQ(turns[turns.length - 1].question); }
+    else if (e.key === "Escape") setQ("");
+  }
+
+  const follow = last?.state === "done" ? (last.res!.followups.length ? last.res!.followups : last.res!.suggestions) : [];
+  const chips = turns.length === 0 ? EXAMPLES.slice(0, 4) : busy ? [] : follow;
+
+  return (
+    <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", className)} aria-label="Ask about your money">
+      <span className={cn("ask-aurora", busy && "on")} aria-hidden="true" />
+      <div className="relative flex items-start justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-6">
+        <div className="flex items-center gap-3">
+          <span className={cn("ai-orb size-9 shrink-0", busy && "is-thinking")} aria-hidden="true" />
+          <div>
+            <h2 className="font-semibold leading-tight">Ask Plainsight</h2>
+            <p className="text-xs text-muted-foreground">Your planner. Every number checked.</p>
+          </div>
+        </div>
+        {turns.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => { setTurns([]); setOpen(new Set()); input.current?.focus(); }}>
+            <RotateCcw /><span className="sr-only sm:not-sr-only">New conversation</span>
+          </Button>
+        )}
+      </div>
+
+      {turns.length > 0 && (
+        <ol ref={thread} className="ask-thread relative mt-4 flex max-h-[min(72vh,760px)] flex-col gap-5 overflow-y-auto px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]">
+          <AnimatePresence initial={false}>
+            {turns.map((t, i) => {
+              const latest = i === turns.length - 1;
+              const expanded = latest || open.has(t.id);
+              return (
+                <motion.li key={t.id} className={cn("ask-turn flex flex-col gap-2", latest && "latest")}
+                  initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: "easeOut" }}>
+                  <div className="ask-q flex justify-end"><span className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2 text-sm text-primary-foreground">{t.question}</span></div>
+                  {t.state === "loading" && (
+                    <Thinking question={t.question} />
+                  )}
+                  {t.state === "error" && (
+                    <div className="ask-a rounded-2xl rounded-tl-md bg-muted px-4 py-3 text-sm">
+                      <p className="text-destructive" role="alert">{t.err?.message ?? "Something went wrong."}</p>
+                      <Button variant="link" size="sm" className="h-auto px-0" onClick={() => { setTurns((ts) => ts.filter((x) => x.id !== t.id)); ask(t.question); }}>Try again</Button>
+                    </div>
+                  )}
+                  {t.state === "done" && t.res && (expanded
+                    ? <Answer res={t.res} latest={latest} onGoal={onGoal} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
+                    : (
+                      <button className="ask-a ask-collapsed flex w-full items-baseline gap-3 rounded-2xl rounded-tl-md bg-muted/70 px-4 py-2.5 text-left text-sm hover:bg-muted"
+                        onClick={() => setOpen((s) => new Set(s).add(t.id))} aria-expanded="false">
+                        {t.res.headline && <b className={cn("tnum shrink-0 font-semibold", verdictColor(t.res.verdict))}>{t.res.headline}</b>}
+                        <span className="min-w-0 truncate text-muted-foreground">{t.res.answer}</span>
+                        <ChevronDown className="ml-auto size-4 shrink-0 self-center text-muted-foreground" />
+                      </button>
+                    ))}
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </ol>
+      )}
+
+      <div className="relative space-y-3 px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
+        {chips.length > 0 && (
+          <div className="chips flex flex-wrap items-center gap-2">
+            {turns.length > 0 && <span className="text-xs text-muted-foreground">Ask next</span>}
+            {chips.map((s) => (
+              <button key={s} onClick={() => ask(s)}
+                className="chip rounded-full border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
+          <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 dark:bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)]">
+            {turns.length === 0 && <span className="ask-shimmer" aria-hidden="true" />}
+            <Sparkles className="size-4 shrink-0 text-brand" />
+            <div className="relative min-w-0 flex-1">
+              <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
+                onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} maxLength={300}
+                aria-label="Your question" autoComplete="off" enterKeyHint="send"
+                className="w-full bg-transparent py-2 text-[15px] text-foreground outline-none" />
+              {!q && (
+                <span className="pointer-events-none absolute inset-0 flex items-center truncate text-[15px] text-muted-foreground" aria-hidden="true">
+                  {turns.length ? "Ask a follow-up…" : focused ? "Ask anything about your money…" : <>{typed}<span className="ml-px inline-block h-5 w-px animate-pulse bg-emerald-500" /></>}
+                </span>
+              )}
+            </div>
+            <Button type="submit" size="icon" className="ask-send size-9 shrink-0 rounded-xl" disabled={busy || !q.trim()} aria-label="Ask"><ArrowUp /></Button>
+          </div>
+        </form>
+      </div>
+    </Card>
+  );
+}
+
+function verdictColor(v?: AskAnswer["verdict"]) {
+  return v === "yes" || v === "comfortable" ? "text-emerald-700" : v === "splurge" || v === "big" ? "text-sky-700" : v === "tight" || v === "stretch" ? "text-amber-600" : v === "no" ? "text-destructive" : "";
+}
+
+/** What Ask is doing while the model and the calculations run, in the order it really does them. */
+function steps(q: string): string[] {
+  const s = q.toLowerCase();
+  const buy = /afford|should i|buy|spend \$|worth|买|花|吃饭|值得/.test(s);
+  const health = /doing|save|saving|budget|存|预算|财务/.test(s);
+  return [
+    "Reading your accounts",
+    buy ? "Comparing it with how you usually spend" : health ? "Averaging your last six months" : "Finding the transactions that matter",
+    buy ? "Checking bills before your next payday" : "Checking what's coming up",
+    "Writing it up, numbers checked",
+  ];
+}
+
+function Thinking({ question }: { question: string }) {
+  const list = steps(question);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setN((x) => Math.min(x + 1, list.length - 1)), 1300);
+    return () => window.clearInterval(t);
+  }, [list.length]);
+  return (
+    <div className="ask-a flex w-full max-w-sm flex-col gap-1.5 rounded-2xl rounded-tl-md border border-white/60 bg-white/70 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-white/5" role="status" aria-label="Working it out">
+      {list.slice(0, n + 1).map((label, i) => (
+        <motion.p key={label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
+          className={cn("flex items-center gap-2 text-sm", i < n ? "text-muted-foreground" : "")}>
+          {i < n
+            ? <span className="flex size-4 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-700">✓</span>
+            : <span className="ai-orb is-thinking size-4" />}
+          <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>
+        </motion.p>
+      ))}
+    </div>
+  );
+}
+
+/** Reveals an answer the way it would be spoken: a few words at a time (characters, for Chinese and Japanese). */
+function Streamed({ text, live }: { text: string; live: boolean }) {
+  const parts = useRef<string[]>([]);
+  parts.current = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text) ? Array.from(text) : text.split(/(?<=\s)/);
+  const [n, setN] = useState(live ? 0 : parts.current.length);
+  useEffect(() => {
+    if (!live) return;
+    const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text);
+    const t = window.setInterval(() => setN((x) => { if (x >= parts.current.length) { window.clearInterval(t); return x; } return x + (cjk ? 3 : 2); }), 28);
+    return () => window.clearInterval(t);
+  }, [text, live]);
+  return <>{parts.current.slice(0, n).join("")}{n < parts.current.length && <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-emerald-500/70" />}</>;
+}
+
+function GoalButton({ goal, onGoal }: { goal: GoalSpec; onGoal: (g: GoalSpec) => void }) {
+  const [done, setDone] = useState(false);
+  return (
+    <Button size="sm" className="mt-3 rounded-full" disabled={done} onClick={() => { onGoal(goal); setDone(true); }}>
+      {done ? "Tracking it on your Overview" : `Track “${goal.label}” every month`}
+    </Button>
+  );
+}
+
+function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: boolean; onCollapse?: () => void; onGoal?: (g: GoalSpec) => void }) {
+  const cur = res.currency;
+  const moneyHeadline = !!res.headline && /^[−+-]?C?\$[\d,]/.test(res.headline);
+  const [all, setAll] = useState(false);
+  const cardsCoverItems = !!res.widgets?.some((w) => w.type === "timeline" || (w.type === "bars" && w.rows.some((r) => r.logo !== undefined)) || (w.type === "trend" && ["income", "cash_flow"].includes(res.intent)) || res.intent === "top_categories");
+  const rows = [...(cardsCoverItems ? [] : res.items.map((i, n) => ({ key: i.merchant + n, kind: "item" as const, i }))), ...res.transactions.map((t) => ({ key: t.id, kind: "txn" as const, t }))];
+  const shown = all ? rows : rows.slice(0, 4);
+  return (
+    <div className="ask-a rounded-2xl rounded-tl-md border bg-card p-4 sm:p-5" aria-live={latest ? "polite" : undefined}>
+      {res.headline && (
+        <motion.div initial={latest ? { opacity: 0, y: 6, filter: "blur(6px)" } : false} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}
+          className={cn("ask-head tnum font-display text-[32px] leading-[1.1] tracking-[-0.01em] sm:text-4xl", verdictColor(res.verdict))}>
+          {latest && moneyHeadline ? <Odometer value={res.headline} /> : res.headline}
+        </motion.div>
+      )}
+      <p className="mt-2 text-[15px] leading-relaxed text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
+      {res.widgets?.length ? <AnswerCards cards={res.widgets} cur={cur} live={latest} /> : res.facts.some((f) => f.label !== "You asked about") && (
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {res.facts.filter((f) => f.label !== "You asked about").slice(0, 6).map((f, i) => (
+            <motion.div key={f.label} initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.5 + i * 0.06 : 0, duration: 0.3 }}
+              className="rounded-xl bg-muted/60 px-3 py-2">
+              <dt className="text-[11px] leading-snug text-muted-foreground">{f.label}</dt>
+              <dd className="tnum text-sm font-semibold">{f.value}</dd>
+            </motion.div>
+          ))}
+        </dl>
+      )}
+      {res.tip && <Tip text={res.tip} />}
+      {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} />}
+      {typeof res.asks_left === "number" && res.asks_left <= 3 && <p className="mt-3 text-xs text-muted-foreground">{res.asks_left} AI answers left this month on the free plan. Plus answers without limits.</p>}
+      {rows.length > 0 && (
+        <ul className="mt-3 divide-y">
+          {shown.map((r) => r.kind === "item" ? (
+            <li key={r.key} className="flex items-center gap-3 py-2.5">
+              <MerchantLogo name={r.i.merchant} logo={r.i.logo} size="sm" />
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(r.i.merchant)}</p>{r.i.date && <p className="text-xs text-muted-foreground">{day(r.i.date, false)}</p>}</div>
+              <span className="tnum text-sm font-medium">{r.i.variable ? "~" : ""}{money(r.i.amount_cents, cur, true)}</span>
+            </li>
+          ) : (
+            <li key={r.key} className="flex items-center gap-3 py-2.5">
+              <MerchantLogo name={r.t.merchant || r.t.name} logo={r.t.logo} size="sm" />
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(r.t.merchant || r.t.name)}</p><p className="truncate text-xs text-muted-foreground">{day(r.t.date, false)} · {r.t.account_name}</p></div>
+              <span className="tnum text-sm font-medium">{money(-r.t.amount_cents, cur, true)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > 4 && <Button variant="link" size="sm" className="show-all h-auto px-0" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</Button>}
+      <div className="mt-3 flex items-start justify-between gap-3">
+        {res.method.length > 0 && (
+          <details className="ask-method group text-sm">
+            <summary className="cursor-pointer list-none font-medium text-accent-foreground marker:hidden">
+              <span className="inline-flex items-center gap-1">How this was worked out <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></span>
+            </summary>
+            {res.widgets?.length ? (
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+                {res.facts.map((f) => <div key={f.label} className="contents"><dt className="text-muted-foreground">{f.label}</dt><dd className="tnum font-medium">{f.value}</dd></div>)}
+              </dl>
+            ) : null}
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">{res.method.map((m) => <li key={m}>{m}</li>)}</ul>
+            {res.tools && res.tools.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {res.tools.map((t, i) => (
+                  <code key={i} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    {t.name}({Object.entries(t.args).map(([k, v]) => `${k}=${typeof v === "string" ? v.toLowerCase().replace(/_/g, " ") : v}`).join(", ")})
+                  </code>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              {res.router === "llm"
+                ? res.tools?.length
+                  ? res.checked === false
+                    ? "Plainsight AI called these calculations; its wording mentioned a number they didn't produce, so the calculation's own words are shown instead."
+                    : "Plainsight AI called these calculations and wrote the answer from their results. Every number in it was checked against them."
+                  : "Plainsight AI read your question and picked the calculation; it saw no balances or amounts."
+                : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app."}
+            </p>
+          </details>
+        )}
+        {onCollapse && <Button variant="ghost" size="xs" onClick={onCollapse}>Collapse</Button>}
+      </div>
+    </div>
+  );
+}

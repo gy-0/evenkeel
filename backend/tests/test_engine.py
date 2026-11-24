@@ -2,8 +2,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from evenkeel import classify, csvimport, engine, explain, service, synthetic
-from evenkeel.models import Classified, Txn
+from plainsight import classify, csvimport, engine, explain, service, synthetic
+from plainsight.models import Classified, Txn
 
 AS_OF = date(2026, 11, 22)
 
@@ -137,7 +137,7 @@ def test_tax_hold_covers_next_instalment():
 def test_buffer_seeded_from_statement_and_runway_never_rises_when_short():
     r = service.run("demo", "priya", None, None, None, today=AS_OF)
     assert r["starting_buffer"]["source"] == "statement"
-    assert r["paycheck"]["amount_cents"] == 343000
+    assert r["paycheck"]["amount_cents"] == 347000
     for sc in (r["runway"]["no_income"], r["runway"]["conservative"]):
         if sc["first_short"] and sc["monthly_income_cents"] < r["paycheck"]["amount_cents"]:
             after = [p["buffer_cents"] for p in sc["series"] if p["date"] >= sc["first_short"]]

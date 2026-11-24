@@ -1,0 +1,155 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const nav = (page: Page, name: string) => page.getByRole("navigation", { name: "Sections" }).first().getByRole("button", { name: new RegExp(`^${name}`) });
+
+test("welcome screen offers the demo households", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "All your money, in plain sight." })).toBeVisible();
+  await expect(page.getByText("Maya", { exact: false }).first()).toBeVisible();
+});
+
+test("demo household loads and every section renders", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/?demo=maya");
+  await expect(page.getByText("Net worth").first()).toBeVisible();
+  for (const [name, heading] of [["Accounts", "Accounts"], ["Transactions", "Transactions"], ["Recurring", "Recurring"], ["Paycheck", "Paycheck"], ["Privacy", "Privacy & data"], ["Overview", "Here's where your money stands"]]) {
+    await nav(page, name).click();
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("net worth chart: axes, ranges and scrubbing", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  const card = page.locator("[data-slot=card]").first();
+  const ticks = card.locator(".recharts-cartesian-axis-tick-value");
+  await expect(ticks.filter({ hasText: /^\$\d+k$/ }).first()).toBeVisible();
+  await card.getByRole("radio", { name: "1Y" }).click();
+  await expect(card.getByText("past year")).toBeVisible();
+  const box = (await card.locator(".recharts-surface").first().boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2);
+  await expect(card.getByText(/^since /)).toBeVisible();
+});
+
+test("accounts span several banks and open into a detail panel", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=accounts");
+  await expect(page.getByText(/at 5 institutions/)).toBeVisible();
+  await page.getByRole("radio", { name: "By institution" }).click();
+  await expect(page.getByRole("heading", { name: /Fidelity/ })).toBeVisible();
+  await page.getByRole("button", { name: /Blue Cash Preferred/ }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Recent transactions")).toBeVisible();
+  await expect(sheet.getByText("APR")).toBeVisible();
+  await sheet.getByRole("button", { name: /View all/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Account" })).toContainText("Blue Cash Preferred");
+});
+
+test("Ask holds a conversation: answers, follow-ups and history", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  const ask = page.locator(".ask");
+  await ask.getByRole("button", { name: "What am I paying for subscriptions?" }).click();
+  await expect(ask.locator(".ask-turn.latest .ask-head [aria-label]")).toHaveAttribute("aria-label", /^\$[\d,.]+\/mo$/);
+
+  await ask.getByLabel("Your question").fill("Can I afford $1,000,000?");
+  await ask.getByLabel("Your question").press("Enter");
+  await expect(ask.locator(".ask-turn")).toHaveCount(2);
+  await expect(ask.locator(".ask-turn.latest .ask-head")).toHaveText("Not right now");
+  await expect(ask.locator(".ask-collapsed")).toHaveCount(1);
+
+  const next = ask.locator(".chips .chip").first();
+  const followUp = (await next.textContent())!;
+  await next.click();
+  await expect(ask.locator(".ask-turn")).toHaveCount(3);
+  await expect(ask.locator(".ask-turn.latest .ask-q")).toHaveText(followUp);
+  await expect(ask.locator(".ask-turn.latest .ask-a p").first()).not.toBeEmpty();
+
+  await ask.getByLabel("Your question").press("ArrowUp");
+  await expect(ask.getByLabel("Your question")).toHaveValue(followUp);
+
+  await ask.locator(".ask-turn.latest").getByText("How this was worked out").click();
+  await expect(ask.locator(".ask-turn.latest").getByText("no AI was used")).toBeVisible();
+  await ask.getByRole("button", { name: "New conversation" }).click();
+  await expect(ask.locator(".ask-turn")).toHaveCount(0);
+});
+
+test("Ask points to examples when it can't help", async ({ page }) => {
+  await page.goto("/?demo=diego");
+  const ask = page.locator(".ask");
+  await ask.getByLabel("Your question").fill("what's the weather tomorrow");
+  await ask.getByLabel("Your question").press("Enter");
+  await expect(ask.locator(".ask-turn.latest .ask-a p").first()).toContainText("I can answer questions");
+  await expect(ask.locator(".chips .chip").first()).toBeVisible();
+});
+
+test("a recurring charge can be ignored and restored from its menu", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=recurring");
+  const first = page.getByRole("button", { name: /^Options for / }).first();
+  const name = (await first.getAttribute("aria-label"))!.replace("Options for ", "");
+  await first.click();
+  await page.getByRole("menuitem", { name: "Not a recurring charge" }).click();
+  await page.getByRole("tab", { name: /Ignored/ }).click();
+  await expect(page.getByRole("button", { name: `Options for ${name}` })).toBeVisible();
+  await page.getByRole("button", { name: `Options for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Count it again" }).click();
+  await expect(page.getByRole("tab", { name: /Ignored/ })).toHaveCount(0);
+});
+
+test("Paycheck shows a paycheck and recalculates from settings", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=smoothing");
+  await expect(page.getByText("Your next paycheck")).toBeVisible();
+  await page.getByRole("button", { name: "Paycheck settings" }).click();
+  await expect(page.getByRole("dialog", { name: "Paycheck settings" })).toBeVisible();
+  await page.getByLabel(/Starting buffer a year ago/).fill("20000");
+  await page.getByRole("button", { name: "Recalculate" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Your next paycheck")).toBeVisible();
+});
+
+test("CSV import works end to end", async ({ page, request }) => {
+  const csv = await (await request.get("/api/sample.csv")).text();
+  await page.goto("/");
+  await page.locator('input[type="file"]').setInputFiles({ name: "bank.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByText("Net worth").first()).toBeVisible();
+});
+
+test("⌘K palette opens, finds an account and hands a question to Ask", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  await expect(page.getByText("Net worth").first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByPlaceholder(/Ask a question/)).toBeVisible();
+  await dialog.getByPlaceholder(/Ask a question/).fill("What am I paying for subscriptions?");
+  await dialog.getByRole("option", { name: /Ask Plainsight/ }).click();
+  await expect(page.locator(".ask-turn.latest .ask-head")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog").getByPlaceholder(/Ask a question/).fill("Fidelity");
+  await page.getByRole("dialog").getByRole("option", { name: /SEP IRA/ }).click();
+  await expect(page.getByRole("dialog").getByText("Recent transactions")).toBeVisible();
+});
+
+test("create an account with a passkey, sign out and back in", async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await page.getByPlaceholder("First name").fill("Ana");
+  await page.getByRole("button", { name: "Create account with a passkey" }).click();
+  await expect(page.getByText("Signed in as")).toContainText("Ana");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page.getByText("Signed in as")).toContainText("Ana");
+});
+
+test("demo overview shows the 30-day forecast, goals and editable transactions prompt", async ({ page }) => {
+  await page.goto("/?demo=diego");
+  await expect(page.getByText("Next 30 days", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Counts paychecks from/)).toBeVisible();
+  await page.getByRole("navigation", { name: "Sections" }).first().getByRole("button", { name: /^Transactions/ }).click();
+  await page.locator("li.cursor-pointer").first().click();
+  await expect(page.getByRole("dialog")).toContainText("needs a free account");
+});

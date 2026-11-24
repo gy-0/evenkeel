@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from evenkeel.app import app
+from plainsight.app import app
 
 client = TestClient(app)
 
@@ -18,3 +18,12 @@ def test_demo_and_errors():
 def test_evals():
     e = client.get("/api/evals").json()
     assert e["explanations"]["rate"] == 1.0
+
+
+def test_settings_accept_the_former_env_names(monkeypatch):
+    from plainsight.config import env
+    monkeypatch.delenv("PLAINSIGHT_SEAL_KEY", raising=False)
+    monkeypatch.setenv("EVENKEEL_SEAL_KEY", "old")
+    assert env("SEAL_KEY") == "old"
+    monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "new")
+    assert env("SEAL_KEY") == "new"

@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import { Bell, Check, CreditCard, Fingerprint, LogOut, Moon, Sparkles, Sun, Trash2, Wand2, X } from "lucide-react";
+import { getJson, postJson, type ApiError, type Overview } from "@/api";
+import { enablePush } from "@/auth";
+import { PageHeader } from "@/components/AppShell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CATEGORY_LABELS } from "@/format";
+import { useTheme, type Theme } from "@/theme";
+
+export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, setError }: {
+  d: Overview; onSignUp: () => void; onSignOut: () => void; onDeleted: () => void;
+  onPrefs: (body: Record<string, unknown>) => Promise<void>; setError: (e: ApiError | null) => void;
+}) {
+  const m = d.member;
+  const [theme, setTheme] = useTheme();
+  const [billing, setBilling] = useState<{ enabled: boolean } | null>(null);
+  const [push, setPush] = useState<"off" | "on" | "unsupported" | "busy">(() => typeof Notification === "undefined" || !("serviceWorker" in navigator) ? "unsupported" : Notification.permission === "granted" ? "on" : "off");
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => { getJson<{ enabled: boolean }>("/api/billing/status").then(setBilling).catch(() => setBilling({ enabled: false })); }, []);
+  const go = async (url: string, body: unknown = {}) => {
+    try { const r = await postJson<{ url: string }>(url, body); window.location.href = r.url; } catch (e) { setError(e as ApiError); }
+  };
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Settings" description="Your account, plan, alerts and how Plainsight looks." />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Fingerprint className="size-4" />Account</CardTitle>
+          <CardDescription>{m ? `Signed in as ${m.name} with a passkey. Member since ${new Date(m.created_at * 1000).toLocaleDateString(undefined, { month: "long", year: "numeric" })}.` : "You're browsing without an account: linked banks live only in this browser."}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          {m ? <Button variant="outline" onClick={onSignOut}><LogOut />Sign out</Button> : <Button onClick={onSignUp}><Fingerprint />Create a free account</Button>}
+        </CardContent>
+      </Card>
+
+      <Card className={m?.plan === "plus" ? "" : "relative overflow-hidden"}>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-emerald-500" />Plan {m && <Badge variant={m.plan === "plus" ? "default" : "secondary"}>{m.plan === "plus" ? "Plus" : "Free"}</Badge>}</CardTitle>
+          <CardDescription>
+            {m?.plan === "plus"
+              ? `Plus is active${m.plan_until ? ` until ${new Date(m.plan_until * 1000).toLocaleDateString()}` : ""}: unlimited banks, full history and unlimited Ask.`
+              : m?.limits ? `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} AI answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`
+              : "Plus unlocks every bank, your full history, unlimited Ask, the paycheck planner and sharing with a partner."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2">
+          {m?.plan === "plus"
+            ? <Button variant="outline" onClick={() => go("/api/billing/portal")}><CreditCard />Manage subscription</Button>
+            : billing?.enabled
+              ? <>
+                  <Button onClick={() => (m ? go("/api/billing/checkout", { interval: "year" }) : onSignUp())}>Get Plus · $69 a year</Button>
+                  <Button variant="outline" onClick={() => (m ? go("/api/billing/checkout", { interval: "month" }) : onSignUp())}>$6.99 a month</Button>
+                  <span className="text-xs text-muted-foreground">Cancel any time from here.</span>
+                </>
+              : <span className="text-sm text-muted-foreground">Plus is coming soon.</span>}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Bell className="size-4" />Alerts</CardTitle>
+          <CardDescription>Bills your cash can't cover, big bills tomorrow, price rises, unusual charges, money landing, and a Monday recap. {!m && "Alerts need an account, so Plainsight can check your banks while you're away."}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-3">
+          {push === "on" ? <span className="flex items-center gap-2 text-sm text-emerald-700"><Check className="size-4" />Notifications are on for this device</span>
+            : push === "unsupported" ? <span className="text-sm text-muted-foreground">This browser can't show notifications. On iPhone, add Plainsight to your Home Screen first (Share → Add to Home Screen).</span>
+            : <Button disabled={!m || push === "busy"} onClick={async () => { setPush("busy"); try { setPush((await enablePush()) ? "on" : "off"); } catch { setPush("off"); } }}><Bell />Turn on notifications</Button>}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">{theme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}Appearance</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ToggleGroup type="single" value={theme} onValueChange={(v) => v && setTheme(v as Theme)} className="gap-1">
+            {(["light", "dark", "system"] as const).map((t) => <ToggleGroupItem key={t} value={t} className="h-8 rounded-full px-4 capitalize data-[state=on]:bg-foreground data-[state=on]:text-background">{t}</ToggleGroupItem>)}
+          </ToggleGroup>
+        </CardContent>
+      </Card>
+
+      {m && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Wand2 className="size-4" />Rules</CardTitle>
+            <CardDescription>Applied to every past and future transaction whose name contains the text. Create one from any transaction.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {d.prefs?.rules.length ? (
+              <ul className="divide-y rounded-lg border">
+                {d.prefs.rules.map((r, i) => (
+                  <li key={r.match} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                    <span className="flex-1">Names containing <b>“{r.match}”</b>{r.merchant && <> → shown as <b>{r.merchant}</b></>}{r.category && <> → filed under <b>{CATEGORY_LABELS[r.category] ?? r.category}</b></>}</span>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Delete rule ${r.match}`} onClick={() => onPrefs({ remove_rule: i })}><X /></Button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted-foreground">No rules yet.</p>}
+          </CardContent>
+        </Card>
+      )}
+
+      {m && (
+        <Card className="border-destructive/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-destructive"><Trash2 className="size-4" />Delete account</CardTitle>
+            <CardDescription>Disconnects every bank at Plaid and erases your account, transactions, rules, goals and alerts. This can't be undone.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center gap-2">
+            {confirm
+              ? <><Button variant="destructive" onClick={async () => { try { await postJson("/api/me", {}, "DELETE"); onDeleted(); } catch (e) { setError(e as ApiError); } }}>Yes, delete everything</Button><Button variant="ghost" onClick={() => setConfirm(false)}>Keep my account</Button></>
+              : <Button variant="outline" className="text-destructive" onClick={() => setConfirm(true)}>Delete my account</Button>}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

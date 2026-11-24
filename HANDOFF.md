@@ -1,27 +1,33 @@
-# Evenkeel handoff
+# Plainsight handoff
 
 State as of 2026-11-23, for whoever picks this up next (Claude Code).
 
 ## What it is
 
-Read-only, all-in-one money app: accounts, balances and transactions aggregated through Plaid (Sandbox), shown as net worth, cash, spending, recurring bills/subscriptions and activity. Income smoothing (fixed paycheck, tax set-aside, runway) is an optional "Paycheck" tab. It never moves money. The README's "What it does" table still describes the old standalone app and should be rewritten around the tabs below.
+Read-only, all-in-one money app: accounts, balances and transactions aggregated through Plaid (Sandbox), shown as net worth, cash, spending, recurring bills/subscriptions and activity. Income smoothing (fixed paycheck, tax set-aside, runway) is an optional "Paycheck" tab. It never moves money. Home also has **Ask**: plain-language questions answered by the deterministic engine (`ask.py`), with the working shown. The project is a portfolio piece aimed at fintech teams (Albert in particular), so README, screenshots, CI and the live demo matter as much as features.
 
-- Live: https://evenkeel-realgaoyuans-projects.vercel.app (public, no login)
+- Live: https://plainsight.gaoyuan.work (custom domain, attached to the Vercel project; DNS is a CNAME in Cloudflare, where gaoyuan.work is hosted, to `7d148d9006bc247a.vercel-dns-017.com`). Fallback: https://plainsight-realgaoyuans-projects.vercel.app
+- The app was renamed from Evenkeel to Plainsight. The GitHub repo (`gy-0/evenkeel`, until the owner renames it) and the token-sealing salt keep the old name; `PLAINSIGHT_*` env vars fall back to `EVENKEEL_*`, and the browser migrates `evenkeel.*` localStorage keys once.
 - Repo: https://github.com/gy-0/evenkeel
-- Open PR: https://github.com/gy-0/evenkeel/pull/2 (`devin/1795353081-plaid-money-app` → `main`), mergeable. The live deployment is built from this branch's head, not from `main`. `main` still holds the old standalone income-smoothing app from PR #1.
+- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. Later work (Ask, CI, Plainsight rename) is on branch `claude/confident-galileo-xt0z91`, and production is deployed from that branch's commit 1437825; it is not merged into `main` yet.
 
 ## Layout
 
 | Path | Role |
 | --- | --- |
-| `backend/evenkeel/app.py` | FastAPI app. `/api/overview` (sources `plaid`, `demo`, `csv`), `/api/analyze` (Paycheck engine), `/api/plaid/{status,link-token,connect,remove}` |
-| `backend/evenkeel/money.py` | Deterministic overview math: net worth, cash vs bills, cash flow, spending by category, recurring detection, insights, `smoothing_rows()` |
-| `backend/evenkeel/plaid.py` | Small `httpx` Plaid client; Sandbox one-tap banks map to synthetic households via `user_custom` |
-| `backend/evenkeel/households.py` | Three synthetic demo households (Maya, Diego, Priya/Sam in CAD) |
-| `backend/evenkeel/engine.py` | Income smoothing engine (integer cents, unchanged from PR #1 apart from small fixes) |
-| `backend/evenkeel/vault.py` | Fernet-seals Plaid access tokens; the sealed token lives in the browser's localStorage. No database |
-| `backend/evenkeel/csvimport.py` | Locale-aware CSV import (decimal comma, DD/MM, headerless Canadian bank exports) |
+| `backend/plainsight/app.py` | FastAPI app. `/api/overview` (sources `plaid`, `demo`, `csv`), `/api/analyze` (Paycheck engine), `/api/plaid/{status,link-token,connect,remove}` |
+| `backend/plainsight/ask.py` | Ask: rules (or an optional LLM) turn a question into a typed query; the answer is integer-cent math over the overview |
+| `backend/plainsight/ai.py` | Optional OpenAI-compatible LLM client, DeepSeek by default. No Anthropic dependency: the owner does not want to pay for the Claude API |
+| `backend/plainsight/money.py` | Deterministic overview math: net worth, cash vs bills, cash flow, spending by category, recurring detection, insights, `smoothing_rows()` |
+| `backend/plainsight/plaid.py` | Small `httpx` Plaid client; Sandbox one-tap banks map to synthetic households via `user_custom` |
+| `backend/plainsight/households.py` | Three synthetic demo households (Maya, Diego, Priya/Sam in CAD) |
+| `backend/plainsight/engine.py` | Income smoothing engine (integer cents, unchanged from PR #1 apart from small fixes) |
+| `backend/plainsight/vault.py` | Fernet-seals Plaid access tokens; the sealed token lives in the browser's localStorage. No database |
+| `backend/plainsight/csvimport.py` | Locale-aware CSV import (decimal comma, DD/MM, headerless Canadian bank exports) |
 | `frontend/src/App.tsx` | Shell and tabs: Home, Accounts, Activity, Bills, Paycheck, Privacy |
+| `frontend/src/Ask.tsx` | Ask card on Home |
+| `frontend/e2e/` | Playwright end-to-end tests (`npm run e2e`, needs `npm run build` first) |
+| `.github/workflows/ci.yml` | pytest, type-check/build, Playwright on every push and PR |
 | `frontend/src/Smoothing.tsx` | Paycheck module (the former standalone app) |
 | `scripts/vercel-bundle.sh` | Builds `.vercel-bundle/` (FastAPI entrypoint + backend + built frontend) |
 
@@ -30,23 +36,18 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 ```bash
 pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
-cd backend && python3 -m pytest          # 36 tests
-cd frontend && npx tsc --noEmit
-cd backend && python3 -m uvicorn evenkeel.app:app --port 8000
+cd backend && python3 -m pytest          # 53 tests
+cd frontend && npm run build && npm run e2e   # 5 Playwright tests
+cd backend && python3 -m uvicorn plainsight.app:app --port 8000
 ```
 
 Without `PLAID_CLIENT_ID` / `PLAID_SECRET` the Plaid buttons are hidden and demo + CSV still work.
 
 ## Deploy
 
-Vercel project `evenkeel` (id `prj_6WL7hSnv25ypb0pDicmr2YMPxotJ`) in the personal scope `realgaoyuans-projects` (team id `team_KRfTts3bP4MhtyRY1vIkSlgm`). It is not linked to Git, so pushes do not deploy. To deploy:
+Vercel project `plainsight` (formerly `evenkeel`; id `prj_6WL7hSnv25ypb0pDicmr2YMPxotJ`) in the personal scope `realgaoyuans-projects` (team id `team_KRfTts3bP4MhtyRY1vIkSlgm`). The repository root deploys as is (`app.py`, `requirements.txt`, `vercel.json`). DNS for plainsight.gaoyuan.work is a CNAME in Cloudflare (DNS only, not proxied). The project is not linked to Git, so a push does not deploy on its own; deploy a pushed commit with the Vercel connector's `create_deployment` (`gitSource` github `gy-0/evenkeel`, the branch and sha, `target: "production"`), which is how the Plainsight release went out. `vercel deploy --prod` from the repository root also works.
 
-```bash
-bash scripts/vercel-bundle.sh
-cd .vercel-bundle && vercel link --project evenkeel --scope realgaoyuans-projects --yes && vercel deploy --prod
-```
-
-Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`. Optional: `EVENKEEL_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `ANTHROPIC_API_KEY` (AI labels/explanations only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
+Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`. Optional: `PLAINSIGHT_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `PLAINSIGHT_LLM_API_KEY` or `DEEPSEEK_API_KEY` (+ optional `PLAINSIGHT_LLM_BASE_URL`, `PLAINSIGHT_LLM_MODEL`; question routing, inflow labels and explanation wording only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
 
 Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 holds the password, 2FA seed and recovery code in his password manager.
 
@@ -58,12 +59,40 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - Card payoffs and transfers between own accounts are neither spending nor income; refunds net against spending.
 - One connection per bank: a second link to the same institution is rejected with `409 already_linked`.
 - One bank failing never hides the others or deletes saved connections; Privacy can disconnect each bank (`/item/remove`).
-- One-tap Sandbox banks serve Evenkeel's synthetic households and are labelled as demo data in the UI.
+- One-tap Sandbox banks serve Plainsight's synthetic households and are labelled as demo data in the UI.
 
 ## Known limits and next steps
 
 - Plaid Sandbox's standard `user_good` returns about 30 days of transactions, so Paycheck (needs 84 days) only has real numbers on the demo households and the one-tap banks.
 - Tokens live in localStorage (sealed). A production build should store them server-side with user accounts.
 - The link rate limit (20/hour per IP, 300/hour per instance) is in-memory per serverless instance, so best effort only.
-- Devin Review on PR #2 has reported new findings on each push. The last round (generic autopay legs, balances when every bank fails, Paycheck currency choice, bill total after a price change, link quota race) is fixed in the final commit, but that commit has not had a review pass yet. Check the PR for new comments before merging.
-- No end-to-end tests; the UI was verified by hand in a browser.
+- Devin Review's last two findings on PR #2 (a recognised card payoff leaving its card credit free for an unrelated loan debit; a variable utility bill treated as fixed after one spike) were fixed after the merge, with regression tests.
+- Ask understands one question at a time (no follow-ups) and reads dates only as relative windows ("this week", "next 14 days"), not "before December".
+- README screenshots are regenerated by hand with Playwright (demo households, `?demo=maya`).
+
+## State after the Plainsight redesign (2026-11-23)
+
+- Frontend: React 19, Tailwind v4, shadcn/ui (Radix), Recharts, Motion, Simple Icons. Type: Instrument Sans (UI) and Instrument Serif (`font-display`, titles and hero figures). Palette is cool neutral (`#f6f9fc`, navy `#0a2540` primary, emerald brand). `.flat` cards are editorial sections with a hairline rule. Motion tokens come from Stripe's and Plaid's CSS (`--ease-out`, `--ease-spring`).
+- Landing: `SilkRibbon.tsx` is our own WebGL2 implementation of the technique behind Stripe's hero wave (twisting strip, derivative-driven fibres). Below the fold: product tiles, trust, pricing (Plus marked "Coming soon"), footer.
+- App: sidebar with institution balances and a ⌘K `CommandPalette` (pages, accounts, transaction search, send a question to Ask). Overview hero is a serif figure with a daily net-worth chart (1M/3M/6M/YTD/1Y/All, scrubbing drives the headline) and a stats strip. Accounts group by type or institution and open a detail sheet.
+- Data: demo households span 3-5 institutions; investments have a daily market path. `money.daily_balances` replays every account per day; overview returns `balances` and `net_worth.daily`. Accounts carry `institution_id`; Plaid connections keep the bank website for logos.
+- Logos: `/api/logo/<domain>` fetches icons server-side from gstatic (DuckDuckGo fallback) for any well-formed domain. The browser shows Simple Icons glyphs for 41 brands and fits other favicons from their pixels.
+- Ask: `agent.py` is a DeepSeek tool-calling agent over eleven deterministic tools with a number guard; it falls back to the single-step router, then rules. AI answers are metered (30/h per visitor via `x-vercel-forwarded-for`, 600/h per instance). The key is read from `DEEPSEEK_API_KEY` or `PLAINSIGHT_LLM_API_KEY` and must be added to the Vercel project as a Sensitive production variable (not yet done; until then production answers with rules). Tests never call a real model.
+- Deploy: Vercel project `plainsight` builds from the repo root (`app.py`, `requirements.txt`, `vercel.json`); deploy a pushed commit with the Vercel connector's `create_deployment` (gitSource `gy-0/evenkeel`). DNS for plainsight.gaoyuan.work is a CNAME in Cloudflare (DNS only).
+- Product strategy and freemium plan: `docs/strategy.md`.
+
+## Ask as a planner (Nov 23)
+- `backend/plainsight/advisor.py`: `purchase()` weighs a purchase against habits (share of a usual month's leftover, typical charge in that category, month-to-date there, months of essentials covered, high-APR card debt, irregular income); `health()` answers "how am I doing". Rules and the agent both use it.
+- `agent.py`: language decided in code (`language()`), model returns JSON {headline, answer, followups}; one retry naming invented numbers; last step forces an answer; small counts allowed by `_stray`, money/percentages are not.
+- Landing: `components/AskDemo.tsx` plays real Maya answers in the hero; dark "Should I?" section shows the tool trace. Plus is $6.99/mo or $69/yr.
+- Recurring: monthly bills keep their day of month; quarterly/yearly cadences; estimated tax on IRS/CRA dates; linked banks also merge Plaid `/transactions/recurring/get` streams (`money.from_plaid_streams`, `merge_recurring`).
+
+## Members, billing, alerts (Nov 23, later)
+- Accounts: passkeys (`auth.py`), SQLAlchemy store (`store.py`; Postgres via DATABASE_URL/POSTGRES_URL, SQLite locally). Accounts switch on only when a real database is configured on Vercel (`/api/me` → `accounts_enabled`).
+- Members' banks live server-side (`me.py`): incremental `/transactions/sync`, edits and rules, goals, Free limits (2 banks, 90 days, 10 AI answers/month).
+- `jobs.py`: verified Plaid webhook (PLAID_WEBHOOK_URL), daily Vercel cron `/api/cron/daily` (CRON_SECRET), alerts (`alerts.py`) pushed with our own Web Push (`webpush.py`, PLAINSIGHT_VAPID_PRIVATE).
+- `billing.py`: Dodo Payments (preferred; Merchant of Record, accepts sellers with a Chinese ID) or Stripe. Dodo needs DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY, DODO_PRODUCT_MONTHLY, DODO_PRODUCT_YEARLY (+ DODO_PAYMENTS_ENV=test while testing); webhook /api/dodo/webhook, events subscription.*. Stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (/api/stripe/webhook).
+- `plan.py`: 30-day cash forecast (steady paychecks only) and monthly goal caps; Ask's `set_goal` tool proposes one.
+- Frontend: Settings page, bell, Planning cards (attention, forecast, goals), transaction edit sheet, MobileAsk orb, RevealDialog, dark theme (app only), /zh landing (`copy.ts`), FreeTools.
+- Set on Vercel already: PLAINSIGHT_VAPID_PRIVATE, CRON_SECRET, PLAID_WEBHOOK_URL. Still needed from the owner: a Postgres database (Vercel → Storage → Neon), Dodo Payments keys and products.
+- Do not set PLAINSIGHT_SEAL_KEY in production: the sealing key falls back to PLAID_SECRET, and changing it invalidates every saved connection.
