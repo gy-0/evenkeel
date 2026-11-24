@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 21 — LLM answers keep the user's real intent
+
+**Why.** When the model used supporting tools, the response inherited the intent of whichever tool ran last. A purchase question could be labelled `bills` because the model checked upcoming bills after `can_afford`; a bills question could be labelled `cash` because cash was supporting evidence. The answer text looked right, but the structure underneath was wrong.
+
+**Changed.** Ask now chooses the primary calculation from the user's question and the tools called, rather than blindly using the last tool. Supporting tools still contribute facts and cards, but they no longer steal the answer's intent or follow-up family. Added regression coverage for both purchase+bills and bills+cash tool orderings.
+
+**Verification.** Backend 103 passed. End-to-end 24/24 passed. No frontend files changed.
+
 ## Batch 20 — Chinese Ask answers stay Chinese across the core money questions
 
 **Why.** Ask promises answers in the person's own language, but only spending, purchase advice and financial health had Chinese fallbacks. Common Chinese questions about bills, subscriptions, net worth, cash, income and cash flow still received English sentences, which made the product feel partially translated rather than genuinely bilingual.

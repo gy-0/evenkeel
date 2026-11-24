@@ -14,7 +14,7 @@ from datetime import date, timedelta
 
 from . import advisor, ai
 from .config import env
-from .ask import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, window
+from .ask import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, parse_rules, window
 from .explain import NUM, money as fmt
 
 PERIOD_ENUM = list(PERIODS)
@@ -237,6 +237,23 @@ def language(text: str) -> str:
     return "English"
 
 
+def _primary_query(question: str, txns: list[dict], calls: list[tuple[str, dict, dict, Query | None]]) -> Query | None:
+    """The calculation the user asked for, not merely the last supporting tool the model happened to call."""
+    qs = [q for _, _, _, q in calls if q]
+    if not qs:
+        return None
+    wanted = parse_rules(question, txns).intent
+    if wanted != "help":
+        for q in qs:
+            if q.intent == wanted:
+                return q
+    for preferred in ("afford", "health", "spending", "bills", "subscriptions", "net_worth", "cash", "top_categories", "income", "cash_flow"):
+        for q in qs:
+            if q.intent == preferred:
+                return q
+    return qs[0]
+
+
 def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: list[dict] | None = None, max_steps: int = 6) -> dict | None:
     """Answer with the model and tools, or None to let the rules answer instead."""
     if not ai.enabled():
@@ -304,8 +321,11 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                 res["goal"] = proposed
             res["tools"] = [{"name": n, "args": a} for n, a, _, _ in calls]
             res["method"] = list(res.get("method", [])) + [f"Ask called {', '.join(sorted({n for n, *_ in calls}))} to answer this."]
+            primary = _primary_query(question, txns, calls)
+            if primary:
+                res["intent"] = primary.intent
             # Built-in follow-ups are English; for another language, none is better than the wrong language.
-            res["followups"] = reply["followups"] if not stray and reply["followups"] else (followups(q, res, o) if q and lang == "English" else [])
+            res["followups"] = reply["followups"] if not stray and reply["followups"] else (followups(primary or q, res, o) if (primary or q) and lang == "English" else [])
             return res
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": tool_calls})
         for tc in tool_calls[:4]:
@@ -322,5 +342,8 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": content})
     if calls:  # out of steps: fall back to the last calculation's own words
         name, args, res, q = calls[-1]
-        return {**res, "widgets": list(res.get("widgets", []))[:3], "router": "llm", "checked": False, "tools": [{"name": n, "args": a} for n, a, _, _ in calls], "followups": followups(q, res, o) if q and lang == "English" else []}
+        primary = _primary_query(question, txns, calls)
+        if primary:
+            res = {**res, "intent": primary.intent}
+        return {**res, "widgets": list(res.get("widgets", []))[:3], "router": "llm", "checked": False, "tools": [{"name": n, "args": a} for n, a, _, _ in calls], "followups": followups(primary or q, res, o) if (primary or q) and lang == "English" else []}
     return None

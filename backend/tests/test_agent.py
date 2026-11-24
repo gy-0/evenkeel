@@ -54,11 +54,20 @@ def test_agent_can_combine_tools(maya, monkeypatch):
     bills = ask.answer("What bills are due in the next 7 days?", maya)
     afford = ask.answer("Can I afford $300 this week?", maya)
     safe = next(f["value"] for f in afford["facts"] if f["label"].startswith("Free after bills"))
-    seen = script(monkeypatch, [{"content": "", "tool_calls": [call("upcoming_bills", days=7)["tool_calls"][0], call("can_afford", amount_dollars=300, days=7)["tool_calls"][0]]},
+    seen = script(monkeypatch, [{"content": "", "tool_calls": [call("can_afford", amount_dollars=300, days=7)["tool_calls"][0], call("upcoming_bills", days=7)["tool_calls"][0]]},
                                 {"content": f"Yes. After {bills['headline']} in bills you'd still have {safe}, so $300 is fine."}])
     r = ask.answer("can I spend 300 this week given my bills?", maya)
-    assert r["checked"] and {t["name"] for t in r["tools"]} == {"upcoming_bills", "can_afford"}
+    assert r["checked"] and r["intent"] == "afford" and {t["name"] for t in r["tools"]} == {"upcoming_bills", "can_afford"}
     assert len([m for m in seen[1] if m["role"] == "tool"]) == 2
+
+
+def test_supporting_tools_do_not_steal_the_answers_intent(maya, monkeypatch):
+    bills = ask.answer("What bills are due in the next 14 days?", maya, use_llm=False)
+    cash = ask.answer("How much cash do I have?", maya, use_llm=False)
+    reply = {"headline": bills["headline"], "answer": f"Next two weeks cost {bills['headline']}; you have {cash['headline']} available.", "cards": [], "tip": "", "followups": []}
+    script(monkeypatch, [{"content": "", "tool_calls": [call("upcoming_bills", days=14)["tool_calls"][0], call("cash")["tool_calls"][0]]}, {"content": json.dumps(reply)}])
+    r = ask.answer("what bills are coming in the next two weeks?", maya)
+    assert r["intent"] == "bills" and {t["name"] for t in r["tools"]} == {"upcoming_bills", "cash"}
 
 
 def test_a_reply_without_tools_may_not_state_numbers(maya, monkeypatch):
