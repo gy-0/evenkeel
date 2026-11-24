@@ -54,18 +54,30 @@ export default function HeroAccounts({ className, lang = "en" }: { className?: s
   const zh = lang === "zh";
   const [n, setN] = useState(0);
   const snapshot = useDemoSnapshot();
+  const [visible, setVisible] = useState(false);
+  const [ready, setReady] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let id = 0;
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      const tick = (k: number) => { setN(k); if (k < rows.length) id = window.setTimeout(() => tick(k + 1), k === 0 ? 500 : 520); };
-      tick(0);
+      setVisible(true);
     }, { threshold: 0.3 });
     if (root.current) io.observe(root.current);
-    return () => { io.disconnect(); window.clearTimeout(id); };
+    return () => io.disconnect();
   }, []);
+  // Play the sequence once the live snapshot is in, so the numbers never swap mid-count-up;
+  // if the API is slow, start with the fallback after 900ms rather than leaving the card empty.
+  useEffect(() => { if (snapshot) setReady(true); }, [snapshot]);
+  useEffect(() => { const t = window.setTimeout(() => setReady(true), 900); return () => window.clearTimeout(t); }, []);
+  useEffect(() => {
+    if (!visible || !ready) return;
+    let id = 0;
+    const tick = (k: number) => { setN(k); if (k < rows.length) id = window.setTimeout(() => tick(k + 1), k === 0 ? 500 : 520); };
+    tick(0);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, ready]);
   const rows = snapshot?.accounts ?? FALLBACK_ROWS;
   const stats = snapshot ?? FALLBACK_STATS;
   const total = useCount(rows.slice(0, n).reduce((s, r) => s + r.cents, 0));

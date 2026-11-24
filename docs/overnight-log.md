@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 38 — The hero never swaps numbers mid-count-up
+
+**Why.** The batch 37 audit found one real first-impression flaw: the landing hero starts its account-by-account count-up as soon as it scrolls into view. On a slow connection the animation could begin with the static fallback rows and then visibly swap amounts when the live snapshot arrived mid-sequence — numbers changing for no explained reason is exactly the kind of moment that erodes trust in a money product.
+
+**Changed.** The sequence now waits for the live snapshot before the first row lands, so the count-up always plays with real numbers. If the API is slow, a 900ms ceiling starts the animation with the fallback rather than leaving the card empty — the fallback matches a recent snapshot, so even the worst case is close and internally consistent.
+
+**Verification.** End-to-end 29/29 passed; hero captured playing to the correct final net worth (`first-five/hero-after-fix.png`).
+
 ## Batch 37 — First-five-minutes audit: the flow holds up (verification, no code changes)
 
 **Why.** Work-plan item 1 — landing → demo → reveal → Overview — was the one core surface never systematically audited. Captured the real click-through at desktop and phone sizes (`docs/screenshots/overnight/first-five/`).
