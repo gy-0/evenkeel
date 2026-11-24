@@ -74,7 +74,7 @@ export default function Smoothing({ request, cur: initialCur }: { request: Analy
   };
 
   const header = (
-    <PageHeader title="Paycheck" description={<>Turn uneven income into one steady paycheck, with taxes held back. <Badge variant="secondary" className="ml-1 align-middle text-[10px] font-semibold">PLUS</Badge></>}
+    <PageHeader title="Paycheck" description="Turn uneven income into one steady paycheck, with taxes held back."
       actions={data && <Button variant="outline" onClick={() => setShowSettings(true)}><Settings2 />Paycheck settings</Button>} />
   );
   if (!data) {

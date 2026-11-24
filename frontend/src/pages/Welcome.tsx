@@ -210,7 +210,7 @@ export default function Welcome(p: {
                   ))}
                 </ul>
               </Tile></Reveal>
-              <Reveal delay={90} className="lg:col-span-4"><Tile title={c.product.t4} badge="Plus" body={c.product.b4}>
+              <Reveal delay={90} className="lg:col-span-4"><Tile title={c.product.t4} body={c.product.b4}>
                 <div className="rounded-xl border bg-white p-4">
                   <div className="flex items-end gap-1.5">
                     {[38, 12, 64, 20, 8, 72, 30, 16, 55, 24, 10, 46].map((h, i) => <div key={i} className="flex-1 rounded-t-sm bg-[#e3e8ee]" style={{ height: h * 1.4 }} />)}
@@ -279,10 +279,26 @@ export default function Welcome(p: {
                 return (
                   <div key={String(name)} className={hi ? "flex flex-col rounded-2xl border border-[#0a2540] bg-[#0a2540] p-7 text-white" : "flex flex-col rounded-2xl border bg-white p-7"}>
                     <p className="text-sm font-medium">{name as string}</p>
-                    <p className="mt-3"><span className="font-display text-5xl">{price as string}</span> <span className={hi ? "text-sm text-white/70" : "text-sm text-[#5b6b82]"}>{note as string}</span></p>
-                    <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                      {(items as string[]).map((it) => <li key={it} className="flex gap-2.5"><Check className={hi ? "mt-0.5 size-4 shrink-0 text-emerald-300" : "mt-0.5 size-4 shrink-0 text-brand"} />{it}</li>)}
-                    </ul>
+                    <p className="mt-3"><span className="font-display text-5xl">{price as string}</span> <span className={hi ? "text-sm text-white/70 max-sm:mt-1 max-sm:block" : "text-sm text-[#5b6b82] max-sm:mt-1 max-sm:block"}>{note as string}</span></p>
+                    {hi ? (
+                      <div className="mt-6 flex-1">
+                        <p className="text-sm text-white/70">{c.pricing.plusIntro}</p>
+                        <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]">
+                          <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-white/10 px-4 py-2 text-[11px] font-medium tracking-wide text-white/45">
+                            <span /><span>{c.pricing.free[0]}</span><span className="text-emerald-200">{c.pricing.plus[0]}</span>
+                          </div>
+                          {c.pricing.compare.map(([label, free, plus]) => (
+                            <div key={label} className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-white/10 px-4 py-3 text-sm last:border-b-0">
+                              <span className="text-white/80">{label}</span><span className="tnum text-right text-white/45">{free}</span><span className="tnum text-right font-medium text-emerald-200">{plus}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <ul className="mt-6 flex-1 space-y-2.5 text-sm">
+                        {(items as string[]).map((it) => <li key={it} className="flex gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-brand" />{it}</li>)}
+                      </ul>
+                    )}
                     {p.accountsOn && !p.member && (
                       <Button className={cn("mt-7 h-11 rounded-full", hi && "bg-white text-[#0a2540] hover:bg-white/90")} variant={hi ? "default" : "outline"} onClick={p.onSignUp}>
                         {hi ? c.pricing.get : c.pricing.start}

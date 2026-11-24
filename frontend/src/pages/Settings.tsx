@@ -44,7 +44,7 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
             {m?.plan === "plus"
               ? `Plus is active${m.plan_until ? ` until ${new Date(m.plan_until * 1000).toLocaleDateString()}` : ""}: unlimited banks, full history and unlimited Ask.`
               : m?.limits ? `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} AI answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`
-              : "Plus unlocks every bank, your full history, unlimited Ask, the paycheck planner and sharing with a partner."}
+              : "Plus unlocks every bank, your full history and unlimited Ask."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">

@@ -12,7 +12,7 @@ export const NAV: { id: Tab; label: string; icon: LucideIcon; plus?: boolean }[]
   { id: "accounts", label: "Accounts", icon: Landmark },
   { id: "activity", label: "Transactions", icon: ArrowLeftRight },
   { id: "recurring", label: "Recurring", icon: CalendarClock },
-  { id: "smoothing", label: "Paycheck", icon: HandCoins, plus: true },
+  { id: "smoothing", label: "Paycheck", icon: HandCoins },
   { id: "privacy", label: "Privacy & data", icon: ShieldCheck },
   { id: "settings", label: "Settings", icon: Settings2 },
 ];

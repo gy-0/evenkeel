@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 15 — pricing promises only what Plus really does
+
+**Why.** The pricing page and Settings were selling the wrong thing. They listed phone alerts and the paycheck planner as Plus-only even though the product definition only gates bank count, history depth and AI answers; worse, they listed partner sharing as a paid benefit before it exists. The Paycheck screen and the landing product tile also carried PLUS badges although the feature is not actually paywalled. That is not a launch-worthy pricing page.
+
+**Changed.**
+
+- Plus now promises only the shipped differences: every bank, full history and unlimited Ask. The unshipped partner-sharing claim is gone from pricing, and Settings uses the same truthful sentence.
+- The dark Plus card now shows a compact Free → Plus comparison table — banks, history and Ask answers — instead of a sparse bullet list with a large empty area.
+- Table headings are localized (`免费版` / `Plus` on `/zh`), and the Chinese annual-price note was shortened so it does not break awkwardly on a phone.
+- Paycheck is no longer labelled PLUS in the sidebar, page header or landing product section, matching the actual freemium model.
+- Added an end-to-end regression that rejects the unshipped sharing claim and checks that Paycheck is not presented as paywalled.
+
+**Before / after.** `docs/screenshots/overnight/pricing-truth-before/pricing-desktop.png` → `docs/screenshots/overnight/pricing-truth-after/pricing-desktop.png`; phone checks at `pricing-phone.png` and `pricing-zh-phone.png`, plus `paycheck-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 21/21 passed. Impeccable detector reports no findings on the changed UI files.
+
 ## Batch 14 — free tools that behave like financial inputs
 
 **Why.** The free tools were useful, but the details still felt like a form demo: money appeared as raw `12000`, the result card did not explain its arithmetic, and one status colour sat outside the navy/emerald system. A regression test also exposed a real editing flaw: rewriting a controlled input while it was being selected could turn `12,000` into `120002000`.

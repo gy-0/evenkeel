@@ -65,7 +65,9 @@ const en = {
   pricing: {
     h: "Simple pricing", p: "No trial that charges early, no phone call to cancel.",
     free: ["Free", "$0", "forever", ["2 banks", "90 days of history", "Net worth, cash, bills and subscriptions", "30-day cash forecast and goals", "10 AI answers a month"]],
-    plus: ["Plus", "$7.99", "a month, or $79.99 a year (two months free)", ["Every bank and your full history", "Unlimited Ask", "Alerts on your phone", "Paycheck planner and tax set-aside", "Share with a partner (coming)"]],
+    plus: ["Plus", "$7.99", "a month, or $79.99 a year (two months free)", []],
+    compare: [["Banks", "2", "Unlimited"], ["History", "90 days", "Full"], ["Ask answers", "10 a month", "Unlimited"]],
+    plusIntro: "Everything in Free, with the limits lifted.",
     start: "Start free", get: "Get Plus",
   },
   faq: {
@@ -138,7 +140,9 @@ const zh: typeof en = {
   pricing: {
     h: "简单的价格", p: "不会提前扣费的试用，也不用打电话才能取消。",
     free: ["免费版", "$0", "永久", ["2 家银行", "90 天历史", "净资产、现金、账单和订阅", "30 天现金预测和目标", "每月 10 次 AI 回答"]],
-    plus: ["Plus", "$7.99", "每月，或 $79.99 一年（相当于送两个月）", ["所有银行和全部历史", "Ask 不限次数", "手机提醒", "工资平滑和预留税款", "和伴侣共享（即将推出）"]],
+    plus: ["Plus", "$7.99", "每月；年付 $79.99，省两个月", []],
+    compare: [["银行", "2 家", "不限"], ["历史", "90 天", "全部"], ["Ask 回答", "每月 10 次", "不限"]],
+    plusIntro: "包含免费版的一切，并解除这些限制。",
     start: "免费开始", get: "开通 Plus",
   },
   faq: {

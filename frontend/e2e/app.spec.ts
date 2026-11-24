@@ -29,6 +29,19 @@ test("landing product examples use the live demo snapshot", async ({ page }) => 
   await expect(page.getByText(paycheck)).toBeVisible();
 });
 
+test("pricing only promises the shipped Plus differences", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#pricing")).toContainText("Everything in Free, with the limits lifted.");
+  await expect(page.locator("#pricing")).toContainText("Ask answers");
+  await expect(page.locator("#pricing")).toContainText("Unlimited");
+  await expect(page.locator("#pricing")).not.toContainText("Share with a partner");
+  await expect(page.locator("#product")).not.toContainText("Plus");
+
+  await page.goto("/?demo=maya&tab=smoothing");
+  await expect(page.getByRole("heading", { name: "Paycheck" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("PLUS");
+});
+
 test("the landing Ask demo loads live calculated examples", async ({ page }) => {
   const responsePromise = page.waitForResponse((r) => r.url().includes("/api/demo_ask_examples/maya") && r.status() === 200);
   await page.goto("/");
