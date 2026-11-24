@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { day, money, pretty } from "@/format";
@@ -37,13 +36,14 @@ export default function Activity({ d, initialAccount, initialQuery, onEdit, onRu
     if (last && last[0] === t.date) last[1].push(t); else groups.push([t.date, [t]]);
   }
   const netCur = acct !== ALL ? d.accounts.find((a) => a.id === acct)?.currency || cur : cur;
+  const latestYear = rows[0]?.date.slice(0, 4);
   const filtered = q || cat !== ALL || acct !== ALL;
   const total = rows.filter((t) => (t.currency || cur) === netCur).reduce((s, t) => s + t.amount_cents, 0);
   return (
     <div>
       <PageHeader title="Transactions" description={`${rows.length.toLocaleString()} transactions${filtered ? ` · net ${total >= 0 ? "+" : "−"}${money(Math.abs(total), netCur)}` : ""}`} />
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-row">
+        <div className="relative col-span-2 flex-1 sm:col-span-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" placeholder="Search merchants" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label="Search transactions" className="h-9 bg-card pl-9" />
         </div>
@@ -56,27 +56,35 @@ export default function Activity({ d, initialAccount, initialQuery, onEdit, onRu
           <SelectContent><SelectItem value={ALL}>All accounts</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` ··${a.mask}` : ""}</SelectItem>)}</SelectContent>
         </Select>
       </div>
-      <Card className="gap-0 py-0">
+      <div className="border-y">
         {groups.length === 0 && <p className="p-10 text-center text-sm text-muted-foreground">No transactions match.</p>}
-        {groups.map(([date, ts]) => (
-          <section key={date}>
-            <h3 className="sticky top-14 z-10 border-b bg-muted/80 px-5 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur lg:top-0">{day(date)}</h3>
-            <ul className="divide-y">
-              {ts.map((t) => (
-                <li key={t.id} className="flex cursor-pointer items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50" onClick={() => setEditing(t)}>
+        {groups.map(([date, ts]) => {
+          const dayCur = ts.every((t) => (t.currency || cur) === (ts[0].currency || cur)) ? ts[0].currency || cur : null;
+          const dayTotal = dayCur ? ts.reduce((sum, t) => sum + t.amount_cents, 0) : null;
+          return (
+          <section key={date} className="border-t first:border-t-0">
+            <h3 className="sticky top-14 z-10 flex items-baseline justify-between border-b bg-background/95 py-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground backdrop-blur lg:top-0">
+              <span>{day(date, date.slice(0, 4) !== latestYear)}</span>
+              {ts.length > 1 && dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
+            </h3>
+            <ul className="divide-y divide-border/70">
+              {ts.map((t) => {
+                const neutral = t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT" || t.subcategory === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
+                return (
+                <li key={t.id} className="flex cursor-pointer items-center gap-3 py-3 transition-colors hover:bg-muted/40" onClick={() => setEditing(t)}>
                   <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}{t.pending && <Badge variant="outline" className="ml-2 h-5 text-[10px]">Pending</Badge>}</p>
                     <p className="truncate text-xs text-muted-foreground">{t.category_name} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${(t as Txn & { note?: string }).note}` : ""}{(t as Txn & { edited?: boolean }).edited ? " · edited" : ""}</p>
                   </div>
-                  <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && "text-emerald-700")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                  <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-300", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
                 </li>
-              ))}
+              )})}
             </ul>
           </section>
-        ))}
+        )})}
         {rows.length > limit && <div className="border-t p-3 text-center"><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>Show more</Button></div>}
-      </Card>
+      </div>
       <TxnSheet t={editing} d={d} onClose={() => setEditing(null)} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} onAsk={onAsk}
         onSearch={(text) => { setQ(text); setCat(ALL); setAcct(ALL); setLimit(60); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
     </div>

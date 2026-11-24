@@ -70,6 +70,9 @@ export default function MerchantLogo({ name, logo, size = "md", className }: { n
   const [fit, setFit] = useState<Fit | null>(() => (logo ? FITS.get(logo) ?? null : null));
   const [bad, setBad] = useState(false);
   const box = cn("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full", SIZES[size], className);
+  const clean = pretty(name).replace(/[^A-Za-z]/g, "");
+  const hue = [...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 360;
+  const initial = (clean[0] || "?").toUpperCase();
   const brand = BRANDS[domainOf(logo) ?? ""];
   if (brand) {
     const dark = luminance(brand.hex) > 0.72;
@@ -81,20 +84,19 @@ export default function MerchantLogo({ name, logo, size = "md", className }: { n
   }
   if (logo && !bad) {
     return (
-      <span className={cn(box, "ring-1 ring-inset ring-black/[0.06]")} style={{ background: fit?.bg ?? "#ffffff" }} aria-hidden="true">
+      <span className={cn(box, "font-semibold ring-1 ring-inset ring-black/[0.06]")} style={{ background: fit?.bg ?? `hsl(${hue} 60% 94%)`, color: `hsl(${hue} 45% 32%)` }} aria-hidden="true">
+        {initial}
         <img src={logo} alt="" loading="lazy" crossOrigin={logo.startsWith("/") ? undefined : "anonymous"}
-          className={cn("object-contain transition-opacity duration-300", fit ? "opacity-100" : "opacity-0")}
+          className={cn("absolute object-contain transition-opacity duration-300", fit ? "opacity-100" : "opacity-0")}
           style={{ width: `${(fit?.scale ?? 0.62) * 100}%`, height: `${(fit?.scale ?? 0.62) * 100}%` }}
           onLoad={(e) => { const f = FITS.get(logo) ?? analyse(e.currentTarget); FITS.set(logo, f); setFit(f); }}
           onError={() => setBad(true)} />
       </span>
     );
   }
-  const clean = pretty(name).replace(/[^A-Za-z]/g, "");
-  const hue = [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % 360;
   return (
     <span className={cn(box, "font-semibold")} style={{ background: `hsl(${hue} 60% 94%)`, color: `hsl(${hue} 45% 32%)` }} aria-hidden="true">
-      {(clean[0] || "?").toUpperCase()}
+      {initial}
     </span>
   );
 }

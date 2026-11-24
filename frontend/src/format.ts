@@ -24,9 +24,11 @@ export function scheduleName(s: string): string {
 }
 
 export function pretty(s: string): string {
+  if (/autopay payment|payment thank you/i.test(s)) return "Card payment";
   const t = s.replace(/^(PRE-AUTH DEBIT|POS|ACH|ZELLE PAYMENT TO)\s+/i, "").replace(/\s+(AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC)\b.*$/i, "");
-  if (t !== t.toUpperCase()) return t;
-  return t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bT-mobile\b/, "T-Mobile")
+  const fixed = t.replace(/\bMktplace\b/gi, "Marketplace").replace(/\bFastpass\b/gi, "FastPass").replace(/\bGeico\b/gi, "GEICO");
+  if (fixed !== fixed.toUpperCase()) return fixed;
+  return fixed.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bT-mobile\b/, "T-Mobile")
     .replace(/\b(Td|Cvs|Rbc|Bmo|Irs|Cra|Heb|Usa|Ach|Atm|Rei|Pge|Att)\b/g, (w) => w.toUpperCase());
 }
 

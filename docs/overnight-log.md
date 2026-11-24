@@ -2,6 +2,24 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 5 — Transactions as a ledger, not a table
+
+**Why.** Activity was functionally fine but visually generic: a boxed table with heavy grey date bars. It also had a trust problem: a credit-card payment moving money between the owner's own accounts was rendered in positive-income green. Money movement must not masquerade as earnings.
+
+**Changed.**
+
+- Rebuilt the list as an editorial ledger: hairline rules, quieter uppercase day headers, no enclosing card.
+- Multi-transaction days now show their net total; one-transaction days no longer duplicate the same number.
+- Repeated years are omitted from current-year date headers.
+- Card payments and own-account transfers are neutral grey rather than income green.
+- Common bank strings are humanised further: “Autopay Payment - Thank You” becomes “Card payment”, marketplace and brand abbreviations are corrected.
+- Merchant and bank logos now show a monogram underneath while favicons load, eliminating blank white holes.
+- On phones, category and account filters sit side by side so the ledger starts sooner.
+
+**Look at.** Before `docs/screenshots/overnight/baseline/-demo-maya-tab-activity-desktop.png`; after `docs/screenshots/overnight/activity-ledger-after/activity-desktop.png` and `activity-phone.png`.
+
+**Verification.** Frontend typecheck/build and the end-to-end suite were run for this batch; Impeccable detector reports no findings on the changed files.
+
 ## Batch 4 — cash facts first, with quieter motion
 
 **Why.** The Overview had the right facts but not the right order: on a phone, safe-to-spend still sat below the chart. A money home screen should answer “am I okay today?” before asking the reader to interpret a trend. Two remaining motion details also broke the product's own restraint rule: gradient shimmer text and a spring curve with visible overshoot.
