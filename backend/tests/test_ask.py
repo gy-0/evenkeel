@@ -81,6 +81,38 @@ def test_interest_answer_is_chinese_for_chinese_questions(maya):
     assert "利息" in r["answer"] and "24.49" in str(r["facts"])
 
 
+@pytest.mark.parametrize("q", [
+    "what if I cancel Netflix?",
+    "should I cancel Netflix?",
+    "how much would I save if I cancelled netflix",
+    "如果我取消 Netflix 会怎样？",
+])
+def test_cancel_questions_route_to_cancel(maya, q):
+    assert ask.answer(q, maya)["intent"] == "cancel"
+
+
+def test_cancel_answer_computes_the_saving(maya):
+    r = ask.answer("what if I cancel Netflix?", maya)
+    assert "$17.99" in str(r["facts"]) and "$215.88" in str(r["facts"])
+    assert "Netflix" in r["answer"]
+    assert r["method"]
+
+
+def test_cancel_answer_points_to_the_manage_page(maya):
+    r = ask.answer("what if I cancel Netflix?", maya)
+    assert "netflix.com" in str(r.get("actions") or r["answer"])
+
+
+def test_cancel_of_a_non_subscription_merchant_is_honest(maya):
+    r = ask.answer("what if I cancel Trader Joe's?", maya)
+    assert r["intent"] == "cancel" and "no recurring" in r["answer"].lower()
+
+
+def test_cancel_answer_is_chinese_for_chinese_questions(maya):
+    r = ask.answer("如果我取消 Netflix 会怎样？", maya)
+    assert "取消" in r["answer"] and "$215.88" in str(r["facts"])
+
+
 def test_spending_total_matches_the_listed_transactions(maya):
     r = ask.answer("How much did I spend on groceries this month?", maya)
     assert r["router"] == "rules"

@@ -2,6 +2,21 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 29 — "What if I cancel Netflix?" gets a real answer
+
+**Why.** The single most natural subscription question — what happens if I cancel — used to land in a merchant spending search answering "you spent $17.99", which does not answer the question at all.
+
+**Changed.**
+
+- New deterministic `cancel` intent, routed when a cancel phrasing (`cancel`, `退订`, `取消`) meets a recognized merchant. A cancel question without a known merchant still falls to the subscriptions overview, which is the useful answer there.
+- The answer computes what cancelling actually saves: monthly cost, yearly cost (12×), the next charge date and whether cancelling before it means the charge never lands. If the price just went up, it says so — the strongest possible moment to act. It ends with the verified manage URL domain (e.g. netflix.com) where that is known.
+- Asking about a merchant that exists but is not a recurring charge (e.g. Trader Joe's) gets an honest "no recurring charge matches" answer instead of a fabrication.
+- Chinese fully localized: `Netflix 每月 $17.99，一年 $215.88。取消后这些钱全部留在你手里；下次扣款是12月6日，在那之前取消就不会再扣。它刚从 $15.49 涨到 $17.99。`
+- Follow-up suggestions for both `cancel` and `interest` intents in English and Chinese (both previously fell through to empty English follow-ups).
+- Eight regression tests: routing in both languages, exact saving arithmetic, manage-page pointer, honest unknown case, localization.
+
+**Verification.** Backend 128 passed (+8). End-to-end 29/29 passed.
+
 ## Batch 28 — The LLM agent can compute interest too
 
 **Why.** Batch 26 gave the deterministic fallback a real interest answer, but production mostly answers through the LLM agent — and the agent's toolbelt had no interest calculation. A live check confirmed it: "how much interest am I paying?" was answered through the generic health tool instead of the per-account cost math. The guard means the model cannot invent the figure, so without the tool it simply could not answer well.

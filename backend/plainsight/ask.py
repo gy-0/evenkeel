@@ -17,7 +17,7 @@ from . import advisor, ai, widgets
 from .explain import money as fmt
 from .money import CATEGORY_NAMES, counts_as_flow, merchant_key
 
-INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "help")
+INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
 PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
 
@@ -163,6 +163,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "afford"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务状况|财务健康|应急", s):
         intent = "health"
+    elif re.search(r"cancel|退订|取消", s) and merchant:
+        intent = "cancel"
     elif re.search(r"subscri|订阅|续费|会员|(go|went|gone|going) up|price (rise|increase|hike)|more expensive|raised? the price|涨价|加价", s):
         intent = "subscriptions"
     elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)", s) and not re.search(r"spen[dt]", s):
@@ -288,6 +290,10 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
             return ["现在还有多少现金？", "上个月收入怎么样？"]
         if q.intent in ("income", "cash_flow"):
             return ["这个月钱都花在哪里了？", "未来两周有什么账单？"]
+        if q.intent == "cancel":
+            return ["我每个月订阅多少钱？", "未来两周有什么账单？"]
+        if q.intent == "interest":
+            return ["我的净资产是多少？", "现在还有多少现金？"]
         return ["这个月钱都花在哪里了？", "我的净资产是多少？", "我每个月订阅多少钱？"]
     if q.intent == "spending":
         what = q.merchant or {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}.get(q.subcategory or "") or CATEGORY_PHRASES.get(q.category or "")
@@ -321,6 +327,10 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
         return ["Where is my money going this month?", "How much did I make last month?"]
     if q.intent == "net_worth":
         return ["How much cash do I have?", "Did I save money last month?"]
+    if q.intent == "cancel":
+        return ["What am I paying for subscriptions?", "What bills are due in the next 2 weeks?"]
+    if q.intent == "interest":
+        return ["What's my net worth?", "How am I doing financially?"]
     if q.intent == "cash":
         return ["Can I afford $400 this week?", "What bills are due in the next 2 weeks?"]
     return []
@@ -624,6 +634,47 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                          ["Recurring payments are charges to the same merchant at a steady weekly, two-weekly or monthly rhythm.",
                           "Each next date is the last charge plus the usual gap; variable bills use the average of the last three charges.",
                           "Bills you marked as ignored are left out."])
+        return res
+
+    if q.intent == "cancel":
+        zh = chinese(question)
+        subs = [r for r in o["recurring"] if f'{r["account_id"]}|{r["merchant"]}' not in hidden_set]
+        hit = next((r for r in subs if q.merchant and q.merchant in merchant_key(r["merchant"]).split()), None)
+        if not hit:
+            res["headline"] = m(0)
+            res["answer"] = (f"没有找到与“{q.merchant}”对应的定期扣款；它可能不是周期性订阅，或者商家名写法不同。" if zh else
+                             f"I found no recurring charge matching “{q.merchant}” — it may not be a repeating subscription, or the merchant spells it differently.")
+            res["method"] = ["在检测到的周期性扣款（账单和订阅）里按商家名匹配。"] if zh else ["Matched the merchant name against every detected recurring charge, bills and subscriptions alike."]
+            return res
+        monthly, yearly = hit["monthly_cents"], hit["monthly_cents"] * 12
+        mi = hit.get("merchant_info") or {}
+        domain = (mi.get("manage_url") or "").split("//")[-1].split("/")[0] or None
+        nxt = date.fromisoformat(hit["next_date"]) if hit.get("next_date") else None
+        res["headline"] = f"{m(yearly)}/yr" if not zh else f"{m(yearly)}/年"
+        pc = hit.get("price_change")
+        if zh:
+            res["answer"] = f"{hit['merchant']} 每月 {m(monthly)}，一年 {m(yearly)}。取消后这些钱全部留在你手里"
+            if nxt:
+                res["answer"] += f"；下次扣款是{zh_day(nxt)}，在那之前取消就不会再扣"
+            if pc:
+                res["answer"] += f"。它刚从 {m(pc['from_cents'])} 涨到 {m(pc['to_cents'])}"
+            res["answer"] += f"。可以在 {domain} 管理或取消。" if domain else "。"
+            res["facts"] = [{"label": "每月", "value": m(monthly)}, {"label": "每年", "value": m(yearly)}]
+            if nxt:
+                res["facts"].append({"label": "下次扣款", "value": zh_day(nxt)})
+            res["method"] = ["周期性扣款按稳定节奏和同一名称的重复扣款识别；年度金额是月金额乘以十二，取消后不再发生。"]
+        else:
+            pretty = hit["merchant"]
+            res["answer"] = f"{pretty} costs you {m(monthly)} a month — {m(yearly)} a year. Cancel it and every cent of that stays with you"
+            if nxt:
+                res["answer"] += f"; the next charge is {_day(nxt)}, so cancelling before then means it never lands"
+            if pc:
+                res["answer"] += f". It also just went up from {m(pc['from_cents'])} to {m(pc['to_cents'])}"
+            res["answer"] += f". You can manage or cancel it at {domain}." if domain else "."
+            res["facts"] = [{"label": "Per month", "value": m(monthly)}, {"label": "Per year", "value": m(yearly)}]
+            if nxt:
+                res["facts"].append({"label": "Next charge", "value": _day(nxt)})
+            res["method"] = ["Recurring charges are repeating debits with a steady cadence under the same merchant name; the yearly figure is twelve times the monthly one, and cancelling stops every future one."]
         return res
 
     if q.intent == "subscriptions":
