@@ -53,7 +53,7 @@ export default function Activity({ d, initialAccount, initialQuery, onEdit, onRu
         </Select>
         <Select value={acct} onValueChange={setAcct}>
           <SelectTrigger className="h-9 w-full bg-card sm:w-56" aria-label="Account"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>All accounts</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` ··${a.mask}` : ""}</SelectItem>)}</SelectContent>
+          <SelectContent><SelectItem value={ALL}>All accounts</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` •• ${a.mask}` : ""}</SelectItem>)}</SelectContent>
         </Select>
       </div>
       <div className="border-y">
@@ -71,13 +71,16 @@ export default function Activity({ d, initialAccount, initialQuery, onEdit, onRu
               {ts.map((t) => {
                 const neutral = t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT" || t.subcategory === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
                 return (
-                <li key={t.id} className="flex cursor-pointer items-center gap-3 py-3 transition-colors hover:bg-muted/40" onClick={() => setEditing(t)}>
-                  <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}{t.pending && <Badge variant="outline" className="ml-2 h-5 text-[10px]">Pending</Badge>}</p>
-                    <p className="truncate text-xs text-muted-foreground">{t.category_name} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${(t as Txn & { note?: string }).note}` : ""}{(t as Txn & { edited?: boolean }).edited ? " · edited" : ""}</p>
-                  </div>
-                  <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-300", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                <li key={t.id} className="transition-colors hover:bg-muted/40">
+                  <button type="button" onClick={() => setEditing(t)} aria-label={`Open transaction details for ${pretty(t.merchant || t.name)}`}
+                    className="flex w-full items-center gap-3 px-1 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{pretty(t.merchant || t.name)}{t.pending && <Badge variant="outline" className="ml-2 h-5 text-[10px]">Pending</Badge>}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{t.category_name} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${(t as Txn & { note?: string }).note}` : ""}{(t as Txn & { edited?: boolean }).edited ? " · edited" : ""}</span>
+                    </span>
+                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-300", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                  </button>
                 </li>
               )})}
             </ul>

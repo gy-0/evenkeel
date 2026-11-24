@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 18 — transactions are keyboard-accessible and masks are consistent
+
+**Why.** Transaction rows looked clickable but were implemented as `li` elements with click handlers. Keyboard and assistive-technology users could not reliably open the transaction detail sheet, even though that sheet contains the merchant evidence, actions and editing flows. Account masks were also written three different ways across the product (`··8821`, `••8821` and `•• 8821`).
+
+**Changed.**
+
+- Transaction rows are now real buttons with descriptive accessible names, keyboard focus rings and Enter/Space activation.
+- The transaction sheet remains full-width on phones and shows consistent account masking.
+- Transaction account names, account filters, the landing hero and the product accounts now use the same `•• 8821` mask style.
+- Updated an older end-to-end test that depended on the implementation-detail selector `li.cursor-pointer`; it now uses the same accessible button contract a user or screen reader sees.
+- Added a regression that focuses the first Trader Joe's row with the keyboard, presses Enter and verifies the detail sheet opens with the correct account mask.
+
+**Before / after.** `docs/screenshots/overnight/core-current/activity-phone.png` → `docs/screenshots/overnight/activity-access-after/transaction-sheet-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 24/24 passed. Impeccable detector reports no findings on the changed frontend files.
+
 ## Batch 17 — recurring charges explain themselves
 
 **Why.** Recurring rows showed a merchant, a date and sometimes a management link, but the row itself was inert. A user could not see why Plainsight believed the charge repeated, what evidence sat underneath a price rise, what the charge cost over a year, or the recent charges behind the prediction. For a money product, “trust us” is not enough.

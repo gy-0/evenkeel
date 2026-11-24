@@ -412,7 +412,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     for t in txns:
         t["category_name"] = CATEGORY_NAMES.get(t["category"], "Other")
         a = all_accts.get(t["account_id"])
-        t["account_name"] = f'{a["name"]} ··{a["mask"]}' if a and a.get("mask") else (a["name"] if a else "")
+        t["account_name"] = f'{a["name"]} •• {a["mask"]}' if a and a.get("mask") else (a["name"] if a else "")
         t["currency"] = a["currency"] if a else currency
         t["on_credit"] = bool(a and a["group"] == "credit")
         t["logo"] = t.get("logo") or logos.url(logos.merchant_domain(t.get("merchant") or t["name"]))

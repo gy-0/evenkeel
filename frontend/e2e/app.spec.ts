@@ -260,12 +260,22 @@ test("demo overview shows the 30-day forecast, goals and editable transactions p
   await expect(page.getByText(/Counts paychecks from/)).toBeVisible();
   await page.getByRole("navigation", { name: "Sections" }).first().getByRole("button", { name: /^Transactions/ }).click();
   await page.getByPlaceholder("Search merchants").fill("spotify");
-  await page.locator("li.cursor-pointer").first().click();
+  await page.getByRole("button", { name: /Open transaction details for Spotify/ }).first().click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("link", { name: /Manage plan at Spotify/ })).toHaveAttribute("href", /spotify\.com/);
   await expect(sheet.getByText("spotify.com", { exact: true })).toBeVisible();
   await sheet.getByRole("button", { name: "Rename or re-file" }).click();
   await expect(page.getByRole("dialog")).toContainText("Create a free account to rename");
+});
+
+test("transaction rows open from the keyboard", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=activity");
+  const row = page.getByRole("button", { name: /Open transaction details for Trader Joe/ }).first();
+  await row.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Trader Joe's");
+  await expect(dialog).toContainText("Blue Cash Preferred •• 8821");
 });
 
 test("recurring rows open their evidence and management details", async ({ page }) => {

@@ -182,7 +182,7 @@ export default function Welcome(p: {
                   {productAccounts.map((a) => (
                     <li key={a.mask} className="flex items-center gap-3 px-4 py-3">
                       <MerchantLogo name={a.bank} logo={a.domain ? `/api/logo/${a.domain}` : undefined} size="sm" />
-                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{a.name}</p><p className="text-xs text-[#5b6b82]">{a.bank} ••{a.mask}</p></div>
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{a.name}</p><p className="text-xs text-[#5b6b82]">{a.bank} •• {a.mask}</p></div>
                       <span className={cn("tnum text-sm font-semibold", a.cents < 0 && "text-[#5b6b82]")}>{cents(a.cents)}</span>
                     </li>
                   ))}

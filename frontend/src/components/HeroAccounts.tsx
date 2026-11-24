@@ -90,7 +90,7 @@ export default function HeroAccounts({ className, lang = "en" }: { className?: s
                   <MerchantLogo name={r.bank} logo={r.domain ? `/api/logo/${r.domain}` : undefined} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{r.name}</p>
-                    <p className="text-xs text-[#5b6b82]">{r.bank} ••{r.mask}</p>
+                    <p className="text-xs text-[#5b6b82]">{r.bank} •• {r.mask}</p>
                   </div>
                   <span className={cn("tnum text-sm font-semibold", r.cents < 0 && "text-[#5b6b82]")}>{fmt(r.cents)}</span>
                 </div>
