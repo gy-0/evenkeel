@@ -149,6 +149,24 @@ def test_payday_answer_is_chinese_for_chinese_questions(diego):
     assert "11月23日" in str(r["answer"] + str(r["facts"]))
 
 
+def test_more_than_usual_compares_the_pace(maya):
+    r = ask.answer("am I spending more than usual?", maya)
+    assert r["intent"] == "spending"
+    ans = r["answer"].lower()
+    assert "usual" in ans and ("above" in ans or "below" in ans or "about the same" in ans)
+    assert "pace" in str(r["method"]).lower()
+
+
+def test_less_than_usual_also_compares(maya):
+    r = ask.answer("am I spending less than usual this month?", maya)
+    assert "usual" in r["answer"].lower() and "$" in r["answer"]
+
+
+def test_chinese_pace_comparison(maya):
+    r = ask.answer("我这个月是不是比平时花得多？", maya)
+    assert "平时" in r["answer"] or "通常" in r["answer"]
+
+
 def test_spending_total_matches_the_listed_transactions(maya):
     r = ask.answer("How much did I spend on groceries this month?", maya)
     assert r["router"] == "rules"

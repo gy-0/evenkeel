@@ -511,6 +511,31 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["transactions"] = [_txn_out(t) for t in sorted(rows, key=lambda t: t["amount_cents"])[:8]]
         if not rows:
             res["answer"] = f"{when}没有找到{what}消费。" if zh else f"I found no spending on {what} {when}."
+        if re.search(r"than usual|than normal|compared|比平时|比平常|比以前", question.lower()) and q.period == "this_month" and rows and not q.merchant and not q.category:
+            full = [f["spending_cents"] for f in o.get("cash_flow", []) if not f.get("partial") and f.get("spending_cents")]
+            if full:
+                usual = sum(full[-6:]) // min(len(full), 6)
+                import calendar as _cal
+                dim = _cal.monthrange(as_of.year, as_of.month)[1]
+                pace = round(usual * as_of.day / dim)
+                delta = total - pace
+                share = abs(delta) / usual if usual else 0
+                res["method"].append("节奏对比假设消费在一个月内均匀分布；真实消费会集中在月初（如房租），所以只是粗略参考。" if zh else
+                                     "The pace comparison assumes spending spreads evenly across the month; real spending bunches up (rent on the 1st), so treat it as rough.")
+                if share < 0.05:
+                    rel = "和平时差不多" if zh else "about the same as usual"
+                elif delta > 0:
+                    rel = f"比平时多花 {m(delta)}" if zh else f"tracking about {m(delta)} above usual"
+                else:
+                    rel = f"比平时少花 {m(-delta)}" if zh else f"tracking about {m(-delta)} below usual"
+                if zh:
+                    res["answer"] += f"通常一个整月你花 {m(usual)}；按今天（{as_of.day} 号）在月中的位置折算约为 {m(pace)}——你目前{rel}。"
+                    res["facts"].append({"label": "通常整月", "value": m(usual)})
+                    res["facts"].append({"label": "按节奏折算到今天", "value": m(pace)})
+                else:
+                    res["answer"] += f" A usual full month totals about {m(usual)}; adjusted for where today falls in the month, that's roughly {m(pace)} by now — you're {rel}."
+                    res["facts"].append({"label": "A usual full month", "value": m(usual)})
+                    res["facts"].append({"label": "Pace-adjusted to today", "value": m(pace)})
         return res
 
     if q.intent == "afford":

@@ -2,6 +2,19 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 34 — "Am I spending more than usual?" compares the pace
+
+**Why.** Comparison questions used to get a flat total: "am I spending more than usual?" answered "you spent $3,869.69 this month" with no comparison at all — the one piece of information the question actually asks for.
+
+**Changed.**
+
+- Spending questions with comparison phrasing (`than usual`, `than normal`, `compared`, `比平时`, `比平常`, `比以前`) now append a pace comparison: the usual full-month total (averaged from up to six complete months), that total pace-adjusted to today's position in the month, and the verdict — tracking above, below, or about the same, by how much.
+- The method note is honest about the approximation: spending is assumed to spread evenly, but real spending bunches (rent lands on the 1st), so the comparison is rough. Better a labelled rough answer than a silent non-answer.
+- Two new facts join the answer: "A usual full month" and "Pace-adjusted to today", localized in Chinese.
+- Example: `A usual full month totals about $5,783; adjusted for where today falls in the month, that's roughly $4,240.87 by now — you're tracking about $371.18 below usual.`
+
+**Verification.** Backend 141 passed (+3). End-to-end 29/29 passed.
+
 ## Batch 33 — The agent knows when pay arrives
 
 **Why.** Same shape as interest and cancel: the deterministic payday answer existed, but the LLM agent had no paydays tool, so production answers were composed from generic tools and the answer's intent label got stolen (`cash`).
