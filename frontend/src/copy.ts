@@ -56,7 +56,7 @@ const en = {
     h: "How Plainsight compares", note: "Approximate yearly prices from public pricing pages and reviews, November 2026. Rocket Money lets you pick a monthly price. Check each company's site for the latest.",
     cols: ["", "Plainsight", "Monarch", "Copilot", "YNAB", "Rocket Money"],
     rows: [
-      ["A year of the paid plan", "$69", "$99.99", "$95", "$109", "$84–168"],
+      ["A year of the paid plan", "$79.99", "$99.99", "$95", "$109", "$84–168"],
       ["Free plan, not just a trial", "Yes", "No", "No", "No", "Yes"],
       ["Works on", "Web, iPhone, Android", "Web, iPhone, Android", "iPhone, Mac", "Web, iPhone, Android", "Web, iPhone, Android"],
     ],
@@ -65,7 +65,7 @@ const en = {
   pricing: {
     h: "Simple pricing", p: "No trial that charges early, no phone call to cancel.",
     free: ["Free", "$0", "forever", ["2 banks", "90 days of history", "Net worth, cash, bills and subscriptions", "30-day cash forecast and goals", "10 AI answers a month"]],
-    plus: ["Plus", "$6.99", "a month, or $69 a year (two months free)", ["Every bank and your full history", "Unlimited Ask", "Alerts on your phone", "Paycheck planner and tax set-aside", "Share with a partner (coming)"]],
+    plus: ["Plus", "$7.99", "a month, or $79.99 a year (two months free)", ["Every bank and your full history", "Unlimited Ask", "Alerts on your phone", "Paycheck planner and tax set-aside", "Share with a partner (coming)"]],
     start: "Start free", get: "Get Plus",
   },
   faq: {
@@ -129,7 +129,7 @@ const zh: typeof en = {
     h: "和其他产品比一比", note: "年费为 2026 年 11 月公开定价页和评测中的大致价格；Rocket Money 允许自选月费。请以各公司官网为准。",
     cols: ["", "Plainsight", "Monarch", "Copilot", "YNAB", "Rocket Money"],
     rows: [
-      ["付费版一年", "$69", "$99.99", "$95", "$109", "$84–168"],
+      ["付费版一年", "$79.99", "$99.99", "$95", "$109", "$84–168"],
       ["有永久免费版（不只是试用）", "有", "没有", "没有", "没有", "有"],
       ["可用平台", "网页、iPhone、安卓", "网页、iPhone、安卓", "iPhone、Mac", "网页、iPhone、安卓", "网页、iPhone、安卓"],
     ],
@@ -138,7 +138,7 @@ const zh: typeof en = {
   pricing: {
     h: "简单的价格", p: "不会提前扣费的试用，也不用打电话才能取消。",
     free: ["免费版", "$0", "永久", ["2 家银行", "90 天历史", "净资产、现金、账单和订阅", "30 天现金预测和目标", "每月 10 次 AI 回答"]],
-    plus: ["Plus", "$6.99", "每月，或 $69 一年（相当于送两个月）", ["所有银行和全部历史", "Ask 不限次数", "手机提醒", "工资平滑和预留税款", "和伴侣共享（即将推出）"]],
+    plus: ["Plus", "$7.99", "每月，或 $79.99 一年（相当于送两个月）", ["所有银行和全部历史", "Ask 不限次数", "手机提醒", "工资平滑和预留税款", "和伴侣共享（即将推出）"]],
     start: "免费开始", get: "开通 Plus",
   },
   faq: {

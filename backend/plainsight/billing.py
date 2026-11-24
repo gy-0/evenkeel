@@ -4,7 +4,7 @@ Dodo Payments (preferred when configured) is a Merchant of Record: it is the leg
 worldwide, and accepts sellers verified with a Chinese ID, paying out in USD. Set
   DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY (whsec_...), DODO_PRODUCT_MONTHLY, DODO_PRODUCT_YEARLY
   and DODO_PAYMENTS_ENV=test while testing (live by default).
-The two products are subscription products created in the Dodo dashboard ($6.99 monthly, $69 yearly).
+The two products are subscription products created in the Dodo dashboard ($7.99 monthly, $79.99 yearly).
 Webhook endpoint: /api/dodo/webhook (events subscription.*).
 
 Stripe remains as an alternative: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET, prices created inline.
@@ -29,7 +29,7 @@ from . import store
 from .auth import _rp, current_user
 
 router = APIRouter()
-PRICES = {"month": 699, "year": 6900}
+PRICES = {"month": 799, "year": 7999}
 
 
 def provider() -> str | None:

@@ -84,7 +84,7 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 ## Ask as a planner (Nov 23)
 - `backend/plainsight/advisor.py`: `purchase()` weighs a purchase against habits (share of a usual month's leftover, typical charge in that category, month-to-date there, months of essentials covered, high-APR card debt, irregular income); `health()` answers "how am I doing". Rules and the agent both use it.
 - `agent.py`: language decided in code (`language()`), model returns JSON {headline, answer, followups}; one retry naming invented numbers; last step forces an answer; small counts allowed by `_stray`, money/percentages are not.
-- Landing: `components/AskDemo.tsx` plays real Maya answers in the hero; dark "Should I?" section shows the tool trace. Plus is $6.99/mo or $69/yr.
+- Landing: `components/AskDemo.tsx` plays real Maya answers in the hero; dark "Should I?" section shows the tool trace. Plus is $7.99/mo or $79.99/yr.
 - Recurring: monthly bills keep their day of month; quarterly/yearly cadences; estimated tax on IRS/CRA dates; linked banks also merge Plaid `/transactions/recurring/get` streams (`money.from_plaid_streams`, `merge_recurring`).
 
 ## Members, billing, alerts (Nov 23, later)

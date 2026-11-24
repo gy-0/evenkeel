@@ -52,8 +52,8 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
             ? <Button variant="outline" onClick={() => go("/api/billing/portal")}><CreditCard />Manage subscription</Button>
             : billing?.enabled
               ? <>
-                  <Button onClick={() => (m ? go("/api/billing/checkout", { interval: "year" }) : onSignUp())}>Get Plus · $69 a year</Button>
-                  <Button variant="outline" onClick={() => (m ? go("/api/billing/checkout", { interval: "month" }) : onSignUp())}>$6.99 a month</Button>
+                  <Button onClick={() => (m ? go("/api/billing/checkout", { interval: "year" }) : onSignUp())}>Get Plus · $79.99 a year</Button>
+                  <Button variant="outline" onClick={() => (m ? go("/api/billing/checkout", { interval: "month" }) : onSignUp())}>$7.99 a month</Button>
                   <span className="text-xs text-muted-foreground">Cancel any time from here.</span>
                 </>
               : <span className="text-sm text-muted-foreground">Plus is coming soon.</span>}
