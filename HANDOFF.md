@@ -77,9 +77,18 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - App: sidebar with institution balances and a ⌘K `CommandPalette` (pages, accounts, transaction search, send a question to Ask). Overview hero is a serif figure with a daily net-worth chart (1M/3M/6M/YTD/1Y/All, scrubbing drives the headline) and a stats strip. Accounts group by type or institution and open a detail sheet.
 - Data: demo households span 3-5 institutions; investments have a daily market path. `money.daily_balances` replays every account per day; overview returns `balances` and `net_worth.daily`. Accounts carry `institution_id`; Plaid connections keep the bank website for logos.
 - Logos: `/api/logo/<domain>` fetches icons server-side from gstatic (DuckDuckGo fallback) for any well-formed domain. The browser shows Simple Icons glyphs for 41 brands and fits other favicons from their pixels.
-- Ask: `agent.py` is a DeepSeek tool-calling agent over eleven deterministic tools with a number guard; it falls back to the single-step router, then rules. AI answers are metered (30/h per visitor via `x-vercel-forwarded-for`, 600/h per instance). The key is read from `DEEPSEEK_API_KEY` or `PLAINSIGHT_LLM_API_KEY` and must be added to the Vercel project as a Sensitive production variable (not yet done; until then production answers with rules). Tests never call a real model.
+- Ask: `agent.py` is a DeepSeek tool-calling agent over eleven deterministic tools with a number guard; it falls back to the single-step router, then rules. AI answers are metered (30/h per visitor via `x-vercel-forwarded-for`, 600/h per instance). The key is read from `DEEPSEEK_API_KEY` or `PLAINSIGHT_LLM_API_KEY`; production currently reports `ai: true` at `/api/health`. Tests never call a real model.
 - Deploy: Vercel project `plainsight` builds from the repo root (`app.py`, `requirements.txt`, `vercel.json`); deploy a pushed commit with the Vercel connector's `create_deployment` (gitSource `gy-0/evenkeel`). DNS for plainsight.gaoyuan.work is a CNAME in Cloudflare (DNS only).
 - Product strategy and freemium plan: `docs/strategy.md`.
+
+
+## Overnight product pass (Nov 25)
+
+- Read `docs/overnight-log.md` first for the batch-by-batch owner summary and screenshot paths.
+- The visual world is now deliberately unified: deep navy, emerald, pale mint. The WebGL silk ribbon, Ask orb/glow, product mark and browser selection/caret/scrollbars all use it. Do not reintroduce rainbow AI styling.
+- The first-run demo/connect flow now opens a reveal dialog before the Overview; e2e covers it. Attention alerts include 90-day price rises and month-to-date spending pace.
+- Local dev often needs port 8001 because port 8000 is occupied on the owner's Mac: run the API on 8001 and start Vite with `PLAINSIGHT_API_ORIGIN=http://localhost:8001`.
+- Production deploys were made with `vercel deploy --prod --yes` after linking the repo to `realgaoyuans-projects/plainsight`. `.vercel` and `.env*` are gitignored; never commit them.
 
 ## Ask as a planner (Nov 23)
 - `backend/plainsight/advisor.py`: `purchase()` weighs a purchase against habits (share of a usual month's leftover, typical charge in that category, month-to-date there, months of essentials covered, high-APR card debt, irregular income); `health()` answers "how am I doing". Rules and the agent both use it.
