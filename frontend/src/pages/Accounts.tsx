@@ -14,7 +14,7 @@ import { day, money, pretty } from "@/format";
 import { cn } from "@/lib/utils";
 
 const GROUPS = [
-  { id: "cash", name: "Cash", color: "#10b981" }, { id: "investments", name: "Investments", color: "#635bff" },
+  { id: "cash", name: "Cash", color: "#10b981" }, { id: "investments", name: "Investments", color: "#0ea5a8" },
   { id: "credit", name: "Credit cards", color: "#f59e0b" }, { id: "loans", name: "Loans", color: "#ef4444" }, { id: "other", name: "Other", color: "#94a3b8" },
 ] as const;
 const isDebt = (a: Account) => a.group === "credit" || a.group === "loans";
@@ -123,18 +123,18 @@ function AccountRow({ a, d, institution, showInstitution, onOpen }: { a: Account
   const change = month.length > 1 ? month[month.length - 1].value - month[0].value : 0;
   const good = debt ? change < 0 : change > 0;
   return (
-    <button onClick={onOpen} className="group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors duration-200 hover:bg-muted/50">
-      <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} />
+    <button onClick={onOpen} className="group flex w-full items-center gap-3 px-4 py-4 text-left transition-colors duration-200 hover:bg-muted/50 sm:gap-4 sm:px-5">
+      <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="sm" className="sm:size-10 sm:text-sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{a.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? `${institution.name} · ` : ""}{kind(a)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
+        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? institution.name : kind(a)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
       </div>
       <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
-      <div className="w-32 text-right">
-        <p className="tnum text-sm font-semibold">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
-        {change !== 0 && <p className={cn("tnum text-xs", good ? "text-emerald-600" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} 30d</p>}
+      <div className="w-24 text-right sm:w-32">
+        <p className="tnum text-[13px] font-semibold sm:text-sm">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
+        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-emerald-600" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} 30d</p>}
       </div>
-      <ChevronRight className="size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
+      <ChevronRight className="hidden size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground sm:block" />
     </button>
   );
 }

@@ -81,7 +81,6 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         <Brand />
         <div className="flex items-center gap-1">
           {bell ?? cta}
-          <Button variant="ghost" size="icon" onClick={() => onTab("settings")} aria-label="Settings"><Settings2 /></Button>
           <Button variant="outline" size="sm" onClick={onAction} aria-label={actionLabel}><Plus /><span className="hidden min-[400px]:inline">{actionLabel}</span></Button>
         </div>
       </header>
@@ -91,14 +90,18 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       </main>
 
       {/* Mobile tab bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
-        {NAV.filter((n) => n.id !== "privacy" && n.id !== "settings").map((n) => (
-          <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
-            className={cn("relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
-            <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />
-            {n.label === "Transactions" ? "Activity" : n.label}
-          </button>
-        ))}
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
+        {(() => {
+          const items = NAV.filter((n) => n.id !== "privacy");
+          const render = (n: (typeof items)[number]) => (
+            <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
+              className={cn("relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
+              <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />
+              {n.label === "Transactions" ? "Activity" : n.label}
+            </button>
+          );
+          return <>{items.slice(0, 3).map(render)}<div aria-hidden="true" />{items.slice(3).map(render)}</>;
+        })()}
       </nav>
     </div>
   );

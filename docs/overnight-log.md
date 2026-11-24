@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 12 — mobile accounts people can actually read
+
+**Why.** On a 390px phone the Accounts ledger compressed names into “Total Chec…”, and the floating Ask orb could sit directly on top of the 30-day balance change. A money app cannot hide either the account name or the number.
+
+**Changed.**
+
+- Account rows now use a compact phone layout: smaller institution mark, tighter gutters, a narrower amount column on small screens, and no decorative chevron competing for width.
+- Row subtitles now show the useful disambiguator rather than redundant type text: institution plus mask when grouped by type, or account type plus mask when grouped by institution.
+- Investments moved from violet to teal in the allocation strip, keeping the palette in the navy/emerald/mint world while preserving category separation.
+- Ask is no longer a floating overlay. The phone tab bar is now seven measured columns with Ask built into the centre: Overview, Accounts and Activity on the left; Recurring, Paycheck and Settings on the right. Settings moved out of the crowded top bar, and the dark-mode sign-up button is emerald rather than a glaring white pill.
+- Added a regression test that proves account names do not truncate on a phone and that the Ask control cannot overlap the 30-day change figure.
+
+**Before / after.** `docs/screenshots/overnight/accounts-mobile-before/accounts-phone-dark.png` → `docs/screenshots/overnight/accounts-mobile-after/accounts-phone.png` and `accounts-phone-dark.png`; desktop check at `accounts-desktop.png`.
+
+**Verification.** Backend 100 passed. Frontend `tsc -b` and build passed. End-to-end 17/17 passed. Impeccable detector reports no findings on the changed UI files.
+
 ## Batch 11 — actually installable, without caching money data
 
 **Why.** Mobile is the primary device, but the app only looked installable. The service worker was registered only after someone enabled push, it had no fetch handler, the manifest lacked maskable icons, and the viewport did not opt into edge-to-edge phone layouts. A first paying user adding Plainsight to their home screen would have had a worse product than the screenshots promised.

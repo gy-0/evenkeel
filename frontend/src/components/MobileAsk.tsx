@@ -9,8 +9,9 @@ export default function MobileAsk({ body, endpoint, hidden, onGoal }: { body: Re
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label="Ask Plainsight"
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+76px)] right-4 z-40 flex size-14 items-center justify-center rounded-full bg-white shadow-[0_12px_32px_-8px_rgba(10,37,64,0.45)] transition-transform active:scale-95 lg:hidden dark:bg-card">
-        <span className="ai-orb size-9" />
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+2px)] left-1/2 z-40 flex h-[52px] w-14 -translate-x-1/2 flex-col items-center justify-center gap-1 transition-transform active:scale-95 lg:hidden">
+        <span className="ai-orb size-6" />
+        <span className="text-[11px] font-medium text-muted-foreground">Ask</span>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="h-[92dvh] gap-0 rounded-t-3xl p-0 lg:hidden">

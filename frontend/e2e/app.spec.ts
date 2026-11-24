@@ -76,6 +76,21 @@ test("net worth chart: axes, ranges and scrubbing", async ({ page }) => {
   await expect(card.getByText(/^since /)).toBeVisible();
 });
 
+test("account names stay untruncated on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?demo=maya&tab=accounts");
+  const row = page.getByRole("button", { name: /Total Checking/ }).first();
+  await expect(row).toBeVisible();
+  const overflow = await row.locator("p").first().evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  const changeBox = await row.getByText(/30d/).boundingBox();
+  const orbBox = await page.getByLabel("Ask Plainsight").boundingBox();
+  expect(changeBox && orbBox).toBeTruthy();
+  const overlap = Math.max(0, Math.min(changeBox!.x + changeBox!.width, orbBox!.x + orbBox!.width) - Math.max(changeBox!.x, orbBox!.x))
+    * Math.max(0, Math.min(changeBox!.y + changeBox!.height, orbBox!.y + orbBox!.height) - Math.max(changeBox!.y, orbBox!.y));
+  expect(overlap).toBe(0);
+});
+
 test("accounts span several banks and open into a detail panel", async ({ page }) => {
   await page.goto("/?demo=maya&tab=accounts");
   await expect(page.getByText(/at 5 institutions/)).toBeVisible();

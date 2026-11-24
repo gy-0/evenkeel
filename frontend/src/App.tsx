@@ -336,7 +336,7 @@ export default function App() {
         institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? "Add a bank" : "Switch"}
         onAction={() => { if (src.kind === "account") { openLink(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
-        cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">Sign up</span><span className="hidden lg:inline">{src.kind === "plaid" ? "Save to an account" : "Create a free account"}</span></Button> : null}>
+        cta={!member && accountsOn ? <Button size="sm" className="rounded-full dark:bg-emerald-400 dark:text-[#0a2540] dark:hover:bg-emerald-300" onClick={() => signUp()}><span className="lg:hidden">Sign up</span><span className="hidden lg:inline">{src.kind === "plaid" ? "Save to an account" : "Create a free account"}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
