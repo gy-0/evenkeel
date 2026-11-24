@@ -17,7 +17,7 @@ from . import advisor, ai, widgets
 from .explain import money as fmt
 from .money import CATEGORY_NAMES, counts_as_flow, merchant_key
 
-INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "help")
+INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
 PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
 
@@ -167,6 +167,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "subscriptions"
     elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)", s) and not re.search(r"spen[dt]", s):
         intent = "bills"
+    elif re.search(r"\binterest\b|\bapr\b|\bapy\b|利息|利率", s):
+        intent = "interest"
     elif re.search(r"net worth|worth|assets|debt|owe|净资产|资产|负债|欠", s):
         intent = "net_worth"
     elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
@@ -541,6 +543,55 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["answer"] = f"Your net worth is {m(nw['net_cents'])}: {m(nw['assets_cents'])} in assets minus {m(nw['liabilities_cents'])} owed. It is {direction} {m(abs(nw['change_cents']))} since last month."
             res["facts"] = [{"label": "Assets", "value": m(nw["assets_cents"])}, {"label": "Owed", "value": m(nw["liabilities_cents"])}, {"label": "Change since last month", "value": ("+" if nw["change_cents"] >= 0 else "−") + m(abs(nw["change_cents"]))}]
             res["method"] = [f"Sum of every {cur} account balance, with cards and loans subtracted.", "The monthly change replays your transactions backwards from today's balances."]
+        return res
+
+    if q.intent == "interest":
+        zh = chinese(question)
+        debts, yields = [], []
+        for a in o["accounts"]:
+            bal = abs(a.get("balance_cents") or 0)
+            if bal <= 0:
+                continue
+            if a.get("apr") and a.get("group") in ("credit", "loans"):
+                debts.append({"name": a["name"], "balance_cents": bal, "rate": a["apr"], "yearly_cents": round(bal * a["apr"] / 100)})
+            elif a.get("apy") and a.get("group") == "cash":
+                yields.append({"name": a["name"], "balance_cents": bal, "rate": a["apy"], "yearly_cents": round(bal * a["apy"] / 100)})
+        debts.sort(key=lambda d: -d["yearly_cents"])
+        cost = sum(d["yearly_cents"] for d in debts)
+        gain = sum(y["yearly_cents"] for y in yields)
+        res["_ctx"] = {"debts": debts, "yields": yields}
+        res["method"] = ([
+            "年度利息是按今天的余额和当前利率简单估算的，未计入复利、费用、还款或利率变化；与账户页面使用的口径一致。",
+        ] if zh else [
+            "Yearly interest is a simple estimate from today's balance and the current rate, before compounding, fees, payments or rate changes — the same basis as the account pages.",
+        ])
+        if not debts and not yields:
+            res["headline"] = m(0)
+            res["answer"] = "你没有计息负债，储蓄账户也没有利率记录。" if zh else "You carry no interest-bearing debt, and none of your savings accounts report a rate."
+            return res
+        if zh:
+            parts = [f"{d['name']} 欠款 {m(d['balance_cents'])}、利率 {d['rate']}%，一年利息约 {m(d['yearly_cents'])}" for d in debts]
+            ans = ("你的负债利息一年约 " + m(cost) + "：" + "；".join(parts) + "。") if debts else ""
+            if yields:
+                ans += "；".join([f"{y['name']} 利率 {y['rate']}%，一年约多赚 {m(y['yearly_cents'])}" for y in yields]) + "，能抵消一部分。" if debts and yields else ""
+                if not debts:
+                    ans = "；".join([f"{y['name']} 利率 {y['rate']}%，一年约赚 {m(y['yearly_cents'])}" for y in yields]) + "。"
+            res["answer"] = ans
+            res["headline"] = m(cost) if debts else m(gain)
+            res["facts"] = ([{"label": f"{d['name']}（{d['rate']}%）", "value": m(d["yearly_cents"]) + "/年"} for d in debts] +
+                            ([{"label": "负债利息合计", "value": m(cost) + "/年"}] if len(debts) > 1 else []) +
+                            [{"label": f"{y['name']}（{y['rate']}%）", "value": "+" + m(y["yearly_cents"]) + "/年"} for y in yields])
+        else:
+            parts = [f"{d['name']} balance of {m(d['balance_cents'])} at {d['rate']}% costs roughly {m(d['yearly_cents'])} a year" for d in debts]
+            ans = (f"Your debt costs about {m(cost)} a year in interest: " + "; ".join(parts) + ".") if debts else ""
+            if yields:
+                yparts = "; ".join(f"{y['name']} at {y['rate']}% earns roughly {m(y['yearly_cents'])} a year" for y in yields)
+                ans += ((" " if ans else "") + yparts[0].upper() + yparts[1:] + (", which offsets part of the cost." if debts else "."))
+            res["answer"] = ans
+            res["headline"] = m(cost) if debts else m(gain)
+            res["facts"] = ([{"label": f"{d['name']} at {d['rate']}%", "value": m(d["yearly_cents"]) + "/yr"} for d in debts] +
+                            ([{"label": "Total interest cost", "value": m(cost) + "/yr"}] if len(debts) > 1 else []) +
+                            [{"label": f"{y['name']} at {y['rate']}%", "value": "+" + m(y["yearly_cents"]) + "/yr"} for y in yields])
         return res
 
     if q.intent == "cash":

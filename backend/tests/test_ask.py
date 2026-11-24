@@ -49,6 +49,38 @@ def test_price_rise_answer_names_the_risen_subscription(maya):
     assert "Netflix" in str(r.get("items") or r.get("facts") or r.get("headline"))
 
 
+@pytest.mark.parametrize("q", [
+    "how much interest am I paying on my credit card?",
+    "what is the APR on my card?",
+    "what is my debt costing me in interest?",
+    "我的信用卡利息多少？",
+    "利率是多少？",
+])
+def test_interest_questions_route_to_interest(maya, q):
+    assert ask.answer(q, maya)["intent"] == "interest"
+
+
+def test_interest_answer_computes_the_cost_of_each_debt(maya):
+    r = ask.answer("how much interest am I paying on my credit card?", maya)
+    assert r["headline"] == "$929.67"
+    labels = [f["label"] for f in r["facts"]]
+    assert any("Blue Cash" in x for x in labels) and any("Direct Loan" in x for x in labels)
+    assert r["method"]
+    text = str(r["facts"]) + str(r["answer"]) + str(r["method"])
+    assert "24.49" in text and "$148.67" in text and "$781" in text
+    assert "simple estimate" in text.lower()
+
+
+def test_interest_answer_mentions_savings_yield(maya):
+    r = ask.answer("how much interest am I paying?", maya)
+    assert "High Yield Savings" in str(r["answer"]) and "$699.20" in str(r["facts"])
+
+
+def test_interest_answer_is_chinese_for_chinese_questions(maya):
+    r = ask.answer("我的信用卡利息多少？", maya)
+    assert "利息" in r["answer"] and "24.49" in str(r["facts"])
+
+
 def test_spending_total_matches_the_listed_transactions(maya):
     r = ask.answer("How much did I spend on groceries this month?", maya)
     assert r["router"] == "rules"

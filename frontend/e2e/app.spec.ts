@@ -103,6 +103,16 @@ test("every footer link resolves to a real destination", async ({ page }) => {
   await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeLessThan(bottom - 400);
 });
 
+test("interest questions answer with per-account costs and their method", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  const input = page.getByLabel("Your question");
+  await input.scrollIntoViewIfNeeded();
+  await input.fill("how much interest am I paying on my credit card?");
+  await input.press("Enter");
+  await expect(page.getByText("A year of interest, account by account")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/24\.49/).first()).toBeVisible();
+});
+
 test("the app is installable as a PWA shell without caching account data", async ({ page }) => {
   await page.goto("/?demo=maya");
   const manifest = await page.evaluate(async () => (await fetch("/manifest.webmanifest")).json());

@@ -2,6 +2,23 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 26 — Interest questions get a real answer
+
+**Why.** "How much interest am I paying on my credit card?" used to fall through to a spending search, match the word "credit" as a merchant and answer $0 — a confidently wrong answer to one of the most important debt questions. The overview already knows every account's APR/APY and balance, and the account pages already turn that into a rough yearly cost; Ask simply had no intent for it.
+
+**Changed.**
+
+- New deterministic `interest` intent. Routing: `interest`, `apr`, `apy`, `利息`, `利率`, checked before both net-worth and spending so "interest on my credit card" can no longer be misread as a spending search.
+- The answer computes each interest-bearing debt's simple yearly cost (`balance × rate`), sums them, and — because interest is two-sided — also shows what each savings account earns at its APY, noting that it offsets part of the cost. Per-account facts, a total fact when more than one debt exists, and a method note using exactly the same caveat as the account pages ("simple estimate from today's balance and rate, before compounding, fees, payments or rate changes").
+- Chinese answers fully localized: `你的负债利息一年约 $929.67：Direct Loan 欠款 $14,200、利率 5.5%，一年利息约 $781…`.
+- New bars card "A year of interest, account by account" — cost in colour, savings yield muted.
+- Households with no interest-bearing debt get an honest empty answer instead of a zero.
+- Tests: routing in English and Chinese, exact cost arithmetic per account, savings yield, Chinese localization, plus an end-to-end test through the real API asserting the card renders.
+
+**After.** `docs/screenshots/overnight/interest-after/interest-desktop.png` — headline, per-account costs, yield offset and the expandable method note read like a report. (Screenshot figures differ from the pinned test figures because the demo household is dated: the test fixture is Nov 22, the dev server Nov 25; both are internally consistent.)
+
+**Verification.** Backend 119 passed (+8). End-to-end 28/28 passed.
+
 ## Batch 25 — Price-rise and payday questions reach their evidence
 
 **Why.** A sweep of natural questions against the demo household exposed routing gaps in Ask's deterministic layer: "did anything go up in price?" fell through to the generic help answer even though price-rise evidence is one of the product's best features, and "when is my next paycheck?" never reached income because the pattern knew `salary` but not `paycheck`. Chinese twins of both questions had the same gaps.
