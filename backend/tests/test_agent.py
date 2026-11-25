@@ -60,6 +60,18 @@ def test_interest_questions_have_a_tool(maya, monkeypatch):
     assert "24.49" in tool_msg["content"]
 
 
+
+
+def test_deposit_pattern_questions_have_a_tool(maya, monkeypatch):
+    seen = script(monkeypatch, [call("deposit_patterns", text="government", account="TD"),
+                                {"content": "I checked the deposit pattern rather than guessing."}])
+    r = ask.answer("when will the next government reimbursement arrive in my TD account?", maya)
+    assert r["intent"] == "deposit_pattern" and r["tools"][0]["name"] == "deposit_patterns"
+    assert r["tools"][0]["args"]["account"] == "TD"
+    tool_msg = seen[1][-1]["content"]
+    assert "program rules" in tool_msg or "pattern" in tool_msg
+
+
 def test_cancel_questions_have_a_tool(maya, monkeypatch):
     seen = script(monkeypatch, [call("cancel_saving", merchant="netflix"),
                                 {"content": "Cancelling Netflix saves $17.99 a month — $215.88 a year — and it just went up, so it's a good time."}])

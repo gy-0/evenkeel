@@ -17,7 +17,7 @@ from . import advisor, ai, plan, widgets
 from .explain import money as fmt
 from .money import CATEGORY_NAMES, counts_as_flow, merchant_key, pretty_merchant
 
-INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "help")
+INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
 PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
 
@@ -80,6 +80,9 @@ class Query:
     biggest: bool = False
     merchant_missing: str | None = None
     notes: list[str] = field(default_factory=list)
+    deposit_text: str | None = None
+    account: str | None = None
+    deposit_kind: str = "all"
 
 
 AMOUNT = re.compile(r"(?:\$|c\$|usd|cad)\s*(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars|bucks|usd|cad)\b|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:美元|美金|加元|澳元|元|块|刀)|\b(\d[\d,]*(?:\.\d{1,2})?)\b", re.I)
@@ -155,6 +158,29 @@ def match_merchant(q: str, txns: list[dict]) -> str | None:
     return max(hits, key=lambda w: (hits[w], len(w))) if hits else None
 
 
+BANK_ALIASES = (
+    "td", "td canada trust", "chase", "amex", "american express", "scotiabank", "bmo", "rbc", "cibc", "tangerine",
+    "ally", "capital one", "bank of america", "wells fargo", "citi", "wealthsimple", "eq bank", "fidelity",
+)
+
+
+def match_account(q: str, txns: list[dict]) -> str | None:
+    """A bank/account the user named, matched loosely enough for abbreviations like TD."""
+    s = q.lower()
+    names = sorted({(t.get("account_name") or "").split("••")[0].strip() for t in txns if t.get("account_name")})
+    for name in names:
+        low = name.lower()
+        if low and len(low) >= 3 and low in s:
+            return low
+        words = [w for w in re.findall(r"[a-z]{4,}", low) if w not in STOP]
+        if any(w in s for w in words):
+            return low
+    for alias in BANK_ALIASES:
+        if re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", s):
+            return alias
+    return None
+
+
 def parse_rules(q: str, txns: list[dict]) -> Query:
     s = q.lower()
     period, days = parse_period(q)
@@ -179,6 +205,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "spending"
     elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
         intent = "top_categories"
+    elif re.search(r"(government|tax|gst|hst|cra|irs).*(reimburse|refund|benefit|payment|deposit)|reimburse|deposit pattern|next payment from the government|when.*(receive|get).*(reimbursement|refund|benefit)|政府.*(退税|报销|补贴|到账)|下一笔.*(退税|报销|补贴)", s):
+        intent = "deposit_pattern"
     elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账)|工资什么时候|下次(发工资|发薪)|发工资", s):
         intent = "payday"
     elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|get paid|salary|revenue|paychecks?|pay ?days?)\b|收入|工资|赚|到账", s):
@@ -192,6 +220,16 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     else:
         intent = "help"
     query = Query(intent, cat, sub, merchant, period, days, amount)
+    if intent == "deposit_pattern":
+        if re.search(r"government|benefit|gst|hst|cra|irs|政府|补贴|退税", s):
+            query.deposit_text = "government"
+        elif re.search(r"reimburse|报销", s):
+            query.deposit_text = "reimbursement"
+        elif re.search(r"refund", s):
+            query.deposit_text = "refund"
+        else:
+            query.deposit_text = merchant
+        query.account = match_account(q, txns)
     if intent == "spending":
         query.biggest = bool(re.search(r"(biggest|largest|big) (purchase|expense|transaction|spending)|大额(支出|消费)|最大笔|最大的一?笔", s))
         if not merchant:
@@ -307,6 +345,8 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
             return ["我每个月订阅多少钱？", "未来两周有什么账单？"]
         if q.intent == "payday":
             return ["上个月收入怎么样？", "未来两周有什么账单？"]
+        if q.intent == "deposit_pattern":
+            return ["什么时候发工资？", "上个月收入怎么样？", "未来两周有什么账单？"]
         if q.intent == "interest":
             return ["我的净资产是多少？", "现在还有多少现金？"]
         return ["这个月钱都花在哪里了？", "我的净资产是多少？", "我每个月订阅多少钱？"]
@@ -344,6 +384,8 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
         return ["How much cash do I have?", "Did I save money last month?"]
     if q.intent == "payday":
         return ["How much did I make last month?", "What bills are due in the next 2 weeks?"]
+    if q.intent == "deposit_pattern":
+        return ["When do I get paid?", "How much did I make last month?", "What bills are due in the next 2 weeks?"]
     if q.intent == "cancel":
         return ["What am I paying for subscriptions?", "What bills are due in the next 2 weeks?"]
     if q.intent == "interest":
@@ -649,6 +691,79 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                                  "The Paycheck page can turn uneven income into one steady amount.")
                 res["facts"] = [{"label": "Average monthly income, last year", "value": m(avg)}]
                 res["method"] = ["No income source repeating on a steady rhythm (weekly, every two weeks or monthly) was found in the income history."]
+        return res
+
+    if q.intent == "deposit_pattern":
+        zh = chinese(question)
+        pats = plan.deposit_patterns(
+            txns,
+            as_of,
+            text=q.deposit_text or q.merchant,
+            account=q.account,
+            kind=q.deposit_kind,
+            accounts=o.get("accounts", []),
+            institutions=o.get("institutions", []),
+        )
+        oldest = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
+        res["method"] = ([
+            "只分析已入账的入账记录；自己的账户间转账、信用卡还款和待入账交易永远不会被当作可预测收入。",
+            "下一笔日期只根据历史间隔估算，不按政府项目规则或付款方承诺计算，因此不保证到账。",
+            f"已连接账户的流水从{zh_day(oldest)}开始。",
+        ] if zh else [
+            "Only posted money-in rows are analyzed; transfers between your own accounts, credit-card payoffs and pending rows never count as predictable deposits.",
+            "The next date is inferred from past spacing, not from program rules or a payer promise, so it is an estimate rather than a guarantee.",
+            f"Your linked history starts on {_day(oldest)}.",
+        ])
+        if q.account:
+            res["method"].append((f"账户筛选：{q.account}。") if zh else f"Account filter: {q.account}.")
+        if not pats:
+            res["headline"] = "0 found"
+            if zh:
+                res["answer"] = "在已同步流水里没有找到符合这个描述、且至少出现两次的入账来源。可能还没到账、进了其他账户，或银行备注使用了不同名字。"
+            else:
+                res["answer"] = "I don't see a matching deposit source appearing at least twice in your synced history. It may not have arrived yet, may land in another account, or may use different statement wording."
+            return res
+
+        def cad_label(c: str) -> str:
+            if zh:
+                return {"weekly": "每周", "every 2 weeks": "约每两周", "monthly": "每月", "quarterly": "每季度", "yearly": "每年", "irregular": "不规律"}.get(c, c)
+            return c
+
+        res["items"] = [{"merchant": p["source"], "logo": None, "date": p["next_date"] or p["last_date"], "amount_cents": p["expected_cents"]} for p in pats[:6]]
+        first = pats[0]
+        res["transactions"] = first["transactions"][:6]
+        res["facts"] = []
+        for p in pats[:4]:
+            when = zh_day(date.fromisoformat(p["next_date"])) if zh and p["next_date"] else (_day(date.fromisoformat(p["next_date"])) if p["next_date"] else ("无可靠日期" if zh else "no reliable date"))
+            res["facts"].append({"label": p["source"], "value": f"{m(p['expected_cents'])} · {when}"})
+        res["facts"].append({"label": "依据的入账次数" if zh else "Deposits behind this", "value": str(first["count"])})
+        amount_line = ""
+        amount_line_zh = ""
+        if first["variable"] and first["amount_min_cents"] != first["amount_max_cents"]:
+            amount_line = f" Recent deposits ranged from {m(first['amount_min_cents'])} to {m(first['amount_max_cents'])}; the typical middle amount is {m(first['expected_cents'])}."
+            amount_line_zh = f"最近几笔在 {m(first['amount_min_cents'])} 到 {m(first['amount_max_cents'])} 之间，中位数约 {m(first['expected_cents'])}。"
+        else:
+            amount_line = f" The typical amount is {m(first['expected_cents'])}."
+            amount_line_zh = f"典型金额约 {m(first['expected_cents'])}。"
+        if first["next_date"]:
+            res["headline"] = m(first["expected_cents"])
+            if zh:
+                res["answer"] = (f"根据自{zh_day(date.fromisoformat(first['first_date']))}以来的 {first['count']} 笔记录，{first['source']} 大约{cad_label(first['cadence'])}到账；"
+                                 f"上一笔是{zh_day(date.fromisoformat(first['last_date']))}的 {m(first['last_amount_cents'])}。{amount_line_zh}"
+                                 f"按这个节奏估算，下一笔约 {m(first['expected_cents'])} 可能在{zh_day(date.fromisoformat(first['next_date']))}到账。这只是基于历史节奏的估算，不保证到账。")
+            else:
+                cadence_en = {"weekly": "weekly", "every 2 weeks": "about every two weeks", "monthly": "once a month", "quarterly": "about once a quarter", "yearly": "about once a year"}.get(first["cadence"], first["cadence"])
+                res["answer"] = (f"Based on {first['count']} deposits since {_day(date.fromisoformat(first['first_date']))}, {first['source']} has arrived {cadence_en}. "
+                                 f"The latest was {m(first['last_amount_cents'])} on {_day(date.fromisoformat(first['last_date']))}.{amount_line} "
+                                 f"The pattern points to about {m(first['expected_cents'])} around {_day(date.fromisoformat(first['next_date']))}. That is a pattern-based estimate, not a guarantee or a program rule.")
+        else:
+            res["headline"] = m(first["expected_cents"])
+            if zh:
+                res["answer"] = (f"找到了 {first['count']} 笔来自 {first['source']} 的入账，最近一笔是{zh_day(date.fromisoformat(first['last_date']))}的 {m(first['last_amount_cents'])}。{amount_line_zh}"
+                                 "但这些入账间隔不稳定，所以我不想编一个确切日期；目前没有可靠节奏可以预测下一笔。")
+            else:
+                res["answer"] = (f"I found {first['count']} deposits from {first['source']}, most recently {m(first['last_amount_cents'])} on {_day(date.fromisoformat(first['last_date']))}.{amount_line} "
+                                 "Their spacing is irregular, so there is no reliable next date to predict — I would rather say that than invent one.")
         return res
 
     if q.intent == "interest":

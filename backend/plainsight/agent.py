@@ -42,6 +42,11 @@ TOOLS = [
     {"type": "function", "function": {"name": "subscriptions", "description": "All subscriptions with their monthly and yearly cost, and any price increases.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "interest_cost", "description": "What each interest-bearing debt costs a year at today's balance and rate, and what each savings account earns at its APY. Use for questions about interest, APR, APY, rates, or what debt costs.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "paydays", "description": "When money next arrives: each steady income source with amount, cadence and next date, or an honest note that income is irregular with its monthly average. Use for 'when do I get paid', payday and salary timing questions.", "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "deposit_patterns", "description": "Analyze repeated money-in sources and infer typical amount, cadence, last date and a cautious next-date estimate. Use for government reimbursements/benefits, tax refunds, deposits from a named bank account, or questions asking to predict the next payment. Never invents a date when the pattern is irregular.",
+        "parameters": {"type": "object", "properties": {
+            "text": {"type": "string", "description": "Optional source/program wording such as 'government', 'GST', 'payroll', or a payer name"},
+            "account": {"type": "string", "description": "Optional account or institution name, e.g. 'TD', 'Chase', 'Amex'"},
+            "kind": {"type": "string", "enum": ["all", "income", "government", "refund", "reimbursement", "other"]}}}}},
     {"type": "function", "function": {"name": "cancel_saving", "description": "What cancelling one subscription saves a month and a year, the next charge date, any recent price rise and where to manage it. Use for 'what if I cancel X' or 'should I cancel X' questions.",
         "parameters": {"type": "object", "properties": {"merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}}, "required": ["merchant"]}}},
     {"type": "function", "function": {"name": "net_worth", "description": "Net worth, assets, debts and the change since last month.", "parameters": {"type": "object", "properties": {}}}},
@@ -71,7 +76,7 @@ SYSTEM = """You are Plainsight, the user's personal financial planner, inside a 
 How to answer:
 - Always reply in the language the user wrote in (Chinese question → Chinese answer, Spanish → Spanish). Keep amounts formatted exactly as the tools give them, e.g. $1,199.
 - Do no arithmetic of your own: no sums, differences, savings estimates, targets or rounded figures. If you want a number, it must be one a tool returned, written the same way.
-- For anything about the user's money, call tools first: often more than one (a purchase question usually wants can_afford; "how am I doing" wants financial_health; add spending or upcoming_bills when they sharpen the advice; interest, APR or what-debt-costs questions want interest_cost). To inspect deposits, reimbursements, refunds or activity in a specific bank account, call search_transactions with account and direction="inflow" (or "all") without guessing keywords repeatedly. Never compute, estimate or invent a number; every number you write must appear in a tool result.
+- For anything about the user's money, call tools first: often more than one (a purchase question usually wants can_afford; "how am I doing" wants financial_health; add spending or upcoming_bills when they sharpen the advice; interest, APR or what-debt-costs questions want interest_cost). To inspect raw deposit activity in a specific bank account, call search_transactions with account and direction="inflow" (or "all") without guessing keywords repeatedly; to explain a repeated deposit pattern or predict the next reimbursement/payment, call deposit_patterns instead. Never compute, estimate or invent a number; every number you write must appear in a tool result.
 - Never open two answers the same way. No stock openings ("Great question", "Yes —", "Here's the thing"): start with the fact or the call itself, and let the phrasing follow the question, so a month of use never feels like the same voice looped.
 - Be the planner, not a calculator. The user can already see their balance, so never answer a purchase question with just "yes, you have the money". Weigh it against their habits and plans: how it compares with what they usually spend on that, what it does to this month and to what they normally keep, their cushion, expensive debt, irregular income. Give a clear call and one practical suggestion where useful (wait until after a payment lands, cap the rest of the month, pay down the card first).
 - General money questions (budgeting, saving, debt, whether something is worth it) are in scope: answer them for this user's situation using financial_health and other tools. Only decline things unrelated to money, in one friendly sentence in the user's language.
@@ -90,6 +95,8 @@ def _brief(res: dict) -> dict:
     """What the model sees from a tool: formatted text only, never raw cents."""
     cur = res.get("currency", "USD")
     out = {"answer": res.get("answer"), "facts": res.get("facts", [])}
+    if res.get("method"):
+        out["method"] = res["method"][:3]
     if res.get("widgets"):
         out["cards"] = [{"id": w["id"], "title": w["title"]} for w in res["widgets"]]
     if res.get("verdict"):
@@ -233,6 +240,11 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         q = Query(name)
     elif name == "interest_cost":
         q = Query("interest")
+    elif name == "deposit_patterns":
+        q = Query("deposit_pattern")
+        q.deposit_text = str(args.get("text") or "")[:40] or None
+        q.account = str(args.get("account") or "")[:40] or None
+        q.deposit_kind = str(args.get("kind") or "all")
     elif name == "paydays":
         q = Query("payday")
     elif name == "cancel_saving":
@@ -331,7 +343,7 @@ def _primary_query(question: str, txns: list[dict], calls: list[tuple[str, dict,
         for q in qs:
             if q.intent == wanted:
                 return q
-    for preferred in ("afford", "health", "spending", "bills", "subscriptions", "net_worth", "cash", "top_categories", "income", "cash_flow"):
+    for preferred in ("afford", "health", "spending", "bills", "subscriptions", "net_worth", "cash", "top_categories", "deposit_pattern", "income", "cash_flow"):
         for q in qs:
             if q.intent == preferred:
                 return q

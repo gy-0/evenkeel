@@ -66,7 +66,7 @@ def build(intent: str, res: dict, o: dict, txns: list[dict], ctx: dict | None = 
         out.append({"type": "trend", "title": "Income by month" if intent == "income" else "Kept each month (in minus out)",
                     "rows": [{"label": f["month"], "cents": f[key], "partial": f["partial"]} for f in flows]})
 
-    if intent == "payday" and res.get("items"):
+    if intent in ("payday", "deposit_pattern") and res.get("items"):
         rows = [{"date": i["date"], "label": i["merchant"], "cents": i["amount_cents"], "logo": i.get("logo")} for i in res["items"] if i.get("date")]
         if rows:
             out.append({"type": "timeline", "title": "Money coming in", "rows": rows[:6]})
