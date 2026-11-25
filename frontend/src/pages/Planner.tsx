@@ -96,7 +96,7 @@ export default function Planner({ d, onAsk }: { d: Overview; onAsk: (q: string) 
 
         <TabsContent value="optimize" className="space-y-8">
           <IdleCashRadar d={d} cur={cur} zh={zh} idle={opt?.idle_cash} onAsk={onAsk} />
-          <DebtSimulator d={d} cur={cur} zh={zh} debts={opt?.debts ?? []} onAsk={onAsk} />
+          <div id="planner-debt"><DebtSimulator d={d} cur={cur} zh={zh} debts={opt?.debts ?? []} onAsk={onAsk} /></div>
         </TabsContent>
 
         <TabsContent value="scenarios" className="space-y-8">
@@ -123,7 +123,7 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
   const plusMultiple = Math.floor(yearlyGain / 7999);
 
   return (
-    <section aria-label={zh ? "闲置现金雷达" : "Idle cash radar"} className="overflow-hidden rounded-2xl border bg-card">
+    <section id="planner-idle-cash" aria-label={zh ? "闲置现金雷达" : "Idle cash radar"} className="overflow-hidden rounded-2xl border bg-card">
       <div className="grid gap-6 bg-[#0a2540] px-6 py-6 text-white lg:grid-cols-[1.2fr_1fr] lg:items-end">
         <div>
           <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.14em] text-emerald-300">

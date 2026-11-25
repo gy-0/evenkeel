@@ -5,6 +5,7 @@ import type { GoalSpec, Overview, Recurring } from "@/api";
 import Ask from "@/Ask";
 import { AttentionPanel, ForecastCard, GoalsCard } from "@/components/Planning";
 import WhatIfBar from "@/components/WhatIfBar";
+import ActionPlanCard from "@/components/ActionPlanCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -76,6 +77,8 @@ export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefil
       <Reveal><NetWorthCard d={d} unknown={unknown} due={due} onTab={onTab} /></Reveal>
 
       {!unknown && <Reveal delay={50}><WhatIfBar d={d} due={due} onAsk={onAsk} /></Reveal>}
+
+      {!unknown && <Reveal delay={70}><ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} /></Reveal>}
 
       {askBody && !unknown && <Reveal delay={80}><Ask key={d.source.kind + (d.source.persona?.id ?? "") + d.counts.accounts} body={askBody} endpoint={askEndpoint} hidden={hidden} prefill={askPrefill} onPrefillConsumed={onPrefillConsumed} onGoal={onGoal} /></Reveal>}
 

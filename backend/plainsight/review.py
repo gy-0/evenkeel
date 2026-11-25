@@ -184,6 +184,86 @@ def _leaks(o: dict, txns: list[dict], hidden: set[str]) -> dict:
     }
 
 
+def _actions(o: dict, leaks: dict, optimize: dict) -> dict:
+    """Ranked next-best money moves, using only already verified deterministic inputs.
+
+    yearly_cents is an annual opportunity estimate, not a promise: debt interest falls as the balance falls,
+    price rises require the user to act, and APY is a current-rate estimate.
+    """
+    cur = o["currency"]
+    out: list[dict] = []
+
+    idle = optimize.get("idle_cash", {})
+    if idle.get("missed_yearly_cents", 0) >= 5000 and idle.get("excess_cents", 0) > 0:
+        out.append({
+            "id": "idle-cash",
+            "kind": "idle_cash",
+            "title": "Put idle checking cash to work",
+            "title_zh": "让活期闲置现金开始生息",
+            "detail": f"{fmt(idle['excess_cents'], cur)} sits above your prudent checking buffer; at {idle['target_apy']:.2f}% APY it could earn about {fmt(idle['missed_yearly_cents'], cur)} a year.",
+            "detail_zh": f"在保留谨慎活期缓冲后，仍有约 {fmt(idle['excess_cents'], cur)} 闲置；按 {idle['target_apy']:.2f}% 年化估算，一年可多赚约 {fmt(idle['missed_yearly_cents'], cur)}。",
+            "yearly_cents": idle["missed_yearly_cents"],
+            "confidence": "medium" if idle.get("uses_own_apy") else "low",
+            "surface": "planner",
+            "target": "idle-cash",
+            "ask": "How much cash should I keep in checking, and how much should move to high-yield savings?",
+        })
+
+    debts = optimize.get("debts", [])
+    if debts:
+        debt = max(debts, key=lambda d: d["balance_cents"] * d["apr"])
+        yearly = int(round(debt["balance_cents"] * debt["apr"] / 100))
+        if yearly >= 5000:
+            out.append({
+                "id": f"debt:{debt['id']}",
+                "kind": "debt",
+                "title": f"Attack {debt['name']} first",
+                "title_zh": f"优先处理 {debt['name']}",
+                "detail": f"At today's balance, {debt['apr']:.2f}% APR is a simple annual cost of about {fmt(yearly, cur)}. Extra payments cut this fastest.",
+                "detail_zh": f"按当前余额简单估算，{debt['apr']:.2f}% 年利率一年成本约 {fmt(yearly, cur)}；优先多还它收益最确定。",
+                "yearly_cents": yearly,
+                "confidence": "medium" if debt.get("apr_estimated") else "high",
+                "surface": "planner",
+                "target": debt["id"],
+                "ask": "Which debt should I pay off first and how much should I pay extra each month?",
+            })
+
+    for leak in leaks.get("items", []):
+        if leak["kind"] == "price_up":
+            merchant = leak["title"].replace(" price rise", "")
+            out.append({
+                "id": f"action:{leak['id']}",
+                "kind": "subscription_price",
+                "title": f"Review the {leak['title']}",
+                "title_zh": f"检查 {merchant} 的涨价",
+                "detail": f"{leak['detail']}; staying on the new price costs about {fmt(leak['yearly_cents'], cur)} more a year.",
+                "detail_zh": f"{leak['detail']}；如果继续按新价格支付，一年大约多花 {fmt(leak['yearly_cents'], cur)}。",
+                "yearly_cents": leak["yearly_cents"],
+                "confidence": "high",
+                "surface": "recurring",
+                "target": leak["target"],
+                "ask": f"What if I cancel {leak['title'].replace(' price rise', '')}?",
+            })
+        elif leak["kind"] == "fees":
+            out.append({
+                "id": "action:bank-fees",
+                "kind": "bank_fees",
+                "title": "Stop recurring bank fees",
+                "title_zh": "停止重复发生的银行手续费",
+                "detail": f"{leak['detail']}, costing about {fmt(leak['yearly_cents'], cur)} over 12 months.",
+                "detail_zh": f"{leak['detail']}，过去 12 个月大约损失 {fmt(leak['yearly_cents'], cur)}。",
+                "yearly_cents": leak["yearly_cents"],
+                "confidence": "high",
+                "surface": "activity",
+                "target": leak["target"],
+                "ask": "Which bank fees am I paying and how can I avoid them?",
+            })
+
+    out.sort(key=lambda x: -x["yearly_cents"])
+    out = out[:4]
+    return {"total_yearly_cents": sum(x["yearly_cents"] for x in out), "items": out}
+
+
 def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
     """Build up to 6 monthly briefs (newest first), household baseline profile, and silent leaks."""
     hidden = hidden or set()
@@ -294,6 +374,10 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
         })
 
     leaks = _leaks(o, home_txns, hidden)
+    optimize = {
+        "idle_cash": _idle_cash(o, prof["essentials_cents"]),
+        "debts": _debt_accounts(o),
+    }
     return {
         "profile": {
             "months": prof["months"],
@@ -309,10 +393,8 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
         },
         "months": briefs,
         "leaks": leaks,
-        "optimize": {
-            "idle_cash": _idle_cash(o, prof["essentials_cents"]),
-            "debts": _debt_accounts(o),
-        },
+        "optimize": optimize,
+        "actions": _actions(o, leaks, optimize),
         "highlights": _highlights(o, home_txns, prof, leaks["total_yearly_cents"]),
         "fx_per_usd": REF_FX_PER_USD,
     }

@@ -9,12 +9,12 @@ import { Brand } from "./Brand";
 
 export type Tab = "home" | "review" | "planner" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy" | "settings";
 export const NAV: { id: Tab; label: string; mobileLabel?: string; icon: LucideIcon; plus?: boolean }[] = [
-  { id: "home", label: "Overview", icon: House },
+  { id: "home", label: "Overview", mobileLabel: "Home", icon: House },
   { id: "review", label: "Monthly brief", mobileLabel: "Brief", icon: BookOpenText },
   { id: "planner", label: "Planner", mobileLabel: "Plan", icon: Compass },
-  { id: "accounts", label: "Accounts", icon: Landmark },
+  { id: "accounts", label: "Accounts", mobileLabel: "Banks", icon: Landmark },
   { id: "activity", label: "Transactions", mobileLabel: "Activity", icon: ArrowLeftRight },
-  { id: "recurring", label: "Recurring", icon: CalendarClock },
+  { id: "recurring", label: "Recurring", mobileLabel: "Bills", icon: CalendarClock },
   { id: "smoothing", label: "Paycheck", icon: HandCoins },
   { id: "privacy", label: "Privacy & data", icon: ShieldCheck },
   { id: "settings", label: "Settings", icon: Settings2 },
@@ -113,17 +113,18 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       </main>
 
       {/* Mobile tab bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
         {(() => {
-          const items = NAV.filter((n) => n.id !== "privacy" && n.id !== "smoothing" && n.id !== "planner");
+          // Four compact destinations left of the Ask orb, three right of it. The center gap is exactly the orb's width.
+          const items = NAV.filter((n) => n.id !== "privacy" && n.id !== "smoothing");
           const render = (n: (typeof items)[number]) => (
             <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
-              className={cn("relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
+              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
               <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />
-              {navLabel(n, true)}
+              <span className="max-w-full truncate px-0.5">{navLabel(n, true)}</span>
             </button>
           );
-          return <>{items.slice(0, 3).map(render)}<div aria-hidden="true" />{items.slice(3).map(render)}</>;
+          return <><div className="flex min-w-0 flex-1">{items.slice(0, 4).map(render)}</div><div aria-hidden="true" className="w-14 shrink-0" /><div className="flex min-w-0 flex-1">{items.slice(4).map(render)}</div></>;
         })()}
       </nav>
     </div>

@@ -145,6 +145,11 @@ export type IdleCash = {
 export type DebtItem = {
   id: string; name: string; group: "credit" | "loans"; balance_cents: number; apr: number; apr_estimated: boolean; min_payment_cents: number;
 };
+export type MoneyAction = {
+  id: string; kind: "idle_cash" | "debt" | "subscription_price" | "bank_fees";
+  title: string; title_zh: string; detail: string; detail_zh: string; yearly_cents: number;
+  confidence: "high" | "medium" | "low"; surface: "planner" | "recurring" | "activity" | "review"; target: string; ask: string;
+};
 export type ReviewHighlights = {
   archetype: string; archetype_zh: string;
   top_spots: { merchant: string; count: number; total_cents: number; logo?: string | null }[];
@@ -158,6 +163,7 @@ export type ReviewData = {
   months: MonthlyBrief[];
   leaks: { total_yearly_cents: number; yield_yearly_cents: number; items: SilentLeak[] };
   optimize?: { idle_cash: IdleCash; debts: DebtItem[] };
+  actions?: { total_yearly_cents: number; items: MoneyAction[] };
   highlights?: ReviewHighlights;
   fx_per_usd?: Record<string, number>;
 };

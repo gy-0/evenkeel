@@ -170,6 +170,13 @@ test("demo household loads and every section renders", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("planner stays reachable from the phone tab bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?demo=maya");
+  await nav(page, "Plan").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Planner & scenarios" })).toBeVisible();
+});
+
 test("net worth chart: axes, ranges and scrubbing", async ({ page }) => {
   await page.goto("/?demo=maya");
   const card = page.locator("[data-slot=card]").first();
@@ -420,6 +427,16 @@ test("monthly brief shows dollar allocation, month switching and silent leaks", 
   // Clicking a silent leak jumps straight to its Recurring sheet
   await page.getByRole("button", { name: /Netflix price rise/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Price rise");
+});
+
+test("overview ranks next best money moves with annual impact", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  const panel = page.getByLabel("Next best money moves");
+  await expect(panel).toContainText("Your next best money moves");
+  await expect(panel).toContainText("Put idle checking cash to work");
+  await expect(panel).toContainText("Potential yearly impact");
+  await panel.getByRole("button", { name: /Put idle checking cash to work/ }).click();
+  await expect(page.getByRole("heading", { name: "Planner & scenarios" })).toBeVisible();
 });
 
 test("overview before-you-buy simulator updates live and hands off to Ask", async ({ page }) => {

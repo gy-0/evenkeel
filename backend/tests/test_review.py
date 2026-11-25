@@ -45,3 +45,16 @@ def test_optimizer_spots_idle_cash_debts_and_highlights():
     assert hi["archetype"] and hi["archetype_zh"]
     assert len(hi["top_spots"]) >= 1 and hi["top_spots"][0]["count"] >= 2
     assert o["review"]["fx_per_usd"]["USD"] == 1.0 and o["review"]["fx_per_usd"]["CNY"] > 5.0
+
+
+def test_action_plan_ranks_money_moves_without_double_counting():
+    h = households.build("maya")
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    actions = o["review"]["actions"]
+    items = actions["items"]
+    assert items and actions["total_yearly_cents"] == sum(i["yearly_cents"] for i in items)
+    assert [i["yearly_cents"] for i in items] == sorted((i["yearly_cents"] for i in items), reverse=True)
+    kinds = {i["kind"] for i in items}
+    assert "idle_cash" in kinds and "debt" in kinds
+    assert all(i["yearly_cents"] > 0 and i["surface"] in ("planner", "recurring", "activity") for i in items)
+    assert all(i["title_zh"] and i["detail_zh"] and i["ask"] for i in items)
