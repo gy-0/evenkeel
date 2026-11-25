@@ -142,7 +142,7 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
           )}
         </CardDescription>
         <CardTitle className="font-display text-[56px] font-normal leading-[0.95] sm:text-[68px] tracking-[-0.02em]">
-          {unknown ? "—" : hover ? <span className="tnum">{money(hover.value, cur)}</span> : <Odometer value={money(d.net_worth.net_cents, cur)} />}
+          {unknown ? "—" : <Odometer value={money(shown, cur)} instant={!!hover} />}
         </CardTitle>
         {!unknown && enough && (
           <p className={cn("tnum text-sm font-medium", change >= 0 ? "text-emerald-600" : "text-destructive")}>
