@@ -78,9 +78,14 @@ export default function HeroAccounts({ className, lang = "en" }: { className?: s
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, ready]);
-  const rows = snapshot?.accounts ?? FALLBACK_ROWS;
+  // Ascending by balance: debts land first — acknowledged, but never the finale —
+  // and the sequence ends on the strongest asset, so the hero closes on a high note.
+  const rows = [...(snapshot?.accounts ?? FALLBACK_ROWS)].sort((a, b) => a.cents - b.cents);
   const stats = snapshot ?? FALLBACK_STATS;
-  const total = useCount(rows.slice(0, n).reduce((s, r) => s + r.cents, 0));
+  // The headline rolls from zero straight to the final net worth the moment the first account lands.
+  // It deliberately does not track partial sums: debts arrive among the rows and a number that climbs
+  // to a peak and then falls reads as loss, ending the hero on a downbeat.
+  const total = useCount(n > 0 ? rows.reduce((s, r) => s + r.cents, 0) : 0, 1800);
   const banks = new Set(rows.slice(0, n).map((r) => r.bank)).size;
   const done = n === rows.length;
   return (

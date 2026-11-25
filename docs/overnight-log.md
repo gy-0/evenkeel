@@ -2,6 +2,17 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 40 — The hero number only ever climbs (owner feedback)
+
+**Why.** The owner watched the landing hero and hated two things: the big number tracked the partial sums of the rows as they landed, so it climbed to a peak ($108k) and then *fell* when the loan row arrived — reading as loss at the exact moment the product should feel like a win — and the sequence ended on negative debt rows, closing the whole hero on a downbeat.
+
+**Changed.**
+
+- The headline now rolls monotonically from zero straight to the final net worth over 1.8s the moment the first row lands. Rows are evidence beneath; the number no longer re-adds them in arrival order. Frame sampling confirms zero dips: $0 → $7k → $42k → … → $93,865 and hold.
+- Rows sort ascending by balance: debts land first — acknowledged honestly, never the finale — and the sequence ends on the strongest asset (Total Checking +$49,571), so the hero closes on a high note.
+
+**Verification.** End-to-end 29/29 passed; animation sampled frame-by-frame for monotonicity; final state captured at `color-restore/hero-final.png`.
+
 ## Batch 39 — The rainbow comes back (owner feedback)
 
 **Why.** The owner reviewed the product and hated the monochrome green: the Ask orb had become a dark navy-green ball and the landing silk an all-green wave. Both were rainbow before `391cebf` ("Commit to one visual language") — an overcorrection that read "no AI slop" as "no colour". The owner's call: the multicolour was better. They are right — Stripe's own hero wave is multicolour; monochrome green was the generic choice, not the safe one.
