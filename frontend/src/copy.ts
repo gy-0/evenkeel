@@ -38,7 +38,10 @@ const en = {
     t2: "See what's coming", b2: "A 30-day forecast of your cash: every bill Plainsight expects and every steady paycheck, with the lowest point marked.",
     t3: "Bills before they land", b3: "Recurring charges found automatically, with the next date and a flag when a price goes up.",
     t4: "Uneven income, steady paycheck", b4: "Freelance or commission? Plainsight works out the largest fixed paycheck your history could always have paid, with tax held back.",
+    t5: "Spot idle cash & silent leaks", b5: "See how much checking cash is earning nothing, what high-APR cards cost a year, and which subscriptions quietly crept up.",
+    t6: "Stress-test life moves & share safely", b6: "Simulate a rent jump, sabbatical or faster debt payoff over 24 months — or export a privacy-safe monthly brief with dollar balances hidden.",
     payLabel: "Your paycheck: {amount} twice a month", upFrom: " · up from {amount}", low: "Lowest: {amount} on {date}",
+    idleTag: "Idle checking radar", leakTag: "Silent leaks", scenarioTag: "24-month sandbox", shareTag: "Balances hidden",
   },
   trust: [
     ["Read-only by design", "Bank access through Plaid with the transactions product only. No transfers, no advances, nothing can leave your account."],
@@ -113,7 +116,10 @@ const zh: typeof en = {
     t2: "提前看到接下来的钱", b2: "未来 30 天的现金预测：每一笔预计的账单、每一笔固定工资，并标出余额最低的那天。",
     t3: "账单到来之前就知道", b3: "自动找出周期性扣款，告诉你下次扣款日期，涨价时提醒你。",
     t4: "收入不稳定，工资也能稳定", b4: "自由职业或提成收入？Plainsight 根据你的历史，算出一份始终发得出的固定“工资”，并预留好税。",
+    t5: "揪出闲置现金与隐形漏水", b5: "一眼算出活期里有多少钱在白白睡大觉、高息信用卡一年吃掉多少利息、哪些订阅悄悄涨了价。",
+    t6: "人生决策沙盘与脱敏分享卡", b6: "用真实数据推演换房、休假 Gap 或加速还债的 24 个月走势；还能一键生成隐藏具体余额的高清月度体检卡。",
     payLabel: "你的工资：每月两次，每次 {amount}", upFrom: " · 从 {amount} 涨价", low: "最低：{date} {amount}",
+    idleTag: "闲置现金雷达", leakTag: "隐形年化漏水", scenarioTag: "24 个月推演", shareTag: "隐藏真实金额",
   },
   trust: [
     ["天生只读", "通过 Plaid 连接，只开通交易数据权限。不能转账、不能借款，任何钱都不会离开你的账户。"],

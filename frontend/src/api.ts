@@ -138,6 +138,18 @@ export type SilentLeak = {
   id: string; kind: "interest" | "price_up" | "fees"; title: string; detail: string; yearly_cents: number;
   action: "account" | "recurring" | "category"; target: string; manage_url?: string | null; logo?: string | null;
 };
+export type IdleCash = {
+  checking_cents: number; recommended_buffer_cents: number; excess_cents: number; target_apy: number; uses_own_apy: boolean; missed_yearly_cents: number;
+  accounts: { id: string; name: string; balance_cents: number; apy: number }[];
+};
+export type DebtItem = {
+  id: string; name: string; group: "credit" | "loans"; balance_cents: number; apr: number; apr_estimated: boolean; min_payment_cents: number;
+};
+export type ReviewHighlights = {
+  archetype: string; archetype_zh: string;
+  top_spots: { merchant: string; count: number; total_cents: number; logo?: string | null }[];
+  subscriptions_count: number; leaks_yearly_cents: number;
+};
 export type ReviewData = {
   profile: {
     months: number; income_cents: number; spending_cents: number; essentials_cents: number; flexible_cents: number;
@@ -145,6 +157,9 @@ export type ReviewData = {
   };
   months: MonthlyBrief[];
   leaks: { total_yearly_cents: number; yield_yearly_cents: number; items: SilentLeak[] };
+  optimize?: { idle_cash: IdleCash; debts: DebtItem[] };
+  highlights?: ReviewHighlights;
+  fx_per_usd?: Record<string, number>;
 };
 export type Member = { id: string; name: string; plan: "free" | "plus"; plan_until: number | null; created_at: number };
 export type Rule = { match: string; category?: string; merchant?: string };

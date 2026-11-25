@@ -12,6 +12,99 @@ from .money import CATEGORY_NAMES, counts_as_flow, pretty_merchant
 
 YEARLY_MULT = {"weekly": 52, "every 2 weeks": 26, "twice a month": 24, "monthly": 12, "quarterly": 4, "yearly": 1}
 TAX_FEE_CATS = {"GOVERNMENT_AND_NON_PROFIT", "BANK_FEES"}
+# Indicative reference rates per 1 USD — never applied automatically; used only when a user opts into a combined estimate.
+REF_FX_PER_USD = {"USD": 1.0, "CAD": 1.38, "CNY": 7.22, "EUR": 0.92, "GBP": 0.79, "JPY": 152.0, "AUD": 1.54, "HKD": 7.78}
+
+
+def _idle_cash(o: dict, essentials_cents: int) -> dict:
+    """Spot checking cash sitting at near-zero yield well above near-term bills and a sensible checking buffer."""
+    cur = o["currency"]
+    due_30 = o.get("cash", {}).get("due_30_cents", 0)
+    accts = [a for a in o.get("accounts", []) if a.get("currency") == cur and a.get("group") == "cash" and not a.get("reserved")]
+    checking = [a for a in accts if (a.get("apy") or 0) < 1.0 and (a.get("balance_cents") or 0) > 0]
+    checking_total = sum(a["balance_cents"] for a in checking)
+    best_savings_apy = max((a.get("apy") or 0 for a in accts if (a.get("apy") or 0) >= 1.0), default=0.0)
+    target_apy = best_savings_apy if best_savings_apy >= 3.0 else 4.25
+    # Recommended checking floor: max(1.5 months of essentials, 30-day bills + $1,500).
+    rec_buffer = max(int(round(essentials_cents * 1.5)), due_30 + 150_000)
+    excess = max(0, checking_total - rec_buffer)
+    missed_yearly = int(round(excess * target_apy / 100))
+    return {
+        "checking_cents": checking_total,
+        "recommended_buffer_cents": rec_buffer,
+        "excess_cents": excess,
+        "target_apy": round(target_apy, 2),
+        "uses_own_apy": best_savings_apy >= 3.0,
+        "missed_yearly_cents": missed_yearly,
+        "accounts": [{"id": a["id"], "name": a["name"], "balance_cents": a["balance_cents"], "apy": a.get("apy") or 0.0} for a in checking],
+    }
+
+
+def _debt_accounts(o: dict) -> list[dict]:
+    cur = o["currency"]
+    out = []
+    for a in o.get("accounts", []):
+        if a.get("currency") != cur or a.get("group") not in ("credit", "loans"):
+            continue
+        bal = abs(a.get("balance_cents") or 0)
+        if bal <= 0:
+            continue
+        apr = a.get("apr")
+        is_card = a.get("group") == "credit"
+        rate = float(apr) if apr else (22.0 if is_card else 6.5)
+        min_pay = max(2500, int(round(bal * (0.03 if is_card else 0.015))))
+        out.append({
+            "id": a["id"],
+            "name": a["name"],
+            "group": a["group"],
+            "balance_cents": bal,
+            "apr": round(rate, 2),
+            "apr_estimated": apr is None,
+            "min_payment_cents": min(bal, min_pay),
+        })
+    out.sort(key=lambda x: (-x["apr"], -x["balance_cents"]))
+    return out
+
+
+def _highlights(o: dict, txns: list[dict], prof: dict, leaks_total: int) -> dict:
+    """Privacy-safe personal stats for shareable cards (counts, ratios, archetypes — no balances required)."""
+    as_of = date.fromisoformat(o["as_of"])
+    year_ago = (as_of - timedelta(days=365)).isoformat()
+    visits: dict[str, dict] = {}
+    for t in txns:
+        if t["amount_cents"] >= 0 or not counts_as_flow(t) or t["date"] < year_ago:
+            continue
+        if t["category"] in ("RENT_AND_UTILITIES", "LOAN_PAYMENTS", "GOVERNMENT_AND_NON_PROFIT", "GENERAL_SERVICES"):
+            continue
+        label = pretty_merchant(t.get("merchant") or t["name"])
+        if not label:
+            continue
+        slot = visits.setdefault(label, {"merchant": label, "count": 0, "total_cents": 0, "logo": t.get("logo")})
+        slot["count"] += 1
+        slot["total_cents"] += -t["amount_cents"]
+    top_spots = sorted(visits.values(), key=lambda x: (-x["count"], -x["total_cents"]))[:3]
+
+    sr = prof.get("savings_rate")
+    cush = prof.get("cushion_months") or 0
+    if prof.get("irregular") and cush >= 6:
+        archetype, archetype_zh = "Calm Freelancer", "稳健自由职业者"
+    elif sr is not None and sr >= 30 and cush >= 6:
+        archetype, archetype_zh = "Steady Builder", "稳健复利派"
+    elif sr is not None and sr >= 15:
+        archetype, archetype_zh = "Balanced Saver", "理性储蓄派"
+    elif cush >= 3:
+        archetype, archetype_zh = "Cushion Keeper", "安全垫守护者"
+    else:
+        archetype, archetype_zh = "Cashflow Focused", "现金流冲刺期"
+
+    subs_count = sum(1 for r in o.get("recurring", []) if r.get("kind") == "subscription")
+    return {
+        "archetype": archetype,
+        "archetype_zh": archetype_zh,
+        "top_spots": top_spots,
+        "subscriptions_count": subs_count,
+        "leaks_yearly_cents": leaks_total,
+    }
 
 
 def _leaks(o: dict, txns: list[dict], hidden: set[str]) -> dict:
@@ -200,6 +293,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             "summary": s,
         })
 
+    leaks = _leaks(o, home_txns, hidden)
     return {
         "profile": {
             "months": prof["months"],
@@ -214,5 +308,11 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             "irregular": prof["irregular"],
         },
         "months": briefs,
-        "leaks": _leaks(o, home_txns, hidden),
+        "leaks": leaks,
+        "optimize": {
+            "idle_cash": _idle_cash(o, prof["essentials_cents"]),
+            "debts": _debt_accounts(o),
+        },
+        "highlights": _highlights(o, home_txns, prof, leaks["total_yearly_cents"]),
+        "fx_per_usd": REF_FX_PER_USD,
     }

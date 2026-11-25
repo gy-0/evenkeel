@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, YAxis } from "recharts";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Globe } from "lucide-react";
 import type { Account, Overview } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import { Notice } from "@/components/ErrorBanner";
@@ -27,6 +27,7 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
 }) {
   const cur = d.currency;
   const [by, setBy] = useState<"type" | "institution">(initialGroup);
+  const [fxTarget, setFxTarget] = useState<string | null>(null);
   const [open, setOpen] = useState<Account | null>(() => d.accounts.find((a) => a.id === initialOpen) ?? null);
   useEffect(() => {
     if (initialOpen) setOpen(d.accounts.find((a) => a.id === initialOpen) ?? null);
@@ -80,6 +81,41 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
             <span key={g.id} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name}<span className="tnum font-medium text-foreground">{money(g.cents, cur)}</span><span>{Math.round((g.cents / gross) * 100)}%</span></span>
           ))}
         </div>
+        {d.review?.fx_per_usd && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="flex items-center gap-1 text-muted-foreground"><Globe className="size-3.5" />Reference view:</span>
+              {[null, "USD", "CAD", "CNY"].filter((c, idx, arr) => c !== cur && arr.indexOf(c) === idx).map((c) => (
+                <button key={c ?? "orig"} type="button" onClick={() => setFxTarget(c)}
+                  className={cn("h-6 rounded-full px-2.5 font-medium transition-colors",
+                    fxTarget === c ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]" : "border bg-background text-muted-foreground hover:text-foreground")}>
+                  {c ?? `${cur} only`}
+                </button>
+              ))}
+            </div>
+            {fxTarget && (() => {
+              const rates = d.review!.fx_per_usd!;
+              const toTarget = (cents: number, from: string) => {
+                const rFrom = rates[from]; const rTo = rates[fxTarget];
+                if (!rFrom || !rTo) return null;
+                return Math.round((cents / rFrom) * rTo);
+              };
+              let combined = 0, skipped = 0;
+              for (const a of d.accounts) {
+                if (a.group === "other") continue;
+                const conv = toTarget(isDebt(a) ? -a.balance_cents : a.balance_cents, a.currency);
+                if (conv === null) skipped += 1; else combined += conv;
+              }
+              const sym = fxTarget === "CNY" ? "¥" : fxTarget === "CAD" ? "C$" : "$";
+              const formatted = (combined < 0 ? "−" : "") + sym + Math.round(Math.abs(combined) / 100).toLocaleString("en-US");
+              return (
+                <p className="tnum text-muted-foreground">
+                  Estimated total: <b className="text-foreground">~{formatted} {fxTarget}</b> · indicative reference rate{skipped ? ` (${skipped} unmapped)` : ""}
+                </p>
+              );
+            })()}
+          </div>
+        )}
       </section>
 
       <div className="space-y-8">

@@ -15,6 +15,7 @@ import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Odometer, Reveal } from "@/components/motion";
 import { today, type Tab } from "@/components/AppShell";
 import { compact, day, money, month, pretty } from "@/format";
+import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const recurringKey = (r: Recurring) => `${r.account_id}|${r.merchant}`;
@@ -48,18 +49,24 @@ export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefil
   const due = upcoming.reduce((s, r) => s + r.amount_cents, 0);
   const missing = d.source.missing ?? [];
   const unknown = (d.source.kind === "csv" && !d.source.balance_known) || (missing.length > 0 && d.counts.accounts === 0);
+  const [lang] = useAppLang();
+  const zh = lang === "zh";
   const goalSuggestions = useMemo(() => suggestGoals(d), [d]);
   const leaksYearly = d.review?.leaks.total_yearly_cents ?? 0;
+  const idleYearly = d.review?.optimize?.idle_cash.missed_yearly_cents ?? 0;
   return (
     <div className="space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="kicker">{today()} · {greeting()}</p>
-          <h1 className="mt-3 font-display text-[48px] leading-[0.95] tracking-[-0.015em]">Here's where your money stands</h1>
+          <p className="kicker">{today()} · {zh ? "欢迎回来" : greeting()}</p>
+          <h1 className="mt-3 font-display text-[48px] leading-[0.95] tracking-[-0.015em]">{zh ? "你的财务全景" : "Here's where your money stands"}</h1>
         </div>
         {!unknown && d.review && (
-          <Button variant="outline" size="sm" className="rounded-full" onClick={() => onTab("review")}>
-            Monthly brief{leaksYearly > 0 ? ` · ${money(leaksYearly, d.currency)}/yr in leaks` : ""} <HoverArrow />
+          <Button variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => onTab(idleYearly >= 50_000 ? "planner" : "review")}>
+            {idleYearly >= 50_000
+              ? (zh ? `闲置现金 +${money(idleYearly, d.currency)}/年` : `Idle cash +${money(idleYearly, d.currency)}/yr`)
+              : (zh ? "月度简报" : "Monthly brief") + (leaksYearly > 0 ? ` · ${money(leaksYearly, d.currency)}/yr` : "")}
+            <HoverArrow />
           </Button>
         )}
       </div>

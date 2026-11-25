@@ -455,3 +455,43 @@ test("transactions quick filter chips, live summary strip and CSV export work", 
   ]);
   expect(download.suggestedFilename()).toMatch(/^plainsight-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
 });
+
+test("planner shows idle cash radar, debt payoff simulator and 24-month life sandbox", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=planner");
+  await expect(page.getByRole("heading", { name: "Planner & scenarios" })).toBeVisible();
+  await expect(page.getByLabel("Idle cash radar")).toContainText("Cash sitting idle in checking");
+  await expect(page.getByText("Debt payoff simulator")).toBeVisible();
+  await expect(page.getByText("Blue Cash Preferred")).toBeVisible();
+
+  await page.getByRole("tab", { name: /Life decision sandbox/ }).click();
+  await expect(page.getByText("24-month net worth projection")).toBeVisible();
+  await page.getByRole("button", { name: /3-month sabbatical/ }).click();
+  await expect(page.getByText(/vs\. current path/)).toBeVisible();
+});
+
+test("privacy-safe share card hides amounts by default and downloads PNG", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=review");
+  await page.getByRole("button", { name: /Share card/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Shareable money snapshot");
+  await expect(dialog.getByRole("button", { name: "Amounts hidden" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByLabel("Share card preview")).toContainText("Privacy-safe");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: /Download 2× PNG/ }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^plainsight-brief-\d{4}-\d{2}-private\.png$/);
+});
+
+test("app supports in-app Chinese language toggle and opt-in FX reference view", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=accounts");
+  await page.getByRole("button", { name: "CNY" }).click();
+  await expect(page.getByText(/Estimated total:.*CNY/)).toBeVisible();
+
+  await page.locator("aside").getByRole("button", { name: "切换到中文" }).click();
+  await expect(page.locator("aside")).toContainText("决策沙盘");
+  await page.locator("aside").getByRole("button", { name: /^总览/ }).click();
+  await expect(page.getByRole("heading", { name: "你的财务全景" })).toBeVisible();
+  await expect(page.getByText("问问 Plainsight")).toBeVisible();
+});

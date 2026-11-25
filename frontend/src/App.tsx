@@ -16,6 +16,7 @@ import type { GoalSpec, Member } from "./api";
 // Pages beyond the first screen load on demand, so the landing page and Overview arrive first.
 const Home = lazy(() => import("./pages/Home"));
 const Review = lazy(() => import("./pages/Review"));
+const Planner = lazy(() => import("./pages/Planner"));
 const Smoothing = lazy(() => import("./Smoothing"));
 const Accounts = lazy(() => import("./pages/Accounts"));
 const Activity = lazy(() => import("./pages/Activity"));
@@ -389,6 +390,7 @@ export default function App() {
             onRecurring={(k) => { setOpenRecurring(k); setTab("recurring"); }}
             onCategory={(cat) => { setActivityAccount(null); setActivityQuery(null); setActivityCategory(cat); setTab("activity"); }}
             onSearchTxn={(q) => { setActivityAccount(null); setActivityCategory(null); setActivityQuery(q); setTab("activity"); }} />}
+          {tab === "planner" && <Planner d={data} onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }} />}
           {tab === "accounts" && <Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
             onShowTransactions={(id) => { setActivityAccount(id); setActivityQuery(null); setActivityCategory(null); setTab("activity"); }} />}
           {tab === "activity" && <Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory}
@@ -403,7 +405,7 @@ export default function App() {
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}
           {tab === "settings" && <Settings d={data} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={() => { setMember(null); setData(null); setSource(null); setTab("home"); }}
-            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("smoothing")} />}
+            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("smoothing")} onPlanner={() => setTab("planner")} />}
           </Suspense>
         </div>
         {askBody && <MobileAsk body={askBody} endpoint={askEndpoint} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} onGoal={addGoal} />}

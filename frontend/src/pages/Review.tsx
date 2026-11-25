@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Flame, Landmark, Percent, Repeat2, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Flame, Landmark, Percent, Repeat2, Share2, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import type { Overview, SilentLeak } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
+import ShareCardDialog from "@/components/ShareCardDialog";
 import { HoverArrow, Odometer, Reveal } from "@/components/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { day, money, month } from "@/format";
+import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const LEAK_ICON = { interest: Percent, price_up: Repeat2, fees: Landmark };
@@ -21,17 +23,20 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
   onCategory: (catName: string) => void;
   onSearchTxn: (query: string) => void;
 }) {
+  const [lang] = useAppLang();
+  const zh = lang === "zh";
   const cur = d.currency;
   const rev = d.review;
   const months = rev?.months ?? [];
   const [selected, setSelected] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
   const active = months[Math.min(selected, Math.max(0, months.length - 1))];
 
   if (!rev || !active) {
     return (
       <div>
-        <PageHeader title="Monthly brief" description="A 30-second read on what moved your money and what's quietly costing you." />
-        <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">Not enough transaction history yet for a monthly brief.</CardContent></Card>
+        <PageHeader title={zh ? "月度简报" : "Monthly brief"} description={zh ? "30 秒看清这个月钱去了哪、有哪些隐形漏水。" : "A 30-second read on what moved your money and what's quietly costing you."} />
+        <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">{zh ? "交易记录还不够多，暂时无法生成月度简报。" : "Not enough transaction history yet for a monthly brief."}</CardContent></Card>
       </div>
     );
   }
@@ -55,12 +60,17 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
   return (
     <div className="space-y-10">
       <PageHeader
-        title="Monthly brief"
-        description="Every dollar accounted for — what moved, what's quietly leaking, and what's worth acting on."
+        title={zh ? "月度简报" : "Monthly brief"}
+        description={zh ? "每一块钱都算得清清楚楚：这个月怎么变的、哪些钱在悄悄流失、以及最值得做的事。" : "Every dollar accounted for — what moved, what's quietly leaking, and what's worth acting on."}
         actions={
-          <Button size="sm" className="rounded-full" onClick={() => onAsk(`How am I doing financially in ${month(active.month, false)}?`)}>
-            <Sparkles className="size-3.5" />Review with Ask
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" className="rounded-full" onClick={() => setShareOpen(true)}>
+              <Share2 className="size-3.5" />{zh ? "生成分享卡" : "Share card"}
+            </Button>
+            <Button size="sm" className="rounded-full" onClick={() => onAsk(zh ? `我 ${month(active.month, false)} 的财务状况怎么样？` : `How am I doing financially in ${month(active.month, false)}?`)}>
+              <Sparkles className="size-3.5" />{zh ? "让 Ask 复盘" : "Review with Ask"}
+            </Button>
+          </div>
         }
       />
 
@@ -332,6 +342,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
           </CardContent>
         </Card>
       </Reveal>
+      <ShareCardDialog open={shareOpen} onOpenChange={setShareOpen} d={d} brief={active} />
     </div>
   );
 }

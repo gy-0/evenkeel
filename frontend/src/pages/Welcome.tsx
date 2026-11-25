@@ -13,6 +13,7 @@ import HeroAccounts, { useDemoSnapshot } from "@/components/HeroAccounts";
 import FreeTools from "@/components/FreeTools";
 import { COPY, initialLang, type Copy, type Lang } from "@/copy";
 import { day, money, pretty } from "@/format";
+import { setAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 // The institutions each demo household banks with, so the cards show the point: many banks, one view.
@@ -73,6 +74,7 @@ export default function Welcome(p: {
   const switchLang = () => {
     const next = lang === "en" ? "zh" : "en";
     setLang(next);
+    setAppLang(next);
     window.history.replaceState(null, "", next === "zh" ? "/zh" : "/");
   };
   return (
@@ -225,6 +227,37 @@ export default function Welcome(p: {
                     {[38, 12, 64, 20, 8, 72, 30, 16, 55, 24, 10, 46].map((h, i) => <div key={i} className="flex-1 rounded-t-sm bg-[#e3e8ee]" style={{ height: h * 1.4 }} />)}
                   </div>
                   <div className="relative -mt-[42px] mb-[34px] border-t-2 border-dashed border-emerald-500"><span className="absolute -top-6 right-0 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">{fill(c.product.payLabel, { amount: cents(paycheckCents) })}</span></div>
+                </div>
+              </Tile></Reveal>
+              <Reveal className="lg:col-span-3"><Tile title={c.product.t5} body={c.product.b5}>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl bg-[#0a2540] p-4 text-white">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">{c.product.idleTag}</p>
+                    <p className="figure mt-2 text-[30px] text-emerald-300">+$1,615<span className="ml-0.5 font-sans text-xs text-white/60">/yr</span></p>
+                    <p className="mt-1 text-[11px] text-white/65">{lang === "zh" ? "活期闲置现金 · 3.8% APY" : "Idle checking · 3.8% APY"}</p>
+                  </div>
+                  <div className="rounded-xl border bg-white p-4">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700">{c.product.leakTag}</p>
+                    <p className="figure mt-2 text-[30px] text-amber-700">−$191<span className="ml-0.5 font-sans text-xs text-[#5b6b82]">/yr</span></p>
+                    <p className="mt-1 text-[11px] text-[#5b6b82]">{lang === "zh" ? "24.49% 卡息 + 订阅涨价" : "24.49% APR + price hike"}</p>
+                  </div>
+                </div>
+              </Tile></Reveal>
+              <Reveal delay={90} className="lg:col-span-3"><Tile title={c.product.t6} body={c.product.b6}>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl border bg-white p-4">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5b6b82]">{c.product.scenarioTag}</p>
+                    <svg viewBox="0 0 160 56" className="mt-2 w-full" aria-hidden="true">
+                      <path d="M0 44 Q50 38 95 28 T160 12" fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="3 3" />
+                      <path d="M0 44 Q50 32 95 19 T160 4" fill="none" stroke="#10b981" strokeWidth="2.2" />
+                    </svg>
+                    <p className="mt-1 text-[11px] font-medium text-emerald-700">{lang === "zh" ? "还债提速 · 省息 & 24月推演" : "Debt payoff · 24-mo what-ifs"}</p>
+                  </div>
+                  <div className="rounded-xl bg-gradient-to-br from-[#07182b] to-[#0f3448] p-4 text-white">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">{c.product.shareTag}</p>
+                    <p className="figure mt-2 text-[30px] text-white">42%<span className="ml-1 font-sans text-xs text-white/60">{lang === "zh" ? "储蓄率" : "saved"}</span></p>
+                    <p className="mt-1 text-[11px] text-white/70">{lang === "zh" ? "14.5 个月缓冲 · 稳健自由职业" : "14.5 mo cushion · Calm Freelancer"}</p>
+                  </div>
                 </div>
               </Tile></Reveal>
             </div>

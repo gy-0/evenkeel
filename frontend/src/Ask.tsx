@@ -8,6 +8,7 @@ import AnswerCards, { Tip, type Card as AnswerCard } from "@/components/AnswerCa
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { day, money, pretty } from "@/format";
+import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export type AskAnswer = {
@@ -39,14 +40,14 @@ const EXAMPLES = [
 const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Types an example question out, holds it, erases it, then moves to the next one. */
-function useTypewriter(active: boolean): string {
+function useTypewriter(active: boolean, list: string[]): string {
   const [text, setText] = useState("");
   useEffect(() => {
     if (!active) return;
-    if (reduceMotion()) { setText(EXAMPLES[0]); return; }
+    if (reduceMotion()) { setText(list[0]); return; }
     let i = 0, n = 0, deleting = false, timer = 0;
     const tick = () => {
-      const full = EXAMPLES[i];
+      const full = list[i];
       if (!deleting) {
         n += 1;
         setText(full.slice(0, n));
@@ -55,19 +56,22 @@ function useTypewriter(active: boolean): string {
       } else {
         n -= 2;
         setText(full.slice(0, Math.max(0, n)));
-        if (n <= 0) { deleting = false; n = 0; i = (i + 1) % EXAMPLES.length; timer = window.setTimeout(tick, 380); return; }
+        if (n <= 0) { deleting = false; n = 0; i = (i + 1) % list.length; timer = window.setTimeout(tick, 380); return; }
         timer = window.setTimeout(tick, 16);
       }
     };
     timer = window.setTimeout(tick, 500);
     return () => window.clearTimeout(timer);
-  }, [active]);
+  }, [active, list]);
   return text;
 }
 
 export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, onPrefillConsumed, fill, className }: {
   body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null; endpoint?: string; onGoal?: (g: GoalSpec) => void; onPrefillConsumed?: () => void; fill?: boolean; className?: string;
 }) {
+  const [lang] = useAppLang();
+  const zh = lang === "zh";
+  const examples = zh ? ASK_EXAMPLES_ZH : EXAMPLES;
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -76,7 +80,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   const thread = useRef<HTMLOListElement>(null);
   const nextId = useRef(1);
   const busy = turns.some((t) => t.state === "loading");
-  const typed = useTypewriter(!q && !focused && turns.length === 0);
+  const typed = useTypewriter(!q && !focused && turns.length === 0, examples);
   const last = turns[turns.length - 1];
   const root = useRef<HTMLDivElement>(null);
   // A question sent from the command palette: bring Ask into view and ask it.
@@ -115,7 +119,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   }
 
   const follow = last?.state === "done" ? (last.res!.followups.length ? last.res!.followups : last.res!.suggestions) : [];
-  const chips = turns.length === 0 ? EXAMPLES.slice(0, 4) : busy ? [] : follow;
+  const chips = turns.length === 0 ? examples.slice(0, 4) : busy ? [] : follow;
 
   return (
     <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", fill && "flex h-full flex-col overflow-hidden", className)} aria-label="Ask about your money">
@@ -124,13 +128,13 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         <div className="flex items-center gap-3">
           <span className={cn("ai-orb size-9 shrink-0", busy && "is-thinking")} aria-hidden="true" />
           <div>
-            <h2 className="font-semibold leading-tight">Ask Plainsight</h2>
-            <p className="text-xs text-muted-foreground">Your planner. Every number checked.</p>
+            <h2 className="font-semibold leading-tight">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
+            <p className="text-xs text-muted-foreground">{zh ? "你的私人财务规划师，每个数字皆经程序核验。" : "Your planner. Every number checked."}</p>
           </div>
         </div>
         {turns.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => { setTurns([]); setOpen(new Set()); input.current?.focus(); }}>
-            <RotateCcw /><span className="sr-only sm:not-sr-only">New conversation</span>
+            <RotateCcw /><span className="sr-only sm:not-sr-only">{zh ? "新对话" : "New conversation"}</span>
           </Button>
         )}
       </div>
@@ -194,7 +198,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
                 className="w-full bg-transparent py-2 text-base text-foreground outline-none" />
               {!q && (
                 <span className="pointer-events-none absolute inset-0 flex items-center truncate text-base text-muted-foreground" aria-hidden="true">
-                  {turns.length ? "Ask a follow-up…" : focused ? "Ask anything about your money…" : <>{typed}<span className="ml-px inline-block h-5 w-px animate-pulse bg-emerald-500" /></>}
+                  {turns.length ? (zh ? "继续追问…" : "Ask a follow-up…") : focused ? (zh ? "关于你的钱，随便问…" : "Ask anything about your money…") : <>{typed}<span className="ml-px inline-block h-5 w-px animate-pulse bg-emerald-500" /></>}
                 </span>
               )}
             </div>

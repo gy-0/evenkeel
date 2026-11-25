@@ -1,15 +1,17 @@
-import { ArrowLeftRight, BookOpenText, CalendarClock, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CalendarClock, Compass, Globe, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
+import { APP_NAV_ZH, useAppLang } from "@/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 
-export type Tab = "home" | "review" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy" | "settings";
+export type Tab = "home" | "review" | "planner" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy" | "settings";
 export const NAV: { id: Tab; label: string; mobileLabel?: string; icon: LucideIcon; plus?: boolean }[] = [
   { id: "home", label: "Overview", icon: House },
   { id: "review", label: "Monthly brief", mobileLabel: "Brief", icon: BookOpenText },
+  { id: "planner", label: "Planner", mobileLabel: "Plan", icon: Compass },
   { id: "accounts", label: "Accounts", icon: Landmark },
   { id: "activity", label: "Transactions", mobileLabel: "Activity", icon: ArrowLeftRight },
   { id: "recurring", label: "Recurring", icon: CalendarClock },
@@ -22,7 +24,10 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   tab: Tab; onTab: (t: Tab) => void; sourceLabel: string; sourceNote?: string; actionLabel: string; actionKind?: "add" | "switch"; onAction: () => void; onInstitution?: (id: string) => void; children: React.ReactNode;
   institutions?: { id: string; name: string; logo?: string | null; cents: number }[]; currency?: string; onSearch?: () => void; bell?: React.ReactNode; cta?: React.ReactNode;
 }) {
+  const [lang, setLang] = useAppLang();
+  const zh = lang === "zh";
   const ActionIcon = actionKind === "switch" ? ArrowLeftRight : Plus;
+  const navLabel = (n: (typeof NAV)[number], mobile = false) => zh ? (mobile ? APP_NAV_ZH[n.id]?.mobile ?? APP_NAV_ZH[n.id]?.label ?? n.label : APP_NAV_ZH[n.id]?.label ?? n.label) : (mobile ? n.mobileLabel ?? n.label : n.label);
   return (
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar */}
@@ -36,7 +41,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         {onSearch && (
           <div className="px-3 pb-3">
             <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm text-white/60 transition-colors hover:border-white/20 hover:text-white">
-              <Search className="size-4" /><span className="flex-1 text-left">Search or ask…</span>
+              <Search className="size-4" /><span className="flex-1 text-left">{zh ? "搜索或提问…" : "Search or ask…"}</span>
               <kbd className="rounded border border-white/15 px-1.5 font-sans text-[10px] font-medium text-white/60">⌘K</kbd>
             </button>
           </div>
@@ -47,15 +52,15 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200",
                 tab === n.id ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
               <n.icon className={cn("size-4", tab === n.id ? "text-emerald-300" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
-              <span className="flex-1 text-left">{n.label}</span>
+              <span className="flex-1 text-left">{navLabel(n)}</span>
               {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[10px] font-semibold tracking-wide text-emerald-200">PLUS</Badge>}
             </button>
           ))}
         </nav>
-        <div className="mt-6 min-h-0 flex-1 overflow-y-auto px-3">
+        <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-3">
           {institutions.length > 0 && (
             <>
-              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-white/40">Institutions</p>
+              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-white/40">{zh ? "已连接机构" : "Institutions"}</p>
               <ul>
                 {institutions.map((i) => (
                   <li key={i.id}>
@@ -71,8 +76,16 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           )}
         </div>
         <div className="m-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
-          <p className="truncate text-sm font-medium">{sourceLabel}</p>
-          {sourceNote && <p className="mt-0.5 truncate text-xs text-muted-foreground">{sourceNote}</p>}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{sourceLabel}</p>
+              {sourceNote && <p className="mt-0.5 truncate text-xs text-muted-foreground">{sourceNote}</p>}
+            </div>
+            <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-white/15 px-1.5 text-[11px] font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white">
+              <Globe className="size-3" />{zh ? "EN" : "中文"}
+            </button>
+          </div>
           <Button variant="outline" size="sm" className="mt-3 w-full border-white/15 bg-transparent text-white hover:bg-white/10" onClick={onAction}><ActionIcon />{actionLabel}</Button>
           {cta && <div className="mt-2 [&>button]:w-full [&>button]:bg-emerald-400 [&>button]:text-[#0a2540] [&>button:hover]:bg-emerald-300">{cta}</div>}
         </div>
@@ -81,7 +94,10 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl lg:hidden">
         <button onClick={() => onTab("home")} aria-label="Plainsight overview"><Brand /></button>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="xs" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="px-2 text-xs text-muted-foreground">
+            {zh ? "EN" : "中文"}
+          </Button>
           {onSearch && (
             <Button variant="ghost" size="icon-sm" onClick={onSearch} aria-label="Search or ask" className="text-muted-foreground">
               <Search className="size-4" />
@@ -99,12 +115,12 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       {/* Mobile tab bar */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
         {(() => {
-          const items = NAV.filter((n) => n.id !== "privacy" && n.id !== "smoothing");
+          const items = NAV.filter((n) => n.id !== "privacy" && n.id !== "smoothing" && n.id !== "planner");
           const render = (n: (typeof items)[number]) => (
             <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
               className={cn("relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
               <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />
-              {n.mobileLabel ?? n.label}
+              {navLabel(n, true)}
             </button>
           );
           return <>{items.slice(0, 3).map(render)}<div aria-hidden="true" />{items.slice(3).map(render)}</>;

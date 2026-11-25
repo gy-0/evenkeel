@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, Check, CreditCard, Fingerprint, HandCoins, LogOut, Moon, ShieldCheck, Sparkles, Sun, Trash2, Wand2, X } from "lucide-react";
+import { Bell, Check, Compass, CreditCard, Fingerprint, Globe, HandCoins, LogOut, Moon, ShieldCheck, Sparkles, Sun, Trash2, Wand2, X } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview } from "@/api";
 import { enablePush } from "@/auth";
 import { PageHeader } from "@/components/AppShell";
@@ -9,14 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CATEGORY_LABELS } from "@/format";
+import { useAppLang } from "@/i18n";
 import { useTheme, type Theme } from "@/theme";
 
-export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck }: {
+export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck, onPlanner }: {
   d: Overview; onSignUp: () => void; onSignOut: () => void; onDeleted: () => void;
-  onPrefs: (body: Record<string, unknown>) => Promise<void>; setError: (e: ApiError | null) => void; onPrivacy?: () => void; onPaycheck?: () => void;
+  onPrefs: (body: Record<string, unknown>) => Promise<void>; setError: (e: ApiError | null) => void; onPrivacy?: () => void; onPaycheck?: () => void; onPlanner?: () => void;
 }) {
   const m = d.member;
   const [theme, setTheme] = useTheme();
+  const [lang, setLang] = useAppLang();
+  const zh = lang === "zh";
   const [billing, setBilling] = useState<{ enabled: boolean } | null>(null);
   const [push, setPush] = useState<"off" | "on" | "unsupported" | "busy">(() => typeof Notification === "undefined" || !("serviceWorker" in navigator) ? "unsupported" : Notification.permission === "granted" ? "on" : "off");
   const [confirm, setConfirm] = useState(false);
@@ -86,15 +89,29 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
         </CardContent>
       </Card>
 
-      {(onPrivacy || onPaycheck) && (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Globe className="size-4" />{zh ? "语言 / Language" : "Language"}</CardTitle>
+          <CardDescription>{zh ? "切换应用界面的显示语言。Ask 本身支持用任意语言直接提问。" : "Switch the app interface between English and Chinese. Ask replies in whichever language you write in."}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ToggleGroup type="single" value={lang} onValueChange={(v) => v && setLang(v as "en" | "zh")} className="gap-1">
+            <ToggleGroupItem value="en" className="h-8 rounded-full px-4 data-[state=on]:bg-foreground data-[state=on]:text-background">English</ToggleGroupItem>
+            <ToggleGroupItem value="zh" className="h-8 rounded-full px-4 data-[state=on]:bg-foreground data-[state=on]:text-background">中文</ToggleGroupItem>
+          </ToggleGroup>
+        </CardContent>
+      </Card>
+
+      {(onPrivacy || onPaycheck || onPlanner) && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4" />Tools &amp; data</CardTitle>
-            <CardDescription>Manage linked banks, review how your data is handled, or open freelance income smoothing.</CardDescription>
+            <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4" />{zh ? "工具与数据" : "Tools & data"}</CardTitle>
+            <CardDescription>{zh ? "进入决策沙盘、自由职业发薪平滑或管理已连接银行与隐私设置。" : "Manage linked banks, open the cash & debt planner, or use freelance income smoothing."}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {onPrivacy && <Button variant="outline" onClick={onPrivacy}><ShieldCheck />Open Privacy &amp; data <HoverArrow /></Button>}
-            {onPaycheck && <Button variant="outline" onClick={onPaycheck}><HandCoins />Income smoothing (Paycheck) <HoverArrow /></Button>}
+            {onPlanner && <Button variant="outline" onClick={onPlanner}><Compass />{zh ? "省钱与决策沙盘" : "Planner & scenarios"} <HoverArrow /></Button>}
+            {onPrivacy && <Button variant="outline" onClick={onPrivacy}><ShieldCheck />{zh ? "打开隐私与数据" : "Open Privacy & data"} <HoverArrow /></Button>}
+            {onPaycheck && <Button variant="outline" onClick={onPaycheck}><HandCoins />{zh ? "发薪平滑 (Paycheck)" : "Income smoothing (Paycheck)"} <HoverArrow /></Button>}
           </CardContent>
         </Card>
       )}

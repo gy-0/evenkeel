@@ -29,3 +29,19 @@ def test_silent_leaks_finds_high_apr_and_price_rises_and_respects_hidden():
     filtered = review.build(o, o["transactions"], hidden={rk})["leaks"]
     assert not any(it["target"] == rk for it in filtered["items"])
     assert filtered["total_yearly_cents"] < leaks["total_yearly_cents"]
+
+
+def test_optimizer_spots_idle_cash_debts_and_highlights():
+    h = households.build("maya")
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    opt = o["review"]["optimize"]
+    idle = opt["idle_cash"]
+    assert idle["checking_cents"] > idle["recommended_buffer_cents"]
+    assert idle["excess_cents"] == idle["checking_cents"] - idle["recommended_buffer_cents"]
+    assert idle["missed_yearly_cents"] > 100_000  # Maya has ~$40k+ idle in checking
+    assert len(opt["debts"]) == 2 and opt["debts"][0]["apr"] >= opt["debts"][1]["apr"]
+
+    hi = o["review"]["highlights"]
+    assert hi["archetype"] and hi["archetype_zh"]
+    assert len(hi["top_spots"]) >= 1 and hi["top_spots"][0]["count"] >= 2
+    assert o["review"]["fx_per_usd"]["USD"] == 1.0 and o["review"]["fx_per_usd"]["CNY"] > 5.0
