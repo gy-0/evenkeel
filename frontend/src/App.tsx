@@ -357,7 +357,7 @@ export default function App() {
           {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           {tab === "home" && <Home d={data} onTab={setTab} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} askBody={askBody} askEndpoint={askEndpoint} askPrefill={askPrefill}
-            onAsk={(q) => setAskPrefill({ q, n: Date.now() })} onGoal={addGoal} onRemoveGoal={removeGoal} />}
+            onAsk={(q) => setAskPrefill({ q, n: Date.now() })} onPrefillConsumed={() => setAskPrefill(null)} onGoal={addGoal} onRemoveGoal={removeGoal} />}
           {tab === "accounts" && <Accounts d={data} initialOpen={openAccount} onShowTransactions={(id) => { setActivityAccount(id); setActivityQuery(null); setTab("activity"); }} />}
           {tab === "activity" && <Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery}
             onEdit={src.kind === "account" ? (edit) => savePrefs({ edit }) : undefined} onRule={src.kind === "account" ? (rule) => savePrefs({ rule }) : undefined}

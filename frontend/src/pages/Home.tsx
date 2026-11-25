@@ -23,9 +23,9 @@ function greeting() {
   return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefill, onAsk, onGoal, onRemoveGoal }: {
+export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefill, onAsk, onPrefillConsumed, onGoal, onRemoveGoal }: {
   d: Overview; onTab: (t: Tab) => void; hidden: string[]; askBody: Record<string, unknown> | null; askEndpoint?: string; askPrefill?: { q: string; n: number } | null;
-  onAsk: (q: string) => void; onGoal: (g: NonNullable<Overview["goals"]>[number] | import("@/api").GoalSpec) => void; onRemoveGoal: (i: number) => void;
+  onAsk: (q: string) => void; onPrefillConsumed?: () => void; onGoal: (g: NonNullable<Overview["goals"]>[number] | import("@/api").GoalSpec) => void; onRemoveGoal: (i: number) => void;
 }) {
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
   const due = upcoming.reduce((s, r) => s + r.amount_cents, 0);
@@ -42,7 +42,7 @@ export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefil
 
       <Reveal><NetWorthCard d={d} unknown={unknown} due={due} onTab={onTab} /></Reveal>
 
-      {askBody && !unknown && <Reveal delay={80}><Ask key={JSON.stringify(askBody).length + d.as_of + d.counts.transactions} body={askBody} endpoint={askEndpoint} hidden={hidden} prefill={askPrefill} onGoal={onGoal} /></Reveal>}
+      {askBody && !unknown && <Reveal delay={80}><Ask key={d.source.kind + (d.source.persona?.id ?? "") + d.counts.accounts} body={askBody} endpoint={askEndpoint} hidden={hidden} prefill={askPrefill} onPrefillConsumed={onPrefillConsumed} onGoal={onGoal} /></Reveal>}
 
       {!unknown && d.forecast && (
         <Reveal delay={100} className="grid gap-x-14 gap-y-10 lg:grid-cols-5">

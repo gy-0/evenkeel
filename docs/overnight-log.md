@@ -2,6 +2,23 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 41 — Ask overhaul from owner feedback (bugs, honesty, texture)
+
+**Why.** The owner walked through Ask and found a chain of real problems: a goal re-ask bug, fake thinking steps, mobile sheet breakage, and typography without texture.
+
+**Fixed.**
+
+- **Goal re-ask bug (root-caused).** `sourceBody` embeds the goals array in askBody, and Ask's remount key included `JSON.stringify(askBody).length` — clicking Track changed the goals array, the key changed, Ask remounted (wiping the whole conversation) and the mount-time prefill effect re-asked the same question. Two-part fix: the key is now stable source identity only (a data refresh never wipes a conversation), and prefill is cleared when consumed so no future remount can ever re-fire it.
+- **iOS auto-zoom.** The Ask input was 15px; iOS zooms any focused input under 16px. Now 16px.
+- **Mobile sheet rebuilt.** Was double-scroll (sheet scrolled AND the thread inside it scrolled), which read as broken layering. Now the sheet is a fixed flex column: drag handle + always-visible close button, thread is the only scroll region, composer pinned to the bottom.
+- **Chinese example gone from the English rotation** — the typewriter no longer types `这个月外出吃饭花了多少？` at English users.
+- **Thinking steps are now honest and specific** — they name what the engine actually does for this kind of question (subscriptions: separating subscriptions from bills, checking for price rises; cancel: adding up what cancelling saves; payday: working out when the next one lands…), instead of the same four generic lines every time.
+- **Goal proposal is a real card** — target icon, serif amount, prominent Track action, confirmation state — replacing the small text button at the bottom of the answer.
+- **Typography texture.** Answer body is now serif (17px, generous leading) — the planner's voice reads like a letter, not a form label. Chinese display type gets real serif fallbacks (Songti SC / Noto Serif SC) instead of unpredictable system defaults, so Chinese headlines share the Instrument Serif texture.
+- **Anti-template agent instruction** — never open two answers the same way, no stock openings, start with the fact or the call itself.
+
+**Verification.** Backend 148 passed, end-to-end 29/29. Evidence: `docs/screenshots/overnight/ask-overhaul/`.
+
 ## Batch 40 — The hero number only ever climbs (owner feedback)
 
 **Why.** The owner watched the landing hero and hated two things: the big number tracked the partial sums of the rows as they landed, so it climbed to a peak ($108k) and then *fell* when the loan row arrived — reading as loss at the exact moment the product should feel like a win — and the sequence ended on negative debt rows, closing the whole hero on a downbeat.
