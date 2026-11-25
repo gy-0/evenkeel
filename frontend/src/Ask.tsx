@@ -345,7 +345,9 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
             <li key={r.key} className="flex items-center gap-3 py-2.5">
               <MerchantLogo name={r.t.merchant || r.t.name} logo={r.t.logo} size="sm" />
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(r.t.merchant || r.t.name)}</p><p className="truncate text-xs text-muted-foreground">{day(r.t.date, false)} · {r.t.account_name}</p></div>
-              <span className="tnum text-sm font-medium">{money(-r.t.amount_cents, cur, true)}</span>
+              <span className={cn("tnum text-sm font-medium", r.t.amount_cents > 0 && "text-emerald-700 dark:text-emerald-400")}>
+                {r.t.amount_cents > 0 ? `+${money(r.t.amount_cents, cur, true)}` : money(-r.t.amount_cents, cur, true)}
+              </span>
             </li>
           ))}
           </ul>

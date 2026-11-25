@@ -173,3 +173,30 @@ def test_a_tip_with_an_invented_number_is_not_shown(maya, monkeypatch):
     script(monkeypatch, [call("cash"), {"content": json.dumps(reply)}, {"content": json.dumps(reply)}])
     r = ask.answer("how much cash do I have", maya)
     assert r["checked"] is False and not r.get("tip")
+
+
+def test_leaked_dsml_tool_markup_is_never_shown_to_users(maya, monkeypatch):
+    dsml = '< | DSML | calls>< | DSML | invoke name="search_transactions">< | DSML | parameter name="text">GST</ | DSML | parameter></ | DSML | invoke></ | DSML | calls>'
+    script(monkeypatch, [
+        call("search_transactions", text="GST"),
+        {"content": dsml},
+        {"content": dsml},
+    ])
+    r = ask.answer("check my GST reimbursement pattern", maya)
+    assert "DSML" not in r["answer"] and "invoke" not in r["answer"]
+    assert r["checked"] is False
+
+
+def test_search_transactions_supports_account_and_inflow_filter_and_dedups(maya, monkeypatch):
+    seen = script(monkeypatch, [
+        call("search_transactions", account="Chase", direction="inflow"),
+        call("search_transactions", account="Chase", direction="inflow"),
+        {"content": json.dumps({"headline": "Recent deposits", "answer": "Checked your Chase inflows.", "cards": [], "tip": "", "followups": []})},
+    ])
+    r = ask.answer("show deposits into my Chase account", maya)
+    assert r["checked"] is True
+    assert len(r["tools"]) == 1  # duplicate identical call was deduplicated
+    tool_msgs = [m["content"] for m in seen[0] if m["role"] == "tool"]
+    first_tool = json.loads(tool_msgs[0])
+    assert first_tool["transactions"] and all(t["direction"] == "inflow" and t["amount"].startswith("+") for t in first_tool["transactions"])
+    assert "Already ran" in tool_msgs[1]

@@ -51,8 +51,12 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {"period": {"type": "string", "enum": ["this_month", "last_month"]}}, "required": ["period"]}}},
     {"type": "function", "function": {"name": "cash_flow", "description": "Money in, money out and what was kept for a month.",
         "parameters": {"type": "object", "properties": {"period": {"type": "string", "enum": ["this_month", "last_month"]}}, "required": ["period"]}}},
-    {"type": "function", "function": {"name": "search_transactions", "description": "Find individual transactions whose merchant or description contains some text, newest first.",
-        "parameters": {"type": "object", "properties": {"text": {"type": "string"}, "period": {"type": "string", "enum": PERIOD_ENUM}}, "required": ["text"]}}},
+    {"type": "function", "function": {"name": "search_transactions", "description": "Find individual transactions by text, account/bank name, and/or direction (inflow for deposits/reimbursements/refunds, outflow for spending). Text can be omitted when filtering by account or direction, which is ideal for inspecting all deposits or government payments in one bank account.",
+        "parameters": {"type": "object", "properties": {
+            "text": {"type": "string", "description": "Optional substring in merchant or statement description"},
+            "account": {"type": "string", "description": "Optional account or institution name, e.g. 'TD', 'Chase', 'Amex'"},
+            "direction": {"type": "string", "enum": ["all", "inflow", "outflow"], "description": "inflow = deposits/reimbursements/refunds; outflow = spending"},
+            "period": {"type": "string", "enum": PERIOD_ENUM, "description": "Omit to search all available history"}}}}},
     {"type": "function", "function": {"name": "set_goal", "description": "Propose a monthly spending cap the user can track, e.g. 'eating out under $300 a month'. Shows this month's progress and a button for the user to confirm. Use when they ask to budget, limit or cut back on something.",
         "parameters": {"type": "object", "properties": {
             "amount_dollars": {"type": "number"}, "category": {"type": "string", "enum": CATEGORY_ENUM},
@@ -67,7 +71,7 @@ SYSTEM = """You are Plainsight, the user's personal financial planner, inside a 
 How to answer:
 - Always reply in the language the user wrote in (Chinese question → Chinese answer, Spanish → Spanish). Keep amounts formatted exactly as the tools give them, e.g. $1,199.
 - Do no arithmetic of your own: no sums, differences, savings estimates, targets or rounded figures. If you want a number, it must be one a tool returned, written the same way.
-- For anything about the user's money, call tools first: often more than one (a purchase question usually wants can_afford; "how am I doing" wants financial_health; add spending or upcoming_bills when they sharpen the advice; interest, APR or what-debt-costs questions want interest_cost). Never compute, estimate or invent a number; every number you write must appear in a tool result.
+- For anything about the user's money, call tools first: often more than one (a purchase question usually wants can_afford; "how am I doing" wants financial_health; add spending or upcoming_bills when they sharpen the advice; interest, APR or what-debt-costs questions want interest_cost). To inspect deposits, reimbursements, refunds or activity in a specific bank account, call search_transactions with account and direction="inflow" (or "all") without guessing keywords repeatedly. Never compute, estimate or invent a number; every number you write must appear in a tool result.
 - Never open two answers the same way. No stock openings ("Great question", "Yes —", "Here's the thing"): start with the fact or the call itself, and let the phrasing follow the question, so a month of use never feels like the same voice looped.
 - Be the planner, not a calculator. The user can already see their balance, so never answer a purchase question with just "yes, you have the money". Weigh it against their habits and plans: how it compares with what they usually spend on that, what it does to this month and to what they normally keep, their cushion, expensive debt, irregular income. Give a clear call and one practical suggestion where useful (wait until after a payment lands, cap the rest of the month, pay down the card first).
 - General money questions (budgeting, saving, debt, whether something is worth it) are in scope: answer them for this user's situation using financial_health and other tools. Only decline things unrelated to money, in one friendly sentence in the user's language.
@@ -93,20 +97,72 @@ def _brief(res: dict) -> dict:
     if res.get("items"):
         out["items"] = [{"name": i["merchant"], "amount": fmt(i["amount_cents"], cur), **({"date": i["date"]} if i.get("date") else {})} for i in res["items"][:12]]
     if res.get("transactions"):
-        out["transactions"] = [{"name": t.get("merchant") or t["name"], "date": t["date"], "amount": fmt(-t["amount_cents"], cur)} for t in res["transactions"][:12]]
+        out["transactions"] = [{
+            "name": t.get("merchant") or t["name"],
+            **({"statement": t["name"]} if t.get("merchant") and t["name"] != t.get("merchant") else {}),
+            "date": t["date"],
+            "account": t.get("account_name") or "",
+            "amount": (f"+{fmt(t['amount_cents'], cur)}" if t["amount_cents"] > 0 else fmt(-t["amount_cents"], cur)),
+            "direction": "inflow" if t["amount_cents"] > 0 else "outflow",
+        } for t in res["transactions"][:20]]
     return out
 
 
-def _search(o: dict, txns: list[dict], text: str, period: str | None) -> dict:
+def _search(o: dict, txns: list[dict], text: str, period: str | None, account: str | None = None, direction: str = "all") -> dict:
     cur = o["currency"]
-    needle = text.lower().strip()
+    needle = (text or "").lower().strip()
+    acct_needle = (account or "").lower().strip()
+    if direction not in ("all", "inflow", "outflow"):
+        direction = "all"
     start, end = window(period, date.fromisoformat(o["as_of"])) if period else (None, None)
-    rows = [t for t in txns if needle and (needle in (t.get("merchant") or "").lower() or needle in t["name"].lower())
-            and (not start or start.isoformat() <= t["date"] <= end.isoformat())][:15]
-    return {"question": text, "intent": "search", "currency": cur, "as_of": o["as_of"], "headline": f"{len(rows)} found",
-            "answer": f"{len(rows)} transactions match “{text}”.", "facts": [], "items": [],
-            "transactions": [{k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name", "logo")} for t in rows],
-            "method": [f"Searched transaction names for “{text}”" + (f" in {period.replace('_', ' ')}" if period else "") + "."], "suggestions": []}
+    inst_by_id = {i["id"]: (i.get("name") or "").lower() for i in o.get("institutions", [])}
+    acct_by_id = {a["id"]: f"{a.get('name') or ''} {inst_by_id.get(a.get('institution_id', ''), '')}".lower() for a in o.get("accounts", [])}
+
+    def match(t: dict) -> bool:
+        if start and not (start.isoformat() <= t["date"] <= end.isoformat()):
+            return False
+        if direction == "inflow" and t["amount_cents"] <= 0:
+            return False
+        if direction == "outflow" and t["amount_cents"] >= 0:
+            return False
+        if acct_needle and acct_needle not in (t.get("account_name") or "").lower() and acct_needle not in acct_by_id.get(t.get("account_id", ""), ""):
+            return False
+        if needle and needle not in (t.get("merchant") or "").lower() and needle not in (t.get("name") or "").lower():
+            return False
+        return bool(needle or acct_needle or direction != "all")
+
+    matched = [t for t in txns if match(t)]
+    rows = matched[:25]
+    parts = []
+    if direction != "all":
+        parts.append("deposits/inflows" if direction == "inflow" else "outflows")
+    else:
+        parts.append("transactions")
+    if needle:
+        parts.append(f"matching “{text}”")
+    if acct_needle:
+        parts.append(f"in {account}")
+    if period:
+        parts.append(f"({period.replace('_', ' ')})")
+    desc = " ".join(parts)
+    earliest = min((t["date"] for t in txns), default=o["as_of"])
+    facts = []
+    if rows:
+        total_in = sum(t["amount_cents"] for t in matched if t["amount_cents"] > 0)
+        total_out = -sum(t["amount_cents"] for t in matched if t["amount_cents"] < 0)
+        if total_in:
+            facts.append({"label": "Total inflows matched", "value": fmt(total_in, cur)})
+        if total_out:
+            facts.append({"label": "Total outflows matched", "value": fmt(total_out, cur)})
+    facts.append({"label": "History available since", "value": earliest})
+    return {
+        "question": text or desc, "intent": "search", "currency": cur, "as_of": o["as_of"],
+        "headline": f"{len(matched)} found",
+        "answer": f"Found {len(matched)} {desc} (history available since {earliest})." if matched else f"No {desc} found in the synced history (available since {earliest}).",
+        "facts": facts, "items": [],
+        "transactions": [{k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name", "logo")} for t in rows],
+        "method": [f"Searched {desc} across synced history since {earliest}."], "suggestions": [],
+    }
 
 
 def _goal(o: dict, txns: list[dict], args: dict) -> dict:
@@ -189,7 +245,13 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
     elif name in ("income", "cash_flow"):
         q = Query(name, period=args.get("period") if args.get("period") in ("this_month", "last_month") else "last_month")
     elif name == "search_transactions":
-        return _search(o, txns, str(args.get("text") or "")[:40], args.get("period") if args.get("period") in PERIODS else None), None
+        return _search(
+            o, txns,
+            str(args.get("text") or "")[:40],
+            args.get("period") if args.get("period") in PERIODS else None,
+            str(args.get("account") or "")[:40] or None,
+            str(args.get("direction") or "all"),
+        ), None
     elif name == "accounts":
         return _accounts(o), None
     elif name == "set_goal":
@@ -221,6 +283,14 @@ def _stray(text: str, allowed: set[str]) -> set[str]:
             continue
         out.add(n)
     return out
+
+
+_MARKUP_RE = re.compile(r"(?:DSML|<\s*\|\s*|<function_calls|<invoke\b|<parameter\b|<tool_call|</invoke>|function_calls>)", re.I)
+
+
+def _has_markup(text: str) -> bool:
+    """Catch leaked model tool-call markup (DeepSeek DSML, XML invoke tags) before it ever reaches a user."""
+    return bool(_MARKUP_RE.search(text or ""))
 
 
 def _parse_reply(raw: str) -> dict:
@@ -279,11 +349,15 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             messages += [{"role": "user", "content": str(h["question"])[:300]}, {"role": "assistant", "content": str(h["answer"])[:600]}]
     messages.append({"role": "user", "content": question})
     calls: list[tuple[str, dict, dict, Query | None]] = []
+    seen_calls: set[tuple[str, str]] = set()
     retries = 1
     allowed = _numbers(question) | {n for h in (history or []) for n in _numbers(str(h.get("answer", "")) + " " + str(h.get("question", "")))}
     for step in range(max_steps):
-        # The last step offers no tools, so the model has to answer with what it has.
-        msg = ai.chat(messages, TOOLS if step < max_steps - 1 else None)
+        # The last step offers no tools, so explicitly instruct the model to write the final JSON answer instead of emitting raw tool markup.
+        is_last = step == max_steps - 1
+        if is_last and calls:
+            messages.append({"role": "user", "content": "(System) Tool calls are finished. Write your final answer now as the plain JSON object only — no tool calls, no XML/DSML tags."})
+        msg = ai.chat(messages, None if is_last else TOOLS)
         if msg is None:
             return None
         tool_calls = msg.get("tool_calls") or []
@@ -293,10 +367,19 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                 return None
             reply = _parse_reply(raw)
             text = " ".join([reply["headline"], reply["answer"], reply["tip"]])
+            if _has_markup(raw) or _has_markup(text):
+                if retries > 0 and not is_last:
+                    retries -= 1
+                    messages += [{"role": "assistant", "content": "I will answer directly from the tool results."},
+                                 {"role": "user", "content": "(System) Reply with ONLY the final JSON object (headline, answer, cards, tip, followups) in plain prose. Never output tool tags or DSML."}]
+                    continue
+                if calls:
+                    break
+                return None
             for _, _, r, _ in calls:
                 allowed |= _numbers(json.dumps(_brief(r), ensure_ascii=False))
             stray = _stray(text, allowed)
-            if stray and retries > 0:
+            if stray and retries > 0 and not is_last:
                 # Ask once more instead of giving up: name the numbers that no tool produced.
                 retries -= 1
                 messages += [{"role": "assistant", "content": raw},
@@ -308,9 +391,10 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                 return {"question": question, "intent": "help", "router": "llm", "currency": o["currency"], "as_of": o["as_of"], "headline": reply["headline"] or None,
                         "answer": reply["answer"], "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [], "widgets": [], "tip": reply["tip"],
                         "followups": reply["followups"], "tools": [], "checked": True}
-            name, args, res, q = calls[-1]
+            # Pick the most informative tool result if the final call was an empty search.
+            name, args, res, q = next((c for c in reversed(calls) if c[2].get("transactions") or c[2].get("items") or c[2].get("widgets") or c[3] is not None), calls[-1])
             res = dict(res)
-            if not stray:
+            if not stray and reply["answer"]:
                 res["answer"] = reply["answer"]
                 if reply["headline"]:
                     res["headline"] = reply["headline"]
@@ -346,16 +430,22 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             fn = tc.get("function", {})
             try:
                 args = json.loads(fn.get("arguments") or "{}")
-                res, q = _run_tool(fn.get("name", ""), args if isinstance(args, dict) else {}, question, o, txns, hidden)
-                for w in res.get("widgets", []):
-                    w["id"] = f"c{len(calls) + 1}_{w['id']}"
-                calls.append((fn.get("name", ""), args, res, q))
-                content = json.dumps(_brief(res), ensure_ascii=False)
+                clean_args = args if isinstance(args, dict) else {}
+                sig = (fn.get("name", ""), json.dumps(clean_args, sort_keys=True))
+                if sig in seen_calls:
+                    content = json.dumps({"note": "Already ran this exact tool call. Use a different filter (e.g. search_transactions with account and direction='inflow' and no text) or write your final JSON answer now."})
+                else:
+                    seen_calls.add(sig)
+                    res, q = _run_tool(fn.get("name", ""), clean_args, question, o, txns, hidden)
+                    for w in res.get("widgets", []):
+                        w["id"] = f"c{len(calls) + 1}_{w['id']}"
+                    calls.append((fn.get("name", ""), clean_args, res, q))
+                    content = json.dumps(_brief(res), ensure_ascii=False)
             except Exception as exc:  # a bad call is reported back to the model, not to the user
                 content = json.dumps({"error": str(exc)[:200]})
             messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": content})
-    if calls:  # out of steps: fall back to the last calculation's own words
-        name, args, res, q = calls[-1]
+    if calls:  # out of steps: fall back to the most informative calculation's own words
+        name, args, res, q = next((c for c in reversed(calls) if c[2].get("transactions") or c[2].get("items") or c[2].get("widgets") or c[3] is not None), calls[-1])
         primary = _primary_query(question, txns, calls)
         if primary:
             res = {**res, "intent": primary.intent}
