@@ -2,6 +2,18 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 39 — The rainbow comes back (owner feedback)
+
+**Why.** The owner reviewed the product and hated the monochrome green: the Ask orb had become a dark navy-green ball and the landing silk an all-green wave. Both were rainbow before `391cebf` ("Commit to one visual language") — an overcorrection that read "no AI slop" as "no colour". The owner's call: the multicolour was better. They are right — Stripe's own hero wave is multicolour; monochrome green was the generic choice, not the safe one.
+
+**Changed.**
+
+- Silk ribbon palette restored: emerald → cyan → indigo → violet → pink → amber.
+- Ask orb restored to the rainbow conic ring, keeping the refined specular highlight and depth shadow from the monochrome iteration; the core stays light-blurred in light mode and deepens to translucent navy in dark mode so it never glares.
+- The Ask input glow, the thinking glow and the aurora all return to rainbow.
+
+**Verification.** End-to-end 29/29 passed. Evidence: `docs/screenshots/overnight/color-restore/` — multicolour silk on the landing, rainbow orb close-ups.
+
 ## Batch 38 — The hero never swaps numbers mid-count-up
 
 **Why.** The batch 37 audit found one real first-impression flaw: the landing hero starts its account-by-account count-up as soon as it scrolls into view. On a slow connection the animation could begin with the static fallback rows and then visibly swap amounts when the live snapshot arrived mid-sequence — numbers changing for no explained reason is exactly the kind of moment that erodes trust in a money product.
