@@ -55,7 +55,9 @@ def info(name: str, logo: str | None = None) -> dict:
     """Website, management link, phone and tip for one merchant name (as it appears on a transaction)."""
     domain = logos.merchant_domain(name) or logos.bank_domain(name)
     if not domain and logo and logo.startswith("/api/logo/"):
-        domain = logo.rsplit("/", 1)[-1]
+        cand = logo.rsplit("/", 1)[-1]
+        if logos.valid_domain(cand):
+            domain = cand
     out: dict = {"domain": domain, "website": f"https://{domain}" if domain else None, "manage_url": None, "manage_label": None,
                  "phone": None, "tip": None, "search_url": f"https://www.google.com/search?q={quote_plus(f'how to cancel {name.strip()[:60]} subscription')}"}
     hit = DIRECTORY.get(domain or "")

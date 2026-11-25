@@ -89,3 +89,43 @@ def test_passkey_flows_reject_bad_credentials(client):
     assert client.post("/api/auth/register/verify", json={"id": "x", "rawId": "x", "response": {}, "type": "public-key"}).status_code == 400
     assert client.post("/api/auth/login/options").status_code == 200
     assert client.post("/api/auth/login/verify", json={"id": "nope"}).status_code == 404
+
+
+def test_csrf_blocks_cross_site_cookie_mutations(client):
+    sign_in(client)
+    assert client.post("/api/auth/logout", headers={"origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/me/notifications/read", headers={"sec-fetch-site": "cross-site"}).status_code == 403
+    assert client.post("/api/me/notifications/read", headers={"origin": "https://testserver", "sec-fetch-site": "same-origin"}).status_code == 200
+
+
+def test_duplicate_bank_connect_removes_leaked_plaid_item(client, monkeypatch):
+    fake_plaid(monkeypatch)
+    removed = []
+    monkeypatch.setattr(plaid, "accounts", lambda a: {"item": {"institution_id": "ins_same"}, "accounts": [
+        {"account_id": "acc-" + a[-1], "name": "Checking", "mask": "0001", "type": "depository", "subtype": "checking",
+         "balances": {"current": 1000.0, "available": 1000.0, "iso_currency_code": "USD"}}]})
+    monkeypatch.setattr(plaid, "remove", lambda a: removed.append(a))
+    sign_in(client)
+    assert client.post("/api/me/connect", json={"institution_id": "ins_109508"}).status_code == 200
+    r = client.post("/api/me/connect", json={"institution_id": "ins_109509"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "already_linked"
+    assert len(removed) == 1
+
+
+def test_hidden_recurring_updates_demo_forecast(client):
+    base = client.post("/api/overview", json={"source": "demo", "persona_id": "maya"}).json()
+    rent = next(u for u in base["upcoming"] if u["amount_cents"] >= 100_000)
+    k = f"{rent['account_id']}|{rent['merchant']}"
+    after = client.post("/api/overview", json={"source": "demo", "persona_id": "maya", "hidden": [k]}).json()
+    assert after["forecast"]["low"]["cents"] > base["forecast"]["low"]["cents"]
+
+
+def test_plus_users_env_override_unlocks_owner(client, monkeypatch):
+    fake_plaid(monkeypatch)
+    uid = sign_in(client, plan="free")
+    monkeypatch.setenv("PLAINSIGHT_PLUS_USERS", uid)
+    assert client.get("/api/me").json()["user"]["plan"] == "plus"
+    for b in ("ins_109508", "ins_109509", "ins_109511"):
+        assert client.post("/api/me/connect", json={"institution_id": b}).status_code == 200
+    monkeypatch.setenv("PLAINSIGHT_PLUS_USERS", "*")
+    assert client.get("/api/me").json()["user"]["plan"] == "plus"

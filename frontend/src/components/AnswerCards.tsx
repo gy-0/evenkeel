@@ -37,7 +37,7 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
 export function Tip({ text }: { text: string }) {
   return (
     <div className="mt-3 flex gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-4 py-3 text-sm text-emerald-950 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100">
-      <Lightbulb className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+      <Lightbulb className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
       <p>{text}</p>
     </div>
   );
@@ -112,7 +112,7 @@ function Split({ c, cur, live }: { c: Extract<Card, { type: "split" }>; cur: str
           </li>
         ))}
       </ul>
-      {c.note && <p className="mt-2 text-[11px] text-amber-700">{c.note}</p>}
+      {c.note && <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">{c.note}</p>}
     </div>
   );
 }

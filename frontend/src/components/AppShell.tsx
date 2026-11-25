@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarClock, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CalendarClock, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { Badge } from "@/components/ui/badge";
@@ -6,21 +6,23 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 
-export type Tab = "home" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy" | "settings";
-export const NAV: { id: Tab; label: string; icon: LucideIcon; plus?: boolean }[] = [
+export type Tab = "home" | "review" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy" | "settings";
+export const NAV: { id: Tab; label: string; mobileLabel?: string; icon: LucideIcon; plus?: boolean }[] = [
   { id: "home", label: "Overview", icon: House },
+  { id: "review", label: "Monthly brief", mobileLabel: "Brief", icon: BookOpenText },
   { id: "accounts", label: "Accounts", icon: Landmark },
-  { id: "activity", label: "Transactions", icon: ArrowLeftRight },
+  { id: "activity", label: "Transactions", mobileLabel: "Activity", icon: ArrowLeftRight },
   { id: "recurring", label: "Recurring", icon: CalendarClock },
   { id: "smoothing", label: "Paycheck", icon: HandCoins },
   { id: "privacy", label: "Privacy & data", icon: ShieldCheck },
   { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
-export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLabel, onAction, children, institutions = [], currency = "USD", onSearch, bell, cta }: {
-  tab: Tab; onTab: (t: Tab) => void; sourceLabel: string; sourceNote?: string; actionLabel: string; onAction: () => void; children: React.ReactNode;
+export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLabel, actionKind = "add", onAction, onInstitution, children, institutions = [], currency = "USD", onSearch, bell, cta }: {
+  tab: Tab; onTab: (t: Tab) => void; sourceLabel: string; sourceNote?: string; actionLabel: string; actionKind?: "add" | "switch"; onAction: () => void; onInstitution?: (id: string) => void; children: React.ReactNode;
   institutions?: { id: string; name: string; logo?: string | null; cents: number }[]; currency?: string; onSearch?: () => void; bell?: React.ReactNode; cta?: React.ReactNode;
 }) {
+  const ActionIcon = actionKind === "switch" ? ArrowLeftRight : Plus;
   return (
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar */}
@@ -57,10 +59,10 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               <ul>
                 {institutions.map((i) => (
                   <li key={i.id}>
-                    <button onClick={() => onTab("accounts")} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors hover:bg-white/[0.05]">
-                      <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-5 text-[9px]" />
-                      <span className="min-w-0 flex-1 truncate text-white/70">{i.name}</span>
-                      <span className={cn("tnum text-xs font-medium text-white", i.cents < 0 && "text-white/50")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
+                    <button onClick={() => (onInstitution ? onInstitution(i.id) : onTab("accounts"))} className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-white/[0.05]">
+                      <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-5 shrink-0 text-[9px]" />
+                      <span className="min-w-0 flex-1 truncate text-white/75">{i.name}</span>
+                      <span className={cn("tnum shrink-0 text-xs font-medium text-white", i.cents < 0 && "text-white/55")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
                     </button>
                   </li>
                 ))}
@@ -71,17 +73,22 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         <div className="m-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
           <p className="truncate text-sm font-medium">{sourceLabel}</p>
           {sourceNote && <p className="mt-0.5 truncate text-xs text-muted-foreground">{sourceNote}</p>}
-          <Button variant="outline" size="sm" className="mt-3 w-full border-white/15 bg-transparent text-white hover:bg-white/10" onClick={onAction}><Plus />{actionLabel}</Button>
+          <Button variant="outline" size="sm" className="mt-3 w-full border-white/15 bg-transparent text-white hover:bg-white/10" onClick={onAction}><ActionIcon />{actionLabel}</Button>
           {cta && <div className="mt-2 [&>button]:w-full [&>button]:bg-emerald-400 [&>button]:text-[#0a2540] [&>button:hover]:bg-emerald-300">{cta}</div>}
         </div>
       </aside>
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl lg:hidden">
-        <Brand />
-        <div className="flex items-center gap-1">
+        <button onClick={() => onTab("home")} aria-label="Plainsight overview"><Brand /></button>
+        <div className="flex items-center gap-1.5">
+          {onSearch && (
+            <Button variant="ghost" size="icon-sm" onClick={onSearch} aria-label="Search or ask" className="text-muted-foreground">
+              <Search className="size-4" />
+            </Button>
+          )}
           {bell ?? cta}
-          <Button variant="outline" size="sm" onClick={onAction} aria-label={actionLabel}><Plus /><span className="hidden min-[400px]:inline">{actionLabel}</span></Button>
+          <Button variant="outline" size="sm" onClick={onAction} aria-label={actionLabel}><ActionIcon /><span className="hidden min-[400px]:inline">{actionLabel}</span></Button>
         </div>
       </header>
 
@@ -92,12 +99,12 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       {/* Mobile tab bar */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
         {(() => {
-          const items = NAV.filter((n) => n.id !== "privacy");
+          const items = NAV.filter((n) => n.id !== "privacy" && n.id !== "smoothing");
           const render = (n: (typeof items)[number]) => (
             <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
               className={cn("relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
               <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />
-              {n.label === "Transactions" ? "Activity" : n.label}
+              {n.mobileLabel ?? n.label}
             </button>
           );
           return <>{items.slice(0, 3).map(render)}<div aria-hidden="true" />{items.slice(3).map(render)}</>;

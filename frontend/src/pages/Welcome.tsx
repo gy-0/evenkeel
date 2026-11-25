@@ -109,8 +109,17 @@ export default function Welcome(p: {
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#425466]">{c.hero.body}</p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy || !canLink} onClick={p.onLink}>{c.hero.connect} <HoverArrow /></Button>
-                <Button size="lg" variant="outline" className="h-11 rounded-full bg-white/70 px-6 text-[15px] backdrop-blur" onClick={toDemos}>{c.hero.demo}</Button>
+                {canLink ? (
+                  <>
+                    <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>{c.hero.connect} <HoverArrow /></Button>
+                    <Button size="lg" variant="outline" className="h-11 rounded-full bg-white/70 px-6 text-[15px] backdrop-blur" onClick={toDemos}>{c.hero.demo}</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" onClick={toDemos}>{c.hero.demo} <HoverArrow /></Button>
+                    <Button size="lg" variant="outline" className="h-11 rounded-full bg-white/70 px-6 text-[15px] backdrop-blur" disabled onClick={p.onLink}>{c.hero.connect}</Button>
+                  </>
+                )}
               </div>
               {p.plaid && !canLink && <p className="mt-4 text-xs text-[#5b6b82]">{c.hero.off}</p>}
               <div className="mt-6 max-w-lg space-y-3 empty:hidden">

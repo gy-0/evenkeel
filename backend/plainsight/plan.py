@@ -51,13 +51,16 @@ def goals(o: dict, txns: list[dict], goal_list: list[dict]) -> list[dict]:
     days_in, day = (end - start).days + 1, as_of.day
     out = []
     for g in goal_list:
-        cat, sub = g.get("category"), g.get("subcategory")
-        if g.get("kind", "cap") != "cap" or not g.get("cents"):
+        if not isinstance(g, dict):
             continue
-        spent = -sum(t["amount_cents"] for t in txns if t["date"] >= start.isoformat() and t["amount_cents"] < 0 and counts_as_flow(t)
+        cat, sub = g.get("category"), g.get("subcategory")
+        cents = g.get("cents")
+        if g.get("kind", "cap") != "cap" or not isinstance(cents, int) or isinstance(cents, bool) or cents <= 0:
+            continue
+        spent = -sum(t["amount_cents"] for t in txns if start.isoformat() <= t["date"] <= as_of.isoformat() and t["amount_cents"] < 0 and counts_as_flow(t)
                      and (cat or sub) and _matches(t, cat, sub))
         pace = int(spent / day * days_in) if day else spent
-        out.append({**g, "spent_cents": spent, "pace_cents": pace, "left_cents": g["cents"] - spent,
-                    "status": "over" if spent > g["cents"] else "at_risk" if pace > g["cents"] else "on_track",
-                    "label": g.get("label") or (CATEGORY_NAMES.get(cat or "", "Spending"))})
+        out.append({**g, "spent_cents": spent, "pace_cents": pace, "left_cents": cents - spent,
+                    "status": "over" if spent > cents else "at_risk" if pace > cents else "on_track",
+                    "label": str(g.get("label") or CATEGORY_NAMES.get(cat or "", "Spending"))[:60]})
     return out

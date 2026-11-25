@@ -549,7 +549,9 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         insights.append({"tone": "info", "title": f"{len(subs)} subscription{'s' if len(subs) != 1 else ''}, {_m(sum(r['monthly_cents'] for r in subs), currency)} a month", "body": "Listed under Bills, with the next charge date for each."})
 
     from .plan import forecast  # late import: plan builds on this module
+    from .review import build as build_review
     home_ids = {a["id"] for a in all_accts.values() if a["currency"] == currency}
+    home_txns = [t for t in txns if t["account_id"] in home_ids]
     result = {
         "as_of": as_of.isoformat(),
         "currency": currency,
@@ -571,7 +573,8 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "other_currencies": foreign,
         "counts": {"transactions": len(txns), "accounts": len(accts)},
     }
-    result["forecast"] = forecast(result, [t for t in txns if t["account_id"] in home_ids])
+    result["forecast"] = forecast(result, home_txns)
+    result["review"] = build_review(result, home_txns)
     return result
 
 

@@ -39,3 +39,35 @@ def test_logo_endpoint_only_calls_the_icon_services(monkeypatch):
 def test_plaid_website_gives_a_logo():
     assert logos.domain_from_url("https://www.starbucks.com/store-locator") == "starbucks.com"
     assert logos.domain_from_url("not a url") is None
+
+
+def test_logo_rejects_svg_and_sets_security_headers(monkeypatch):
+    class Svg:
+        status_code = 200
+        headers = {"content-type": "image/svg+xml"}
+        content = b"<svg onload=alert(1)></svg>"
+
+    monkeypatch.setattr(app_module.httpx, "get", lambda url, **kw: Svg())
+    app_module._LOGOS.clear()
+    c = TestClient(app_module.app)
+    assert c.get("/api/logo/evilsvg.example").status_code == 404
+
+    class Png:
+        status_code = 200
+        headers = {"content-type": "image/png; charset=binary"}
+        content = b"\x89PNG safe"
+
+    monkeypatch.setattr(app_module.httpx, "get", lambda url, **kw: Png())
+    r = c.get("/api/logo/safe.example")
+    assert r.status_code == 200
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert "sandbox" in r.headers["content-security-policy"]
+    assert r.headers["x-frame-options"] == "DENY"
+
+
+def test_merchant_info_validates_logo_domain():
+    from plainsight import merchants
+    info = merchants.info("Unknown Shop", "/api/logo/javascript:alert(1)")
+    assert info["domain"] is None and info["website"] is None
+    good = merchants.info("Unknown Shop", "/api/logo/example.com")
+    assert good["domain"] == "example.com" and good["website"] == "https://example.com"

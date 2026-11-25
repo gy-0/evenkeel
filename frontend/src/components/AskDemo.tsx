@@ -195,8 +195,14 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
           </div>
         </div>
       </div>
-      <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
-        {turns.map((_, k) => <span key={k} className={cn("h-1 rounded-full transition-all duration-300", k === i ? "w-6 bg-[#0a2540]" : "w-1.5 bg-[#c9d2dd]")} />)}
+      <div className="mt-3 flex justify-center gap-2" role="group" aria-label={zh ? "示例问题" : "Example questions"}>
+        {turns.map((turn, k) => (
+          <button key={k} type="button" aria-pressed={k === i} aria-label={turn.q}
+            onClick={() => { setI(k); setTyped(0); setStep(0); setShown(0); setPhase("typing"); }}
+            className="flex h-5 items-center px-0.5 focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-emerald-400">
+            <span className={cn("h-1.5 rounded-full transition-[width,background-color] duration-300", k === i ? "w-6 bg-emerald-400" : "w-1.5 bg-white/30 hover:bg-white/55")} />
+          </button>
+        ))}
       </div>
     </div>
   );

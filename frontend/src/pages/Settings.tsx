@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Bell, Check, CreditCard, Fingerprint, LogOut, Moon, Sparkles, Sun, Trash2, Wand2, X } from "lucide-react";
+import { Bell, Check, CreditCard, Fingerprint, HandCoins, LogOut, Moon, ShieldCheck, Sparkles, Sun, Trash2, Wand2, X } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview } from "@/api";
 import { enablePush } from "@/auth";
 import { PageHeader } from "@/components/AppShell";
+import { HoverArrow } from "@/components/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,9 +11,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CATEGORY_LABELS } from "@/format";
 import { useTheme, type Theme } from "@/theme";
 
-export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, setError }: {
+export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck }: {
   d: Overview; onSignUp: () => void; onSignOut: () => void; onDeleted: () => void;
-  onPrefs: (body: Record<string, unknown>) => Promise<void>; setError: (e: ApiError | null) => void;
+  onPrefs: (body: Record<string, unknown>) => Promise<void>; setError: (e: ApiError | null) => void; onPrivacy?: () => void; onPaycheck?: () => void;
 }) {
   const m = d.member;
   const [theme, setTheme] = useTheme();
@@ -49,7 +50,9 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
           {m?.plan === "plus"
-            ? <Button variant="outline" onClick={() => go("/api/billing/portal")}><CreditCard />Manage subscription</Button>
+            ? billing?.enabled && m.plan_until
+              ? <Button variant="outline" onClick={() => go("/api/billing/portal")}><CreditCard />Manage subscription</Button>
+              : <span className="text-sm text-muted-foreground">Unlimited banks, full history and unlimited Ask are active on this account.</span>
             : billing?.enabled
               ? <>
                   <Button onClick={() => (m ? go("/api/billing/checkout", { interval: "year" }) : onSignUp())}>Get Plus · $79.99 a year</Button>
@@ -66,7 +69,7 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
           <CardDescription>Bills your cash can't cover, big bills tomorrow, price rises, unusual charges, money landing, and a Monday recap. {!m && "Alerts need an account, so Plainsight can check your banks while you're away."}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
-          {push === "on" ? <span className="flex items-center gap-2 text-sm text-emerald-700"><Check className="size-4" />Notifications are on for this device</span>
+          {push === "on" ? <span className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><Check className="size-4" />Notifications are on for this device</span>
             : push === "unsupported" ? <span className="text-sm text-muted-foreground">This browser can't show notifications. On iPhone, add Plainsight to your Home Screen first (Share → Add to Home Screen).</span>
             : <Button disabled={!m || push === "busy"} onClick={async () => { setPush("busy"); try { setPush((await enablePush()) ? "on" : "off"); } catch { setPush("off"); } }}><Bell />Turn on notifications</Button>}
         </CardContent>
@@ -82,6 +85,19 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
           </ToggleGroup>
         </CardContent>
       </Card>
+
+      {(onPrivacy || onPaycheck) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4" />Tools &amp; data</CardTitle>
+            <CardDescription>Manage linked banks, review how your data is handled, or open freelance income smoothing.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {onPrivacy && <Button variant="outline" onClick={onPrivacy}><ShieldCheck />Open Privacy &amp; data <HoverArrow /></Button>}
+            {onPaycheck && <Button variant="outline" onClick={onPaycheck}><HandCoins />Income smoothing (Paycheck) <HoverArrow /></Button>}
+          </CardContent>
+        </Card>
+      )}
 
       {m && (
         <Card>

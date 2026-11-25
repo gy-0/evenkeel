@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, YAxis } from "recharts";
 import { ChevronRight } from "lucide-react";
 import type { Account, Overview } from "@/api";
@@ -21,10 +21,24 @@ const isDebt = (a: Account) => a.group === "credit" || a.group === "loans";
 const SUBTYPE: Record<string, string> = { ira: "IRA", tfsa: "TFSA", rrsp: "RRSP", "credit card": "Credit card", brokerage: "Brokerage", student: "Student loan", auto: "Auto loan" };
 const kind = (a: Account) => SUBTYPE[a.subtype ?? ""] ?? (a.subtype ? a.subtype[0].toUpperCase() + a.subtype.slice(1) : a.type);
 
-export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Overview; onShowTransactions: (accountId: string) => void; initialOpen?: string | null }) {
+export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOpen, initialGroup = "type", focusInstitution }: {
+  d: Overview; onShowTransactions: (accountId: string) => void; initialOpen?: string | null; onCloseOpen?: () => void;
+  initialGroup?: "type" | "institution"; focusInstitution?: string | null;
+}) {
   const cur = d.currency;
-  const [by, setBy] = useState<"type" | "institution">("type");
+  const [by, setBy] = useState<"type" | "institution">(initialGroup);
   const [open, setOpen] = useState<Account | null>(() => d.accounts.find((a) => a.id === initialOpen) ?? null);
+  useEffect(() => {
+    if (initialOpen) setOpen(d.accounts.find((a) => a.id === initialOpen) ?? null);
+  }, [initialOpen, d.accounts]);
+  useEffect(() => {
+    if (focusInstitution) {
+      setBy("institution");
+      requestAnimationFrame(() => {
+        document.getElementById(`inst-${focusInstitution}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }, [focusInstitution]);
   const inst = useMemo(() => Object.fromEntries(d.institutions.map((i) => [i.id, i])), [d.institutions]);
   const instOf = (a: Account) => (a.institution_id ? inst[a.institution_id] : d.institutions.length === 1 ? d.institutions[0] : undefined);
   const home = d.accounts.filter((a) => a.currency === cur);
@@ -40,9 +54,9 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
     <div>
       <PageHeader title="Accounts" description={`${d.accounts.length} accounts at ${d.institutions.length} ${d.institutions.length === 1 ? "institution" : "institutions"}`}
         actions={
-          <ToggleGroup type="single" size="sm" variant="outline" value={by} onValueChange={(v) => v && setBy(v as "type" | "institution")}>
-            <ToggleGroupItem value="type" className="px-3 text-xs">By type</ToggleGroupItem>
-            <ToggleGroupItem value="institution" className="px-3 text-xs">By institution</ToggleGroupItem>
+          <ToggleGroup type="single" size="sm" value={by} onValueChange={(v) => v && setBy(v as "type" | "institution")} className="rounded-full bg-muted p-0.5">
+            <ToggleGroupItem value="type" className="h-7 rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">By type</ToggleGroupItem>
+            <ToggleGroupItem value="institution" className="h-7 rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">By institution</ToggleGroupItem>
           </ToggleGroup>
         } />
       {synthetic.length > 0 && <div className="mb-4"><Notice>{synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test {synthetic.length === 1 ? "bank" : "banks"} filled with Plainsight's synthetic demo data.</Notice></div>}
@@ -72,7 +86,7 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
         {sections.filter((s) => s.accounts.length).map((s) => {
           const total = s.accounts.filter((a) => a.currency === cur).reduce((t, a) => t + (isDebt(a) ? -a.balance_cents : a.balance_cents), 0);
           return (
-            <section key={s.key}>
+            <section key={s.key} id={by === "institution" ? `inst-${s.key}` : undefined} className="scroll-mt-20">
               <div className="mb-2 flex items-center justify-between px-1">
                 <h2 className="flex items-center gap-2.5 text-sm font-semibold">
                   {s.logo && <MerchantLogo name={s.logo.name} logo={s.logo.logo} size="sm" />}
@@ -92,8 +106,8 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
         })}
       </div>
 
-      <AccountSheet a={open} d={d} institution={open ? instOf(open) : undefined} onClose={() => setOpen(null)}
-        onShowTransactions={(id) => { setOpen(null); onShowTransactions(id); }} />
+      <AccountSheet a={open} d={d} institution={open ? instOf(open) : undefined} onClose={() => { setOpen(null); onCloseOpen?.(); }}
+        onShowTransactions={(id) => { setOpen(null); onCloseOpen?.(); onShowTransactions(id); }} />
     </div>
   );
 }
@@ -132,7 +146,7 @@ function AccountRow({ a, d, institution, showInstitution, onOpen }: { a: Account
       <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
       <div className="w-24 text-right sm:w-32">
         <p className="tnum text-[13px] font-semibold sm:text-sm">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
-        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-emerald-600" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} 30d</p>}
+        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} 30d</p>}
       </div>
       <ChevronRight className="hidden size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground sm:block" />
     </button>
@@ -179,7 +193,7 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
               <p className="text-sm text-muted-foreground">{debt ? "Balance owed" : "Balance"}</p>
               <p className="figure mt-1.5 text-[52px]"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
               {pts.length > 1 && (
-                <p className={cn("tnum mt-2 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600" : "text-muted-foreground")}>
+                <p className={cn("tnum mt-2 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
                   {change >= 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} over {range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`}
                 </p>
               )}
@@ -225,7 +239,7 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
                   <li key={t.id} className="flex items-center gap-3 py-2.5">
                     <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="sm" />
                     <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {t.category_name}</p></div>
-                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-emerald-600")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
+                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-emerald-600 dark:text-emerald-400")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
                   </li>
                 ))}
               </ul>

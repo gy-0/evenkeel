@@ -15,6 +15,7 @@ import { applyTheme } from "./theme";
 import type { GoalSpec, Member } from "./api";
 // Pages beyond the first screen load on demand, so the landing page and Overview arrive first.
 const Home = lazy(() => import("./pages/Home"));
+const Review = lazy(() => import("./pages/Review"));
 const Smoothing = lazy(() => import("./Smoothing"));
 const Accounts = lazy(() => import("./pages/Accounts"));
 const Activity = lazy(() => import("./pages/Activity"));
@@ -73,19 +74,26 @@ export default function App() {
   const [source, setSource] = useState<Source | null>(null);
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("home");
   const [hidden, setHidden] = useState<string[]>(hiddenRecurring);
   const [smoothingOpened, setSmoothingOpened] = useState(false);
   const [activityAccount, setActivityAccount] = useState<string | null>(null);
   const [activityQuery, setActivityQuery] = useState<string | null>(null);
+  const [activityCategory, setActivityCategory] = useState<string | null>(null);
   const [openAccount, setOpenAccount] = useState<string | null>(null);
+  const [accountsGroup, setAccountsGroup] = useState<"type" | "institution">("type");
+  const [focusInstitution, setFocusInstitution] = useState<string | null>(null);
+  const [openRecurring, setOpenRecurring] = useState<string | null>(null);
   const [askPrefill, setAskPrefill] = useState<{ q: string; n: number } | null>(null);
   const [palette, setPalette] = useState(false);
   const [member, setMember] = useState<Member | null>(null);
   const [accountsOn, setAccountsOn] = useState(false);
   const [authOpen, setAuthOpen] = useState<null | { mode: "signup" | "signin"; reason?: string }>(null);
   const [reveal, setReveal] = useState<string | null>(null);
+  const loadSeq = useRef(0);
+  const booted = useRef(false);
   useEffect(() => { applyTheme(!!data); }, [data]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); } };
@@ -100,20 +108,23 @@ export default function App() {
   }, []);
 
   const load = useCallback(async (src: Source, label: string | null = "Loading your money…") => {
+    const seq = ++loadSeq.current;
     setBusy(label);
     setError(null);
     try {
       const o = src.kind === "account" ? await getJson<Overview>("/api/me/overview") : await postJson<Overview>("/api/overview", { ...sourceBody(src), hidden: hiddenRecurring() });
+      if (seq !== loadSeq.current) return null;
       setData(o);
       setSource(src);
       if (label) window.scrollTo(0, 0);
       return o;
     } catch (e) {
+      if (seq !== loadSeq.current) return null;
       const err = e as ApiError;
       setError(err);
       return null;
     } finally {
-      setBusy(null);
+      if (seq === loadSeq.current) setBusy(null);
     }
   }, []);
 
@@ -131,23 +142,29 @@ export default function App() {
     const demo = q.get("demo");
     const saved = savedConnections();
     const token = sessionStorage.getItem("plainsight-link-token");
+    if (q.get("billing") === "success") setBanner("Welcome to Plus. Every bank, your full history and unlimited Ask are unlocked.");
     if (q.get("oauth_state_id") && token) {
       const uri = window.location.href;
       window.history.replaceState(null, "", window.location.pathname);
+      booted.current = true;
       openLink({ token, uri });
       return;
     }
-    if (demo) { load({ kind: "demo", persona_id: demo }); fetchMe().then((r) => { setMember(r.user); setAccountsOn(r.accounts_enabled); }); return; }
-    fetchMe().then((r) => {
+    if (demo) {
+      load({ kind: "demo", persona_id: demo }).finally(() => { booted.current = true; });
+      fetchMe().then((r) => { setMember(r.user); setAccountsOn(r.accounts_enabled); });
+      return;
+    }
+    fetchMe().then(async (r) => {
       setMember(r.user); setAccountsOn(r.accounts_enabled);
-      if (r.user) loadAccount();
-      else if (saved.length) load({ kind: "plaid", connections: saved }, "Refreshing your accounts…");
+      if (r.user) await loadAccount();
+      else if (saved.length) await load({ kind: "plaid", connections: saved }, "Refreshing your accounts…");
+      booted.current = true;
     });
-    const b = q.get("billing");
-    if (b === "success") setError({ code: "billing_success", message: "Welcome to Plus. Every bank, your full history and unlimited Ask are unlocked.", details: [] });
   }, [load]);
 
   useEffect(() => {
+    if (!booted.current && !data) return;
     const url = source?.kind === "demo" && data ? `?demo=${source.persona_id}&tab=${tab}` : data ? `?tab=${tab}` : window.location.pathname;
     window.history.replaceState(null, "", url);
   }, [source, data, tab]);
@@ -171,8 +188,8 @@ export default function App() {
       const list = [...existing.filter((c) => c !== r.connection), r.connection];
       localStorage.setItem(STORE, JSON.stringify(list));
       setTab("home");
-      await load({ kind: "plaid", connections: list }, `Pulling accounts and transactions from ${r.institution}…`);
-      setReveal(r.institution);
+      const o = await load({ kind: "plaid", connections: list }, `Pulling accounts and transactions from ${r.institution}…`);
+      if (o) setReveal(r.institution);
     } catch (e) {
       setError(e as ApiError);
       setBusy(null);
@@ -234,6 +251,7 @@ export default function App() {
     setHidden(next);
     localStorage.setItem(HIDDEN, JSON.stringify(next));
     if (source?.kind === "account") savePrefs({ hidden: next });
+    else if (source) load(source, null);
   };
 
   const savePrefs = async (body: Record<string, unknown>) => {
@@ -279,7 +297,10 @@ export default function App() {
       const inst = data?.institutions[index];
       if (!inst) return;
       setBusy(`Disconnecting ${name}…`);
-      try { const o = await postJson<Overview>(`/api/me/items/${encodeURIComponent(inst.id)}`, {}, "DELETE"); setData(o); } catch (e) { setError(e as ApiError); }
+      try {
+        const o = await postJson<Overview>(`/api/me/items/${encodeURIComponent(inst.id)}`, {}, "DELETE");
+        if (o.institutions.length) setData(o); else { setData(null); setSource(null); setTab("home"); }
+      } catch (e) { setError(e as ApiError); }
       setBusy(null);
       return;
     }
@@ -331,14 +352,16 @@ export default function App() {
   const signUp = (reason?: string) => setAuthOpen({ mode: "signup", reason });
   return (
     <TooltipProvider>
-      <AppShell tab={tab} onTab={(t) => { if (t === "activity") { setActivityAccount(null); setActivityQuery(null); } if (t === "accounts") setOpenAccount(null); setTab(t); }}
+      <AppShell tab={tab} onTab={(t) => { if (t === "activity") { setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); } if (t === "accounts") { setOpenAccount(null); setFocusInstitution(null); } if (t === "recurring") setOpenRecurring(null); setTab(t); }}
         currency={data.currency} onSearch={() => setPalette(true)}
-        institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? "Add a bank" : "Switch"}
+        onInstitution={(instId) => { setAccountsGroup("institution"); setFocusInstitution(instId); setOpenAccount(null); setTab("accounts"); }}
+        institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? "Add a bank" : "Switch"} actionKind={src.kind === "plaid" || src.kind === "account" ? "add" : "switch"}
         onAction={() => { if (src.kind === "account") { openLink(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
         cta={!member && accountsOn ? <Button size="sm" className="rounded-full dark:bg-emerald-400 dark:text-[#0a2540] dark:hover:bg-emerald-300" onClick={() => signUp()}><span className="lg:hidden">Sign up</span><span className="hidden lg:inline">{src.kind === "plaid" ? "Save to an account" : "Create a free account"}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
+          {banner && <Notice tone="good" action={<Button size="sm" variant="ghost" onClick={() => setBanner(null)}>Dismiss</Button>}>{banner}</Notice>}
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
           {data.institutions.filter((i) => i.duplicate).map((i) => (
             <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>Remove it</Button>}><b>{i.name}</b> is linked twice. The second link is left out so nothing is counted twice.</Notice>
@@ -354,24 +377,33 @@ export default function App() {
           {src.syncing && <Notice action={<Button size="sm" variant="outline" onClick={() => source && load(source)}>Refresh now</Button>}>Plaid is still pulling this bank's history. Balances are current; bills and spending fill in as transactions arrive.</Notice>}
         </div>
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
-          {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
+          {(error || banner || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           {tab === "home" && <Home d={data} onTab={setTab} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} askBody={askBody} askEndpoint={askEndpoint} askPrefill={askPrefill}
-            onAsk={(q) => setAskPrefill({ q, n: Date.now() })} onPrefillConsumed={() => setAskPrefill(null)} onGoal={addGoal} onRemoveGoal={removeGoal} />}
-          {tab === "accounts" && <Accounts d={data} initialOpen={openAccount} onShowTransactions={(id) => { setActivityAccount(id); setActivityQuery(null); setTab("activity"); }} />}
-          {tab === "activity" && <Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery}
+            onAsk={(q) => setAskPrefill({ q, n: Date.now() })} onPrefillConsumed={() => setAskPrefill(null)} onGoal={addGoal} onRemoveGoal={removeGoal}
+            onCategory={(cat) => { setActivityAccount(null); setActivityQuery(null); setActivityCategory(cat); setTab("activity"); }}
+            onRecurring={(k) => { setOpenRecurring(k); setTab("recurring"); }} />}
+          {tab === "review" && <Review d={data}
+            onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }}
+            onAccount={(id) => { setOpenAccount(id); setTab("accounts"); }}
+            onRecurring={(k) => { setOpenRecurring(k); setTab("recurring"); }}
+            onCategory={(cat) => { setActivityAccount(null); setActivityQuery(null); setActivityCategory(cat); setTab("activity"); }}
+            onSearchTxn={(q) => { setActivityAccount(null); setActivityCategory(null); setActivityQuery(q); setTab("activity"); }} />}
+          {tab === "accounts" && <Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
+            onShowTransactions={(id) => { setActivityAccount(id); setActivityQuery(null); setActivityCategory(null); setTab("activity"); }} />}
+          {tab === "activity" && <Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory}
             onEdit={src.kind === "account" ? (edit) => savePrefs({ edit }) : undefined} onRule={src.kind === "account" ? (rule) => savePrefs({ rule }) : undefined}
             onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined)}
             onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }} />}
-          {tab === "recurring" && <Bills d={data} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} onToggle={toggleHidden} />}
+          {tab === "recurring" && <Bills d={data} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
           {smoothingOpened && (
             <div hidden={tab !== "smoothing"}>
               {smoothingRequest ? <Smoothing request={smoothingRequest} cur={data.smoothing_currency || data.currency} /> : <Notice>Income smoothing needs at least 12 weeks of checking-account history.</Notice>}
             </div>
           )}
-          {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} />}
+          {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}
           {tab === "settings" && <Settings d={data} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={() => { setMember(null); setData(null); setSource(null); setTab("home"); }}
-            onPrefs={savePrefs} setError={setError} />}
+            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("smoothing")} />}
           </Suspense>
         </div>
         {askBody && <MobileAsk body={askBody} endpoint={askEndpoint} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} onGoal={addGoal} />}
@@ -379,7 +411,7 @@ export default function App() {
         {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} onDone={(m) => onMember(m)} />}
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={setTab}
           onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }}
-          onSearchTransactions={(q) => { setActivityAccount(null); setActivityQuery(q); setTab("activity"); }}
+          onSearchTransactions={(q) => { setActivityAccount(null); setActivityCategory(null); setActivityQuery(q); setTab("activity"); }}
           onAccount={(id) => { setOpenAccount(id); setTab("accounts"); }} />
         <footer className="mt-12 border-t pt-6 text-xs text-muted-foreground">Plainsight is a read-only money overview, not financial or tax advice. It never moves money.</footer>
       </AppShell>

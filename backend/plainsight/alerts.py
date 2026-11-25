@@ -36,11 +36,15 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
                         "dedupe": f"due:{u['merchant']}:{u['next_date']}"})
 
     # Price rises on recurring charges from the last quarter: still worth acting on even if nobody opened the app that week.
+    yearly_mult = {"weekly": 52, "every 2 weeks": 26, "twice a month": 24, "monthly": 12, "quarterly": 4, "yearly": 1}
     for r in o.get("recurring", []):
+        if f'{r["account_id"]}|{r["merchant"]}' in hidden:
+            continue
         pc = r.get("price_change")
         if pc and pc["date"] >= (today - timedelta(days=90)).isoformat():
+            mult = yearly_mult.get(r.get("cadence") or "", 1)
             out.append({"kind": "price_up", "title": f"{r['merchant'][:40]} went up",
-                        "body": f"From {m(pc['from_cents'])} to {m(pc['to_cents'])} a charge, about {m((pc['to_cents'] - pc['from_cents']) * 12 if r['cadence'] == 'monthly' else pc['to_cents'] - pc['from_cents'])} more a year.",
+                        "body": f"From {m(pc['from_cents'])} to {m(pc['to_cents'])} a charge, about {m((pc['to_cents'] - pc['from_cents']) * mult)} more a year.",
                         "dedupe": f"price:{r['merchant']}:{pc['date']}"})
 
     # A category running meaningfully ahead of its usual month-to-date pace.
@@ -56,7 +60,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
     out.extend(a for _, a in sorted(pace_alerts, reverse=True)[:1])
 
     # Unusual charges in the last two days: far above what that merchant usually costs, or big and new.
-    txns = [t for t in o.get("transactions", []) if t["amount_cents"] < 0 and counts_as_flow(t) and not t.get("pending")]
+    txns = [t for t in o.get("transactions", []) if t["amount_cents"] < 0 and counts_as_flow(t) and not t.get("pending") and (t.get("currency") or cur) == cur]
     by = defaultdict(list)
     for t in txns:
         by[merchant_key(t.get("merchant") or t["name"])].append(-t["amount_cents"])
@@ -75,7 +79,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
 
     # Paycheck (or client payment) landed.
     for t in o.get("transactions", []):
-        if t["amount_cents"] >= 50_000 and t["category"] == "INCOME" and t["date"] >= (today - timedelta(days=1)).isoformat():
+        if t["amount_cents"] >= 50_000 and t["category"] == "INCOME" and (t.get("currency") or cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():
             out.append({"kind": "income", "title": "Money in", "body": f"{m(t['amount_cents'])} from {(t.get('merchant') or t['name'])[:40]} landed.",
                         "dedupe": f"income:{t['id']}"})
 

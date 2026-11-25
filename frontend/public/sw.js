@@ -13,7 +13,12 @@ async function shellUrls() {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(shellUrls().then((urls) => caches.open(STATIC_CACHE).then((cache) => cache.addAll(urls))).then(() => self.skipWaiting()));
+  event.waitUntil(
+    shellUrls()
+      .then((urls) => caches.open(STATIC_CACHE).then((cache) => Promise.allSettled(urls.map((u) => cache.add(u)))))
+      .catch(() => {})
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -53,8 +58,11 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  const data = event.data ? event.data.json() : { title: "Plainsight", body: "" };
-  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, tag: data.tag, icon: "/icon-192.png", badge: "/icon-192.png", data: { url: data.url || "/" } }));
+  let data = { title: "Plainsight", body: "" };
+  if (event.data) {
+    try { data = event.data.json(); } catch { data = { title: "Plainsight", body: event.data.text() }; }
+  }
+  event.waitUntil(self.registration.showNotification(data.title || "Plainsight", { body: data.body || "", tag: data.tag, icon: "/icon-192.png", badge: "/icon-192.png", data: { url: data.url || "/" } }));
 });
 
 self.addEventListener("notificationclick", (event) => {

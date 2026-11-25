@@ -19,7 +19,11 @@ const key = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, " ").trim().split
 const cache = new Map<string, Promise<MerchantInfo>>();
 export function merchantInfo(name: string, logo?: string | null): Promise<MerchantInfo> {
   const k = name + "|" + (logo ?? "");
-  if (!cache.has(k)) cache.set(k, getJson<MerchantInfo>(`/api/merchant?name=${encodeURIComponent(name.slice(0, 120))}${logo ? `&logo=${encodeURIComponent(logo)}` : ""}`));
+  if (!cache.has(k)) {
+    const req = getJson<MerchantInfo>(`/api/merchant?name=${encodeURIComponent(name.slice(0, 120))}${logo ? `&logo=${encodeURIComponent(logo)}` : ""}`)
+      .catch((e) => { cache.delete(k); throw e; });
+    cache.set(k, req);
+  }
   return cache.get(k)!;
 }
 
@@ -53,6 +57,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
   const acct = t ? d.accounts.find((a) => a.id === t.account_id) : undefined;
   const bank = acct?.institution_id ? d.institutions.find((i) => i.id === acct.institution_id) : undefined;
   const flagged = !!(t as Txn & { note?: string })?.note?.startsWith("Unrecognized");
+  const neutral = !!t && (t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT" || t.subcategory === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT");
 
   return (
     <Sheet open={!!t} onOpenChange={(o) => !o && onClose()}>
@@ -67,12 +72,12 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                   <SheetDescription className="text-left">{day(t.date)} · {t.account_name}</SheetDescription>
                 </div>
               </div>
-              <p className={cn("figure mt-5 text-[56px]", t.amount_cents > 0 && "text-emerald-700")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</p>
+              <p className={cn("figure mt-5 text-[56px]", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-400", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</p>
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 <Badge variant="secondary">{t.category_name}</Badge>
                 {t.pending && <Badge variant="outline">Pending</Badge>}
                 {rec && <Badge variant="secondary" className="gap-1 bg-sky-50 text-sky-800 dark:bg-sky-400/10 dark:text-sky-200"><CalendarClock className="size-3" />{rec.cadence}</Badge>}
-                {flagged && <Badge variant="secondary" className="gap-1 bg-amber-50 text-amber-800"><Flag className="size-3" />Unrecognized</Badge>}
+                {flagged && <Badge variant="secondary" className="gap-1 bg-amber-50 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"><Flag className="size-3" />Unrecognized</Badge>}
               </div>
               {(t as Txn & { note?: string }).note && !flagged && <p className="mt-2 text-sm text-muted-foreground">“{(t as Txn & { note?: string }).note}”</p>}
               <p className="mt-2 text-xs text-muted-foreground">On your statement: {t.name}</p>
@@ -87,7 +92,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                     <p className="text-sm">Next charge <b>{day(rec.next_date, false)}</b>{rec.variable ? " (about)" : ""}</p>
                     <p className="figure text-2xl">{money(rec.monthly_cents * 12, cur)}<span className="ml-1 font-sans text-xs text-muted-foreground">a year</span></p>
                   </div>
-                  {rec.price_change && <p className="mt-1.5 flex items-center gap-1.5 text-sm text-amber-700"><TrendingUp className="size-3.5" />Went up from {money(rec.price_change.from_cents, cur, true)} to {money(rec.price_change.to_cents, cur, true)}</p>}
+                  {rec.price_change && <p className="mt-1.5 flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-300"><TrendingUp className="size-3.5" />Went up from {money(rec.price_change.from_cents, cur, true)} to {money(rec.price_change.to_cents, cur, true)}</p>}
                   {info?.manage_url
                     ? <Button asChild className="mt-3 w-full rounded-full"><a href={info.manage_url} target="_blank" rel="noopener noreferrer">{info.manage_label ?? "Manage"} at {info.name ?? pretty(name)} <ArrowUpRight /></a></Button>
                     : info && <Button asChild variant="outline" className="mt-3 w-full rounded-full"><a href={info.search_url} target="_blank" rel="noopener noreferrer"><Search />How to cancel {pretty(name)}</a></Button>}
@@ -130,7 +135,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                     </div>
                   )}
                   {history.avg > 0 && -t.amount_cents > history.avg * 2.5 && history.count > 3 && (
-                    <p className="mt-2 text-sm text-amber-700">This one is {(-t.amount_cents / history.avg).toFixed(1)}× your usual charge here.</p>
+                    <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">This one is {(-t.amount_cents / history.avg).toFixed(1)}× your usual charge here.</p>
                   )}
                 </section>
               )}
@@ -172,7 +177,7 @@ function Row({ icon: Icon, href, label }: { icon: typeof Globe; href: string; la
 
 function Action({ icon: Icon, label, onClick, active }: { icon: typeof Globe; label: string; onClick: () => void; active?: boolean }) {
   return (
-    <button onClick={onClick} className={cn("flex items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:border-foreground/20 hover:bg-muted/50", active && "border-amber-300 bg-amber-50/60")}>
+    <button onClick={onClick} className={cn("flex items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:border-foreground/20 hover:bg-muted/50", active && "border-amber-300 bg-amber-50/60 dark:border-amber-400/35 dark:bg-amber-400/10")}>
       <Icon className="size-4 text-muted-foreground" />{label}
     </button>
   );

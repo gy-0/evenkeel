@@ -58,7 +58,7 @@ export default function RevealDialog({ d, bank, open, onClose }: { d: Overview; 
           {rows.map((row, i) => (
             <motion.li key={row.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 + i * 0.16, duration: 0.32, ease: [0.25, 1, 0.5, 1] }}
               className="flex items-center gap-3.5 px-4 py-3.5">
-              <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", i === rows.length - 1 ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground")}><row.icon className="size-4.5" strokeWidth={1.8} /></span>
+              <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", i === rows.length - 1 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300" : "bg-muted text-muted-foreground")}><row.icon className="size-4.5" strokeWidth={1.8} /></span>
               <div className="min-w-0 flex-1">
                 <p className="tnum text-[15px] font-semibold leading-snug">{row.label}</p>
                 <p className="truncate text-[13px] text-muted-foreground">{row.detail}</p>

@@ -1,0 +1,347 @@
+import { useState } from "react";
+import { motion } from "motion/react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Flame, Landmark, Percent, Repeat2, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
+import type { Overview, SilentLeak } from "@/api";
+import { PageHeader } from "@/components/AppShell";
+import MerchantLogo from "@/components/MerchantLogo";
+import { HoverArrow, Odometer, Reveal } from "@/components/motion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { day, money, month } from "@/format";
+import { cn } from "@/lib/utils";
+
+const LEAK_ICON = { interest: Percent, price_up: Repeat2, fees: Landmark };
+
+export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, onSearchTxn }: {
+  d: Overview;
+  onAsk: (q: string) => void;
+  onAccount: (id: string) => void;
+  onRecurring: (key: string) => void;
+  onCategory: (catName: string) => void;
+  onSearchTxn: (query: string) => void;
+}) {
+  const cur = d.currency;
+  const rev = d.review;
+  const months = rev?.months ?? [];
+  const [selected, setSelected] = useState(0);
+  const active = months[Math.min(selected, Math.max(0, months.length - 1))];
+
+  if (!rev || !active) {
+    return (
+      <div>
+        <PageHeader title="Monthly brief" description="A 30-second read on what moved your money and what's quietly costing you." />
+        <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">Not enough transaction history yet for a monthly brief.</CardContent></Card>
+      </div>
+    );
+  }
+
+  const kept = Math.max(0, active.net_cents);
+  const denom = Math.max(active.income_cents, active.spending_cents, 1);
+  const flowParts = [
+    { key: "essentials", label: "Essentials", cents: active.essentials_cents, color: "bg-[#0a2540] dark:bg-slate-200" },
+    { key: "flexible", label: "Flexible", cents: active.flexible_cents, color: "bg-sky-500 dark:bg-sky-400" },
+    ...(active.tax_fees_cents > 0 ? [{ key: "tax", label: "Taxes & fees", cents: active.tax_fees_cents, color: "bg-amber-400 dark:bg-amber-300" }] : []),
+    ...(kept > 0 ? [{ key: "kept", label: "Kept", cents: kept, color: "bg-emerald-500 dark:bg-emerald-400" }] : []),
+  ];
+
+  const leaks = rev.leaks;
+  const openLeak = (l: SilentLeak) => {
+    if (l.action === "account") onAccount(l.target);
+    else if (l.action === "recurring") onRecurring(l.target);
+    else onCategory(l.target);
+  };
+
+  return (
+    <div className="space-y-10">
+      <PageHeader
+        title="Monthly brief"
+        description="Every dollar accounted for — what moved, what's quietly leaking, and what's worth acting on."
+        actions={
+          <Button size="sm" className="rounded-full" onClick={() => onAsk(`How am I doing financially in ${month(active.month, false)}?`)}>
+            <Sparkles className="size-3.5" />Review with Ask
+          </Button>
+        }
+      />
+
+      {/* Month selector pills */}
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Select month">
+        {months.map((m, idx) => (
+          <button
+            key={m.month}
+            type="button"
+            aria-pressed={idx === selected}
+            onClick={() => setSelected(idx)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors",
+              idx === selected
+                ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]"
+                : "border bg-card text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {month(m.month, false)}
+            {m.partial && <span className={cn("text-[10px]", idx === selected ? "opacity-75" : "text-muted-foreground")}>so far</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* Editorial Hero Verdict */}
+      <section className="grid gap-8 border-y py-7 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+        <div>
+          <p className="kicker">{month(active.month, false)}{active.partial ? " · month to date" : " · closed month"}</p>
+          <p className={cn(
+            "figure mt-2 text-[56px] sm:text-[68px]",
+            active.net_cents >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive",
+          )}>
+            {active.net_cents >= 0 ? "+" : "−"}<Odometer value={money(Math.abs(active.net_cents), cur)} />
+          </p>
+          <p className="mt-3 max-w-xl font-display text-[20px] leading-snug text-foreground/90">{active.summary}</p>
+        </div>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-2">
+          <StatCell label="Money in" value={money(active.income_cents, cur)} />
+          <StatCell
+            label="Money out"
+            value={money(active.spending_cents, cur)}
+            sub={active.spending_delta_cents !== null && !active.partial
+              ? `${active.spending_delta_cents > 0 ? "+" : "−"}${money(Math.abs(active.spending_delta_cents), cur)} vs usual`
+              : undefined}
+          />
+          <StatCell
+            label="Savings rate"
+            value={active.savings_rate !== null ? `${active.savings_rate < 0 ? "−" : ""}${Math.abs(active.savings_rate)}%` : "—"}
+            tone={active.savings_rate !== null ? (active.savings_rate >= 20 ? "good" : active.savings_rate < 0 ? "bad" : undefined) : undefined}
+          />
+          <StatCell
+            label="Net worth shift"
+            value={active.net_worth_delta_cents !== null
+              ? `${active.net_worth_delta_cents >= 0 ? "+" : "−"}${money(Math.abs(active.net_worth_delta_cents), cur)}`
+              : "—"}
+            tone={active.net_worth_delta_cents !== null ? (active.net_worth_delta_cents >= 0 ? "good" : "bad") : undefined}
+          />
+        </div>
+      </section>
+
+      {/* Where every dollar went */}
+      <Reveal>
+        <Card className="flat no-rule">
+          <CardHeader>
+            <CardDescription>Cash allocation · {month(active.month, false)}</CardDescription>
+            <CardTitle className="text-base font-semibold">Where every dollar went</CardTitle>
+            {rev.profile.cushion_months !== null && (
+              <CardAction>
+                <Badge variant="secondary" className="tnum font-medium">
+                  Cash cushion: {rev.profile.cushion_months} months of essentials
+                </Badge>
+              </CardAction>
+            )}
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-full bg-muted">
+              {flowParts.map((p) => (
+                <motion.div
+                  key={p.key + active.month}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.55, ease: [0.25, 1, 0.5, 1] }}
+                  style={{ width: `${(p.cents / denom) * 100}%`, transformOrigin: "left" }}
+                  className={cn("h-full first:rounded-l-full last:rounded-r-full", p.color)}
+                  title={`${p.label}: ${money(p.cents, cur)}`}
+                />
+              ))}
+            </div>
+            <div className={cn("grid grid-cols-2 gap-4", flowParts.length === 3 ? "sm:grid-cols-3" : flowParts.length >= 4 ? "sm:grid-cols-4" : "sm:grid-cols-2")}>
+              {flowParts.map((p) => {
+                const useIncome = active.income_cents >= active.spending_cents && active.income_cents > 0;
+                const pct = Math.round((p.cents / (useIncome ? active.income_cents : denom)) * 100);
+                return (
+                  <div key={p.key} className="rounded-xl border bg-card p-3.5">
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className={cn("size-2 rounded-full", p.color)} />
+                      {p.label}
+                    </p>
+                    <p className="figure mt-2 text-[28px]">{money(p.cents, cur)}</p>
+                    <p className="tnum mt-0.5 text-xs text-muted-foreground">
+                      {pct}% of {useIncome ? "income" : "spending"}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </Reveal>
+
+      {/* Silent Leaks — signature differentiator */}
+      <Reveal delay={60}>
+        <section className="overflow-hidden rounded-2xl border bg-card">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b bg-[#0a2540] px-6 py-6 text-white">
+            <div>
+              <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.14em] text-amber-300">
+                <Flame className="size-3.5" />Silent leaks audit
+              </p>
+              <h2 className="mt-2 font-display text-[34px] leading-none tracking-[-0.015em] sm:text-[40px]">
+                {leaks.total_yearly_cents > 0 ? "Money slipping through the cracks" : "No silent leaks detected"}
+              </h2>
+              <p className="mt-2 max-w-lg text-sm text-white/70">
+                High-APR card interest, subscription price hikes and bank fees — estimated at today's balances and rates.
+              </p>
+            </div>
+            <div className="text-left sm:text-right">
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/50">Estimated yearly drag</p>
+              <p className="figure mt-1 text-[44px] text-amber-300">{money(leaks.total_yearly_cents, cur)}<span className="ml-1 font-sans text-sm text-white/60">/yr</span></p>
+              {leaks.yield_yearly_cents > 0 && (
+                <p className="tnum mt-1 text-xs text-emerald-300">
+                  Offset by ~{money(leaks.yield_yearly_cents, cur)}/yr earned in savings APY
+                </p>
+              )}
+            </div>
+          </div>
+          {leaks.items.length === 0 ? (
+            <div className="px-6 py-8 text-sm text-muted-foreground">
+              No high-APR debt, recent price rises or bank fees found across your linked accounts.
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {leaks.items.map((l) => {
+                const Icon = LEAK_ICON[l.kind];
+                return (
+                  <li key={l.id}>
+                    <button
+                      type="button"
+                      onClick={() => openLeak(l)}
+                      className="group flex w-full items-center gap-4 px-6 py-4 text-left transition-colors hover:bg-muted/50"
+                    >
+                      {l.logo ? (
+                        <MerchantLogo name={l.title} logo={l.logo} />
+                      ) : (
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
+                          <Icon className="size-4" />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{l.title}</p>
+                        <p className="truncate text-xs text-muted-foreground">{l.detail}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="tnum text-sm font-semibold text-amber-700 dark:text-amber-300">−{money(l.yearly_cents, cur)}/yr</p>
+                        <p className="tnum text-[11px] text-muted-foreground">{money(Math.round(l.yearly_cents / 12), cur)}/mo</p>
+                      </div>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {leaks.items.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/30 px-6 py-3.5 text-xs text-muted-foreground">
+              <span>Simple estimate before compounding or balance changes. Click any item to inspect it directly.</span>
+              <Button size="sm" variant="outline" className="h-7 rounded-full text-xs" onClick={() => onAsk("How much interest am I paying and what subscriptions went up?")}>
+                Ask how to plug these <HoverArrow />
+              </Button>
+            </div>
+          )}
+        </section>
+      </Reveal>
+
+      {/* Movers + Biggest charges */}
+      <Reveal delay={100} className="grid gap-x-14 gap-y-10 lg:grid-cols-2">
+        <Card className="flat">
+          <CardHeader>
+            <CardDescription>Compared with your prior 3-month average</CardDescription>
+            <CardTitle className="text-base font-semibold">Biggest category swings</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {active.movers_up.length === 0 && active.movers_down.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Spending stayed close to your usual pace across every category.</p>
+            ) : (
+              <>
+                {active.movers_up.length > 0 && (
+                  <div>
+                    <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
+                      <TrendingUp className="size-3.5" />Higher than usual
+                    </p>
+                    <ul className="-mx-2 divide-y divide-border/60">
+                      {active.movers_up.map((m) => (
+                        <li key={m.id}>
+                          <button type="button" onClick={() => onCategory(m.name)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/60">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium">{m.name}</p>
+                              <p className="tnum text-xs text-muted-foreground">{money(m.cents, cur)} vs. {money(m.usual_cents, cur)} usual</p>
+                            </div>
+                            <Badge variant="secondary" className="tnum gap-0.5 bg-amber-50 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
+                              <ArrowUpRight className="size-3" />+{money(m.delta_cents, cur)}
+                            </Badge>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {active.movers_down.length > 0 && (
+                  <div>
+                    <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-400">
+                      <TrendingDown className="size-3.5" />Lower than usual
+                    </p>
+                    <ul className="-mx-2 divide-y divide-border/60">
+                      {active.movers_down.map((m) => (
+                        <li key={m.id}>
+                          <button type="button" onClick={() => onCategory(m.name)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/60">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium">{m.name}</p>
+                              <p className="tnum text-xs text-muted-foreground">{money(m.cents, cur)} vs. {money(m.usual_cents, cur)} usual</p>
+                            </div>
+                            <Badge variant="secondary" className="tnum gap-0.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+                              <ArrowDownRight className="size-3" />−{money(Math.abs(m.delta_cents), cur)}
+                            </Badge>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="flat">
+          <CardHeader>
+            <CardDescription>{month(active.month, false)}</CardDescription>
+            <CardTitle className="text-base font-semibold">Largest charges</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {active.top_charges.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No expenses recorded in {month(active.month, false)}.</p>
+            ) : (
+              <ul className="-mx-2 divide-y divide-border/60">
+                {active.top_charges.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" onClick={() => onSearchTxn(t.merchant)} className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/60">
+                      <MerchantLogo name={t.merchant} logo={t.logo} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{t.merchant}</p>
+                        <p className="truncate text-xs text-muted-foreground">{day(t.date, false)} · {t.category_name}</p>
+                      </div>
+                      <span className="tnum text-sm font-semibold">{money(t.amount_cents, cur, true)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </Reveal>
+    </div>
+  );
+}
+
+function StatCell({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" | "bad" }) {
+  return (
+    <div className="rounded-xl bg-muted/50 px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn("figure mt-1 text-[28px]", tone === "good" && "text-emerald-700 dark:text-emerald-400", tone === "bad" && "text-destructive")}>{value}</p>
+      {sub && <p className="tnum mt-0.5 truncate text-[11px] text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}

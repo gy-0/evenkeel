@@ -22,11 +22,11 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
       <CommandList>
         <CommandEmpty>Nothing found.</CommandEmpty>
         {text && (
-          <CommandGroup heading="Actions">
-            <CommandItem value={`ask ${text}`} onSelect={() => run(() => onAsk(text))}>
+          <CommandGroup heading="Actions" forceMount>
+            <CommandItem value={`ask ${text}`} forceMount onSelect={() => run(() => onAsk(text))}>
               <Sparkles className="text-emerald-500" />Ask Plainsight: <span className="truncate font-medium">“{text}”</span>
             </CommandItem>
-            <CommandItem value={`search transactions ${text}`} onSelect={() => run(() => onSearchTransactions(text))}>
+            <CommandItem value={`search transactions ${text}`} forceMount onSelect={() => run(() => onSearchTransactions(text))}>
               <Search />Search transactions for <span className="truncate font-medium">“{text}”</span>
             </CommandItem>
           </CommandGroup>
@@ -42,12 +42,13 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
         <CommandGroup heading="Accounts">
           {d.accounts.map((a) => {
             const i = a.institution_id ? inst[a.institution_id] : undefined;
+            const debt = a.group === "credit" || a.group === "loans";
             return (
               <CommandItem key={a.id} value={`account ${a.name} ${i?.name ?? ""} ${a.mask ?? ""}`} onSelect={() => run(() => onAccount(a.id))}>
                 <MerchantLogo name={i?.name ?? a.name} logo={i?.logo} size="sm" className="size-6" />
                 <span className="truncate">{a.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{i?.name}</span>
-                <CommandShortcut className="tnum">{money(a.balance_cents, a.currency)}</CommandShortcut>
+                <CommandShortcut className="tnum">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency)}</CommandShortcut>
               </CommandItem>
             );
           })}

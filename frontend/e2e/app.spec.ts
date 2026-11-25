@@ -356,3 +356,102 @@ test("recurring subscriptions link straight to their manage page", async ({ page
   await page.getByRole("tab", { name: /Subscriptions/ }).click();
   await expect(page.getByRole("link", { name: /at Spotify/ })).toHaveAttribute("href", "https://www.spotify.com/account/subscription/");
 });
+
+test("overview spending bars, upcoming bills and quick goal caps work interactively", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  // Quick 1-click goal suggestion creates a tracked goal on Overview
+  const quickCap = page.getByText("Quick caps from your spending").locator("..").getByRole("button").first();
+  await expect(quickCap).toBeVisible();
+  await quickCap.click();
+  await expect(page.getByText("This month, against the caps you set.")).toBeVisible();
+
+  // Clicking a spending category bar jumps straight to Transactions filtered to that category
+  const foodBar = page.getByRole("button", { name: /Food & drink/ }).first();
+  await foodBar.click();
+  await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+
+  // Clicking an upcoming bill on Home opens its Recurring detail sheet directly
+  await nav(page, "Overview").click();
+  const upcomingRow = page.getByText("Bills in the next 30 days").locator("../..").getByRole("button").nth(1);
+  await upcomingRow.click();
+  await expect(page.getByRole("dialog")).toContainText("Why Plainsight counts it");
+});
+
+test("mobile users can open global search and reach Privacy & data from Settings", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?demo=maya");
+  await page.getByRole("button", { name: "Search or ask" }).click();
+  await expect(page.getByPlaceholder(/Ask a question, find an account/)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("navigation", { name: "Sections" }).last().getByRole("button", { name: /^Settings/ }).click();
+  await page.getByRole("button", { name: /Open Privacy & data/ }).click();
+  await expect(page.getByRole("heading", { name: "Privacy & data" })).toBeVisible();
+});
+
+test("sidebar institution jump and AskDemo interactive dots work", async ({ page }) => {
+  await page.goto("/");
+  const dots = page.getByRole("group", { name: "Example questions" }).getByRole("button");
+  await expect(dots).toHaveCount(3);
+  await dots.nth(2).click();
+  await expect(dots.nth(2)).toHaveAttribute("aria-pressed", "true");
+
+  await page.goto("/?demo=maya");
+  await page.locator("aside").getByRole("button", { name: /Chase/ }).click();
+  await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "By institution" })).toHaveAttribute("data-state", "on");
+});
+
+test("monthly brief shows dollar allocation, month switching and silent leaks", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=review");
+  await expect(page.getByRole("heading", { name: "Monthly brief" })).toBeVisible();
+  await expect(page.getByText("Where every dollar went")).toBeVisible();
+  await expect(page.getByText("Money slipping through the cracks")).toBeVisible();
+  await expect(page.getByText(/Netflix price rise/)).toBeVisible();
+
+  const monthButtons = page.getByRole("group", { name: "Select month" }).getByRole("button");
+  expect(await monthButtons.count()).toBeGreaterThanOrEqual(3);
+  await monthButtons.nth(1).click();
+  await expect(monthButtons.nth(1)).toHaveAttribute("aria-pressed", "true");
+
+  // Clicking a silent leak jumps straight to its Recurring sheet
+  await page.getByRole("button", { name: /Netflix price rise/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("Price rise");
+});
+
+test("overview before-you-buy simulator updates live and hands off to Ask", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  const sim = page.getByLabel("Before you buy simulator");
+  await expect(sim).toBeVisible();
+  await sim.getByRole("button", { name: /New phone/ }).click();
+  await expect(sim.getByLabel("Purchase amount to test")).toHaveValue("1200");
+  await expect(sim).toContainText("Safe left");
+  await sim.getByRole("button", { name: /Get full Ask breakdown/ }).click();
+  await expect(page.getByLabel("Ask about your money")).toContainText("$1,200");
+});
+
+test("recurring bill calendar and subscription what-if savings simulator work", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=recurring");
+  await expect(page.getByLabel("Next 30 days bill calendar")).toBeVisible();
+  await page.getByRole("tab", { name: /Subscriptions/ }).click();
+  await page.getByRole("checkbox", { name: /Simulate cancelling Netflix/ }).click();
+  await page.getByRole("checkbox", { name: /Simulate cancelling Spotify/ }).click();
+  await expect(page.getByText(/What-if savings · 2 subscriptions/)).toBeVisible();
+  await expect(page.getByText(/\$360/)).toBeVisible();
+});
+
+test("transactions quick filter chips, live summary strip and CSV export work", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=activity");
+  await page.getByRole("group", { name: "Quick transaction filters" }).getByRole("button", { name: "$100+" }).click();
+  await expect(page.getByText("Total spent")).toBeVisible();
+  await expect(page.getByText("Avg. charge")).toBeVisible();
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export CSV" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^plainsight-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+});

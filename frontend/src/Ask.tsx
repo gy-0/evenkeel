@@ -207,7 +207,13 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 }
 
 function verdictColor(v?: AskAnswer["verdict"]) {
-  return v === "yes" || v === "comfortable" ? "text-emerald-700" : v === "splurge" || v === "big" ? "text-sky-700" : v === "tight" || v === "stretch" ? "text-amber-600" : v === "no" ? "text-destructive" : "";
+  return v === "yes" || v === "comfortable"
+    ? "text-emerald-700 dark:text-emerald-400"
+    : v === "splurge" || v === "big"
+      ? "text-sky-700 dark:text-sky-300"
+      : v === "tight" || v === "stretch"
+        ? "text-amber-600 dark:text-amber-300"
+        : v === "no" ? "text-destructive" : "";
 }
 
 /** What Ask is doing while the model and the calculations run, in the order it really does them. */
@@ -245,7 +251,7 @@ function Thinking({ question }: { question: string }) {
         <motion.p key={label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
           className={cn("flex items-center gap-2 text-sm", i < n ? "text-muted-foreground" : "")}>
           {i < n
-            ? <span className="flex size-4 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-700">✓</span>
+            ? <span className="flex size-4 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-700 dark:text-emerald-300">✓</span>
             : <span className="ai-orb is-thinking size-4" />}
           <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>
         </motion.p>
@@ -275,7 +281,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
       className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors", done ? "border-emerald-500/40 bg-emerald-50/60 dark:bg-emerald-400/10" : "border-brand/30 bg-gradient-to-br from-brand/[0.06] to-emerald-500/[0.08]")}>
       <div className="flex items-center gap-4 px-4 py-3.5 sm:px-5">
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", done ? "bg-emerald-500/15 text-emerald-700" : "bg-brand/10 text-brand")}>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", done ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-brand/10 text-brand")}>
           {done ? <Check className="size-5" /> : <Target className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">

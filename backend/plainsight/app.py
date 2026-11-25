@@ -1,11 +1,13 @@
 """HTTP API and static frontend. Stateless: nothing a user uploads is stored."""
 from __future__ import annotations
 
+from collections import OrderedDict
 import logging
 import os
 import re
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import Query, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
@@ -34,6 +36,28 @@ app.include_router(_me.router)
 app.include_router(_jobs.router)
 app.include_router(_billing.router)
 
+_WEBHOOK_PATHS = frozenset({"/api/stripe/webhook", "/api/dodo/webhook", "/api/plaid/webhook"})
+
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next):
+    # Block cross-site state changes carrying a session cookie (protects cookie-auth mutations like logout/prefs/billing).
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path not in _WEBHOOK_PATHS:
+        if request.cookies.get(_auth.SESSION_COOKIE) or request.url.path == "/api/auth/logout":
+            sfs = (request.headers.get("sec-fetch-site") or "").lower()
+            origin = request.headers.get("origin") or ""
+            _, expected_origin = _auth._rp(request)
+            bad_sfs = bool(sfs) and sfs not in ("same-origin", "none")
+            bad_origin = bool(origin) and origin.rstrip("/").lower() != expected_origin.lower()
+            if bad_sfs or bad_origin:
+                return error(403, "csrf_blocked", "Cross-site requests aren't allowed.")
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return resp
+
 
 class AnalyzeRequest(BaseModel):
     source: str = Field(pattern="^(demo|csv|linked)$")
@@ -54,7 +78,12 @@ def health():
     return {"ok": True, "ai": ai.enabled(), "plaid": plaid.enabled(), "plaid_env": plaid.env()}
 
 
-_LOGOS: dict[str, tuple[bytes, str]] = {}
+_LOGOS: OrderedDict[str, tuple[bytes, str]] = OrderedDict()
+_LOGO_MAX_CACHE = 512
+_SAFE_IMAGE_TYPES = frozenset({
+    "image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif",
+    "image/x-icon", "image/vnd.microsoft.icon", "image/bmp", "image/avif",
+})
 LOGO_SOURCES = (
     "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://{d}&size=128",
     "https://icons.duckduckgo.com/ip3/{d}.ico",
@@ -70,20 +99,28 @@ def logo(domain: str):
     if not logos.valid_domain(domain):
         return Response(status_code=404)
     hit = _LOGOS.get(domain)
-    if not hit:
+    if hit:
+        _LOGOS.move_to_end(domain)
+    else:
         for src in LOGO_SOURCES:
             try:
                 r = httpx.get(src.format(d=domain), timeout=5, follow_redirects=True)
             except httpx.HTTPError:
                 continue
-            kind = r.headers.get("content-type", "")
-            if r.status_code == 200 and kind.startswith("image/") and 0 < len(r.content) < 200_000:
+            kind = r.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+            if r.status_code == 200 and kind in _SAFE_IMAGE_TYPES and 0 < len(r.content) < 200_000:
                 hit = (r.content, kind)
                 break
         if not hit:
             return Response(status_code=404, headers={"Cache-Control": "public, max-age=3600"})
         _LOGOS[domain] = hit
-    return Response(hit[0], media_type=hit[1], headers={"Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"})
+        if len(_LOGOS) > _LOGO_MAX_CACHE:
+            _LOGOS.popitem(last=False)
+    return Response(hit[0], media_type=hit[1], headers={
+        "Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @app.get("/api/personas")
@@ -267,7 +304,9 @@ def plaid_status():
 
 
 @app.post("/api/plaid/link_token")
-def plaid_link_token():
+def plaid_link_token(request: Request):
+    if not connect_allowed(client_ip(request)):
+        return error(429, "rate_limited", "Too many bank link attempts from here in the last hour. Try again later.")
     try:
         return {"link_token": plaid.link_token(f"plainsight-{uuid.uuid4().hex[:12]}")}
     except plaid.PlaidError as exc:
@@ -441,6 +480,13 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
             o = plaid_overview(fetched)
         if req.source == "demo":
             o["smoothing_rows"] = None
+        if req.hidden:
+            from .review import build as build_review
+            home_ids = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
+            home_txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
+            hidden_set = set(req.hidden)
+            o["forecast"] = plan.forecast(o, home_txns, hidden=hidden_set)
+            o["review"] = build_review(o, home_txns, hidden=hidden_set)
         o["goals"] = plan.goals(o, o["transactions"], req.goals)
         o["attention"] = [a for a in alerts.compute({**o, "prefs": {"hidden": req.hidden}}) if a["kind"] != "weekly"]
         return o

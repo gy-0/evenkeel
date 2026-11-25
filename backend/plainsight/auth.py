@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import secrets
 import time
 
@@ -23,6 +24,7 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyC
                                       UserVerificationRequirement)
 
 from . import store, vault
+from .config import env as _env
 
 router = APIRouter()
 SESSION_COOKIE = "ps_session"
@@ -30,12 +32,31 @@ CHALLENGE_COOKIE = "ps_challenge"
 SESSION_DAYS = 60
 
 
+_HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$", re.I)
+_USED_CHALLENGES: dict[str, float] = {}
+
+
 def _rp(request: Request) -> tuple[str, str]:
     """Relying-party id and expected origin, from the host the browser actually used."""
-    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "localhost").split(",")[0].strip()
+    raw = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "localhost").split(",")[0].strip()
+    host = raw if _HOST_RE.match(raw) else "localhost"
     name = host.split(":")[0]
     scheme = "http" if name in ("localhost", "127.0.0.1") else "https"
     return name, f"{scheme}://{host}"
+
+
+def _consume_challenge(token: str) -> bool:
+    """Single-use guard for WebAuthn challenges within their 5-minute TTL."""
+    now = time.time()
+    for k in [k for k, exp in _USED_CHALLENGES.items() if exp < now]:
+        del _USED_CHALLENGES[k]
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    if digest in _USED_CHALLENGES:
+        return False
+    _USED_CHALLENGES[digest] = now + 360
+    if len(_USED_CHALLENGES) > 2000:
+        del _USED_CHALLENGES[next(iter(_USED_CHALLENGES))]
+    return True
 
 
 def _secure(request: Request) -> bool:
@@ -82,8 +103,17 @@ def current_user(request: Request) -> dict | None:
     return store.one(select(store.users).where(store.users.c.id == s["user_id"]))
 
 
+def _plus_override(u: dict) -> bool:
+    """PLAINSIGHT_PLUS_USERS='id1,name' (or '*' during beta) grants Plus without a billing subscription."""
+    raw = (_env("PLUS_USERS") or "").strip()
+    if not raw:
+        return False
+    tokens = {t.strip().lower() for t in raw.split(",") if t.strip()}
+    return "*" in tokens or (u.get("id") or "").lower() in tokens or (u.get("name") or "").strip().lower() in tokens
+
+
 def public_user(u: dict) -> dict:
-    plus = u["plan"] == "plus" and (u.get("plan_until") or 0) > time.time()
+    plus = _plus_override(u) or (u["plan"] == "plus" and (u.get("plan_until") or 0) > time.time())
     return {"id": u["id"], "name": u["name"], "plan": "plus" if plus else "free", "plan_until": u.get("plan_until"), "created_at": u["created_at"]}
 
 
@@ -112,11 +142,20 @@ async def register_verify(request: Request):
     if not c:
         return _err(400, "challenge_expired", "That took too long. Try again.")
     rp_id, origin = _rp(request)
-    body = await request.json()
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        return _err(400, "bad_request", "Invalid passkey payload.")
+    if not isinstance(body, dict):
+        return _err(400, "bad_request", "Invalid passkey payload.")
     try:
         v = verify_registration_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin)
     except Exception:  # noqa: BLE001 - any verification failure is the same answer to the browser
-        return _err(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+        resp = _err(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+        resp.delete_cookie(CHALLENGE_COOKIE, path="/api/auth")
+        return resp
+    if not _consume_challenge(c["c"]):
+        return _err(400, "challenge_expired", "That passkey challenge was already used. Try again.")
     t = time.time()
     store.run(insert(store.users).values(id=c["u"], name=c["n"], created_at=t, plan="free"),
               insert(store.passkeys).values(id=bytes_to_base64url(v.credential_id), user_id=c["u"], public_key=v.credential_public_key,
@@ -143,7 +182,12 @@ async def login_verify(request: Request):
     if not c:
         return _err(400, "challenge_expired", "That took too long. Try again.")
     rp_id, origin = _rp(request)
-    body = await request.json()
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        return _err(400, "bad_request", "Invalid passkey payload.")
+    if not isinstance(body, dict):
+        return _err(400, "bad_request", "Invalid passkey payload.")
     pk = store.one(select(store.passkeys).where(store.passkeys.c.id == str(body.get("id", ""))[:512]))
     if not pk:
         return _err(404, "unknown_passkey", "This passkey isn't registered with Plainsight. Create an account instead.")
@@ -151,7 +195,11 @@ async def login_verify(request: Request):
         v = verify_authentication_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin,
                                            credential_public_key=pk["public_key"], credential_current_sign_count=pk["sign_count"])
     except Exception:  # noqa: BLE001
-        return _err(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+        resp = _err(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+        resp.delete_cookie(CHALLENGE_COOKIE, path="/api/auth")
+        return resp
+    if not _consume_challenge(c["c"]):
+        return _err(400, "challenge_expired", "That passkey challenge was already used. Try again.")
     store.run(update(store.passkeys).where(store.passkeys.c.id == pk["id"]).values(sign_count=v.new_sign_count))
     u = store.one(select(store.users).where(store.users.c.id == pk["user_id"]))
     resp = JSONResponse({"user": public_user(u)})

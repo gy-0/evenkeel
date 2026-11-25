@@ -23,7 +23,7 @@ function MoneyField({ label, value, onChange }: { label: string; value: number; 
             onChange(Number(raw || 0));
           }}
           onBlur={(e) => { e.currentTarget.value = grouped(value); }}
-          className="tnum h-10 w-full bg-transparent px-1.5 outline-none" />
+          className="tnum h-10 w-full bg-transparent px-1.5 text-base outline-none sm:text-sm" />
       </div>
     </label>
   );
@@ -105,7 +105,7 @@ function Subscriptions({ c, lang }: { c: Copy["tools"]; lang: Lang }) {
               <span className="flex-1 truncate text-sm">{n}</span>
               <span className="text-xs text-[#8792a2]">$</span>
               <input type="number" step="0.01" min={0} value={prices[n]} onChange={(e) => setPrices({ ...prices, [n]: Math.max(0, Number(e.target.value) || 0) })}
-                className="tnum w-16 bg-transparent text-right text-sm outline-none" aria-label={`${n} price`} />
+                className="tnum w-16 bg-transparent text-right text-base outline-none sm:text-sm" aria-label={`${n} price`} />
             </li>
           ))}
         </ul>

@@ -11,10 +11,20 @@ export function isDark(t: Theme = getTheme()): boolean {
   return t === "dark" || (t === "system" && typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
+let currentInApp = false;
+let mqBound = false;
+
 /** The app follows the chosen theme; the marketing pages are designed light and stay light. */
 export function applyTheme(inApp: boolean) {
+  currentInApp = inApp;
   document.documentElement.classList.toggle("dark", inApp && isDark());
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", inApp && isDark() ? "#0b1526" : "#ffffff");
+  if (!mqBound && typeof matchMedia !== "undefined") {
+    mqBound = true;
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (getTheme() === "system") applyTheme(currentInApp);
+    });
+  }
 }
 
 export function useTheme(): [Theme, (t: Theme) => void] {
