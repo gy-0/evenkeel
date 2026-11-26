@@ -62,6 +62,11 @@ export function safeOf(d: Overview, settings: SafeSettings = {}): SafeToSpend {
 }
 
 /** "Safe to spend until Dec 1" / "12月1日下一笔钱进来前，能放心花". */
+/** A per-day figure only makes sense when the next income date is predicted; a 30-day fallback window would invite spending it all. */
+export function showPerDay(s: SafeToSpend): boolean {
+  return s.per_day_cents > 0 && s.days > 1 && s.until_kind === "income";
+}
+
 export function safeHeading(s: SafeToSpend, zh: boolean): string {
   const when = day(s.until, false);
   if (s.until_kind === "income") return zh ? `${when}下一笔钱进来前，能放心花` : `Safe to spend until ${when}`;

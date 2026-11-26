@@ -568,7 +568,7 @@ test("Ask is private by default and Settings can turn it off", async ({ page }) 
 test("Today's safe-to-spend sets bills and a cushion aside first", async ({ page }) => {
   await page.goto("/?demo=maya");
   const hero = page.getByTestId("safe-hero");
-  await expect(hero).toContainText(/set aside: bills \$[\d,]+/);
+  await expect(hero).toContainText(/set aside: bills \$[\d,]+/i);
   await expect(hero).toContainText(/cushion \$[\d,]+/);
 });
 

@@ -7,7 +7,7 @@ import { Odometer } from "./motion";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { day, money, pretty } from "@/format";
-import { provisionalNote, safeHeading } from "@/safe";
+import { provisionalNote, safeHeading, showPerDay } from "@/safe";
 import { cn } from "@/lib/utils";
 
 const ease = [0.25, 1, 0.5, 1] as const;
@@ -57,8 +57,8 @@ export function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; 
         </p>
       ) : (
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-          {s.per_day_cents > 0 && s.days > 1 && <>{zh ? "每天约 " : "About "}<b className="tnum font-medium text-foreground">{money(s.per_day_cents, cur)}</b>{zh ? "" : " a day"}<span className="px-1.5">·</span></>}
-          {zh ? "已留好：" : "set aside: "}<span className="tnum">{parts.join(" · ")}</span>
+          {showPerDay(s) && <>{zh ? "每天约 " : "About "}<b className="tnum font-medium text-foreground">{money(s.per_day_cents, cur)}</b>{zh ? "" : " a day"}<span className="px-1.5">·</span></>}
+          {zh ? "已留好：" : showPerDay(s) ? "set aside: " : "Set aside: "}<span className="tnum">{parts.join(" · ")}</span>
         </p>
       )}
       {note && <p className="mt-1.5 text-xs text-muted-foreground">{note}</p>}
@@ -111,7 +111,7 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
             </li>
           </ol>
           <div className="mt-4 space-y-1.5 text-sm text-muted-foreground">
-            {s.per_day_cents > 0 && s.days > 1 && <p>{zh ? `到${when}还有 ${s.days} 天，每天约 ${money(s.per_day_cents, cur)}。` : `${s.days} days until ${when}: about ${money(s.per_day_cents, cur)} a day.`}</p>}
+            {showPerDay(s) && <p>{zh ? `到${when}还有 ${s.days} 天，每天约 ${money(s.per_day_cents, cur)}。` : `${s.days} days until ${when}: about ${money(s.per_day_cents, cur)} a day.`}</p>}
             {s.next_income && <p>{zh ? `下一笔进账：${day(s.next_income.date, false)}，${payer(s.next_income.merchant)} ${money(s.next_income.cents, cur)}。` : `Next money in: ${money(s.next_income.cents, cur)} from ${payer(s.next_income.merchant)} on ${day(s.next_income.date, false)}.`}</p>}
             {!s.self_employed && s.tax_cents === 0 && <p>{zh ? "如果你自己交税（自由职业、1099），可以在规划里打开，税会先留出来。" : "If you pay your own taxes (freelance, 1099), turn it on in Plan and they're set aside first."}</p>}
           </div>

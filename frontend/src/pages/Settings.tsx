@@ -118,12 +118,12 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4" />{zh ? "工具与数据" : "Tools & data"}</CardTitle>
-            <CardDescription>{zh ? "进入决策沙盘、自由职业发薪平滑或管理已连接银行与隐私设置。" : "Manage linked banks, open the cash & debt planner, or use freelance income smoothing."}</CardDescription>
+            <CardDescription>{zh ? "调整安全垫和税款预留，打开规划，或管理已连接的银行与隐私。" : "Adjust your cushion and taxes, open your plan, or manage linked banks and privacy."}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {onPlanner && <Button variant="outline" onClick={onPlanner}><Compass />{zh ? "省钱与决策沙盘" : "Planner & scenarios"} <HoverArrow /></Button>}
+            {onPlanner && <Button variant="outline" onClick={onPlanner}><Compass />{zh ? "规划" : "Plan"} <HoverArrow /></Button>}
             {onPrivacy && <Button variant="outline" onClick={onPrivacy}><ShieldCheck />{zh ? "打开隐私与数据" : "Open Privacy & data"} <HoverArrow /></Button>}
-            {onPaycheck && <Button variant="outline" onClick={onPaycheck}><HandCoins />{zh ? "发薪平滑" : "Income smoothing (Paycheck)"} <HoverArrow /></Button>}
+            {onPaycheck && <Button variant="outline" onClick={onPaycheck}><HandCoins />{zh ? "安全垫与税" : "Cushion & taxes"} <HoverArrow /></Button>}
           </CardContent>
         </Card>
       )}

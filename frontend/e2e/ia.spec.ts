@@ -194,3 +194,19 @@ test.describe("screenshots", () => {
     }
   }
 });
+
+test("a per-day figure shows only when the next income date is predicted", async ({ page, request }) => {
+  const maya = (await (await request.post("/api/overview", { data: { source: "demo", persona_id: "maya" } })).json()).cash.safe;
+  expect(maya.until_kind).toBe("30d");
+  await page.goto("/?demo=maya");
+  await expect(page.getByTestId("safe-figure")).toBeVisible();
+  await expect(page.getByText(/a day/)).toHaveCount(0);
+  await expect(page.getByText(/^Set aside:/)).toBeVisible();
+
+  const priya = (await (await request.post("/api/overview", { data: { source: "demo", persona_id: "priya" } })).json()).cash.safe;
+  expect(priya.until_kind).toBe("income");
+  expect(priya.days).toBeGreaterThan(1);
+  await page.goto("/?demo=priya");
+  await expect(page.getByTestId("safe-figure")).toBeVisible();
+  await expect(page.getByText(/ a day/).first()).toBeVisible();
+});
