@@ -2,6 +2,20 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 46 — Mobile landing compression, and pricing that says what Plus is now
+
+**Why.** The phone landing ran 6,248px tall with pricing alone at 1,052px, and worse: the Plus feature list predated the features that make Plus worth paying for — no what-if scenarios, alert copy in two bullets where one honest line does. Meanwhile memory ("Plainsight remembers you") shipped in batch 43 with zero marketing surface; the what-if sandbox shipped in batch 45 the same way.
+
+**Changed.**
+
+- Plus lists (EN+ZH) now include "What-if scenarios over 24 months" / 「假如…」24 个月情景模拟, and the two alert bullets merged into one.
+- Mobile compression everywhere: hero headline 50→44px, body copy →17px, section padding tightened, pricing cards denser. Desktop untouched (everything behind sm: breakpoints).
+- Measured on a 390×844 phone viewport: page 6,236→5,909px; pricing 1,052→936; trust 838→790; hero 1,138→1,084 — and the product card still peeks above the fold as the scroll invitation.
+
+**Verified.** E2E 93 passed (landing suites included). Screenshots reviewed before/after at phone width. Deployed to production.
+
+**Left undone.** The hero is still 1,084px on a phone — the demo-links row and meta badges wrap to three lines. Compressing further starts costing trust signals; the next real win is a shorter mobile hero *design* (collapsing meta into one line), which is a design decision, not a mechanical one. Memory still has no marketing surface anywhere: it is the product's most emotional feature and the landing never mentions it — worth a dedicated section or a fold into the Ask demo copy.
+
 ## Batch 45 — What if…: the life-decision sandbox is now a first-class Plan view, Plus-gated
 
 **Why.** The spec says the 24-month life-decision sandbox is a low-frequency feature that belongs under Plan → "假如…", and it's explicitly on the Plus feature list. In the app it was neither: buried as a tab inside the Planner page (three levels deep) and completely unpaywalled — the one feature on the paid list anyone could use in full for free.
