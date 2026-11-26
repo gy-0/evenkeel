@@ -578,8 +578,8 @@ test("Ask is private by default and Settings can turn it off", async ({ page }) 
 test("Today's safe-to-spend sets bills and a cushion aside first", async ({ page }) => {
   await page.goto("/?demo=maya");
   const hero = page.getByTestId("safe-hero");
-  await expect(hero).toContainText(/set aside: bills \$[\d,]+/i);
-  await expect(hero).toContainText(/cushion \$[\d,]+/);
+  await expect(hero).toContainText(/set aside: bills[  ]\$[\d,]+/i);
+  await expect(hero).toContainText(/cushion[  ]\$[\d,]+/);
 });
 
 test("the Chinese home is Chinese all the way down", async ({ page }) => {
@@ -587,7 +587,7 @@ test("the Chinese home is Chinese all the way down", async ({ page }) => {
   await page.goto("/?demo=maya");
   await expect(page.getByRole("heading", { level: 1, name: /能放心花/ })).toBeVisible();
   await expect(page.getByText("需要你处理")).toBeVisible();
-  await expect(page.getByText(/已留好：账单/)).toBeVisible();
+  await expect(page.getByText(/已留好：账单/)).toBeVisible();  // zh pairs use a full-width space-free join
   await expect(page.locator("main")).not.toContainText(/Needs you|Before you buy|Safe to spend|set aside|Quick caps|The next two weeks/);
 });
 
