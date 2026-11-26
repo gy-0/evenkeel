@@ -547,7 +547,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
             if u >= 0.3:
                 insights.append({"tone": "warn", "title": f'{a["name"]} is {round(u * 100)}% used', "body": "Keeping card balances under 30% of the limit helps your credit score."})
     if cv >= 0.25:
-        insights.append({"tone": "info", "title": "Your income swings month to month", "body": f"Monthly income varied by about {round(cv * 100)}% over the last year. Income smoothing can turn it into a fixed paycheck.", "action": "smoothing"})
+        insights.append({"tone": "info", "title": "Your income swings month to month", "body": f"Monthly income varied by about {round(cv * 100)}% over the last year. Safe to spend keeps a thicker cushion while it does.", "action": "plan"})
     subs = [r for r in rec if r["kind"] == "subscription"]
     if subs:
         insights.append({"tone": "info", "title": f"{len(subs)} subscription{'s' if len(subs) != 1 else ''}, {_m(sum(r['monthly_cents'] for r in subs), currency)} a month", "body": "Listed under Bills, with the next charge date for each."})
