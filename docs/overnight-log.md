@@ -2,6 +2,21 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 51 — Passkey e2e infrastructure, and two honesty fixes it immediately caught
+
+**Why.** The auth loop — the single most important flow in the product — had zero end-to-end coverage. Everything else tonight was tested to the inch; signing up was assumed.
+
+**Infrastructure.** `passkey.spec.ts` drives the real registration and sign-in ceremonies through a CDP virtual authenticator against the real backend. What it deliberately cannot do is bank linking (the sandbox Plaid API is unreachable from tests); member data flows are covered at the network edge in confirmall.spec.ts and in pytest.
+
+**The two real defects it caught on its first run.**
+
+1. **Signing up from inside the demo silently did nothing visible.** By design the demo stays the show — but silence reads as failure. A notice now says the account is ready and what the next real step is (link your own bank).
+2. **Settings lied to signed-in members browsing the demo.** The account card read the member only from the overview; a demo overview carries none, so a signed-in member was told "you're browsing without an account" and offered a second signup. The card now falls back to the session member for identity; rich rows (limits, usage) still come only from the account overview, so nothing is ever faked.
+
+**Also:** the income confirm-all banner now mirrors the attention item exactly (60 days, account currency) — older deposits stay correctable one sheet at a time without inflating the count.
+
+**Verified.** E2E 99 passed, backend 285 passed. Deployed to production.
+
 ## Batch 50 — Bulk income confirmation; upgrade paths at the moments they matter
 
 **Why.** Two leftover pains: a new member's first day means a pile of unreviewed deposits with only one-at-a-time sheets to clear them, and every upgrade moment in the app ended in words instead of an action.
