@@ -2,6 +2,16 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 54 — What-if sandbox: stop double-charging the self-employed their own taxes
+
+**Why.** The sandbox is the Plus promise — and its baseline was dishonest arithmetic for exactly the households who need it most.
+
+**The bug.** A self-employed member's income entered the 24-month projection gross, while their quarterly tax installments also sat inside the spending baseline: the same tax charged twice, once per month, for two years. On Maya's real numbers the "current path" was understated ~$25k/yr in and overstated $1,366/mo out — the sandbox told freelancers the wrong story in the expensive direction, either panic that isn't real or room that isn't there.
+
+**The fix.** Income enters net of the member's own tax rate — the same money the safe-to-spend number sets aside first, one rule everywhere — and spending excludes the tax installments the profile already tracked (new `tax_paid_cents` surfaced through the review profile). Salaried households untouched: their tax is withheld at source and never enters either side.
+
+**Verified.** sandbox.spec.ts pins the math's shape end to end, including that Maya's 3-month sabbatical honestly hurts (cash goes visibly negative). Backend 303 passed, E2E 103 passed. Deployed to production.
+
 ## Batch 53 — Ask semantic evals beyond afford; three real routing defects caught
 
 **Why.** The semantic suite only covered afford-style questions. Bills and income questions — half of what people actually ask — had no semantic coverage at all.
