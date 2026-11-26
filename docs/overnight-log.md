@@ -2,6 +2,16 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 58 — Memory data management in Settings
+
+**Why.** Memory's honesty loop had one open end: facts could be added, confirmed, edited and deleted in Ask, but there was no single place to audit everything Plainsight keeps. A memory you cannot audit is a memory you cannot fully trust.
+
+**What changed.** Settings now carries the row: every fact visible, editable, deletable, with the honest note of what memory is for (fits Ask to you; never input to any figure). The empty state tells everyone how memory begins; visitors additionally see that theirs stays on this device until sign-up.
+
+**What writing the test caught.** The first cut's empty state lied to visitors — it implied memory only existed after sign-up. The regression test failed, the copy was corrected, the honest universal empty state shipped. The test is permanent.
+
+**Verified.** Backend 322 passed, E2E 105 passed. Deployed to production.
+
 ## Batch 57 — Swiped-away attention items sync across a member's devices
 
 **Why.** Dismissing a Needs-you item was device-local: a member triaged the same warning on phone and then again on laptop, and the dismissal disagreed with the weekly email's memory. Small friction, compounding distrust.
