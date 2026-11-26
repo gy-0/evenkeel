@@ -454,6 +454,16 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
             h = households.build(req.persona_id or "")  if req.persona_id in synthetic.PERSONAS else None
             if not h:
                 return error(400, "bad_request", "Unknown demo household")
+            # PLAINSIGHT_DEMO_HISTORY_DAYS truncates the demo history to what a first bank link returns, so the
+            # thin-data states can be exercised end to end. Demo households are synthetic, so this leaks nothing.
+            try:
+                demo_days = int(os.environ.get("PLAINSIGHT_DEMO_HISTORY_DAYS") or 0)
+            except ValueError:
+                demo_days = 0
+            if 7 <= demo_days <= 400:
+                from datetime import timedelta
+                cut = (h["as_of"] - timedelta(days=demo_days)).isoformat()
+                h["transactions"] = [t for t in h["transactions"] if t["date"] >= cut]
             o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings=req.safe_settings())
             o["source"] = {"kind": "demo", "persona": synthetic.PERSONAS[req.persona_id].__dict__}
         elif req.source == "csv":

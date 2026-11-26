@@ -95,6 +95,7 @@ export type Txn = {
 export type Recurring = {
   merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
   last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription" | "tax"; logo?: string | null;
+  assumed?: boolean;                 // projected from a single sighting in a thin history: an estimate, not a confirmed rhythm
   price_change: { from_cents: number; to_cents: number; date: string } | null;
   merchant_info?: { website: string | null; manage_url: string | null; manage_label: string | null; phone: string | null; tip: string | null; search_url: string };
 };
@@ -111,6 +112,7 @@ export type Overview = {
   spending: { month: string; total_cents: number; prior_months: string[]; usual_to_date_cents?: number; categories: { id: string; name: string; cents: number; prior_avg_cents: number }[] };
   recurring: Recurring[];
   upcoming: Recurring[];
+  assumed_bills?: Recurring[];        // fixed essentials seen once in a thin history, projected monthly (estimates)
   income: { monthly_avg_cents: number; variability: number; irregular: boolean };
   insights: Insight[];
   transactions: Txn[];
@@ -173,7 +175,7 @@ export type Member = { id: string; name: string; plan: "free" | "plus"; plan_unt
 export type Rule = { match: string; category?: string; merchant?: string };
 export type GoalSpec = { id?: string; kind: "cap"; category: string | null; subcategory: string | null; cents: number; label: string };
 export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over" };
-export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income"; logo?: string | null }[] }[]; low: { date: string; cents: number }; income_counted: string[]; start_cents: number;
+export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income"; logo?: string | null; assumed?: boolean }[] }[]; low: { date: string; cents: number }; income_counted: string[]; start_cents: number;
   safe_cents?: number | null; safe_until?: string | null };
 /** The member's tax setting. self_employed null = detect from estimated-tax payments. */
 export type TaxSetting = { self_employed: boolean | null; rate_pct: number };
@@ -188,7 +190,8 @@ export type SafeToSpend = {
   cash_cents: number;                 // spendable cash (available_cents)
   bills_cents: number;                // bills due by `until`, plus bills_after_income_cents
   bills_after_income_cents: number;   // later bills (within 30 days) the coming paychecks won't cover; already in bills_cents
-  bills: { merchant: string; cents: number; date: string; account_id: string; logo?: string | null; kind: string }[];  // due by `until`
+  bills: { merchant: string; cents: number; date: string; account_id: string; logo?: string | null; kind: string; assumed?: boolean }[];  // due by `until`
+  assumed_cents?: number;             // of bills_cents, the part projected from charges seen once (thin history estimate)
   tax_cents: number;                  // set aside for tax (estimate); 0 unless self_employed
   tax_estimate_cents: number;         // before subtracting tax_held_cents
   tax_held_cents: number;             // already in a tax savings account

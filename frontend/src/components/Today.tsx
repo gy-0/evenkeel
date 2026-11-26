@@ -77,12 +77,20 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
   const m = (c: number) => money(c, cur, true);
   const rows: { key: string; label: string; hint: string; cents: number; action?: { label: string; on: () => void } }[] = [
     { key: "cash", label: zh ? "现在能用的现金" : "Cash you can use today", hint: zh ? "支票和储蓄账户的可用余额" : "Available in checking and savings", cents: s.cash_cents },
-    { key: "bills", label: zh ? `${when}前要付的账单` : `Bills due before ${when}`, hint: zh ? "按过去的规律预计的固定支出和订阅" : "Recurring bills and subscriptions, from their past rhythm", cents: -s.bills_cents,
+    { key: "bills", label: zh ? `${when}前要付的账单` : `Bills due before ${when}`,
+      hint: (s.assumed_cents ?? 0) > 0
+        ? (zh ? `其中 ${money(s.assumed_cents ?? 0, cur)} 是按单次扣款保守估计的固定开支（房租、保险、贷款），等它们重复出现后会换成准确数字` : `${money(s.assumed_cents ?? 0, cur)} of this is fixed costs estimated from single charges (rent, insurance, loans) until they repeat`)
+        : (zh ? "按过去的规律预计的固定支出和订阅" : "Recurring bills and subscriptions, from their past rhythm"),
+      cents: -s.bills_cents,
       action: onBills ? { label: zh ? "看账单" : "See bills", on: onBills } : undefined },
     ...(s.self_employed || s.tax_cents > 0 ? [{ key: "tax", label: zh ? `留给税（${s.tax_rate_pct}%）` : `Taxes set aside (${s.tax_rate_pct}%)`,
       hint: zh ? "按你自己交税的收入估算，已扣除本季已预缴的部分" : "On income you pay your own taxes on, less what you've already paid this quarter", cents: -s.tax_cents }] : []),
     { key: "cushion", label: zh ? `安全垫（${s.cushion_months} 个月必需开支）` : `Cushion (${s.cushion_months} ${s.cushion_months === 1 ? "month" : "months"} of essentials)`,
-      hint: s.irregular ? (zh ? "收入不太稳定，所以多留了一些" : "Your income varies, so a little more is kept aside") : (zh ? "房租、水电、保险、买菜、交通这些必需开支" : "Rent, utilities, insurance, groceries, transport"), cents: -s.cushion_cents },
+      hint: s.irregular
+        ? (zh ? "收入不太稳定，所以多留了一些" : "Your income varies, so a little more is kept aside")
+        : s.cushion_months === 1.5 && s.cushion_source === "auto"
+          ? (zh ? "记录还不够判断收入稳不稳，先按偏保守留" : "Too little history to tell how steady income is, so a little extra is kept")
+          : (zh ? "房租、水电、保险、买菜、交通这些必需开支" : "Rent, utilities, insurance, groceries, transport"), cents: -s.cushion_cents },
   ];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -143,6 +151,11 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
   const lowI = vals.indexOf(min);
   const ins = days.flatMap((x) => x.events).filter((e) => e.kind === "income").reduce((s, e) => s + e.cents, 0);
   const outs = -days.flatMap((x) => x.events).filter((e) => e.kind !== "income").reduce((s, e) => s + e.cents, 0);
+  const billEvents = days.flatMap((x) => x.events).filter((e) => e.kind === "bill");
+  const allAssumed = billEvents.length > 0 && billEvents.every((e) => e.assumed) && ins === 0;
+  const emptyRibbon = billEvents.length === 0 && ins === 0;
+  // A flat line with a "lowest" label is noise: the low point only means something once money actually moves.
+  const flat = min === max;
   const whole = (c: number) => money(c, cur).replace(/\.\d\d$/, "");
   return (
     <section aria-label={zh ? "未来 14 天" : "The next two weeks"}>
@@ -172,17 +185,17 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
                   </p>
                   <p className={cn("figure mx-auto mt-0.5 flex size-7 items-center justify-center rounded-full text-[19px]", isToday && "bg-foreground text-background")}>{dt.getDate()}</p>
                   <div className="h-12 shrink-0">
-                    {i === lowI && <p className="tnum mt-0.5 whitespace-nowrap text-center text-[10.5px] leading-tight text-muted-foreground">{zh ? "最低" : "Lowest"}<br /><span className="text-foreground">{whole(x.cents)}</span></p>}
+                    {i === lowI && !flat && <p className="tnum mt-0.5 whitespace-nowrap text-center text-[10.5px] leading-tight text-muted-foreground">{zh ? "最低" : "Lowest"}<br /><span className="text-foreground">{whole(x.cents)}</span></p>}
                   </div>
                   <ul className="mt-auto space-y-1">
                     {x.events.slice(0, 3).map((e, k) => (
                       <motion.li key={k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.03, duration: 0.35, ease }}>
                         <button type="button" disabled={e.kind === "income" || !onBill} onClick={() => onBill?.(e.label)}
-                          aria-label={`${pretty(e.label)} ${money(Math.abs(e.cents), cur, true)} on ${day(x.date, false)}`}
+                          aria-label={`${pretty(e.label)} ${money(Math.abs(e.cents), cur, true)} on ${day(x.date, false)}${e.assumed ? (zh ? "，预估" : " (estimate)") : ""}`}
                           className="flex w-full flex-col items-center gap-0.5 rounded-lg py-1 transition-colors enabled:hover:bg-muted">
-                          <MerchantLogo name={e.label} logo={e.logo} size="sm" className="size-6 text-[9px]" />
-                          <span data-amount className={cn("tnum whitespace-nowrap text-[11px] leading-none tracking-[-0.01em]", e.cents > 0 ? "font-medium text-emerald-600" : "text-foreground/80")}>
-                            {e.cents > 0 ? "+" : "−"}{whole(Math.abs(e.cents))}
+                          <MerchantLogo name={e.label} logo={e.logo} size="sm" className={cn("size-6 text-[9px]", e.assumed && "opacity-70")} />
+                          <span data-amount className={cn("tnum whitespace-nowrap text-[11px] leading-none tracking-[-0.01em]", e.cents > 0 ? "font-medium text-emerald-600" : "text-foreground/80", e.assumed && "italic opacity-75")}>
+                            {e.cents > 0 ? "+" : "−"}{whole(Math.abs(e.cents))}{e.assumed ? "*" : ""}
                           </span>
                         </button>
                       </motion.li>
@@ -195,6 +208,20 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
           </ol>
         </div>
       </div>
+      {allAssumed && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {zh
+            ? "标 * 的是按单次扣款保守估计的固定开支（房租、保险、贷款）；等它们再出现一次，就会换成准确的规律。"
+            : "Rows marked * are fixed costs estimated from a single charge (rent, insurance, loans). Once they repeat, the exact rhythm replaces the estimate."}
+        </p>
+      )}
+      {emptyRibbon && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {zh
+            ? "还没有看出固定的账单和收入节奏——记录攒够后，这里会出现未来两周的进出。"
+            : "No bill or income rhythm is visible yet — as history builds, the next two weeks fill in here."}
+        </p>
+      )}
     </section>
   );
 }

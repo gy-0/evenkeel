@@ -208,8 +208,12 @@ def _actions(o: dict, leaks: dict, optimize: dict) -> dict:
     cur = o["currency"]
     out: list[dict] = []
 
+    # Moving money out of checking is only sound advice once bills are actually known. While the number is
+    # provisional (a thin first link), the move stays out of the ranking: the surprise rent it can't see yet
+    # is exactly what the checking balance is for.
+    provisional = bool((o.get("cash", {}).get("safe") or {}).get("provisional"))
     idle = optimize.get("idle_cash", {})
-    if idle.get("missed_yearly_cents", 0) >= 5000 and idle.get("excess_cents", 0) > 0:
+    if not provisional and idle.get("missed_yearly_cents", 0) >= 5000 and idle.get("excess_cents", 0) > 0:
         out.append({
             "id": "idle-cash",
             "kind": "idle_cash",

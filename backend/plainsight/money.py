@@ -308,6 +308,72 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
     return out
 
 
+# Charges in these subcategories are the fixed monthly costs of staying housed, insured, schooled and debt-serviced:
+# when the history is too thin for recurring() to confirm them, the safest honest assumption is that they repeat monthly.
+ASSUMED_MONTHLY = (
+    "RENT_AND_UTILITIES_RENT",
+    "GENERAL_SERVICES_INSURANCE",
+    "GENERAL_SERVICES_EDUCATION",
+)
+ASSUMED_LOAN = re.compile(r"auto pmt|auto finance|student loan|navient|mortgage|heloc|personal loan", re.I)
+
+
+def assumed_monthly_bills(txns: list[dict], as_of: date, recurring_items: list[dict]) -> list[dict]:
+    """Fixed monthly essential charges seen too few times for recurring() to confirm them.
+
+    recurring() needs at least two or three sightings, so a first bank link (30-90 days) can miss rent or a loan
+    payment entirely, and the safe-to-spend number would silently treat that money as spendable. Any posted charge
+    in a fixed-essential subcategory, not already explained by a detected recurring item or a Plaid stream, is
+    projected forward on a monthly rhythm and marked `assumed` so every screen can show it as an estimate, and
+    hiding works the same way as for a real bill. Utilities and other variable charges are never assumed:
+    overestimating them teaches people the number is padded.
+    """
+    seen = {merchant_key(r["merchant"]) for r in recurring_items}
+    by: dict[str, list[dict]] = defaultdict(list)
+    for t in txns:
+        if t["amount_cents"] >= 0 or not counts_as_flow(t) or t["category"] == "GOVERNMENT_AND_NON_PROFIT" or is_card_payment(t):
+            continue
+        sub = t.get("subcategory") or ""
+        fixed = sub in ASSUMED_MONTHLY or (t["category"] == "LOAN_PAYMENTS" and bool(ASSUMED_LOAN.search(t["name"])))
+        if fixed and -t["amount_cents"] >= 2000:
+            by[t["account_id"] + "|" + merchant_key(t.get("merchant") or t["name"])].append(t)
+    out = []
+    for key, rows in by.items():
+        rows.sort(key=lambda t: t["date"])
+        name = rows[-1].get("merchant") or rows[-1]["name"]
+        if merchant_key(name) in seen:
+            continue
+        if len(rows) >= 2:
+            # Two sightings that still failed recurring(): the gap was irregular or far from a month, so monthly is not an honest guess.
+            a, b = (date.fromisoformat(t["date"]) for t in rows[-2:])
+            if not 24 <= (b - a).days <= 38:
+                continue
+        r = {"interval_days": 30, "interval_months": 1, "day_of_month": date.fromisoformat(rows[-1]["date"]).day}
+        nxt = next_charge(r, date.fromisoformat(rows[-1]["date"]))
+        while nxt < as_of:
+            nxt = next_charge(r, nxt)
+        out.append({
+            "merchant": name,
+            "category": rows[-1]["category"],
+            "category_name": CATEGORY_NAMES.get(rows[-1]["category"], "Other"),
+            "cadence": "monthly",
+            "amount_cents": -rows[-1]["amount_cents"],
+            "monthly_cents": -rows[-1]["amount_cents"],
+            "variable": False,
+            "last_date": rows[-1]["date"],
+            "next_date": nxt.isoformat(),
+            **r,
+            "count": len(rows),
+            "account_id": rows[-1]["account_id"],
+            "logo": rows[-1].get("logo"),
+            "price_change": None,
+            "kind": "bill",
+            "assumed": True,
+        })
+    out.sort(key=lambda r: -r["monthly_cents"])
+    return out
+
+
 PLAID_FREQ = {  # Plaid frequency -> (our cadence, months per step or None, days per step, charges per month)
     "WEEKLY": ("weekly", None, 7, 52 / 12), "BIWEEKLY": ("every 2 weeks", None, 14, 26 / 12),
     "SEMI_MONTHLY": ("twice a month", None, 15, 2.0), "MONTHLY": ("monthly", 1, 30, 1.0), "ANNUALLY": ("yearly", 12, 365, 1 / 12),
@@ -511,12 +577,13 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     if streams:
         home = {a["id"] for a in accounts if (a.get("currency") or currency) == currency}
         rec = merge_recurring(rec, [r for r in from_plaid_streams(streams, txns, as_of) if r["account_id"] in home])
+    assumed = assumed_monthly_bills(txns, as_of, rec)
     from .merchants import info as merchant_info  # late import keeps the module graph simple
     for r in rec:
         r["merchant_info"] = merchant_info(r["merchant"], r.get("logo"))
     horizon = as_of + timedelta(days=30)
     upcoming = []
-    for r in rec:
+    for r in rec + assumed:
         d = date.fromisoformat(r["next_date"])
         while d <= horizon:
             upcoming.append({**r, "next_date": d.isoformat()})
@@ -558,6 +625,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     home_txns = [t for t in txns if t["account_id"] in home_ids]
     result = {
         "as_of": as_of.isoformat(),
+        "assumed_bills": assumed,
         "currency": currency,
         "institutions": [{**i, "logo": i.get("logo") or logos.url(logos.domain_from_url(i.get("website")) or logos.bank_domain(i.get("name") or ""))} for i in institutions],
         "accounts": sorted(({k: v for k, v in a.items() if k != "history"} for a in all_accts.values()), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
@@ -622,7 +690,7 @@ def _is_wage(t: dict) -> bool:
 
 def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict], txns: list[dict], essentials_cents: int,
                   irregular: bool, accounts: list[dict] | None = None, hidden: set[str] | list[str] | None = None,
-                  tax: dict | None = None, cushion_months: float | None = None) -> dict:
+                  tax: dict | None = None, cushion_months: float | None = None, irregular_unknown: bool = False) -> dict:
     """How much is safe to spend until money next comes in. Integer cents throughout.
 
         cents = cash − bills − tax − cushion
@@ -671,14 +739,17 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
     detected = bool(tax_items)
     self_employed = tax["self_employed"] if tax["self_employed"] is not None else detected
 
-    # Bills through `until`, then later bills the income before them won't cover.
+    # Bills through `until`, then later bills the income before them won't cover. Assumed bills (fixed essentials
+    # seen once in a thin history) count exactly like confirmed ones, but stay labelled as estimates everywhere.
     end = max(until, as_of + timedelta(days=FALLBACK_DAYS))
     by_day: dict[date, int] = defaultdict(int)
     bill_rows: list[dict] = []
     tax_due_in_window = 0
+    assumed_rows: list[dict] = []
     for r in recurring_items:
         if f'{r["account_id"]}|{r["merchant"]}' in hidden:
             continue
+        assumed_here = bool(r.get("assumed"))
         d = date.fromisoformat(r["next_date"])
         while d < as_of:
             d = next_charge(r, d)
@@ -688,8 +759,12 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
             else:
                 by_day[d] += r["amount_cents"]
                 if d <= until:
-                    bill_rows.append({"merchant": r["merchant"], "cents": r["amount_cents"], "date": d.isoformat(),
-                                      "account_id": r["account_id"], "logo": r.get("logo"), "kind": r.get("kind", "bill")})
+                    row = {"merchant": r["merchant"], "cents": r["amount_cents"], "date": d.isoformat(),
+                           "account_id": r["account_id"], "logo": r.get("logo"), "kind": r.get("kind", "bill")}
+                    if assumed_here:
+                        row["assumed"] = True
+                        assumed_rows.append(r)
+                    bill_rows.append(row)
             d = next_charge(r, d)
     bills_by_until = sum(v for d, v in by_day.items() if d <= until)
     later = 0
@@ -722,9 +797,10 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
                        and re.search(r"\btax", a.get("name") or "", re.I) and a["balance_cents"] > 0)
     tax_cents = max(0, tax_estimate - tax_held)
 
-    # Safety cushion.
+    # Safety cushion. Steady income keeps one month of essentials, irregular income keeps two. When the history
+    # is too thin to tell which it is, keep a month and a half: cautious without treating a first link as broken.
     chosen = clean_cushion_months(cushion_months)
-    months = chosen if chosen is not None else (2.0 if irregular else 1.0)
+    months = chosen if chosen is not None else (2.0 if irregular else 1.5 if irregular_unknown else 1.0)
     cushion = max(0, essentials_cents) * int(months * 2) // 2
 
     bills = bills_by_until + later
@@ -737,8 +813,13 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
     if not first:
         reason, reason_zh = "No transactions yet, so bills and income can't be predicted.", "还没有交易记录，无法预测账单和收入。"
     elif history_days < PROVISIONAL_DAYS:
-        reason = f"Only {history_days} days of history so far; bills and income may be missing until there are {PROVISIONAL_DAYS}."
-        reason_zh = f"目前只有 {history_days} 天的记录，满 {PROVISIONAL_DAYS} 天前可能漏掉部分账单和收入。"
+        if assumed_rows:
+            reason = (f"Only {history_days} days of history so far. Rent, insurance and loan payments seen once are counted as monthly "
+                      f"until they repeat twice, so this errs on the careful side.")
+            reason_zh = f"目前只有 {history_days} 天的记录。只出现过一次的房租、保险和贷款还款会先按每月一次保守计入，等它们重复出现后会更准。"
+        else:
+            reason = f"Only {history_days} days of history so far; bills and income may be missing until there are {PROVISIONAL_DAYS}."
+            reason_zh = f"目前只有 {history_days} 天的记录，满 {PROVISIONAL_DAYS} 天前可能漏掉部分账单和收入。"
 
     return {
         "cents": cents,
@@ -761,7 +842,9 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
         "cushion_cents": cushion,
         "cushion_months": months,
         "cushion_source": "user" if chosen is not None else "auto",
+        "irregular_unknown": irregular_unknown and not irregular,
         "essentials_cents": max(0, essentials_cents),
+        "assumed_cents": sum(a["amount_cents"] for a in {f'{a["account_id"]}|{a["merchant"]}': a for a in assumed_rows}.values()) if assumed_rows else 0,
         "irregular": irregular,
         "history_days": history_days,
         "provisional": reason is not None,
@@ -777,13 +860,79 @@ def _profile_essentials(o: dict, txns: list[dict]) -> int:
     return profile(o, txns)["essentials_ex_tax_cents"]
 
 
+def profile_prudence(o: dict, txns: list[dict]) -> tuple[int, bool, bool]:
+    """The inputs safe_to_spend can't guess from averages alone: (essentials per month, irregular income, unknown).
+
+    Essentials: the full-month average from `advisor.profile`, but never less than the observed essential spending
+    projected to a full month. A first bank link is one partial month; treating it as a whole month zeroes rent for
+    everyone who paid it before the window, and the cushion silently collapses. The window projection shrinks 15%
+    because not every week has an insurance payment.
+
+    Irregular: monthly income variability over a rolling 90-day window instead of whole months, so two sparse
+    months read correctly as irregular. Unknown is true when there aren't three full months of history and the
+    90-day window can't decide either: safe_to_spend then keeps a month and a half of cushion instead of one.
+    """
+    from .advisor import profile  # late import: advisor builds on this module
+    prof = profile(o, txns)
+    essentials = prof["essentials_ex_tax_cents"]
+    as_of = date.fromisoformat(o["as_of"])
+    posted = [t for t in txns if counts_as_flow(t) and not t.get("pending") and (t.get("currency") or o["currency"]) == o["currency"]]
+    if posted:
+        first = min(date.fromisoformat(t["date"]) for t in posted)
+        span_days = max(1, (as_of - first).days + 1)
+        from .advisor import _essential  # same definition of essentials as the profile
+        ess_obs = -sum(t["amount_cents"] for t in posted if t["amount_cents"] < 0 and _essential(t)
+                       and t["category"] != "GOVERNMENT_AND_NON_PROFIT")
+        projected = int(ess_obs * 30.44 / span_days * 0.85)
+        essentials = max(essentials, projected)
+
+    # Income steadiness. Whole-month variability (o.income.irregular) needs three full months, so a first bank
+    # link can't confirm or deny it. The honest statement then is "unknown", and safe_to_spend sizes the cushion
+    # between steady and irregular. A 45-day income-free gap inside a shorter history is evidence on its own:
+    # steady pay never disappears that long, so that reads irregular even without three full months.
+    irregular = bool(o.get("income", {}).get("irregular"))
+    unknown = False
+    if posted:
+        first = min(date.fromisoformat(t["date"]) for t in posted)
+        hist_days = (as_of - first).days + 1
+        full_months = len([f for f in o.get("cash_flow", []) if not f.get("partial")])
+        if not irregular and hist_days >= 45:
+            in_days = sorted(date.fromisoformat(t["date"]) for t in posted if t["amount_cents"] > 0 and t["category"] == "INCOME")
+            if in_days:
+                gaps = [first] + in_days + [as_of]
+                longest = max((b - a).days for a, b in zip(gaps, gaps[1:]))
+                # A gap that covers most of the observed history is irregular income however short the history is:
+                # salaried pay never disappears for that long. 45 days at 90 days of history, 30 at 45.
+                if longest >= max(30, int(hist_days * 0.5)):
+                    irregular = True
+        if full_months < 3 and hist_days < 92:
+            unknown = not irregular
+            if unknown:
+                # A confirmed steady paycheck rhythm is itself the evidence of steadiness; thin history or not,
+                # it answers the question whole-month variability couldn't.
+                from .plan import paychecks  # late import: plan builds on this module
+                if paychecks(posted, as_of):
+                    unknown = False
+    return max(0, essentials), irregular, unknown
+
+
+def merged_items(o: dict) -> list[dict]:
+    """Confirmed recurring items plus the assumed monthly bills they don't already explain."""
+    items = list(o.get("recurring", []))
+    seen = {merchant_key(r["merchant"]) for r in items}
+    items += [r for r in o.get("assumed_bills", []) if merchant_key(r["merchant"]) not in seen]
+    return items
+
+
 def apply_safe(o: dict, txns: list[dict], hidden: set[str] | list[str] | None = None, tax: dict | None = None,
                cushion_months: float | None = None) -> dict:
     """Compute the safe-to-spend number for an overview and store it on `o["cash"]` (with the legacy mirrors
     free_cents, cushion_cents and cushion_months). Returns it."""
-    safe = safe_to_spend(date.fromisoformat(o["as_of"]), o["cash"]["available_cents"], o.get("recurring", []), txns,
-                         _profile_essentials(o, txns), bool(o.get("income", {}).get("irregular")), o.get("accounts"),
-                         hidden=hidden, tax=tax, cushion_months=cushion_months)
+    essentials, irregular, unknown = profile_prudence(o, txns)
+    items = merged_items(o)
+    safe = safe_to_spend(date.fromisoformat(o["as_of"]), o["cash"]["available_cents"], items, txns,
+                         essentials, irregular, o.get("accounts"),
+                         hidden=hidden, tax=tax, cushion_months=cushion_months, irregular_unknown=unknown)
     o["cash"].update({"safe": safe, "free_cents": safe["cents"], "cushion_cents": safe["cushion_cents"], "cushion_months": safe["cushion_months"]})
     return safe
 
@@ -798,9 +947,10 @@ def safe_for(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
     if not hidden or set(hidden) <= have:
         return safe
     st = safe["settings"]
-    return safe_to_spend(date.fromisoformat(o["as_of"]), o["cash"]["available_cents"], o.get("recurring", []), txns,
-                         _profile_essentials(o, txns), bool(o.get("income", {}).get("irregular")), o.get("accounts"),
-                         hidden=have | set(hidden), tax=st["tax"], cushion_months=st["cushion_months"])
+    essentials, irregular, unknown = profile_prudence(o, txns)
+    return safe_to_spend(date.fromisoformat(o["as_of"]), o["cash"]["available_cents"], merged_items(o), txns,
+                         essentials, irregular, o.get("accounts"),
+                         hidden=have | set(hidden), tax=st["tax"], cushion_months=st["cushion_months"], irregular_unknown=unknown)
 
 
 def daily_balances(accts: dict[str, dict], txns: list[dict], as_of: date, max_days: int = 366) -> tuple[list[str], dict[str, list[int]]]:

@@ -224,7 +224,10 @@ def forecast(o: dict, txns: list[dict], hidden: set[str] | None = None, days: in
     for u in o["upcoming"]:
         if f'{u["account_id"]}|{u["merchant"]}' in hidden:
             continue
-        events.setdefault(u["next_date"], []).append({"label": u["merchant"], "cents": -u["amount_cents"], "kind": "bill", "logo": u.get("logo")})
+        event = {"label": u["merchant"], "cents": -u["amount_cents"], "kind": "bill", "logo": u.get("logo")}
+        if u.get("assumed"):
+            event["assumed"] = True
+        events.setdefault(u["next_date"], []).append(event)
     pays = paychecks(txns, as_of)
     end = as_of + timedelta(days=days)
     for p in pays:

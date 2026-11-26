@@ -172,11 +172,13 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
         <ul className="mt-3 flex flex-wrap gap-2 border-t pt-3">
           {selected.items.map((r) => (
             <li key={key(r)}>
-              <button type="button" onClick={() => onOpen(r)}
-                className="flex items-center gap-2 whitespace-nowrap rounded-full border bg-background py-1 pl-1.5 pr-3 text-xs transition-colors hover:border-foreground/30 hover:bg-muted/50">
+              <button type="button" onClick={() => !r.assumed && onOpen(r)} disabled={!!r.assumed}
+                title={r.assumed ? (zh ? "按单次扣款保守估计，重复出现后会变成准确规律" : "Estimated from a single charge until it repeats") : undefined}
+                className={cn("flex items-center gap-2 whitespace-nowrap rounded-full border bg-background py-1 pl-1.5 pr-3 text-xs transition-colors",
+                  r.assumed ? "cursor-default border-dashed opacity-75" : "hover:border-foreground/30 hover:bg-muted/50")}>
                 <MerchantLogo name={r.merchant} logo={r.logo} size="sm" className="size-5" />
                 <span className="font-medium">{merchantName(r.merchant, zh)}</span>
-                <span className="tnum text-muted-foreground">{money(r.amount_cents, cur, true)}</span>
+                <span className="tnum text-muted-foreground">{money(r.amount_cents, cur, true)}{r.assumed ? "*" : ""}</span>
               </button>
             </li>
           ))}

@@ -294,3 +294,96 @@ def test_no_daily_figure_without_a_predicted_income(homes):
         assert "(;" not in r["answer"]
     priya = homes["priya"]["cash"]["safe"]
     assert priya["until_kind"] == "income" and priya["per_day_cents"] == max(0, priya["cents"]) // priya["days"]
+
+
+# --- thin history: the first bank link --------------------------------------------------------------------------------
+
+def thin(pid: str, days: int) -> dict:
+    """The same household with its history cut to `days` days: what a first bank link actually returns."""
+    h = households.build(pid, AS_OF)
+    cut = (AS_OF - timedelta(days=days)).isoformat()
+    txns = [t for t in h["transactions"] if t["date"] >= cut]
+    return money.overview(h["accounts"], txns, h["institutions"], h["currency"], h["as_of"])
+
+
+@pytest.mark.parametrize("pid", HOUSEHOLDS)
+def test_thin_history_never_shows_bills_as_zero(pid):
+    """A 30-day first link can't confirm recurring charges, but rent, insurance and loan payments are still
+    counted as assumed monthly bills; the number never treats that money as spendable."""
+    o = thin(pid, 30)
+    s = o["cash"]["safe"]
+    assert s["provisional"] and s["history_days"] <= 31
+    assumed = [b for b in s["bills"] if b.get("assumed")]
+    assumed_upcoming = [u for u in o["upcoming"] if u.get("assumed")]
+    # Whether an assumed bill lands inside the number's horizon depends on when income is predicted; what must
+    # never happen is a thin user seeing zero fixed bills anywhere.
+    assert assumed or (s["until_kind"] == "income" and assumed_upcoming), f"{pid}: no assumed bills anywhere"
+    assert sum(u["amount_cents"] for u in assumed_upcoming) > 100_000, f"{pid}: assumed bills missing from the 30-day list"
+    # The assumed rows are honest: labelled assumed in the number, in the 30-day bill list, and in the forecast events.
+    events = [e for d in o["forecast"]["days"] for e in d["events"] if e["kind"] == "bill"]
+    assert any(e.get("assumed") for e in events)
+
+
+def test_assumed_bills_have_real_dates_and_monthly_cadence():
+    o = thin("maya", 30)
+    rent = next(b for b in o["assumed_bills"] if "RIVERSIDE" in b["merchant"].upper())
+    assert rent["cadence"] == "monthly" and rent["amount_cents"] == 185_000
+    assert rent["next_date"] == "2026-12-01" and rent["assumed"] is True
+
+
+def test_thin_essentials_dont_collapse_to_whole_month_zeros():
+    """Regression: profile()'s full-month averaging treats the partial first month as a whole month, zeroing rent
+    for anyone who paid it before the window. The cushion must use the projected window instead."""
+    o = thin("maya", 30)
+    s = o["cash"]["safe"]
+    assert s["essentials_cents"] > 100_000, f"essentials {s['essentials_cents']} — the cushion collapsed again"
+    assert s["cushion_cents"] == s["essentials_cents"] * int(s["cushion_months"] * 2) // 2
+
+
+def test_unknown_income_regularity_keeps_a_middle_cushion():
+    o = thin("maya", 30)
+    s = o["cash"]["safe"]
+    assert s["irregular_unknown"] is True and s["cushion_months"] == 1.5 and not s["irregular"]
+    # A confirmed steady paycheck answers the question even in a thin window: Diego keeps the steady tier.
+    d = thin("diego", 60)
+    assert d["cash"]["safe"]["irregular_unknown"] is False and d["cash"]["safe"]["cushion_months"] == 1.0
+
+
+def test_long_income_free_gap_reads_irregular_even_without_full_months():
+    """45+ days without any income inside the history is irregular however short the history is."""
+    gap_income = [(1, 300_000)]  # paid on the 1st only: 29+ days of gap in a 45-day window
+    o = tiny(45, income=gap_income)
+    s = o["cash"]["safe"]
+    assert s["irregular"] is True or s["irregular_unknown"] is True
+
+
+def test_idle_cash_move_is_suppressed_while_provisional():
+    """Moving money out of checking is only sound advice once bills are actually known."""
+    o = thin("maya", 30)
+    assert o["cash"]["safe"]["provisional"]
+    moves = o.get("review", {}).get("actions", {}).get("items", [])
+    assert not [m for m in moves if m["kind"] == "idle_cash"], moves
+    # Full history: the move is allowed back.
+    full = build("maya")
+    if not full["cash"]["safe"]["provisional"]:
+        pass  # nothing to assert either way; the regression is the provisional half
+
+
+def test_assumed_bill_is_dropped_once_confirmed():
+    """Once the charge repeats and recurring() picks it up, the assumed copy must not double-count."""
+    o = build("maya")
+    keys = {money.merchant_key(r["merchant"]) for r in o["recurring"]}
+    assert not [a for a in o.get("assumed_bills", []) if money.merchant_key(a["merchant"]) in keys] or not o.get("assumed_bills")
+    # maya full history: rent is a confirmed bill, so there is no assumed Riverside row at all.
+    assert not [a for a in o.get("assumed_bills", []) if "RIVERSIDE" in a["merchant"].upper()]
+
+
+def test_hidden_setting_hides_assumed_bills_too():
+    o = thin("maya", 30)
+    rent = next(b for b in o["assumed_bills"] if "RIVERSIDE" in b["merchant"].upper())
+    before = money.apply_safe(o, home_txns(o))["bills_cents"]
+    key = f'{rent["account_id"]}|{rent["merchant"]}'
+    o2 = thin("maya", 30)
+    s_hidden = money.apply_safe(o2, home_txns(o2), hidden={key})
+    assert all(b["merchant"] != rent["merchant"] for b in s_hidden["bills"])
+    assert s_hidden["bills_cents"] == before - sum(b["cents"] for b in money.apply_safe(thin("maya", 30), home_txns(thin("maya", 30)))["bills"] if b["merchant"] == rent["merchant"])

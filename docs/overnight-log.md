@@ -2,6 +2,29 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 42 — A first bank link can no longer be told to spend the rent (thin-data P0)
+
+**Why.** A real first bank link brings 30–90 days of history. In that state the core number was silently wrong in three compounding ways, verified on truncated households (Maya at 30 days read "$43,728 safe to spend" — essentially her entire cash balance):
+
+1. **Bills vanished.** `recurring()` needs two or three sightings of a charge, so in a 30-day window rent, insurance, tuition and loan payments were all invisible: bills due came to $0. The provisional label said "bills may be missing" while the giant number spent them anyway.
+2. **The cushion collapsed.** `profile()` averages full calendar months, so the partial first month counted as a whole month and rent fell outside every average: Maya's month of essentials computed as $121.
+3. **Income steadiness was unknowable but treated as steady.** Whole-month variability needs three full months, so a first link got the steady-income one-month cushion by default.
+
+On top of that, "Needs you" cheerfully suggested moving thousands out of checking into high-yield savings — money that included the rent Plainsight couldn't see yet.
+
+**Fixed.**
+
+- **Assumed monthly bills** (`money.assumed_monthly_bills`). Fixed essential charges — rent, insurance, tuition, non-card loan payments — seen once in a thin history are projected forward monthly and counted in the number exactly like confirmed bills, but marked `assumed` end to end. They never appear as confirmed ledger entries, dedupe against real recurring items (no double counting), honor the user's hidden-bills setting, and stop appearing the moment the charge repeats and the real detector takes over. Overestimation is deliberately impossible for variable costs (utilities, groceries): they are never assumed, because padding the number teaches people not to trust it.
+- **Essentials floor.** The cushion's month-of-essentials is now never less than observed essential spending projected to a full month (shrunk 15%, since not every week holds an insurance payment). Maya's 30-day essentials went from $121 to $2,850.
+- **Unknown income steadiness keeps 1.5 months of cushion** — the middle tier between steady (1) and irregular (2) — unless a steady paycheck rhythm is detected (Diego's café job) or a 30+-day income-free gap inside the history proves irregularity early (Maya). Diego keeps the right light cushion; Maya's thickens fast.
+- **Idle-cash advice is suppressed while the number is provisional.** "Move $25k to high-yield savings" before the rent is even visible was the single most dangerous sentence in the product for a first-link user.
+- **Honest presentation everywhere.** Estimated ribbon entries render italic with `*` and a plain-language footnote in English and Chinese; the safe-to-spend breakdown says how much of the bills figure is estimated; the provisional line now says plainly "counted as monthly until they repeat twice, so this errs on the careful side"; the flat-line ribbon no longer shows a meaningless "Lowest" label, and an empty ribbon explains itself instead of drawing a straight line.
+- **`PLAINSIGHT_DEMO_HISTORY_DAYS`** truncates demo households server-side (synthetic data only), so thin-data states are exercisable end to end — the Playwright config runs a second backend on 8766 at 35 days.
+
+Before/after, Maya with 30 days of history: "$43,728 safe, bills $0, cushion $121, move your idle cash" → "$37,585 safe, bills $1,988 (rent + insurance, marked as estimates), cushion $4,276, no move-money advice".
+
+**Verification.** Backend 259 passed (+10: thin-data contract, assumed-bill dates and dedupe, essentials floor, cushion tiers, hidden-bill interaction, idle-cash suppression). End-to-end 86/86 passed (+5 thin-data UI tests: EN/ZH estimate copy, ribbon asterisks, breakdown explanation, idle-cash absence). Before/after screenshots in `docs/screenshots/overnight/thin-data/` (before shots are the `thin30` captures, after shots `thin30-after`).
+
 ## Batch 41 — Ask overhaul from owner feedback (bugs, honesty, texture)
 
 **Why.** The owner walked through Ask and found a chain of real problems: a goal re-ask bug, fake thinking steps, mobile sheet breakage, and typography without texture.
