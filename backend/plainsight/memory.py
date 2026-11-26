@@ -57,11 +57,17 @@ REMEMBER_EN = re.compile(
 REMEMBER_ZH = re.compile(r"^(?:请)?(?:帮我)?记住[：:，,]?\s*(?P<fact>.+?)\s*$")
 
 
+# A memory is one fact. When the message is compound — "remember X, and how much can I spend?" —
+# only the first clause is the fact; the money question stays a money question.
+CLAUSE = re.compile(r"\s+(?:—|--|–|;)\s+|,\s+and\s+|\s+and also\s+|[，；]|还有[，,]?|另外[，,]?")
+
+
 def remember_fact(question: str) -> str | None:
     """The fact a 'remember that…' message asks to store, or None when the message isn't one."""
     q = question.strip()
     for pattern in (REMEMBER_EN, REMEMBER_ZH):
         m = pattern.match(q)
         if m:
-            return clean_fact(m.group("fact"))
+            fact = CLAUSE.split(m.group("fact"))[0]
+            return clean_fact(fact)
     return None

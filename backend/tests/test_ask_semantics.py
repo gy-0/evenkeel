@@ -192,3 +192,70 @@ def test_no_tool_offers_cash_minus_bills_as_spendable(homes):
         for name, args in (("safe_to_spend", {}), ("cash", {}), ("can_afford", {"amount_dollars": 3000}), ("can_afford", {})):
             res, _ = agent._run_tool(name, args, "q", o, txns, set())
             assert bad not in json.dumps(agent._brief(res), ensure_ascii=False), (name, args)
+
+
+# --- memory semantics: what the planner may and may not do with what you told it ------------------------------------
+
+def test_memory_enters_the_prompt_exactly_once_with_its_guardrail(homes, monkeypatch):
+    o = homes["maya"]
+    seen = script(monkeypatch, [call("safe_to_spend"), {"content": "ok"}, {"content": "ok"}, {"content": "ok"}, {"content": "ok"}, {"content": "ok"}, {"content": "ok"}])
+    agent.run("how much can I spend?", o, o["transactions"], set(), memory=["rent is due on the 1st", "I'm expecting a baby in March"])
+    system = seen[0][0]["content"]
+    assert system.count("Things the user asked you to remember") == 1
+    assert "rent is due on the 1st" in system and "I'm expecting a baby in March" in system
+    assert "never as facts to invent numbers" in system          # the fence travels with the facts
+    assert "when none matter, don't mention them" in system      # and so does the anti-padding rule
+
+
+def test_no_memory_means_no_memory_block(homes, monkeypatch):
+    o = homes["maya"]
+    seen = script(monkeypatch, [call("safe_to_spend"), {"content": "ok"}, {"content": "ok"}, {"content": "ok"}, {"content": "ok"}, {"content": "ok"}, {"content": "ok"}])
+    agent.run("how much can I spend?", o, o["transactions"], set(), memory=[])
+    assert "Things the user asked you to remember" not in seen[0][0]["content"]
+
+
+def test_compound_remember_stores_only_the_fact_clause(homes):
+    """'remember X — and how much can I spend?' must never store the money question as part of the fact.
+    The remember interception answers the proposal alone; the money question is re-asked as its own turn."""
+    o = homes["maya"]
+    r = ask.answer("remember that I'm moving to Austin in June — and how much can I spend?", o, use_llm=False)
+    assert r["intent"] == "remember"
+    assert r["memory"]["fact"] == "I'm moving to Austin in June"
+    assert "spend" not in r["memory"]["fact"]
+    zr = ask.answer("记住我下个月要搬家，另外我能放心花多少？", o, use_llm=False)
+    assert zr["memory"]["fact"] == "我下个月要搬家"
+
+
+def test_remember_tool_result_carries_the_proposal_when_the_agent_remembers(homes, monkeypatch):
+    """When the model itself calls remember mid-conversation, the proposal rides the answer out."""
+    o = homes["maya"]
+    script(monkeypatch, [call("remember", fact="I'm moving to Austin in June"),
+                         {"content": "Noted for your confirmation."}, {"content": "Noted for your confirmation."},
+                         {"content": "Noted for your confirmation."}, {"content": "Noted for your confirmation."}, {"content": "Noted for your confirmation."}])
+    r = agent.run("I'm moving to Austin in June, keep that in mind", o, o["transactions"], set())
+    assert r is not None and r.get("memory", {}).get("fact") == "I'm moving to Austin in June"
+
+
+def test_corrected_income_changes_the_tax_base_end_to_end(homes):
+    """The semantic chain a member expects: mark a deposit not-income, and the tax set-aside must shrink."""
+    o = homes["maya"]
+    if not o["cash"]["safe"].get("self_employed"):
+        pytest.skip("Maya is not self-employed in this build")
+    before = o["cash"]["safe"]["tax_cents"]
+    txns = [dict(t) for t in o["transactions"]]
+    hit = False
+    for t in txns:
+        if t["amount_cents"] > 0 and t["category"] == "INCOME":
+            t["_income"] = False
+            hit = True
+    assert hit
+    o2 = money.overview(o["accounts"], txns, o["institutions"], o["currency"], date.fromisoformat(o["as_of"]), settings={"tax": {"self_employed": True, "rate_pct": 25}})
+    after = o2["cash"]["safe"]["tax_cents"]
+    assert after < before or after == 0
+
+
+def test_memory_never_turns_a_money_question_into_a_remember(homes):
+    """Asking about rent you pay is a spending question even though memory mentions rent."""
+    o = homes["maya"]
+    r = ask.answer("how much is my rent?", o, use_llm=False, memory=[{"id": "a", "text": "rent is due on the 1st"}])
+    assert r["intent"] != "remember"
