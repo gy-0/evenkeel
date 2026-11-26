@@ -78,7 +78,7 @@ def test_contract_shape_and_identity(homes, pid):
     assert s["until_kind"] in ("income", "30d") and s["days"] >= 1
     assert date.fromisoformat(s["until"]) == AS_OF + timedelta(days=s["days"])
     assert s["cents"] == s["cash_cents"] - s["bills_cents"] - s["tax_cents"] - s["cushion_cents"]
-    assert s["per_day_cents"] == max(0, s["cents"]) // s["days"]
+    assert s["per_day_cents"] == (max(0, s["cents"]) // s["days"] if s["until_kind"] == "income" else 0)
     assert s["cash_cents"] == c["available_cents"]
     # Legacy mirrors, so older screens can't disagree.
     assert c["free_cents"] == s["cents"] and c["cushion_cents"] == s["cushion_cents"] and c["cushion_months"] == s["cushion_months"]
@@ -279,3 +279,18 @@ def test_landing_snapshot_uses_the_safe_number():
         snap = client.get(f"/api/demo_snapshot/{pid}").json()
         o = client.post("/api/overview", json={"source": "demo", "persona_id": pid}).json()
         assert snap["safe_cents"] == max(0, o["cash"]["safe"]["cents"])
+
+
+
+def test_no_daily_figure_without_a_predicted_income(homes):
+    """Maya's income can't be predicted: the 30-day fallback gets no per-day figure in the data or in Ask (EN and ZH)."""
+    o = homes["maya"]
+    s = o["cash"]["safe"]
+    assert s["until_kind"] == "30d" and s["per_day_cents"] == 0 and s["cents"] > 0
+    for q in ("How much can I safely spend?", "我现在能放心花多少？"):
+        r = ask.answer(q, o, use_llm=False)
+        text = r["answer"] + " " + " ".join(f["label"] for f in r.get("facts", []))
+        assert "a day" not in text and "per day" not in text and "每天" not in text, text
+        assert "(;" not in r["answer"]
+    priya = homes["priya"]["cash"]["safe"]
+    assert priya["until_kind"] == "income" and priya["per_day_cents"] == max(0, priya["cents"]) // priya["days"]

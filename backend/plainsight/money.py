@@ -746,7 +746,8 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
         "until_kind": kind,
         "next_income": next_income,
         "days": days,
-        "per_day_cents": max(0, cents) // days,
+        # A daily figure only when the next income is predicted: a 30-day fallback window would invite spending it all.
+        "per_day_cents": max(0, cents) // days if kind == "income" else 0,
         "cash_cents": available_cents,
         "bills_cents": bills,
         "bills_after_income_cents": later,

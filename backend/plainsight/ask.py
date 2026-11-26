@@ -507,7 +507,7 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
     if zh:
         lead = "" if ni else "目前没有能确定的固定收入，所以按 30 天算。"
         when = f"到{zh_day(until)}（{ni['merchant']} 预计到账约 {m(ni['cents'])}）之前" if ni else f"到{zh_day(until)}前"
-        daily = f"，每天大约 {m(per_day)}" if sf["days"] > 1 else ""
+        daily = f"，每天大约 {m(per_day)}" if per_day > 0 and sf["days"] > 1 else ""
         bills_zh = f"这期间到期的账单 {m(bills)}" if not later else f"要留给账单的 {m(bills)}（含发薪后下一笔收入不够付的部分）"
         parts = (f"现金 {m(cash)}，减去{bills_zh}" + (f"、预留税款 {m(tax)}（按 {rate}% 估算）" if se else "")
                  + f"，再留出 {months:g} 个月的安全垫 {m(cushion)}")
@@ -525,7 +525,7 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
         if se:
             facts.append({"label": f"预留税款（按 {rate}% 估算）", "value": m(tax)})
         facts += [{"label": f"安全垫（{months:g} 个月必要开支）", "value": m(cushion)}, {"label": f"{zh_day(until)}前能放心花", "value": m(cents)}]
-        if sf["days"] > 1:
+        if per_day > 0 and sf["days"] > 1:
             facts.append({"label": "每天大约", "value": m(per_day)})
         method = ["能放心花 = 现金 − 下次进账前到期的账单 − 预留税款（仅自己交税的人）− 安全垫。首页、问答、提醒和买前检查都用这一个数字。",
                   (f"下次进账：{ni['merchant']}，按它的固定节奏预计在{zh_day(until)}到账。" if ni else "没有能预测的固定收入，所以按未来 30 天计算。"),
@@ -536,8 +536,8 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
                   + ("；你的收入不稳定，所以默认留 2 个月。" if irregular_default else "；这是你自己设的。" if sf.get("cushion_source") == "user" else "。")]
     else:
         when = f"until {_day(until)}, when about {m(ni['cents'])} from {ni['merchant']} should arrive" if ni else f"until {_day(until)}"
-        daily = f"about {m(per_day)} a day" if sf["days"] > 1 else ""
-        tail = f" ({daily}; with no steady income to count on, this covers 30 days)" if not ni else (f", {daily}" if daily else "")
+        daily = f"about {m(per_day)} a day" if per_day > 0 and sf["days"] > 1 else ""
+        tail = " (with no steady income to count on, this covers 30 days)" if not ni else (f", {daily}" if daily else "")
         mo = f"{months:g} month" + ("" if months == 1 else "s")
         bills_en = "in bills due by then" if not later else "kept for bills (some fall after payday, and the coming pay won't cover them)"
         parts = (f"{m(cash)} in cash, minus {m(bills)} {bills_en}" + (f", {m(tax)} set aside for tax ({rate}% estimate)" if se else "")
@@ -556,7 +556,7 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
         if se:
             facts.append({"label": f"Tax set aside ({rate}% estimate)", "value": m(tax)})
         facts += [{"label": f"Safety cushion ({mo} of essentials)", "value": m(cushion)}, {"label": f"Safe to spend until {_day(until)}", "value": m(cents)}]
-        if sf["days"] > 1:
+        if per_day > 0 and sf["days"] > 1:
             facts.append({"label": "About per day", "value": m(per_day)})
         method = ["Safe to spend = cash − bills due before your next income − tax set aside (only if you pay your own tax) − safety cushion. "
                   "Home, Ask, alerts and the purchase check all use this one number.",
