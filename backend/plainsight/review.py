@@ -428,6 +428,8 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             "income_cents": prof["income_cents"],
             "spending_cents": prof["spending_cents"],
             "essentials_cents": prof["essentials_cents"],
+            "essentials_ex_tax_cents": prof.get("essentials_ex_tax_cents"),
+            "tax_paid_cents": prof.get("tax_paid_cents", 0),
             "flexible_cents": prof["flexible_cents"],
             "surplus_cents": prof["surplus_cents"],
             "savings_rate": prof["savings_rate"],

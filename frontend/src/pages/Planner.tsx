@@ -339,8 +339,15 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
 }
 
 export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: string; zh: boolean; prof?: NonNullable<Overview["review"]>["profile"]; onAsk: (q: string) => void }) {
-  const baseInc = prof?.income_cents ?? 600_000;
-  const baseSpend = prof?.spending_cents ?? 420_000;
+  // Gross income overstates a self-employed household's 24-month path by their whole tax rate: the same
+  // money the safe number sets aside first. Net it out at the member's rate, so "what if" means what it says.
+  const safe = d.cash.safe;
+  const taxRate = safe?.self_employed ? (safe.tax_rate_pct ?? 25) / 100 : 0;
+  const grossInc = prof?.income_cents ?? 600_000;
+  const baseInc = Math.round(grossInc * (1 - taxRate));
+  // For the self-employed the tax installments inside spending are income-side (already netted above);
+  // counting them again here would double-charge every projection.
+  const baseSpend = (prof?.spending_cents ?? 420_000) - (taxRate > 0 ? (prof?.tax_paid_cents ?? 0) : 0);
   const baseFlex = prof?.flexible_cents ?? 120_000;
   const baseNw = d.net_worth.net_cents;
   const baseCash = d.cash.available_cents;

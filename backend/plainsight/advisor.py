@@ -67,6 +67,7 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
     zero = sum(1 for v in inc if v == 0)
     return {
         "months": n, "income_cents": income, "spending_cents": spending, "essentials_cents": essentials,
+        "tax_paid_cents": sum(tax) // n,
         "flexible_cents": max(0, spending - essentials),
         # Living costs without tax payments: the safety cushion is sized on these (tax is set aside on its own).
         "essentials_ex_tax_cents": max(0, essentials - sum(tax) // n), "surplus_cents": income - spending,

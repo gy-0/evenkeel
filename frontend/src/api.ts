@@ -167,7 +167,7 @@ export type ReviewHighlights = {
 };
 export type ReviewData = {
   profile: {
-    months: number; income_cents: number; spending_cents: number; essentials_cents: number; flexible_cents: number;
+    months: number; income_cents: number; spending_cents: number; essentials_cents: number; essentials_ex_tax_cents?: number | null; tax_paid_cents?: number; flexible_cents: number;
     surplus_cents: number; savings_rate: number | null; cushion_months: number | null; cash_cents: number; irregular: boolean;
   };
   months: MonthlyBrief[];
