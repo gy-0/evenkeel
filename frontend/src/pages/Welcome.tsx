@@ -289,7 +289,7 @@ export default function Welcome(p: {
           </div>
         </section>
 
-        {/* Why not a chatbot */}
+        {/* Why Plainsight */}
         <section className="border-t border-[#e3e8ee]/70">
           <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
             <Reveal>
@@ -305,7 +305,7 @@ export default function Welcome(p: {
                 </Reveal>
               ))}
             </ol>
-            <p className="mt-10 text-xs text-[#8792a2]">{c.vsAI.note}</p>
+            {c.vsAI.note && <p className="mt-10 text-xs text-[#8792a2]">{c.vsAI.note}</p>}
           </div>
         </section>
 

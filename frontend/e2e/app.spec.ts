@@ -517,10 +517,10 @@ test("app supports in-app Chinese language toggle and opt-in FX reference view",
 });
 
 
-test("the landing page answers 'why not just ask ChatGPT?'", async ({ page }) => {
+test("the landing page sells Plainsight without naming competitors", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Why not just ask ChatGPT?" })).toBeVisible();
-  await expect(page.getByText("Your names stay with us")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Built to look after your money/ })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/ask ChatGPT|Grok|Perplexity|OpenAI/);
 });
 
 test("Ask is private by default and Settings can turn it off", async ({ page }) => {
