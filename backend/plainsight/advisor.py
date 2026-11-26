@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow
+from .money import CATEGORY_NAMES, counts_as_flow, safe_for
 
 ESSENTIAL = {"RENT_AND_UTILITIES", "LOAN_PAYMENTS", "MEDICAL", "GENERAL_SERVICES", "GOVERNMENT_AND_NON_PROFIT", "TRANSPORTATION", "BANK_FEES"}
 SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}
@@ -51,13 +51,14 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
     oldest = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
     spans = [_month(as_of, k) for k in range(1, months + 1)]
     spans = [s for s in spans if s[0] >= oldest.replace(day=1) and s[0] >= oldest - timedelta(days=3)] or spans[:1]
-    inc, out, ess = [], [], []
+    inc, out, ess, tax = [], [], [], []
     for start, end in spans:
         rows = [t for t in txns if start.isoformat() <= t["date"] <= end.isoformat() and counts_as_flow(t) and not t.get("pending")]
         inc.append(sum(t["amount_cents"] for t in rows if t["amount_cents"] > 0 and t["category"] == "INCOME"))
         spend = [t for t in rows if not (t["category"] == "INCOME" and t["amount_cents"] > 0)]
         out.append(-sum(t["amount_cents"] for t in spend))
         ess.append(-sum(t["amount_cents"] for t in spend if _essential(t)))
+        tax.append(-sum(t["amount_cents"] for t in spend if t["category"] == "GOVERNMENT_AND_NON_PROFIT"))
     n = len(spans)
     income, spending, essentials = sum(inc) // n, sum(out) // n, sum(ess) // n
     cash = o["cash"]["available_cents"]
@@ -66,7 +67,9 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
     zero = sum(1 for v in inc if v == 0)
     return {
         "months": n, "income_cents": income, "spending_cents": spending, "essentials_cents": essentials,
-        "flexible_cents": max(0, spending - essentials), "surplus_cents": income - spending,
+        "flexible_cents": max(0, spending - essentials),
+        # Living costs without tax payments: the safety cushion is sized on these (tax is set aside on its own).
+        "essentials_ex_tax_cents": max(0, essentials - sum(tax) // n), "surplus_cents": income - spending,
         "savings_rate": round((income - spending) / income * 100) if income > 0 else None,
         "cash_cents": cash, "cushion_months": round(cash / essentials, 1) if essentials > 0 else None,
         "high_apr_debt": debts, "irregular": bool(o.get("income", {}).get("irregular")), "months_without_income": zero,
@@ -109,15 +112,27 @@ def health(o: dict, txns: list[dict]) -> dict:
                        "The cushion is spendable cash divided by a month of essentials."]}
 
 
-def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, category: str | None = None,
-             sub: str | None = None, what: str | None = None) -> dict:
-    """Weigh one purchase. Returns verdict, headline, answer, facts and the reasons behind them."""
+def day(iso: str) -> str:
+    d = date.fromisoformat(iso)
+    return f"{d:%b} {d.day}"
+
+
+def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None, sub: str | None = None,
+             what: str | None = None, safe: dict | None = None) -> dict:
+    """Weigh one purchase against the one safe-to-spend number (money.safe_to_spend), never against a figure of its
+    own: more than the cash is "no"; more than cash after the bills and tax due before the next income is "tight";
+    more than what's safe to spend (so it eats into the cushion) is "stretch"; within it, the planner's judgement
+    (splurge, big, yes, comfortably) comes from habits. Returns verdict, headline, answer, facts and reasons."""
     cur = o["currency"]
     m = lambda c: fmt(c, cur)  # noqa: E731
     as_of = date.fromisoformat(o["as_of"])
     p = profile(o, txns)
-    cash = p["cash_cents"]
-    safe = max(0, cash - due_cents)
+    s = safe or safe_for(o, txns)
+    cash = s["cash_cents"]
+    bills, tax, cushion, safe_cents = s["bills_cents"], s["tax_cents"], s["cushion_cents"], s["cents"]
+    room = cash - bills - tax  # after everything already spoken for before the next income
+    until = day(s["until"])
+    held = f"the {m(bills)} in bills due by {until}" + (f" and the {m(tax)} set aside for tax" if tax else "")
     one = what.lower() + " charge" if what else ONE.get(sub or category or "", "purchase")
     label = what or SUB_NAMES.get(sub or "") or (CATEGORY_NAMES.get(category, "").lower() if category else None)
 
@@ -138,7 +153,7 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
         usual_month = sum(vals) // 3 if any(vals) else None
 
     facts = [{"label": "You asked about", "value": m(amount)},
-             {"label": f"Free after bills due by {as_of + timedelta(days=days):%b} {(as_of + timedelta(days=days)).day}", "value": m(safe)},
+             {"label": f"Safe to spend until {until}", "value": m(safe_cents)},
              {"label": "Usually left over per month", "value": ("−" if p["surplus_cents"] < 0 else "") + m(abs(p["surplus_cents"]))}]
     reasons: list[str] = []
 
@@ -156,18 +171,22 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
         share = round(amount / p["surplus_cents"] * 100)
         facts.append({"label": "Share of a month's leftover", "value": f"{share}%"})
 
-    floor, dips = 3 * p["essentials_cents"], False
+    dips = False
+    months = s["cushion_months"]
+    months_txt = f"{months:g}-month"
     if amount > cash:
         verdict, headline = "no", "Not right now"
         reasons.append(f"{m(amount)} is more than the {m(cash)} of cash in your linked accounts")
-    elif amount > safe:
+    elif amount > room:
         verdict, headline = "tight", "Tight"
-        reasons.append(f"you have the cash, but {m(amount)} would leave {m(cash - amount)}, short of the {m(due_cents)} in bills due in the next {days} days")
+        reasons.append(f"you have the cash, but {m(amount)} would leave {m(cash - amount)}, short of {held}")
     else:
         thin = cushion_after is not None and cushion_after < 6
-        dips = floor > 0 and amount > safe - floor  # eats into the three-month cushion kept after upcoming bills
-        stretch = dips or (cushion_after is not None and cushion_after < 3) or (p["surplus_cents"] <= 0 and amount > p["flexible_cents"] * 0.25) or (share is not None and share > 200 and thin)
-        big = share is not None and share > 60
+        dips = amount > safe_cents  # eats into the safety cushion kept after bills and tax
+        stretch = dips
+        # Within what's safe the call is never "stretch": habits only decide how big a yes it is.
+        big = (share is not None and share > 60) or (cushion_after is not None and cushion_after < 3) \
+            or (p["surplus_cents"] <= 0 and amount > p["flexible_cents"] * 0.25) or (share is not None and share > 200 and thin)
         splurge = comparable and (amount >= typical * 3 or bool(usual_month and this_month is not None and this_month + amount > usual_month * 1.5))
         if stretch:
             verdict, headline = "stretch", "It's a stretch"
@@ -193,7 +212,8 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
         elif p["surplus_cents"] <= 0:
             reasons.append(f"lately you've spent about {m(-p['surplus_cents'])} a month more than you earned, so it comes out of savings")
         if dips:
-            reasons.insert(0, f"it would dip into the three-month safety cushion ({m(floor)}) you keep after the bills due in the next {days} days")
+            reasons.insert(0, f"it's more than the {m(max(0, safe_cents))} that's safe to spend until {until}, so it would dip into your "
+                              f"{months_txt} safety cushion ({m(cushion)}) kept after {held}")
         if cushion_after is not None and (cushion_after < 6 or verdict == "stretch"):
             reasons.append(f"your cash would cover {cushion_after} months of essentials afterwards")
         if p["irregular"] and amount > p["flexible_cents"] * 0.2:
@@ -202,17 +222,19 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
             d = p["high_apr_debt"][0]
             reasons.append(f"{d['name']} still carries {m(d['balance_cents'])} at {d['apr']}% APR; clearing that first is a guaranteed {d['apr']}% return")
         if not reasons:
-            reasons.append(f"after the bills due in the next {days} days you'd still have {m(safe - amount)} free")
+            reasons.append(f"you'd still have {m(safe_cents - amount)} safe to spend until {until}")
     if verdict in ("no", "tight"):
         facts = facts[:3]
     answer = reasons[0][0].upper() + reasons[0][1:] + ("; " + reasons[1] if len(reasons) > 1 else "") + "."
     if len(reasons) > 2:
         answer += " " + reasons[2][0].upper() + reasons[2][1:] + "."
-    data = {"amount": amount, "safe": safe, "cash": cash, "due": due_cents, "days": days, "typical": typical if comparable else None, "largest": largest if comparable else None,
+    data = {"amount": amount, "safe": safe_cents, "cash": cash, "due": bills, "tax": tax, "room": room, "until": s["until"], "days": s["days"],
+            "cushion_months": months, "typical": typical if comparable else None, "largest": largest if comparable else None,
             "one": one, "label": label, "this_month": this_month, "usual_month": usual_month, "cushion_before": p["cushion_months"], "cushion_after": cushion_after,
-            "surplus": p["surplus_cents"], "cushion_floor": floor, "dips": dips}
+            "surplus": p["surplus_cents"], "cushion_floor": cushion, "dips": dips}
     return {"verdict": verdict, "headline": headline, "answer": answer, "facts": facts, "reasons": reasons, "profile": p, "data": data,
-            "method": [f"Compared {m(amount)} with your cash after the {m(due_cents)} of bills due in the next {days} days.",
+            "method": [f"Compared {m(amount)} with what's safe to spend until {until}: {m(cash)} cash, minus {m(bills)} in bills"
+                       + (f", {m(tax)} set aside for tax" if tax else "") + f" and a {months_txt} cushion of {m(cushion)}, which leaves {m(safe_cents)}.",
                        f"Your usual month is the average of the last {p['months']} full months: {m(p['income_cents'])} in, {m(p['spending_cents'])} out.",
                        "Typical purchase is the median of your charges in the same category over the past year.",
                        "Essentials are housing, utilities, loans, insurance, medical, transport, taxes and groceries."]}

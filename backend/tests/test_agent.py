@@ -91,7 +91,7 @@ def test_payday_questions_have_a_tool(maya, monkeypatch):
 def test_agent_can_combine_tools(maya, monkeypatch):
     bills = ask.answer("What bills are due in the next 7 days?", maya)
     afford = ask.answer("Can I afford $300 this week?", maya)
-    safe = next(f["value"] for f in afford["facts"] if f["label"].startswith("Free after bills"))
+    safe = next(f["value"] for f in afford["facts"] if f["label"].startswith("Safe to spend until"))
     seen = script(monkeypatch, [{"content": "", "tool_calls": [call("can_afford", amount_dollars=300, days=7)["tool_calls"][0], call("upcoming_bills", days=7)["tool_calls"][0]]},
                                 {"content": f"Yes. After {bills['headline']} in bills you'd still have {safe}, so $300 is fine."}])
     r = ask.answer("can I spend 300 this week given my bills?", maya)
