@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 57 — Swiped-away attention items sync across a member's devices
+
+**Why.** Dismissing a Needs-you item was device-local: a member triaged the same warning on phone and then again on laptop, and the dismissal disagreed with the weekly email's memory. Small friction, compounding distrust.
+
+**What changed.** Members' dismissal keys now persist in prefs (`dismissed_attention`, capped at 200, newest kept). Anything swiped before signing in rides along once, so the upgrade path loses nothing. Visitors stay device-local — the honest truth for them, since their money is device-local too.
+
+**Verified.** Backend 322 passed including the prefs roundtrip test, E2E 103 passed. Deployed to production.
+
 ## Batch 56 — Ask semantic evals: cash, net worth, and the anti-invention probe
 
 **Why.** Afford, bills and income were pinned; cash and net worth weren't. And nothing pinned the product's core promise itself: no invented figures, ever.
