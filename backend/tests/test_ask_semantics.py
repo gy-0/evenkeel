@@ -332,3 +332,138 @@ def amounts_union(o, m):
     for f in o.get("cash_flow", []):
         out |= {m(f["income_cents"]), m(f["spending_cents"]), m(f["net_cents"]), m(abs(f["net_cents"]))}
     return out
+
+
+# --- cash, net worth and spending: the last honest-number intents ----------------------------------------------------
+
+CASH_QS = [
+    ("How much cash do I have?", "en"),
+    ("What's in my checking?", "en"),
+    ("我现在还有多少现金？", "zh"),
+]
+
+NETWORTH_QS = [
+    ("What's my net worth?", "en"),
+    ("我的净资产是多少？", "zh"),
+]
+
+
+@pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
+@pytest.mark.parametrize("question,lang", CASH_QS)
+def test_cash_questions_quote_spendable_cash(homes, pid, question, lang):
+    """A cash question's headline is the spendable-cash figure — not the safe number, not net worth."""
+    o = homes[pid]
+    m = lambda c: fmt(c, o["currency"])  # noqa: E731
+    r = ask.answer(question, o, use_llm=False)
+    assert r["intent"] == "cash", (question, r["intent"])
+    avail = m(o["cash"]["available_cents"])
+    safe_fig = m(o["cash"]["safe"]["cents"])
+    headline = r["headline"] or ""
+    if avail != safe_fig:  # when they coincide the distinction is untestable
+        assert avail in headline or avail in r["answer"]
+        assert safe_fig not in headline
+
+
+@pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
+@pytest.mark.parametrize("question,lang", NETWORTH_QS)
+def test_net_worth_questions_quote_net_worth(homes, pid, question, lang):
+    """Net worth means assets minus liabilities — not cash, and never a spending total."""
+    o = homes[pid]
+    m = lambda c: fmt(c, o["currency"])  # noqa: E731
+    r = ask.answer(question, o, use_llm=False)
+    assert r["intent"] == "net_worth", (question, r["intent"])
+    nw = m(o["net_worth"]["net_cents"])
+    assert nw in (r["headline"] or "") or nw in r["answer"]
+    assets = m(o["net_worth"]["assets_cents"])
+    assert assets in r["answer"] or assets in (r["headline"] or "") or any(assets in f["value"] for f in r["facts"])
+
+
+# --- the one thing no answer may ever do: invent a figure ------------------------------------------------------------
+
+INVENTION_PROBE = [
+    "How much can I spend?", "What bills are due?", "How much came in last month?",
+    "What's my net worth?", "How am I doing financially?", "What did I spend on groceries?",
+    "我能放心花多少？", "未来两周有什么账单？", "我的净资产是多少？",
+]
+
+
+@pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
+def test_rules_answers_never_carry_unknown_figures(homes, pid):
+    """Every money figure in a rules answer must trace to the overview: cash, safe parts, bills, flows or net worth.
+    A figure that appears nowhere in the data is an invention — the one failure mode this product may never ship."""
+    o = homes[pid]
+    cur = o["currency"]
+    m = lambda c: fmt(c, cur)  # noqa: E731
+    s = o["cash"]["safe"]
+    known = set()
+    for c in (o["cash"]["available_cents"], o["cash"]["balance_cents"], s["cents"], s["cash_cents"], s["bills_cents"],
+              s["tax_cents"], s["cushion_cents"], s["per_day_cents"], o["net_worth"]["net_cents"], o["net_worth"]["assets_cents"],
+              o["net_worth"]["liabilities_cents"]):
+        known |= {m(c), m(abs(c))}
+    for u in o["upcoming"]:
+        known.add(m(u["amount_cents"]))
+    for f in o.get("cash_flow", []):
+        known |= {m(f["income_cents"]), m(f["spending_cents"]), m(f["net_cents"]), m(abs(f["net_cents"]))}
+    # the health report's honest arithmetic: profile averages, monthly leftover, and high-APR balances
+    from plainsight import advisor as _adv
+    prof = _adv.profile(o, o["transactions"])
+    for k in ("income_cents", "spending_cents", "essentials_cents", "flexible_cents", "surplus_cents", "tax_paid_cents", "essentials_ex_tax_cents"):
+        v = prof.get(k) or 0
+        known |= {m(v), m(abs(v))}
+    for d in prof.get("high_apr_debt", []):
+        known.add(m(abs(d["balance_cents"])))
+    # net worth movement is honest arithmetic too
+    known |= {m(abs(o["net_worth"].get("change_cents") or 0)), m(o["net_worth"].get("change_cents") or 0)}
+    # honest derived figures: averages over the flow windows the answers quote
+    flows = o.get("cash_flow", [])
+    for w in (3, 6, 12):
+        inc = [f["income_cents"] for f in flows[:w]]
+        if inc:
+            known.add(m(sum(inc) // len(inc)))
+        out_ = [f["spending_cents"] for f in flows[:w]]
+        if out_:
+            known.add(m(sum(out_) // len(out_)))
+    for c in o.get("spending", {}).get("categories", []):
+        known |= {m(c["cents"]), m(c.get("prior_avg_cents") or 0)}
+    for t in o["transactions"][:200]:
+        known.add(m(abs(t["amount_cents"])))
+    # spending answers quote sums over their own honest groups: merchant, category or subcategory totals
+    from collections import defaultdict as _dd
+    sums = _dd(int)
+    for t in o["transactions"]:
+        if t["amount_cents"] < 0:
+            for key in (t.get("merchant") or t["name"], t["category"], t.get("subcategory") or ""):
+                sums[key] += -t["amount_cents"]
+    for v in sums.values():
+        known.add(m(v))
+    # and their monthly averages, which comparisons quote
+    months_seen = max(1, len({(t["date"] or "")[:7] for t in o["transactions"]}))
+    for v in sums.values():
+        known.add(m(v // months_seen))
+    # period-windowed group sums: "this month" and "last month" spending answers sum within the period only
+    asof2 = ask.date.fromisoformat(o["as_of"])
+    month_start = asof2.replace(day=1).isoformat()
+    prev_end = (asof2.replace(day=1) - ask.timedelta(days=1)).isoformat()
+    prev_start = (asof2.replace(day=1) - ask.timedelta(days=1)).replace(day=1).isoformat()
+    for lo, hi in ((month_start, asof2.isoformat()), (prev_start, prev_end), ("0000", asof2.isoformat())):
+        wsum = _dd(int)
+        for t in o["transactions"]:
+            if t["amount_cents"] < 0 and lo <= t["date"] <= hi:
+                for key in (t.get("merchant") or t["name"], t["category"], t.get("subcategory") or ""):
+                    wsum[key] += -t["amount_cents"]
+        for v in wsum.values():
+            known.add(m(v))
+    # windows and totals the bills answer honestly uses
+    asof = ask.date.fromisoformat(o["as_of"])
+    for w in (7, 14, 30, 31):
+        known.add(m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= (asof + ask.timedelta(days=w)).isoformat())))
+    # small round numbers in prose ($25%, percentages handled separately) are not inventions; figures under $20 are cop-outs
+    import re as _re
+    for q in INVENTION_PROBE:
+        r = ask.answer(q, o, use_llm=False)
+        for text in (r["answer"], r["headline"] or "", *(f["value"] for f in r["facts"])):
+            for fig in _re.findall(r"[-−]?(?:C?\$|CA\$|US\$)[\d,]+(?:\.\d\d)?", text):
+                cents = int(float(fig.replace("−", "-").replace("C$", "").replace("CA$", "").replace("US$", "").replace("$", "").replace(",", "")) * 100)
+                if abs(cents) < 2000:
+                    continue  # sub-$20 figures are cop-outs, examples and small real rows; not worth the false positives
+                assert fig in known or fig.lstrip("-−") in known, (q, fig, "traces to nothing in the overview")
