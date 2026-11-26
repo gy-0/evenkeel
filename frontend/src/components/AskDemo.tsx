@@ -27,6 +27,13 @@ export const HERO_TURNS: DemoTurn[] = [
     facts: [["Kept each month", "$4,227.30"], ["Cushion", "14.5 → 14.3 months"], ["Free after bills", "$65,259.52"]],
   },
   {
+    q: "Remember that I'm expecting a baby in March",
+    steps: ["Hearing what you asked it to keep", "Nothing is stored before you confirm"],
+    headline: "I'll remember — once you confirm", tone: "good",
+    answer: "“I'm expecting a baby in March” — confirm and I'll remember it and take it into account in later answers. You can see, edit or delete it anytime under “Things Plainsight remembers”.",
+    facts: [],
+  },
+  {
     q: "How am I doing financially?",
     steps: ["Reading 6 accounts at 5 banks", "Averaging your last six months", "Looking for expensive debt"],
     headline: "Strong cushion, one loose end", tone: "good",
@@ -49,6 +56,13 @@ export const ZH_TURNS: DemoTurn[] = [
     headline: "可以买，但属于大额支出", tone: "note",
     answer: "买下后，本月购物会达到 $1,504.11，而你通常整月只花 $443.67；这会用掉每月通常结余 $4,227.30 的 28%。你的收入不稳定，最好等下一笔客户款到账再下单。",
     facts: [["每月结余", "$4,227.30"], ["现金缓冲", "14.5 → 14.3 个月"], ["付完账单后可用", "$65,259.52"]],
+  },
+  {
+    q: "记住我三月份要生宝宝",
+    steps: ["听到你想让它记住的事", "你确认之前，什么都不会存"],
+    headline: "确认后，我会记住", tone: "good",
+    answer: "我三月份要生宝宝——确认后我会记住它，之后的回答会考虑进去。随时可以在「记得的事」里改或删。",
+    facts: [],
   },
   {
     q: "我现在的财务状况怎么样？",

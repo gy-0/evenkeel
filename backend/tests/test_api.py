@@ -35,10 +35,16 @@ def test_demo_ask_examples_are_live_deterministic_outputs():
         assert r.status_code == 200
         d = r.json()
         assert set(d) == {"as_of", "currency", "examples"}
-        assert len(d["examples"]) == 3
+        assert len(d["examples"]) == 4
         assert d["examples"][0]["q"] == first_question
-        assert all(e["answer"] and e["headline"] and len(e["facts"]) >= 3 for e in d["examples"])
-        assert all("usual" not in value and "通常" not in value for e in d["examples"] for _, value in e["facts"])
+        assert all(e["answer"] for e in d["examples"])
+        # Memory turns have no numbers to show; the calculational ones always carry their facts.
+        calcs = [e for e in d["examples"] if e["q"].lower()[:8] not in ("remember",) and not e["q"].startswith("记住")]
+        assert all(e["headline"] and len(e["facts"]) >= 3 for e in calcs)
+        assert all("usual" not in value and "通常" not in value for e in calcs for _, value in e["facts"])
+        # The memory example proposes, never silently saves.
+        memo = next((e for e in d["examples"] if "confirm" in e["answer"] or "确认" in e["answer"]), None)
+        assert memo, "a remember example must ask for confirmation"
         assert "transactions" not in d
     assert client.get("/api/demo_ask_examples/nobody").status_code == 404
 

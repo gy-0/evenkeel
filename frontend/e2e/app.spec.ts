@@ -55,8 +55,11 @@ test("the landing Ask demo loads live calculated examples", async ({ page }) => 
   await page.goto("/");
   const response = await responsePromise;
   const data = await response.json();
-  expect(data.examples).toHaveLength(3);
+  expect(data.examples).toHaveLength(4);
   expect(data.examples[0].answer).toMatch(/\$[\d,]+\.\d{2}/);  // real figures; the wording shifts with the demo's date
+  // The third example is the memory promise: a proposal, never a silent save, no numbers needed.
+  expect(data.examples[2].q).toMatch(/^[Rr]emember/);
+  expect(data.examples[2].answer).toMatch(/confirm/);
   await expect(page.getByLabel("Ask Plainsight, playing example questions")).toBeVisible();
 });
 
@@ -433,7 +436,7 @@ test("mobile users can open global search and reach Settings and Privacy from Me
 test("sidebar institution jump and AskDemo interactive dots work", async ({ page }) => {
   await page.goto("/");
   const dots = page.getByRole("group", { name: "Example questions" }).getByRole("button");
-  await expect(dots).toHaveCount(2);
+  await expect(dots).toHaveCount(3);
   await dots.nth(1).click();
   await expect(dots.nth(1)).toHaveAttribute("aria-pressed", "true");
 

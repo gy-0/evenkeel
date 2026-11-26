@@ -43,6 +43,7 @@ const en = {
     eyebrow: "Ask Plainsight", h: "Ask before you buy.",
     p1: "Can I afford it? Is it enough? Ask in your own words, in English or Chinese.",
     p2: "Plainsight runs the numbers on your real transactions. The AI only explains them, and a reply with a number the calculations didn't produce never reaches you.",
+    p3: "Tell it what no transaction shows — a baby on the way, a move, a new job — and it remembers only what you ask it to, always visible and editable.",
   },
   calc: {
     h: "How much is safe to spend?", p: "Try the same formula on your own numbers. Nothing leaves this page.",
@@ -127,6 +128,7 @@ const zh: typeof en = {
     eyebrow: "问问 Plainsight", h: "买之前，先问一句。",
     p1: "买得起吗？钱够不够用？用你自己的话问，中文英文都行。",
     p2: "数字都由 Plainsight 用你的真实交易算出，AI 只负责讲清楚。回答里出现没算过的数字，根本不会给你看到。",
+    p3: "交易看不出来的事——要生娃、要搬家、换了工作——你可以告诉它。它只记你让它记的，而且随时可见、可改、可删。",
   },
   calc: {
     h: "我能放心花多少？", p: "用你自己的数字试试同一套算法。所有内容只留在这个页面。",

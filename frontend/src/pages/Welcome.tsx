@@ -279,8 +279,9 @@ function AskSection({ c, lang }: { c: Copy["ask"]; lang: Lang }) {
           <h2 className={cn("mt-4 font-display", zh ? "text-[38px] font-medium !leading-[1.2] sm:text-[48px]" : "text-[44px] !leading-[1.04] tracking-[-0.01em] sm:text-[56px]")}>{c.h}</h2>
           <p className="mt-5 max-w-md text-[17px] leading-relaxed text-white/80">{c.p1}</p>
           <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/60">{c.p2}</p>
+          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-emerald-200/80">{c.p3}</p>
         </div>
-        <AskDemo key={lang} turns={zh ? ZH_TURNS : HERO_TURNS} lang={lang} count={2} />
+        <AskDemo key={lang} turns={zh ? ZH_TURNS : HERO_TURNS} lang={lang} count={3} />
       </div>
     </section>
   );

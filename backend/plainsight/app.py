@@ -178,11 +178,13 @@ EXAMPLE_QUESTIONS = {
     "en": [
         "Should I spend $200 on dinner this week?",
         "Can I afford a $1,199 iPhone right now?",
+        "Remember that I'm expecting a baby in March",
         "How am I doing financially?",
     ],
     "zh": [
         "这周花 200 刀吃顿晚饭，你建议吗？",
         "我看上了 1,199 刀的 iPhone，现在适合买吗？",
+        "记住我三月份要生宝宝",
         "我现在的财务状况怎么样？",
     ],
 }
@@ -190,11 +192,13 @@ EXAMPLE_STEPS = {
     "en": [
         ["Reading {accounts} accounts at {banks} banks", "Comparing with your meals out", "Checking bills due this week"],
         ["Reading {accounts} accounts at {banks} banks", "Averaging your last six months", "Checking debts and bills"],
+        ["Hearing what you asked it to keep", "Nothing is stored before you confirm"],
         ["Reading {accounts} accounts at {banks} banks", "Averaging your last six months", "Looking for expensive debt"],
     ],
     "zh": [
         ["读取 {banks} 家银行的 {accounts} 个账户", "对比你平时外出吃饭的花费", "检查这周要付的账单"],
         ["读取 {banks} 家银行的 {accounts} 个账户", "计算你近 6 个月的平均收支", "检查负债和账单"],
+        ["听到你想让它记住的事", "你确认之前，什么都不会存"],
         ["读取 {banks} 家银行的 {accounts} 个账户", "计算你近 6 个月的平均收支", "查找高息负债"],
     ],
 }
