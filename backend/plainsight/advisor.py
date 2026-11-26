@@ -156,6 +156,7 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
         share = round(amount / p["surplus_cents"] * 100)
         facts.append({"label": "Share of a month's leftover", "value": f"{share}%"})
 
+    floor, dips = 3 * p["essentials_cents"], False
     if amount > cash:
         verdict, headline = "no", "Not right now"
         reasons.append(f"{m(amount)} is more than the {m(cash)} of cash in your linked accounts")
@@ -164,7 +165,8 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
         reasons.append(f"you have the cash, but {m(amount)} would leave {m(cash - amount)}, short of the {m(due_cents)} in bills due in the next {days} days")
     else:
         thin = cushion_after is not None and cushion_after < 6
-        stretch = (cushion_after is not None and cushion_after < 3) or (p["surplus_cents"] <= 0 and amount > p["flexible_cents"] * 0.25) or (share is not None and share > 200 and thin)
+        dips = floor > 0 and amount > safe - floor  # eats into the three-month cushion kept after upcoming bills
+        stretch = dips or (cushion_after is not None and cushion_after < 3) or (p["surplus_cents"] <= 0 and amount > p["flexible_cents"] * 0.25) or (share is not None and share > 200 and thin)
         big = share is not None and share > 60
         splurge = comparable and (amount >= typical * 3 or bool(usual_month and this_month is not None and this_month + amount > usual_month * 1.5))
         if stretch:
@@ -190,6 +192,8 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
             reasons.append(f"it uses {share}% of the {m(p['surplus_cents'])} you usually have left each month")
         elif p["surplus_cents"] <= 0:
             reasons.append(f"lately you've spent about {m(-p['surplus_cents'])} a month more than you earned, so it comes out of savings")
+        if dips:
+            reasons.insert(0, f"it would dip into the three-month safety cushion ({m(floor)}) you keep after the bills due in the next {days} days")
         if cushion_after is not None and (cushion_after < 6 or verdict == "stretch"):
             reasons.append(f"your cash would cover {cushion_after} months of essentials afterwards")
         if p["irregular"] and amount > p["flexible_cents"] * 0.2:
@@ -206,7 +210,7 @@ def purchase(o: dict, txns: list[dict], amount: int, days: int, due_cents: int, 
         answer += " " + reasons[2][0].upper() + reasons[2][1:] + "."
     data = {"amount": amount, "safe": safe, "cash": cash, "due": due_cents, "days": days, "typical": typical if comparable else None, "largest": largest if comparable else None,
             "one": one, "label": label, "this_month": this_month, "usual_month": usual_month, "cushion_before": p["cushion_months"], "cushion_after": cushion_after,
-            "surplus": p["surplus_cents"]}
+            "surplus": p["surplus_cents"], "cushion_floor": floor, "dips": dips}
     return {"verdict": verdict, "headline": headline, "answer": answer, "facts": facts, "reasons": reasons, "profile": p, "data": data,
             "method": [f"Compared {m(amount)} with your cash after the {m(due_cents)} of bills due in the next {days} days.",
                        f"Your usual month is the average of the last {p['months']} full months: {m(p['income_cents'])} in, {m(p['spending_cents'])} out.",

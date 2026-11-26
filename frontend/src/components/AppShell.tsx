@@ -1,3 +1,4 @@
+import { getAppLang } from "@/i18n";
 import { useState } from "react";
 import { ArrowLeftRight, BookOpenText, CalendarClock, Compass, Globe, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon, Ellipsis } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
@@ -174,7 +175,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   );
 }
 
-export const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+export const today = () => new Date().toLocaleDateString(getAppLang() === "zh" ? "zh-CN" : "en-US", { weekday: "long", month: "long", day: "numeric" });
 
 /** Every page opens the same way: a small-caps dateline, a serif title, a plain sentence, a hairline. */
 export function PageHeader({ title, description, actions, kicker }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; kicker?: string }) {

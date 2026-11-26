@@ -1,3 +1,5 @@
+import { getAppLang } from "./i18n";
+
 export function money(cents: number, currency = "USD", exact = false): string {
   const prefix = currency === "CAD" ? "C$" : "$";
   const abs = Math.abs(cents) / 100;
@@ -11,13 +13,24 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function day(iso: string | null | undefined, withYear = true): string {
   if (!iso) return "—";
   const [y, m, d] = iso.split("-").map(Number);
+  if (getAppLang() === "zh") return `${withYear ? y + "年" : ""}${m}月${d}日`;
   return `${MONTHS[m - 1]} ${d}${withYear ? ", " + y : ""}`;
 }
 
 export function month(ym: string, short = true): string {
   const [y, m] = ym.split("-").map(Number);
+  if (getAppLang() === "zh") return short ? `${m}月` : `${y}年${m}月`;
   return short ? MONTHS[m - 1] : `${MONTHS[m - 1]} ${y}`;
 }
+
+const CAT_ZH: Record<string, string> = {
+  "Food & drink": "餐饮", Shopping: "购物", Entertainment: "娱乐", Travel: "旅行", Transportation: "交通", Health: "医疗健康",
+  "Personal care": "个人护理", Home: "家居", "Services & subscriptions": "服务与订阅", "Rent & utilities": "房租水电",
+  "Loan payments": "贷款还款", "Bank fees": "银行费用", "Taxes & government": "税费", Other: "其他", Income: "收入",
+  "Transfers in": "转入", "Transfers out": "转出", "Everything else": "其他",
+};
+/** A category's display name in the app's language. */
+export const catName = (name: string, zh: boolean) => (zh ? CAT_ZH[name] ?? name : name);
 
 export function scheduleName(s: string): string {
   return s === "monthly" ? "on the 1st" : "on the 1st and 15th";

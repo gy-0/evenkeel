@@ -7,6 +7,7 @@ import { Button } from "./components/ui/button";
 import { TooltipProvider } from "./components/ui/tooltip";
 import Welcome from "./pages/Welcome";
 import AccountDialog from "./components/AccountDialog";
+import { useAppLang } from "./i18n";
 import AppSkeleton from "./components/AppSkeleton";
 import Onboarding from "./pages/Onboarding";
 import NotificationBell from "./components/Notifications";
@@ -92,6 +93,7 @@ export default function App() {
   const [askPrefill, setAskPrefill] = useState<{ q: string; n: number } | null>(null);
   const [palette, setPalette] = useState(false);
   const [member, setMember] = useState<Member | null>(null);
+  const zh = useAppLang()[0] === "zh";
   const [accountsOn, setAccountsOn] = useState(false);
   const [authOpen, setAuthOpen] = useState<null | { mode: "signup" | "signin"; reason?: string }>(null);
   const [reveal, setReveal] = useState<string | null>(null);
@@ -373,7 +375,7 @@ export default function App() {
 
   const src = data.source;
   const sourceLabel = src.kind === "account" ? (member?.name ?? "Your account") : src.kind === "demo" ? src.persona?.name ?? "Demo household" : src.kind === "plaid" ? `${data.institutions.length} linked ${data.institutions.length === 1 ? "bank" : "banks"}` : "Imported CSV";
-  const sourceNote = src.kind === "account" ? `${data.member?.plan === "plus" ? "Plus" : "Free plan"} · ${data.institutions.length} ${data.institutions.length === 1 ? "bank" : "banks"}` : src.kind === "demo" ? "Demo household · synthetic data" : src.kind === "plaid" ? (src.env === "sandbox" ? "Plaid Sandbox" : "Plaid") + (data.institutions.some((i) => i.synthetic) ? " · demo data" : "") : `${data.counts.transactions} rows`;
+  const sourceNote = src.kind === "account" ? `${data.member?.plan === "plus" ? "Plus" : "Free plan"} · ${data.institutions.length} ${data.institutions.length === 1 ? "bank" : "banks"}` : src.kind === "demo" ? (zh ? "演示家庭 · 模拟数据" : "Demo household · synthetic data") : src.kind === "plaid" ? (src.env === "sandbox" ? "Plaid Sandbox" : "Plaid") + (data.institutions.some((i) => i.synthetic) ? " · demo data" : "") : `${data.counts.transactions} rows`;
   const askEndpoint = src.kind === "account" ? "/api/me/ask" : "/api/ask";
   const askBody = source ? sourceBody(source) : null;
   const signUp = (reason?: string) => setAuthOpen({ mode: "signup", reason });
@@ -382,10 +384,10 @@ export default function App() {
       <AppShell tab={tab} onTab={(t) => { if (t === "activity") { setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); } if (t === "accounts") { setOpenAccount(null); setFocusInstitution(null); } if (t === "recurring") setOpenRecurring(null); setTab(t); }}
         currency={data.currency} onSearch={() => setPalette(true)}
         onInstitution={(instId) => { setAccountsGroup("institution"); setFocusInstitution(instId); setOpenAccount(null); setTab("accounts"); }}
-        institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? "Add a bank" : "Switch"} actionKind={src.kind === "plaid" || src.kind === "account" ? "add" : "switch"}
+        institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "plaid" || src.kind === "account" ? "add" : "switch"}
         onAction={() => { if (src.kind === "account") { openLink(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
-        cta={!member && accountsOn ? <Button size="sm" className="rounded-full dark:bg-emerald-400 dark:text-[#0a2540] dark:hover:bg-emerald-300" onClick={() => signUp()}><span className="lg:hidden">Sign up</span><span className="hidden lg:inline">{src.kind === "plaid" ? "Save to an account" : "Create a free account"}</span></Button> : null}>
+        cta={!member && accountsOn ? <Button size="sm" className="rounded-full dark:bg-emerald-400 dark:text-[#0a2540] dark:hover:bg-emerald-300" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{src.kind === "plaid" ? (zh ? "保存到账户" : "Save to an account") : (zh ? "免费创建账户" : "Create a free account")}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
           {banner && <Notice tone="good" action={<Button size="sm" variant="ghost" onClick={() => setBanner(null)}>Dismiss</Button>}>{banner}</Notice>}
@@ -441,7 +443,7 @@ export default function App() {
           onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }}
           onSearchTransactions={(q) => { setActivityAccount(null); setActivityCategory(null); setActivityQuery(q); setTab("activity"); }}
           onAccount={(id) => { setOpenAccount(id); setTab("accounts"); }} />
-        <footer className="mt-12 border-t pt-6 text-xs text-muted-foreground">Plainsight is a read-only money overview, not financial or tax advice. It never moves money.</footer>
+        <footer className="mt-12 border-t pt-6 text-xs text-muted-foreground">{zh ? "Plainsight 只读取数据，不构成理财或税务建议，也永远不会动你的钱。" : "Plainsight is a read-only money overview, not financial or tax advice. It never moves money."}</footer>
       </AppShell>
     </TooltipProvider>
   );

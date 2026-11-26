@@ -10,6 +10,14 @@ from datetime import date, timedelta
 from .explain import money as fmt
 from .money import counts_as_flow, merchant_key
 
+CAT_ZH = {"Food & drink": "餐饮", "Shopping": "购物", "Entertainment": "娱乐", "Travel": "旅行", "Transportation": "交通", "Health": "医疗健康",
+          "Personal care": "个人护理", "Home": "家居", "Services & subscriptions": "服务与订阅", "Rent & utilities": "房租水电",
+          "Loan payments": "贷款还款", "Bank fees": "银行费用", "Taxes & government": "税费", "Other": "其他"}
+
+
+def zd(d: date) -> str:
+    return f"{d.month}月{d.day}日"
+
 
 def compute(o: dict, today: date | None = None) -> list[dict]:
     today = today or date.fromisoformat(o["as_of"])
@@ -26,6 +34,8 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
     if soon and due > cash:
         out.append({"kind": "low_balance", "title": "Not enough cash for bills due soon",
                     "body": f"{len(soon)} bills totalling {m(due)} are due by {(today + timedelta(days=3)):%b %-d}, and you have {m(cash)} available.",
+                    "title_zh": "现金不够付马上到期的账单",
+                    "body_zh": f"{zd(today + timedelta(days=3))}前有 {len(soon)} 笔账单共 {m(due)} 要付，账上可用 {m(cash)}。",
                     "dedupe": f"low:{today.isoformat()}"})
 
     # Large bills due tomorrow.
@@ -33,6 +43,8 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
         if u["next_date"] == (today + timedelta(days=1)).isoformat() and u["amount_cents"] >= 5000:
             out.append({"kind": "bill_tomorrow", "title": f"{u['merchant'][:40]} is due tomorrow",
                         "body": f"{'About ' if u.get('variable') else ''}{m(u['amount_cents'])} from your linked account.",
+                        "title_zh": f"{u['merchant'][:40]} 明天扣款",
+                        "body_zh": f"{'约 ' if u.get('variable') else ''}{m(u['amount_cents'])}，从你关联的账户扣。",
                         "dedupe": f"due:{u['merchant']}:{u['next_date']}"})
 
     # Price rises on recurring charges from the last quarter: still worth acting on even if nobody opened the app that week.
@@ -45,6 +57,8 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
             mult = yearly_mult.get(r.get("cadence") or "", 1)
             out.append({"kind": "price_up", "title": f"{r['merchant'][:40]} went up",
                         "body": f"From {m(pc['from_cents'])} to {m(pc['to_cents'])} a charge, about {m((pc['to_cents'] - pc['from_cents']) * mult)} more a year.",
+                        "title_zh": f"{r['merchant'][:40]} 涨价了",
+                        "body_zh": f"每次从 {m(pc['from_cents'])} 涨到 {m(pc['to_cents'])}，一年大约多花 {m((pc['to_cents'] - pc['from_cents']) * mult)}。",
                         "dedupe": f"price:{r['merchant']}:{pc['date']}"})
 
     # A category running meaningfully ahead of its usual month-to-date pace.
@@ -52,10 +66,12 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
     pace_alerts = []
     for c in o.get("spending", {}).get("categories", [])[:8]:
         usual_month = c.get("prior_avg_cents") or 0
-        usual_so_far = int(usual_month * today.day / days_in_month) if usual_month else 0
+        # What earlier months had spent in this category by the same day; a straight-line share only as a fallback.
+        usual_so_far = c.get("prior_to_date_cents") if c.get("prior_to_date_cents") is not None else (int(usual_month * today.day / days_in_month) if usual_month else 0)
         if usual_so_far >= 5000 and c["cents"] > 1.3 * usual_so_far and c["cents"] - usual_so_far >= 10000:
             pace_alerts.append((c["cents"] - usual_so_far, {"kind": "spend_pace", "title": f"{c['name']} is running high",
                 "body": f"{m(c['cents'])} so far this month; by today you usually spend {m(usual_so_far)}.",
+                "title_zh": f"{CAT_ZH.get(c['name'], c['name'])}花得比平时快", "body_zh": f"这个月已经花了 {m(c['cents'])}，往常到今天一般是 {m(usual_so_far)}。",
                 "dedupe": f"pace:{c['id']}:{today.isoformat()[:7]}"}))
     out.extend(a for _, a in sorted(pace_alerts, reverse=True)[:1])
 
@@ -75,12 +91,15 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
             name = t.get("merchant") or t["name"]
             out.append({"kind": "unusual", "title": f"Unusual charge: {name[:40]}",
                         "body": f"{m(amt)} on {date.fromisoformat(t['date']):%b %-d}" + (f", about {round(amt / typical)}× what it usually costs." if typical else ", the first charge from them."),
+                        "title_zh": f"异常扣款：{name[:40]}",
+                        "body_zh": f"{zd(date.fromisoformat(t['date']))} 扣了 {m(amt)}" + (f"，大约是平时的 {round(amt / typical)} 倍。" if typical else "，这是第一次来自这个商家的扣款。"),
                         "dedupe": f"unusual:{t['id']}"})
 
     # Paycheck (or client payment) landed.
     for t in o.get("transactions", []):
         if t["amount_cents"] >= 50_000 and t["category"] == "INCOME" and (t.get("currency") or cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():
             out.append({"kind": "income", "title": "Money in", "body": f"{m(t['amount_cents'])} from {(t.get('merchant') or t['name'])[:40]} landed.",
+                        "title_zh": "钱到账了", "body_zh": f"{(t.get('merchant') or t['name'])[:40]} 的 {m(t['amount_cents'])} 已到账。",
                         "dedupe": f"income:{t['id']}"})
 
     # Monday recap of the past week.

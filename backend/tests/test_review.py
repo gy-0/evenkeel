@@ -59,3 +59,18 @@ def test_action_plan_ranks_money_moves_without_double_counting():
     assert "idle_cash" in kinds and "debt" in kinds
     assert all(i["yearly_cents"] > 0 and i["surface"] in ("planner", "recurring", "activity") for i in items)
     assert all(i["title_zh"] and i["detail_zh"] and i["ask"] for i in items)
+
+
+def test_free_to_spend_keeps_a_three_month_cushion_and_purchases_respect_it():
+    from plainsight import advisor
+    h = households.build("maya", date(2026, 11, 25))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    c = o["cash"]
+    ess = o["review"]["profile"]["essentials_cents"]
+    assert c["cushion_cents"] == 3 * ess
+    assert c["free_cents"] == c["available_cents"] - c["due_30_cents"] - c["cushion_cents"]
+    # A purchase bigger than what's free, but smaller than cash after bills, dips into the cushion: a stretch, said plainly.
+    amount = c["free_cents"] + 50_000
+    a = advisor.purchase(o, o["transactions"], amount, 30, c["due_30_cents"])
+    assert a["verdict"] == "stretch" and a["data"]["dips"]
+    assert "cushion" in a["answer"]

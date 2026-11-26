@@ -500,7 +500,8 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         avg = int(sum(by_m.get(m, 0) for m in prior) / len(prior)) if prior else 0
         if now == 0 and avg <= 0:
             continue
-        categories.append({"id": c, "name": CATEGORY_NAMES.get(c, "Other"), "cents": now, "prior_avg_cents": avg})
+        to_date = int(sum(mtd[c].get(m, 0) for m in prior) / len(prior)) if prior else None
+        categories.append({"id": c, "name": CATEGORY_NAMES.get(c, "Other"), "cents": now, "prior_avg_cents": avg, "prior_to_date_cents": to_date})
     categories.sort(key=lambda r: -r["cents"])
 
     rec = recurring(txns, as_of)
@@ -562,7 +563,9 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
                       "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else 0},
         "cash": {"balance_cents": cash, "available_cents": available, "reserved_cents": reserved, "due_30_cents": due_30},
         "cash_flow": cash_flow,
-        "spending": {"month": cur_m, "total_cents": flows[cur_m]["spending"], "prior_months": prior, "categories": categories},
+        "spending": {"month": cur_m, "total_cents": flows[cur_m]["spending"], "prior_months": prior, "categories": categories,
+                     # What the prior months had spent by this same day of the month: a fair "usual by now" (rent on the 1st included).
+                     "usual_to_date_cents": int(sum(sum(by.get(m, 0) for by in mtd.values()) for m in prior) / len(prior)) if prior else 0},
         "recurring": rec,
         "upcoming": upcoming,
         "income": {"monthly_avg_cents": int(mean_inc), "variability": round(cv, 2), "irregular": cv >= 0.25},
@@ -575,7 +578,15 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     }
     result["forecast"] = forecast(result, home_txns)
     result["review"] = build_review(result, home_txns)
+    # Free to spend: cash, less the bills due in 30 days, less a safety cushion of three months of essentials.
+    # One definition, used by the home brief, the purchase check and Ask, so they never disagree.
+    essentials = ((result["review"] or {}).get("profile") or {}).get("essentials_cents") or 0
+    cushion = CUSHION_MONTHS * max(0, essentials)
+    result["cash"].update({"cushion_cents": cushion, "cushion_months": CUSHION_MONTHS, "free_cents": available - due_30 - cushion})
     return result
+
+
+CUSHION_MONTHS = 3  # months of essentials kept aside before anything counts as free to spend
 
 
 def daily_balances(accts: dict[str, dict], txns: list[dict], as_of: date, max_days: int = 366) -> tuple[list[str], dict[str, list[int]]]:

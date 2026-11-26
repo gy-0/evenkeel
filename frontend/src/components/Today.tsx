@@ -8,12 +8,15 @@ import { cn } from "@/lib/utils";
 
 const ease = [0.25, 1, 0.5, 1] as const;
 
+/** "Blue Bottle Cafe Payroll Dir Dep" → "Blue Bottle Cafe": who pays, without the bank's routing words. */
+const payer = (label: string) => pretty(label).replace(/\s+(payroll|dir(ect)?\s*dep(osit)?|ach|ppd|deposit|direct|pay)\b.*$/i, "").trim() || pretty(label);
+
 /** A number inside a sentence that opens its evidence. */
-function Fig({ children, onClick, tone }: { children: React.ReactNode; onClick?: () => void; tone?: "good" | "warn" }) {
+function Fig({ children, onClick, tone, title }: { children: React.ReactNode; onClick?: () => void; tone?: "good" | "warn"; title?: string }) {
   const cls = cn("figure inline-block rounded-md px-0.5 text-[1.08em] leading-none underline decoration-1 underline-offset-[6px] transition-colors",
     tone === "good" ? "text-emerald-700 decoration-emerald-600/30 dark:text-emerald-300" : tone === "warn" ? "text-amber-700 decoration-amber-600/30 dark:text-amber-300" : "decoration-foreground/20",
     onClick && "cursor-pointer hover:bg-muted hover:decoration-foreground/50");
-  return onClick ? <button type="button" onClick={onClick} className={cls}>{children}</button> : <span className={cls}>{children}</span>;
+  return onClick ? <button type="button" title={title} onClick={onClick} className={cls}>{children}</button> : <span title={title} className={cls}>{children}</span>;
 }
 
 /** The home screen opens with a letter, not a dashboard: three or four plain sentences that say how things stand,
@@ -26,18 +29,34 @@ export function TodayBrief({ d, upcoming, zh, onBills, onSpending, onAccounts }:
   const asOf = new Date(d.as_of + "T00:00:00");
   const due30 = upcoming.reduce((s, r) => s + r.amount_cents, 0);
   const safe = d.cash.available_cents - due30;
+  // Free to spend keeps three months of essentials aside after the bills: the same rule the purchase check and Ask use.
+  const cushion = d.cash.cushion_cents ?? 0;
+  const free = safe - cushion;
+  const prof = d.review?.profile;
   const weekEnd = new Date(asOf.getTime() + 7 * 864e5).toISOString().slice(0, 10);
   const week = upcoming.filter((u) => u.next_date <= weekEnd);
   const biggest = [...week].sort((a, b) => b.amount_cents - a.amount_cents)[0];
   const dim = new Date(asOf.getFullYear(), asOf.getMonth() + 1, 0).getDate();
   const usual = d.spending.categories.reduce((s, c) => s + c.prior_avg_cents, 0);
-  const pace = usual > 0 ? (d.spending.total_cents / (usual * (asOf.getDate() / dim))) - 1 : null;
+  // Compare with what earlier months had spent by this same day (rent on the 1st included), not a straight-line share.
+  const usualByNow = d.spending.usual_to_date_cents || (usual > 0 ? usual * (asOf.getDate() / dim) : 0);
+  const pace = usualByNow > 0 && asOf.getDate() >= 3 ? (d.spending.total_cents / usualByNow) - 1 : null;
   const income = d.forecast?.days.flatMap((x) => x.events.filter((e) => e.kind === "income").map((e) => ({ ...e, date: x.date })))[0];
   const low = d.forecast?.low;
 
-  const s1 = zh
-    ? <>你现在可以放心花 <Fig tone={safe >= 0 ? "good" : "warn"} onClick={onAccounts}>{m(safe)}</Fig>，这已经扣掉了未来 30 天要付的 <Fig onClick={onBills}>{m(due30)}</Fig> 账单。</>
-    : <>You have <Fig tone={safe >= 0 ? "good" : "warn"} onClick={onAccounts}>{m(safe)}</Fig> you can spend freely, after the <Fig onClick={onBills}>{m(due30)}</Fig> in bills due over the next 30 days.</>;
+  const cushionTip = zh ? "安全垫 = 三个月的必需开支（住房、水电、贷款、保险、食品、交通等），先留着，剩下的才算可以放心花。"
+    : "The cushion is three months of your usual essentials (housing, utilities, loans, insurance, groceries, transport), kept aside before anything counts as free.";
+  const s1 = safe < 0
+    ? (zh ? <>未来 30 天的账单 <Fig onClick={onBills}>{m(due30)}</Fig> 比你账上的现金多 <Fig tone="warn" onClick={onAccounts}>{m(-safe)}</Fig>。</>
+      : <>Your <Fig onClick={onBills}>{m(due30)}</Fig> in bills over the next 30 days is <Fig tone="warn" onClick={onAccounts}>{m(-safe)}</Fig> more than the cash you have.</>)
+    : !cushion
+      ? (zh ? <>你现在可以放心花 <Fig tone="good" onClick={onAccounts}>{m(safe)}</Fig>，这已经扣掉了未来 30 天要付的 <Fig onClick={onBills}>{m(due30)}</Fig> 账单。</>
+        : <>You have <Fig tone="good" onClick={onAccounts}>{m(safe)}</Fig> free to spend, after the <Fig onClick={onBills}>{m(due30)}</Fig> in bills due over the next 30 days.</>)
+      : free > 0
+        ? (zh ? <>你有 <Fig tone="good" onClick={onAccounts}>{m(free)}</Fig> 可以放心花。已经扣掉 30 天内的账单 <Fig onClick={onBills}>{m(due30)}</Fig>，并留出了三个月的安全垫 <Fig title={cushionTip}>{m(cushion)}</Fig>。</>
+          : <>You have <Fig tone="good" onClick={onAccounts}>{m(free)}</Fig> free to spend, after <Fig onClick={onBills}>{m(due30)}</Fig> in bills and a three‑month cushion of <Fig title={cushionTip}>{m(cushion)}</Fig>.</>)
+        : (zh ? <>30 天内的账单都付得起，剩下的 <Fig tone="warn" onClick={onAccounts}>{m(safe)}</Fig> 还在三个月安全垫 <Fig title={cushionTip}>{m(cushion)}</Fig> 以内，大额开销先缓一缓。</>
+          : <>Your bills are covered. The <Fig tone="warn" onClick={onAccounts}>{m(safe)}</Fig> left sits inside your three‑month cushion of <Fig title={cushionTip}>{m(cushion)}</Fig>, so hold off on big extras.</>);
   const s2 = week.length === 0
     ? (zh ? <>这周没有账单要付。</> : <>Nothing is due this week.</>)
     : zh
@@ -47,13 +66,18 @@ export function TodayBrief({ d, upcoming, zh, onBills, onSpending, onAccounts }:
     ? <>这个月已经花了 <Fig onClick={onSpending}>{m(d.spending.total_cents)}</Fig>，比平时同期{pace >= 0 ? "多" : "少"} <Fig tone={pace > 0.1 ? "warn" : pace < -0.05 ? "good" : undefined} onClick={onSpending}>{Math.abs(Math.round(pace * 100))}%</Fig>。</>
     : <>You've spent <Fig onClick={onSpending}>{m(d.spending.total_cents)}</Fig> this month, <Fig tone={pace > 0.1 ? "warn" : pace < -0.05 ? "good" : undefined} onClick={onSpending}>{Math.abs(Math.round(pace * 100))}%</Fig> {pace >= 0 ? "more" : "less"} than usual by this date.</>;
   const s4 = income
-    ? (zh ? <>下一笔进账：{day(income.date, false)}，{pretty(income.label)} <Fig tone="good">{m(income.cents)}</Fig>。</>
-      : <>Next money in: <Fig tone="good">{m(income.cents)}</Fig> from {pretty(income.label)} on {day(income.date, false)}.</>)
+    ? (zh ? <>下一笔进账：{day(income.date, false)}，{payer(income.label)} <Fig tone="good">{m(income.cents)}</Fig>。</>
+      : <>Next money in: <Fig tone="good">{m(income.cents)}</Fig> from {payer(income.label)} on {day(income.date, false)}.</>)
     : low && low.cents < safe * 0.6 ? (zh ? <>未来 30 天现金最低会在 {day(low.date, false)}，还剩 <Fig tone={low.cents < 0 ? "warn" : undefined}>{m(low.cents)}</Fig>。</>
       : <>Your cash is lowest on {day(low.date, false)}, at <Fig tone={low.cents < 0 ? "warn" : undefined}>{m(low.cents)}</Fig>.</>) : null;
 
+  const s5 = prof && prof.months >= 3 && prof.surplus_cents < 0 && -prof.surplus_cents >= 5000
+    ? (zh ? <>过去 {prof.months} 个月，你平均每月比收入多花 <Fig tone="warn">{m(-prof.surplus_cents)}</Fig>。</>
+      : <>Over the last {prof.months} months, you spent <Fig tone="warn">{m(-prof.surplus_cents)}</Fig> a month more than you earned.</>)
+    : null;
+
   // One idea per line: the call that matters most leads, large; the rest follow as short, scannable lines.
-  const rest = [s2, s3, s4].filter(Boolean);
+  const rest = [s2, s3, s5, s4].filter(Boolean);
   return (
     <div className="space-y-3">
       <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}

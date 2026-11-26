@@ -16,7 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { HoverArrow, Odometer, Reveal } from "@/components/motion";
 import { today, type Tab } from "@/components/AppShell";
-import { compact, day, money, month } from "@/format";
+import { catName, compact, day, money, month } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -87,22 +87,20 @@ export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefil
       {!unknown && <Reveal delay={90}><DayRibbon d={d} zh={zh} onBills={() => onTab("recurring")}
         onBill={(label) => { const r = upcoming.find((u) => u.merchant === label); if (r && onRecurring) onRecurring(recurringKey(r)); else onTab("recurring"); }} /></Reveal>}
 
-      {/* 4. This month, and what wants a decision. */}
+      {/* 4. This month and your goals beside what wants a decision: two columns of about the same height. */}
       <Reveal delay={120} className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <SpendingCard d={d} onCategory={onCategory} />
+        <div className="space-y-12">
+          <SpendingCard d={d} onCategory={onCategory} />
+          {!unknown && <GoalsCard goals={d.goals ?? []} suggestions={goalSuggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal} onAsk={() => onAsk(zh ? "帮我给外出吃饭设一个每月上限" : "Help me set a monthly cap for eating out")} />}
+        </div>
         <div className="space-y-6">
           {!!d.attention?.length && <AttentionPanel items={d.attention} />}
           {!unknown && <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />}
         </div>
       </Reveal>
 
-      {/* 5. Goals and the purchase simulator, for when you have a decision in mind. */}
-      {!unknown && (
-        <Reveal className="grid gap-x-14 gap-y-10 lg:grid-cols-5">
-          <GoalsCard goals={d.goals ?? []} suggestions={goalSuggestions} cur={d.currency} className="lg:col-span-2" onAdd={onGoal} onRemove={onRemoveGoal} onAsk={() => onAsk("Help me set a monthly cap for eating out")} />
-          <div className="lg:col-span-3"><WhatIfBar d={d} due={due} onAsk={onAsk} /></div>
-        </Reveal>
-      )}
+      {/* 5. The purchase check, for when there's a decision in mind. */}
+      {!unknown && <Reveal><WhatIfBar d={d} due={due} onAsk={onAsk} /></Reveal>}
 
       <Sheet open={history} onOpenChange={setHistory}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-3xl">
@@ -204,8 +202,11 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
       <CardContent className="space-y-4">
         {!unknown && (
           <div className="grid grid-cols-2 gap-x-6 border-y sm:grid-cols-4 sm:gap-x-0 sm:divide-x">
-            <StripStat label="Safe to spend" value={`${d.cash.available_cents - due < 0 ? "−" : ""}${money(Math.abs(d.cash.available_cents - due), cur)}`} tone={d.cash.available_cents - due < 0 ? "bad" : "good"}
-              hint="Spendable cash minus every bill expected in the next 30 days." onClick={() => onTab("accounts")} className="border-b sm:border-b-0" />
+            {(() => {
+              const free = d.cash.available_cents - due - (d.cash.cushion_cents ?? 0);
+              return <StripStat label="Free to spend" value={`${free < 0 ? "−" : ""}${money(Math.abs(free), cur)}`} tone={free < 0 ? "bad" : "good"}
+                hint={d.cash.cushion_cents ? "Cash minus the next 30 days of bills and a three-month cushion of essentials." : "Spendable cash minus every bill expected in the next 30 days."} onClick={() => onTab("accounts")} className="border-b sm:border-b-0" />;
+            })()}
             <StripStat label="Cash" value={money(d.cash.available_cents, cur)} hint="Checking and savings you can spend today." onClick={() => onTab("accounts")} className="border-b sm:border-b-0" />
             <StripStat label="Bills, 30 days" value={money(due, cur)} hint="Recurring charges expected in the next 30 days." onClick={() => onTab("recurring")} />
             <StripStat label="Debts" value={money(d.net_worth.liabilities_cents, cur)} hint={`Cards and loans across ${d.institutions.length} institutions.`} onClick={() => onTab("accounts")} />
@@ -275,6 +276,7 @@ export function Delta({ cents, cur, invert = false }: { cents: number; cur: stri
 
 function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: string) => void }) {
   const cur = d.currency;
+  const zh = useAppLang()[0] === "zh";
   const all = d.spending.categories;
   const rest = all.slice(5);
   const cats = rest.length > 1 ? [...all.slice(0, 5), { id: "_rest", name: `Everything else`, cents: rest.reduce((s, c) => s + c.cents, 0), prior_avg_cents: rest.reduce((s, c) => s + c.prior_avg_cents, 0) }] : all;
@@ -282,12 +284,12 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
   return (
     <Card className="flat">
       <CardHeader>
-        <CardDescription>Spending in {month(d.spending.month, false)}</CardDescription>
+        <CardDescription>{zh ? `${month(d.spending.month, false)}支出` : `Spending in ${month(d.spending.month, false)}`}</CardDescription>
         <CardTitle className="figure font-display text-[40px] font-normal">{money(d.spending.total_cents, cur)}</CardTitle>
-        <CardAction><span className="text-xs text-muted-foreground">so far</span></CardAction>
+        <CardAction><span className="text-xs text-muted-foreground">{zh ? "截至今天" : "so far"}</span></CardAction>
       </CardHeader>
       <CardContent>
-        {cats.length === 0 && <p className="text-sm text-muted-foreground">No spending yet this month.</p>}
+        {cats.length === 0 && <p className="text-sm text-muted-foreground">{zh ? "这个月还没有支出。" : "No spending yet this month."}</p>}
         <ul className="-mx-2 space-y-1">
           {cats.map((c) => {
             const over = c.prior_avg_cents > 0 && c.cents > c.prior_avg_cents * 1.15;
@@ -296,14 +298,14 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
               <>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="flex min-w-0 items-center gap-1 truncate">
-                    <span className="truncate">{c.name}</span>
+                    <span className="truncate">{catName(c.name, zh)}</span>
                     {clickable && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/0 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-muted-foreground" />}
                   </span>
                   <span className="tnum shrink-0 font-medium">{money(c.cents, cur)}</span>
                 </div>
                 <div className="relative h-1.5 rounded-full bg-muted">
                   <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-amber-400" : "bg-brand")} style={{ width: `${(c.cents / max) * 100}%` }} />
-                  {c.prior_avg_cents > 0 && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/40" style={{ left: `${(c.prior_avg_cents / max) * 100}%` }} title={`Usual month: ${money(c.prior_avg_cents, cur)}`} />}
+                  {c.prior_avg_cents > 0 && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/40" style={{ left: `${(c.prior_avg_cents / max) * 100}%` }} title={zh ? `平时一个月：${money(c.prior_avg_cents, cur)}` : `Usual month: ${money(c.prior_avg_cents, cur)}`} />}
                 </div>
               </>
             );
@@ -320,7 +322,7 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
             );
           })}
         </ul>
-        {cats.length > 0 && <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><span className="inline-block h-3 w-0.5 rounded bg-foreground/40" /> your usual full month (3-month average)</p>}
+        {cats.length > 0 && <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><span className="inline-block h-3 w-0.5 rounded bg-foreground/40" /> {zh ? "平时一整个月（近 3 个月平均）" : "your usual full month (3-month average)"}</p>}
       </CardContent>
     </Card>
   );

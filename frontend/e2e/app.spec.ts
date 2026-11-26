@@ -451,7 +451,7 @@ test("overview before-you-buy simulator updates live and hands off to Ask", asyn
   await expect(sim).toBeVisible();
   await sim.getByRole("button", { name: /New phone/ }).click();
   await expect(sim.getByLabel("Purchase amount to test")).toHaveValue("1200");
-  await expect(sim).toContainText("Safe left");
+  await expect(sim).toContainText("Free after");
   await sim.getByRole("button", { name: /Get full Ask breakdown/ }).click();
   await expect(page.getByLabel("Ask about your money")).toContainText("$1,200");
 });
@@ -534,4 +534,21 @@ test("Ask is private by default and Settings can turn it off", async ({ page }) 
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
+});
+
+test("the home brief keeps a three-month cushion before calling money free to spend", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  await expect(page.getByText(/free to spend, after/)).toBeVisible();
+  await expect(page.getByText(/three.month cushion of/)).toBeVisible();
+  await expect(page.getByText(/a month more than you earned/).first()).toBeVisible();
+});
+
+test("the Chinese home is Chinese all the way down", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
+  await page.goto("/?demo=maya");
+  await expect(page.getByText("可以放心花")).toBeVisible();
+  await expect(page.getByText("需要你留意")).toBeVisible();
+  await expect(page.getByText("买之前算一算")).toBeVisible();
+  await expect(page.getByText("餐饮").first()).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Needs your attention|Before you buy|Spending in|Quick caps/);
 });
