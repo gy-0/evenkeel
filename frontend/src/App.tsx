@@ -514,7 +514,8 @@ export default function App() {
         <RevealDialog d={data} safe={safe} bank={reveal ?? ""} open={!!reveal} onClose={() => setReveal(null)}
           selfEmployed={safeSettings.tax ? safeSettings.tax.self_employed : null}
           onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
-          onDetails={() => { setReveal(null); setTab("plan/cushion"); }} />
+          onDetails={() => { setReveal(null); setTab("plan/cushion"); }}
+          onSignUp={member ? undefined : () => signUp("Your account keeps your banks linked and syncing on their own — and remembering what you correct.")} />
         {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} onDone={(m) => onMember(m)} />}
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}
           onAsk={askAbout}

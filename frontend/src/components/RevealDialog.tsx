@@ -17,9 +17,11 @@ const ease = [0.25, 1, 0.5, 1] as const;
  * Right after a demo opens or the first bank links: no setup, just the one number and how it's made.
  * Then one optional question (do you pay your own taxes?), which sets taxes aside and updates the number.
  */
-export default function RevealDialog({ d, safe, bank, open, onClose, selfEmployed, onTaxes, onDetails }: {
+export default function RevealDialog({ d, safe, bank, open, onClose, selfEmployed, onTaxes, onDetails, onSignUp }: {
   d: Overview; safe: SafeToSpend; bank: string; open: boolean; onClose: () => void;
   selfEmployed: boolean | null; onTaxes: (yes: boolean) => Promise<void> | void; onDetails: () => void;
+  /** Shown only in the demo: the honest next step after the number lands. */
+  onSignUp?: () => void;
 }) {
   const zh = useAppLang()[0] === "zh";
   const cur = d.currency;
@@ -100,6 +102,11 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
           <Button className="group h-11 w-full rounded-full text-[15px]" onClick={onClose}>
             {zh ? "看看今天" : "See today"}<ArrowRight className="transition-transform group-hover:translate-x-0.5" />
           </Button>
+          {demo && onSignUp && (
+            <Button variant="outline" className="h-11 w-full rounded-full text-[15px]" onClick={() => { onClose(); onSignUp(); }}>
+              {zh ? "连接我的银行，算我自己的数" : "Link my bank and see my own number"}
+            </Button>
+          )}
           <button type="button" onClick={onDetails} className="block w-full text-center text-xs font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300">
             {zh ? "调整安全垫和税" : "Change the cushion or taxes"}
           </button>
