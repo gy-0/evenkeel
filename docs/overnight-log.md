@@ -2,6 +2,24 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 43 — Ask memory: Plainsight remembers what you tell it, visible and editable
+
+**Why.** The product's promise is a planner who knows your life — a baby on the way, a move, a new job — and no transaction ever shows those things. The landing page already sold that promise; the app didn't keep it. It is also the single clearest Plus-worth-paying-for surface: a money app that remembers is a different product from one that calculates.
+
+**What it is, honestly.** Memory is only ever what the person explicitly asks to be remembered — nothing is inferred, nothing is stored silently. Every fact is visible in one list ("Things I remember" behind a brain icon on Ask), editable and deletable. Facts travel with every question as judgement context for the planner, fenced off from the math: every number still comes from deterministic tools, and in private mode the fact text is aliased exactly like merchant names before it reaches the model.
+
+**Changed.**
+
+- `memory.py` (backend): fact validation (one short line, 4–140 chars, dedupe, cap 50), EN/ZH "remember that…" parsing, and a soft refusal for secret-looking text (passwords, ID numbers) — those are never stored anywhere near a model.
+- `ask.answer` intercepts remember-messages before any calculation: the reply is a proposal ("confirm and I'll remember it"), never a money lookup, and names duplicates instead of double-saving.
+- The tool-calling agent has a `remember` tool for natural phrasings; its output is also a proposal, not a silent save. Memory lines are injected into the system prompt with the guardrail: context for judgement, never facts to invent numbers from.
+- API plumbing: `/api/ask` takes `memory` (visitors keep theirs on the device, per the no-accounts privacy posture); members' memory persists in prefs through `/api/me/prefs` (`memory_add` / `memory_remove`) and migrates from the device on sign-up, like goals do.
+- Frontend: a confirm chip under the answer when Plainsight offers to remember (mirroring the goal card); the brain-icon panel lists everything remembered with add/edit/delete and the honest disclaimer — "Memories guide the judgement, never the math".
+
+**Verified end to end.** Backend 270 passed (+13: parsing, validation, dedupe, secret refusal, member roundtrip, prompt-content tests with a stubbed model including private-mode aliasing). E2E 90 passed (+4 memory flows EN+ZH, including a request-interception test proving facts ride along on later questions). Then live on production: "remember that I am expecting a baby in March" proposed correctly, and a follow-up "Can I afford a $1,500 nursery furniture set?" came back `router: llm, checked: true` with the memory visibly driving the judgement — "With a baby due in March and irregular income, I'd buy it, but keep it to one set…" — while every number traced to the tools.
+
+**Left undone.** Memory is not yet surfaced in Settings/Privacy as a data-management entry (it lives on Ask only). The LLM could in principle reference memory even when irrelevant; prompt says not to, but there is no automated eval for it — semantic evals exist (`evals.py`) and a memory-relevance eval belongs there next.
+
 ## Batch 42 — A first bank link can no longer be told to spend the rent (thin-data P0)
 
 **Why.** A real first bank link brings 30–90 days of history. In that state the core number was silently wrong in three compounding ways, verified on truncated households (Maya at 30 days read "$43,728 safe to spend" — essentially her entire cash balance):
