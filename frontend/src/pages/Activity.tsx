@@ -80,7 +80,7 @@ const KIND_CHIPS: { id: KindFilter; label: string; zh: string }[] = [
 export default function Activity({ d, initialAccount, initialQuery, initialCategory, initialKind, onEdit, onRule, onSignUp, onAsk }: {
   d: Overview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null; initialKind?: KindFilter | null;
   onEdit?: (edit: { id: string; category?: string; merchant?: string; note?: string; income?: boolean | null }) => Promise<void>;
-  onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: () => void; onAsk?: (q: string) => void;
+  onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: (reason?: string) => void; onAsk?: (q: string) => void;
 }) {
   const cur = d.currency;
   const zh = useAppLang()[0] === "zh";

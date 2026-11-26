@@ -32,7 +32,7 @@ export function merchantInfo(name: string, logo?: string | null): Promise<Mercha
 /** One transaction, opened: who the merchant is, how to reach them or manage the subscription, what you usually spend there,
  *  and what you can do about it. */
 export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAsk, onSearch }: {
-  t: Txn | null; d: Overview; onClose: () => void; onSignUp: () => void; onAsk?: (q: string) => void; onSearch: (q: string) => void;
+  t: Txn | null; d: Overview; onClose: () => void; onSignUp: (reason?: string) => void; onAsk?: (q: string) => void; onSearch: (q: string) => void;
   onEdit?: (e: Edit) => Promise<void>; onRule?: (r: Rule) => Promise<void>;
 }) {
   const cur = d.currency;
@@ -154,7 +154,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
               <section>
                 <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Actions", "可以做什么")}</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <Action icon={SquarePen} label={L("Rename or re-file", "改名或重新分类")} onClick={() => (onEdit ? setEditing((v) => !v) : (onClose(), onSignUp()))} />
+                  <Action icon={SquarePen} label={L("Rename or re-file", "改名或重新分类")} onClick={() => (onEdit ? setEditing((v) => !v) : (onClose(), onSignUp(zh ? "创建免费账户，改过的名字和分类就永久生效，还会跨设备同步。" : "Create a free account and renamed merchants and re-filed categories stick — on every device.")))} />
                   <Action icon={Search} label={L("All from here", "这家的全部交易")} onClick={() => { onClose(); onSearch(t.merchant || pretty(t.name)); }} />
                   {onAsk && <Action icon={Sparkles} label={L("Ask about it", "问问 Ask")} onClick={() => { onClose(); onAsk(zh ? `我在 ${shown} 的花费正常吗？` : `Is my spending at ${pretty(name)} normal?`); }} />}
                   <Action icon={Flag} label={flagged ? L("Recognized it", "认出来了") : L("Don't recognize it", "不认识这笔")} active={flagged}
@@ -182,14 +182,14 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
  *  The bank files every deposit as it sees fit; a tax refund or a rebate counted as income inflates the
  *  safe-to-spend number, the tax set-aside and the deposit rhythm — so the member's word wins everywhere. */
 function IncomeSection({ t, zh, L, onEdit, onSignUp }: {
-  t: Txn; zh: boolean; L: (en: string, cn: string) => string; onEdit?: (e: Edit) => Promise<void>; onSignUp: () => void;
+  t: Txn; zh: boolean; L: (en: string, cn: string) => string; onEdit?: (e: Edit) => Promise<void>; onSignUp: (reason?: string) => void;
 }) {
   const tx = t as Txn & { income?: boolean; income_override?: boolean };
   const [busy, setBusy] = useState(false);
   const counts = tx.income ?? (t.category === "INCOME");
   const corrected = tx.income_override !== undefined;
   const set = async (income: boolean | null) => {
-    if (!onEdit) { onSignUp(); return; }
+    if (!onEdit) { onSignUp(zh ? "创建免费账户，纠正就会一直生效：能放心花的钱和预留税款都按你说的算。" : "Create a free account and your correction sticks: the safe-to-spend number and the tax set-aside follow your word."); return; }
     setBusy(true);
     try { await onEdit({ id: t.id, income }); } finally { setBusy(false); }
   };
