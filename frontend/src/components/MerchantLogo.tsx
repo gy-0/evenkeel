@@ -67,6 +67,7 @@ function domainOf(logo?: string | null) {
 
 /** A merchant's or bank's mark in a circle: brand glyph, a fitted favicon, or a soft monogram. */
 export default function MerchantLogo({ name, logo, size = "md", className }: { name: string; logo?: string | null; size?: Size; className?: string }) {
+  const dark = typeof document !== "undefined" && document.documentElement.classList.contains("dark");
   const [fit, setFit] = useState<Fit | null>(() => (logo ? FITS.get(logo) ?? null : null));
   const [bad, setBad] = useState(false);
   const box = cn("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full", SIZES[size], className);
@@ -84,7 +85,7 @@ export default function MerchantLogo({ name, logo, size = "md", className }: { n
   }
   if (logo && !bad) {
     return (
-      <span className={cn(box, "font-semibold ring-1 ring-inset ring-black/[0.06]")} style={{ background: fit?.bg ?? `hsl(${hue} 60% 94%)`, color: `hsl(${hue} 45% 32%)` }} aria-hidden="true">
+      <span className={cn(box, "font-semibold ring-1 ring-inset ring-black/[0.06]")} style={{ background: fit?.bg ?? (dark ? `hsl(${hue} 32% 22%)` : `hsl(${hue} 60% 94%)`), color: dark ? `hsl(${hue} 45% 82%)` : `hsl(${hue} 45% 32%)` }} aria-hidden="true">
         {initial}
         <img src={logo} alt="" loading="lazy" crossOrigin={logo.startsWith("/") ? undefined : "anonymous"}
           className={cn("absolute object-contain transition-opacity duration-300", fit ? "opacity-100" : "opacity-0")}
@@ -95,7 +96,7 @@ export default function MerchantLogo({ name, logo, size = "md", className }: { n
     );
   }
   return (
-    <span className={cn(box, "font-semibold")} style={{ background: `hsl(${hue} 60% 94%)`, color: `hsl(${hue} 45% 32%)` }} aria-hidden="true">
+    <span className={cn(box, "font-semibold")} style={{ background: dark ? `hsl(${hue} 32% 22%)` : `hsl(${hue} 60% 94%)`, color: dark ? `hsl(${hue} 45% 82%)` : `hsl(${hue} 45% 32%)` }} aria-hidden="true">
       {initial}
     </span>
   );
