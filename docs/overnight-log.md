@@ -2,6 +2,16 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 49 — Ask semantic evals for memory, plus one real compound-sentence fix
+
+**Why.** The eval suite (`evals.py` + `test_ask_semantics.py`) pins not just "every number came from a tool" but "the answer is what the question actually needs". Memory shipped in batch 43 with unit coverage but zero semantic coverage — nothing pinned what the planner may *do* with what you told it.
+
+**Added.** Six semantic rows: memory enters the system prompt exactly once, carrying both guardrails (never input to math; don't mention what doesn't matter); the block is absent when nothing is remembered; a corrected deposit shrinks the tax base end-to-end; asking about rent is never mistaken for a remember; compound sentences store only the fact clause; the agent's mid-conversation remember produces a proposal, never a silent save.
+
+**The one real defect the evals caught.** "Remember that I'm moving to Austin in June — and how much can I spend?" stored the *entire tail* as the fact, money question included. Facts now stop at the clause boundary. And a design decision got pinned in the process: the remember interception answers only the proposal — the money half gets its own honest turn rather than a half-answer riding a memory confirmation.
+
+**Verified.** Backend 285 passed (54 semantic rows). Deployed to production.
+
 ## Batch 48 — Design audit of everything this night touched: three real phone defects fixed
 
 **Why.** Six batches of UI shipped in one night (memory, income corrections, what-if, landing compression, demo turns). The overnight workflow requires an impeccable scan plus three-size screenshots for UI changes; this batch is that audit, run as its own pass over everything at once.
