@@ -127,8 +127,11 @@ export type Overview = {
   review?: ReviewData;
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
   prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[];
-    tax?: TaxSetting | null; cushion_months?: number | null };
+    tax?: TaxSetting | null; cushion_months?: number | null; memory?: MemoryFact[] };
 };
+
+/** One fact the user asked Plainsight to remember. Visible and editable; never inferred, never input to a calculation. */
+export type MemoryFact = { id: string; text: string };
 export type ReviewMover = { id: string; name: string; name_zh?: string; cents: number; usual_cents: number; delta_cents: number };
 export type ReviewCharge = { id: string; date: string; merchant: string; raw_name: string; amount_cents: number; category_name: string; category_name_zh?: string; account_name: string; logo?: string | null };
 export type MonthlyBrief = {

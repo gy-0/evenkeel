@@ -14,7 +14,7 @@ import NotificationBell from "./components/Notifications";
 import RevealDialog from "./components/RevealDialog";
 import { fetchMe, signOut } from "./auth";
 import { applyTheme } from "./theme";
-import type { GoalSpec, Member, SafeSettings } from "./api";
+import type { GoalSpec, Member, MemoryFact, SafeSettings } from "./api";
 import { DEFAULT_TAX_RATE, localSafeSettings, safeOf, safeSettingsOf, saveLocalSafeSettings } from "./safe";
 // Pages beyond the first screen load on demand, so the landing page and Overview arrive first.
 const Home = lazy(() => import("./pages/Home"));
@@ -42,6 +42,13 @@ function sourceBody(src: Source): Record<string, unknown> {
 const GOALS = "plainsight.goals.v1";
 function localGoals(): GoalSpec[] {
   try { return JSON.parse(localStorage.getItem(GOALS) || "[]"); } catch { return []; }
+}
+const MEMORY = "plainsight.memory.v1";
+function localMemory(): MemoryFact[] {
+  try { return JSON.parse(localStorage.getItem(MEMORY) || "[]"); } catch { return []; }
+}
+function saveLocalMemory(items: MemoryFact[]) {
+  try { localStorage.setItem(MEMORY, JSON.stringify(items.slice(-50))); } catch { /* storage unavailable */ }
 }
 const HIDDEN = "plainsight.hidden-recurring.v1";
 // The app was called Evenkeel; carry its saved browser state over once.
@@ -310,6 +317,28 @@ export default function App() {
     if (source) load(source, null);
   };
 
+  // What Plainsight remembers: members' lives in their account prefs; visitors keep it on this device.
+  // Either way it is exactly what they saved — nothing is ever inferred and added behind their back.
+  const [memTick, setMemTick] = useState(0);  // bump to re-read visitor memory after a local save
+  void memTick;
+  const memory: MemoryFact[] = source?.kind === "account" ? (data?.prefs?.memory ?? []) : localMemory();
+  const addMemory = (text: string) => {
+    const fact = { id: crypto.randomUUID().slice(0, 12), text };
+    if (source?.kind === "account") { savePrefs({ memory_add: text }); return; }
+    if (!localMemory().some((m) => m.text.toLowerCase() === text.toLowerCase())) saveLocalMemory([...localMemory(), fact]);
+    setMemTick((n) => n + 1);
+  };
+  const removeMemory = (id: string) => {
+    if (source?.kind === "account") { savePrefs({ memory_remove: id }); return; }
+    saveLocalMemory(localMemory().filter((m) => m.id !== id));
+    setMemTick((n) => n + 1);
+  };
+  const editMemory = (id: string, text: string) => {
+    if (source?.kind === "account") { savePrefs({ memory_remove: id }); savePrefs({ memory_add: text }); return; }
+    saveLocalMemory(localMemory().map((m) => (m.id === id ? { ...m, text } : m)));
+    setMemTick((n) => n + 1);
+  };
+
   const loadAccount = async () => {
     setBusy("Loading your money…"); setError(null);
     try {
@@ -329,6 +358,10 @@ export default function App() {
       localStorage.removeItem(STORE);
     }
     if (localGoals().length) { try { await postJson("/api/me/prefs", { goals: localGoals() }); localStorage.removeItem(GOALS); } catch { /* keep local */ } }
+    if (localMemory().length) {
+      for (const m of localMemory()) { try { await postJson("/api/me/prefs", { memory_add: m.text }); } catch { /* keep local */ } }
+      try { localStorage.removeItem(MEMORY); } catch { /* ignore */ }
+    }
     if (source?.kind === "demo") { setBusy(null); return; }
     await loadAccount();
   };
@@ -462,7 +495,7 @@ export default function App() {
           {askOpened && askBody && (
             <div hidden={tab !== "ask"}>
               <AskPage key={src.kind + (src.persona?.id ?? "") + data.counts.accounts} body={askBody} endpoint={askEndpoint} hidden={hiddenNow} prefill={askPrefill}
-                onPrefillConsumed={() => setAskPrefill(null)} onGoal={addGoal} />
+                onPrefillConsumed={() => setAskPrefill(null)} onGoal={addGoal} memory={memory} onMemory={addMemory} onForgetMemory={removeMemory} onEditMemory={editMemory} />
             </div>
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}

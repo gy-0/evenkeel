@@ -70,6 +70,8 @@ TOOLS = [
             "subcategory": {"type": "string", "enum": list(SUB_NAMES)}, "label": {"type": "string", "description": "Short English label, e.g. 'Eating out'"}},
             "required": ["amount_dollars", "label"]}}},
     {"type": "function", "function": {"name": "accounts", "description": "Every linked account with its bank, type and balance.", "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "remember", "description": "Propose remembering a fact the user stated about themselves or their plans — a goal, a constraint, a preference, a life situation ('I'm expecting a baby in March', 'rent is due on the 1st', 'I'm saving for a house'). Use only when the user asks you to remember or note it, or clearly states something they would want you to keep in mind long-term. Never use it for anything derivable from their transactions. The user confirms before it is saved, and can see, edit or delete everything remembered.",
+        "parameters": {"type": "object", "properties": {"fact": {"type": "string", "description": "The fact in the user's own words, one short line, their language"}}, "required": ["fact"]}}},
 ]
 
 PERSONA = env("ASK_PERSONA", "Warm, direct and plain-spoken, like a friend who happens to be a certified financial planner: you say what you'd actually do, you don't lecture, and a light touch of humour is fine when the news is good.")
@@ -83,7 +85,7 @@ How to answer:
 - Be the planner, not a calculator. The user can already see their balance, so never answer a purchase question with just "yes, you have the money". Weigh it against their habits and plans: how it compares with what they usually spend on that, what it does to this month and to what they normally keep, their cushion, expensive debt, irregular income. Give a clear call and one practical suggestion where useful (wait until after a payment lands, cap the rest of the month, pay down the card first).
 - General money questions (budgeting, saving, debt, whether something is worth it) are in scope: answer them for this user's situation using financial_health and other tools. Only decline things unrelated to money, in one friendly sentence in the user's language.
 - Terms, used exactly: "safe to spend" (能放心花) is the one number from safe_to_spend = cash available − bills due before the next income − tax set aside (only for people who pay their own tax) − the safety cushion. "Cash available" (可用现金) is the balance before any of that. "Tax set aside" (预留税款) is an estimate already taken out of safe to spend. Never call cash, or cash minus bills, "safe", "free", "spare" or "after tax". For how much they can spend, what's left after bills or after tax, quote the safe-to-spend figure and its parts exactly as safe_to_spend gives them; if no tax is set aside, say so instead of implying it was.
-- No specific investment, tax or legal advice; never suggest moving money for them.
+{memory_block}- No specific investment, tax or legal advice; never suggest moving money for them.
 Personality: {persona}
 Tool results may list "cards": ready-made visuals (charts, comparisons, timelines) whose numbers are already computed. Pick the ones that best back up your answer.
 Final reply format: only a JSON object, no code fence:
@@ -273,6 +275,18 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         return _accounts(o), None
     elif name == "set_goal":
         return _goal(o, txns, args), None
+    elif name == "remember":
+        from .memory import clean_fact, looks_secret
+        fact = clean_fact(args.get("fact"))
+        if not fact:
+            raise ValueError("A remembered fact is one short line, 4-140 characters")
+        if looks_secret(fact):
+            raise ValueError("That looks like a secret or an ID number; those are never remembered. Rephrase it without the numbers.")
+        cur = o["currency"]
+        return {"question": "remember", "intent": "remember", "currency": cur, "as_of": o["as_of"], "headline": None,
+                "answer": f'Noted for your confirmation: "{fact}"', "facts": [], "items": [], "transactions": [],
+                "suggestions": [], "memory": {"fact": fact, "duplicate": False},
+                "method": ["Memory is only ever what the user asks to be remembered; nothing is inferred or stored silently."]}, None
     else:
         raise ValueError(f"unknown tool {name}")
     return _respond(question, q, "llm", o, txns, hidden), q
@@ -364,9 +378,11 @@ def _primary_query(question: str, txns: list[dict], calls: list[tuple[str, dict,
     return qs[0]
 
 
-def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: list[dict] | None = None, max_steps: int = 6, private: bool = False) -> dict | None:
+def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: list[dict] | None = None, max_steps: int = 6,
+        private: bool = False, memory: list[str] | None = None) -> dict | None:
     """Answer with the model and tools, or None to let the rules answer instead. With private on, the model sees
-    aliases instead of merchant, account and bank names (see privacy.py) and the reply is mapped back here."""
+    aliases instead of merchant, account and bank names (see privacy.py) and the reply is mapped back here.
+    `memory` is what the user asked Plainsight to remember: context for judgement, never input to a calculation."""
     if not ai.enabled():
         return None
     from .privacy import Redactor
@@ -374,7 +390,13 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
     hide = red.hide if red else (lambda x: x)
     reveal = red.reveal if red else (lambda x: x)
     lang = language(question)
-    messages: list[dict] = [{"role": "system", "content": SYSTEM.format(today=o["as_of"], currency=o["currency"], persona=PERSONA) + f"\nThe user is writing in {lang}: write headline, answer and followups in {lang}."}]
+    memory_block = ""
+    if memory:
+        lines = "\n".join(f"  - {hide(str(m)[:140])}" for m in memory[:20])
+        memory_block = ("- Things the user asked you to remember (their words, visible and editable by them). Use them as context for your "
+                        "judgement — plans, constraints, preferences — never as facts to invent numbers from. When one matters to the answer, "
+                        "say it plainly (\"since you mentioned…\"); when none matter, don't mention them:\n" + lines + "\n")
+    messages: list[dict] = [{"role": "system", "content": SYSTEM.format(today=o["as_of"], currency=o["currency"], persona=PERSONA, memory_block=memory_block) + f"\nThe user is writing in {lang}: write headline, answer and followups in {lang}."}]
     for h in (history or [])[-6:]:
         if h.get("question") and h.get("answer"):
             messages += [{"role": "user", "content": hide(str(h["question"])[:300])}, {"role": "assistant", "content": hide(str(h["answer"])[:600])}]
@@ -467,6 +489,9 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             proposed = next((r["goal"] for _, _, r, _ in calls if r.get("goal")), None)
             if proposed:
                 res["goal"] = proposed
+            memo = next((r["memory"] for _, _, r, _ in calls if r.get("memory")), None)
+            if memo:
+                res["memory"] = memo
             res["tools"] = [{"name": n, "args": a} for n, a, _, _ in calls]
             res["method"] = list(res.get("method", [])) + [f"Ask called {', '.join(sorted({n for n, *_ in calls}))} to answer this."]
             primary = _primary_query(question, txns, calls)
@@ -499,5 +524,9 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
         primary = _primary_query(question, txns, calls)
         if primary:
             res = {**res, "intent": primary.intent}
+        res = dict(res)
+        memo = next((r["memory"] for _, _, r, _ in calls if r.get("memory")), None)
+        if memo:
+            res["memory"] = memo
         return {**res, "widgets": list(res.get("widgets", []))[:3], "router": "llm", "checked": False, "tools": [{"name": n, "args": a} for n, a, _, _ in calls], "followups": followups(primary or q, res, o) if (primary or q) and lang == "English" else []}
     return None

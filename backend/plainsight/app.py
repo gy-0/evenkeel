@@ -10,6 +10,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import Query, FastAPI, Request
+
+from . import memory as memory_module
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 import httpx
 from fastapi.staticfiles import StaticFiles
@@ -418,6 +420,7 @@ class AskRequest(OverviewRequest):
     private: bool = True
     hidden: list[str] = Field(default_factory=list, max_length=200)
     history: list[dict] = Field(default_factory=list, max_length=12)
+    memory: list[dict] = Field(default_factory=list, max_length=50)   # visitors keep their memory on this device
 
 
 # The language model costs money per call, so it is metered: per visitor and per server instance, per hour.
@@ -445,7 +448,7 @@ def ask_question(req: AskRequest, request: Request):
     if isinstance(o, JSONResponse):
         return o
     use_llm = ai.enabled() and llm_allowed(client_ip(request))
-    return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm, private=req.private)
+    return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm, private=req.private, memory=memory_module.clean_list(req.memory))
 
 
 def build_overview(req: OverviewRequest) -> dict | JSONResponse:

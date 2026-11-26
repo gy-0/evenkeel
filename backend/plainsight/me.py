@@ -110,9 +110,12 @@ def build(u: dict) -> dict:
                    "synced_at": max((r.get("synced_at") or 0 for r in rows), default=None)}
     from .plan import forecast as _forecast, goals as _goals
     from .review import build as _review
+    from .memory import clean_list
     o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", []),
                   # The member's own safe-to-spend settings; None means "worked out from the data" (see cash.safe).
-                  "tax": settings["tax"], "cushion_months": settings["cushion_months"]}
+                  "tax": settings["tax"], "cushion_months": settings["cushion_months"],
+                  # What the member asked Plainsight to remember: visible, editable, deletable. Never inferred.
+                  "memory": clean_list(prefs.get("memory"))}
     if o["prefs"]["hidden"]:
         home_ids = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
         home_txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
@@ -246,6 +249,8 @@ class Prefs(BaseModel):
     # Safe-to-spend settings. Sending null resets to "work it out from my data".
     tax: dict | None = None             # {"self_employed": true | false | null, "rate_pct": 0-60}
     cushion_months: float | None = Field(default=None, ge=0, le=6)
+    memory_add: str | None = Field(default=None, max_length=140)   # one fact to remember
+    memory_remove: str | None = Field(default=None, max_length=40)  # its id
 
 
 @router.post("/api/me/prefs")
@@ -304,6 +309,16 @@ def my_prefs(req: Prefs, request: Request):
             p.pop("cushion_months", None)
         else:
             p["cushion_months"] = months
+    if req.memory_add or req.memory_remove:
+        from .memory import clean_fact, clean_list
+        items = clean_list(p.get("memory"))
+        if req.memory_remove:
+            items = [m for m in items if m["id"] != req.memory_remove]
+        if req.memory_add:
+            fact = clean_fact(req.memory_add)
+            if fact and fact.lower() not in {m["text"].lower() for m in items}:
+                items = (items + [{"id": store.new_id()[:12], "text": fact}])[-50:]
+        p["memory"] = items
     store.set_prefs(u["id"], p)
     return build(u)
 
@@ -322,7 +337,7 @@ def my_ask(req: MyAsk, request: Request):
     o = build(u)
     used = _asks_used(u["id"])
     use_llm = ai.enabled() and (is_plus(u) or used < FREE_ASKS)
-    res = ask.answer(req.question.strip(), o, o["prefs"]["hidden"], req.history, use_llm=use_llm, private=req.private)
+    res = ask.answer(req.question.strip(), o, o["prefs"]["hidden"], req.history, use_llm=use_llm, private=req.private, memory=o["prefs"].get("memory"))
     if res.get("router") == "llm":
         _count_ask(u["id"])
     res["asks_left"] = None if is_plus(u) else max(0, FREE_ASKS - used - (1 if res.get("router") == "llm" else 0))

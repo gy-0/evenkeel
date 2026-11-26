@@ -299,21 +299,45 @@ def _txn_out(t: dict) -> dict:
     return {k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name", "logo")}
 
 
-def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True, private: bool = False) -> dict:
+def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True,
+           private: bool = False, memory: list[dict] | None = None) -> dict:
     """Answer one question from an overview dict (money.overview output).
 
     With a language model configured, the tool-calling agent answers; if it fails, the model only routes the
     question; without a model, rules do. Every number comes from the same calculations either way.
+    `memory` is the list the user asked Plainsight to remember (visible and editable, see memory.py).
     """
     from . import agent  # imported here: agent builds on this module
+    from . import memory as mem
+
+    # "Remember that…" isn't a money question: it produces a save proposal, never a lookup.
+    fact = mem.remember_fact(question)
+    if fact:
+        zh = chinese(question)
+        dup = fact.lower() in {str(m.get("text", "")).lower() for m in (memory or [])}
+        if zh:
+            answer_text = (f"这条已经在我的记忆里了。你可以在「记得的事」里看到和修改它：{fact}" if dup
+                           else f"{fact}——确认后我会记住它，之后的回答会考虑进去。随时可以在「记得的事」里改或删。")
+        else:
+            answer_text = (f"That's already in my memory. You can see or change it under “Things Plainsight remembers”." if dup
+                           else f"“{fact}” — confirm and I'll remember it and take it into account in later answers. You can see, edit or delete it anytime under “Things Plainsight remembers”.")
+        return {"question": question, "intent": "remember", "router": "rules", "currency": o["currency"], "as_of": o["as_of"],
+                "headline": ("已记住了" if zh else "Already remembered") if dup else None,
+                "answer": answer_text,
+                "facts": [], "method": ["Memory is only ever what you ask to be remembered; nothing is inferred or stored silently."],
+                "transactions": [], "items": [], "suggestions": [], "widgets": [],
+                "memory": {"fact": fact, "duplicate": dup},
+                "followups": (["我现在能放心花多少？", "未来两周有什么账单？"] if zh else
+                              ["How much can I safely spend?", "What bills are due in the next 2 weeks?"])}
 
     cur = o["currency"]
     home_ids = {a["id"] for a in o["accounts"] if a["currency"] == cur}
     txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
+    memories = [m["text"] for m in (memory or []) if isinstance(m, dict) and m.get("text")][:20]
     router = "rules"
     q = None
     if use_llm and ai.enabled():
-        res = agent.run(question, o, txns, set(hidden or []), history, private=private)
+        res = agent.run(question, o, txns, set(hidden or []), history, private=private, memory=memories)
         if res is not None:
             if private:
                 res["private"] = True

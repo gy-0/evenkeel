@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, ChevronDown, RotateCcw, Sparkles, Target, Lock } from "lucide-react";
+import { ArrowUp, Brain, Check, ChevronDown, RotateCcw, Sparkles, Target, Lock } from "lucide-react";
 /** Private Ask is on unless the person turned it off in Settings. */
 export const privateAsk = () => { try { return localStorage.getItem("plainsight.private-ask") !== "0"; } catch { return true; } };
-import { postJson, type ApiError, type GoalSpec } from "@/api";
+import { postJson, type ApiError, type GoalSpec, type MemoryFact } from "@/api";
 import MerchantLogo from "@/components/MerchantLogo";
+import MemoryPanel, { MemoryChip } from "@/components/MemoryPanel";
 import { Odometer } from "@/components/motion";
 import AnswerCards, { Tip, type Card as AnswerCard } from "@/components/AnswerCards";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ export type AskAnswer = {
   tip?: string;
   goal?: GoalSpec;
   asks_left?: number | null;
+  memory?: { fact: string; duplicate: boolean };
 };
 
 type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
@@ -68,8 +70,10 @@ function useTypewriter(active: boolean, list: string[]): string {
   return text;
 }
 
-export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, onPrefillConsumed, fill, page, className }: {
+export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, onMemory, onForgetMemory, onEditMemory, memory = [], onPrefillConsumed, fill, page, className }: {
   body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null; endpoint?: string; onGoal?: (g: GoalSpec) => void; onPrefillConsumed?: () => void; fill?: boolean;
+  /** What Plainsight remembers: passed with every question, visible and editable through the panel. */
+  memory?: MemoryFact[]; onMemory?: (text: string) => void; onForgetMemory?: (id: string) => void; onEditMemory?: (id: string, text: string) => void;
   /** The full Ask page: a welcoming empty state and the input pinned to the bottom. */
   page?: boolean; className?: string;
 }) {
@@ -80,6 +84,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [focused, setFocused] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const thread = useRef<HTMLOListElement>(null);
   const nextId = useRef(1);
@@ -109,7 +114,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
     setTurns((ts) => [...ts.slice(-19), { id, question: text, state: "loading" }]);
     try {
       const history = turns.filter((t) => t.state === "done" && t.res).slice(-6).map((t) => ({ question: t.question, answer: t.res!.answer }));
-      const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history, private: privateAsk() });
+      const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history, private: privateAsk(), memory });
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "done", res } : t)));
     } catch (e) {
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "error", err: e as ApiError } : t)));
@@ -139,12 +144,25 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
             </p>
           </div>
         </div>
-        {turns.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => { setTurns([]); setOpen(new Set()); input.current?.focus(); }}>
-            <RotateCcw /><span className="sr-only sm:not-sr-only">{zh ? "新对话" : "New conversation"}</span>
-          </Button>
-        )}
+        <div className="flex items-center">
+          {onMemory && (
+            <Button variant="ghost" size="sm" onClick={() => setMemoryOpen((v) => !v)} aria-expanded={memoryOpen}
+              className={cn(memoryOpen && "bg-accent")} title={zh ? "Plainsight 记得的事" : "Things Plainsight remembers"}>
+              <Brain /><span className="sr-only sm:not-sr-only">{zh ? "记得的事" : "Memory"}</span>
+              {memory.length > 0 && <span className="rounded-full bg-brand/10 px-1.5 text-[11px] font-semibold tabular-nums text-brand">{memory.length}</span>}
+            </Button>
+          )}
+          {turns.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => { setTurns([]); setOpen(new Set()); input.current?.focus(); }}>
+              <RotateCcw /><span className="sr-only sm:not-sr-only">{zh ? "新对话" : "New conversation"}</span>
+            </Button>
+          )}
+        </div>
       </div>
+      {onMemory && onForgetMemory && onEditMemory && (
+        <MemoryPanel memory={memory} open={memoryOpen} onClose={() => setMemoryOpen(false)} zh={zh}
+          onAdd={onMemory} onRemove={onForgetMemory} onEdit={onEditMemory} />
+      )}
 
       {page && turns.length === 0 && (
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 py-4 text-center">
@@ -173,7 +191,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
                     </div>
                   )}
                   {t.state === "done" && t.res && (expanded
-                    ? <Answer res={t.res} latest={latest} onGoal={onGoal} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
+                    ? <Answer res={t.res} latest={latest} onGoal={onGoal} onMemory={onMemory} zh={zh} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
                     : (
                       <button className="ask-a ask-collapsed flex w-full items-baseline gap-3 rounded-2xl rounded-tl-md bg-muted/70 px-4 py-2.5 text-left text-sm hover:bg-muted"
                         onClick={() => setOpen((s) => new Set(s).add(t.id))} aria-expanded="false">
@@ -315,7 +333,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
   );
 }
 
-function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: boolean; onCollapse?: () => void; onGoal?: (g: GoalSpec) => void }) {
+function Answer({ res, latest, onCollapse, onGoal, onMemory, zh }: { res: AskAnswer; latest: boolean; onCollapse?: () => void; onGoal?: (g: GoalSpec) => void; onMemory?: (text: string) => void; zh?: boolean }) {
   const cur = res.currency;
   const moneyHeadline = !!res.headline && /^[−+-]?C?\$[\d,]/.test(res.headline);
   const [all, setAll] = useState(false);
@@ -344,6 +362,7 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
       )}
       {res.tip && <Tip text={res.tip} />}
       {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} currency={cur} />}
+      {res.memory && !res.memory.duplicate && onMemory && <MemoryChip fact={res.memory.fact} zh={!!zh} onSave={onMemory} />}
       {typeof res.asks_left === "number" && res.asks_left <= 3 && <p className="mt-3 text-xs text-muted-foreground">{res.asks_left} AI answers left this month on the free plan. Plus answers without limits.</p>}
       {rows.length > 0 && (
         <>
