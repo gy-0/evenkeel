@@ -2,6 +2,20 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 50 — Bulk income confirmation; upgrade paths at the moments they matter
+
+**Why.** Two leftover pains: a new member's first day means a pile of unreviewed deposits with only one-at-a-time sheets to clear them, and every upgrade moment in the app ended in words instead of an action.
+
+**What changed.**
+
+1. **Money → Transactions → Income** now carries a banner for exactly the same unreviewed-deposit set the "Confirm N deposits" attention item counts: one tap on "They're all income" confirms each deposit individually server-side; the banner clears when everything is answered. It never appears for demos or visitors — correcting is a member power, and the `corrections` flag decides, consistent with the transaction sheet.
+2. **The two-bank plan wall** no longer dead-ends: the error banner carries the upgrade action itself — "$79.99/yr", the price the landing page promises, straight to checkout.
+3. **The low-answers notice** in Ask (≤3 left this month) links to checkout for members.
+
+**Infrastructure.** `confirmall.spec.ts` fakes the member session at the network edge over real Maya-shaped data — member-only UI contracts now tested end to end for the first time (backend member roundtrips were already covered in pytest). Debugging it surfaced one sharp lesson, recorded for future member-flow tests: the demo overview carries `source.kind: "demo"`, and a fake member overview must restage that or the app obediently renders the demo shell.
+
+**Verified.** E2E 96 passed, backend 285 passed. Deployed to production.
+
 ## Batch 49 — Ask semantic evals for memory, plus one real compound-sentence fix
 
 **Why.** The eval suite (`evals.py` + `test_ask_semantics.py`) pins not just "every number came from a tool" but "the answer is what the question actually needs". Memory shipped in batch 43 with unit coverage but zero semantic coverage — nothing pinned what the planner may *do* with what you told it.
