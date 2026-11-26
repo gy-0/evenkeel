@@ -41,12 +41,21 @@ export default function HeroSafeCard({ c, className }: { c: Copy["card"]; classN
     { label: c.cushion, cents: r.cushionCents, dot: "bg-[#5eead4]", bar: "bg-[#a7f3d0]" },
   ];
   const reduced = useReducedMotion();
-  // The ledger plays once: the headline starts at the cash total and steps down as each set-aside lands.
+  // The ledger plays once, when the card first scrolls into view: the headline starts at the cash total
+  // and steps down as each set-aside lands. Until then nothing on the card states the ending.
   const [stage, setStage] = useState(reduced ? deductions.length : 0);
+  const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (reduced) return;
-    const ids = deductions.map((_, k) => window.setTimeout(() => setStage(k + 1), 700 + k * 650));
-    return () => ids.forEach(window.clearTimeout);
+    if (reduced || !host.current) return;
+    if (!("IntersectionObserver" in window)) { setStage(deductions.length); return; }
+    let ids: number[] = [];
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      ids = deductions.map((_, k) => window.setTimeout(() => setStage(k + 1), 500 + k * 650));
+    }, { threshold: 0.35 });
+    io.observe(host.current);
+    return () => { io.disconnect(); ids.forEach(window.clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced]);
   const running = x.cashCents - deductions.slice(0, stage).reduce((s, d) => s + d.cents, 0);
@@ -54,7 +63,7 @@ export default function HeroSafeCard({ c, className }: { c: Copy["card"]; classN
   const done = stage === deductions.length;
   const pct = (cents: number) => `${(cents / x.cashCents) * 100}%`;
   return (
-    <div className={cn("relative w-full", className)} aria-label={`${c.label}: ${dollars(r.safeCents)}`}>
+    <div ref={host} className={cn("relative w-full", className)} aria-label={`${c.label}: ${dollars(r.safeCents)}`}>
       <div className="overflow-hidden rounded-[22px] border border-white/80 bg-white/[0.92] shadow-float backdrop-blur-xl">
         <div className="px-6 pb-5 pt-5 sm:px-7">
           <div className="flex items-center justify-between text-xs text-[#5b6b82]">
@@ -66,7 +75,7 @@ export default function HeroSafeCard({ c, className }: { c: Copy["card"]; classN
             <span className="sr-only">{dollars(r.safeCents)}</span>
             <span aria-hidden="true">{dollars(shown)}</span>
           </p>
-          <motion.p initial={false} animate={{ opacity: done ? 1 : 0.35 }} transition={{ duration: 0.4 }} className="mt-2 text-sm font-medium text-emerald-700">{c.perDay(dollars(r.perDayCents), x.days)}</motion.p>
+          <motion.p initial={false} animate={{ opacity: done ? 1 : 0 }} transition={{ duration: 0.4 }} className="mt-2 h-5 text-sm font-medium text-emerald-700">{done ? c.perDay(dollars(r.perDayCents), x.days) : " "}</motion.p>
 
           {/* Where the cash goes: the set-asides fill in from the right, leaving what's safe in emerald. */}
           <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-emerald-500" aria-hidden="true">
@@ -89,14 +98,18 @@ export default function HeroSafeCard({ c, className }: { c: Copy["card"]; classN
               animate={{ opacity: k < stage ? 1 : 0.45 }} transition={{ duration: 0.35 }}>
               <span className="flex w-[62px] justify-center"><span className={cn("size-2 rounded-full", d.dot)} /></span>
               <dt className="flex-1 text-[#425466]">{d.label}</dt>
-              <dd className="tnum font-medium text-[#425466]">− {exact(d.cents)}</dd>
+              <motion.dd className="tnum font-medium text-[#425466]" initial={false}
+                animate={{ opacity: k < stage ? 1 : 0, filter: k < stage ? "blur(0px)" : "blur(4px)" }} transition={{ duration: 0.3 }}>− {exact(d.cents)}</motion.dd>
             </motion.div>
           ))}
-          <div className="mt-1.5 flex items-center gap-3 border-t border-[#e3e8ee] pt-2.5">
+          <motion.div className="mt-1.5 flex items-center gap-3 border-t border-[#e3e8ee] pt-2.5" initial={false}
+            animate={{ opacity: done ? 1 : 0.25 }}>
             <span className="flex w-[62px] justify-center"><span className="size-2 rounded-full bg-emerald-500" /></span>
             <dt className="flex-1 font-medium text-[#0a2540]">{c.total}</dt>
-            <dd className="tnum font-semibold text-emerald-700">{exact(r.safeCents)}</dd>
-          </div>
+            <motion.dd className="tnum font-semibold text-emerald-700" initial={false}
+              animate={{ opacity: done ? 1 : 0, filter: done ? "blur(0px)" : "blur(4px)", scale: done ? 1 : 0.96 }}
+              transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}>{exact(r.safeCents)}</motion.dd>
+          </motion.div>
         </dl>
         <p className="border-t border-[#e3e8ee]/80 px-6 py-3 text-xs text-[#5b6b82] sm:px-7">{c.foot}</p>
       </div>
