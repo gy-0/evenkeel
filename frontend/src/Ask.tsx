@@ -29,6 +29,7 @@ export type AskAnswer = {
   goal?: GoalSpec;
   asks_left?: number | null;
   memory?: { fact: string; duplicate: boolean };
+  memory_note?: { facts: string[]; text: string };
 };
 
 type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
@@ -349,6 +350,15 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
         </motion.div>
       )}
       <p className="mt-2.5 font-display text-[17px] leading-[1.65] tracking-[0.002em] text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
+      {res.memory_note && (
+        <motion.aside initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.4 : 0, duration: 0.35 }}
+          className="mt-3 rounded-xl border border-brand/25 bg-brand/[0.06] px-3.5 py-2.5">
+          <p className="flex items-start gap-2 text-[13.5px] leading-snug text-foreground/85">
+            <span className="mt-0.5 shrink-0"><Brain className="size-3.5 text-brand" /></span>
+            <span>{res.memory_note.text}</span>
+          </p>
+        </motion.aside>
+      )}
       {res.widgets?.length ? <AnswerCards cards={res.widgets} cur={cur} live={latest} /> : res.facts.some((f) => f.label !== "You asked about") && (
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {res.facts.filter((f) => f.label !== "You asked about").slice(0, 6).map((f, i) => (

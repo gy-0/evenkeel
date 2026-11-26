@@ -387,6 +387,24 @@ INVENTION_PROBE = [
 ]
 
 
+def test_memory_note_surfaces_on_decisions_and_nowhere_else():
+    """Memory is context for judgement, never input to a calculation: it rides beside the arithmetic on the
+    decisions life context bears on, honestly framed as the user's to weigh — and never appears on lookups."""
+    h = households.build("maya", date(2026, 11, 26))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    mem = [{"id": "m1", "text": "I'm expecting a baby in March"}]
+    for question in ("Can I afford a $1,199 iPhone right now?", "How am I doing financially?"):
+        r = ask.answer(question, o, use_llm=False, memory=mem)
+        assert "memory_note" in r, question
+        assert "expecting a baby" in r["memory_note"]["text"]
+    for question in ("What bills are due in the next 2 weeks?", "What did I spend on groceries?", "What's my net worth?"):
+        r = ask.answer(question, o, use_llm=False, memory=mem)
+        assert "memory_note" not in r, question
+    base = ask.answer("Can I afford a $1,199 iPhone right now?", o, use_llm=False)
+    withmem = ask.answer("Can I afford a $1,199 iPhone right now?", o, use_llm=False, memory=mem)
+    assert base["headline"] == withmem["headline"], "memory must never move the number"
+
+
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
 def test_rules_answers_never_carry_unknown_figures(homes, pid):
     """Every money figure in a rules answer must trace to the overview: cash, safe parts, bills, flows or net worth.

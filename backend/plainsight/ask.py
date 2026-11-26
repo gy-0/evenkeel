@@ -350,6 +350,15 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
             router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
     res = _respond(question, q, router, o, txns, set(hidden or []))
+    # Memory is context for judgement, never input to a calculation. In a rules answer nothing computes with it,
+    # so it is never implied that it changed the figure; for decisions that live context genuinely bears on, the
+    # facts you asked to be kept are surfaced beside the arithmetic as a note to you — framed as yours to weigh.
+    if q.intent in ("afford", "health") and memories:
+        zh = chinese(question)
+        note = (f"你让它记住的事，做决定时别忘了：{('；'.join(memories[:3]))}。数字没有因此改变——值不值得，由你判断。"
+                if zh else
+                f"While you decide, keep in mind what you asked me to remember: {'; '.join(memories[:3])}. The number doesn't change — whether it's worth it is your call.")
+        res["memory_note"] = {"facts": memories[:3], "text": note}
     res["widgets"] = res["widgets"][:3]
     res["followups"] = followups(q, res, o)
     return res
