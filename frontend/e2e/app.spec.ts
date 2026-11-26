@@ -4,36 +4,36 @@ const nav = (page: Page, name: string) => page.getByRole("navigation", { name: "
 
 test("welcome screen offers the demo households", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "All your money, in plain sight." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Know what's safe to spend." })).toBeVisible();
   await expect(page.getByText("Maya", { exact: false }).first()).toBeVisible();
 });
 
 
-test("landing hero uses the live demo snapshot", async ({ page }) => {
+test("landing hero shows one safe-to-spend number whose breakdown adds up", async ({ page }) => {
   await page.goto("/");
-  const snap = await page.evaluate(async () => (await fetch("/api/demo_snapshot/maya")).json());
-  const money = (cents: number) => "$" + (Math.abs(cents) / 100).toLocaleString("en-US", { maximumFractionDigits: 0 });
-  const hero = page.locator('[aria-label^="Six accounts at five banks"]');
-  await expect(hero).toContainText(money(snap.net_cents), { timeout: 8000 });
-  await expect(hero).toContainText(money(snap.safe_cents));
-  await expect(hero).toContainText(money(snap.due_30_cents));
+  const hero = page.getByTestId("hero-safe");
+  await expect(hero).toContainText("$1,132");
+  const cents = (s: string) => Math.round(Number(s.replace(/[^0-9.]/g, "")) * 100);
+  const lines = await page.locator('[aria-label^="Safe to spend before money comes in next"] dd').allTextContents();
+  const [cash, ...rest] = lines.map(cents);
+  const total = rest.pop()!;
+  expect(cash - rest.reduce((s, x) => s + x, 0)).toBe(total);
+  expect(Number(await hero.getAttribute("data-cents"))).toBe(total);
 });
 
 
-test("landing product examples use the live demo snapshot", async ({ page }) => {
+test("landing how-it-works steps are visible without scrolling them into view", async ({ page }) => {
   await page.goto("/");
-  const snapshot = await page.evaluate(async () => (await fetch("/api/demo_snapshot/maya")).json());
-  await page.locator("#product").scrollIntoViewIfNeeded();
-  const dollars = snapshot.paycheck_cents / 100, digits = dollars % 1 ? 2 : 0;
-  const paycheck = "$" + dollars.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  await expect(page.getByText(paycheck)).toBeVisible();
+  const steps = page.locator("#product li");
+  await expect(steps).toHaveCount(3);
+  for (const op of await steps.evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity))) expect(op).toBe("1");
 });
 
-test("pricing only promises the shipped Plus differences", async ({ page }) => {
+test("pricing only promises the planned Free and Plus differences", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#pricing")).toContainText("Everything in Free, with the limits lifted.");
-  await expect(page.locator("#pricing")).toContainText("Ask answers");
-  await expect(page.locator("#pricing")).toContainText("Unlimited");
+  await expect(page.locator("#pricing")).toContainText("10 Ask answers a month");
+  await expect(page.locator("#pricing")).toContainText("Unlimited Ask");
+  await expect(page.locator("#pricing")).toContainText("14-day free trial. Nothing is charged before it ends.");
   await expect(page.locator("#pricing")).not.toContainText("Share with a partner");
   await expect(page.locator("#product")).not.toContainText("Plus");
 
@@ -43,12 +43,11 @@ test("pricing only promises the shipped Plus differences", async ({ page }) => {
   await expect(page.locator("main")).not.toContainText("PLUS");
 });
 
-test("the comparison table is precise about volatile competitor pricing", async ({ page }) => {
+test("the landing page has no competitor comparison table", async ({ page }) => {
   await page.goto("/");
-  const compare = page.locator("section", { has: page.getByRole("heading", { name: "How Plainsight compares" }) }).last();
-  await expect(compare).toContainText("Official pricing pages checked November 25, 2026");
-  await expect(compare).toContainText("annualizes the $7–14 choose-your-price Premium tier");
-  await expect(compare).not.toContainText("Only on Plainsight");
+  await expect(page.getByRole("heading", { name: "How Plainsight compares" })).toHaveCount(0);
+  await expect(page.locator("table")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText(/Monarch|Rocket Money|Official pricing pages/);
 });
 
 test("the landing Ask demo loads live calculated examples", async ({ page }) => {
@@ -61,14 +60,13 @@ test("the landing Ask demo loads live calculated examples", async ({ page }) => 
   await expect(page.getByLabel("Ask Plainsight, playing example questions")).toBeVisible();
 });
 
-test("free tools format money and explain their arithmetic", async ({ page }) => {
+test("the safe-to-spend calculator formats money and explains its arithmetic", async ({ page }) => {
   await page.goto("/");
-  await page.locator("#tools").scrollIntoViewIfNeeded();
-  const savings = page.getByLabel("Savings you could spend");
-  await expect(savings).toHaveValue("12,000");
-  await savings.fill("2000");
-  await expect(page.getByText(/0\.2 months of essentials/)).toBeVisible();
-  await expect(page.getByText("How this was worked out:")).toBeVisible();
+  const cash = page.getByLabel("Cash in checking and savings");
+  await expect(cash).toHaveValue("9,400");
+  await cash.fill("2000");
+  await expect(page.getByText("$2,450 short. Your cushion is covering the gap.")).toBeVisible();
+  await expect(page.getByText("Worked out in your browser. Nothing is saved or sent.")).toBeVisible();
 });
 
 test("health answers render as a clear visual report", async ({ page }) => {
@@ -146,7 +144,7 @@ test("the app is installable as a PWA shell without caching account data", async
   expect(cachedPaths.some((path: string) => path.startsWith("/api/"))).toBe(false);
   await page.context().setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "All your money, in plain sight." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Know what's safe to spend." })).toBeVisible();
   await page.context().setOffline(false);
 });
 
@@ -435,9 +433,9 @@ test("mobile users can open global search and reach Settings and Privacy from Me
 test("sidebar institution jump and AskDemo interactive dots work", async ({ page }) => {
   await page.goto("/");
   const dots = page.getByRole("group", { name: "Example questions" }).getByRole("button");
-  await expect(dots).toHaveCount(3);
-  await dots.nth(2).click();
-  await expect(dots.nth(2)).toHaveAttribute("aria-pressed", "true");
+  await expect(dots).toHaveCount(2);
+  await dots.nth(1).click();
+  await expect(dots.nth(1)).toHaveAttribute("aria-pressed", "true");
 
   await page.goto("/?demo=maya");
   await page.locator("aside").getByRole("button", { name: /Chase/ }).click();
@@ -553,7 +551,7 @@ test("app supports in-app Chinese language toggle and opt-in FX reference view",
 
 test("the landing page sells Plainsight without naming competitors", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Built to look after your money/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Private by design." })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/ask ChatGPT|Grok|Perplexity|OpenAI/);
 });
 

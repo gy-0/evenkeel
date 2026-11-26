@@ -120,7 +120,6 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
   const movableCents = Math.max(0, checking - floorCents);
   const yearlyGain = Math.round((movableCents * targetApy) / 100);
   const fiveYearGain = Math.round(movableCents * (Math.pow(1 + targetApy / 100, 5) - 1));
-  const plusMultiple = Math.floor(yearlyGain / 7999);
 
   return (
     <section id="planner-idle-cash" aria-label={zh ? "闲置现金雷达" : "Idle cash radar"} className="overflow-hidden rounded-2xl border bg-card">
@@ -147,9 +146,9 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
           <p className="figure mt-1 text-[48px] text-emerald-300">
             +<Odometer value={money(yearlyGain, cur)} /><span className="ml-1 font-sans text-sm text-white/60">{zh ? "/年" : "/yr"}</span>
           </p>
-          {plusMultiple >= 2 && (
+          {fiveYearGain > 0 && (
             <p className="mt-1 text-xs text-emerald-200/80">
-              {zh ? `约等于 5 年复利多赚 ${money(fiveYearGain, cur)}（相当于 Plainsight 年费的 ${plusMultiple} 倍）` : `About ${money(fiveYearGain, cur)} compounded over 5 years — ${plusMultiple}× Plainsight Plus`}
+              {zh ? `5 年复利约多赚 ${money(fiveYearGain, cur)}` : `About ${money(fiveYearGain, cur)} compounded over 5 years`}
             </p>
           )}
         </div>
