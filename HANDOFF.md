@@ -1,8 +1,35 @@
 # Plainsight handoff
 
-## Start here (2026-11-26)
+## Start here (2026-11-26, evening)
 
-You are taking over a working, deployed product to turn it into something launch-grade: a product a big-tech team would ship and that could win design awards. It is also the owner's flagship portfolio project for job hunting. Rules every agent must follow are in `AGENTS.md`. Everything below "History" is older context and partly stale.
+The product direction is decided and shipped. Read `docs/product-spec.md` first: it is the owner-approved spec (diagnosis, positioning, cut list, IA, launch plan) and section 11 lists the decisions.
+
+### What changed today
+- **Positioning:** for everyone in the US and Canada. One honest number: "Safe to spend until money comes in next" (EN headline "Know what's safe to spend.", ZH "能花多少，一眼就知道。"). The "pay yourself a paycheck" metaphor is gone.
+- **One number:** `money.safe_to_spend` → `overview.cash.safe` (cash − bills before next predicted income − tax set aside for the self-employed − cushion of 1–2 months, user-adjustable). Home, Ask (rules and agent tool `safe_to_spend`), purchase check, forecast and alerts all read it; `cash.free_cents` mirrors it. No per-day figure when the next income can't be predicted.
+- **IA:** four destinations: Today, Money (accounts, transactions, bills, months), Plan (cushion & taxes, goals, debt & idle cash, all moves), Ask. Settings and Privacy sit in the "me" menu. The Paycheck page is deleted; old `?tab=` links redirect (`AppShell.route()`).
+- **Landing:** rewritten; about 3,400px on desktop; the competitor table and every competitor or AI-vendor name are gone; one calculator; new `og.png`.
+- **Chinese:** in-app pages, the ⌘K palette and backend-generated brief sentences have ZH; `e2e/i18n.spec.ts` guards it.
+- **Privacy:** the AI vendor is not named in the UI (owner decision); a service-provider list is shown instead.
+- **Live:** production runs branch `claude/great-meitner-aeeip6` (deployed with the Vercel connector). Fast-forward `main` to it before new work.
+- **Tests:** backend 249, frontend 81.
+
+### Open, needs the owner
+- Dodo Payments keys and products (Plus checkout); an email provider key (daily/weekly summaries, which the pricing copy already promises).
+- `PRIVACY_CONTACT` in `frontend/src/pages/Privacy.tsx` and the founder line in `frontend/src/copy.ts` (`trust.founder`, marked TODO(owner)).
+- Connect Vercel to Git for PR previews.
+- Before scale: move the AI model to a US-hosted provider (spec §11.4).
+
+### Next workstreams (spec §10)
+- Design system and accessibility audit.
+- Ask memory ("remembers you").
+- Billing and the email digest (blocked on keys).
+- Thin-data and real-bank QA.
+- Mobile landing length (about 6,200px).
+- Hide the life-decision sandbox behind "What if…" inside `pages/Planner.tsx`.
+- Income confirmation in "Needs you" (the overview has no income-inbox data yet).
+
+## Earlier start-here notes (morning of 2026-11-26)
 
 ### Where things stand
 - **Live:** https://plainsight.gaoyuan.work (Vercel project `plainsight`, team `team_KRfTts3bP4MhtyRY1vIkSlgm`). `/api/health` → `ai: true, plaid: true, plaid_env: production`.
