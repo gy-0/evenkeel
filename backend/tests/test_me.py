@@ -129,3 +129,21 @@ def test_plus_users_env_override_unlocks_owner(client, monkeypatch):
         assert client.post("/api/me/connect", json={"institution_id": b}).status_code == 200
     monkeypatch.setenv("PLAINSIGHT_PLUS_USERS", "*")
     assert client.get("/api/me").json()["user"]["plan"] == "plus"
+
+
+def test_members_tax_and_cushion_prefs_drive_safe_to_spend(client, monkeypatch):
+    fake_plaid(monkeypatch)
+    sign_in(client)
+    o = client.post("/api/me/connect", json={"institution_id": "ins_109508"}).json()
+    assert o["prefs"]["tax"] is None and o["prefs"]["cushion_months"] is None
+    assert o["cash"]["safe"]["self_employed_source"] == "default" and o["cash"]["safe"]["cushion_source"] == "auto"
+    o = client.post("/api/me/prefs", json={"tax": {"self_employed": True, "rate_pct": 30}, "cushion_months": 2.5}).json()
+    assert o["prefs"]["tax"] == {"self_employed": True, "rate_pct": 30} and o["prefs"]["cushion_months"] == 2.5
+    s = o["cash"]["safe"]
+    assert s["self_employed"] and s["tax_rate_pct"] == 30 and s["cushion_months"] == 2.5 and o["cash"]["free_cents"] == s["cents"]
+    # Other prefs leave them alone; an out-of-range cushion is refused; null goes back to "work it out".
+    o = client.post("/api/me/prefs", json={"hidden": []}).json()
+    assert o["prefs"]["cushion_months"] == 2.5
+    assert client.post("/api/me/prefs", json={"cushion_months": 8}).status_code == 422
+    o = client.post("/api/me/prefs", json={"tax": None, "cushion_months": None}).json()
+    assert o["prefs"]["tax"] is None and o["prefs"]["cushion_months"] is None and o["cash"]["safe"]["cushion_source"] == "auto"

@@ -505,25 +505,28 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
     asks_tax = bool(re.search(r"tax|税", question, re.I))
     irregular_default = sf.get("cushion_source") == "auto" and sf.get("irregular")
     if zh:
-        when = (f"到{zh_day(until)}（{ni['merchant']} 预计到账约 {m(ni['cents'])}）之前" if ni
-                else f"未来 30 天（到{zh_day(until)}）内，没有能确定的固定收入")
-        parts = (f"现金 {m(cash)}，减去这期间到期的账单 {m(bills)}" + (f"、预留税款 {m(tax)}（按 {rate}% 估算）" if se else "")
+        lead = "" if ni else "目前没有能确定的固定收入，所以按 30 天算。"
+        when = f"到{zh_day(until)}（{ni['merchant']} 预计到账约 {m(ni['cents'])}）之前" if ni else f"到{zh_day(until)}前"
+        daily = f"，每天大约 {m(per_day)}" if sf["days"] > 1 else ""
+        bills_zh = f"这期间到期的账单 {m(bills)}" if not later else f"要留给账单的 {m(bills)}（含发薪后下一笔收入不够付的部分）"
+        parts = (f"现金 {m(cash)}，减去{bills_zh}" + (f"、预留税款 {m(tax)}（按 {rate}% 估算）" if se else "")
                  + f"，再留出 {months:g} 个月的安全垫 {m(cushion)}")
         if cents > 0:
-            answer = f"{when}，你能放心花 {m(cents)}，每天大约 {m(per_day)}。算法是：{parts}。"
+            answer = f"{lead}{when}，你能放心花 {m(cents)}{daily}。算法是：{parts}。"
         else:
-            answer = f"{when}，暂时没有能放心花的钱：{parts}，结果是 {m(cents)}。必要开支照常，额外消费先缓一缓。"
+            answer = f"{lead}{when}，暂时没有能放心花的钱：{parts}，结果是 {m(cents)}。必要开支照常，额外消费先缓一缓。"
         if se and asks_tax:
             answer += f"税款已经单独留好 {m(tax)}，这个数字是扣完税之后的。"
         elif asks_tax:
             answer += "目前没有预留税款：你没有设置“我自己交税”，也没发现预缴税记录；如果你自己报税，可以在设置里打开。"
         if sf.get("provisional"):
             answer += f"这是暂定数字：{sf['provisional_reason_zh']}"
-        facts = [{"label": "可用现金", "value": m(cash)}, {"label": f"{zh_day(until)}前到期的账单", "value": m(bills)}]
+        facts = [{"label": "可用现金", "value": m(cash)}, {"label": f"{zh_day(until)}前到期的账单" if not later else "要留给账单", "value": m(bills)}]
         if se:
             facts.append({"label": f"预留税款（按 {rate}% 估算）", "value": m(tax)})
-        facts += [{"label": f"安全垫（{months:g} 个月必要开支）", "value": m(cushion)}, {"label": f"{zh_day(until)}前能放心花", "value": m(cents)},
-                  {"label": "每天大约", "value": m(per_day)}]
+        facts += [{"label": f"安全垫（{months:g} 个月必要开支）", "value": m(cushion)}, {"label": f"{zh_day(until)}前能放心花", "value": m(cents)}]
+        if sf["days"] > 1:
+            facts.append({"label": "每天大约", "value": m(per_day)})
         method = ["能放心花 = 现金 − 下次进账前到期的账单 − 预留税款（仅自己交税的人）− 安全垫。首页、问答、提醒和买前检查都用这一个数字。",
                   (f"下次进账：{ni['merchant']}，按它的固定节奏预计在{zh_day(until)}到账。" if ni else "没有能预测的固定收入，所以按未来 30 天计算。"),
                   "账单是这期间预计的定期付款" + (f"；另外留了 {m(later)}，因为发薪后紧接着的账单，后面几笔收入不够付。" if later else "。"),
@@ -532,12 +535,15 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
                   f"安全垫是 {months:g} 个月的必要开支（住房、水电、贷款、保险、食品杂货、交通等，不含税款）"
                   + ("；你的收入不稳定，所以默认留 2 个月。" if irregular_default else "；这是你自己设的。" if sf.get("cushion_source") == "user" else "。")]
     else:
-        when = (f"until {_day(until)}, when about {m(ni['cents'])} from {ni['merchant']} should arrive" if ni
-                else f"over the next 30 days (to {_day(until)}), with no steady income to count on")
-        parts = (f"{m(cash)} in cash, minus {m(bills)} in bills due by then" + (f", {m(tax)} set aside for tax ({rate}% estimate)" if se else "")
+        when = f"until {_day(until)}, when about {m(ni['cents'])} from {ni['merchant']} should arrive" if ni else f"until {_day(until)}"
+        daily = f"about {m(per_day)} a day" if sf["days"] > 1 else ""
+        tail = f" ({daily}; with no steady income to count on, this covers 30 days)" if not ni else (f", {daily}" if daily else "")
+        mo = f"{months:g} month" + ("" if months == 1 else "s")
+        bills_en = "in bills due by then" if not later else "kept for bills (some fall after payday, and the coming pay won't cover them)"
+        parts = (f"{m(cash)} in cash, minus {m(bills)} {bills_en}" + (f", {m(tax)} set aside for tax ({rate}% estimate)" if se else "")
                  + f" and a {months:g}-month safety cushion of {m(cushion)}")
         if cents > 0:
-            answer = f"You can safely spend {m(cents)} {when}, about {m(per_day)} a day. That's {parts}."
+            answer = f"You can safely spend {m(cents)} {when}{tail}. That's {parts}."
         else:
             answer = f"Nothing is safe to spend {when}: {parts} leaves {m(cents)}. Planned essentials are fine; hold off on extras."
         if se and asks_tax:
@@ -546,18 +552,19 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
             answer += " No tax is set aside: you aren't marked as paying your own tax and no estimated-tax payments were found. If you do, turn it on in settings."
         if sf.get("provisional"):
             answer += f" Provisional: {sf['provisional_reason']}"
-        facts = [{"label": "Cash available", "value": m(cash)}, {"label": f"Bills due by {_day(until)}", "value": m(bills)}]
+        facts = [{"label": "Cash available", "value": m(cash)}, {"label": f"Bills due by {_day(until)}" if not later else "Kept for bills", "value": m(bills)}]
         if se:
             facts.append({"label": f"Tax set aside ({rate}% estimate)", "value": m(tax)})
-        facts += [{"label": f"Safety cushion ({months:g} months of essentials)", "value": m(cushion)}, {"label": f"Safe to spend until {_day(until)}", "value": m(cents)},
-                  {"label": "About per day", "value": m(per_day)}]
+        facts += [{"label": f"Safety cushion ({mo} of essentials)", "value": m(cushion)}, {"label": f"Safe to spend until {_day(until)}", "value": m(cents)}]
+        if sf["days"] > 1:
+            facts.append({"label": "About per day", "value": m(per_day)})
         method = ["Safe to spend = cash − bills due before your next income − tax set aside (only if you pay your own tax) − safety cushion. "
                   "Home, Ask, alerts and the purchase check all use this one number.",
                   (f"Next income: {ni['merchant']} on {_day(until)}, predicted from its steady rhythm." if ni else "No steady income could be predicted, so this covers the next 30 days."),
                   "Bills are the recurring payments expected by then" + (f"; it also keeps {m(later)} for bills right after that payday that the next paychecks won't cover." if later else "."),
                   (f"Tax is an estimate: {rate}% of the self-employment income received since your last estimated-tax payment (wages are left out, their tax is withheld), "
                    "and never less than an estimated-tax payment due within 30 days." if se else "No tax is set aside: you're not marked as paying your own tax."),
-                  f"The cushion is {months:g} months of essentials (housing, utilities, loans, insurance, groceries, transport; tax left out)"
+                  f"The cushion is {mo} of essentials (housing, utilities, loans, insurance, groceries, transport; tax left out)"
                   + ("; 2 months because your income is irregular." if irregular_default else "; you chose it." if sf.get("cushion_source") == "user" else ".")]
     return {"headline": m(cents), "answer": answer, "facts": facts, "method": method}
 
