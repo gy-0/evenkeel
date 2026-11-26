@@ -2,6 +2,20 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 62 — Craft sweep: greeting, subnav edges
+
+**Why.** The screenshot sweep found small accidental-looking moments: the Chinese greeting leaked the persona's whole title (comma-split only handled half-width), and the scrolling section tabs cut their last label with no signal more exists.
+
+**What changed.** The greeting splits on both commas; the subnav gets fade edges so the truncation reads as intentional.
+
+## Batch 63 — The landing demo shows memory changing an answer
+
+**Why.** The landing copy promises "it remembers only what you ask it to" — but the demo never showed the payoff. The remember turn taught the saving ritual; nothing showed the memory at work.
+
+**What changed.** The afford and health examples now ride on the fictional household's own memory: one honest fiction across turns. Turn three is the user asking it to remember the baby; the iPhone answer carries the note, number unchanged, the call honestly theirs. The remember turn itself starts from nothing remembered — it is the moment that creates the memory the others show. The pinning test caught exactly that inconsistency.
+
+**Verified.** Backend 323 passed, E2E 108 passed. Deployed to production.
+
 ## Batch 61 — The hero's theatre no longer spoils its own ending
 
 **Why.** The landing hero counted down while its ledger already printed every final amount — including the ending, $1,132.16, under a headline still reading $8,000-something. The product whose promise is "the number is worked out in front of you" was spoiling its own proof.
