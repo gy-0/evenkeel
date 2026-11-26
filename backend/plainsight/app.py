@@ -252,14 +252,22 @@ def demo_ask_examples(persona_id: str, response: Response, lang: str = "en"):
     if hit is None:
         h = households.build(persona_id)
         o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        # The afford examples ride on the fictional household's own memory: turn 3 in this same rotation is the
+        # user asking it to remember the baby, so the note here is the feature working inside one honest fiction.
+        baby = "我三月份要生宝宝" if lang == "zh" else "I'm expecting a baby in March"
+        example_memory = [{"id": "demo-m1", "text": baby}]
         examples = []
         for i, question in enumerate(EXAMPLE_QUESTIONS[lang]):
-            res = ask.answer(question, o, use_llm=False)
+            # The remember turn itself starts from nothing remembered — it is the moment that creates the memory
+            # the other turns then honestly show at work.
+            is_remember = question.lower().startswith(("remember", "note", "keep in mind")) or question.startswith(("记住", "请帮我记住"))
+            res = ask.answer(question, o, use_llm=False, memory=[] if is_remember else example_memory)
             examples.append({
                 "q": question,
                 "steps": [s.format(accounts=len(o["accounts"]), banks=len(o["institutions"])) for s in EXAMPLE_STEPS[lang][i]],
                 "headline": res["headline"], "tone": _example_tone(res), "answer": res["answer"],
                 "facts": [_compact_fact(f["label"], f["value"]) for f in res["facts"]],
+                **({"memory_note": res["memory_note"]} if res.get("memory_note") else {}),
             })
         hit = {"as_of": o["as_of"], "currency": o["currency"], "examples": examples}
         for old in list(_DEMO_EXAMPLES):
