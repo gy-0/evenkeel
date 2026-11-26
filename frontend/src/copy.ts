@@ -75,7 +75,7 @@ const en = {
     free: { name: "Free", price: "$0", note: "forever", items: ["2 banks and 90 days of history", "Safe to spend, with taxes set aside", "Two-week calendar of what's coming", "Bills and subscriptions", "10 Ask answers a month"] },
     plus: {
       name: "Plus", price: "$7.99", note: "a month, or $79.99 a year",
-      items: ["Alerts when money lands", "A warning before a bill your cash can't cover", "Price rises and quarterly tax reminders", "Daily or weekly email summary", "Unlimited banks and full history", "Unlimited Ask"],
+      items: ["Alerts when money lands, and before a bill your cash can't cover", "Price rises and quarterly tax reminders", "Daily or weekly email summary", "What-if scenarios over 24 months", "Unlimited banks and full history", "Unlimited Ask"],
     },
     trial: "14-day free trial. Nothing is charged before it ends. Cancel in the app.",
     start: "Start free", get: "Start free trial",
@@ -158,7 +158,7 @@ const zh: typeof en = {
     free: { name: "免费版", price: "$0", note: "永久", items: ["2 家银行，90 天历史", "能放心花（已扣税）", "未来两周日历", "账单和订阅", "每月 10 次提问"] },
     plus: {
       name: "Plus", price: "$7.99", note: "每月，或每年 $79.99",
-      items: ["钱到账时提醒你", "现金不够付账单前提醒你", "订阅涨价和季度税提醒", "每日或每周邮件摘要", "银行数量和历史不限", "提问不限次数"],
+      items: ["钱到账、账单现金不够时主动提醒", "订阅涨价和季度税提醒", "每日或每周邮件摘要", "「假如…」24 个月情景模拟", "银行数量和历史不限", "提问不限次数"],
     },
     trial: "14 天免费试用，试用结束前不扣款。在 App 里就能取消。",
     start: "免费开始", get: "开始免费试用",

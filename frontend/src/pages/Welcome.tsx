@@ -82,15 +82,15 @@ export default function Welcome(p: {
         {/* 1. Hero: the promise, and the number itself */}
         <section className="relative">
           <Ribbon />
-          <div className={cn("relative mx-auto grid max-w-6xl items-center gap-10 border-x px-5 pb-14 pt-10 sm:px-8 lg:grid-cols-[1.08fr_1fr] lg:gap-14 lg:pb-16 lg:pt-14", LINE)}>
+          <div className={cn("relative mx-auto grid max-w-6xl items-center gap-9 border-x px-5 pb-10 pt-8 sm:px-8 lg:grid-cols-[1.08fr_1fr] lg:gap-14 lg:pb-16 lg:pt-14", LINE)}>
             <div className="relative z-10">
-              <h1 className={cn("text-balance font-display", display, zh ? "text-[42px] !leading-[1.18] sm:text-[60px]" : "text-[50px] !leading-[1.0] sm:text-[80px]")}>
+              <h1 className={cn("text-balance font-display", display, zh ? "text-[38px] !leading-[1.18] sm:text-[60px]" : "text-[44px] !leading-[1.02] sm:text-[80px]")}>
                 {/* Chinese has no spaces to wrap at, so keep each half of the headline whole. */}
                 {zh ? c.hero.h.split(/(?<=，)/).map((part) => <span key={part} className="inline-block">{part}</span>) : c.hero.h}
               </h1>
-              <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-[#425466] sm:text-[19px]">{c.hero.sub1}</p>
-              <p className="mt-2 max-w-[34rem] text-lg leading-relaxed text-[#0a2540] sm:text-[19px]">{c.hero.sub2}</p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-[#425466] sm:text-[19px]">{c.hero.sub1}</p>
+              <p className="mt-2 max-w-[34rem] text-[17px] leading-relaxed text-[#0a2540] sm:text-[19px]">{c.hero.sub2}</p>
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 {canLink && <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>{c.hero.connect} <HoverArrow /></Button>}
                 <Button size="lg" variant={canLink ? "outline" : "default"} className={cn("h-11 rounded-full px-6 text-[15px]", canLink && "bg-white/70 backdrop-blur")} disabled={!!p.busy} onClick={() => demo()}>
                   {pendingDemo === "maya" ? <>{c.hero.opening} <Loader2 className="size-4 animate-spin" /></> : <>{c.hero.demo} <HoverArrow /></>}
@@ -134,7 +134,7 @@ export default function Welcome(p: {
 
         {/* 2. How it works */}
         <section id="product" className={cn("scroll-mt-16 border-t", LINE)}>
-          <div className={cn("mx-auto grid max-w-6xl gap-7 border-x px-5 py-11 sm:px-8 lg:grid-cols-[0.62fr_3fr] lg:gap-10 lg:py-12", LINE)}>
+          <div className={cn("mx-auto grid max-w-6xl gap-6 border-x px-5 py-8 sm:px-8 lg:grid-cols-[0.62fr_3fr] lg:gap-10 lg:py-12", LINE)}>
             <h2 className={cn("font-display text-[32px] leading-[1.05] sm:text-[38px]", display)}>{c.how.h}</h2>
             <ol className="grid gap-5 sm:grid-cols-3 sm:gap-8">
               {c.how.steps.map(([t, b], i) => (
@@ -153,7 +153,7 @@ export default function Welcome(p: {
 
         {/* 4. The one free tool: the same formula, on your own numbers */}
         <section id="calculator" className={cn("scroll-mt-16 border-t", LINE)}>
-          <div className={cn("mx-auto max-w-6xl border-x px-5 py-12 sm:px-8 lg:py-12", LINE)}>
+          <div className={cn("mx-auto max-w-6xl border-x px-5 py-9 sm:px-8 lg:py-12", LINE)}>
             <SafeCalculator heading={<>
               <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.calc.h}</h2>
               <p className="mb-6 mt-2 max-w-xl text-[#5b6b82]">{c.calc.p}</p>
@@ -163,7 +163,7 @@ export default function Welcome(p: {
 
         {/* 5. Trust */}
         <section id="security" className={cn("scroll-mt-16 border-t bg-[#f6f9fc]", LINE)}>
-          <div className={cn("mx-auto grid max-w-6xl gap-10 border-x px-5 py-12 sm:px-8 lg:grid-cols-[1fr_1.35fr] lg:gap-14 lg:py-12", LINE)}>
+          <div className={cn("mx-auto grid max-w-6xl gap-8 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.35fr] lg:gap-14 lg:py-12", LINE)}>
             <div>
               <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.trust.h}</h2>
               <div className="mt-6 grid grid-cols-2 gap-6 text-sm">
@@ -185,9 +185,9 @@ export default function Welcome(p: {
               {c.trust.items.map(([t, b], i) => {
                 const Icon = [Lock, EyeOff, ShieldCheck, Trash2][i];
                 return (
-                  <li key={t} className="rounded-2xl border border-[#e3e8ee] bg-white p-4 sm:p-5">
+                  <li key={t} className="rounded-2xl border border-[#e3e8ee] bg-white p-3.5 sm:p-5">
                     <Icon className="size-5 text-emerald-600" />
-                    <p className="mt-3 font-medium">{t}</p>
+                    <p className="mt-2 font-medium sm:mt-3">{t}</p>
                     <p className="mt-1 text-[13px] leading-relaxed text-[#5b6b82] sm:text-sm">{b}</p>
                   </li>
                 );
@@ -198,7 +198,7 @@ export default function Welcome(p: {
 
         {/* 6. Pricing */}
         <section id="pricing" className={cn("scroll-mt-16 border-t", LINE)}>
-          <div className={cn("mx-auto grid max-w-6xl gap-7 border-x px-5 py-12 sm:px-8 lg:grid-cols-[0.62fr_2fr] lg:gap-10 lg:py-12", LINE)}>
+          <div className={cn("mx-auto grid max-w-6xl gap-6 border-x px-5 py-9 sm:px-8 lg:grid-cols-[0.62fr_2fr] lg:gap-10 lg:py-12", LINE)}>
             <div>
               <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.pricing.h}</h2>
               <p className="mt-3 max-w-xl text-[#5b6b82]">{c.pricing.p}</p>
@@ -208,10 +208,10 @@ export default function Welcome(p: {
               {[c.pricing.free, c.pricing.plus].map((plan, k) => {
                 const hi = k === 1;
                 return (
-                  <div key={plan.name} className={cn("flex flex-col rounded-2xl border p-6", hi ? "border-[#0a2540] bg-[#0a2540] text-white" : "border-[#e3e8ee] bg-white")}>
+                  <div key={plan.name} className={cn("flex flex-col rounded-2xl border p-5 sm:p-6", hi ? "border-[#0a2540] bg-[#0a2540] text-white" : "border-[#e3e8ee] bg-white")}>
                     <p className="text-sm font-medium">{plan.name}</p>
-                    <p className="mt-2"><span className="figure text-5xl">{plan.price}</span> <span className={cn("text-sm", hi ? "text-white/70" : "text-[#5b6b82]")}>{plan.note}</span></p>
-                    <ul className="mt-5 flex-1 space-y-2 text-[15px]">
+                    <p className="mt-2"><span className="figure text-4xl sm:text-5xl">{plan.price}</span> <span className={cn("text-sm", hi ? "text-white/70" : "text-[#5b6b82]")}>{plan.note}</span></p>
+                    <ul className="mt-4 flex-1 space-y-1.5 text-sm sm:space-y-2 sm:text-[15px]">
                       {plan.items.map((it) => <li key={it} className="flex gap-2.5"><Check className={cn("mt-0.5 size-4 shrink-0", hi ? "text-emerald-300" : "text-emerald-600")} />{it}</li>)}
                     </ul>
                     {p.accountsOn && !p.member && (
@@ -228,7 +228,7 @@ export default function Welcome(p: {
 
         {/* 7. FAQ */}
         <section id="faq" className={cn("scroll-mt-16 border-t bg-[#f6f9fc]", LINE)}>
-          <div className={cn("mx-auto grid max-w-6xl gap-8 border-x px-5 py-12 sm:px-8 lg:grid-cols-[1fr_1.6fr] lg:py-12", LINE)}>
+          <div className={cn("mx-auto grid max-w-6xl gap-6 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.6fr] lg:py-12", LINE)}>
             <h2 className={cn("font-display text-[34px] leading-[1.02] sm:text-[44px]", display)}>{c.faq.h}</h2>
             <div className="divide-y rounded-2xl border border-[#e3e8ee] bg-white">
               {c.faq.items.map(([q, a], i) => (
@@ -273,7 +273,7 @@ function AskSection({ c, lang }: { c: Copy["ask"]; lang: Lang }) {
   return (
     <section className="relative overflow-hidden bg-[#0a2540] text-white">
       <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 size-[560px] rounded-full opacity-30 blur-[100px]" style={{ background: "conic-gradient(from 90deg, #0f766e, #34d399, #8df0d2, #10b981, #0f766e)" }} />
-      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:py-12">
+      <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:py-12">
         <div>
           <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><span className="ai-orb size-4" />{c.eyebrow}</p>
           <h2 className={cn("mt-4 font-display", zh ? "text-[38px] font-medium !leading-[1.2] sm:text-[48px]" : "text-[44px] !leading-[1.04] tracking-[-0.01em] sm:text-[56px]")}>{c.h}</h2>
