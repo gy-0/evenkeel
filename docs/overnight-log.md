@@ -2,6 +2,16 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 56 — Ask semantic evals: cash, net worth, and the anti-invention probe
+
+**Why.** Afford, bills and income were pinned; cash and net worth weren't. And nothing pinned the product's core promise itself: no invented figures, ever.
+
+**Added.** Cash questions must quote spendable cash; net-worth questions must quote assets minus liabilities. Then the meta-guard: an invention probe. Every money figure in any rules answer must trace to the overview — raw rows, safe-to-spend parts, bills and window totals, cash-flow months and averages, net worth and its movement, profile arithmetic, or period-windowed merchant/category sums. A figure that traces to nothing fails the build.
+
+**What pinning it taught.** No invention found — every number the rules produce traces honestly — and three of the probe's own assumptions were corrected about which derivations are honest (flow averages, net-worth change, period-windowed group sums). Exactly what a guard test should teach its author.
+
+**Verified.** Backend 321 passed (90 semantic rows), E2E 103 passed. Deployed to production.
+
 ## Batch 55 — Signup invitations name the value of the exact blocked action
 
 **Why.** A visitor tapping "It's income" or "Rename or re-file" in a transaction sheet got the same boilerplate signup reason whatever they were doing. A conversion ask that knows why you're there reads truer and converts better.
