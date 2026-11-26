@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
-import { AlertTriangle, Compass, Landmark, Percent, RotateCcw, Sparkles, TrendingUp, Zap } from "lucide-react";
+import { AlertTriangle, Landmark, Percent, RotateCcw, Sparkles, TrendingUp } from "lucide-react";
 import type { DebtItem, Overview } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import { HoverArrow, Odometer } from "@/components/motion";
@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { compact, money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -72,37 +71,19 @@ function futureMonthLabel(asOf: string, addMonths: number, zh: boolean): string 
   return `${names[mm - 1]} ${yy}`;
 }
 
+/** Debt & idle cash: the optimizer half of Plan. What-if scenarios live in their own Plan view ("whatif"). */
 export default function Planner({ d, onAsk }: { d: Overview; onAsk: (q: string) => void }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const cur = d.currency;
   const opt = d.review?.optimize;
-  const prof = d.review?.profile;
-  const [tab, setTab] = useState<"optimize" | "scenarios">("optimize");
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title={zh ? "省钱与决策沙盘" : "Planner & scenarios"}
-        description={zh
-          ? "基于你真实的余额、利率与月度收支，测算闲置现金收益、最优还债路径与人生重大财务决定。"
-          : "Turn your real balances, rates and cash flow into concrete moves: put idle cash to work, crush debt faster, or stress-test a life change."}
-      />
-      <Tabs value={tab} onValueChange={(v) => setTab(v as "optimize" | "scenarios")}>
-        <TabsList className="mb-6">
-          <TabsTrigger value="optimize"><Zap className="size-3.5" />{zh ? "闲置现金与还债优化" : "Cash & debt optimizer"}</TabsTrigger>
-          <TabsTrigger value="scenarios"><Compass className="size-3.5" />{zh ? "人生决策沙盘 (24 个月)" : "Life decision sandbox"}</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="optimize" className="space-y-8">
-          <IdleCashRadar d={d} cur={cur} zh={zh} idle={opt?.idle_cash} onAsk={onAsk} />
-          <div id="planner-debt"><DebtSimulator d={d} cur={cur} zh={zh} debts={opt?.debts ?? []} onAsk={onAsk} /></div>
-        </TabsContent>
-
-        <TabsContent value="scenarios" className="space-y-8">
-          <LifeSandbox d={d} cur={cur} zh={zh} prof={prof} onAsk={onAsk} />
-        </TabsContent>
-      </Tabs>
+      {/* The header renders through Plan's override: this page is the "Debt & idle cash" view of Plan. */}
+      <PageHeader title={zh ? "还债与闲钱" : "Debt & idle cash"} />
+      <IdleCashRadar d={d} cur={cur} zh={zh} idle={opt?.idle_cash} onAsk={onAsk} />
+      <div id="planner-debt"><DebtSimulator d={d} cur={cur} zh={zh} debts={opt?.debts ?? []} onAsk={onAsk} /></div>
     </div>
   );
 }
@@ -357,7 +338,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
   );
 }
 
-function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: string; zh: boolean; prof?: NonNullable<Overview["review"]>["profile"]; onAsk: (q: string) => void }) {
+export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: string; zh: boolean; prof?: NonNullable<Overview["review"]>["profile"]; onAsk: (q: string) => void }) {
   const baseInc = prof?.income_cents ?? 600_000;
   const baseSpend = prof?.spending_cents ?? 420_000;
   const baseFlex = prof?.flexible_cents ?? 120_000;

@@ -111,7 +111,7 @@ test("Today's number is the backend's, and the breakdown adds up to the cent", a
 
 test("no Paycheck anywhere in the four destinations", async ({ page }) => {
   const urls = ["tab=home", "tab=money&view=accounts", "tab=money&view=transactions", "tab=money&view=bills", "tab=money&view=months",
-    "tab=plan&view=cushion", "tab=plan&view=goals", "tab=plan&view=debt", "tab=plan&view=moves", "tab=ask"];
+    "tab=plan&view=cushion", "tab=plan&view=goals", "tab=plan&view=debt", "tab=plan&view=whatif", "tab=plan&view=moves", "tab=ask"];
   for (const u of urls) {
     await page.goto(`/?demo=maya&${u}`);
     await expect(page.locator("main h1, main .ask").first()).toBeVisible();

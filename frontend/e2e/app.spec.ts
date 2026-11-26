@@ -509,17 +509,24 @@ test("transactions quick filter chips, live summary strip and CSV export work", 
   expect(download.suggestedFilename()).toMatch(/^plainsight-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
 });
 
-test("Plan's debt section shows idle cash radar, debt payoff simulator and 24-month life sandbox", async ({ page }) => {
+test("Plan's debt section shows idle cash radar and the debt payoff simulator", async ({ page }) => {
   await page.goto("/?demo=maya&tab=planner");
   await expect(page.getByRole("heading", { level: 1, name: "Debt & idle cash" })).toBeVisible();
   await expect(page.getByLabel("Idle cash radar")).toContainText("Cash sitting idle in checking");
   await expect(page.getByText("Debt payoff simulator")).toBeVisible();
   await expect(page.getByText("Blue Cash Preferred")).toBeVisible();
+});
 
-  await page.getByRole("tab", { name: /Life decision sandbox/ }).click();
+test("the What if view stress-tests a life decision over 24 months", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=plan&view=whatif");
+  await expect(page.getByRole("heading", { level: 1, name: "What if…" })).toBeVisible();
   await expect(page.getByText("24-month net worth projection")).toBeVisible();
   await page.getByRole("button", { name: /3-month sabbatical/ }).click();
   await expect(page.getByText(/vs\. current path/)).toBeVisible();
+  // Maya's cash honestly covers a 3-month sabbatical (no fake alarm); the warning appears when it really bites:
+  await expect(page.getByText(/Cash runway warning/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Car ($5k down + $650/mo)" }).click();
+  await expect(page.getByText(/Cash runway warning|vs\. current path/)).toBeVisible();
 });
 
 test("privacy-safe share card hides amounts by default and downloads PNG", async ({ page }) => {

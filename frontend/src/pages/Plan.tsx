@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { Compass } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { GoalSpec, Overview, SafeSettings, SafeToSpend } from "@/api";
 import ActionPlanCard from "@/components/ActionPlanCard";
 import { PLAN_VIEWS, PageHeader, PageHeaderOverride, SubNav, type PlanView, type Tab } from "@/components/AppShell";
+import { LifeSandbox } from "@/pages/Planner";
 import { GoalsCard } from "@/components/Planning";
 import { setAsideParts } from "@/components/Today";
 import { Odometer } from "@/components/motion";
@@ -57,6 +60,14 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
           description: zh ? "闲在支票账户里的钱放到哪里更值，先还哪笔债最省利息。" : "Where idle checking cash earns more, and which debt to pay first to save the most interest." }}>
           {planner}
         </PageHeaderOverride.Provider>
+      )}
+      {view === "whatif" && (
+        <>
+          <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
+            description={zh ? "把一个人生决定摊开 24 个月看：换房、买车、休假、涨薪。基于你真实的收支，不是拍脑袋的假设。"
+              : "A life decision, stretched over 24 months: the move, the car, the sabbatical, the raise. Built on your real income and spending, not guesses."} />
+          <WhatIf d={d} onAsk={onAsk} zh={zh} />
+        </>
       )}
       {view === "moves" && (
         <>
@@ -174,6 +185,36 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
           {saving ? (zh ? "正在重新计算…" : "Recalculating…") : (zh ? `已留好：${setAsideParts({ ...safe, cushion_cents: cushion }, cur, zh).join(" · ")}` : `Set aside: ${setAsideParts({ ...safe, cushion_cents: cushion }, cur, zh).join(" · ")}`)}
         </p>
       </section>
+    </div>
+  );
+}
+
+
+/** The 24-month life-decision sandbox. Full for demo households, visitors and Plus members;
+ *  free members see exactly what it would tell them — honestly, with their own baseline — behind the upgrade door. */
+function WhatIf({ d, onAsk, zh }: { d: Overview; onAsk: (q: string) => void; zh: boolean }) {
+  const member = d.member;
+  const freeMember = member?.limits != null;   // a signed-in free member; demo/visitors have no member object at all
+  const sandbox = <LifeSandbox d={d} cur={d.currency} zh={zh} prof={d.review?.profile} onAsk={onAsk} />;
+  if (!freeMember) return sandbox;
+  return (
+    <div className="relative overflow-hidden rounded-2xl">
+      <div className="pointer-events-none select-none blur-[5px] saturate-[0.7]" aria-hidden="true">{sandbox}</div>
+      <div className="absolute inset-0 flex items-center justify-center bg-background/40 backdrop-blur-[2px]">
+        <div className="mx-4 max-w-sm rounded-2xl border bg-card p-6 text-center shadow-xl">
+          <Compass className="mx-auto size-8 text-brand" />
+          <h3 className="mt-3 font-display text-2xl">{zh ? "假如…是 Plus 的情景模拟" : "What if… is the Plus sandbox"}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {zh
+              ? "换更好的公寓、买车、停薪休假三个月——摊开 24 个月看对你净资产的影响。数字全部来自你真实的收支。"
+              : "The better apartment, the car, the three-month sabbatical — stretched over 24 months against your net worth. Every figure starts from your real income and spending."}
+          </p>
+          <Button asChild className="mt-4 w-full rounded-full">
+            <a href="/api/billing/checkout?interval=year">{zh ? "开通 Plus · 每年 $79.99" : "Get Plus · $79.99 a year"}</a>
+          </Button>
+          <p className="mt-2 text-xs text-muted-foreground">{zh ? "在 App 里一键取消；数据导出永远免费。" : "Cancel in the app in one tap; your data export is always free."}</p>
+        </div>
+      </div>
     </div>
   );
 }

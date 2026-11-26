@@ -12,7 +12,7 @@ import { Brand } from "./Brand";
 /** Four places to go, as the product spec has it, plus the two that live under "me". */
 export type Dest = "home" | "money" | "plan" | "ask" | "settings" | "privacy";
 export type MoneyView = "accounts" | "transactions" | "bills" | "months";
-export type PlanView = "cushion" | "goals" | "debt" | "moves";
+export type PlanView = "cushion" | "goals" | "debt" | "whatif" | "moves";
 /** Anywhere the app can jump to: a destination, or a section inside Money or Plan. */
 export type Tab = Dest | `money/${MoneyView}` | `plan/${PlanView}`;
 
@@ -33,6 +33,7 @@ export const PLAN_VIEWS: Item<PlanView>[] = [
   { id: "cushion", label: "Cushion & taxes", zh: "安全垫与税", icon: Umbrella },
   { id: "goals", label: "Goals", zh: "目标", icon: Goal },
   { id: "debt", label: "Debt & idle cash", zh: "还债与闲钱", icon: Landmark },
+  { id: "whatif", label: "What if…", zh: "假如…", icon: Compass },
   { id: "moves", label: "All moves", zh: "全部建议", icon: ListOrdered },
 ];
 const ME: Item<"settings" | "privacy">[] = [
