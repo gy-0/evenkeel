@@ -1,77 +1,109 @@
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, CalendarClock, Landmark, ReceiptText, Repeat2, Wallet } from "lucide-react";
-import type { Overview } from "@/api";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
+import type { Overview, SafeToSpend } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import MerchantLogo from "./MerchantLogo";
 import { Odometer } from "./motion";
-import { day, money, month, pretty } from "@/format";
+import { day, money } from "@/format";
+import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
-/** Right after a bank or demo opens: what Plainsight found, one line at a time, before the dashboard. */
-export default function RevealDialog({ d, bank, open, onClose }: { d: Overview; bank: string; open: boolean; onClose: () => void }) {
+const ease = [0.25, 1, 0.5, 1] as const;
+
+/**
+ * Right after a demo opens or the first bank links: no setup, just the one number and how it's made.
+ * Then one optional question (do you pay your own taxes?), which sets taxes aside and updates the number.
+ */
+export default function RevealDialog({ d, safe, bank, open, onClose, selfEmployed, onTaxes, onDetails }: {
+  d: Overview; safe: SafeToSpend; bank: string; open: boolean; onClose: () => void;
+  selfEmployed: boolean | null; onTaxes: (yes: boolean) => Promise<void> | void; onDetails: () => void;
+}) {
+  const zh = useAppLang()[0] === "zh";
+  const cur = d.currency;
   const demo = d.source.kind === "demo";
   const inst = demo ? null : d.institutions.find((i) => i.name === bank);
-  const accts = inst ? d.accounts.filter((a) => a.institution_id === inst.id) : d.accounts;
   const institutions = inst ? [inst] : d.institutions.filter((i) => !i.duplicate);
-  const bills = d.recurring.filter((r) => r.kind !== "subscription");
-  const subs = d.recurring.filter((r) => r.kind === "subscription");
-  const monthly = d.recurring.reduce((s, r) => s + r.monthly_cents, 0);
-  const due30 = d.upcoming.reduce((s, r) => s + r.amount_cents, 0);
-  const next = d.upcoming[0];
-  const oldest = d.transactions.reduce((min, t) => (t.date < min ? t.date : min), d.as_of);
-  const safe = d.cash.available_cents - due30 - (d.cash.cushion_cents ?? 0);
-  const persona = d.source.persona?.name ?? bank;
-  const rows = [
-    { icon: Landmark, label: `${accts.length} ${accts.length === 1 ? "account" : "accounts"}`, detail: institutions.map((i) => i.name).slice(0, 3).join(" · ") + (institutions.length > 3 ? ` · +${institutions.length - 3}` : "") },
-    { icon: ReceiptText, label: `${d.counts.transactions.toLocaleString()} transactions`, detail: `categorized since ${month(oldest.slice(0, 7), false)}` },
-    { icon: Repeat2, label: `${money(monthly, d.currency)} a month`, detail: `${bills.length} ${bills.length === 1 ? "bill" : "bills"} · ${subs.length} ${subs.length === 1 ? "subscription" : "subscriptions"}` },
-    { icon: CalendarClock, label: `${money(due30, d.currency)} due in 30 days`, detail: next ? `next: ${pretty(next.merchant)} on ${day(next.next_date, false)}` : "nothing expected" },
-    { icon: Wallet, label: `${money(Math.max(0, safe), d.currency)} free to spend`, detail: d.cash.cushion_cents ? "after every expected bill and a three-month cushion" : "after every expected bill, before income" },
+  const accts = inst ? d.accounts.filter((a) => a.institution_id === inst.id) : d.accounts;
+  const when = day(safe.until, false);
+  const [answer, setAnswer] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) setAnswer(null); }, [open]);
+  const asked = selfEmployed !== null && answer === null;  // already answered earlier: don't ask again
+  const reply = async (yes: boolean) => { setBusy(true); setAnswer(yes); await onTaxes(yes); setBusy(false); };
+  const over = safe.cents < 0;
+  const rows: [string, string, number][] = [
+    ["cash", zh ? "现金" : "Cash", safe.cash_cents],
+    ["bills", zh ? `${when}前的账单` : `Bills before ${when}`, -safe.bills_cents],
+    ...(safe.tax_cents > 0 || safe.self_employed ? [["tax", zh ? "留给税" : "Taxes", -safe.tax_cents] as [string, string, number]] : []),
+    ["cushion", zh ? `安全垫（${safe.cushion_months} 个月）` : `Cushion (${safe.cushion_months} mo)`, -safe.cushion_cents],
   ];
+  const lead = safe.until_kind === "income" ? (zh ? `${when}下一笔钱进来前，你能放心花` : `Until ${when}, you can safely spend`)
+    : (zh ? `到${when}，你能放心花` : `Through ${when}, you can safely spend`);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="overflow-hidden p-0 max-sm:bottom-3 max-sm:top-auto max-sm:w-[calc(100%-1.5rem)] max-sm:translate-y-0 max-sm:rounded-3xl sm:max-w-xl">
-        <div className="bg-[#0a2540] px-6 pb-6 pt-6 text-white sm:px-8 sm:pt-7">
-          <DialogHeader className="gap-4">
+      <DialogContent className="overflow-hidden p-0 max-sm:bottom-3 max-sm:top-auto max-sm:w-[calc(100%-1.5rem)] max-sm:translate-y-0 max-sm:rounded-3xl sm:max-w-lg">
+        <div className="bg-[#0a2540] px-6 pb-7 pt-6 text-white sm:px-8">
+          <DialogHeader className="gap-0 text-left">
             <div className="flex items-center justify-between gap-4">
               <div className="flex -space-x-2.5">
-                {institutions.slice(0, 5).map((i) => <MerchantLogo key={i.id} name={i.name} logo={i.logo} className="size-10 ring-2 ring-[#0a2540]" />)}
+                {institutions.slice(0, 5).map((i) => <MerchantLogo key={i.id} name={i.name} logo={i.logo} className="size-9 ring-2 ring-[#0a2540]" />)}
               </div>
-              {demo && <span className="rounded-full border border-white/15 px-2.5 py-1 text-xs font-medium text-white/60">Demo</span>}
+              {demo && <span className="rounded-full border border-white/15 px-2.5 py-1 text-xs font-medium text-white/60">{zh ? "演示" : "Demo"}</span>}
             </div>
-            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-              <div>
-                <DialogTitle className="font-display text-[34px] font-normal leading-none tracking-[-0.015em] text-white sm:text-[42px]">
-                  {demo ? `${persona.split(",")[0]}'s money, in plain sight` : `${bank} is in`}
-                </DialogTitle>
-                <DialogDescription className="mt-2 text-white/62">Here's what Plainsight found.</DialogDescription>
-              </div>
-              <div className="text-left sm:text-right">
-                <p className="text-xs font-medium text-white/45">Net worth</p>
-                <p className="mt-1 font-display text-[38px] leading-none text-white sm:text-[48px]"><Odometer value={money(d.net_worth.net_cents, d.currency)} /></p>
-              </div>
-            </div>
+            <DialogDescription className="mt-5 text-[13px] text-white/55">
+              {zh ? `读完了 ${accts.length} 个账户、${d.counts.transactions.toLocaleString()} 笔交易。` : `Read ${accts.length} ${accts.length === 1 ? "account" : "accounts"} and ${d.counts.transactions.toLocaleString()} transactions.`}
+            </DialogDescription>
+            <DialogTitle className="mt-2 text-[17px] font-medium leading-snug text-white/85">{lead}</DialogTitle>
+            <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over ? "text-white/75" : "text-white")} data-testid="reveal-figure">
+              <Odometer value={(over ? "−" : "") + money(Math.abs(safe.cents), cur)} />
+            </p>
+            {safe.per_day_cents > 0 && <p className="mt-2 text-sm text-emerald-200/90">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
           </DialogHeader>
         </div>
-        <ul className="divide-y px-2 py-2">
-          {rows.map((row, i) => (
-            <motion.li key={row.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 + i * 0.16, duration: 0.32, ease: [0.25, 1, 0.5, 1] }}
-              className="flex items-center gap-3.5 px-4 py-3.5">
-              <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", i === rows.length - 1 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300" : "bg-muted text-muted-foreground")}><row.icon className="size-4.5" strokeWidth={1.8} /></span>
-              <div className="min-w-0 flex-1">
-                <p className="tnum text-[15px] font-semibold leading-snug">{row.label}</p>
-                <p className="truncate text-[13px] text-muted-foreground">{row.detail}</p>
-              </div>
+
+        <ol className="px-6 pt-4 sm:px-8" aria-label={zh ? "算式" : "How it's worked out"}>
+          {rows.map(([k, label, cents], i) => (
+            <motion.li key={k} data-part={k} data-cents={cents} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.12, duration: 0.3, ease }}
+              className="flex items-baseline gap-3 border-b py-2.5 text-sm last:border-b-0">
+              <span className="w-3 text-muted-foreground" aria-hidden="true">{i === 0 ? "" : "−"}</span>
+              <span className="flex-1 text-muted-foreground">{label}</span>
+              <span className="tnum whitespace-nowrap font-medium">{money(Math.abs(cents), cur)}</span>
             </motion.li>
           ))}
-        </ul>
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.28 + rows.length * 0.16 }} className="border-t px-6 py-5 sm:px-8">
+        </ol>
+
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 + rows.length * 0.12 }} className="space-y-4 px-6 pb-6 pt-4 sm:px-8">
+          {!asked && (
+            <div className="rounded-2xl bg-muted/60 p-4" data-testid="reveal-question">
+              {answer === null ? (
+                <>
+                  <p className="text-sm font-medium">{zh ? "你自己交税吗？" : "Do you pay your own taxes?"}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{zh ? "比如自由职业、1099。选“是”，就先把税留出来。可以随时在规划里改。" : "Freelance or 1099, say. Yes sets taxes aside first. You can change it any time in Plan."}</p>
+                  <div className="mt-3 flex gap-2">
+                    <Button size="sm" variant="outline" className="h-9 flex-1 rounded-full bg-background" onClick={() => reply(true)}>{zh ? "是，我自己交" : "Yes, I do"}</Button>
+                    <Button size="sm" variant="outline" className="h-9 flex-1 rounded-full bg-background" onClick={() => reply(false)}>{zh ? "不用" : "No"}</Button>
+                  </div>
+                </>
+              ) : (
+                <p className="flex items-center gap-2 text-sm">
+                  {busy ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Check className="size-4 text-emerald-600" />}
+                  {answer
+                    ? (zh ? "好的，税会先留出来（按收入的 25%，可以在规划里改）。" : "Done. Taxes are set aside first, at 25% of income; change it in Plan.")
+                    : (zh ? "好的，不预留税款。" : "Got it. No taxes set aside.")}
+                </p>
+              )}
+            </div>
+          )}
           <Button className="group h-11 w-full rounded-full text-[15px]" onClick={onClose}>
-            {demo ? "Explore the Overview" : "See my money"}<ArrowRight className="transition-transform group-hover:translate-x-0.5" />
+            {zh ? "看看今天" : "See today"}<ArrowRight className="transition-transform group-hover:translate-x-0.5" />
           </Button>
-          <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">
-            {demo ? "Synthetic data for a fictional household. Calculations are real; the person is not." : "Read-only access. Plainsight never moves money."}
+          <button type="button" onClick={onDetails} className="block w-full text-center text-xs font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300">
+            {zh ? "调整安全垫和税" : "Change the cushion or taxes"}
+          </button>
+          <p className="text-center text-xs leading-relaxed text-muted-foreground">
+            {demo ? (zh ? "虚构家庭的模拟数据。计算是真的，人是虚构的。" : "Synthetic data for a fictional household. Calculations are real; the person is not.") : (zh ? "只读权限，Plainsight 永远不会动你的钱。" : "Read-only access. Plainsight never moves money.")}
           </p>
         </motion.div>
       </DialogContent>

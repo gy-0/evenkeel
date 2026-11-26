@@ -1,0 +1,174 @@
+import { useEffect, useMemo, useState } from "react";
+import type { GoalSpec, Overview, SafeSettings, SafeToSpend } from "@/api";
+import ActionPlanCard from "@/components/ActionPlanCard";
+import { PLAN_VIEWS, PageHeader, PageHeaderOverride, SubNav, type PlanView, type Tab } from "@/components/AppShell";
+import { GoalsCard } from "@/components/Planning";
+import { setAsideParts } from "@/components/Today";
+import { Odometer } from "@/components/motion";
+import { day, money } from "@/format";
+import { useAppLang } from "@/i18n";
+import { DEFAULT_TAX_RATE, safeHeading } from "@/safe";
+import { cn } from "@/lib/utils";
+
+const GOAL_CATS = new Set(["FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "ENTERTAINMENT", "TRAVEL", "TRANSPORTATION", "PERSONAL_CARE"]);
+function suggestGoals(d: Overview): GoalSpec[] {
+  const existing = new Set((d.goals ?? []).map((g) => g.category));
+  return d.spending.categories
+    .filter((c) => GOAL_CATS.has(c.id) && !existing.has(c.id) && Math.max(c.prior_avg_cents, c.cents) >= 8_000)
+    .slice(0, 3)
+    .map((c) => {
+      const base = c.prior_avg_cents > 0 ? c.prior_avg_cents : c.cents;
+      // Round to a clean $25 or $50 cap near the user's usual spend.
+      const step = base >= 30_000 ? 5_000 : 2_500;
+      const cents = Math.max(5_000, Math.round(base / step) * step);
+      return { kind: "cap", category: c.id, subcategory: null, cents, label: c.name };
+    });
+}
+
+/** Plan: what to keep aside (cushion and taxes), what to aim for (goals), and what to do next (debt, idle cash, every move). */
+export default function Plan({ d, safe, settings, onSettings, view, onView, onGoal, onRemoveGoal, onAsk, onTab, onRecurring, onCategory, planner }: {
+  d: Overview; safe: SafeToSpend; settings: SafeSettings; onSettings: (s: SafeSettings) => Promise<void> | void; view: PlanView; onView: (v: PlanView) => void;
+  onGoal: (g: GoalSpec) => void; onRemoveGoal: (i: number) => void; onAsk: (q: string) => void; onTab: (t: Tab) => void;
+  onRecurring?: (key: string) => void; onCategory?: (catName: string) => void; planner: React.ReactNode;
+}) {
+  const zh = useAppLang()[0] === "zh";
+  const kicker = zh ? "规划" : "Plan";
+  const item = PLAN_VIEWS.find((v) => v.id === view)!;
+  const suggestions = useMemo(() => suggestGoals(d), [d]);
+  return (
+    <div>
+      <SubNav label={zh ? "规划的分类" : "Plan sections"} items={PLAN_VIEWS} value={view} onChange={onView} />
+      {view === "cushion" && (
+        <>
+          <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
+            description={zh ? "先留出该留的，剩下的才算能放心花。这里的改动会马上反映到“今天”的数字上。" : "Set aside what has to be, and what's left is safe to spend. Changes here update the number on Today."} />
+          <CushionTaxes d={d} safe={safe} settings={settings} onSettings={onSettings} zh={zh} />
+        </>
+      )}
+      {view === "goals" && (
+        <>
+          <PageHeader kicker={kicker} title={zh ? item.zh : item.label} description={zh ? "给容易超支的类别设一个每月上限，进度每天更新。" : "Monthly caps for the categories that run away, with progress every day."} />
+          <GoalsCard className="max-w-2xl" goals={d.goals ?? []} suggestions={suggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal}
+            onAsk={() => onAsk(zh ? "帮我给外出吃饭设一个每月上限" : "Help me set a monthly cap for eating out")} />
+        </>
+      )}
+      {view === "debt" && (
+        <PageHeaderOverride.Provider value={{ kicker, title: zh ? item.zh : item.label,
+          description: zh ? "闲在支票账户里的钱放到哪里更值，先还哪笔债最省利息。" : "Where idle checking cash earns more, and which debt to pay first to save the most interest." }}>
+          {planner}
+        </PageHeaderOverride.Provider>
+      )}
+      {view === "moves" && (
+        <>
+          <PageHeader kicker={kicker} title={zh ? item.zh : item.label} description={zh ? "按一年能省下或多赚的钱排序。点开任意一条，看它背后的数字。" : "Every move, ranked by what it's worth in a year. Open one to see the numbers behind it."} />
+          <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />
+          {!d.review?.actions?.items.length && <p className="text-sm text-muted-foreground">{zh ? "暂时没有值得做的调整。" : "No moves worth making right now."}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The cushion slider and the "I pay my own taxes" switch, beside the live formula they change. */
+function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe: SafeToSpend; settings: SafeSettings; onSettings: (s: SafeSettings) => Promise<void> | void; zh: boolean }) {
+  const cur = d.currency;
+  const [months, setMonths] = useState(safe.cushion_months);
+  useEffect(() => setMonths(safe.cushion_months), [safe.cushion_months]);
+  const selfEmployed = settings.tax?.self_employed ?? safe.self_employed;
+  const savedRate = settings.tax?.rate_pct ?? (safe.tax_rate_pct || DEFAULT_TAX_RATE);
+  const [rate, setRate] = useState(String(savedRate));
+  useEffect(() => setRate(String(savedRate)), [savedRate]);
+  const [saving, setSaving] = useState(false);
+  // One month of essentials, in cents, from the cushion the calculation used (or the six-month profile).
+  const perMonth = safe.cushion_months > 0 ? Math.round(safe.cushion_cents / safe.cushion_months) : d.review?.profile.essentials_cents ?? 0;
+  const cushion = months === safe.cushion_months ? safe.cushion_cents : Math.round(perMonth * months);
+  const preview = safe.cash_cents - safe.bills_cents - safe.tax_cents - cushion;
+  // The slider previews instantly; the saved setting (and the server's own calculation) follows half a second later.
+  useEffect(() => {
+    if (months === safe.cushion_months) return;
+    const t = window.setTimeout(async () => { setSaving(true); await onSettings({ cushion_months: months }); setSaving(false); }, 500);
+    return () => window.clearTimeout(t);
+  }, [months]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveTax = async (on: boolean, pct: number) => {
+    setSaving(true);
+    await onSettings({ tax: { self_employed: on, rate_pct: Math.min(60, Math.max(0, Math.round(pct * 10) / 10)) } });
+    setSaving(false);
+  };
+  const rows: [string, string, number][] = [
+    ["cash", zh ? "现在能用的现金" : "Cash you can use today", safe.cash_cents],
+    ["bills", zh ? `${day(safe.until, false)}前要付的账单` : `Bills due before ${day(safe.until, false)}`, -safe.bills_cents],
+    ...(selfEmployed || safe.tax_cents > 0 ? [["tax", zh ? "留给税" : "Taxes set aside", -safe.tax_cents] as [string, string, number]] : []),
+    ["cushion", zh ? `安全垫（${months} 个月）` : `Cushion (${months} ${months === 1 ? "month" : "months"})`, -cushion],
+  ];
+  const suggested = safe.irregular ? (zh ? "你的收入每月起伏较大，建议留 2–3 个月。" : "Your income varies month to month, so 2–3 months is a sensible cushion.")
+    : (zh ? "收入稳定的话，1 个月通常就够了。" : "With steady income, one month is usually enough.");
+  return (
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-14">
+      <div className="space-y-10">
+        <section aria-label={zh ? "安全垫" : "Cushion"}>
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="text-[17px] font-medium">{zh ? "安全垫" : "Cushion"}</h2>
+            <p className="tnum text-sm text-muted-foreground"><b className="font-medium text-foreground">{money(cushion, cur)}</b></p>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{zh ? "万一收入断了，必需开支（房租、水电、保险、买菜、交通）能撑几个月。" : "How many months of essentials (rent, utilities, insurance, groceries, transport) to keep in case income stops."}</p>
+          <div className="mt-5 flex items-center gap-4">
+            <input type="range" min={0} max={6} step={0.5} value={months} onChange={(e) => setMonths(Number(e.target.value))}
+              aria-label={zh ? "安全垫月数" : "Cushion in months"} aria-valuetext={zh ? `${months} 个月` : `${months} months`}
+              className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-emerald-600" />
+            <span className="tnum w-24 shrink-0 text-right font-display text-[28px] leading-none">{months}<span className="ml-1 font-sans text-sm text-muted-foreground">{zh ? "个月" : months === 1 ? "month" : "months"}</span></span>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">{suggested}</p>
+        </section>
+
+        <section aria-label={zh ? "税" : "Taxes"} className="border-t pt-8">
+          <div className="flex items-start justify-between gap-6">
+            <div>
+              <h2 className="text-[17px] font-medium">{zh ? "我自己交税" : "I pay my own taxes"}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{zh ? "自由职业、1099 或个体经营：收入到账时没有预扣税，Plainsight 先替你把税留出来。" : "Freelance, 1099 or self-employed: no tax is withheld when you're paid, so Plainsight sets it aside first."}</p>
+            </div>
+            <button type="button" role="switch" aria-checked={selfEmployed} aria-label={zh ? "我自己交税" : "I pay my own taxes"} onClick={() => saveTax(!selfEmployed, Number(rate) || DEFAULT_TAX_RATE)}
+              className={cn("relative mt-1 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400", selfEmployed ? "bg-emerald-600" : "bg-muted-foreground/30")}>
+              <span className={cn("inline-block size-5 rounded-full bg-white shadow transition-transform", selfEmployed ? "translate-x-5.5" : "translate-x-0.5")} />
+            </button>
+          </div>
+          {selfEmployed && (
+            <form className="mt-5 flex items-center gap-3" onSubmit={(e) => { e.preventDefault(); saveTax(true, Number(rate)); }}>
+              <label htmlFor="tax-rate" className="text-sm">{zh ? "预留税率" : "Set aside"}</label>
+              <div className="relative">
+                <input id="tax-rate" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, "").slice(0, 4))}
+                  onBlur={() => Number(rate) !== savedRate && saveTax(true, Number(rate) || 0)}
+                  className="tnum h-9 w-20 rounded-lg border bg-background pl-3 pr-7 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-emerald-400" />
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+              </div>
+              <span className="text-xs text-muted-foreground">{zh ? "收入的百分比，含联邦、州和自雇税。不确定就用 25%。" : "of income, federal, state and self-employment together. Not sure? 25% is a safe start."}</span>
+            </form>
+          )}
+        </section>
+      </div>
+
+      <section aria-label={zh ? "能放心花的算式" : "Safe to spend, worked out"} className="h-fit rounded-3xl border bg-card p-6 lg:sticky lg:top-10">
+        <p className="text-sm font-medium text-muted-foreground">{safeHeading(safe, zh)}</p>
+        <p className={cn("figure mt-2 text-[56px]", preview < 0 && "text-foreground/70")} data-testid="plan-safe">
+          <Odometer value={(preview < 0 ? "−" : "") + money(Math.abs(preview), cur)} />
+        </p>
+        <ol className="mt-5 divide-y border-y text-sm">
+          {rows.map(([k, label, cents], i) => (
+            <li key={k} data-part={k} data-cents={cents} className="flex items-baseline gap-3 py-2.5">
+              <span className="w-3 text-muted-foreground" aria-hidden="true">{i === 0 ? "" : "−"}</span>
+              <span className="flex-1">{label}</span>
+              <span className="tnum whitespace-nowrap font-medium">{money(Math.abs(cents), cur, true)}</span>
+            </li>
+          ))}
+          <li data-part="safe" data-cents={preview} className="flex items-baseline gap-3 py-3">
+            <span className="w-3 text-muted-foreground" aria-hidden="true">=</span>
+            <span className="flex-1 font-semibold">{zh ? "能放心花" : "Safe to spend"}</span>
+            <span className="tnum whitespace-nowrap font-semibold">{preview < 0 ? "−" : ""}{money(Math.abs(preview), cur, true)}</span>
+          </li>
+        </ol>
+        <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
+          {saving ? (zh ? "正在重新计算…" : "Recalculating…") : (zh ? `已留好：${setAsideParts({ ...safe, cushion_cents: cushion }, cur, zh).join(" · ")}` : `Set aside: ${setAsideParts({ ...safe, cushion_cents: cushion }, cur, zh).join(" · ")}`)}
+        </p>
+      </section>
+    </div>
+  );
+}

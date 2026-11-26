@@ -187,3 +187,17 @@ export async function postJson<T>(url: string, body: unknown, method = "POST"): 
   if (!res.ok) throw (data?.error ?? { code: "http_" + res.status, message: "Something went wrong. Try again.", details: [] }) as ApiError;
   return data as T;
 }
+
+// ── Safe to spend (workstream A's contract: `cash.safe` on /api/overview) ──────────────────────────────────
+// The one number Today, Ask and the reveal show. Until the backend sends it, `safe.ts` derives the same shape
+// from today's cash fields, so the frontend works either way. Keep these field names in step with the backend.
+export type SafeToSpend = {
+  cents: number; until: string; until_kind: "income" | "30d";
+  next_income: { merchant: string; cents: number; date: string } | null;
+  days: number; per_day_cents: number;
+  cash_cents: number; bills_cents: number; tax_cents: number; tax_rate_pct: number; self_employed: boolean;
+  cushion_cents: number; cushion_months: number;
+  irregular: boolean; provisional: boolean; provisional_reason: string | null;
+};
+/** What the person told Plainsight about taxes and the cushion; sent as optional overview and Ask request fields. */
+export type SafeSettings = { tax?: { self_employed: boolean; rate_pct: number }; cushion_months?: number };

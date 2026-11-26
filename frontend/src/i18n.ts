@@ -35,16 +35,15 @@ export function useAppLang(): [Lang, (next: Lang) => void] {
   return [lang, setAppLang];
 }
 
+/** Chinese names for the four destinations and the "me" menu (the shell's own labels live in AppShell). */
 export const APP_NAV_ZH: Record<string, { label: string; mobile?: string }> = {
-  home: { label: "总览", mobile: "总览" },
-  review: { label: "月度简报", mobile: "简报" },
-  planner: { label: "决策沙盘", mobile: "沙盘" },
-  accounts: { label: "账户", mobile: "账户" },
-  activity: { label: "交易明细", mobile: "明细" },
-  recurring: { label: "账单与订阅", mobile: "账单" },
-  smoothing: { label: "发薪平滑", mobile: "发薪" },
-  privacy: { label: "隐私与数据", mobile: "隐私" },
-  settings: { label: "设置", mobile: "设置" },
+  home: { label: "今天" },
+  money: { label: "钱" },
+  plan: { label: "规划" },
+  ask: { label: "问问" },
+  me: { label: "我" },
+  privacy: { label: "隐私与数据" },
+  settings: { label: "设置" },
 };
 
 export const ASK_EXAMPLES_ZH = [

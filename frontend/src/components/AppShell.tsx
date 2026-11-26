@@ -1,45 +1,90 @@
-import { getAppLang } from "@/i18n";
-import { useState } from "react";
-import { ArrowLeftRight, BookOpenText, CalendarClock, Compass, Globe, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon, Ellipsis } from "lucide-react";
+import { createContext, useContext, useState } from "react";
+import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Umbrella, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
-import { APP_NAV_ZH, useAppLang } from "@/i18n";
-import { Badge } from "@/components/ui/badge";
+import { getAppLang, useAppLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 
-export type Tab = "home" | "review" | "planner" | "accounts" | "activity" | "recurring" | "smoothing" | "privacy" | "settings";
-export const NAV: { id: Tab; label: string; mobileLabel?: string; icon: LucideIcon; plus?: boolean }[] = [
-  { id: "home", label: "Overview", mobileLabel: "Home", icon: House },
-  { id: "review", label: "Monthly brief", mobileLabel: "Brief", icon: BookOpenText },
-  { id: "planner", label: "Planner", mobileLabel: "Plan", icon: Compass },
-  { id: "accounts", label: "Accounts", mobileLabel: "Banks", icon: Landmark },
-  { id: "activity", label: "Transactions", mobileLabel: "Activity", icon: ArrowLeftRight },
-  { id: "recurring", label: "Recurring", mobileLabel: "Bills", icon: CalendarClock },
-  { id: "smoothing", label: "Paycheck", icon: HandCoins },
-  { id: "privacy", label: "Privacy & data", icon: ShieldCheck },
-  { id: "settings", label: "Settings", icon: Settings2 },
+/** Four places to go, as the product spec has it, plus the two that live under "me". */
+export type Dest = "home" | "money" | "plan" | "ask" | "settings" | "privacy";
+export type MoneyView = "accounts" | "transactions" | "bills" | "months";
+export type PlanView = "cushion" | "goals" | "debt" | "moves";
+/** Anywhere the app can jump to: a destination, or a section inside Money or Plan. */
+export type Tab = Dest | `money/${MoneyView}` | `plan/${PlanView}`;
+
+type Item<T extends string> = { id: T; label: string; zh: string; icon: LucideIcon };
+export const DESTS: Item<"home" | "money" | "plan" | "ask">[] = [
+  { id: "home", label: "Today", zh: "今天", icon: Sun },
+  { id: "money", label: "Money", zh: "钱", icon: Wallet },
+  { id: "plan", label: "Plan", zh: "规划", icon: Compass },
+  { id: "ask", label: "Ask", zh: "问问", icon: Sparkles },
+];
+export const MONEY_VIEWS: Item<MoneyView>[] = [
+  { id: "accounts", label: "Accounts", zh: "账户", icon: Landmark },
+  { id: "transactions", label: "Transactions", zh: "明细", icon: ArrowLeftRight },
+  { id: "bills", label: "Bills & subscriptions", zh: "账单与订阅", icon: CalendarClock },
+  { id: "months", label: "Months", zh: "按月回顾", icon: BookOpenText },
+];
+export const PLAN_VIEWS: Item<PlanView>[] = [
+  { id: "cushion", label: "Cushion & taxes", zh: "安全垫与税", icon: Umbrella },
+  { id: "goals", label: "Goals", zh: "目标", icon: Goal },
+  { id: "debt", label: "Debt & idle cash", zh: "还债与闲钱", icon: Landmark },
+  { id: "moves", label: "All moves", zh: "全部建议", icon: ListOrdered },
+];
+const ME: Item<"settings" | "privacy">[] = [
+  { id: "settings", label: "Settings", zh: "设置", icon: Settings2 },
+  { id: "privacy", label: "Privacy & data", zh: "隐私与数据", icon: ShieldCheck },
 ];
 
-export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLabel, actionKind = "add", onAction, onInstitution, children, institutions = [], currency = "USD", onSearch, bell, cta }: {
-  tab: Tab; onTab: (t: Tab) => void; sourceLabel: string; sourceNote?: string; actionLabel: string; actionKind?: "add" | "switch"; onAction: () => void; onInstitution?: (id: string) => void; children: React.ReactNode;
+/** Every jump target, flat, for the ⌘K palette ("Go to"). Labels follow the app's language. */
+export const NAV: { id: Tab; label: string; icon: LucideIcon }[] = (() => {
+  const zh = getAppLang() === "zh";
+  return [
+    { id: "home" as Tab, label: zh ? "今天" : "Today", icon: Sun },
+    ...MONEY_VIEWS.map((v) => ({ id: `money/${v.id}` as Tab, label: zh ? v.zh : v.label, icon: v.icon })),
+    ...PLAN_VIEWS.map((v) => ({ id: `plan/${v.id}` as Tab, label: zh ? v.zh : v.label, icon: v.icon })),
+    { id: "ask" as Tab, label: zh ? "问问" : "Ask", icon: Sparkles },
+    ...ME.map((v) => ({ id: v.id as Tab, label: zh ? v.zh : v.label, icon: v.icon })),
+  ];
+})();
+
+/** Old tab ids (bookmarks, alerts, the palette) mapped onto the four destinations. */
+const LEGACY: Record<string, Tab> = {
+  overview: "home", review: "money/months", planner: "plan/debt", recurring: "money/bills", accounts: "money/accounts",
+  activity: "money/transactions", smoothing: "plan/cushion", paycheck: "plan/cushion", money: "money/accounts", plan: "plan/cushion",
+};
+export function route(t: string | null | undefined): { dest: Dest; money?: MoneyView; plan?: PlanView } | null {
+  if (!t) return null;
+  const id = LEGACY[t] ?? t;
+  const [dest, view] = id.split("/");
+  if (dest === "money" && MONEY_VIEWS.some((v) => v.id === view)) return { dest, money: view as MoneyView };
+  if (dest === "plan" && PLAN_VIEWS.some((v) => v.id === view)) return { dest, plan: view as PlanView };
+  if (["home", "ask", "settings", "privacy"].includes(dest) && !view) return { dest: dest as Dest };
+  return null;
+}
+
+export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLabel, actionKind = "add", onAction, onInstitution, onAsk, children, institutions = [], currency = "USD", onSearch, bell, cta }: {
+  tab: Dest; onTab: (t: Tab) => void; sourceLabel: string; sourceNote?: string; actionLabel: string; actionKind?: "add" | "switch"; onAction: () => void; onInstitution?: (id: string) => void;
+  onAsk?: () => void; children: React.ReactNode;
   institutions?: { id: string; name: string; logo?: string | null; cents: number }[]; currency?: string; onSearch?: () => void; bell?: React.ReactNode; cta?: React.ReactNode;
 }) {
   const [lang, setLang] = useAppLang();
-  const [more, setMore] = useState(false);
+  const [me, setMe] = useState(false);
   const zh = lang === "zh";
   const ActionIcon = actionKind === "switch" ? ArrowLeftRight : Plus;
-  const navLabel = (n: (typeof NAV)[number], mobile = false) => zh ? (mobile ? APP_NAV_ZH[n.id]?.mobile ?? APP_NAV_ZH[n.id]?.label ?? n.label : APP_NAV_ZH[n.id]?.label ?? n.label) : (mobile ? n.mobileLabel ?? n.label : n.label);
+  const inMe = tab === "settings" || tab === "privacy";
+  const initial = (sourceLabel.trim()[0] ?? "P").toUpperCase();
   return (
     <div className="min-h-dvh bg-background">
-      {/* Desktop sidebar */}
-      {/* The sidebar is ink: a deep navy column (the app's dark tokens, scoped) that frames a white page. */}
+      {/* Desktop sidebar: an ink column (the app's dark tokens, scoped) that frames a white page. */}
       <aside className="dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#0a2540] text-foreground lg:flex">
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-60" style={{ background: "radial-gradient(120% 80% at 0% 0%, rgba(52,211,153,0.16), transparent 60%)" }} />
         <div className="relative flex h-16 items-center justify-between pl-5 pr-3">
-          <button onClick={() => onTab("home")} aria-label="Plainsight overview"><Brand /></button>
+          <button onClick={() => onTab("home")} aria-label={zh ? "Plainsight 今天" : "Plainsight today"}><Brand /></button>
           {bell}
         </div>
         {onSearch && (
@@ -50,72 +95,79 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             </button>
           </div>
         )}
-        {/* Two groups, the way people think about money: where it is, and what to do with it. Privacy lives in Settings. */}
-        <nav className="flex flex-col gap-0.5 px-3" aria-label="Sections">
-          {([["home", "accounts", "activity", "recurring"], ["review", "planner", "smoothing"], ["settings"]] as Tab[][]).map((group, gi) => (
-            <div key={gi} className={cn("flex flex-col gap-0.5", gi > 0 && "mt-4")}>
-              {gi === 1 && <p className="px-3 pb-1 text-xs font-medium text-white/40">{zh ? "规划" : "Plan"}</p>}
-              {gi === 2 && <div className="mx-3 mb-2 border-t border-white/10" />}
-              {group.map((id) => NAV.find((n) => n.id === id)!).map((n) => (
-                <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id || (n.id === "settings" && tab === "privacy") ? "page" : undefined}
-                  className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200",
-                    tab === n.id || (n.id === "settings" && tab === "privacy") ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
-                  <n.icon className={cn("size-4", tab === n.id ? "text-emerald-300" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
-                  <span className="flex-1 text-left">{navLabel(n)}</span>
-                  {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[11px] font-medium text-emerald-200">Plus</Badge>}
+        <nav className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3" aria-label="Sections">
+          {DESTS.map((n) => {
+            const on = tab === n.id;
+            return (
+              <div key={n.id} className="flex flex-col">
+                <button onClick={() => onTab(n.id)} aria-current={on ? "page" : undefined}
+                  className={cn("group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-200",
+                    on ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2.5 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
+                  {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className={cn("size-4", on ? "text-emerald-300" : "")} strokeWidth={on ? 2.2 : 1.8} />}
+                  <span className="flex-1 text-left">{zh ? n.zh : n.label}</span>
                 </button>
-              ))}
-            </div>
-          ))}
+                {/* Where the money is: each bank's balance, one tap from its accounts. */}
+                {n.id === "money" && institutions.length > 0 && (
+                  <ul className="mb-2 ml-[22px] mt-0.5 border-l border-white/10 pl-2" aria-label={zh ? "已连接机构" : "Institutions"}>
+                    {institutions.map((i) => (
+                      <li key={i.id}>
+                        <button onClick={() => (onInstitution ? onInstitution(i.id) : onTab("money/accounts"))} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-white/[0.05]">
+                          <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-4.5 shrink-0 text-[8px]" />
+                          <span className="min-w-0 flex-1 truncate text-white/65">{i.name}</span>
+                          <span className={cn("tnum shrink-0 text-xs text-white/80", i.cents < 0 && "text-white/50")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
         </nav>
-        <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-3">
-          {institutions.length > 0 && (
-            <>
-              <p className="px-3 pb-1.5 text-xs font-medium text-white/40">{zh ? "已连接机构" : "Institutions"}</p>
-              <ul>
-                {institutions.map((i) => (
-                  <li key={i.id}>
-                    <button onClick={() => (onInstitution ? onInstitution(i.id) : onTab("accounts"))} className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-white/[0.05]">
-                      <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-5 shrink-0 text-[9px]" />
-                      <span className="min-w-0 flex-1 truncate text-white/75">{i.name}</span>
-                      <span className={cn("tnum shrink-0 text-xs font-medium text-white", i.cents < 0 && "text-white/55")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-        <div className="m-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{sourceLabel}</p>
-              {sourceNote && <p className="mt-0.5 truncate text-xs text-muted-foreground">{sourceNote}</p>}
-            </div>
+        <div className="m-3 rounded-xl border border-white/10 bg-white/[0.04] p-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button aria-label={zh ? "我的：设置与隐私" : "Me: settings and privacy"} aria-current={inMe ? "page" : undefined}
+                className={cn("flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-white/[0.06]", inMe && "bg-white/[0.08]")}>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-sm font-semibold text-emerald-200">{initial}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-white">{sourceLabel}</span>
+                  {sourceNote && <span className="block truncate text-xs text-white/50">{sourceNote}</span>}
+                </span>
+                <ChevronsUpDown className="size-4 shrink-0 text-white/40" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" className="w-56">
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{zh ? "我" : "Me"}</DropdownMenuLabel>
+              {ME.map((m) => <DropdownMenuItem key={m.id} onSelect={() => onTab(m.id)}><m.icon />{zh ? m.zh : m.label}</DropdownMenuItem>)}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setLang(zh ? "en" : "zh")}><Globe />{zh ? "English" : "中文"}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <div className="mt-2 flex items-center gap-1.5 px-1 pb-1">
+            <Button variant="outline" size="sm" className="flex-1 border-white/15 bg-transparent text-white hover:bg-white/10" onClick={onAction}><ActionIcon />{actionLabel}</Button>
             <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}
-              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-white/15 px-1.5 text-[11px] font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white">
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-white/15 px-2 text-[11px] font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white">
               <Globe className="size-3" />{zh ? "EN" : "中文"}
             </button>
           </div>
-          <Button variant="outline" size="sm" className="mt-3 w-full border-white/15 bg-transparent text-white hover:bg-white/10" onClick={onAction}><ActionIcon />{actionLabel}</Button>
-          {cta && <div className="mt-2 [&>button]:w-full [&>button]:bg-emerald-400 [&>button]:text-[#0a2540] [&>button:hover]:bg-emerald-300">{cta}</div>}
+          {cta && <div className="px-1 pb-1 [&>button]:w-full [&>button]:bg-emerald-400 [&>button]:text-[#0a2540] [&>button:hover]:bg-emerald-300">{cta}</div>}
         </div>
       </aside>
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl lg:hidden">
-        <button onClick={() => onTab("home")} aria-label="Plainsight overview"><Brand /></button>
+        <button onClick={() => onTab("home")} aria-label={zh ? "Plainsight 今天" : "Plainsight today"}><Brand /></button>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="xs" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="px-2 text-xs text-muted-foreground">
             {zh ? "EN" : "中文"}
           </Button>
           {onSearch && (
-            <Button variant="ghost" size="icon-sm" onClick={onSearch} aria-label="Search or ask" className="text-muted-foreground">
+            <Button variant="ghost" size="icon-sm" onClick={onSearch} aria-label={zh ? "搜索或提问" : "Search or ask"} className="text-muted-foreground">
               <Search className="size-4" />
             </Button>
           )}
           {bell ?? cta}
-          <Button variant="outline" size="sm" onClick={onAction} aria-label={actionLabel}><ActionIcon /><span className="hidden min-[400px]:inline">{actionLabel}</span></Button>
         </div>
       </header>
 
@@ -123,72 +175,115 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         <div className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</div>
       </main>
 
-      {/* Mobile tab bar */}
+      {/* Mobile tab bar: Today, Money, the Ask orb in the middle, Plan, Me. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
         {(() => {
-          // Five places, as on a good phone app: the two you check most, Ask in the middle, Activity, and More for the rest.
-          const pick = (id: Tab) => NAV.find((n) => n.id === id)!;
-          const render = (n: (typeof NAV)[number]) => (
-            <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
-              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
-              <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />
-              <span className="max-w-full truncate px-0.5">{navLabel(n, true)}</span>
+          const render = (id: Dest, label: string, Icon: LucideIcon, onClick: () => void, on: boolean) => (
+            <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}
+              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", on ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
+              <Icon className="size-5" strokeWidth={on ? 2.2 : 1.8} />
+              <span className="max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
             </button>
           );
-          const rest = NAV.filter((n) => !["home", "accounts", "activity"].includes(n.id));
-          const inMore = rest.some((n) => n.id === tab);
+          const d = (id: "home" | "money" | "plan") => DESTS.find((n) => n.id === id)!;
           return (
             <>
-              <div className="flex min-w-0 flex-1">{render(pick("home"))}{render(pick("accounts"))}</div>
-              <div aria-hidden="true" className="w-16 shrink-0" />
               <div className="flex min-w-0 flex-1">
-                {render(pick("activity"))}
-                <Sheet open={more} onOpenChange={setMore}>
-                  <SheetTrigger asChild>
-                    <button aria-current={inMore ? "page" : undefined}
-                      className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", inMore ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
-                      <Ellipsis className="size-5" strokeWidth={inMore ? 2.2 : 1.8} />
-                      <span>{lang === "zh" ? "更多" : "More"}</span>
-                    </button>
-                  </SheetTrigger>
-                  <SheetContent side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)]">
-                    <SheetHeader><SheetTitle className="text-left">{lang === "zh" ? "更多" : "More"}</SheetTitle><SheetDescription className="sr-only">Other sections</SheetDescription></SheetHeader>
-                    <ul className="grid grid-cols-3 gap-2 px-4">
-                      {rest.map((n) => (
-                        <li key={n.id}>
-                          <button onClick={() => { setMore(false); onTab(n.id); }} aria-current={tab === n.id ? "page" : undefined}
-                            className={cn("flex w-full flex-col items-center gap-2 rounded-2xl border px-2 py-4 text-sm transition-colors", tab === n.id ? "border-emerald-400 bg-emerald-50/60 dark:bg-emerald-400/10" : "bg-card hover:bg-muted")}>
-                            <n.icon className="size-5 text-muted-foreground" />
-                            <span className="text-center leading-tight">{navLabel(n, false)}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </SheetContent>
-                </Sheet>
+                {render("home", zh ? d("home").zh : d("home").label, d("home").icon, () => onTab("home"), tab === "home")}
+                {render("money", zh ? d("money").zh : d("money").label, d("money").icon, () => onTab("money"), tab === "money")}
+              </div>
+              <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? "问问 Plainsight" : "Ask Plainsight"} aria-current={tab === "ask" ? "page" : undefined}
+                className="relative flex w-16 shrink-0 flex-col items-center gap-1 py-2.5 transition-transform active:scale-95">
+                <span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" />
+                <span className={cn("whitespace-nowrap text-[11px] font-medium", tab === "ask" ? "text-foreground" : "text-muted-foreground")}>{zh ? "问问" : "Ask"}</span>
+              </button>
+              <div className="flex min-w-0 flex-1">
+                {render("plan", zh ? d("plan").zh : d("plan").label, d("plan").icon, () => onTab("plan"), tab === "plan")}
+                {render("settings", zh ? "我" : "Me", CircleUserRound, () => setMe(true), inMe)}
               </div>
             </>
           );
         })()}
       </nav>
+      <Sheet open={me} onOpenChange={setMe}>
+        <SheetContent side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)] lg:hidden">
+          <SheetHeader className="flex-row items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-base font-semibold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">{initial}</span>
+            <div className="min-w-0 text-left">
+              <SheetTitle className="truncate">{sourceLabel}</SheetTitle>
+              <SheetDescription className="truncate">{sourceNote ?? (zh ? "我的" : "Me")}</SheetDescription>
+            </div>
+          </SheetHeader>
+          <ul className="divide-y border-y px-4">
+            {ME.map((m) => (
+              <li key={m.id}>
+                <button onClick={() => { setMe(false); onTab(m.id); }} aria-current={tab === m.id ? "page" : undefined} className="flex w-full items-center gap-3 py-3.5 text-left text-[15px]">
+                  <m.icon className="size-5 text-muted-foreground" />{zh ? m.zh : m.label}
+                </button>
+              </li>
+            ))}
+            <li>
+              <button onClick={() => setLang(zh ? "en" : "zh")} className="flex w-full items-center gap-3 py-3.5 text-left text-[15px]">
+                <Globe className="size-5 text-muted-foreground" /><span className="flex-1">{zh ? "语言" : "Language"}</span><span className="text-sm text-muted-foreground">{zh ? "中文 · 切换到 English" : "English · 切换到中文"}</span>
+              </button>
+            </li>
+          </ul>
+          <div className="flex flex-col gap-2 px-4 pt-2">
+            <Button variant="outline" className="h-11 rounded-full" onClick={() => { setMe(false); onAction(); }}><ActionIcon />{actionLabel}</Button>
+            {cta && <div className="[&>button]:h-11 [&>button]:w-full" onClick={() => setMe(false)}>{cta}</div>}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
+  );
+}
+
+/** Sections inside Money and Plan: quiet text tabs with an emerald underline, scrollable on a phone. */
+export function SubNav<T extends string>({ label, items, value, onChange }: { label: string; items: Item<T>[]; value: T; onChange: (v: T) => void }) {
+  const zh = useAppLang()[0] === "zh";
+  return (
+    <nav aria-label={label} className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+      <ul className="flex min-w-max gap-1 border-b">
+        {items.map((it) => {
+          const on = it.id === value;
+          return (
+            <li key={it.id}>
+              <button onClick={() => onChange(it.id)} aria-current={on ? "page" : undefined}
+                className={cn("relative flex h-10 items-center gap-1.5 whitespace-nowrap px-3 text-sm transition-colors after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full",
+                  on ? "font-medium text-foreground after:bg-emerald-500" : "text-muted-foreground hover:text-foreground")}>
+                <it.icon className={cn("size-4", on ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} strokeWidth={on ? 2.1 : 1.8} />
+                {zh ? it.zh : it.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
 export const today = () => new Date().toLocaleDateString(getAppLang() === "zh" ? "zh-CN" : "en-US", { weekday: "long", month: "long", day: "numeric" });
 
-/** Every page opens the same way: a small-caps dateline, a serif title, a plain sentence, a hairline. */
+/** Money and Plan mount existing pages inside their sections; this lets them name the page for its section. */
+export const PageHeaderOverride = createContext<{ kicker?: string; title?: string; description?: React.ReactNode; after?: React.ReactNode } | null>(null);
+
+/** Every page opens the same way: a small dateline, a serif title, a plain sentence, a hairline. */
 export function PageHeader({ title, description, actions, kicker }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; kicker?: string }) {
+  const o = useContext(PageHeaderOverride);
+  const desc = o && o.description !== undefined ? o.description : description;
   return (
+    <>
     <div className="mb-8 border-b pb-6">
-      <p className="kicker">{kicker ?? today()}</p>
+      <p className="kicker">{o?.kicker ?? kicker ?? today()}</p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-[48px] leading-[0.95] tracking-[-0.015em]">{title}</h1>
-          {description && <p className="mt-3 text-[15px] text-muted-foreground">{description}</p>}
+          <h1 className="font-display text-[40px] leading-[0.95] tracking-[-0.015em] sm:text-[48px]">{o?.title ?? title}</h1>
+          {desc && <p className="mt-3 text-[15px] text-muted-foreground">{desc}</p>}
         </div>
         {actions}
       </div>
     </div>
+    {o?.after}
+    </>
   );
 }

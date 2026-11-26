@@ -1,5 +1,5 @@
 import { ArrowRight, Sparkles } from "lucide-react";
-import type { Overview } from "@/api";
+import type { MoneyAction, Overview } from "@/api";
 import type { Tab } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,36 +7,41 @@ import { money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
-const SURFACE_TAB: Record<string, Tab> = { planner: "planner", recurring: "recurring", activity: "activity", review: "review" };
+const SURFACE_TAB: Record<string, Tab> = { planner: "plan/debt", recurring: "money/bills", activity: "money/transactions", review: "money/months" };
 
-export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategory, className }: {
-  d: Overview; onTab: (t: Tab) => void; onAsk?: (q: string) => void; onRecurring?: (key: string) => void; onCategory?: (catName: string) => void; className?: string;
+export type MoveHandlers = { onTab: (t: Tab) => void; onRecurring?: (key: string) => void; onCategory?: (catName: string) => void };
+
+/** Opens the evidence behind a money move: its bill, its category, or its place in Plan. */
+export function openMove(a: MoneyAction, { onTab, onRecurring, onCategory }: MoveHandlers) {
+  if (a.surface === "recurring" && onRecurring) { onRecurring(a.target); return; }
+  if (a.kind === "bank_fees" && onCategory) { onCategory(a.target); return; }
+  onTab(SURFACE_TAB[a.surface] ?? "plan/debt");
+  if (a.surface === "planner") {
+    const id = a.kind === "debt" ? "planner-debt" : "planner-idle-cash";
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })));
+  }
+}
+
+/** Every money move, ranked by what it's worth in a year. Today shows only the first; Plan shows them all. */
+export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategory, limit, className }: {
+  d: Overview; onTab: (t: Tab) => void; onAsk?: (q: string) => void; onRecurring?: (key: string) => void; onCategory?: (catName: string) => void; limit?: number; className?: string;
 }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const plan = d.review?.actions;
   if (!plan?.items.length) return null;
-  const items = plan.items.slice(0, 3);
-  const open = (a: (typeof items)[number]) => {
-    if (a.surface === "recurring" && onRecurring) { onRecurring(a.target); return; }
-    if (a.kind === "bank_fees" && onCategory) { onCategory(a.target); return; }
-    onTab(SURFACE_TAB[a.surface] ?? "planner");
-    if (a.surface === "planner") {
-      const id = a.kind === "debt" ? "planner-debt" : "planner-idle-cash";
-      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })));
-    }
-  };
+  const items = limit ? plan.items.slice(0, limit) : plan.items;
   return (
     <section aria-label={zh ? "下一步最省钱的行动" : "Next best money moves"} className={cn("overflow-hidden rounded-3xl bg-[#0a2540] text-white shadow-[0_18px_50px_rgba(10,37,64,0.18)]", className)}>
       <div className="flex flex-wrap items-end justify-between gap-4 px-5 pt-5 sm:px-6">
         <div>
           <h2 className="font-display text-[30px] leading-none tracking-[-0.01em]">{zh ? "下一步最该做的几件事" : "Your next best money moves"}</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-white/62">
-            {zh ? "按年度影响排序，全部来自你的真实余额、利率和账单记录。" : "Ranked by annual impact, using only your real balances, rates and recurring history."}
+            {zh ? "按一年能省下或多赚的钱排序，全部来自你的真实余额、利率和账单记录。" : "Ranked by annual impact, using only your real balances, rates and recurring history."}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs font-medium text-emerald-200/80">{zh ? "潜在年度影响" : "Potential yearly impact"}</p>
+          <p className="text-xs font-medium text-emerald-200/80">{zh ? "一年可能的影响" : "Potential yearly impact"}</p>
           <p className="tnum font-display text-4xl leading-none text-emerald-300">{money(plan.total_yearly_cents, d.currency)}</p>
         </div>
       </div>
@@ -44,7 +49,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
       <ol className="mt-5 divide-y divide-white/10 border-t border-white/10">
         {items.map((a, i) => (
           <li key={a.id}>
-            <button type="button" onClick={() => open(a)}
+            <button type="button" onClick={() => openMove(a, { onTab, onRecurring, onCategory })}
               className="group flex w-full items-start gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.045] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-inset sm:px-6">
               <span className="tnum mt-1 flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-300 text-sm font-semibold text-[#0a2540]">{i + 1}</span>
               <span className="min-w-0 flex-1">
@@ -56,7 +61,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
               </span>
               <span className="flex shrink-0 items-center gap-3">
                 <span className="text-right">
-                  <span className="tnum block font-semibold text-emerald-200">{money(a.yearly_cents, d.currency)}</span>
+                  <span className="tnum block whitespace-nowrap font-semibold text-emerald-200">{money(a.yearly_cents, d.currency)}</span>
                   <span className="text-xs text-white/45">/{zh ? "年" : "yr"}</span>
                 </span>
                 <ArrowRight className="size-4 text-emerald-200 transition-transform group-hover:translate-x-0.5" />
@@ -67,11 +72,11 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
       </ol>
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs leading-5 text-white/48 sm:px-6">
-        <p>{zh ? "估算不是承诺：债务利息会随余额下降，APY 和价格也可能变化。" : "Estimates, not promises: debt interest falls as balances fall; APY and prices can change."}</p>
+        <p>{zh ? "估算不是承诺：债务利息会随余额下降，利率和价格也可能变化。" : "Estimates, not promises: debt interest falls as balances fall; APY and prices can change."}</p>
         {onAsk && (
           <Button size="sm" variant="outline" className="h-8 rounded-full border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white"
             onClick={() => onAsk(zh ? "根据我的真实账户，先做什么最省钱？" : "Based on my real accounts, which money move should I do first?")}>
-            <Sparkles className="size-3.5 text-emerald-300" />{zh ? "问 Ask 怎么执行" : "Ask how to execute"}
+            <Sparkles className="size-3.5 text-emerald-300" />{zh ? "问问怎么做" : "Ask how to do it"}
           </Button>
         )}
       </div>

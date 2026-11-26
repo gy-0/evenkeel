@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { ArrowRight, Landmark, Loader2, Lock, Sparkles, Sunrise } from "lucide-react";
+import { ArrowRight, BellRing, Landmark, Loader2, Lock, Wallet } from "lucide-react";
 import type { ApiError, Member } from "@/api";
 import { Brand } from "@/components/Brand";
 import ErrorBanner from "@/components/ErrorBanner";
@@ -16,12 +16,12 @@ export default function Onboarding({ member, canLink, busy, error, onDismiss, on
   const zh = useAppLang()[0] === "zh";
   const name = member.name && member.name !== "Plainsight member" ? member.name : null;
   const steps = zh
-    ? [[Landmark, "连接第一家银行", "通过 Plaid 用银行自己的登录页授权，只读，不能动你的钱。"],
-       [Sunrise, "明早收到第一份简报", "能放心花多少、这周扣什么、钱花得快还是慢。"],
-       [Sparkles, "有问题就问", "“这个月吃饭花多了吗？”“现在买得起吗？”用你自己的数字回答。"]]
-    : [[Landmark, "Link your first bank", "Sign in on your bank's own page through Plaid. Read-only: nothing can move your money."],
-       [Sunrise, "Get your first brief", "How much is safe to spend, what lands this week and how this month is going, every morning."],
-       [Sparkles, "Ask anything", "“Am I eating out too much?” “Can I afford this?” Answered from your own numbers."]];
+    ? [[Landmark, "连接一家银行", "通过 Plaid 在银行自己的登录页授权。只读，不能动你的钱。"],
+       [Wallet, "看到能放心花多少", "账单、税和安全垫都先留好，剩下的才是能放心花的钱。"],
+       [BellRing, "钱不够之前先提醒你", "账单前现金不够、订阅涨价、钱到账，都会先告诉你。"]]
+    : [[Landmark, "Link a bank", "Sign in on your bank's own page through Plaid. Read-only: nothing can move your money."],
+       [Wallet, "See what's safe to spend", "Bills, taxes and a cushion are set aside first. What's left is yours to spend."],
+       [BellRing, "Get a heads-up before money runs short", "Before a bill your cash can't cover, when a price goes up, when money comes in."]];
   return (
     <div className="min-h-dvh bg-[#f6f9fc]">
       <header className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5">

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import { motion } from "motion/react";
-import { AlertTriangle, ArrowDownLeft, BellRing, CalendarClock, Flag, Plus, Sparkles, Target, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, BellRing, CalendarClock, Check, Flag, Plus, Sparkles, Target, TrendingUp, X } from "lucide-react";
 import type { Attention, Forecast, Goal, GoalSpec } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,32 +19,48 @@ const TONE: Record<string, string> = {
 };
 const DISMISSED = "plainsight.dismissed-attention.v1";
 
-/** The few things worth knowing today, before any chart. Dismissed items stay dismissed on this device. */
-export function AttentionPanel({ items }: { items: Attention[] }) {
+export type NeedItem = { key: string; kind: string; title: string; body: string; icon?: typeof AlertTriangle; tone?: string; onOpen?: () => void };
+
+/** Turns the backend's alerts into "needs you" rows, in the app's language. */
+export const attentionItems = (items: Attention[], zh: boolean): NeedItem[] =>
+  items.map((a) => ({ key: a.dedupe, kind: a.kind, title: zh ? a.title_zh ?? a.title : a.title, body: zh ? a.body_zh ?? a.body : a.body }));
+
+/** At most three things that want a decision today. Swiping one away keeps it away on this device. */
+export function NeedsYou({ items, max = 3 }: { items: NeedItem[]; max?: number }) {
   const zh = useAppLang()[0] === "zh";
   const [gone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
-  const shown = items.filter((a) => !gone.includes(a.dedupe)).slice(0, 4);
-  if (!shown.length) return null;
-  const dismiss = (k: string) => { const next = [...gone, k].slice(-200); setGone(next); localStorage.setItem(DISMISSED, JSON.stringify(next)); };
+  const shown = items.filter((a) => !gone.includes(a.key)).slice(0, max);
+  const dismiss = (k: string) => { const next = [...gone, k].slice(-200); setGone(next); try { localStorage.setItem(DISMISSED, JSON.stringify(next)); } catch { /* ignore */ } };
   return (
-    <section aria-label="Needs your attention" className="grid gap-x-10 gap-y-3 border-y py-4 sm:grid-cols-[170px_1fr]">
-      <p className="whitespace-nowrap text-xs font-medium text-muted-foreground">{zh ? "需要你留意" : "Needs your attention"}</p>
-      <ul className="divide-y divide-border/70">
-        {shown.map((a, i) => {
-          const Icon = ICON[a.kind] ?? Flag;
-          return (
-            <motion.li key={a.dedupe} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06, duration: 0.35, ease: [0.25, 1, 0.5, 1] }}
-              className="group relative flex gap-3 py-3 pr-9 first:pt-0 last:pb-0">
-              <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", TONE[a.kind] ?? "bg-muted")}><Icon className="size-4" /></span>
-              <div className="min-w-0 self-center">
-                <p className="text-sm font-medium leading-snug">{zh ? a.title_zh ?? a.title : a.title}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{zh ? a.body_zh ?? a.body : a.body}</p>
-              </div>
-              <button className="absolute right-0 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground opacity-50 transition-opacity hover:bg-muted hover:opacity-100 focus-visible:opacity-100" aria-label={zh ? `忽略：${a.title_zh ?? a.title}` : `Dismiss ${a.title}`} onClick={() => dismiss(a.dedupe)}><X className="size-4" /></button>
-            </motion.li>
-          );
-        })}
-      </ul>
+    <section aria-label={zh ? "需要你处理" : "Needs you"}>
+      <h2 className="mb-2 text-[15px] font-medium">{zh ? "需要你处理" : "Needs you"}</h2>
+      {shown.length === 0 ? (
+        <p className="flex items-center gap-2 rounded-2xl border border-dashed px-4 py-4 text-sm text-muted-foreground"><Check className="size-4 text-emerald-600" />{zh ? "今天没有要你处理的事。" : "Nothing needs you today."}</p>
+      ) : (
+        <ul className="divide-y divide-border/70 rounded-2xl border bg-card">
+          {shown.map((a, i) => {
+            const Icon = a.icon ?? ICON[a.kind] ?? Flag;
+            const body = (
+              <>
+                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", a.tone ?? TONE[a.kind] ?? "bg-muted text-muted-foreground")}><Icon className="size-4" /></span>
+                <span className="min-w-0 flex-1 self-center">
+                  <span className="block text-sm font-medium leading-snug">{a.title}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{a.body}</span>
+                </span>
+              </>
+            );
+            return (
+              <motion.li key={a.key} data-need={a.kind} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06, duration: 0.35, ease: [0.25, 1, 0.5, 1] }}
+                className="group relative">
+                {a.onOpen
+                  ? <button type="button" onClick={a.onOpen} className="flex w-full gap-3 rounded-2xl px-4 py-3.5 pr-12 text-left transition-colors hover:bg-muted/50">{body}</button>
+                  : <div className="flex gap-3 px-4 py-3.5 pr-12">{body}</div>}
+                <button className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground opacity-60 transition-opacity hover:bg-muted hover:opacity-100 focus-visible:opacity-100" aria-label={zh ? `忽略：${a.title}` : `Dismiss ${a.title}`} onClick={() => dismiss(a.key)}><X className="size-4" /></button>
+              </motion.li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

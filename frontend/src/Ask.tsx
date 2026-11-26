@@ -68,8 +68,10 @@ function useTypewriter(active: boolean, list: string[]): string {
   return text;
 }
 
-export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, onPrefillConsumed, fill, className }: {
-  body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null; endpoint?: string; onGoal?: (g: GoalSpec) => void; onPrefillConsumed?: () => void; fill?: boolean; className?: string;
+export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, onPrefillConsumed, fill, page, className }: {
+  body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null; endpoint?: string; onGoal?: (g: GoalSpec) => void; onPrefillConsumed?: () => void; fill?: boolean;
+  /** The full Ask page: a welcoming empty state and the input pinned to the bottom. */
+  page?: boolean; className?: string;
 }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
@@ -88,7 +90,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   // A question sent from the command palette: bring Ask into view and ask it.
   useEffect(() => {
     if (!prefill) return;
-    root.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!page) root.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     ask(prefill.q);
     // Consumed once: without this a remount (a goal being added, a bank refresh) would silently re-ask the question.
     onPrefillConsumed?.();
@@ -121,7 +123,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   }
 
   const follow = last?.state === "done" ? (last.res!.followups.length ? last.res!.followups : last.res!.suggestions) : [];
-  const chips = turns.length === 0 ? examples.slice(0, 4) : busy ? [] : follow;
+  const chips = turns.length === 0 ? examples.slice(0, page ? 6 : 4) : busy ? [] : follow;
 
   return (
     <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", fill && "flex h-full flex-col overflow-hidden", className)} aria-label="Ask about your money">
@@ -131,9 +133,9 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
           <span className={cn("ai-orb size-9 shrink-0", busy && "is-thinking")} aria-hidden="true" />
           <div>
             <h2 className="font-semibold leading-tight">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {zh ? "你的私人财务规划师，每个数字皆经程序核验。" : "Your planner. Every number checked."}
-              {privateAsk() && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-px text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" title={zh ? "AI 只看到化名，看不到你的商家、账户和银行名称" : "The AI sees aliases, never your merchant, account or bank names"}><Lock className="size-3" />{zh ? "私密" : "Private"}</span>}
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+              <span>{zh ? "你的私人财务规划师，每个数字都由程序核对。" : "Your planner. Every number checked."}</span>
+              {privateAsk() && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-1.5 py-px text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" title={zh ? "AI 只看到化名，看不到你的商家、账户和银行名称" : "The AI sees aliases, never your merchant, account or bank names"}><Lock className="size-3" />{zh ? "私密" : "Private"}</span>}
             </p>
           </div>
         </div>
@@ -144,6 +146,13 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         )}
       </div>
 
+      {page && turns.length === 0 && (
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 py-4 text-center">
+          <span className="ai-orb size-10 sm:size-14" aria-hidden="true" />
+          <p className="mt-4 font-display text-[24px] leading-tight tracking-[-0.01em] sm:text-[36px]">{zh ? "关于你的钱，想知道什么？" : "What would you like to know?"}</p>
+          <p className="mt-2 hidden max-w-sm text-sm sm:block text-muted-foreground">{zh ? "能不能买、够不够用、钱去了哪。答案里的每个数字都由程序算出。" : "Whether you can afford it, whether it's enough, where it went. Every number in the answer is computed, not guessed."}</p>
+        </div>
+      )}
       {turns.length > 0 && (
         <ol ref={thread} className={cn("ask-thread relative mt-4 flex flex-col gap-5 overflow-y-auto px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]", fill ? "min-h-0 flex-1" : "max-h-[min(72vh,760px)]")}>
           <AnimatePresence initial={false}>
@@ -160,7 +169,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
                   {t.state === "error" && (
                     <div className="ask-a rounded-2xl rounded-tl-md bg-muted px-4 py-3 text-sm">
                       <p className="text-destructive" role="alert">{t.err?.message ?? "Something went wrong."}</p>
-                      <Button variant="link" size="sm" className="h-auto px-0" onClick={() => { setTurns((ts) => ts.filter((x) => x.id !== t.id)); ask(t.question); }}>Try again</Button>
+                      <Button variant="link" size="sm" className="h-auto px-0" onClick={() => { setTurns((ts) => ts.filter((x) => x.id !== t.id)); ask(t.question); }}>{zh ? "再试一次" : "Try again"}</Button>
                     </div>
                   )}
                   {t.state === "done" && t.res && (expanded
@@ -182,11 +191,11 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 
       <div className="relative space-y-3 px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
         {chips.length > 0 && (
-          <div className="chips flex flex-wrap items-center gap-2">
-            {turns.length > 0 && <span className="text-xs text-muted-foreground">Ask next</span>}
+          <div className={cn("chips flex items-center gap-2", page && turns.length === 0 ? "-mx-4 flex-nowrap overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" : "flex-wrap")}>
+            {turns.length > 0 && <span className="text-xs text-muted-foreground">{zh ? "接着问" : "Ask next"}</span>}
             {chips.map((s) => (
               <button key={s} onClick={() => ask(s)}
-                className="chip rounded-full border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">
+                className={cn("chip rounded-full border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground", page && turns.length === 0 && "shrink-0 whitespace-nowrap")}>
                 {s}
               </button>
             ))}
@@ -301,7 +310,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
           Track it
         </Button>
       </div>
-      {done && <p className="border-t border-emerald-500/20 px-4 py-2 text-xs text-emerald-800 dark:text-emerald-200 sm:px-5">On your Overview now — progress against this cap updates every month.</p>}
+      {done && <p className="border-t border-emerald-500/20 px-4 py-2 text-xs text-emerald-800 dark:text-emerald-200 sm:px-5">Tracked under Plan → Goals. Progress against this cap updates every month.</p>}
     </motion.div>
   );
 }

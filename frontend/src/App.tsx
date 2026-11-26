@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { getJson, postJson, type AnalyzeRequest, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
-import AppShell, { NAV, type Tab } from "./components/AppShell";
+import { getJson, postJson, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
+import AppShell, { route, type Dest, type MoneyView, type PlanView, type Tab } from "./components/AppShell";
 import ErrorBanner, { Notice } from "./components/ErrorBanner";
 import { Button } from "./components/ui/button";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -12,29 +12,32 @@ import AppSkeleton from "./components/AppSkeleton";
 import Onboarding from "./pages/Onboarding";
 import NotificationBell from "./components/Notifications";
 import RevealDialog from "./components/RevealDialog";
-import MobileAsk from "./components/MobileAsk";
 import { fetchMe, signOut } from "./auth";
 import { applyTheme } from "./theme";
-import type { GoalSpec, Member } from "./api";
+import type { GoalSpec, Member, SafeSettings } from "./api";
+import { DEFAULT_TAX_RATE, localSafeSettings, safeOf, safeSettingsOf, saveLocalSafeSettings } from "./safe";
 // Pages beyond the first screen load on demand, so the landing page and Overview arrive first.
 const Home = lazy(() => import("./pages/Home"));
-const Review = lazy(() => import("./pages/Review"));
-const Planner = lazy(() => import("./pages/Planner"));
-const Smoothing = lazy(() => import("./Smoothing"));
+const Money = lazy(() => import("./pages/Money"));
+const Plan = lazy(() => import("./pages/Plan"));
+const AskPage = lazy(() => import("./pages/AskPage"));
 const Accounts = lazy(() => import("./pages/Accounts"));
 const Activity = lazy(() => import("./pages/Activity"));
 const Bills = lazy(() => import("./pages/Bills"));
+const Review = lazy(() => import("./pages/Review"));
+const Planner = lazy(() => import("./pages/Planner"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Settings = lazy(() => import("./pages/Settings"));
 import CommandPalette from "./components/CommandPalette";
 
-const TABS = NAV;
 type Source = { kind: "demo"; persona_id: string } | { kind: "plaid"; connections: string[] } | { kind: "csv"; csv_text: string } | { kind: "account" };
 const STORE = "plainsight.connections.v1";
 function sourceBody(src: Source): Record<string, unknown> {
-  const goals = localGoals();
-  return src.kind === "demo" ? { source: "demo", persona_id: src.persona_id, goals } : src.kind === "plaid" ? { source: "plaid", connections: src.connections, goals }
-    : src.kind === "csv" ? { source: "csv", csv_text: src.csv_text, goals } : {};
+  // Taxes and the cushion ride along as optional fields; a backend that doesn't know them yet ignores them.
+  const goals = localGoals(), safe = localSafeSettings();
+  const extra = { goals, ...(safe.tax ? { tax: safe.tax } : {}), ...(safe.cushion_months !== undefined ? { cushion_months: safe.cushion_months } : {}) };
+  return src.kind === "demo" ? { source: "demo", persona_id: src.persona_id, ...extra } : src.kind === "plaid" ? { source: "plaid", connections: src.connections, ...extra }
+    : src.kind === "csv" ? { source: "csv", csv_text: src.csv_text, ...extra } : {};
 }
 const GOALS = "plainsight.goals.v1";
 function localGoals(): GoalSpec[] {
@@ -80,9 +83,12 @@ export default function App() {
   const [error, setError] = useState<ApiError | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setDest] = useState<Dest>("home");
+  const [moneyView, setMoneyView] = useState<MoneyView>("accounts");
+  const [planView, setPlanView] = useState<PlanView>("cushion");
+  const [askOpened, setAskOpened] = useState(false);
+  const [safeLocal, setSafeLocal] = useState<SafeSettings>(localSafeSettings);
   const [hidden, setHidden] = useState<string[]>(hiddenRecurring);
-  const [smoothingOpened, setSmoothingOpened] = useState(false);
   const [activityAccount, setActivityAccount] = useState<string | null>(null);
   const [activityQuery, setActivityQuery] = useState<string | null>(null);
   const [activityCategory, setActivityCategory] = useState<string | null>(null);
@@ -94,6 +100,14 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [member, setMember] = useState<Member | null>(null);
   const zh = useAppLang()[0] === "zh";
+  /** Go anywhere: a destination, a section inside Money or Plan, or an old tab id from a bookmark or the palette. */
+  const setTab = useCallback((t: Tab | string) => {
+    const r = route(t);
+    if (!r) return;
+    if (r.money) setMoneyView(r.money);
+    if (r.plan) setPlanView(r.plan);
+    setDest(r.dest);
+  }, []);
   const [accountsOn, setAccountsOn] = useState(false);
   const [authOpen, setAuthOpen] = useState<null | { mode: "signup" | "signin"; reason?: string }>(null);
   const [reveal, setReveal] = useState<string | null>(null);
@@ -150,8 +164,8 @@ export default function App() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const t = q.get("tab") as Tab | null;
-    if (t && TABS.some((x) => x.id === t)) setTab(t);
+    const t = q.get("tab"), v = q.get("view");
+    if (t) setTab(v ? `${t}/${v}` : t);
     const demo = q.get("demo");
     const saved = savedConnections();
     const token = sessionStorage.getItem("plainsight-link-token");
@@ -177,13 +191,14 @@ export default function App() {
       booted.current = true;
       setBooting(false);
     });
-  }, [load]);
+  }, [load, setTab]);
 
   useEffect(() => {
     if (!booted.current && !data) return;
-    const url = source?.kind === "demo" && data ? `?demo=${source.persona_id}&tab=${tab}` : data ? `?tab=${tab}` : window.location.pathname;
+    const where = `tab=${tab}${tab === "money" ? `&view=${moneyView}` : tab === "plan" ? `&view=${planView}` : ""}`;
+    const url = source?.kind === "demo" && data ? `?demo=${source.persona_id}&${where}` : data ? `?${where}` : window.location.pathname;
     window.history.replaceState(null, "", url);
-  }, [source, data, tab]);
+  }, [source, data, tab, moneyView, planView]);
 
   const addConnection = async (payload: { public_token?: string; institution_id?: string }, name: string) => {
     setBusy(`Connecting ${name}…`);
@@ -251,8 +266,8 @@ export default function App() {
     if (failed.length) setError({ code: "plaid_remove", message: "Removed from this browser, but Plaid didn't confirm the disconnect. It will expire on its own; you can also revoke it at my.plaid.com.", details: [] });
   };
 
-  useEffect(() => { window.scrollTo({ top: 0 }); if (tab === "smoothing") setSmoothingOpened(true); }, [tab]);
-  useEffect(() => { if (!source) setSmoothingOpened(false); }, [source]);
+  useEffect(() => { window.scrollTo({ top: 0 }); if (tab === "ask") setAskOpened(true); }, [tab, moneyView, planView]);
+  useEffect(() => { if (!source) setAskOpened(false); }, [source]);
 
   useEffect(() => {
     if (!data?.source.syncing || !source) { syncTries.current = 0; return; }
@@ -272,6 +287,15 @@ export default function App() {
 
   const savePrefs = async (body: Record<string, unknown>) => {
     try { setData(await postJson<Overview>("/api/me/prefs", body)); } catch (e) { setError(e as ApiError); }
+  };
+
+  // Taxes and the cushion: kept on this device for visitors (and sent with each request), saved as prefs for members.
+  const updateSafe = async (patch: SafeSettings) => {
+    const next = { ...safeSettingsOf(data, safeLocal), ...patch };
+    saveLocalSafeSettings(next);
+    setSafeLocal(next);
+    if (source?.kind === "account") await savePrefs(patch);
+    else if (source) await load(source, null);
   };
 
   const addGoal = (g: GoalSpec) => {
@@ -341,13 +365,6 @@ export default function App() {
     if (failed) setError({ code: "plaid_remove", message: `${name} was removed here, but Plaid didn't confirm the disconnect. It will expire on its own; you can also revoke it at my.plaid.com.`, details: [] });
   };
 
-  const smoothingRequest = useMemo<AnalyzeRequest | null>(() => {
-    if (!data || !source) return null;
-    if (source.kind === "demo") return { source: "demo", persona_id: source.persona_id };
-    if (source.kind === "csv") return { source: "csv", csv_text: source.csv_text };
-    return data.smoothing_rows?.length ? { source: "linked", transactions: data.smoothing_rows, currency: data.smoothing_currency || data.currency } : null;
-  }, [data, source]);
-
   if (!data && booting) return <AppSkeleton />;
 
   // A signed-in member with no bank yet gets one clear next step, not the marketing page.
@@ -379,11 +396,29 @@ export default function App() {
   const askEndpoint = src.kind === "account" ? "/api/me/ask" : "/api/ask";
   const askBody = source ? sourceBody(source) : null;
   const signUp = (reason?: string) => setAuthOpen({ mode: "signup", reason });
+  const hiddenNow = src.kind === "account" ? data.prefs?.hidden ?? [] : hidden;
+  const safeSettings = safeSettingsOf(data, safeLocal);
+  const safe = safeOf(data, safeSettings);
+  // Every "ask about this" button lands on the Ask page with the question already asked.
+  const askAbout = (q: string) => { setAskPrefill({ q, n: Date.now() }); setTab("ask"); };
+  const showTransactions = (f: { account?: string | null; query?: string | null; category?: string | null }) => {
+    setActivityAccount(f.account ?? null); setActivityQuery(f.query ?? null); setActivityCategory(f.category ?? null); setTab("money/transactions");
+  };
+  const openRecurringKey = (k: string) => { setOpenRecurring(k); setTab("money/bills"); };
+  const openAccountId = (id: string) => { setOpenAccount(id); setTab("money/accounts"); };
+  // Arriving at a section from the nav starts it clean; arriving from a link keeps the filter that link set.
+  const navigate = (t: Tab | string) => {
+    const r = route(t);
+    if (r?.money === "transactions") { setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); }
+    if (r?.money === "accounts") { setOpenAccount(null); setFocusInstitution(null); }
+    if (r?.money === "bills") setOpenRecurring(null);
+    setTab(t);
+  };
   return (
     <TooltipProvider>
-      <AppShell tab={tab} onTab={(t) => { if (t === "activity") { setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); } if (t === "accounts") { setOpenAccount(null); setFocusInstitution(null); } if (t === "recurring") setOpenRecurring(null); setTab(t); }}
+      <AppShell tab={tab} onTab={(t) => navigate(t === "money" ? `money/${moneyView}` : t === "plan" ? `plan/${planView}` : t)}
         currency={data.currency} onSearch={() => setPalette(true)}
-        onInstitution={(instId) => { setAccountsGroup("institution"); setFocusInstitution(instId); setOpenAccount(null); setTab("accounts"); }}
+        onInstitution={(instId) => { setAccountsGroup("institution"); setFocusInstitution(instId); setOpenAccount(null); setTab("money/accounts"); }}
         institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "plaid" || src.kind === "account" ? "add" : "switch"}
         onAction={() => { if (src.kind === "account") { openLink(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
@@ -400,7 +435,7 @@ export default function App() {
               <b>{i.name}</b> couldn't be refreshed{i.error!.code === "ITEM_LOGIN_REQUIRED" ? ": the bank needs you to sign in again" : `: ${i.error!.message}`}. Your other banks are shown.
             </Notice>
           ))}
-          {(data.other_currencies?.length ?? 0) > 0 && (tab === "home" || tab === "accounts") && (
+          {(data.other_currencies?.length ?? 0) > 0 && (tab === "home" || (tab === "money" && moneyView === "accounts")) && (
             <Notice>Accounts in {data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because Plainsight doesn't convert currencies.</Notice>
           )}
           {src.syncing && <Notice action={<Button size="sm" variant="outline" onClick={() => source && load(source)}>Refresh now</Button>}>Plaid is still pulling this bank's history. Balances are current; bills and spending fill in as transactions arrive.</Notice>}
@@ -408,41 +443,41 @@ export default function App() {
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
           {(error || banner || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
-          {tab === "home" && <Home d={data} onTab={setTab} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} askBody={askBody} askEndpoint={askEndpoint} askPrefill={askPrefill}
-            onAsk={(q) => setAskPrefill({ q, n: Date.now() })} onPrefillConsumed={() => setAskPrefill(null)} onGoal={addGoal} onRemoveGoal={removeGoal}
-            onCategory={(cat) => { setActivityAccount(null); setActivityQuery(null); setActivityCategory(cat); setTab("activity"); }}
-            onRecurring={(k) => { setOpenRecurring(k); setTab("recurring"); }} />}
-          {tab === "review" && <Review d={data}
-            onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }}
-            onAccount={(id) => { setOpenAccount(id); setTab("accounts"); }}
-            onRecurring={(k) => { setOpenRecurring(k); setTab("recurring"); }}
-            onCategory={(cat) => { setActivityAccount(null); setActivityQuery(null); setActivityCategory(cat); setTab("activity"); }}
-            onSearchTxn={(q) => { setActivityAccount(null); setActivityCategory(null); setActivityQuery(q); setTab("activity"); }} />}
-          {tab === "planner" && <Planner d={data} onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }} />}
-          {tab === "accounts" && <Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
-            onShowTransactions={(id) => { setActivityAccount(id); setActivityQuery(null); setActivityCategory(null); setTab("activity"); }} />}
-          {tab === "activity" && <Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory}
-            onEdit={src.kind === "account" ? (edit) => savePrefs({ edit }) : undefined} onRule={src.kind === "account" ? (rule) => savePrefs({ rule }) : undefined}
-            onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined)}
-            onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }} />}
-          {tab === "recurring" && <Bills d={data} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
-          {smoothingOpened && (
-            <div hidden={tab !== "smoothing"}>
-              {smoothingRequest ? <Smoothing request={smoothingRequest} cur={data.smoothing_currency || data.currency} /> : <Notice>Income smoothing needs at least 12 weeks of checking-account history.</Notice>}
+          {tab === "home" && <Home d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout}
+            onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })} />}
+          {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}
+            accounts={<Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
+              onShowTransactions={(id) => showTransactions({ account: id })} />}
+            transactions={<Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory}
+              onEdit={src.kind === "account" ? (edit) => savePrefs({ edit }) : undefined} onRule={src.kind === "account" ? (rule) => savePrefs({ rule }) : undefined}
+              onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined)}
+              onAsk={askAbout} />}
+            bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
+            months={<Review d={data} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
+              onCategory={(cat) => showTransactions({ category: cat })} onSearchTxn={(q) => showTransactions({ query: q })} />} />}
+          {tab === "plan" && <Plan d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
+            onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
+            planner={<Planner d={data} onAsk={askAbout} />} />}
+          {askOpened && askBody && (
+            <div hidden={tab !== "ask"}>
+              <AskPage key={src.kind + (src.persona?.id ?? "") + data.counts.accounts} body={askBody} endpoint={askEndpoint} hidden={hiddenNow} prefill={askPrefill}
+                onPrefillConsumed={() => setAskPrefill(null)} onGoal={addGoal} />
             </div>
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}
           {tab === "settings" && <Settings d={data} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={() => { setMember(null); setData(null); setSource(null); setTab("home"); }}
-            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("smoothing")} onPlanner={() => setTab("planner")} />}
+            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/cushion")} onPlanner={() => setTab("plan/debt")} />}
           </Suspense>
         </div>
-        {askBody && <MobileAsk body={askBody} endpoint={askEndpoint} hidden={src.kind === "account" ? data.prefs?.hidden ?? [] : hidden} onGoal={addGoal} />}
-        <RevealDialog d={data} bank={reveal ?? ""} open={!!reveal} onClose={() => setReveal(null)} />
+        <RevealDialog d={data} safe={safe} bank={reveal ?? ""} open={!!reveal} onClose={() => setReveal(null)}
+          selfEmployed={safeSettings.tax ? safeSettings.tax.self_employed : null}
+          onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
+          onDetails={() => { setReveal(null); setTab("plan/cushion"); }} />
         {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} onDone={(m) => onMember(m)} />}
-        <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={setTab}
-          onAsk={(q) => { setTab("home"); setAskPrefill({ q, n: Date.now() }); }}
-          onSearchTransactions={(q) => { setActivityAccount(null); setActivityCategory(null); setActivityQuery(q); setTab("activity"); }}
-          onAccount={(id) => { setOpenAccount(id); setTab("accounts"); }} />
+        <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}
+          onAsk={askAbout}
+          onSearchTransactions={(q) => showTransactions({ query: q })}
+          onAccount={openAccountId} />
         <footer className="mt-12 border-t pt-6 text-xs text-muted-foreground">{zh ? "Plainsight 只读取数据，不构成理财或税务建议，也永远不会动你的钱。" : "Plainsight is a read-only money overview, not financial or tax advice. It never moves money."}</footer>
       </AppShell>
     </TooltipProvider>
