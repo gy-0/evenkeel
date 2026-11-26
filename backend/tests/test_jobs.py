@@ -42,7 +42,7 @@ def test_alerts_from_a_demo_household():
 def test_attention_surfaces_real_warning_insights():
     expected = {"maya": {"price_up"}, "diego": {"price_up", "spend_pace"}, "priya": {"price_up", "spend_pace"}}
     for pid, wanted in expected.items():
-        h = households.build(pid)
+        h = households.build(pid, date(2026, 11, 25))  # pinned: the synthetic history changes with the date it is built for
         o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
         assert wanted <= {a["kind"] for a in alerts.compute(o)}
 

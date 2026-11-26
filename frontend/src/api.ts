@@ -105,9 +105,9 @@ export type Overview = {
   accounts: Account[];
   net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[]; daily: { date: string; net_cents: number }[] };
   balances: { days: string[]; series: Record<string, number[]> };
-  cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number };
+  cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number; cushion_cents?: number; cushion_months?: number; free_cents?: number };
   cash_flow: { month: string; income_cents: number; spending_cents: number; net_cents: number; partial: boolean }[];
-  spending: { month: string; total_cents: number; prior_months: string[]; categories: { id: string; name: string; cents: number; prior_avg_cents: number }[] };
+  spending: { month: string; total_cents: number; prior_months: string[]; usual_to_date_cents?: number; categories: { id: string; name: string; cents: number; prior_avg_cents: number }[] };
   recurring: Recurring[];
   upcoming: Recurring[];
   income: { monthly_avg_cents: number; variability: number; irregular: boolean };
@@ -172,7 +172,7 @@ export type Rule = { match: string; category?: string; merchant?: string };
 export type GoalSpec = { id?: string; kind: "cap"; category: string | null; subcategory: string | null; cents: number; label: string };
 export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over" };
 export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income"; logo?: string | null }[] }[]; low: { date: string; cents: number }; income_counted: string[]; start_cents: number };
-export type Attention = { kind: string; title: string; body: string; dedupe: string };
+export type Attention = { kind: string; title: string; body: string; dedupe: string; title_zh?: string; body_zh?: string };
 export type Notification = { id: string; kind: string; title: string; body: string; created_at: number; read: boolean };
 export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: string; name: string }[] };
 

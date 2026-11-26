@@ -20,14 +20,14 @@ export default function RevealDialog({ d, bank, open, onClose }: { d: Overview; 
   const due30 = d.upcoming.reduce((s, r) => s + r.amount_cents, 0);
   const next = d.upcoming[0];
   const oldest = d.transactions.reduce((min, t) => (t.date < min ? t.date : min), d.as_of);
-  const safe = d.cash.available_cents - due30;
+  const safe = d.cash.available_cents - due30 - (d.cash.cushion_cents ?? 0);
   const persona = d.source.persona?.name ?? bank;
   const rows = [
     { icon: Landmark, label: `${accts.length} ${accts.length === 1 ? "account" : "accounts"}`, detail: institutions.map((i) => i.name).slice(0, 3).join(" · ") + (institutions.length > 3 ? ` · +${institutions.length - 3}` : "") },
     { icon: ReceiptText, label: `${d.counts.transactions.toLocaleString()} transactions`, detail: `categorized since ${month(oldest.slice(0, 7), false)}` },
     { icon: Repeat2, label: `${money(monthly, d.currency)} a month`, detail: `${bills.length} ${bills.length === 1 ? "bill" : "bills"} · ${subs.length} ${subs.length === 1 ? "subscription" : "subscriptions"}` },
     { icon: CalendarClock, label: `${money(due30, d.currency)} due in 30 days`, detail: next ? `next: ${pretty(next.merchant)} on ${day(next.next_date, false)}` : "nothing expected" },
-    { icon: Wallet, label: `${money(Math.max(0, safe), d.currency)} safe to spend`, detail: "after every expected bill, before income" },
+    { icon: Wallet, label: `${money(Math.max(0, safe), d.currency)} free to spend`, detail: d.cash.cushion_cents ? "after every expected bill and a three-month cushion" : "after every expected bill, before income" },
   ];
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -38,7 +38,7 @@ export default function RevealDialog({ d, bank, open, onClose }: { d: Overview; 
               <div className="flex -space-x-2.5">
                 {institutions.slice(0, 5).map((i) => <MerchantLogo key={i.id} name={i.name} logo={i.logo} className="size-10 ring-2 ring-[#0a2540]" />)}
               </div>
-              {demo && <span className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-white/60">Demo</span>}
+              {demo && <span className="rounded-full border border-white/15 px-2.5 py-1 text-xs font-medium text-white/60">Demo</span>}
             </div>
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
               <div>
@@ -48,7 +48,7 @@ export default function RevealDialog({ d, bank, open, onClose }: { d: Overview; 
                 <DialogDescription className="mt-2 text-white/62">Here's what Plainsight found.</DialogDescription>
               </div>
               <div className="text-left sm:text-right">
-                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/45">Net worth</p>
+                <p className="text-xs font-medium text-white/45">Net worth</p>
                 <p className="mt-1 font-display text-[38px] leading-none text-white sm:text-[48px]"><Odometer value={money(d.net_worth.net_cents, d.currency)} /></p>
               </div>
             </div>

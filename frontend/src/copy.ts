@@ -55,6 +55,19 @@ const en = {
     price: "What you want to buy", verdictTitle: "Plainsight's take",
     subsP: "Tick what you pay for. Most people underestimate this by about half.", perYear: "a year", perMonth: "a month",
   },
+  vsAI: {
+    h: "Built to look after your money, not just answer questions.",
+    sub: "Six things you'll notice in the first week.",
+    items: [
+      ["It speaks first", "A brief every morning, a warning before a bill your cash can't cover, and a heads-up the week a subscription goes up. You don't have to think to ask."],
+      ["Numbers you can trust", "Code does every calculation. A reply carrying a number the calculations didn't produce is thrown out before you see it."],
+      ["Private by design", "Ask's AI sees aliases like “Merchant C”, never your merchants, accounts or banks, and never account numbers."],
+      ["A money app that remembers", "Fix a category, set a rule, track a goal, manage a subscription in one tap, see the next two weeks day by day. It's all still there tomorrow."],
+      ["Two countries, two languages", "US and Canadian banks side by side, in English or Chinese, with each currency kept apart."],
+      ["Free to start", "Two banks, the daily brief and ten AI answers a month, free. Plus is $7.99 a month when you want everything."],
+    ],
+    note: "",
+  },
   compare: {
     h: "How Plainsight compares", note: "Official pricing pages checked November 25, 2026. Rocket Money has no annual plan; its figure annualizes the $7–14 choose-your-price Premium tier, not Premium+. Prices can change, so check each company before deciding.",
     cols: ["", "Plainsight", "Monarch", "Copilot", "YNAB", "Rocket Money"],
@@ -77,7 +90,7 @@ const en = {
     h: "Questions, answered",
     items: [
       ["Is it safe to connect my bank?", "Plainsight connects through Plaid, a bank-connection network used by finance apps across the US and Canada. Your bank login goes to Plaid, never to us, and the access is read-only: nothing can move money. Disconnect a bank or delete your account and the access ends."],
-      ["What does the AI see?", "Your question and the results of the calculations it needs: amounts, dates, merchant and account names. Never account numbers or logins, and Plainsight keeps no copy of the conversation after the answer. The arithmetic is done by Plainsight, not the AI, and replies are checked against it."],
+      ["What does the AI see?", "With Private Ask, which is on by default: your question and the computed figures it needs, with every merchant, account and bank name swapped for an alias like “Merchant C”. Never account numbers or logins. Plainsight puts the names back on its own server, does all the arithmetic itself and checks every reply against it."],
       ["Which banks work?", "Thousands of banks, card issuers, brokerages and lenders in the US and Canada, from Chase and Bank of America to TD, Wealthsimple and local credit unions."],
       ["How is this different from my bank's app?", "Your bank's app shows that bank. Plainsight shows all of them together: one net worth, every bill, every subscription, and a 30-day forecast across every account."],
       ["Can I ask in Chinese?", "Yes. Chinese is a first-class path: the same checked calculations, answered in Chinese. You can also ask in Spanish, French and other languages."],
@@ -133,6 +146,19 @@ const zh: typeof en = {
     price: "想买的东西多少钱", verdictTitle: "Plainsight 的看法",
     subsP: "勾选你正在付费的订阅。大多数人会低估一半左右。", perYear: "每年", perMonth: "每月",
   },
+  vsAI: {
+    h: "不只回答问题，更替你看着钱。",
+    sub: "用上一周，你会注意到这六件事。",
+    items: [
+      ["它会主动开口", "每天早上一份简报；现金不够付账单之前提醒你；订阅涨价当周就告诉你。不用你想起来才去问。"],
+      ["数字靠得住", "每一个数都由程序算出，回答里出现任何没算过的数字，在你看到之前就被拦下。"],
+      ["隐私是设计出来的", "Ask 的 AI 只看到“商家 C”这样的化名，看不到你的商家、账户和银行，更看不到账号。"],
+      ["会记住的理财工具", "改分类、设规则、追目标、一键管理订阅、按天看未来两周，明天打开都还在。"],
+      ["两个国家，两种语言", "美国和加拿大的银行放在一起看，中英文随意切换，各币种分开计算。"],
+      ["免费就能开始", "两家银行、每日简报、每月 10 次 AI 回答，全部免费。想要全部功能，Plus 每月 $7.99。"],
+    ],
+    note: "",
+  },
   compare: {
     h: "和其他产品比一比", note: "官方定价页核查于 2026 年 11 月 25 日。Rocket Money 没有年费；表中数字把 $7–14 自选月费的 Premium 档折算成一年，不包括 Premium+。价格会变化，决定前请以各公司官网为准。",
     cols: ["", "Plainsight", "Monarch", "Copilot", "YNAB", "Rocket Money"],
@@ -155,7 +181,7 @@ const zh: typeof en = {
     h: "常见问题",
     items: [
       ["连接银行安全吗？", "Plainsight 通过 Plaid 连接，这是美国和加拿大许多理财 App 使用的银行连接网络。你的银行登录信息只交给 Plaid，不经过我们；权限是只读的，任何人都无法动你的钱。断开银行或删除账户，权限立即终止。"],
-      ["AI 能看到什么？", "你的问题，以及回答所需的计算结果：金额、日期、商家和账户名。看不到账号和登录信息，回答完后 Plainsight 不保留对话副本。计算由 Plainsight 完成，不是 AI，回答还会和计算结果核对。"],
+      ["AI 能看到什么？", "私密模式默认开启：AI 只拿到你的问题和回答所需的计算结果，所有商家、账户和银行名称都换成“商家 C”这样的化名，账号和登录信息一概看不到。真名由 Plainsight 在自己的服务器上换回来；所有计算由 Plainsight 完成，AI 的回答还会和计算结果逐一核对。"],
       ["支持哪些银行？", "美国和加拿大的数千家银行、信用卡、券商和贷款机构，从 Chase、美国银行到 TD、Wealthsimple，以及本地信用社。"],
       ["和银行自己的 App 有什么不同？", "银行 App 只显示它自己。Plainsight 把所有银行放在一起：一个净资产、所有账单、所有订阅，以及跨所有账户的 30 天预测。"],
       ["可以用中文提问吗？", "可以。中文是完整支持的路径：同样经过核对的计算，用中文回答。也可以用西班牙语、法语等其他语言提问。"],

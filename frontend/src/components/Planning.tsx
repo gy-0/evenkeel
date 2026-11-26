@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import MerchantLogo from "./MerchantLogo";
-import { day, money, pretty } from "@/format";
+import { catName, day, money, pretty } from "@/format";
+import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<string, typeof AlertTriangle> = { low_balance: AlertTriangle, bill_tomorrow: CalendarClock, price_up: TrendingUp, spend_pace: TrendingUp, unusual: BellRing, income: ArrowDownLeft };
@@ -20,13 +21,14 @@ const DISMISSED = "plainsight.dismissed-attention.v1";
 
 /** The few things worth knowing today, before any chart. Dismissed items stay dismissed on this device. */
 export function AttentionPanel({ items }: { items: Attention[] }) {
+  const zh = useAppLang()[0] === "zh";
   const [gone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
   const shown = items.filter((a) => !gone.includes(a.dedupe)).slice(0, 4);
   if (!shown.length) return null;
   const dismiss = (k: string) => { const next = [...gone, k].slice(-200); setGone(next); localStorage.setItem(DISMISSED, JSON.stringify(next)); };
   return (
     <section aria-label="Needs your attention" className="grid gap-x-10 gap-y-3 border-y py-4 sm:grid-cols-[170px_1fr]">
-      <p className="whitespace-nowrap text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Needs your attention</p>
+      <p className="whitespace-nowrap text-xs font-medium text-muted-foreground">{zh ? "需要你留意" : "Needs your attention"}</p>
       <ul className="divide-y divide-border/70">
         {shown.map((a, i) => {
           const Icon = ICON[a.kind] ?? Flag;
@@ -35,10 +37,10 @@ export function AttentionPanel({ items }: { items: Attention[] }) {
               className="group relative flex gap-3 py-3 pr-9 first:pt-0 last:pb-0">
               <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", TONE[a.kind] ?? "bg-muted")}><Icon className="size-4" /></span>
               <div className="min-w-0 self-center">
-                <p className="text-sm font-medium leading-snug">{a.title}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{a.body}</p>
+                <p className="text-sm font-medium leading-snug">{zh ? a.title_zh ?? a.title : a.title}</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{zh ? a.body_zh ?? a.body : a.body}</p>
               </div>
-              <button className="absolute right-0 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground opacity-50 transition-opacity hover:bg-muted hover:opacity-100 focus-visible:opacity-100" aria-label={`Dismiss ${a.title}`} onClick={() => dismiss(a.dedupe)}><X className="size-4" /></button>
+              <button className="absolute right-0 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground opacity-50 transition-opacity hover:bg-muted hover:opacity-100 focus-visible:opacity-100" aria-label={zh ? `忽略：${a.title_zh ?? a.title}` : `Dismiss ${a.title}`} onClick={() => dismiss(a.dedupe)}><X className="size-4" /></button>
             </motion.li>
           );
         })}
@@ -110,12 +112,13 @@ function axisMoney(cents: number, cur: string, span: number) {
 export function GoalsCard({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: {
   goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string;
 }) {
+  const zh = useAppLang()[0] === "zh";
   return (
     <Card className={cn("flat", className)}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Target className="size-4" />Goals</CardTitle>
-        <CardDescription>{goals.length ? "This month, against the caps you set." : "Set a monthly cap by asking, e.g. “keep eating out under $300 a month”."}</CardDescription>
-        {!goals.length && <CardAction><Button variant="outline" size="sm" onClick={onAsk}><Sparkles className="text-emerald-500" />Ask for a goal</Button></CardAction>}
+        <CardTitle className="flex items-center gap-2"><Target className="size-4" />{zh ? "目标" : "Goals"}</CardTitle>
+        <CardDescription>{goals.length ? (zh ? "这个月的花销，对照你设的上限。" : "This month, against the caps you set.") : (zh ? "直接问就能设每月上限，比如“外出吃饭每月不超过 $300”。" : "Set a monthly cap by asking, e.g. “keep eating out under $300 a month”.")}</CardDescription>
+        {!goals.length && <CardAction><Button variant="outline" size="sm" onClick={onAsk}><Sparkles className="text-emerald-500" />{zh ? "让 AI 帮我设" : "Ask for a goal"}</Button></CardAction>}
       </CardHeader>
       {goals.length > 0 ? (
         <CardContent className="space-y-4">
@@ -124,31 +127,33 @@ export function GoalsCard({ goals, suggestions = [], cur, onAdd, onRemove, onAsk
             return (
               <div key={(g.id ?? g.label) + i}>
                 <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-                  <span className="font-medium">{g.label}</span>
-                  <span className="tnum text-muted-foreground"><b className="text-foreground">{money(g.spent_cents, cur)}</b> of {money(g.cents, cur)}
-                    {onRemove && <button className="ml-2 text-xs underline-offset-2 hover:underline" onClick={() => onRemove(i)}>Remove</button>}</span>
+                  <span className="font-medium">{catName(g.label, zh)}</span>
+                  <span className="tnum text-muted-foreground"><b className="text-foreground">{money(g.spent_cents, cur)}</b> {zh ? "/" : "of"} {money(g.cents, cur)}
+                    {onRemove && <button className="ml-2 text-xs underline-offset-2 hover:underline" onClick={() => onRemove(i)}>{zh ? "删除" : "Remove"}</button>}</span>
                 </div>
                 <div className="relative h-2.5 rounded-full bg-muted">
                   <motion.div initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
                     className={cn("h-full rounded-full", g.status === "over" ? "bg-rose-500" : g.status === "at_risk" ? "bg-amber-500" : "bg-emerald-500")} />
                   <span className="absolute -top-1 h-4.5 w-0.5 rounded bg-foreground/50" style={{ left: `calc(${pace * 100}% - 1px)` }} title="Where this month's pace lands" />
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">{g.status === "over" ? `Over by ${money(-g.left_cents, cur)}.` : g.status === "at_risk" ? `On pace for ${money(g.pace_cents, cur)}: slow down a little.` : `On track, ${money(g.left_cents, cur)} left.`}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{zh
+                  ? (g.status === "over" ? `已超出 ${money(-g.left_cents, cur)}。` : g.status === "at_risk" ? `照这个速度会花到 ${money(g.pace_cents, cur)}，稍微慢一点。` : `进度正常，还剩 ${money(g.left_cents, cur)}。`)
+                  : (g.status === "over" ? `Over by ${money(-g.left_cents, cur)}.` : g.status === "at_risk" ? `On pace for ${money(g.pace_cents, cur)}: slow down a little.` : `On track, ${money(g.left_cents, cur)} left.`)}</p>
               </div>
             );
           })}
         </CardContent>
       ) : suggestions.length > 0 && onAdd ? (
         <CardContent className="space-y-2">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">Quick caps from your spending</p>
+          <p className="text-xs font-medium text-muted-foreground">{zh ? "按你的花销，一键设上限" : "Quick caps from your spending"}</p>
           <ul className="space-y-2">
             {suggestions.map((s) => (
               <li key={s.label}>
                 <button type="button" onClick={() => onAdd(s)}
                   className="group flex w-full items-center justify-between gap-3 rounded-xl border bg-card px-3.5 py-2.5 text-left text-sm transition-colors hover:border-brand/40 hover:bg-muted/40">
-                  <span className="min-w-0 truncate font-medium">{s.label}</span>
+                  <span className="min-w-0 truncate font-medium">{catName(s.label, zh)}</span>
                   <span className="flex shrink-0 items-center gap-2">
-                    <span className="tnum text-muted-foreground">{money(s.cents, cur)}/mo</span>
+                    <span className="tnum text-muted-foreground">{money(s.cents, cur)}{zh ? "/月" : "/mo"}</span>
                     <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover:bg-brand group-hover:text-white dark:group-hover:text-[#061523]"><Plus className="size-3.5" /></span>
                   </span>
                 </button>

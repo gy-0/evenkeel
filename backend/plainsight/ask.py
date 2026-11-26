@@ -293,7 +293,7 @@ def _txn_out(t: dict) -> dict:
     return {k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name", "logo")}
 
 
-def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True) -> dict:
+def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True, private: bool = False) -> dict:
     """Answer one question from an overview dict (money.overview output).
 
     With a language model configured, the tool-calling agent answers; if it fails, the model only routes the
@@ -307,11 +307,15 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
     router = "rules"
     q = None
     if use_llm and ai.enabled():
-        res = agent.run(question, o, txns, set(hidden or []), history)
+        res = agent.run(question, o, txns, set(hidden or []), history, private=private)
         if res is not None:
+            if private:
+                res["private"] = True
+                res["method"] = list(res.get("method", [])) + ["Private mode: the AI saw aliases such as “Merchant C” and “Account B”, never your merchant, account or bank names; they were put back on our server."]
             return res
-        q = parse_llm(question, txns)
-        router = "llm" if q else "rules"
+        if not private:  # the routing fallback sends merchant names, so private mode skips it
+            q = parse_llm(question, txns)
+            router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
     res = _respond(question, q, router, o, txns, set(hidden or []))
     res["widgets"] = res["widgets"][:3]
@@ -448,6 +452,8 @@ def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
     elif a["verdict"] == "tight":
         parts.append(f"虽然有这些现金，但花完后会低于接下来 {d['days']} 天应付的账单")
     else:
+        if d.get("dips"):
+            parts.append(f"它会动用你付完未来 {d['days']} 天账单后留着的三个月安全垫（{m(d['cushion_floor'])}）")
         if typical and amount >= typical * 2:
             parts.append(f"它相当于你平时一次{what} {m(typical)} 的 {amount / typical:.1f} 倍")
         if this_month is not None and usual_month and this_month + amount > usual_month:
@@ -624,8 +630,21 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         ]
         res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"]} for u in due[:8]]
         if q.amount_cents is None:
-            res["headline"] = m(safe)
-            res["answer"] = f"You can safely spend about {m(safe)} until {_day(horizon)} after the {len(due)} bills due by then."
+            cushion = o["cash"].get("cushion_cents") or 0
+            free = safe - cushion
+            if cushion:
+                res["facts"].append({"label": "Safety cushion (3 months of essentials)", "value": m(cushion)})
+                res["facts"].append({"label": "Free to spend", "value": m(max(0, free))})
+                res["method"].insert(2, "The safety cushion is three months of your usual essentials (housing, utilities, loans, insurance, groceries, transport and so on), kept aside before anything counts as free.")
+            res["headline"] = m(max(0, free))
+            if not cushion:
+                res["answer"] = f"You can safely spend about {m(safe)} until {_day(horizon)} after the {len(due)} bills due by then."
+            elif free > 0:
+                res["answer"] = (f"About {m(free)} is free to spend. That's after the {len(due)} bills due by {_day(horizon)} ({m(due_total)}) "
+                                 f"and a three-month safety cushion of {m(cushion)}.")
+            else:
+                res["answer"] = (f"Your bills through {_day(horizon)} are covered, with {m(safe)} left; that sits inside the three-month safety cushion "
+                                 f"of {m(cushion)}, so there's nothing truly spare right now. Small, planned spending is fine; hold off on big extras.")
             return res
         a = advisor.purchase(o, txns, q.amount_cents, q.days, due_total, q.category, q.subcategory, q.merchant.title() if q.merchant else None)
         if chinese(question):

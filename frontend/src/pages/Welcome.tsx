@@ -232,12 +232,12 @@ export default function Welcome(p: {
               <Reveal className="lg:col-span-3"><Tile title={c.product.t5} body={c.product.b5}>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-xl bg-[#0a2540] p-4 text-white">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">{c.product.idleTag}</p>
+                    <p className="text-xs font-semibold text-emerald-300">{c.product.idleTag}</p>
                     <p className="figure mt-2 text-[30px] text-emerald-300">+$1,615<span className="ml-0.5 font-sans text-xs text-white/60">/yr</span></p>
                     <p className="mt-1 text-[11px] text-white/65">{lang === "zh" ? "活期闲置现金 · 3.8% APY" : "Idle checking · 3.8% APY"}</p>
                   </div>
                   <div className="rounded-xl border bg-white p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700">{c.product.leakTag}</p>
+                    <p className="text-xs font-semibold text-amber-700">{c.product.leakTag}</p>
                     <p className="figure mt-2 text-[30px] text-amber-700">−$191<span className="ml-0.5 font-sans text-xs text-[#5b6b82]">/yr</span></p>
                     <p className="mt-1 text-[11px] text-[#5b6b82]">{lang === "zh" ? "24.49% 卡息 + 订阅涨价" : "24.49% APR + price hike"}</p>
                   </div>
@@ -246,7 +246,7 @@ export default function Welcome(p: {
               <Reveal delay={90} className="lg:col-span-3"><Tile title={c.product.t6} body={c.product.b6}>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-xl border bg-white p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5b6b82]">{c.product.scenarioTag}</p>
+                    <p className="text-xs font-semibold text-[#5b6b82]">{c.product.scenarioTag}</p>
                     <svg viewBox="0 0 160 56" className="mt-2 w-full" aria-hidden="true">
                       <path d="M0 44 Q50 38 95 28 T160 12" fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="3 3" />
                       <path d="M0 44 Q50 32 95 19 T160 4" fill="none" stroke="#10b981" strokeWidth="2.2" />
@@ -254,7 +254,7 @@ export default function Welcome(p: {
                     <p className="mt-1 text-[11px] font-medium text-emerald-700">{lang === "zh" ? "还债提速 · 省息 & 24月推演" : "Debt payoff · 24-mo what-ifs"}</p>
                   </div>
                   <div className="rounded-xl bg-gradient-to-br from-[#07182b] to-[#0f3448] p-4 text-white">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">{c.product.shareTag}</p>
+                    <p className="text-xs font-semibold text-emerald-300">{c.product.shareTag}</p>
                     <p className="figure mt-2 text-[30px] text-white">42%<span className="ml-1 font-sans text-xs text-white/60">{lang === "zh" ? "储蓄率" : "saved"}</span></p>
                     <p className="mt-1 text-[11px] text-white/70">{lang === "zh" ? "14.5 个月缓冲 · 稳健自由职业" : "14.5 mo cushion · Calm Freelancer"}</p>
                   </div>
@@ -286,6 +286,26 @@ export default function Welcome(p: {
             <p className="text-sm font-medium text-brand">{c.tools.eyebrow}</p>
             <h2 className="mb-8 mt-2 font-display text-[40px] leading-[1.05] tracking-[-0.01em]">{c.tools.h}</h2>
             <FreeTools c={c.tools} lang={lang} />
+          </div>
+        </section>
+
+        {/* Why Plainsight */}
+        <section className="border-t border-[#e3e8ee]/70">
+          <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
+            <Reveal>
+              <h2 className="max-w-3xl font-display text-[40px] leading-[1.05] tracking-[-0.01em] sm:text-[52px]">{c.vsAI.h}</h2>
+              <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#425466]">{c.vsAI.sub}</p>
+            </Reveal>
+            <ol className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {c.vsAI.items.map(([t, b], i) => (
+                <Reveal key={t} delay={(i % 3) * 80} as="li">
+                  <p className="figure text-[34px] text-emerald-600/80">{String(i + 1).padStart(2, "0")}</p>
+                  <p className="mt-3 text-[17px] font-medium">{t}</p>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-[#5b6b82]">{b}</p>
+                </Reveal>
+              ))}
+            </ol>
+            {c.vsAI.note && <p className="mt-10 text-xs text-[#8792a2]">{c.vsAI.note}</p>}
           </div>
         </section>
 
@@ -386,7 +406,7 @@ function Tile({ title, body, badge, children }: { title: string; body: string; b
   return (
     <div className="flex h-full flex-col gap-6 rounded-2xl border bg-[#f6f9fc] p-6 transition-shadow duration-300 hover:shadow-raise">
       <div>
-        <p className="flex items-center gap-2 font-medium">{title}{badge && <span className="rounded-full bg-[#0a2540] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">{badge}</span>}</p>
+        <p className="flex items-center gap-2 font-medium">{title}{badge && <span className="rounded-full bg-[#0a2540] px-2 py-0.5 text-xs font-semibold text-white">{badge}</span>}</p>
         <p className="mt-1.5 text-sm leading-relaxed text-[#5b6b82]">{body}</p>
       </div>
       <div className="mt-auto">{children}</div>

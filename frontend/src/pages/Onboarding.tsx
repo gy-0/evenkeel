@@ -1,0 +1,74 @@
+import { motion } from "motion/react";
+import { ArrowRight, Landmark, Loader2, Lock, Sparkles, Sunrise } from "lucide-react";
+import type { ApiError, Member } from "@/api";
+import { Brand } from "@/components/Brand";
+import ErrorBanner from "@/components/ErrorBanner";
+import { Button } from "@/components/ui/button";
+import { useAppLang } from "@/i18n";
+
+const ease = [0.25, 1, 0.5, 1] as const;
+
+/** A new member's first screen: one clear thing to do (link the first bank), what happens after, and why it's safe. */
+export default function Onboarding({ member, canLink, busy, error, onDismiss, onLink, onDemo, onSignOut }: {
+  member: Member; canLink: boolean; busy: string | null; error: ApiError | null;
+  onDismiss: () => void; onLink: () => void; onDemo: () => void; onSignOut: () => void;
+}) {
+  const zh = useAppLang()[0] === "zh";
+  const name = member.name && member.name !== "Plainsight member" ? member.name : null;
+  const steps = zh
+    ? [[Landmark, "连接第一家银行", "通过 Plaid 用银行自己的登录页授权，只读，不能动你的钱。"],
+       [Sunrise, "明早收到第一份简报", "能放心花多少、这周扣什么、钱花得快还是慢。"],
+       [Sparkles, "有问题就问", "“这个月吃饭花多了吗？”“现在买得起吗？”用你自己的数字回答。"]]
+    : [[Landmark, "Link your first bank", "Sign in on your bank's own page through Plaid. Read-only: nothing can move your money."],
+       [Sunrise, "Get your first brief", "How much is safe to spend, what lands this week and how this month is going, every morning."],
+       [Sparkles, "Ask anything", "“Am I eating out too much?” “Can I afford this?” Answered from your own numbers."]];
+  return (
+    <div className="min-h-dvh bg-[#f6f9fc]">
+      <header className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5">
+        <Brand />
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onSignOut}>{zh ? "退出" : "Sign out"}</Button>
+      </header>
+      <main className="mx-auto max-w-3xl px-5 pb-20 pt-10 sm:pt-16">
+        <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }} className="kicker">
+          {zh ? "账户已创建" : "Your account is ready"}
+        </motion.p>
+        <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, duration: 0.6, ease }}
+          className="mt-3 font-display text-[44px] leading-[1.02] tracking-[-0.015em] sm:text-[60px]">
+          {zh ? `欢迎${name ? `，${name}` : ""}。` : `Welcome${name ? `, ${name}` : ""}.`}<br />
+          <span className="text-muted-foreground">{zh ? "只差一家银行。" : "One bank away."}</span>
+        </motion.h1>
+
+        <ol className="mt-12 space-y-3">
+          {steps.map(([Icon, t, b], i) => (
+            <motion.li key={String(t)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.1, duration: 0.5, ease }}
+              className="flex gap-4 rounded-2xl border bg-card p-5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
+                <Icon className="size-5" />
+              </span>
+              <div>
+                <p className="font-medium">{t as string}</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{b as string}</p>
+              </div>
+            </motion.li>
+          ))}
+        </ol>
+
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.55 }} className="mt-10 space-y-4">
+          {error && <ErrorBanner error={error} onDismiss={onDismiss} />}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="lg" className="h-12 w-full rounded-full px-7 text-[15px] sm:w-auto" disabled={!!busy || !canLink} onClick={onLink}>
+              {busy ? <Loader2 className="animate-spin" /> : <Landmark />}{busy ?? (zh ? "连接我的银行" : "Link my first bank")}{!busy && <ArrowRight />}
+            </Button>
+            <Button size="lg" variant="ghost" className="h-12 w-full rounded-full px-5 text-[15px] text-muted-foreground sm:w-auto" disabled={!!busy} onClick={onDemo}>
+              {zh ? "先看看演示" : "Look around a demo first"}
+            </Button>
+          </div>
+          {!canLink && <p className="text-sm text-muted-foreground">{zh ? "这个部署还没有开启银行连接。" : "Bank linking isn't switched on for this deployment yet."}</p>}
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Lock className="size-3.5" />{zh ? "只读权限 · 随时在设置里一键删除所有数据" : "Read-only access · delete everything from Settings, any time"}
+          </p>
+        </motion.div>
+      </main>
+    </div>
+  );
+}

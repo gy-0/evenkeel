@@ -1,5 +1,100 @@
 # Plainsight handoff
 
+## Start here (2026-11-26)
+
+You are taking over a working, deployed product to turn it into something launch-grade: a product a big-tech team would ship and that could win design awards. It is also the owner's flagship portfolio project for job hunting. Rules every agent must follow are in `AGENTS.md`. Everything below "History" is older context and partly stale.
+
+### Where things stand
+- **Live:** https://plainsight.gaoyuan.work (Vercel project `plainsight`, team `team_KRfTts3bP4MhtyRY1vIkSlgm`). `/api/health` → `ai: true, plaid: true, plaid_env: production`.
+- **Code:** branch `claude/confident-galileo-xt0z91` holds the newest work and is what production runs (it is ahead of `main`, with nothing on `main` that it lacks). Fast-forward `main` to it before starting new branches.
+- **Tests:** backend 171 (pytest), frontend 45 (Playwright, demo households only, no keys needed).
+- **Accounts:** passkey sign-up works in production (database configured, `accounts_enabled: true`).
+- **Billing:** not live (`/api/billing/status` → `enabled: false`). Every member is treated as Plus (`PLAINSIGHT_PLUS_USERS=*`). Dodo Payments keys and products are still needed from the owner.
+- **Pricing (decided):** Free, and Plus at $7.99/mo or $79.99/yr.
+
+### What the product is today
+- **Home:** a "letter", not a dashboard.
+  - Greeting, then one lead sentence: free to spend after 30-day bills and a 3-month cushion.
+  - Short lines below it: bills this week, month pace against the same day in earlier months, overspending trend, next income.
+  - Beside it, a small net worth card; the full chart opens in a sheet.
+  - Ask, then a 14-day "ribbon" of bills, income and the projected cash line.
+  - Spending and goals sit beside "Needs your attention" and "next best money moves". The "Before you buy" check comes last.
+- **Ask:** a DeepSeek tool-calling agent over deterministic tools, with a number guard, answer cards and follow-ups.
+  - **Private Ask** is on by default: names are swapped for aliases before anything reaches the model, then restored on our server (`privacy.py`).
+- **Other sections:** Accounts, Transactions, Recurring (bills and subscriptions), Monthly brief, Planner (idle cash, debt payoff, 24-month sandbox), Paycheck (income smoothing), Settings, Privacy.
+- **First run:**
+  - The landing page (EN at `/`, ZH at `/zh`) leads to a demo or to linking a bank.
+  - New members get an onboarding screen ("One bank away") instead of the landing page.
+  - Returning members see a skeleton while their data loads.
+- **Demo households:** Maya (US freelancer, irregular income, overspending), Diego (US gig worker, tight), Priya and Sam (Canada, CAD).
+
+### Honest assessment: what still keeps it from launch-grade
+These are the owner's and the previous agent's views. Verify them, then fix or overrule them.
+
+**Product concept**
+1. **No single sharp wedge.**
+   - The app does aggregation, an AI planner, income smoothing, scenario sandboxes, share cards, free tools and a monthly brief.
+   - A launch needs one hero persona and one job-to-be-done. Everything else should either support that or be cut or hidden.
+   - Candidates:
+     - (a) "the money app that speaks first": a daily brief plus proactive alerts, for busy professionals;
+     - (b) irregular-income workers: freelancers and gig workers, built around Paycheck smoothing;
+     - (c) bilingual households: Chinese-speaking immigrants in the US and Canada.
+   - `docs/strategy.md` has the market thinking.
+2. **The retention loop is unproven.**
+   - The daily brief and alerts exist: web push, plus a daily cron with weekly recap logic.
+   - There is no email digest, and iOS push needs an installed PWA.
+   - Define the habit (what brings someone back on day 2, day 7 and day 30) and instrument it.
+3. **Trust is the conversion bottleneck.** A new brand asks for bank logins. It needs a real security page, a clear "what we can and can't see", the founder's story, and social proof.
+4. **Monetisation is not live.** Plus has no checkout and no enforced paywall. Decide which moments trigger the upgrade.
+5. **"Plainsight remembers you" was proposed but not built.** It would be a visible, editable memory that makes Ask feel personal, with no covert collection.
+
+**Experience and design**
+1. **The information architecture is crowded.**
+   - There are 8 or more sections with overlapping concepts: Monthly brief vs Planner vs Paycheck, Recurring vs the bill calendar, Home "moves" vs Planner.
+   - Consider three or four destinations at most.
+2. **Home is still long below the fold, especially on mobile** (around 4,000px on an iPhone). Decide what earns a place on Home.
+3. **Real-bank states are under-tested.** Demos are rich, but a real first link brings 30–90 days of data, pending transactions, sync errors and accounts in other currencies. Design for thin and messy data.
+4. **The design system is informal.** Spacing, type scale and card styles drift between pages. Dark mode and accessibility (WCAG AA, keyboard use, screen readers) have not been audited page by page.
+5. **The landing page is about 7,000px long.** It needs a tighter story, real product visuals and launch assets: Product Hunt kit, OG images, a 30-second demo video.
+6. **Chinese coverage is not complete.** Home is fully Chinese now. Some deeper pages and backend-generated sentences may still be English, so sweep them in `zh` mode.
+
+**Engineering**
+1. **Vercel is not connected to Git**, so there are no PR preview URLs. Deploys happen through the Vercel connector or the CLI. Connecting Git in the Vercel dashboard is the single most useful change for running several agents in parallel: every PR gets a preview.
+2. **The GitHub repo is still named `evenkeel`.** Rename it to `plainsight` when convenient. GitHub redirects the old URL.
+3. **Some frontend files are large** (`Home.tsx`, `Planner.tsx`, `App.tsx`), and there is no visual regression testing.
+4. **The charts bundle is about 390 kB** (lazy loaded) and the main bundle about 270 kB.
+
+### Suggested parallel workstreams
+Each one gets its own branch or worktree and its own agent session, and merges by PR into `main`. Run workstream 1 first, or at least at the same time: the others should follow its decisions.
+
+| # | Workstream | Output |
+| --- | --- | --- |
+| 1 | Product lead: positioning, hero persona, IA cut, launch plan | A short product spec in `docs/` with a ruthless feature cut list |
+| 2 | Home and core flows: redesign to the spec | Home, onboarding, first link, empty, thin and error states |
+| 3 | Design system: tokens, type scale, components, dark mode, accessibility | A consistent UI and an accessibility audit |
+| 4 | Ask quality: eval set, private memory ("remembers you"), Chinese parity | `evals.py` scores and the memory feature |
+| 5 | Money: Dodo checkout, paywall moments, account lifecycle | Plus purchasable end to end |
+| 6 | Launch: landing rewrite, security page, OG images, demo video, Product Hunt kit, README with screenshots | A launch-ready public face |
+| 7 | QA and performance: real-bank sandbox runs, mobile and PWA, bundle size, Lighthouse | A bug list, fixed |
+
+### Run, test, deploy (current)
+```bash
+pip install -r backend/requirements.txt && (cd frontend && npm ci)
+cd backend && python3 -m pytest -q
+cd frontend && npx tsc -b && npm run build && npx playwright test --trace off
+cd backend && python3 -m uvicorn plainsight.app:app --port 8000   # serves API + built frontend
+```
+
+Deploy one of these ways:
+- Vercel CLI from the repo root: `vercel deploy --prod` (needs `vercel link --yes --project plainsight`).
+- The Vercel connector's `create_deployment` with `gitSource {type: github, org: gy-0, repo: evenkeel, ref: <branch>, sha: <pushed sha>}` and `target: production`.
+
+Roll back by redeploying an older SHA.
+
+---
+
+# History (older notes; some details are stale)
+
 State as of 2026-11-26, for whoever picks this up next (any agent, local or cloud).
 
 ## What it is

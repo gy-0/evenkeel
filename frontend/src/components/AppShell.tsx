@@ -1,9 +1,12 @@
-import { ArrowLeftRight, BookOpenText, CalendarClock, Compass, Globe, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon } from "lucide-react";
+import { getAppLang } from "@/i18n";
+import { useState } from "react";
+import { ArrowLeftRight, BookOpenText, CalendarClock, Compass, Globe, HandCoins, House, Landmark, Plus, Search, Settings2, ShieldCheck, type LucideIcon, Ellipsis } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { APP_NAV_ZH, useAppLang } from "@/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 
@@ -25,6 +28,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   institutions?: { id: string; name: string; logo?: string | null; cents: number }[]; currency?: string; onSearch?: () => void; bell?: React.ReactNode; cta?: React.ReactNode;
 }) {
   const [lang, setLang] = useAppLang();
+  const [more, setMore] = useState(false);
   const zh = lang === "zh";
   const ActionIcon = actionKind === "switch" ? ArrowLeftRight : Plus;
   const navLabel = (n: (typeof NAV)[number], mobile = false) => zh ? (mobile ? APP_NAV_ZH[n.id]?.mobile ?? APP_NAV_ZH[n.id]?.label ?? n.label : APP_NAV_ZH[n.id]?.label ?? n.label) : (mobile ? n.mobileLabel ?? n.label : n.label);
@@ -46,21 +50,28 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             </button>
           </div>
         )}
+        {/* Two groups, the way people think about money: where it is, and what to do with it. Privacy lives in Settings. */}
         <nav className="flex flex-col gap-0.5 px-3" aria-label="Sections">
-          {NAV.map((n) => (
-            <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
-              className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200",
-                tab === n.id ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
-              <n.icon className={cn("size-4", tab === n.id ? "text-emerald-300" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
-              <span className="flex-1 text-left">{navLabel(n)}</span>
-              {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[10px] font-semibold tracking-wide text-emerald-200">PLUS</Badge>}
-            </button>
+          {([["home", "accounts", "activity", "recurring"], ["review", "planner", "smoothing"], ["settings"]] as Tab[][]).map((group, gi) => (
+            <div key={gi} className={cn("flex flex-col gap-0.5", gi > 0 && "mt-4")}>
+              {gi === 1 && <p className="px-3 pb-1 text-xs font-medium text-white/40">{zh ? "规划" : "Plan"}</p>}
+              {gi === 2 && <div className="mx-3 mb-2 border-t border-white/10" />}
+              {group.map((id) => NAV.find((n) => n.id === id)!).map((n) => (
+                <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id || (n.id === "settings" && tab === "privacy") ? "page" : undefined}
+                  className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200",
+                    tab === n.id || (n.id === "settings" && tab === "privacy") ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
+                  <n.icon className={cn("size-4", tab === n.id ? "text-emerald-300" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
+                  <span className="flex-1 text-left">{navLabel(n)}</span>
+                  {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[11px] font-medium text-emerald-200">Plus</Badge>}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-3">
           {institutions.length > 0 && (
             <>
-              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-white/40">{zh ? "已连接机构" : "Institutions"}</p>
+              <p className="px-3 pb-1.5 text-xs font-medium text-white/40">{zh ? "已连接机构" : "Institutions"}</p>
               <ul>
                 {institutions.map((i) => (
                   <li key={i.id}>
@@ -115,23 +126,56 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       {/* Mobile tab bar */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
         {(() => {
-          // Four compact destinations left of the Ask orb, three right of it. The center gap is exactly the orb's width.
-          const items = NAV.filter((n) => n.id !== "privacy" && n.id !== "smoothing");
-          const render = (n: (typeof items)[number]) => (
+          // Five places, as on a good phone app: the two you check most, Ask in the middle, Activity, and More for the rest.
+          const pick = (id: Tab) => NAV.find((n) => n.id === id)!;
+          const render = (n: (typeof NAV)[number]) => (
             <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
-              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
+              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", tab === n.id ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
               <n.icon className="size-5" strokeWidth={tab === n.id ? 2.2 : 1.8} />
               <span className="max-w-full truncate px-0.5">{navLabel(n, true)}</span>
             </button>
           );
-          return <><div className="flex min-w-0 flex-1">{items.slice(0, 4).map(render)}</div><div aria-hidden="true" className="w-14 shrink-0" /><div className="flex min-w-0 flex-1">{items.slice(4).map(render)}</div></>;
+          const rest = NAV.filter((n) => !["home", "accounts", "activity"].includes(n.id));
+          const inMore = rest.some((n) => n.id === tab);
+          return (
+            <>
+              <div className="flex min-w-0 flex-1">{render(pick("home"))}{render(pick("accounts"))}</div>
+              <div aria-hidden="true" className="w-16 shrink-0" />
+              <div className="flex min-w-0 flex-1">
+                {render(pick("activity"))}
+                <Sheet open={more} onOpenChange={setMore}>
+                  <SheetTrigger asChild>
+                    <button aria-current={inMore ? "page" : undefined}
+                      className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", inMore ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
+                      <Ellipsis className="size-5" strokeWidth={inMore ? 2.2 : 1.8} />
+                      <span>{lang === "zh" ? "更多" : "More"}</span>
+                    </button>
+                  </SheetTrigger>
+                  <SheetContent side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)]">
+                    <SheetHeader><SheetTitle className="text-left">{lang === "zh" ? "更多" : "More"}</SheetTitle><SheetDescription className="sr-only">Other sections</SheetDescription></SheetHeader>
+                    <ul className="grid grid-cols-3 gap-2 px-4">
+                      {rest.map((n) => (
+                        <li key={n.id}>
+                          <button onClick={() => { setMore(false); onTab(n.id); }} aria-current={tab === n.id ? "page" : undefined}
+                            className={cn("flex w-full flex-col items-center gap-2 rounded-2xl border px-2 py-4 text-sm transition-colors", tab === n.id ? "border-emerald-400 bg-emerald-50/60 dark:bg-emerald-400/10" : "bg-card hover:bg-muted")}>
+                            <n.icon className="size-5 text-muted-foreground" />
+                            <span className="text-center leading-tight">{navLabel(n, false)}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </SheetContent>
+                </Sheet>
+              </div>
+            </>
+          );
         })()}
       </nav>
     </div>
   );
 }
 
-export const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+export const today = () => new Date().toLocaleDateString(getAppLang() === "zh" ? "zh-CN" : "en-US", { weekday: "long", month: "long", day: "numeric" });
 
 /** Every page opens the same way: a small-caps dateline, a serif title, a plain sentence, a hairline. */
 export function PageHeader({ title, description, actions, kicker }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; kicker?: string }) {

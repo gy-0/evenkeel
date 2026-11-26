@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, ChevronDown, RotateCcw, Sparkles, Target } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, RotateCcw, Sparkles, Target, Lock } from "lucide-react";
+/** Private Ask is on unless the person turned it off in Settings. */
+export const privateAsk = () => { try { return localStorage.getItem("plainsight.private-ask") !== "0"; } catch { return true; } };
 import { postJson, type ApiError, type GoalSpec } from "@/api";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Odometer } from "@/components/motion";
@@ -105,7 +107,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
     setTurns((ts) => [...ts.slice(-19), { id, question: text, state: "loading" }]);
     try {
       const history = turns.filter((t) => t.state === "done" && t.res).slice(-6).map((t) => ({ question: t.question, answer: t.res!.answer }));
-      const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history });
+      const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history, private: privateAsk() });
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "done", res } : t)));
     } catch (e) {
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "error", err: e as ApiError } : t)));
@@ -129,7 +131,10 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
           <span className={cn("ai-orb size-9 shrink-0", busy && "is-thinking")} aria-hidden="true" />
           <div>
             <h2 className="font-semibold leading-tight">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
-            <p className="text-xs text-muted-foreground">{zh ? "你的私人财务规划师，每个数字皆经程序核验。" : "Your planner. Every number checked."}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              {zh ? "你的私人财务规划师，每个数字皆经程序核验。" : "Your planner. Every number checked."}
+              {privateAsk() && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-px text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" title={zh ? "AI 只看到化名，看不到你的商家、账户和银行名称" : "The AI sees aliases, never your merchant, account or bank names"}><Lock className="size-3" />{zh ? "私密" : "Private"}</span>}
+            </p>
           </div>
         </div>
         {turns.length > 0 && (
@@ -289,7 +294,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
           {done ? <Check className="size-5" /> : <Target className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{done ? "Now tracking" : "Proposed goal"}</p>
+          <p className="text-xs font-medium text-muted-foreground">{done ? "Now tracking" : "Proposed goal"}</p>
           <p className="mt-0.5 truncate text-sm font-medium">{goal.label} · <span className="tnum font-display text-base">{monthly}</span>/mo</p>
         </div>
         <Button size="sm" className={cn("shrink-0 rounded-full px-4", done && "pointer-events-none opacity-0")} onClick={() => { onGoal(goal); setDone(true); }}>
@@ -333,7 +338,7 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
       {typeof res.asks_left === "number" && res.asks_left <= 3 && <p className="mt-3 text-xs text-muted-foreground">{res.asks_left} AI answers left this month on the free plan. Plus answers without limits.</p>}
       {rows.length > 0 && (
         <>
-          <p className="mt-5 border-t pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{res.intent === "afford" ? "Still to clear" : "Transactions behind the answer"}</p>
+          <p className="mt-5 border-t pt-4 text-xs font-semibold text-muted-foreground">{res.intent === "afford" ? "Still to clear" : "Transactions behind the answer"}</p>
           <ul className="divide-y">
           {shown.map((r) => r.kind === "item" ? (
             <li key={r.key} className="flex items-center gap-3 py-2.5">
