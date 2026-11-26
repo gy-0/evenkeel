@@ -38,36 +38,42 @@ export default function WhatIfBar({ d, due, onAsk }: { d: Overview; due: number;
   const cur = d.currency;
   const prof = d.review?.profile;
   const cash = d.cash.available_cents;
-  const safe = Math.max(0, cash - due);
+  // The one "safe to spend" number comes from the backend (money.safe_to_spend); never recomputed here.
+  const safeNum = d.cash.safe;
+  const freeNow = safeNum?.cents ?? d.cash.free_cents ?? 0;
+  const cushion = safeNum?.cushion_cents ?? d.cash.cushion_cents ?? 0;
+  const cushionMonths = safeNum?.cushion_months ?? d.cash.cushion_months ?? 3;
+  const setAside = safeNum ? safeNum.bills_cents + safeNum.tax_cents : due;  // bills (and tax) the number already holds back
+  const taxHeld = (safeNum?.tax_cents ?? 0) > 0;
+  const afterBills = freeNow + cushion;  // cash once bills and tax are set aside, before the cushion
   const amount = Math.max(0, Math.round(dollars * 100));
   const essentials = prof?.essentials_cents ?? 0;
   const surplus = prof?.surplus_cents ?? 0;
   const cushionBefore = essentials > 0 ? +(cash / essentials).toFixed(1) : null;
   const cushionAfter = essentials > 0 ? +Math.max(0, (cash - amount) / essentials).toFixed(1) : null;
   const share = surplus > 0 ? Math.round((amount / surplus) * 100) : null;
-  const safeAfter = cash - due - amount;
-  const cushion = d.cash.cushion_cents ?? 0;
-  const freeAfter = safeAfter - cushion;
+  const freeAfter = freeNow - amount;
   const dips = cushion > 0 && freeAfter < 0;
   const deficit = surplus <= 0 && amount > (prof?.flexible_cents ?? 0) * 0.25;
 
   let verdict: string, tone: string, barTone: string, note: string;
   const amber = "bg-amber-50 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300", green = "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300";
-  const left = money(cushion ? freeAfter : safeAfter, cur);
+  const left = money(freeAfter, cur);
   if (amount === 0) {
     verdict = L("Enter an amount", "输入金额"); tone = "bg-muted text-muted-foreground"; barTone = "bg-emerald-500";
     note = L("Slide or type a price to see how it lands.", "拖动或输入价格，看看这笔钱的影响。");
   } else if (amount > cash) {
     verdict = L("Not right now", "现在不建议"); tone = "bg-rose-50 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300"; barTone = "bg-rose-500";
     note = L(`That's ${money(amount - cash, cur)} more than the ${money(cash, cur)} in your accounts.`, `比你账上的 ${money(cash, cur)} 还多 ${money(amount - cash, cur)}。`);
-  } else if (amount > safe) {
+  } else if (amount > Math.max(0, afterBills)) {
     verdict = L("Tight", "会很紧"); tone = amber; barTone = "bg-amber-500";
-    note = L(`Leaves ${money(cash - amount, cur)}, short of the ${money(due, cur)} in bills due in the next 30 days.`, `买完只剩 ${money(cash - amount, cur)}，不够付未来 30 天的 ${money(due, cur)} 账单。`);
+    note = L(`Leaves ${money(cash - amount, cur)}, short of the ${money(setAside, cur)} set aside for bills${taxHeld ? " and tax" : ""}.`,
+      `买完只剩 ${money(cash - amount, cur)}，不够留给账单${taxHeld ? "和税" : ""}的 ${money(setAside, cur)}。`);
   } else if (dips || (cushionAfter !== null && cushionAfter < 3) || deficit) {
     verdict = L("It's a stretch", "有点吃力"); tone = amber; barTone = "bg-amber-500";
     // Say the reason that actually triggered, never a generic one.
     note = dips
-      ? L(`Dips ${money(-freeAfter, cur)} into the three-month cushion (${money(cushion, cur)}) you keep after bills.`, `会动用付完账单后留着的三个月安全垫（${money(cushion, cur)}）中的 ${money(-freeAfter, cur)}。`)
+      ? L(`Dips ${money(-freeAfter, cur)} into the ${cushionMonths}-month cushion (${money(cushion, cur)}) you keep after bills.`, `会动用付完账单后留着的 ${cushionMonths} 个月安全垫（${money(cushion, cur)}）中的 ${money(-freeAfter, cur)}。`)
       : cushionAfter !== null && cushionAfter < 3
         ? L(`Leaves ${cushionAfter} months of essentials in cash, under a three-month cushion.`, `买完现金只够 ${cushionAfter} 个月的必需开支，低于三个月的安全线。`)
         : L(`Lately you've spent ${money(-surplus, cur)} a month more than you earned, so this comes out of savings.`, `最近你每月比收入多花 ${money(-surplus, cur)}，这笔钱会直接动用存款。`);
@@ -151,8 +157,8 @@ export default function WhatIfBar({ d, due, onAsk }: { d: Overview; due: number;
           <div className="grid grid-cols-3 gap-3 border-t pt-3.5 text-xs">
             <div>
               <p className="text-muted-foreground">{L("Free after", "买完可花")}</p>
-              <p className={cn("tnum mt-0.5 text-sm font-semibold", (cushion ? freeAfter : safeAfter) < 0 ? "text-amber-700 dark:text-amber-300" : "text-foreground")}>
-                {(cushion ? freeAfter : safeAfter) < 0 ? "−" : ""}{money(Math.abs(cushion ? freeAfter : safeAfter), cur)}
+              <p className={cn("tnum mt-0.5 text-sm font-semibold", freeAfter < 0 ? "text-amber-700 dark:text-amber-300" : "text-foreground")}>
+                {freeAfter < 0 ? "−" : ""}{money(Math.abs(freeAfter), cur)}
               </p>
             </div>
             <div>
