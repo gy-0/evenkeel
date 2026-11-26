@@ -105,7 +105,8 @@ export type Overview = {
   accounts: Account[];
   net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[]; daily: { date: string; net_cents: number }[] };
   balances: { days: string[]; series: Record<string, number[]> };
-  cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number; cushion_cents?: number; cushion_months?: number; free_cents?: number };
+  // free_cents, cushion_cents and cushion_months mirror cash.safe (kept for older screens).
+  cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number; cushion_cents?: number; cushion_months?: number; free_cents?: number; safe?: SafeToSpend };
   cash_flow: { month: string; income_cents: number; spending_cents: number; net_cents: number; partial: boolean }[];
   spending: { month: string; total_cents: number; prior_months: string[]; usual_to_date_cents?: number; categories: { id: string; name: string; cents: number; prior_avg_cents: number }[] };
   recurring: Recurring[];
@@ -123,7 +124,8 @@ export type Overview = {
   attention?: Attention[];
   review?: ReviewData;
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
-  prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[] };
+  prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[];
+    tax?: TaxSetting | null; cushion_months?: number | null };
 };
 export type ReviewMover = { id: string; name: string; cents: number; usual_cents: number; delta_cents: number };
 export type ReviewCharge = { id: string; date: string; merchant: string; raw_name: string; amount_cents: number; category_name: string; account_name: string; logo?: string | null };
@@ -171,7 +173,35 @@ export type Member = { id: string; name: string; plan: "free" | "plus"; plan_unt
 export type Rule = { match: string; category?: string; merchant?: string };
 export type GoalSpec = { id?: string; kind: "cap"; category: string | null; subcategory: string | null; cents: number; label: string };
 export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over" };
-export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income"; logo?: string | null }[] }[]; low: { date: string; cents: number }; income_counted: string[]; start_cents: number };
+export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income"; logo?: string | null }[] }[]; low: { date: string; cents: number }; income_counted: string[]; start_cents: number;
+  safe_cents?: number | null; safe_until?: string | null };
+/** The member's tax setting. self_employed null = detect from estimated-tax payments. */
+export type TaxSetting = { self_employed: boolean | null; rate_pct: number };
+/** The one "safe to spend until money comes in next" number (backend money.safe_to_spend). cents = cash_cents − bills_cents − tax_cents − cushion_cents. */
+export type SafeToSpend = {
+  cents: number;                      // may be negative
+  until: string;                      // YYYY-MM-DD: next expected income, else today + 30
+  until_kind: "income" | "30d";
+  next_income: { merchant: string; cents: number; date: string } | null;
+  days: number;                       // today → until, at least 1
+  per_day_cents: number;              // max(0, cents) / days
+  cash_cents: number;                 // spendable cash (available_cents)
+  bills_cents: number;                // bills due by `until`, plus bills_after_income_cents
+  bills_after_income_cents: number;   // later bills (within 30 days) the coming paychecks won't cover; already in bills_cents
+  bills: { merchant: string; cents: number; date: string; account_id: string; logo?: string | null; kind: string }[];  // due by `until`
+  tax_cents: number;                  // set aside for tax (estimate); 0 unless self_employed
+  tax_estimate_cents: number;         // before subtracting tax_held_cents
+  tax_held_cents: number;             // already in a tax savings account
+  tax_rate_pct: number;
+  self_employed: boolean;
+  self_employed_source: "user" | "detected" | "default";
+  cushion_cents: number; cushion_months: number; cushion_source: "user" | "auto";
+  essentials_cents: number;           // one month of essentials, tax left out
+  irregular: boolean;
+  history_days: number;
+  provisional: boolean; provisional_reason: string | null; provisional_reason_zh: string | null;
+  settings: { tax: TaxSetting; cushion_months: number | null; hidden: string[] };
+};
 export type Attention = { kind: string; title: string; body: string; dedupe: string; title_zh?: string; body_zh?: string };
 export type Notification = { id: string; kind: string; title: string; body: string; created_at: number; read: boolean };
 export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: string; name: string }[] };

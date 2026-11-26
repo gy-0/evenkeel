@@ -11,7 +11,7 @@ Live at https://plainsight.gaoyuan.work. Read `HANDOFF.md` ("Start here") before
 - **No competitor names on public pages** (ChatGPT, Grok, Perplexity, OpenAI, Copilot Money…). Sell what Plainsight does; never compare.
 - **No covert data collection.** Personalisation must be visible and editable by the user.
 - **Copy style:** sentence case. No ALL-CAPS tracked "AI-looking" labels. One idea per line. Every UI string needs English and Simplified Chinese (`useAppLang()`; landing copy in `frontend/src/copy.ts`).
-- **One definition of "free to spend":** cash − bills due in 30 days − 3 months of essentials (`money.py` → `cash.free_cents`). The home brief, the purchase check, Ask and the reveal dialog all use it.
+- **One definition of "safe to spend":** until the next predicted income (else 30 days): cash − bills due by then − tax set aside (only if self-employed) − a cushion of 1 month of essentials (2 if income is irregular; user can change it) (`money.safe_to_spend` → `cash.safe`, mirrored in `cash.free_cents`). Home, the purchase check, Ask, alerts and the reveal dialog all read it; nothing computes its own.
 
 ## Work loop
 1. Branch from `main` (or the branch named in `HANDOFF.md`); one workstream per branch or worktree.

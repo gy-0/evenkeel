@@ -154,7 +154,7 @@ def demo_snapshot(persona_id: str, response: Response):
         smoothing = service.run("demo", persona_id, None, None, None)
         hit = {
             "as_of": o["as_of"], "currency": o["currency"], "net_cents": o["net_worth"]["net_cents"],
-            "safe_cents": max(0, o["cash"]["available_cents"] - o["cash"]["due_30_cents"]),
+            "safe_cents": max(0, o["cash"]["safe"]["cents"]),  # the one safe-to-spend number, as on Home and in Ask
             "due_30_cents": o["cash"]["due_30_cents"],
             "subscriptions_monthly_cents": sum(r["monthly_cents"] for r in o["recurring"] if r.get("kind") == "subscription"),
             "accounts": rows,
@@ -282,6 +282,12 @@ class OverviewRequest(BaseModel):
     persona_id: str | None = None
     connections: list[str] = Field(default_factory=list, max_length=10)
     csv_text: str | None = Field(default=None, max_length=csvimport.MAX_BYTES * 2)
+    # Safe-to-spend settings: {"self_employed": true | false | null (detect), "rate_pct": 0-60} and a cushion of 0-6 months.
+    tax: dict | None = None
+    cushion_months: float | None = Field(default=None, ge=0, le=6)
+
+    def safe_settings(self) -> dict:
+        return {"hidden": list(self.hidden), "tax": money.clean_tax(self.tax), "cushion_months": money.clean_cushion_months(self.cushion_months)}
 
 
 class TokenRequest(BaseModel):
@@ -447,7 +453,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
             h = households.build(req.persona_id or "")  if req.persona_id in synthetic.PERSONAS else None
             if not h:
                 return error(400, "bad_request", "Unknown demo household")
-            o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+            o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings=req.safe_settings())
             o["source"] = {"kind": "demo", "persona": synthetic.PERSONAS[req.persona_id].__dict__}
         elif req.source == "csv":
             txns, notes, meta = csvimport.parse(req.csv_text or "")
@@ -460,7 +466,8 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                 cat, sub = money.categorize(t.description, t.amount_cents)
                 rows.append({"id": t.id, "account_id": "csv", "date": t.date.isoformat(), "name": t.description, "merchant": None,
                              "amount_cents": t.amount_cents, "category": cat, "subcategory": sub, "pending": False})
-            o = money.overview([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, date.today())
+            o = money.overview([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, date.today(),
+                               settings=req.safe_settings())
             o["source"] = {"kind": "csv", "balance_known": bal is not None, "notes": notes[:5]}
         else:
             if not req.connections:
@@ -478,7 +485,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
 
             with ThreadPoolExecutor(max_workers=len(req.connections)) as pool:
                 fetched = list(pool.map(fetch, req.connections))
-            o = plaid_overview(fetched)
+            o = plaid_overview(fetched, settings=req.safe_settings())
         if req.source == "demo":
             o["smoothing_rows"] = None
         if req.hidden:
@@ -499,7 +506,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
         return error(422, "csv_invalid", str(exc), exc.details)
 
 
-def plaid_overview(fetched: list, as_of: date | None = None, edit=None) -> dict:
+def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings: dict | None = None) -> dict:
     """One overview from several banks' data. Each entry is (connection meta, (accounts response, (transactions, ready),
     recurring streams)) or (meta, exception) for a bank that failed; a broken bank never hides the others."""
     accounts, rows, insts, syncing, streams = [], [], [], False, []
@@ -528,7 +535,7 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None) -> dict:
         insts.append({**base, "accounts": len(a)})
     if edit:
         edit(rows)
-    o = money.overview(accounts, rows, insts, money.primary_currency(accounts), as_of or date.today(), streams)
+    o = money.overview(accounts, rows, insts, money.primary_currency(accounts), as_of or date.today(), streams, settings=settings)
     o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
     return o
 

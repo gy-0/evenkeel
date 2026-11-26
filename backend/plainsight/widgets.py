@@ -27,6 +27,13 @@ def build(intent: str, res: dict, o: dict, txns: list[dict], ctx: dict | None = 
     as_of = date.fromisoformat(o["as_of"])
     out: list[dict] = []
 
+    if intent == "afford" and ctx.get("safe") and not ctx.get("purchase"):
+        s = ctx["safe"]
+        rows = [{"label": "Cash", "cents": s["cash_cents"], "muted": True}, {"label": "Bills before then", "cents": s["bills_cents"]}]
+        if s["self_employed"]:
+            rows.append({"label": "Tax set aside", "cents": s["tax_cents"]})
+        rows += [{"label": "Safety cushion", "cents": s["cushion_cents"]}, {"label": "Safe to spend", "cents": max(0, s["cents"]), "highlight": True}]
+        out.append(bars("How the safe-to-spend number is made", rows, "Cash minus bills, tax set aside and your cushion"))
     if intent == "afford" and ctx.get("purchase"):
         d = ctx["purchase"]
         if d.get("typical"):

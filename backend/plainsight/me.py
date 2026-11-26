@@ -101,14 +101,18 @@ def build(u: dict) -> dict:
             raw = [t for t in raw if (t.get("date") or "") >= cutoff]
         fetched.append((_meta(r), (r.get("accounts") or {"accounts": []}, (raw, r["status"] != "syncing"), r.get("streams") or [])))
     from .app import plaid_overview  # the app module builds the multi-bank overview; imported late to avoid a cycle
-    o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs)) if fetched else money.overview([], [], [], "USD", date.today())
+    settings = {"hidden": prefs.get("hidden", []), "tax": money.clean_tax(prefs.get("tax")), "cushion_months": money.clean_cushion_months(prefs.get("cushion_months"))}
+    o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings) if fetched else \
+        money.overview([], [], [], "USD", date.today(), settings=settings)
     o["source"] = {**o.get("source", {"kind": "plaid"}), "kind": "account", "env": plaid.env()}
     o["member"] = {**public_user(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
                    "asks_used": _asks_used(u["id"]), "banks": len(rows),
                    "synced_at": max((r.get("synced_at") or 0 for r in rows), default=None)}
     from .plan import forecast as _forecast, goals as _goals
     from .review import build as _review
-    o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", [])}
+    o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", []),
+                  # The member's own safe-to-spend settings; None means "worked out from the data" (see cash.safe).
+                  "tax": settings["tax"], "cushion_months": settings["cushion_months"]}
     if o["prefs"]["hidden"]:
         home_ids = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
         home_txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
@@ -239,6 +243,9 @@ class Prefs(BaseModel):
     rule: dict | None = None        # {"match", "category"?, "merchant"?}
     remove_rule: int | None = None
     goals: list[dict] | None = Field(default=None, max_length=20)
+    # Safe-to-spend settings. Sending null resets to "work it out from my data".
+    tax: dict | None = None             # {"self_employed": true | false | null, "rate_pct": 0-60}
+    cushion_months: float | None = Field(default=None, ge=0, le=6)
 
 
 @router.post("/api/me/prefs")
@@ -285,6 +292,18 @@ def my_prefs(req: Prefs, request: Request):
                 "label": str(g.get("label") or money.CATEGORY_NAMES.get(cat or "", "Spending"))[:60],
             })
         p["goals"] = clean_goals
+    if "tax" in req.model_fields_set:
+        tax = money.clean_tax(req.tax)
+        if tax is None or (tax["self_employed"] is None and tax["rate_pct"] == money.DEFAULT_TAX_RATE_PCT):
+            p.pop("tax", None)
+        else:
+            p["tax"] = tax
+    if "cushion_months" in req.model_fields_set:
+        months = money.clean_cushion_months(req.cushion_months)
+        if months is None:
+            p.pop("cushion_months", None)
+        else:
+            p["cushion_months"] = months
     store.set_prefs(u["id"], p)
     return build(u)
 
