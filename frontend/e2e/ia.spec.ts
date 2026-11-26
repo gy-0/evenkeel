@@ -208,5 +208,11 @@ test("a per-day figure shows only when the next income date is predicted", async
   expect(priya.days).toBeGreaterThan(1);
   await page.goto("/?demo=priya");
   await expect(page.getByTestId("safe-figure")).toBeVisible();
-  await expect(page.getByText(/ a day/).first()).toBeVisible();
+  // A daily pace reads naturally only when the window is long enough for one: five days or more.
+  // Over a shorter window the total is the honest, intuitive frame — not an absurd-sounding daily rate.
+  if (priya.days >= 5) {
+    await expect(page.getByText(/ a day/).first()).toBeVisible();
+  } else {
+    await expect(page.getByText(/ a day/)).toHaveCount(0);
+  }
 });

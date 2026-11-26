@@ -62,9 +62,11 @@ export function safeOf(d: Overview, settings: SafeSettings = {}): SafeToSpend {
 }
 
 /** "Safe to spend until Dec 1" / "12月1日下一笔钱进来前，能放心花". */
-/** A per-day figure only makes sense when the next income date is predicted; a 30-day fallback window would invite spending it all. */
+/** A per-day figure only makes sense when the next income date is predicted — and when the window is long enough
+ * for a daily pace to read naturally. Over three or four days the total is the intuitive frame ("C\,705 until
+ * Sunday"), not an absurd-sounding daily rate ("C\,235 a day"); the arithmetic is identical, only the telling changes. */
 export function showPerDay(s: SafeToSpend): boolean {
-  return s.per_day_cents > 0 && s.days > 1 && s.until_kind === "income";
+  return s.per_day_cents > 0 && s.days >= 5 && s.until_kind === "income";
 }
 
 export function safeHeading(s: SafeToSpend, zh: boolean): string {
