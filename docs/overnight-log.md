@@ -2,6 +2,20 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 48 — Design audit of everything this night touched: three real phone defects fixed
+
+**Why.** Six batches of UI shipped in one night (memory, income corrections, what-if, landing compression, demo turns). The overnight workflow requires an impeccable scan plus three-size screenshots for UI changes; this batch is that audit, run as its own pass over everything at once.
+
+**Found and fixed.** The mechanical impeccable detector found zero defects in the six changed files — and the phone-width screenshot review found three real ones anyway, which is exactly why both passes exist:
+
+1. **Memory panel overflowed the viewport on phones.** It was anchored inside the Ask card at fixed offsets; on a 390px phone the right edge of the panel extended past the screen. Now a centered sheet under 640px, anchored popover above.
+2. **The Ask header subtitle wrapped and clipped under 400px.** The sentence now hides on very narrow phones — but the Private trust pill stays visible at every width, because hiding a trust signal is never the right fix for crowding (the first version of this fix did exactly that wrong, and the ia.spec test suite caught it).
+3. **Answer headlines crowded the card edge on phones** for long serif titles; 28px under 640px.
+
+**Clean surfaces (verified by screenshot, no changes needed):** the income-correction sheet on desktop and phone, the What-if view on phone, the Chinese landing hero and pricing, the memory demo turn on the landing page.
+
+**Verified.** impeccable detect: zero findings on the six changed files. E2E 93 passed including the Private-pill regression. Backend 279 passed. Deployed to production.
+
 ## Batch 47 — Memory on the landing page: the demo plays it, the copy promises it honestly
 
 **Why.** The most emotional feature in the product — Plainsight remembers what you tell it — shipped in batch 43 with zero marketing surface. A first-time visitor could never discover the product's best reason to come back.
