@@ -10,7 +10,7 @@ const POINTS = [
   { icon: Eye, title: "Read-only through Plaid", body: "Plainsight asks Plaid for balances and transactions only. It never sees your bank password and can't move money." },
   { icon: Database, title: "No account or card numbers", body: "Only account names, the last four digits Plaid shows, balances and transactions are read." },
   { icon: KeyRound, title: "Your connection stays sealed", body: "The bank connection is an encrypted token. In this preview it lives in your browser and the server keeps nothing after each refresh." },
-  { icon: Sparkles, title: "What Ask's AI sees", body: "When you ask a question, the question and the results of the calculations it needs (amounts, dates, merchant and account names) go to our AI provider, DeepSeek, to write the reply. Never account numbers or bank logins, and Plainsight keeps none of it. The arithmetic itself is never done by the AI." },
+  { icon: Sparkles, title: "What Ask's AI sees", body: "With Private Ask (on by default), the AI that writes replies (DeepSeek) gets your question and the computed figures it needs, with every merchant, account and bank name replaced by an alias like “Merchant C”; Plainsight swaps the real names back on its own server. Never account numbers or bank logins, and the arithmetic is never done by the AI. Turn Private Ask off in Settings if you prefer sharper wording with real names." },
   { icon: Ban, title: "Never sold, never used for ads", body: "Your data isn't sold, shared for marketing or used to train models." },
   { icon: Link2Off, title: "Logos without tracking", body: "Logos come from Plaid or are fetched by Plainsight's server by website name and cached. Your browser never calls an icon service." },
 ];

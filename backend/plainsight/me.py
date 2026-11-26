@@ -291,6 +291,7 @@ def my_prefs(req: Prefs, request: Request):
 
 class MyAsk(BaseModel):
     question: str = Field(min_length=1, max_length=300)
+    private: bool = True
     history: list[dict] = Field(default_factory=list, max_length=12)
 
 
@@ -302,7 +303,7 @@ def my_ask(req: MyAsk, request: Request):
     o = build(u)
     used = _asks_used(u["id"])
     use_llm = ai.enabled() and (is_plus(u) or used < FREE_ASKS)
-    res = ask.answer(req.question.strip(), o, o["prefs"]["hidden"], req.history, use_llm=use_llm)
+    res = ask.answer(req.question.strip(), o, o["prefs"]["hidden"], req.history, use_llm=use_llm, private=req.private)
     if res.get("router") == "llm":
         _count_ask(u["id"])
     res["asks_left"] = None if is_plus(u) else max(0, FREE_ASKS - used - (1 if res.get("router") == "llm" else 0))

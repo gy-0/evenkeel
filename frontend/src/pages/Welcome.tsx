@@ -289,6 +289,26 @@ export default function Welcome(p: {
           </div>
         </section>
 
+        {/* Why not a chatbot */}
+        <section className="border-t border-[#e3e8ee]/70">
+          <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">
+            <Reveal>
+              <h2 className="max-w-3xl font-display text-[40px] leading-[1.05] tracking-[-0.01em] sm:text-[52px]">{c.vsAI.h}</h2>
+              <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#425466]">{c.vsAI.sub}</p>
+            </Reveal>
+            <ol className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {c.vsAI.items.map(([t, b], i) => (
+                <Reveal key={t} delay={(i % 3) * 80} as="li">
+                  <p className="figure text-[34px] text-emerald-600/80">{String(i + 1).padStart(2, "0")}</p>
+                  <p className="mt-3 text-[17px] font-medium">{t}</p>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-[#5b6b82]">{b}</p>
+                </Reveal>
+              ))}
+            </ol>
+            <p className="mt-10 text-xs text-[#8792a2]">{c.vsAI.note}</p>
+          </div>
+        </section>
+
         {/* Compare */}
         <section className="border-t border-[#e3e8ee]/70 bg-[#f6f9fc]">
           <div className="mx-auto max-w-6xl border-x border-[#e3e8ee]/70 px-5 py-20 sm:px-8">

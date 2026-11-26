@@ -293,7 +293,7 @@ def _txn_out(t: dict) -> dict:
     return {k: t.get(k) for k in ("id", "date", "name", "merchant", "amount_cents", "category_name", "account_name", "logo")}
 
 
-def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True) -> dict:
+def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True, private: bool = False) -> dict:
     """Answer one question from an overview dict (money.overview output).
 
     With a language model configured, the tool-calling agent answers; if it fails, the model only routes the
@@ -307,11 +307,15 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
     router = "rules"
     q = None
     if use_llm and ai.enabled():
-        res = agent.run(question, o, txns, set(hidden or []), history)
+        res = agent.run(question, o, txns, set(hidden or []), history, private=private)
         if res is not None:
+            if private:
+                res["private"] = True
+                res["method"] = list(res.get("method", [])) + ["Private mode: the AI saw aliases such as “Merchant C” and “Account B”, never your merchant, account or bank names; they were put back on our server."]
             return res
-        q = parse_llm(question, txns)
-        router = "llm" if q else "rules"
+        if not private:  # the routing fallback sends merchant names, so private mode skips it
+            q = parse_llm(question, txns)
+            router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
     res = _respond(question, q, router, o, txns, set(hidden or []))
     res["widgets"] = res["widgets"][:3]

@@ -78,6 +78,8 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
         </CardContent>
       </Card>
 
+      <PrivateAskCard />
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">{theme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}Appearance</CardTitle>
@@ -151,5 +153,31 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
         </Card>
       )}
     </div>
+  );
+}
+
+
+/** Private Ask: on by default. The AI gets aliases instead of names; turning it off sends real names for sharper wording. */
+function PrivateAskCard() {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem("plainsight.private-ask") !== "0"; } catch { return true; } });
+  const flip = () => { const next = !on; setOn(next); try { localStorage.setItem("plainsight.private-ask", next ? "1" : "0"); } catch { /* ignore */ } };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-emerald-600" />Private Ask</CardTitle>
+        <CardDescription>
+          When this is on, the AI that writes Ask's answers sees aliases like “Merchant C” and “Account B” instead of your merchant, account and bank names, and never sees account numbers.
+          Plainsight puts the real names back on its own server. The figures it needs, such as amounts and dates, are still sent.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <button type="button" role="switch" aria-checked={on} onClick={flip} className="flex items-center gap-3 text-sm">
+          <span className={on ? "relative h-6 w-11 rounded-full bg-emerald-500 transition-colors" : "relative h-6 w-11 rounded-full bg-muted transition-colors"}>
+            <span className={on ? "absolute left-[22px] top-0.5 size-5 rounded-full bg-white shadow transition-all" : "absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-all"} />
+          </span>
+          {on ? "On: names stay with Plainsight" : "Off: the AI sees real names"}
+        </button>
+      </CardContent>
+    </Card>
   );
 }

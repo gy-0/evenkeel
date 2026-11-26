@@ -212,3 +212,25 @@ def test_search_transactions_supports_account_and_inflow_filter_and_dedups(maya,
     first_tool = json.loads(tool_msgs[0])
     assert first_tool["transactions"] and all(t["direction"] == "inflow" and t["amount"].startswith("+") for t in first_tool["transactions"])
     assert "Already ran" in tool_msgs[1]
+
+
+def test_private_mode_hides_names_from_the_model_and_restores_them(maya, monkeypatch):
+    reply = {"headline": "Cancel one", "answer": "Merchant {alias} is your priciest subscription.", "cards": [], "tip": "", "followups": []}
+    seen = []
+
+    def chat(messages, tools=None, **kw):
+        seen.append(json.dumps(messages))
+        if len(seen) == 1:
+            return call("subscriptions")
+        tool_text = messages[-1]["content"]
+        alias = next(w for w in tool_text.split('"') if w.startswith("Merchant "))
+        return {"content": json.dumps({**reply, "answer": f"{alias} is your priciest subscription."})}
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", chat)
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
+    r = ask.answer("which subscription costs the most?", maya, private=True)
+    sent = " ".join(seen)
+    for name in ("Adobe", "Netflix", "Spotify", "Blue Cash Preferred", "Chase", "8821"):
+        assert name not in sent, name
+    assert r["private"] and "Merchant " not in r["answer"] and r["answer"].endswith("is your priciest subscription.")
+    assert any("Private mode" in m for m in r["method"])

@@ -173,7 +173,8 @@ test("demo household loads and every section renders", async ({ page }) => {
 test("planner stays reachable from the phone tab bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?demo=maya");
-  await nav(page, "Plan").click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Planner/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Planner & scenarios" })).toBeVisible();
 });
 
@@ -395,7 +396,8 @@ test("mobile users can open global search and reach Privacy & data from Settings
   await expect(page.getByPlaceholder(/Ask a question, find an account/)).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("navigation", { name: "Sections" }).last().getByRole("button", { name: /^Settings/ }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Settings/ }).click();
   await page.getByRole("button", { name: /Open Privacy & data/ }).click();
   await expect(page.getByRole("heading", { name: "Privacy & data" })).toBeVisible();
 });
@@ -512,4 +514,21 @@ test("app supports in-app Chinese language toggle and opt-in FX reference view",
   await page.locator("aside").getByRole("button", { name: /^总览/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /好。$/ })).toBeVisible();
   await expect(page.getByText("问问 Plainsight")).toBeVisible();
+});
+
+
+test("the landing page answers 'why not just ask ChatGPT?'", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Why not just ask ChatGPT?" })).toBeVisible();
+  await expect(page.getByText("Your names stay with us")).toBeVisible();
+});
+
+test("Ask is private by default and Settings can turn it off", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  await expect(page.locator(".ask").getByText("Private", { exact: true })).toBeVisible();
+  await page.goto("/?demo=maya&tab=settings");
+  const toggle = page.getByRole("switch");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
 });
