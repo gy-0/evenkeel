@@ -363,7 +363,14 @@ export default function App() {
       for (const m of localMemory()) { try { await postJson("/api/me/prefs", { memory_add: m.text }); } catch { /* keep local */ } }
       try { localStorage.removeItem(MEMORY); } catch { /* ignore */ }
     }
-    if (source?.kind === "demo") { setBusy(null); return; }
+    if (source?.kind === "demo") {
+      // Signing up from inside a demo: the demo stays the show, but silence would read as "nothing happened".
+      // Say what is now true — the account exists — and what the next real step is.
+      setBanner(zh ? `${m.name}，账户已创建。连接你自己的银行后，这里就是你的钱了；demo 先看个大概。`
+                   : `${m.name}, your account is ready. Link your own bank and this becomes your money — the demo stays for browsing until then.`);
+      setBusy(null);
+      return;
+    }
     await loadAccount();
   };
   const doSignOut = async () => { await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
@@ -500,7 +507,7 @@ export default function App() {
             </div>
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}
-          {tab === "settings" && <Settings d={data} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={() => { setMember(null); setData(null); setSource(null); setTab("home"); }}
+          {tab === "settings" && <Settings d={data} member={member} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={() => { setMember(null); setData(null); setSource(null); setTab("home"); }}
             onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/cushion")} onPlanner={() => setTab("plan/debt")} />}
           </Suspense>
         </div>

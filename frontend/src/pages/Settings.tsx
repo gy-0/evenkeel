@@ -12,11 +12,14 @@ import { CATEGORY_LABELS, catName } from "@/format";
 import { useAppLang } from "@/i18n";
 import { useTheme, type Theme } from "@/theme";
 
-export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck, onPlanner }: {
-  d: Overview; onSignUp: () => void; onSignOut: () => void; onDeleted: () => void;
+export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck, onPlanner }: {
+  d: Overview; member?: import("@/api").Member | null; onSignUp: () => void; onSignOut: () => void; onDeleted: () => void;
   onPrefs: (body: Record<string, unknown>) => Promise<void>; setError: (e: ApiError | null) => void; onPrivacy?: () => void; onPaycheck?: () => void; onPlanner?: () => void;
 }) {
-  const m = d.member;
+  const m = d.member ?? null;
+  // The session member carries no limits; it proves identity when the overview is a demo's. Rich rows degrade to nothing.
+  const sessionMember = member ?? null;
+  const signedIn = m ?? sessionMember;
   const [theme, setTheme] = useTheme();
   const [lang, setLang] = useAppLang();
   const zh = lang === "zh";
@@ -35,12 +38,12 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Fingerprint className="size-4" />{zh ? "账户" : "Account"}</CardTitle>
-          <CardDescription>{m
-            ? (zh ? `你已用通行密钥登录为 ${m.name}，${dateFmt(m.created_at, { month: "long", year: "numeric" })}加入。` : `Signed in as ${m.name} with a passkey. Member since ${dateFmt(m.created_at, { month: "long", year: "numeric" })}.`)
+          <CardDescription>{signedIn
+            ? (zh ? `你已用通行密钥登录为 ${signedIn.name}，${dateFmt(signedIn.created_at, { month: "long", year: "numeric" })}加入。` : `Signed in as ${signedIn.name} with a passkey. Member since ${dateFmt(signedIn.created_at, { month: "long", year: "numeric" })}.`)
             : (zh ? "你现在没有登录账户：连接的银行只保存在这个浏览器里。" : "You're browsing without an account: linked banks live only in this browser.")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          {m ? <Button variant="outline" onClick={onSignOut}><LogOut />{zh ? "退出登录" : "Sign out"}</Button> : <Button onClick={onSignUp}><Fingerprint />{zh ? "免费创建账户" : "Create a free account"}</Button>}
+          {signedIn ? <Button variant="outline" onClick={onSignOut}><LogOut />{zh ? "退出登录" : "Sign out"}</Button> : <Button onClick={onSignUp}><Fingerprint />{zh ? "免费创建账户" : "Create a free account"}</Button>}
         </CardContent>
       </Card>
 

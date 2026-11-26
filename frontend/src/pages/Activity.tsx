@@ -120,9 +120,16 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
     if (last && last[0] === t.date) last[1].push(t); else groups.push([t.date, [t]]);
   }
 
-  // Mirrors the "Confirm N deposits" attention item: filed as income, positive, and nobody has answered yet.
-  const unreviewed = useMemo(() => (d.corrections ? d.transactions.filter((t) =>
-    t.amount_cents >= 2_000 && t.category === "INCOME" && t.income_override === undefined && !t.pending) : []), [d]);
+  // Mirrors the "Confirm N deposits" attention item exactly: filed as income, at least $20, in the account
+  // currency, within the last 60 days, and nobody has answered yet. Older deposits the bank filed as income
+  // stay correctable one sheet at a time, but the banner must match what the attention item counted.
+  const unreviewed = useMemo(() => {
+    if (!d.corrections) return [];
+    const cutoff = new Date(new Date(d.as_of + "T00:00:00Z").getTime() - 60 * 864e5).toISOString().slice(0, 10);
+    return d.transactions.filter((t) =>
+      t.amount_cents >= 2_000 && t.category === "INCOME" && t.income_override === undefined && !t.pending
+      && t.date >= cutoff && (t.currency || cur) === cur);
+  }, [d, cur]);
 
   const confirmAllIncome = async () => {
     if (!onEdit || !unreviewed.length) return;
