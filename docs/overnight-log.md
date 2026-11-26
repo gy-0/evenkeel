@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 59 — Memory speaks on the decisions it bears on
+
+**Why.** The rules answers never mentioned what you'd asked Plainsight to remember — "it remembers you" only existed where the LLM happened to use it. The feature's promise was invisible in the deterministic path, which is the path the demo shows.
+
+**What changed.** The intents life context genuinely bears on — afford and the health check — now surface the remembered facts beside the calculation, framed honestly: yours to weigh, the number unchanged. Lookups never carry it. The demo's missing moment now exists: remember the baby, ask about the iPhone, and the answer knows your life without pretending the machine did the deciding.
+
+**Verified.** Backend 323 passed (91 semantic rows; a regression test pins: note surfaces on decisions, never on lookups, never moves the number), E2E 108 passed, impeccable scan clean. Deployed to production.
+
 ## Batch 58 — Memory data management in Settings
 
 **Why.** Memory's honesty loop had one open end: facts could be added, confirmed, edited and deleted in Ask, but there was no single place to audit everything Plainsight keeps. A memory you cannot audit is a memory you cannot fully trust.
