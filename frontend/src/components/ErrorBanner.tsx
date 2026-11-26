@@ -1,19 +1,29 @@
 import { CircleAlert, X } from "lucide-react";
 import type { ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
+import { useAppLang } from "@/i18n";
+
+/** Chinese for the messages the app itself writes when there's no answer from the server. */
+const GENERIC_ZH: Record<string, string> = {
+  "Could not reach Plainsight. Check your connection and try again.": "连不上 Plainsight。请检查网络后再试一次。",
+  "Something went wrong. Try again.": "出了点问题，请再试一次。",
+};
 
 export default function ErrorBanner({ error, onDismiss, onRetry }: { error: ApiError; onDismiss: () => void; onRetry?: () => void }) {
+  const zh = useAppLang()[0] === "zh";
+  const message = zh ? error.message_zh ?? GENERIC_ZH[error.message] ?? error.message : error.message;
+  const details = zh && error.details_zh ? error.details_zh : error.details;
   return (
     <div role="alert" className="flex items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm">
       <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-foreground">{error.message}</p>
-        {error.details.length > 0 && (
-          <ul className="mt-1 list-disc pl-4 text-muted-foreground">{error.details.slice(0, 5).map((d) => <li key={d}>{d}</li>)}</ul>
+        <p className="font-medium text-foreground">{message}</p>
+        {details.length > 0 && (
+          <ul className="mt-1 list-disc pl-4 text-muted-foreground">{details.slice(0, 5).map((d) => <li key={d}>{d}</li>)}</ul>
         )}
       </div>
-      {onRetry && <Button size="sm" variant="outline" onClick={onRetry}>Try again</Button>}
-      <Button size="icon-sm" variant="ghost" onClick={onDismiss} aria-label="Dismiss"><X /></Button>
+      {onRetry && <Button size="sm" variant="outline" className="shrink-0 whitespace-nowrap" onClick={onRetry}>{zh ? "再试一次" : "Try again"}</Button>}
+      <Button size="icon-sm" variant="ghost" onClick={onDismiss} aria-label={zh ? "关闭" : "Dismiss"}><X /></Button>
     </div>
   );
 }

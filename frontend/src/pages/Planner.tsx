@@ -162,19 +162,19 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
               <span className="text-muted-foreground">{zh ? "活期保留缓冲月数" : "Checking buffer to keep"}</span>
               <span className="tnum font-semibold">{bufferMonths.toFixed(1)} {zh ? "个月" : "mo"} ({money(floorCents, cur)})</span>
             </div>
-            <input type="range" min={0.5} max={4} step={0.5} value={bufferMonths} aria-label="Checking buffer months"
+            <input type="range" min={0.5} max={4} step={0.5} value={bufferMonths} aria-label={zh ? "活期保留缓冲月数" : "Checking buffer months"}
               onChange={(e) => setBufferMonths(Number(e.target.value))} className="h-1.5 w-full cursor-pointer accent-emerald-500" />
           </div>
           <div>
             <div className="mb-1.5 flex items-baseline justify-between text-sm">
-              <span className="text-muted-foreground">{zh ? "目标高息年化利率 (APY)" : "Target high-yield APY"}</span>
+              <span className="text-muted-foreground">{zh ? "目标高息储蓄年化利率" : "Target high-yield APY"}</span>
               <span className="tnum font-semibold">{targetApy.toFixed(2)}%</span>
             </div>
-            <input type="range" min={2.5} max={5.5} step={0.25} value={targetApy} aria-label="Target savings APY"
+            <input type="range" min={2.5} max={5.5} step={0.25} value={targetApy} aria-label={zh ? "目标储蓄年化利率" : "Target savings APY"}
               onChange={(e) => setTargetApy(Number(e.target.value))} className="h-1.5 w-full cursor-pointer accent-emerald-500" />
             <p className="mt-1 text-[11px] text-muted-foreground">
               {idle?.uses_own_apy
-                ? (zh ? "默认取你已连接储蓄账户中的最高 APY。Plainsight 仅作数学测算，不替你转账。" : "Defaults to the highest APY among your linked savings accounts. Plainsight is read-only and never moves money.")
+                ? (zh ? "默认取你已连接储蓄账户中最高的年化利率。Plainsight 仅作数学测算，不替你转账。" : "Defaults to the highest APY among your linked savings accounts. Plainsight is read-only and never moves money.")
                 : (zh ? "4.25% 仅为常见高息储蓄参考基准，非具体理财推荐。" : "4.25% is an illustrative HYSA benchmark, not financial advice or a guaranteed rate.")}
             </p>
           </div>
@@ -200,7 +200,7 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
               {idle.accounts.map((a) => (
                 <li key={a.id} className="flex items-center justify-between py-1.5">
                   <span className="truncate font-medium">{a.name}</span>
-                  <span className="tnum text-muted-foreground">{money(a.balance_cents, cur)} · {a.apy.toFixed(2)}% APY</span>
+                  <span className="tnum text-muted-foreground">{money(a.balance_cents, cur)} · {zh ? `年化 ${a.apy.toFixed(2)}%` : `${a.apy.toFixed(2)}% APY`}</span>
                 </li>
               ))}
             </ul>
@@ -262,7 +262,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
           <div className="inline-flex rounded-full bg-muted p-0.5 text-xs">
             {(["avalanche", "snowball"] as const).map((s) => (
               <button key={s} type="button" onClick={() => setStrategy(s)}
-                className={cn("h-7 rounded-full px-3 font-medium transition-colors", strategy === s ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("h-7 whitespace-nowrap rounded-full px-3 font-medium transition-colors", strategy === s ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
                 {s === "avalanche" ? (zh ? "雪崩（先还高息）" : "Avalanche (highest APR)") : (zh ? "雪球（先清小额）" : "Snowball (smallest first)")}
               </button>
             ))}
@@ -276,7 +276,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
               <span className="text-sm text-muted-foreground">{zh ? "每月额外多还" : "Extra monthly payment"}</span>
               <span className="figure text-[38px] text-emerald-700 dark:text-emerald-400">+{money(extraDollars * 100, cur)}<span className="font-sans text-xs text-muted-foreground">{zh ? "/月" : "/mo"}</span></span>
             </div>
-            <input type="range" min={0} max={1500} step={50} value={extraDollars} aria-label="Extra monthly debt payment"
+            <input type="range" min={0} max={1500} step={50} value={extraDollars} aria-label={zh ? "每月额外多还" : "Extra monthly debt payment"}
               onChange={(e) => setExtraDollars(Number(e.target.value))} className="h-1.5 w-full cursor-pointer accent-emerald-500" />
             <div className="flex flex-wrap gap-1.5">
               {[100, 250, 500, 1000].map((v) => (
@@ -297,7 +297,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
               </div>
               <div className="rounded-xl bg-muted/50 p-3">
                 <p className="text-[11px] text-muted-foreground">{zh ? "预计清零日" : "Debt-free"}</p>
-                <p className="tnum mt-1.5 text-xs font-semibold">{fast.capped ? "10y+" : futureMonthLabel(d.as_of, fast.months, zh)}</p>
+                <p className="tnum mt-1.5 text-xs font-semibold">{fast.capped ? (zh ? "10 年以上" : "10y+") : futureMonthLabel(d.as_of, fast.months, zh)}</p>
               </div>
             </div>
           </div>
@@ -342,11 +342,11 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{item.name}</p>
                     <p className="tnum text-xs text-muted-foreground">
-                      {money(orig.balance_cents, cur)} · {item.apr.toFixed(2)}% APR{orig.apr_estimated ? (zh ? " (估算)" : " (est.)") : ""}
+                      {money(orig.balance_cents, cur)} · {zh ? `年利率 ${item.apr.toFixed(2)}%` : `${item.apr.toFixed(2)}% APR`}{orig.apr_estimated ? (zh ? " (估算)" : " (est.)") : ""}
                     </p>
                   </div>
-                  <Badge variant="secondary" className="tnum shrink-0 text-[11px]">
-                    {item.paidMonth ? futureMonthLabel(d.as_of, item.paidMonth, zh) : "10y+"}
+                  <Badge variant="secondary" className="tnum shrink-0 whitespace-nowrap text-[11px]">
+                    {item.paidMonth ? futureMonthLabel(d.as_of, item.paidMonth, zh) : (zh ? "10 年以上" : "10y+")}
                   </Badge>
                 </li>
               );
@@ -374,7 +374,7 @@ function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: string; zh
   const reset = () => { setIncomePct(0); setFixedDelta(0); setOneTime(0); setGapMonths(0); setTrimFlexPct(0); };
   const presets = [
     { label: zh ? "换更好公寓 (+$600/月)" : "Upgrade rent (+$600/mo)", apply: () => { reset(); setFixedDelta(600); } },
-    { label: zh ? "休假 Gap 3 个月" : "3-month sabbatical", apply: () => { reset(); setGapMonths(3); } },
+    { label: zh ? "停薪休假 3 个月" : "3-month sabbatical", apply: () => { reset(); setGapMonths(3); } },
     { label: zh ? "涨薪 20%" : "20% raise", apply: () => { reset(); setIncomePct(20); } },
     { label: zh ? "买车 ($5k 首付 + $650/月)" : "Car ($5k down + $650/mo)", apply: () => { reset(); setOneTime(5000); setFixedDelta(650); } },
     { label: zh ? "弹性开支砍 25%" : "Cut flexible 25%", apply: () => { reset(); setTrimFlexPct(25); } },
@@ -425,7 +425,7 @@ function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: string; zh
       <div className="flex flex-wrap items-center gap-2">
         {presets.map((p) => (
           <button key={p.label} type="button" onClick={p.apply}
-            className="rounded-full border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground">
+            className="whitespace-nowrap rounded-full border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground">
             {p.label}
           </button>
         ))}
@@ -457,11 +457,11 @@ function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: string; zh
           <CardContent className="space-y-5">
             <SliderRow label={zh ? "月收入变化" : "Monthly income shift"} value={`${incomePct >= 0 ? "+" : "−"}${Math.abs(incomePct)}%`}
               min={-50} max={50} step={5} current={incomePct} onChange={setIncomePct} />
-            <SliderRow label={zh ? "固定月开支变化（房租/车贷）" : "Monthly fixed cost change"} value={`${fixedDelta >= 0 ? "+" : "−"}${money(Math.abs(fixedDelta) * 100, cur)}/mo`}
+            <SliderRow label={zh ? "固定月开支变化（房租/车贷）" : "Monthly fixed cost change"} value={`${fixedDelta >= 0 ? "+" : "−"}${money(Math.abs(fixedDelta) * 100, cur)}${zh ? "/月" : "/mo"}`}
               min={-1000} max={2500} step={100} current={fixedDelta} onChange={setFixedDelta} />
             <SliderRow label={zh ? "一次性开销 / 首付" : "One-time cost / down payment"} value={money(oneTime * 100, cur)}
               min={0} max={40000} step={1000} current={oneTime} onChange={setOneTime} />
-            <SliderRow label={zh ? "无收入休假 / Gap 月数" : "Unpaid gap / sabbatical"} value={`${gapMonths} ${zh ? "个月" : "mo"}`}
+            <SliderRow label={zh ? "无收入休假月数" : "Unpaid gap / sabbatical"} value={`${gapMonths} ${zh ? "个月" : "mo"}`}
               min={0} max={6} step={1} current={gapMonths} onChange={setGapMonths} />
             <SliderRow label={zh ? "削减弹性消费" : "Trim flexible spending"} value={`−${trimFlexPct}%`}
               min={0} max={40} step={5} current={trimFlexPct} onChange={setTrimFlexPct} />

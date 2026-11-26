@@ -91,14 +91,14 @@ export default function WhatIfBar({ d, due, onAsk }: { d: Overview; due: number;
   const pctBefore = cushionBefore !== null ? Math.min(100, (cushionBefore / gaugeMax) * 100) : 0;
 
   return (
-    <section aria-label="Before you buy simulator" className="overflow-hidden rounded-2xl border bg-card">
+    <section aria-label={L("Before you buy simulator", "买之前算一算")} className="overflow-hidden rounded-2xl border bg-card">
       <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <SlidersHorizontal className="size-3.5 text-brand" />{L("Before you buy", "买之前算一算")}
             </p>
-            <Badge variant="secondary" className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", tone)}>{verdict}</Badge>
+            <Badge variant="secondary" className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold", tone)}>{verdict}</Badge>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="font-display text-3xl text-muted-foreground">{cur === "CAD" ? "C$" : "$"}</span>
@@ -123,7 +123,7 @@ export default function WhatIfBar({ d, due, onAsk }: { d: Overview; due: number;
             min={0}
             max={1000}
             value={toSlider(dollars)}
-            aria-label="Slide to test purchase size"
+            aria-label={L("Slide to test purchase size", "拖动测算金额")}
             onChange={(e) => pick(fromSlider(Number(e.target.value)))}
             className="mt-4 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-muted accent-emerald-500"
           />
@@ -134,7 +134,7 @@ export default function WhatIfBar({ d, due, onAsk }: { d: Overview; due: number;
                 type="button"
                 onClick={() => pick(p.dollars)}
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs transition-colors",
+                  "whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors",
                   dollars === p.dollars
                     ? "border-foreground/30 bg-foreground text-background dark:border-emerald-400 dark:bg-emerald-400 dark:text-[#061523]"
                     : "bg-background text-muted-foreground hover:text-foreground",
@@ -180,8 +180,8 @@ export default function WhatIfBar({ d, due, onAsk }: { d: Overview; due: number;
                     style={{ left: `${pctAfter}%`, width: `${pctBefore - pctAfter}%` }}
                   />
                 )}
-                <span className="absolute -top-0.5 h-3 w-px bg-foreground/30" style={{ left: "25%" }} title="3 months minimum" />
-                <span className="absolute -top-0.5 h-3 w-px bg-foreground/30" style={{ left: "50%" }} title="6 months solid" />
+                <span className="absolute -top-0.5 h-3 w-px bg-foreground/30" style={{ left: "25%" }} title={L("3 months minimum", "至少 3 个月")} />
+                <span className="absolute -top-0.5 h-3 w-px bg-foreground/30" style={{ left: "50%" }} title={L("6 months solid", "6 个月更稳")} />
               </div>
               <div className="relative mt-1 h-4 text-[11px] text-muted-foreground">
                 <span className="absolute left-0">0</span>

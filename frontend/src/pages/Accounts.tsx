@@ -10,17 +10,20 @@ import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { day, money, pretty } from "@/format";
+import { catName, day, money } from "@/format";
 import { cn } from "@/lib/utils";
 import { useAppLang } from "@/i18n";
+import { merchantName, subtypeZh } from "@/lib/zh";
 
 const GROUPS = [
-  { id: "cash", name: "Cash", color: "#10b981" }, { id: "investments", name: "Investments", color: "#0ea5a8" },
-  { id: "credit", name: "Credit cards", color: "#f59e0b" }, { id: "loans", name: "Loans", color: "#ef4444" }, { id: "other", name: "Other", color: "#94a3b8" },
+  { id: "cash", name: "Cash", zh: "现金", color: "#10b981" }, { id: "investments", name: "Investments", zh: "投资", color: "#0ea5a8" },
+  { id: "credit", name: "Credit cards", zh: "信用卡", color: "#f59e0b" }, { id: "loans", name: "Loans", zh: "贷款", color: "#ef4444" }, { id: "other", name: "Other", zh: "其他", color: "#94a3b8" },
 ] as const;
 const isDebt = (a: Account) => a.group === "credit" || a.group === "loans";
 const SUBTYPE: Record<string, string> = { ira: "IRA", tfsa: "TFSA", rrsp: "RRSP", "credit card": "Credit card", brokerage: "Brokerage", student: "Student loan", auto: "Auto loan" };
-const kind = (a: Account) => SUBTYPE[a.subtype ?? ""] ?? (a.subtype ? a.subtype[0].toUpperCase() + a.subtype.slice(1) : a.type);
+const kindEn = (a: Account) => SUBTYPE[a.subtype ?? ""] ?? (a.subtype ? a.subtype[0].toUpperCase() + a.subtype.slice(1) : a.type);
+/** An account's type ("Credit card", "Student loan") in the app's language. */
+const kind = (a: Account, zh: boolean) => (zh ? subtypeZh(a.subtype, a.type) : kindEn(a));
 
 export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOpen, initialGroup = "type", focusInstitution }: {
   d: Overview; onShowTransactions: (accountId: string) => void; initialOpen?: string | null; onCloseOpen?: () => void;
@@ -45,34 +48,34 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
   const inst = useMemo(() => Object.fromEntries(d.institutions.map((i) => [i.id, i])), [d.institutions]);
   const instOf = (a: Account) => (a.institution_id ? inst[a.institution_id] : d.institutions.length === 1 ? d.institutions[0] : undefined);
   const home = d.accounts.filter((a) => a.currency === cur);
-  const totals = GROUPS.map((g) => ({ ...g, cents: home.filter((a) => a.group === g.id).reduce((s, a) => s + a.balance_cents, 0) })).filter((g) => g.cents > 0);
+  const totals = GROUPS.map((g) => ({ ...g, name: zh ? g.zh : g.name, cents: home.filter((a) => a.group === g.id).reduce((s, a) => s + a.balance_cents, 0) })).filter((g) => g.cents > 0);
   const gross = totals.reduce((s, g) => s + g.cents, 0) || 1;
   const synthetic = d.institutions.filter((i) => i.synthetic);
 
   const sections = by === "type"
-    ? GROUPS.map((g) => ({ key: g.id, title: g.name, logo: null as null | { name: string; logo?: string | null }, accounts: d.accounts.filter((a) => a.group === g.id) }))
+    ? GROUPS.map((g) => ({ key: g.id, title: zh ? g.zh : g.name, logo: null as null | { name: string; logo?: string | null }, accounts: d.accounts.filter((a) => a.group === g.id) }))
     : d.institutions.map((i) => ({ key: i.id, title: i.name, logo: { name: i.name, logo: i.logo }, accounts: d.accounts.filter((a) => instOf(a)?.id === i.id) }));
 
   return (
     <div>
-      <PageHeader title="Accounts" description={`${d.accounts.length} accounts at ${d.institutions.length} ${d.institutions.length === 1 ? "institution" : "institutions"}`}
+      <PageHeader title={zh ? "账户" : "Accounts"} description={zh ? `${d.institutions.length} 家机构的 ${d.accounts.length} 个账户` : `${d.accounts.length} accounts at ${d.institutions.length} ${d.institutions.length === 1 ? "institution" : "institutions"}`}
         actions={
           <ToggleGroup type="single" size="sm" value={by} onValueChange={(v) => v && setBy(v as "type" | "institution")} className="rounded-full bg-muted p-0.5">
-            <ToggleGroupItem value="type" className="h-7 rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">By type</ToggleGroupItem>
-            <ToggleGroupItem value="institution" className="h-7 rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">By institution</ToggleGroupItem>
+            <ToggleGroupItem value="type" className="h-7 whitespace-nowrap rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">{zh ? "按类型" : "By type"}</ToggleGroupItem>
+            <ToggleGroupItem value="institution" className="h-7 whitespace-nowrap rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">{zh ? "按机构" : "By institution"}</ToggleGroupItem>
           </ToggleGroup>
         } />
-      {synthetic.length > 0 && <div className="mb-4"><Notice>{synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test {synthetic.length === 1 ? "bank" : "banks"} filled with Plainsight's synthetic demo data.</Notice></div>}
+      {synthetic.length > 0 && <div className="mb-4"><Notice>{zh ? `${synthetic.map((i) => i.name).join("、")}：Plaid 沙盒测试银行，里面是 Plainsight 生成的演示数据。` : `${synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test ${synthetic.length === 1 ? "bank" : "banks"} filled with Plainsight's synthetic demo data.`}</Notice></div>}
 
       <section className="mb-8 rounded-2xl border bg-card p-6">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="text-sm text-muted-foreground">Net worth</p>
+            <p className="text-sm text-muted-foreground">{zh ? "净资产" : "Net worth"}</p>
             <p className="figure mt-1.5 text-[56px]"><Odometer value={money(d.net_worth.net_cents, cur)} /></p>
           </div>
           <div className="flex gap-10 text-sm">
-            <div><p className="text-muted-foreground">Assets</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.assets_cents, cur)}</p></div>
-            <div><p className="text-muted-foreground">Debts</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.liabilities_cents, cur)}</p></div>
+            <div><p className="text-muted-foreground">{zh ? "资产" : "Assets"}</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.assets_cents, cur)}</p></div>
+            <div><p className="text-muted-foreground">{zh ? "负债" : "Debts"}</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.liabilities_cents, cur)}</p></div>
           </div>
         </div>
         <div className="mt-6 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
@@ -80,19 +83,19 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
           {totals.map((g) => (
-            <span key={g.id} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name}<span className="tnum font-medium text-foreground">{money(g.cents, cur)}</span><span>{Math.round((g.cents / gross) * 100)}%</span></span>
+            <span key={g.id} className="flex items-center gap-1.5 whitespace-nowrap"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name}<span className="tnum font-medium text-foreground">{money(g.cents, cur)}</span><span>{Math.round((g.cents / gross) * 100)}%</span></span>
           ))}
         </div>
         {/* A reference currency matters to people who live across currencies; everyone else never sees this row. */}
         {d.review?.fx_per_usd && (fxTarget || zh || (d.other_currencies?.length ?? 0) > 0) && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="flex items-center gap-1 text-muted-foreground"><Globe className="size-3.5" />Reference view:</span>
+              <span className="flex items-center gap-1 text-muted-foreground"><Globe className="size-3.5" />{zh ? "参考币种：" : "Reference view:"}</span>
               {[null, "USD", "CAD", "CNY"].filter((c, idx, arr) => c !== cur && arr.indexOf(c) === idx).map((c) => (
                 <button key={c ?? "orig"} type="button" onClick={() => setFxTarget(c)}
-                  className={cn("h-6 rounded-full px-2.5 font-medium transition-colors",
+                  className={cn("h-6 shrink-0 whitespace-nowrap rounded-full px-2.5 font-medium transition-colors",
                     fxTarget === c ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]" : "border bg-background text-muted-foreground hover:text-foreground")}>
-                  {c ?? `${cur} only`}
+                  {c ?? (zh ? `仅 ${cur}` : `${cur} only`)}
                 </button>
               ))}
             </div>
@@ -113,7 +116,9 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
               const formatted = (combined < 0 ? "−" : "") + sym + Math.round(Math.abs(combined) / 100).toLocaleString("en-US");
               return (
                 <p className="tnum text-muted-foreground">
-                  Estimated total: <b className="text-foreground">~{formatted} {fxTarget}</b> · indicative reference rate{skipped ? ` (${skipped} unmapped)` : ""}
+                  {zh
+                    ? <>估算合计：<b className="text-foreground">约 {formatted} {fxTarget}</b> · 按参考汇率{skipped ? `（${skipped} 个账户无法换算）` : ""}</>
+                    : <>Estimated total: <b className="text-foreground">~{formatted} {fxTarget}</b> · indicative reference rate{skipped ? ` (${skipped} unmapped)` : ""}</>}
                 </p>
               );
             })()}
@@ -136,7 +141,7 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
               <ul className="overflow-hidden rounded-2xl border bg-card">
                 {s.accounts.map((a) => (
                   <li key={a.id} className="border-b last:border-b-0">
-                    <AccountRow a={a} d={d} institution={instOf(a)} showInstitution={by === "type"} onOpen={() => setOpen(a)} />
+                    <AccountRow a={a} d={d} zh={zh} institution={instOf(a)} showInstitution={by === "type"} onOpen={() => setOpen(a)} />
                   </li>
                 ))}
               </ul>
@@ -145,7 +150,7 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
         })}
       </div>
 
-      <AccountSheet a={open} d={d} institution={open ? instOf(open) : undefined} onClose={() => { setOpen(null); onCloseOpen?.(); }}
+      <AccountSheet a={open} d={d} zh={zh} institution={open ? instOf(open) : undefined} onClose={() => { setOpen(null); onCloseOpen?.(); }}
         onShowTransactions={(id) => { setOpen(null); onCloseOpen?.(); onShowTransactions(id); }} />
     </div>
   );
@@ -170,7 +175,7 @@ function Sparkline({ points, up }: { points: number[]; up: boolean }) {
   );
 }
 
-function AccountRow({ a, d, institution, showInstitution, onOpen }: { a: Account; d: Overview; institution?: Overview["institutions"][number]; showInstitution: boolean; onOpen: () => void }) {
+function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Account; d: Overview; zh: boolean; institution?: Overview["institutions"][number]; showInstitution: boolean; onOpen: () => void }) {
   const pts = seriesOf(d, a, 90).map((p) => p.value);
   const debt = isDebt(a);
   const month = seriesOf(d, a, 31);
@@ -181,12 +186,12 @@ function AccountRow({ a, d, institution, showInstitution, onOpen }: { a: Account
       <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="sm" className="sm:size-10 sm:text-sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{a.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? institution.name : kind(a)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
+        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? institution.name : kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
       </div>
       <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
-      <div className="w-24 text-right sm:w-32">
+      <div className="w-24 shrink-0 whitespace-nowrap text-right sm:w-32">
         <p className="tnum text-[13px] font-semibold sm:text-sm">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
-        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} 30d</p>}
+        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} {zh ? "30天" : "30d"}</p>}
       </div>
       <ChevronRight className="hidden size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground sm:block" />
     </button>
@@ -195,8 +200,8 @@ function AccountRow({ a, d, institution, showInstitution, onOpen }: { a: Account
 
 const RANGES = [["1M", 31], ["3M", 92], ["6M", 183], ["1Y", 366]] as const;
 
-function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
-  a: Account | null; d: Overview; institution?: Overview["institutions"][number]; onClose: () => void; onShowTransactions: (id: string) => void;
+function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions }: {
+  a: Account | null; d: Overview; zh: boolean; institution?: Overview["institutions"][number]; onClose: () => void; onShowTransactions: (id: string) => void;
 }) {
   const [range, setRange] = useState<string>("3M");
   if (!a) return <Sheet open={false} onOpenChange={() => onClose()}><SheetContent /></Sheet>;
@@ -205,16 +210,20 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
   const pts = seriesOf(d, a, days);
   const first = pts[0]?.value ?? a.balance_cents;
   const change = a.balance_cents - first;
-  const config = { value: { label: "Balance", color: debt ? "#f59e0b" : "#10b981" } } satisfies ChartConfig;
+  const config = { value: { label: zh ? "余额" : "Balance", color: debt ? "#f59e0b" : "#10b981" } } satisfies ChartConfig;
   const txns = d.transactions.filter((t) => t.account_id === a.id).slice(0, 12);
   const used = a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
+  const L = (en: string, cn: string) => (zh ? cn : en);
   const info: [string, string][] = [
-    ["Institution", institution?.name ?? "—"], ["Type", kind(a)], ["Account", a.mask ? `•• ${a.mask}` : "—"], ["Currency", a.currency],
-    ...(a.available_cents !== null ? [["Available", money(a.available_cents, a.currency, true)] as [string, string]] : []),
-    ...(a.limit_cents ? [["Credit limit", money(a.limit_cents, a.currency)] as [string, string]] : []),
-    ...(a.apr ? [["APR", `${a.apr.toFixed(2)}%`] as [string, string], ["Rough yearly cost", money(Math.abs(a.balance_cents) * a.apr / 100, a.currency)] as [string, string]] : []),
-    ...(a.apy ? [["APY", `${a.apy.toFixed(2)}%`] as [string, string], ["Rough yearly yield", money(Math.max(0, a.balance_cents) * a.apy / 100, a.currency)] as [string, string]] : []),
+    [L("Institution", "机构"), institution?.name ?? "—"], [L("Type", "类型"), kind(a, zh)], [L("Account", "账号"), a.mask ? `•• ${a.mask}` : "—"], [L("Currency", "币种"), a.currency],
+    ...(a.available_cents !== null ? [[L("Available", "可用"), money(a.available_cents, a.currency, true)] as [string, string]] : []),
+    ...(a.limit_cents ? [[L("Credit limit", "信用额度"), money(a.limit_cents, a.currency)] as [string, string]] : []),
+    ...(a.apr ? [[L("APR", "年利率"), `${a.apr.toFixed(2)}%`] as [string, string], [L("Rough yearly cost", "一年利息约"), money(Math.abs(a.balance_cents) * a.apr / 100, a.currency)] as [string, string]] : []),
+    ...(a.apy ? [[L("APY", "年化收益率"), `${a.apy.toFixed(2)}%`] as [string, string], [L("Rough yearly yield", "一年收益约"), money(Math.max(0, a.balance_cents) * a.apy / 100, a.currency)] as [string, string]] : []),
   ];
+  const rangeText = zh
+    ? (range === "1Y" ? "过去一年" : `过去 ${range.replace("M", "")} 个月`)
+    : (range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`);
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
@@ -223,18 +232,18 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
             <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="lg" />
             <div className="min-w-0">
               <SheetTitle className="truncate text-lg">{a.name}</SheetTitle>
-              <SheetDescription>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a)}{a.mask ? ` •• ${a.mask}` : ""}</SheetDescription>
+              <SheetDescription>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}</SheetDescription>
             </div>
           </div>
         </SheetHeader>
         <div className="space-y-8 px-6 py-6">
           <div className="grid items-end gap-5 sm:grid-cols-[1fr_200px]">
             <div className="min-w-0">
-              <p className="text-sm text-muted-foreground">{debt ? "Balance owed" : "Balance"}</p>
+              <p className="text-sm text-muted-foreground">{debt ? L("Balance owed", "欠款") : L("Balance", "余额")}</p>
               <p className="figure mt-1.5 text-[52px]"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
               {pts.length > 1 && (
                 <p className={cn("tnum mt-2 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
-                  {change >= 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} over {range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`}
+                  {zh ? `${rangeText}${change >= 0 ? "增加" : "减少"}了 ${money(Math.abs(change), a.currency)}` : `${change >= 0 ? "+" : "−"}${money(Math.abs(change), a.currency)} over ${rangeText}`}
                 </p>
               )}
             </div>
@@ -250,35 +259,35 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
                   </AreaChart>
                 </ChartContainer>
                 <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)} className="mt-1.5 w-full justify-between">
-                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-6 flex-1 rounded-full px-0 text-[11px] data-[state=on]:bg-foreground data-[state=on]:text-background">{k}</ToggleGroupItem>)}
+                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-6 flex-1 whitespace-nowrap rounded-full px-0 text-[11px] data-[state=on]:bg-foreground data-[state=on]:text-background">{zh ? (k === "1Y" ? "1年" : `${k.replace("M", "")}个月`) : k}</ToggleGroupItem>)}
                 </ToggleGroup>
               </div>
             )}
           </div>
           {used !== null && (
             <div>
-              <div className="flex justify-between text-sm"><span className="text-muted-foreground">Credit used</span><span className="tnum font-medium">{Math.round(used)}% of {money(a.limit_cents!, a.currency)}</span></div>
+              <div className="flex justify-between text-sm"><span className="text-muted-foreground">{L("Credit used", "已用额度")}</span><span className="tnum font-medium">{zh ? `${money(a.limit_cents!, a.currency)} 的 ${Math.round(used)}%` : `${Math.round(used)}% of ${money(a.limit_cents!, a.currency)}`}</span></div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", used >= 30 ? "bg-amber-400" : "bg-emerald-500")} style={{ width: `${used}%` }} /></div>
-              <p className="mt-1.5 text-xs text-muted-foreground">Keeping cards under 30% of the limit helps your credit score.</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">{L("Keeping cards under 30% of the limit helps your credit score.", "信用卡用量保持在额度的 30% 以下，对信用分有帮助。")}</p>
             </div>
           )}
           <div>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl bg-muted/50 p-4 text-sm">
               {info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="tnum mt-0.5 font-medium">{v}</dd></div>)}
             </dl>
-            {(a.apr || a.apy) && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Yearly cost or yield is a simple estimate from today's balance and rate, before compounding, fees, payments or rate changes.</p>}
+            {(a.apr || a.apy) && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{L("Yearly cost or yield is a simple estimate from today's balance and rate, before compounding, fees, payments or rate changes.", "一年的利息或收益按今天的余额和利率简单估算，没算复利、手续费、还款或利率变化。")}</p>}
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Recent transactions</h3>
-              {txns.length > 0 && <Button variant="ghost" size="sm" className="text-accent-foreground" onClick={() => onShowTransactions(a.id)}>View all <HoverArrow /></Button>}
+              <h3 className="text-sm font-semibold">{L("Recent transactions", "最近交易")}</h3>
+              {txns.length > 0 && <Button variant="ghost" size="sm" className="text-accent-foreground" onClick={() => onShowTransactions(a.id)}>{L("View all", "查看全部")} <HoverArrow /></Button>}
             </div>
-            {txns.length === 0 ? <p className="text-sm text-muted-foreground">No transactions on this account{a.group === "investments" ? "; its value moves with the market" : ""}.</p> : (
+            {txns.length === 0 ? <p className="text-sm text-muted-foreground">{zh ? `这个账户没有交易记录${a.group === "investments" ? "，它的价值随市场涨跌" : ""}。` : `No transactions on this account${a.group === "investments" ? "; its value moves with the market" : ""}.`}</p> : (
               <ul className="divide-y">
                 {txns.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 py-2.5">
                     <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="sm" />
-                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {t.category_name}</p></div>
+                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{merchantName(t.merchant || t.name, zh)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {catName(t.category_name, zh)}</p></div>
                     <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-emerald-600 dark:text-emerald-400")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
                   </li>
                 ))}

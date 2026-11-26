@@ -1,4 +1,4 @@
-export type Persona = { id: string; name: string; tagline: string; country: string; currency: string; tax_rate_pct: number };
+export type Persona = { id: string; name: string; tagline: string; name_zh?: string; tagline_zh?: string; country: string; currency: string; tax_rate_pct: number };
 
 export type Explanation = { text: string; source: "template" | "ai"; facts: Record<string, string>; ai_rejected: boolean };
 
@@ -47,7 +47,7 @@ export type Analysis = {
   labels: { id: string; name: string }[];
 };
 
-export type ApiError = { code: string; message: string; details: string[] };
+export type ApiError = { code: string; message: string; details: string[]; message_zh?: string; details_zh?: string[] };
 
 export type AnalyzeRequest = {
   transactions?: SmoothingRow[];
@@ -125,17 +125,17 @@ export type Overview = {
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
   prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[] };
 };
-export type ReviewMover = { id: string; name: string; cents: number; usual_cents: number; delta_cents: number };
-export type ReviewCharge = { id: string; date: string; merchant: string; raw_name: string; amount_cents: number; category_name: string; account_name: string; logo?: string | null };
+export type ReviewMover = { id: string; name: string; name_zh?: string; cents: number; usual_cents: number; delta_cents: number };
+export type ReviewCharge = { id: string; date: string; merchant: string; raw_name: string; amount_cents: number; category_name: string; category_name_zh?: string; account_name: string; logo?: string | null };
 export type MonthlyBrief = {
   month: string; partial: boolean; income_cents: number; spending_cents: number; net_cents: number; savings_rate: number | null;
   essentials_cents: number; flexible_cents: number; tax_fees_cents: number;
   prior_spending_avg_cents: number | null; spending_delta_cents: number | null;
   net_worth_end_cents: number | null; net_worth_delta_cents: number | null;
-  top_charges: ReviewCharge[]; movers_up: ReviewMover[]; movers_down: ReviewMover[]; summary: string;
+  top_charges: ReviewCharge[]; movers_up: ReviewMover[]; movers_down: ReviewMover[]; summary: string; summary_zh?: string;
 };
 export type SilentLeak = {
-  id: string; kind: "interest" | "price_up" | "fees"; title: string; detail: string; yearly_cents: number;
+  id: string; kind: "interest" | "price_up" | "fees"; title: string; detail: string; title_zh?: string; detail_zh?: string; merchant?: string; yearly_cents: number;
   action: "account" | "recurring" | "category"; target: string; manage_url?: string | null; logo?: string | null;
 };
 export type IdleCash = {
@@ -148,7 +148,7 @@ export type DebtItem = {
 export type MoneyAction = {
   id: string; kind: "idle_cash" | "debt" | "subscription_price" | "bank_fees";
   title: string; title_zh: string; detail: string; detail_zh: string; yearly_cents: number;
-  confidence: "high" | "medium" | "low"; surface: "planner" | "recurring" | "activity" | "review"; target: string; ask: string;
+  confidence: "high" | "medium" | "low"; surface: "planner" | "recurring" | "activity" | "review"; target: string; ask: string; ask_zh?: string;
 };
 export type ReviewHighlights = {
   archetype: string; archetype_zh: string;

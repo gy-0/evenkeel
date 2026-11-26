@@ -7,9 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { day, money, pretty } from "@/format";
+import { catName, day, money, pretty } from "@/format";
 import TxnSheet from "@/components/TxnSheet";
+import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { merchantName } from "@/lib/zh";
 
 const ALL = "__all";
 type KindFilter = "all" | "spending" | "income" | "large" | "transfers";
@@ -50,6 +52,9 @@ function downloadCsv(rows: Txn[], cur: string, asOf: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** A note Plainsight wrote itself ("Unrecognized · date") reads in the app's language; the user's own notes stay as typed. */
+const noteText = (note: string, zh: boolean) => (zh && note.startsWith("Unrecognized") ? note.replace("Unrecognized", "不认识这笔") : note);
+
 function timeRange(tf: TimeFilter, asOf: string): [string | null, string | null] {
   if (tf === "all") return [null, null];
   const [y, m] = asOf.split("-").map(Number);
@@ -64,12 +69,12 @@ function timeRange(tf: TimeFilter, asOf: string): [string | null, string | null]
   return [start, asOf];
 }
 
-const KIND_CHIPS: { id: KindFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "spending", label: "Spending" },
-  { id: "income", label: "Income" },
-  { id: "large", label: "$100+" },
-  { id: "transfers", label: "Transfers" },
+const KIND_CHIPS: { id: KindFilter; label: string; zh: string }[] = [
+  { id: "all", label: "All", zh: "全部" },
+  { id: "spending", label: "Spending", zh: "支出" },
+  { id: "income", label: "Income", zh: "收入" },
+  { id: "large", label: "$100+", zh: "$100 以上" },
+  { id: "transfers", label: "Transfers", zh: "转账" },
 ];
 
 export default function Activity({ d, initialAccount, initialQuery, initialCategory, onEdit, onRule, onSignUp, onAsk }: {
@@ -78,6 +83,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: () => void; onAsk?: (q: string) => void;
 }) {
   const cur = d.currency;
+  const zh = useAppLang()[0] === "zh";
+  const L = (en: string, cn: string) => (zh ? cn : en);
   const [editing, setEditing] = useState<Txn | null>(null);
   const [q, setQ] = useState(initialQuery ?? "");
   const [cat, setCat] = useState(initialCategory ?? ALL);
@@ -131,18 +138,20 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   return (
     <div>
       <PageHeader
-        title="Transactions"
-        description={`${rows.length.toLocaleString()} transactions${filtered ? ` · net ${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}` : ""}`}
+        title={L("Transactions", "交易明细")}
+        description={zh
+          ? `${rows.length.toLocaleString()} 笔交易${filtered ? ` · 净额 ${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}` : ""}`
+          : `${rows.length.toLocaleString()} transactions${filtered ? ` · net ${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}` : ""}`}
         actions={
           <div className="flex items-center gap-2">
             {filtered && (
               <Button variant="ghost" size="sm" onClick={clearFilters}>
-                <X className="size-3.5" />Clear filters
+                <X className="size-3.5" />{L("Clear filters", "清除筛选")}
               </Button>
             )}
             {rows.length > 0 && (
               <Button variant="outline" size="sm" className="rounded-full" onClick={() => downloadCsv(rows, netCur, d.as_of)}>
-                <Download className="size-3.5" />Export CSV
+                <Download className="size-3.5" />{L("Export CSV", "导出 CSV")}
               </Button>
             )}
           </div>
@@ -153,29 +162,29 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
         <div className="relative col-span-2 flex-1 sm:min-w-48">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" placeholder="Search merchants" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label="Search transactions" className="h-9 bg-card pl-9" />
+          <Input type="search" placeholder={L("Search merchants", "搜索商家")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label={L("Search transactions", "搜索交易")} className="h-9 bg-card pl-9" />
         </div>
         <Select value={cat} onValueChange={(v) => { setCat(v); setLimit(60); }}>
-          <SelectTrigger className="h-9 w-full bg-card sm:w-44" aria-label="Category"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>All categories</SelectItem>{cats.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+          <SelectTrigger className="h-9 w-full bg-card sm:w-44" aria-label={L("Category", "类别")}><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL}>{L("All categories", "全部类别")}</SelectItem>{cats.map((c) => <SelectItem key={c} value={c}>{catName(c, zh)}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={acct} onValueChange={(v) => { setAcct(v); setLimit(60); }}>
-          <SelectTrigger className="h-9 w-full bg-card sm:w-48" aria-label="Account"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>All accounts</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` •• ${a.mask}` : ""}</SelectItem>)}</SelectContent>
+          <SelectTrigger className="h-9 w-full bg-card sm:w-48" aria-label={L("Account", "账户")}><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL}>{L("All accounts", "全部账户")}</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` •• ${a.mask}` : ""}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={tf} onValueChange={(v) => { setTf(v as TimeFilter); setLimit(60); }}>
-          <SelectTrigger className="col-span-2 h-9 w-full bg-card sm:col-span-1 sm:w-36" aria-label="Timeframe"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="col-span-2 h-9 w-full bg-card sm:col-span-1 sm:w-36" aria-label={L("Timeframe", "时间范围")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All dates</SelectItem>
-            <SelectItem value="this_month">This month</SelectItem>
-            <SelectItem value="last_month">Last month</SelectItem>
-            <SelectItem value="last_90">Last 90 days</SelectItem>
+            <SelectItem value="all">{L("All dates", "全部时间")}</SelectItem>
+            <SelectItem value="this_month">{L("This month", "本月")}</SelectItem>
+            <SelectItem value="last_month">{L("Last month", "上个月")}</SelectItem>
+            <SelectItem value="last_90">{L("Last 90 days", "最近 90 天")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       {/* Quick filter chips */}
-      <div className="mb-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick transaction filters">
+      <div className="mb-4 flex flex-wrap items-center gap-1.5" role="group" aria-label={L("Quick transaction filters", "快速筛选")}>
         {KIND_CHIPS.map((c) => (
           <button
             key={c.id}
@@ -183,13 +192,13 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
             aria-pressed={kind === c.id}
             onClick={() => { setKind(c.id); setLimit(60); }}
             className={cn(
-              "h-7 rounded-full px-3 text-xs font-medium transition-colors",
+              "h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors",
               kind === c.id
                 ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]"
                 : "border bg-card text-muted-foreground hover:text-foreground",
             )}
           >
-            {c.label}
+            {zh ? c.zh : c.label}
           </button>
         ))}
       </div>
@@ -198,15 +207,15 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       {filtered && rows.length > 0 && (
         <div className="mb-5 grid grid-cols-3 gap-3 rounded-2xl border bg-card px-4 py-3.5 sm:px-5" aria-live="polite">
           <div>
-            <p className="text-xs text-muted-foreground">Total spent</p>
+            <p className="text-xs text-muted-foreground">{L("Total spent", "总支出")}</p>
             <p className="figure mt-1 text-[24px] sm:text-[28px]">{money(stats.spent, netCur, true)}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Money in</p>
+            <p className="text-xs text-muted-foreground">{L("Money in", "收入")}</p>
             <p className="figure mt-1 text-[24px] text-emerald-700 dark:text-emerald-400 sm:text-[28px]">{money(stats.earned, netCur, true)}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Avg. charge</p>
+            <p className="text-xs text-muted-foreground">{L("Avg. charge", "平均每笔")}</p>
             <p className="figure mt-1 text-[24px] sm:text-[28px]">{stats.outCount ? money(stats.avg, netCur, true) : "—"}</p>
           </div>
         </div>
@@ -215,8 +224,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       <div className="border-y">
         {groups.length === 0 && (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            <p>No transactions match.</p>
-            {filtered && <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={clearFilters}>Reset filters</Button>}
+            <p>{L("No transactions match.", "没有符合条件的交易。")}</p>
+            {filtered && <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={clearFilters}>{L("Reset filters", "重置筛选")}</Button>}
           </div>
         )}
         {groups.map(([date, ts]) => {
@@ -233,14 +242,14 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
                   const neutral = isNeutral(t);
                   return (
                     <li key={t.id} className="transition-colors hover:bg-muted/40">
-                      <button type="button" onClick={() => setEditing(t)} aria-label={`Open transaction details for ${pretty(t.merchant || t.name)}`}
+                      <button type="button" onClick={() => setEditing(t)} aria-label={zh ? `打开 ${merchantName(t.merchant || t.name, zh)} 的交易详情` : `Open transaction details for ${pretty(t.merchant || t.name)}`}
                         className="flex w-full items-center gap-3 px-1 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{pretty(t.merchant || t.name)}{t.pending && <Badge variant="outline" className="ml-2 h-5 text-[10px]">Pending</Badge>}</span>
-                          <span className="block truncate text-xs text-muted-foreground">{t.category_name} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${(t as Txn & { note?: string }).note}` : ""}{(t as Txn & { edited?: boolean }).edited ? " · edited" : ""}</span>
+                          <span className="block truncate text-sm font-medium">{merchantName(t.merchant || t.name, zh)}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{catName(t.category_name, zh)} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
-                        <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-400", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                        <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-400", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
                       </button>
                     </li>
                   );
@@ -249,7 +258,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
             </section>
           );
         })}
-        {rows.length > limit && <div className="border-t p-3 text-center"><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>Show more</Button></div>}
+        {rows.length > limit && <div className="border-t p-3 text-center"><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>{L("Show more", "显示更多")}</Button></div>}
       </div>
       <TxnSheet t={editing} d={d} onClose={() => setEditing(null)} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} onAsk={onAsk}
         onSearch={(text) => { setQ(text); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); window.scrollTo({ top: 0, behavior: "smooth" }); }} />

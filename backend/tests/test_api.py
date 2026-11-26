@@ -57,3 +57,21 @@ def test_demo_hero_snapshot_is_small_truthful_and_signed():
     assert len(d["subscriptions"]) == 3 and all(s["amount_cents"] > 0 for s in d["subscriptions"])
     assert d["safe_cents"] >= 0
     assert client.get("/api/demo_snapshot/nobody").status_code == 404
+
+
+def test_csv_errors_come_in_chinese_too():
+    r = client.post("/api/analyze", json={"source": "csv", "csv_text": "hello"})
+    err = r.json()["error"]
+    assert r.status_code == 422 and err["code"] == "csv_invalid"
+    assert err["message"].startswith("This doesn't look like")
+    assert err["message_zh"] == "这看起来不像银行的交易记录导出文件。"
+    assert len(err["details_zh"]) == len(err["details"])
+    assert all(any("一" <= c <= "鿿" for c in d) for d in err["details_zh"])
+
+
+def test_csv_row_problems_are_translated():
+    from plainsight import csvimport
+    rows = "Date,Description,Amount\n" + "\n".join(f"2026-01-{d:02d},Coffee {d},-4.50" for d in range(1, 21)) + "\nnot-a-date,Bad,-1\n"
+    _, notes, meta = csvimport.parse(rows)
+    assert notes and notes[0].startswith("Skipped 1 row")
+    assert meta["notes_zh"][0].startswith("跳过了 1 行") and "第 22 行" in meta["notes_zh"][0]

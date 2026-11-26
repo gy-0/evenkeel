@@ -19,14 +19,19 @@ class Persona:
     starting_buffer_cents: int
     prior_year_tax_cents: int
     opening_balance_cents: int
+    name_zh: str = ""       # the same label in Simplified Chinese, for the app's 中文 mode
+    tagline_zh: str = ""
 
 
 PERSONAS = {
     p.id: p
     for p in (
-        Persona("maya", "Maya, freelance product designer", "Portland, OR · 3-6 clients · big gaps between invoices", "US", "USD", 28.0, 400000, 1960000, 450000),
-        Persona("diego", "Diego, delivery rider + part-time barista", "Austin, TX · weekly app payouts + a small paycheck", "US", "USD", 18.0, 120000, 310000, 140000),
-        Persona("priya", "Priya & Sam, one salary + freelance translation", "Toronto, ON · CAD · Sam is salaried, Priya invoices", "CA", "CAD", 25.0, 500000, 1100000, 800000),
+        Persona("maya", "Maya, freelance product designer", "Portland, OR · 3-6 clients · big gaps between invoices", "US", "USD", 28.0, 400000, 1960000, 450000,
+                "Maya，自由职业产品设计师", "俄勒冈州波特兰 · 3 到 6 个客户 · 两笔款之间常常隔很久"),
+        Persona("diego", "Diego, delivery rider + part-time barista", "Austin, TX · weekly app payouts + a small paycheck", "US", "USD", 18.0, 120000, 310000, 140000,
+                "Diego，外卖骑手兼职咖啡师", "得州奥斯汀 · 平台每周结算 + 一份小额工资"),
+        Persona("priya", "Priya & Sam, one salary + freelance translation", "Toronto, ON · CAD · Sam is salaried, Priya invoices", "CA", "CAD", 25.0, 500000, 1100000, 800000,
+                "Priya 和 Sam，一份工资 + 自由翻译", "安大略省多伦多 · 加元 · Sam 拿工资，Priya 接单开发票"),
     )
 }
 

@@ -74,3 +74,53 @@ def test_free_to_spend_keeps_a_three_month_cushion_and_purchases_respect_it():
     a = advisor.purchase(o, o["transactions"], amount, 30, c["due_30_cents"])
     assert a["verdict"] == "stretch" and a["data"]["dips"]
     assert "cushion" in a["answer"]
+
+
+def _has_cjk(s: str) -> bool:
+    return any("一" <= ch <= "鿿" for ch in s)
+
+
+def test_every_brief_sentence_has_a_chinese_twin_with_the_same_figures():
+    import re
+    for pid in ("maya", "diego", "priya"):
+        h = households.build(pid, date(2026, 11, 25))
+        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        rev = o["review"]
+        for m in rev["months"]:
+            assert _has_cjk(m["summary_zh"])
+            # Chinese copy never invents a figure: every amount in it also appears in the English summary.
+            assert set(re.findall(r"C?\$[\d,.]*\d", m["summary_zh"])) <= set(re.findall(r"C?\$[\d,.]*\d", m["summary"]))
+            assert not re.search(r"[A-Za-z]{3,}", m["summary_zh"])
+            for mv in m["movers_up"] + m["movers_down"]:
+                assert _has_cjk(mv["name_zh"])
+            for t in m["top_charges"]:
+                assert _has_cjk(t["category_name_zh"])
+        for leak in rev["leaks"]["items"]:
+            assert _has_cjk(leak["title_zh"]) and _has_cjk(leak["detail_zh"])
+        for a in rev["actions"]["items"]:
+            assert _has_cjk(a["title_zh"]) and _has_cjk(a["detail_zh"]) and _has_cjk(a["ask_zh"])
+
+
+def test_chinese_summary_reads_naturally():
+    f = {"net_cents": 123_400, "partial": False}
+    up = [{"name_zh": "餐饮", "delta_cents": 20_000}]
+    assert review._summary_zh(f, 25, up, [], "USD") == "这个月存下了 $1,234，占收入的 25%。涨得最多的是餐饮，比平时多 $200。"
+    assert review._summary_zh({"net_cents": -5_000, "partial": True}, None, up, [], "CAD") == "本月到目前为止，支出比收入多了 C$50。"
+    down = [{"name_zh": "购物", "delta_cents": -6_000}]
+    assert review._summary_zh({"net_cents": 0, "partial": False}, None, [], down, "USD") == "这个月收支刚好打平。购物比平时少花了 $60。"
+
+
+def test_leak_titles_in_chinese_name_the_merchant_and_account():
+    h = households.build("maya", date(2026, 11, 25))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    by_kind = {it["kind"]: it for it in o["review"]["leaks"]["items"]}
+    assert by_kind["price_up"]["title_zh"] == "Netflix 涨价了"
+    assert by_kind["interest"]["title_zh"] == "Blue Cash Preferred 的利息"
+    assert by_kind["interest"]["detail_zh"].startswith("欠款 $") and "年利率 24.49%" in by_kind["interest"]["detail_zh"]
+
+
+def test_demo_personas_carry_chinese_labels():
+    from plainsight import synthetic
+    for p in synthetic.PERSONAS.values():
+        assert _has_cjk(p.name_zh) and _has_cjk(p.tagline_zh)
+        assert p.name_zh.startswith(p.name.split(",")[0].split(" ")[0])

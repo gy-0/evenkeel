@@ -69,8 +69,9 @@ class AnalyzeRequest(BaseModel):
     overrides: dict[str, str] | None = None
 
 
-def error(status: int, code: str, message: str, details: list[str] | None = None) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"error": {"code": code, "message": message, "details": details or []}})
+def error(status: int, code: str, message: str, details: list[str] | None = None, zh: dict | None = None) -> JSONResponse:
+    """`zh` optionally adds message_zh/details_zh so the app can show the error in Chinese."""
+    return JSONResponse(status_code=status, content={"error": {"code": code, "message": message, "details": details or [], **(zh or {})}})
 
 
 @app.get("/api/health")
@@ -268,7 +269,7 @@ def analyze(req: AnalyzeRequest):
     try:
         return service.run(req.source, req.persona_id, req.csv_text, req.settings, req.overrides, linked=req.transactions, linked_currency=req.currency)
     except csvimport.CsvError as exc:
-        return error(422, "csv_invalid", str(exc), exc.details)
+        return error(422, "csv_invalid", str(exc), exc.details, zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
     except engine.InsufficientHistory as exc:
         return error(422, "insufficient_history", str(exc))
     except (ValueError, TypeError) as exc:
@@ -496,7 +497,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
     except plaid.PlaidError as exc:
         return plaid_error(exc)
     except csvimport.CsvError as exc:
-        return error(422, "csv_invalid", str(exc), exc.details)
+        return error(422, "csv_invalid", str(exc), exc.details, zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
 
 
 def plaid_overview(fetched: list, as_of: date | None = None, edit=None) -> dict:
