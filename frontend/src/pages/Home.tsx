@@ -39,7 +39,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   const unknown = (d.source.kind === "csv" && !d.source.balance_known) || (missing.length > 0 && d.counts.accounts === 0);
   const [sheet, setSheet] = useState(false);
   const side = useSheetSide();
-  const who = (d.source.kind === "account" ? d.member?.name : (zh ? d.source.persona?.name_zh : undefined) ?? d.source.persona?.name)?.split(",")[0]?.trim();
+  const who = (d.source.kind === "account" ? d.member?.name : (zh ? d.source.persona?.name_zh : undefined) ?? d.source.persona?.name)?.split(/[,，]/)[0]?.trim();
   const name = who && who !== "Plainsight member" ? who : null;
 
   const onCta = (cta: string) => {

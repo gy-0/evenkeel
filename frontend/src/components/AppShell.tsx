@@ -243,7 +243,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
 export function SubNav<T extends string>({ label, items, value, onChange }: { label: string; items: Item<T>[]; value: T; onChange: (v: T) => void }) {
   const zh = useAppLang()[0] === "zh";
   return (
-    <nav aria-label={label} className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+    <nav aria-label={label} className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-28px),transparent)] sm:[mask-image:none]">
       <ul className="flex min-w-max gap-1 border-b">
         {items.map((it) => {
           const on = it.id === value;
