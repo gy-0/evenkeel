@@ -2,6 +2,20 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 45 — What if…: the life-decision sandbox is now a first-class Plan view, Plus-gated
+
+**Why.** The spec says the 24-month life-decision sandbox is a low-frequency feature that belongs under Plan → "假如…", and it's explicitly on the Plus feature list. In the app it was neither: buried as a tab inside the Planner page (three levels deep) and completely unpaywalled — the one feature on the paid list anyone could use in full for free.
+
+**Changed.**
+
+- Plan gains a fifth view, **What if…** (假如…), with its own route, subnav entry and page header. The framing is honest in one breath: "a life decision stretched over 24 months — built on your real income and spending, not guesses." The Planner loses its internal tabs and is purely the Debt & idle cash view, matching the IA.
+- **Plus gating.** Free members see the sandbox exactly as it would render with their own numbers behind a blur — the honest teaser, since a blurred abstraction sells nothing — with the upgrade card on top: what it is, the price, cancel-in-app and free-export honesty. Demo households and visitors get the full sandbox: a what-if you can actually touch is the best argument for the account.
+- Regression test now covers one honest behavior worth keeping explicit: Maya's cash really does cover a 3-month sabbatical, so no runway alarm fires — the warning appears only when it truly bites.
+
+**Verified.** E2E 93 passed (sandbox suite updated for the IA move plus new What-if view tests); typecheck and build green. Screenshots reviewed at desktop and phone widths. Deployed to production.
+
+**Left undone.** The upgrade door links straight to `/api/billing/checkout`, which still needs the owner's Dodo Payments keys (already on the pending-approval list) — until then the checkout endpoint errors honestly but converts nothing. The sandbox itself is client-side math (no server validation); acceptable since it never touches the core number, but a per-user saved-scenario feature would need a backend model if it ever ships.
+
 ## Batch 44 — Income confirmation: the member's word wins over the bank's filing
 
 **Why.** Banks file money-in as they see fit, and the product's core numbers rest on what counts as income: monthly income, the self-employment tax set-aside, the deposit rhythm that predicts the next paycheck, the safe-to-spend number itself. Three failures compounded: (1) there was no correction path at all — a misfiled deposit distorted everything downstream forever; (2) money back (refunds, rebates, tax refunds) filed as INCOME counted as income earned; (3) dividends, interest, pensions and unemployment filed under INCOME fed the quarterly-estimated-tax base even though they are never self-employment income.
