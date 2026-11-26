@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from . import advisor, ai
 from .config import env
 from .ask import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, parse_rules, window
+from .money import safe_for
 from .explain import NUM, money as fmt
 
 PERIOD_ENUM = list(PERIODS)
@@ -28,14 +29,15 @@ TOOLS = [
             "subcategory": {"type": "string", "enum": list(SUB_NAMES), "description": "Groceries or restaurants within food"},
             "merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}},
             "required": ["period"]}}},
-    {"type": "function", "function": {"name": "can_afford", "description": "Judge a purchase the way a financial planner would: cash left after bills due in the next N days, what share of a usual month's leftover it uses, how it compares with the user's typical spending on the same kind of thing and this month's total there, months of essentials their cash covers before and after, high-interest debt and income stability. Returns a verdict (no, tight, stretch, big, splurge, yes, comfortable) with reasons. Without an amount, returns the safe-to-spend figure. Use for any 'can I / should I buy / spend / is it OK' question.",
+    {"type": "function", "function": {"name": "safe_to_spend", "description": "The one 'safe to spend' number and every part of it: cash available, bills due before the next income, tax set aside (only for people who pay their own tax), the safety cushion, the date it lasts until, the next income and a per-day figure. Use for 'how much can I spend', 'what's left after bills / after tax', 'how much is free', '交完税还剩多少', '能放心花多少'.", "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "can_afford", "description": "Judge a purchase the way a financial planner would: against what's safe to spend until the next income (after bills, tax set aside and the cushion), what share of a usual month's leftover it uses, how it compares with the user's typical spending on the same kind of thing and this month's total there, months of essentials their cash covers before and after, high-interest debt and income stability. Returns a verdict (no, tight, stretch, big, splurge, yes, comfortable) with reasons. Without an amount, returns the safe-to-spend figure. Use for any 'can I / should I buy / spend / is it OK' question.",
         "parameters": {"type": "object", "properties": {
             "amount_dollars": {"type": "number"},
-            "days": {"type": "integer", "minimum": 1, "maximum": 90, "description": "How far ahead to count bills: 7 for this week, 30 if not said"},
+            "days": {"type": "integer", "minimum": 1, "maximum": 90, "description": "Ignored: bills are always counted up to the next income"},
             "category": {"type": "string", "enum": CATEGORY_ENUM, "description": "Plaid category of the purchase, e.g. GENERAL_MERCHANDISE for a phone or laptop, TRAVEL for a trip"},
             "subcategory": {"type": "string", "enum": list(SUB_NAMES), "description": "Restaurants for a dinner or meal out, groceries for food shopping"},
             "what": {"type": "string", "description": "Short English name of the thing, e.g. 'iPhone'"}},
-            "required": ["days"]}}},
+            "required": []}}},
     {"type": "function", "function": {"name": "financial_health", "description": "A planner's overview: average monthly income, spending, essentials, leftover and savings rate over recent months, months of essentials the cash covers, high-interest debt, income stability. Use for 'how am I doing', saving, budgeting, emergency fund, 'what should I improve' and general advice questions.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "upcoming_bills", "description": "Recurring bills and subscriptions expected in the next N days.",
         "parameters": {"type": "object", "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 90}}, "required": ["days"]}}},
@@ -50,7 +52,7 @@ TOOLS = [
     {"type": "function", "function": {"name": "cancel_saving", "description": "What cancelling one subscription saves a month and a year, the next charge date, any recent price rise and where to manage it. Use for 'what if I cancel X' or 'should I cancel X' questions.",
         "parameters": {"type": "object", "properties": {"merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}}, "required": ["merchant"]}}},
     {"type": "function", "function": {"name": "net_worth", "description": "Net worth, assets, debts and the change since last month.", "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {"name": "cash", "description": "Spendable cash, money set aside, and bills due in 30 days.", "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "cash", "description": "Cash in the accounts (before bills, tax or cushion), money set aside, bills due in 30 days, and the safe-to-spend number.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "spending_breakdown", "description": "This month's spending by category against the usual month.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "income", "description": "Money in for a month and the monthly average.",
         "parameters": {"type": "object", "properties": {"period": {"type": "string", "enum": ["this_month", "last_month"]}}, "required": ["period"]}}},
@@ -80,6 +82,7 @@ How to answer:
 - Never open two answers the same way. No stock openings ("Great question", "Yes —", "Here's the thing"): start with the fact or the call itself, and let the phrasing follow the question, so a month of use never feels like the same voice looped.
 - Be the planner, not a calculator. The user can already see their balance, so never answer a purchase question with just "yes, you have the money". Weigh it against their habits and plans: how it compares with what they usually spend on that, what it does to this month and to what they normally keep, their cushion, expensive debt, irregular income. Give a clear call and one practical suggestion where useful (wait until after a payment lands, cap the rest of the month, pay down the card first).
 - General money questions (budgeting, saving, debt, whether something is worth it) are in scope: answer them for this user's situation using financial_health and other tools. Only decline things unrelated to money, in one friendly sentence in the user's language.
+- Terms, used exactly: "safe to spend" (能放心花) is the one number from safe_to_spend = cash available − bills due before the next income − tax set aside (only for people who pay their own tax) − the safety cushion. "Cash available" (可用现金) is the balance before any of that. "Tax set aside" (预留税款) is an estimate already taken out of safe to spend. Never call cash, or cash minus bills, "safe", "free", "spare" or "after tax". For how much they can spend, what's left after bills or after tax, quote the safe-to-spend figure and its parts exactly as safe_to_spend gives them; if no tax is set aside, say so instead of implying it was.
 - No specific investment, tax or legal advice; never suggest moving money for them.
 Personality: {persona}
 Tool results may list "cards": ready-made visuals (charts, comparisons, timelines) whose numbers are already computed. Pick the ones that best back up your answer.
@@ -220,9 +223,11 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
             q.merchant = m
         if q.subcategory:
             q.category = "FOOD_AND_DRINK"
+    elif name == "safe_to_spend":
+        q = Query("afford")
     elif name == "can_afford":
         amt = args.get("amount_dollars")
-        q = Query("afford", days=max(1, min(90, int(args.get("days") or 7))),
+        q = Query("afford", days=max(1, min(90, int(args.get("days") or 30))),
                   amount_cents=int(round(float(amt) * 100)) if isinstance(amt, (int, float)) and amt > 0 else None)
         cat = args.get("category") if args.get("category") in CATEGORY_NAMES else None
         sub = args.get("subcategory") if args.get("subcategory") in SUB_NAMES else None
@@ -297,6 +302,15 @@ def _stray(text: str, allowed: set[str]) -> set[str]:
     return out
 
 
+def _quotes(text: str, cents: int) -> bool:
+    """Whether the reply states this amount (whole dollars at least, with or without a currency sign or cents)."""
+    whole = abs(cents) // 100
+    for n in (f"{whole:,}", str(whole)):
+        if re.search(rf"(?<![\d,.]){re.escape(n)}(?![\d,])", text or ""):
+            return True
+    return False
+
+
 _MARKUP_RE = re.compile(r"(?:DSML|<\s*\|\s*|<function_calls|<invoke\b|<parameter\b|<tool_call|</invoke>|function_calls>)", re.I)
 
 
@@ -369,6 +383,10 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
     seen_calls: set[tuple[str, str]] = set()
     retries = 1
     allowed = _numbers(question) | {n for h in (history or []) for n in _numbers(str(h.get("answer", "")) + " " + str(h.get("question", "")))}
+    # A question about what's safe to spend (no amount asked about) must be answered with that one number.
+    asked = parse_rules(question, txns)
+    wants_safe = asked.intent == "afford" and asked.amount_cents is None
+    safe_cents = safe_for(o, txns, hidden)["cents"] if wants_safe else 0
     for step in range(max_steps):
         # The last step offers no tools, so explicitly instruct the model to write the final JSON answer instead of emitting raw tool markup.
         is_last = step == max_steps - 1
@@ -399,6 +417,18 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             for _, _, r, _ in calls:
                 allowed |= _numbers(json.dumps(_brief(r), ensure_ascii=False))
             stray = _stray(text, allowed)
+            safe_text = fmt(safe_cents, o["currency"]) if wants_safe else None
+            if wants_safe and not stray and not _quotes(text, safe_cents):
+                # Every number may be a tool's and still be the wrong one ("after tax" quoting cash minus bills).
+                if retries > 0 and not is_last:
+                    retries -= 1
+                    messages += [{"role": "assistant", "content": raw},
+                                 {"role": "user", "content": f"(System check) This question is about what is safe to spend. Call safe_to_spend if you haven't, and quote its safe-to-spend figure {safe_text} and its parts; never call cash or cash minus bills safe or after tax. Same JSON format, same language."}]
+                    continue
+                res = _respond(question, Query("afford"), "llm", o, txns, hidden)
+                return {**res, "widgets": list(res.get("widgets", []))[:3], "router": "llm", "checked": False,
+                        "tools": [{"name": n, "args": a} for n, a, _, _ in calls],
+                        "followups": followups(Query("afford"), res, o) if lang == "English" else []}
             if stray and retries > 0 and not is_last:
                 # Ask once more instead of giving up: name the numbers that no tool produced.
                 retries -= 1

@@ -75,7 +75,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
         <p>{zh ? "估算不是承诺：债务利息会随余额下降，利率和价格也可能变化。" : "Estimates, not promises: debt interest falls as balances fall; APY and prices can change."}</p>
         {onAsk && (
           <Button size="sm" variant="outline" className="h-8 rounded-full border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white"
-            onClick={() => onAsk(zh ? "根据我的真实账户，先做什么最省钱？" : "Based on my real accounts, which money move should I do first?")}>
+            onClick={() => onAsk(zh ? items[0].ask_zh ?? "根据我的真实账户，先做什么最省钱？" : items[0].ask || "Based on my real accounts, which money move should I do first?")}>
             <Sparkles className="size-3.5 text-emerald-300" />{zh ? "问问怎么做" : "Ask how to do it"}
           </Button>
         )}

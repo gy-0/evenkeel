@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { CATEGORY_LABELS } from "@/format";
+import { CATEGORY_LABELS, catName } from "@/format";
 import { useAppLang } from "@/i18n";
 import { useTheme, type Theme } from "@/theme";
 
@@ -24,69 +24,79 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
   const [push, setPush] = useState<"off" | "on" | "unsupported" | "busy">(() => typeof Notification === "undefined" || !("serviceWorker" in navigator) ? "unsupported" : Notification.permission === "granted" ? "on" : "off");
   const [confirm, setConfirm] = useState(false);
   useEffect(() => { getJson<{ enabled: boolean }>("/api/billing/status").then(setBilling).catch(() => setBilling({ enabled: false })); }, []);
+  const dateFmt = (t: number, opts?: Intl.DateTimeFormatOptions) => new Date(t * 1000).toLocaleDateString(zh ? "zh-CN" : undefined, opts);
   const go = async (url: string, body: unknown = {}) => {
     try { const r = await postJson<{ url: string }>(url, body); window.location.href = r.url; } catch (e) { setError(e as ApiError); }
   };
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" description="Your account, plan, alerts and how Plainsight looks." />
+      <PageHeader title={zh ? "设置" : "Settings"} description={zh ? "你的账户、套餐、提醒，以及 Plainsight 的外观。" : "Your account, plan, alerts and how Plainsight looks."} />
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Fingerprint className="size-4" />Account</CardTitle>
-          <CardDescription>{m ? `Signed in as ${m.name} with a passkey. Member since ${new Date(m.created_at * 1000).toLocaleDateString(undefined, { month: "long", year: "numeric" })}.` : "You're browsing without an account: linked banks live only in this browser."}</CardDescription>
+          <CardTitle className="flex items-center gap-2"><Fingerprint className="size-4" />{zh ? "账户" : "Account"}</CardTitle>
+          <CardDescription>{m
+            ? (zh ? `你已用通行密钥登录为 ${m.name}，${dateFmt(m.created_at, { month: "long", year: "numeric" })}加入。` : `Signed in as ${m.name} with a passkey. Member since ${dateFmt(m.created_at, { month: "long", year: "numeric" })}.`)
+            : (zh ? "你现在没有登录账户：连接的银行只保存在这个浏览器里。" : "You're browsing without an account: linked banks live only in this browser.")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          {m ? <Button variant="outline" onClick={onSignOut}><LogOut />Sign out</Button> : <Button onClick={onSignUp}><Fingerprint />Create a free account</Button>}
+          {m ? <Button variant="outline" onClick={onSignOut}><LogOut />{zh ? "退出登录" : "Sign out"}</Button> : <Button onClick={onSignUp}><Fingerprint />{zh ? "免费创建账户" : "Create a free account"}</Button>}
         </CardContent>
       </Card>
 
       <Card className={m?.plan === "plus" ? "" : "relative overflow-hidden"}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-emerald-500" />Plan {m && <Badge variant={m.plan === "plus" ? "default" : "secondary"}>{m.plan === "plus" ? "Plus" : "Free"}</Badge>}</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-emerald-500" />{zh ? "套餐" : "Plan"} {m && <Badge variant={m.plan === "plus" ? "default" : "secondary"} className="shrink-0 whitespace-nowrap">{m.plan === "plus" ? "Plus" : zh ? "免费版" : "Free"}</Badge>}</CardTitle>
           <CardDescription>
             {m?.plan === "plus"
-              ? `Plus is active${m.plan_until ? ` until ${new Date(m.plan_until * 1000).toLocaleDateString()}` : ""}: unlimited banks, full history and unlimited Ask.`
-              : m?.limits ? `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} AI answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`
-              : "Plus unlocks every bank, your full history and unlimited Ask."}
+              ? (zh
+                ? `Plus 已开通${m.plan_until ? `，有效期到 ${dateFmt(m.plan_until)}` : ""}：不限银行数量、完整历史记录、Ask 不限次数。`
+                : `Plus is active${m.plan_until ? ` until ${dateFmt(m.plan_until)}` : ""}: unlimited banks, full history and unlimited Ask.`)
+              : m?.limits
+                ? (zh
+                  ? `免费版：最多 ${m.limits.banks} 家银行、${m.limits.days} 天历史记录、每月 ${m.limits.asks} 次 AI 回答（本月还剩 ${Math.max(0, m.limits.asks - m.asks_used)} 次）。`
+                  : `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} AI answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`)
+                : (zh ? "Plus 解锁所有银行、完整历史记录和不限次数的 Ask。" : "Plus unlocks every bank, your full history and unlimited Ask.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
           {m?.plan === "plus"
             ? billing?.enabled && m.plan_until
-              ? <Button variant="outline" onClick={() => go("/api/billing/portal")}><CreditCard />Manage subscription</Button>
-              : <span className="text-sm text-muted-foreground">Unlimited banks, full history and unlimited Ask are active on this account.</span>
+              ? <Button variant="outline" onClick={() => go("/api/billing/portal")}><CreditCard />{zh ? "管理订阅" : "Manage subscription"}</Button>
+              : <span className="text-sm text-muted-foreground">{zh ? "这个账户已开通不限银行、完整历史记录和不限次数的 Ask。" : "Unlimited banks, full history and unlimited Ask are active on this account."}</span>
             : billing?.enabled
               ? <>
-                  <Button onClick={() => (m ? go("/api/billing/checkout", { interval: "year" }) : onSignUp())}>Get Plus · $79.99 a year</Button>
-                  <Button variant="outline" onClick={() => (m ? go("/api/billing/checkout", { interval: "month" }) : onSignUp())}>$7.99 a month</Button>
-                  <span className="text-xs text-muted-foreground">Cancel any time from here.</span>
+                  <Button onClick={() => (m ? go("/api/billing/checkout", { interval: "year" }) : onSignUp())}>{zh ? "开通 Plus · 每年 $79.99" : "Get Plus · $79.99 a year"}</Button>
+                  <Button variant="outline" onClick={() => (m ? go("/api/billing/checkout", { interval: "month" }) : onSignUp())}>{zh ? "每月 $7.99" : "$7.99 a month"}</Button>
+                  <span className="text-xs text-muted-foreground">{zh ? "随时可以在这里取消。" : "Cancel any time from here."}</span>
                 </>
-              : <span className="text-sm text-muted-foreground">Plus is coming soon.</span>}
+              : <span className="text-sm text-muted-foreground">{zh ? "Plus 即将推出。" : "Plus is coming soon."}</span>}
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Bell className="size-4" />Alerts</CardTitle>
-          <CardDescription>Bills your cash can't cover, big bills tomorrow, price rises, unusual charges, money landing, and a Monday recap. {!m && "Alerts need an account, so Plainsight can check your banks while you're away."}</CardDescription>
+          <CardTitle className="flex items-center gap-2"><Bell className="size-4" />{zh ? "提醒" : "Alerts"}</CardTitle>
+          <CardDescription>{zh
+            ? `现金不够付的账单、明天要扣的大额账单、涨价、异常扣款、钱到账，以及每周一的回顾。${m ? "" : "提醒需要账户，这样你不在时 Plainsight 也能帮你看着银行。"}`
+            : <>Bills your cash can't cover, big bills tomorrow, price rises, unusual charges, money landing, and a Monday recap. {!m && "Alerts need an account, so Plainsight can check your banks while you're away."}</>}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
-          {push === "on" ? <span className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><Check className="size-4" />Notifications are on for this device</span>
-            : push === "unsupported" ? <span className="text-sm text-muted-foreground">This browser can't show notifications. On iPhone, add Plainsight to your Home Screen first (Share → Add to Home Screen).</span>
-            : <Button disabled={!m || push === "busy"} onClick={async () => { setPush("busy"); try { setPush((await enablePush()) ? "on" : "off"); } catch { setPush("off"); } }}><Bell />Turn on notifications</Button>}
+          {push === "on" ? <span className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><Check className="size-4" />{zh ? "这台设备已开启通知" : "Notifications are on for this device"}</span>
+            : push === "unsupported" ? <span className="text-sm text-muted-foreground">{zh ? "这个浏览器不能显示通知。在 iPhone 上，请先把 Plainsight 添加到主屏幕（分享 → 添加到主屏幕）。" : "This browser can't show notifications. On iPhone, add Plainsight to your Home Screen first (Share → Add to Home Screen)."}</span>
+            : <Button disabled={!m || push === "busy"} onClick={async () => { setPush("busy"); try { setPush((await enablePush()) ? "on" : "off"); } catch { setPush("off"); } }}><Bell />{zh ? "开启通知" : "Turn on notifications"}</Button>}
         </CardContent>
       </Card>
 
-      <PrivateAskCard />
+      <PrivateAskCard zh={zh} />
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">{theme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}Appearance</CardTitle>
+          <CardTitle className="flex items-center gap-2">{theme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}{zh ? "外观" : "Appearance"}</CardTitle>
         </CardHeader>
         <CardContent>
           <ToggleGroup type="single" value={theme} onValueChange={(v) => v && setTheme(v as Theme)} className="gap-1">
-            {(["light", "dark", "system"] as const).map((t) => <ToggleGroupItem key={t} value={t} className="h-8 rounded-full px-4 capitalize data-[state=on]:bg-foreground data-[state=on]:text-background">{t}</ToggleGroupItem>)}
+            {(["light", "dark", "system"] as const).map((t) => <ToggleGroupItem key={t} value={t} className="h-8 whitespace-nowrap rounded-full px-4 capitalize data-[state=on]:bg-foreground data-[state=on]:text-background">{zh ? { light: "浅色", dark: "深色", system: "跟随系统" }[t] : t}</ToggleGroupItem>)}
           </ToggleGroup>
         </CardContent>
       </Card>
@@ -113,7 +123,7 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
           <CardContent className="flex flex-wrap gap-2">
             {onPlanner && <Button variant="outline" onClick={onPlanner}><Compass />{zh ? "省钱与决策沙盘" : "Planner & scenarios"} <HoverArrow /></Button>}
             {onPrivacy && <Button variant="outline" onClick={onPrivacy}><ShieldCheck />{zh ? "打开隐私与数据" : "Open Privacy & data"} <HoverArrow /></Button>}
-            {onPaycheck && <Button variant="outline" onClick={onPaycheck}><HandCoins />{zh ? "发薪平滑 (Paycheck)" : "Income smoothing (Paycheck)"} <HoverArrow /></Button>}
+            {onPaycheck && <Button variant="outline" onClick={onPaycheck}><HandCoins />{zh ? "发薪平滑" : "Income smoothing (Paycheck)"} <HoverArrow /></Button>}
           </CardContent>
         </Card>
       )}
@@ -121,20 +131,22 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
       {m && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Wand2 className="size-4" />Rules</CardTitle>
-            <CardDescription>Applied to every past and future transaction whose name contains the text. Create one from any transaction.</CardDescription>
+            <CardTitle className="flex items-center gap-2"><Wand2 className="size-4" />{zh ? "规则" : "Rules"}</CardTitle>
+            <CardDescription>{zh ? "名称里包含这段文字的交易，过去和以后的都会按规则处理。在任意一笔交易里都能新建规则。" : "Applied to every past and future transaction whose name contains the text. Create one from any transaction."}</CardDescription>
           </CardHeader>
           <CardContent>
             {d.prefs?.rules.length ? (
               <ul className="divide-y rounded-lg border">
                 {d.prefs.rules.map((r, i) => (
                   <li key={r.match} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                    <span className="flex-1">Names containing <b>“{r.match}”</b>{r.merchant && <> → shown as <b>{r.merchant}</b></>}{r.category && <> → filed under <b>{CATEGORY_LABELS[r.category] ?? r.category}</b></>}</span>
-                    <Button variant="ghost" size="icon-sm" aria-label={`Delete rule ${r.match}`} onClick={() => onPrefs({ remove_rule: i })}><X /></Button>
+                    {zh
+                      ? <span className="flex-1">名称包含 <b>“{r.match}”</b>{r.merchant && <> → 显示为 <b>{r.merchant}</b></>}{r.category && <> → 归入 <b>{catName(CATEGORY_LABELS[r.category] ?? r.category, zh)}</b></>}</span>
+                      : <span className="flex-1">Names containing <b>“{r.match}”</b>{r.merchant && <> → shown as <b>{r.merchant}</b></>}{r.category && <> → filed under <b>{CATEGORY_LABELS[r.category] ?? r.category}</b></>}</span>}
+                    <Button variant="ghost" size="icon-sm" aria-label={zh ? `删除规则 ${r.match}` : `Delete rule ${r.match}`} onClick={() => onPrefs({ remove_rule: i })}><X /></Button>
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-muted-foreground">No rules yet.</p>}
+            ) : <p className="text-sm text-muted-foreground">{zh ? "还没有规则。" : "No rules yet."}</p>}
           </CardContent>
         </Card>
       )}
@@ -142,13 +154,13 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
       {m && (
         <Card className="border-destructive/30">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-destructive"><Trash2 className="size-4" />Delete account</CardTitle>
-            <CardDescription>Disconnects every bank at Plaid and erases your account, transactions, rules, goals and alerts. This can't be undone.</CardDescription>
+            <CardTitle className="flex items-center gap-2 text-destructive"><Trash2 className="size-4" />{zh ? "删除账户" : "Delete account"}</CardTitle>
+            <CardDescription>{zh ? "会在 Plaid 断开所有银行，并清除你的账户、交易、规则、目标和提醒。删除后无法恢复。" : "Disconnects every bank at Plaid and erases your account, transactions, rules, goals and alerts. This can't be undone."}</CardDescription>
           </CardHeader>
           <CardContent className="flex items-center gap-2">
             {confirm
-              ? <><Button variant="destructive" onClick={async () => { try { await postJson("/api/me", {}, "DELETE"); onDeleted(); } catch (e) { setError(e as ApiError); } }}>Yes, delete everything</Button><Button variant="ghost" onClick={() => setConfirm(false)}>Keep my account</Button></>
-              : <Button variant="outline" className="text-destructive" onClick={() => setConfirm(true)}>Delete my account</Button>}
+              ? <><Button variant="destructive" onClick={async () => { try { await postJson("/api/me", {}, "DELETE"); onDeleted(); } catch (e) { setError(e as ApiError); } }}>{zh ? "确定，全部删除" : "Yes, delete everything"}</Button><Button variant="ghost" onClick={() => setConfirm(false)}>{zh ? "保留我的账户" : "Keep my account"}</Button></>
+              : <Button variant="outline" className="text-destructive" onClick={() => setConfirm(true)}>{zh ? "删除我的账户" : "Delete my account"}</Button>}
           </CardContent>
         </Card>
       )}
@@ -158,16 +170,17 @@ export default function Settings({ d, onSignUp, onSignOut, onDeleted, onPrefs, s
 
 
 /** Private Ask: on by default. The AI gets aliases instead of names; turning it off sends real names for sharper wording. */
-function PrivateAskCard() {
+function PrivateAskCard({ zh }: { zh: boolean }) {
   const [on, setOn] = useState(() => { try { return localStorage.getItem("plainsight.private-ask") !== "0"; } catch { return true; } });
   const flip = () => { const next = !on; setOn(next); try { localStorage.setItem("plainsight.private-ask", next ? "1" : "0"); } catch { /* ignore */ } };
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-emerald-600" />Private Ask</CardTitle>
+        <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-emerald-600" />{zh ? "私密 Ask" : "Private Ask"}</CardTitle>
         <CardDescription>
-          When this is on, the AI that writes Ask's answers sees aliases like “Merchant C” and “Account B” instead of your merchant, account and bank names, and never sees account numbers.
-          Plainsight puts the real names back on its own server. The figures it needs, such as amounts and dates, are still sent.
+          {zh
+            ? "Ask 的回答由第三方 AI 模型撰写。开启后，它只看到“商家 C”“账户 B”这样的化名，看不到你的商家、账户和银行名称，也从不接触账号或银行登录信息。真实名称由 Plainsight 在自己的服务器上换回。回答需要的数字（比如金额和日期）都是代码算好再发过去的，AI 从不做计算。"
+            : "A third-party AI model writes Ask's replies. When this is on, it sees aliases like “Merchant C” and “Account B” instead of your merchant, account and bank names, and never sees account numbers or bank logins. Plainsight puts the real names back on its own server. The figures it needs, such as amounts and dates, are computed by code and still sent; the AI never does the arithmetic."}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -175,7 +188,7 @@ function PrivateAskCard() {
           <span className={on ? "relative h-6 w-11 rounded-full bg-emerald-500 transition-colors" : "relative h-6 w-11 rounded-full bg-muted transition-colors"}>
             <span className={on ? "absolute left-[22px] top-0.5 size-5 rounded-full bg-white shadow transition-all" : "absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-all"} />
           </span>
-          {on ? "On: names stay with Plainsight" : "Off: the AI sees real names"}
+          {on ? (zh ? "已开启：名称只留在 Plainsight" : "On: names stay with Plainsight") : (zh ? "已关闭：AI 会看到真实名称" : "Off: the AI sees real names")}
         </button>
       </CardContent>
     </Card>

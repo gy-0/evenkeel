@@ -421,8 +421,11 @@ def pair_card_payments(txns: list[dict]) -> None:
 
 
 def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], currency: str, as_of: date | None = None,
-             streams: list[dict] | None = None) -> dict:
-    """Totals cover only accounts in `currency`; accounts in another currency are listed but never summed or converted."""
+             streams: list[dict] | None = None, settings: dict | None = None) -> dict:
+    """Totals cover only accounts in `currency`; accounts in another currency are listed but never summed or converted.
+
+    `settings` carries the user's own choices for the safe-to-spend number: {"hidden": [bill keys], "tax": {...},
+    "cushion_months": float}. Anything missing is worked out from the data (see `safe_to_spend`)."""
     as_of = as_of or max((date.fromisoformat(t["date"]) for t in txns), default=date.today())
     all_accts = {a["id"]: {**a, "group": group_of(a), "currency": a.get("currency") or currency} for a in accounts}
     for t in txns:
@@ -576,17 +579,227 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "other_currencies": foreign,
         "counts": {"transactions": len(txns), "accounts": len(accts)},
     }
+    # Safe to spend: the one number every screen, Ask, the purchase check and alerts read. Computed before the
+    # forecast and the review so both can quote it.
+    settings = settings or {}
+    apply_safe(result, home_txns, hidden=settings.get("hidden"), tax=settings.get("tax"), cushion_months=settings.get("cushion_months"))
     result["forecast"] = forecast(result, home_txns)
     result["review"] = build_review(result, home_txns)
-    # Free to spend: cash, less the bills due in 30 days, less a safety cushion of three months of essentials.
-    # One definition, used by the home brief, the purchase check and Ask, so they never disagree.
-    essentials = ((result["review"] or {}).get("profile") or {}).get("essentials_cents") or 0
-    cushion = CUSHION_MONTHS * max(0, essentials)
-    result["cash"].update({"cushion_cents": cushion, "cushion_months": CUSHION_MONTHS, "free_cents": available - due_30 - cushion})
     return result
 
 
-CUSHION_MONTHS = 3  # months of essentials kept aside before anything counts as free to spend
+DEFAULT_TAX_RATE_PCT = 25
+MAX_TAX_RATE_PCT = 60
+NEXT_INCOME_DAYS = 45      # how far ahead a predicted paycheck may be to count as "the next money in"
+FALLBACK_DAYS = 30         # the horizon when no income can be predicted
+PROVISIONAL_DAYS = 60      # less history than this and the number is marked provisional
+WAGES = re.compile(r"payroll|dir(ect)? dep|salary", re.I)
+
+
+def clean_tax(tax: object) -> dict | None:
+    """The user's tax setting, validated: {"self_employed": True | False | None (work it out), "rate_pct": 0-60}."""
+    if not isinstance(tax, dict):
+        return None
+    se = tax.get("self_employed")
+    rate = tax.get("rate_pct")
+    if isinstance(rate, float) and rate.is_integer():
+        rate = int(rate)
+    if not isinstance(rate, int) or isinstance(rate, bool) or not 0 <= rate <= MAX_TAX_RATE_PCT:
+        rate = DEFAULT_TAX_RATE_PCT
+    return {"self_employed": se if isinstance(se, bool) else None, "rate_pct": rate}
+
+
+def clean_cushion_months(v: object) -> float | None:
+    """A cushion override in months of essentials: 0 to 6, in half-month steps. None means "work it out"."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or not 0 <= v <= 6:
+        return None
+    return round(v * 2) / 2
+
+
+def _is_wage(t: dict) -> bool:
+    return (t.get("subcategory") or "").startswith("INCOME_WAGES") or bool(WAGES.search(f"{t.get('merchant') or ''} {t['name']}"))
+
+
+def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict], txns: list[dict], essentials_cents: int,
+                  irregular: bool, accounts: list[dict] | None = None, hidden: set[str] | list[str] | None = None,
+                  tax: dict | None = None, cushion_months: float | None = None) -> dict:
+    """How much is safe to spend until money next comes in. Integer cents throughout.
+
+        cents = cash − bills − tax − cushion
+
+    - until: the earliest predicted steady income (the same paychecks the 30-day forecast counts) after today and
+      within 45 days; when none can be predicted, today + 30 days ("30d").
+    - cash: spendable cash (`available_cents`: checking and savings, without CDs, HSAs or tax-earmarked accounts).
+    - bills: every recurring outflow due from today through `until` (bills the user ignored are left out), plus any
+      later bills within 30 days that the predicted income landing before them won't cover (`bills_after_income_cents`),
+      so a small paycheck tomorrow can't make next week's rent look spendable today.
+    - tax: only when the user pays their own tax. `tax.self_employed` None means detect it: True when estimated-tax
+      payments are found. The set-aside is an estimate: rate (default 25%) × income received since the latest
+      estimated-tax payment (or since the start of the quarter when there is none), wages left out because their tax
+      is withheld; never less than an estimated-tax payment already due within the window; minus what already sits
+      in a tax savings account. Estimated-tax payments are then not counted again as bills. When the user doesn't
+      pay their own tax, detected tax payments stay ordinary bills.
+    - cushion: months of essentials (living costs without tax), 1 for steady income and 2 when income is irregular,
+      unless the user chose 0-6 months.
+    - provisional: fewer than 60 days of history behind it.
+    """
+    from .plan import _deposit_label, paychecks  # late import: plan builds on this module
+
+    hidden = set(hidden or ())
+    tax = clean_tax(tax) or {"self_employed": None, "rate_pct": DEFAULT_TAX_RATE_PCT}
+    posted = [t for t in txns if not t.get("pending")]
+
+    # Next money in.
+    pays = paychecks(posted, as_of)
+    incoming: list[tuple[date, int, str]] = []
+    for p in pays:
+        d = date.fromisoformat(p["next_date"])
+        while d <= as_of + timedelta(days=NEXT_INCOME_DAYS):
+            if d > as_of:
+                incoming.append((d, p["amount_cents"], p["merchant"]))
+            d = next_charge(p, d)
+    incoming.sort(key=lambda x: (x[0], -x[1]))
+    if incoming:
+        until, kind = incoming[0][0], "income"
+        next_income = {"merchant": _deposit_label(incoming[0][2]), "cents": incoming[0][1], "date": until.isoformat()}
+    else:
+        until, kind, next_income = as_of + timedelta(days=FALLBACK_DAYS), "30d", None
+    days = max(1, (until - as_of).days)
+
+    # Who pays their own tax.
+    tax_items = [r for r in recurring_items if r.get("kind") == "tax" and f'{r["account_id"]}|{r["merchant"]}' not in hidden]
+    detected = bool(tax_items)
+    self_employed = tax["self_employed"] if tax["self_employed"] is not None else detected
+
+    # Bills through `until`, then later bills the income before them won't cover.
+    end = max(until, as_of + timedelta(days=FALLBACK_DAYS))
+    by_day: dict[date, int] = defaultdict(int)
+    bill_rows: list[dict] = []
+    tax_due_in_window = 0
+    for r in recurring_items:
+        if f'{r["account_id"]}|{r["merchant"]}' in hidden:
+            continue
+        d = date.fromisoformat(r["next_date"])
+        while d < as_of:
+            d = next_charge(r, d)
+        while d <= end:
+            if r.get("kind") == "tax" and self_employed:
+                tax_due_in_window = max(tax_due_in_window, r["amount_cents"])
+            else:
+                by_day[d] += r["amount_cents"]
+                if d <= until:
+                    bill_rows.append({"merchant": r["merchant"], "cents": r["amount_cents"], "date": d.isoformat(),
+                                      "account_id": r["account_id"], "logo": r.get("logo"), "kind": r.get("kind", "bill")})
+            d = next_charge(r, d)
+    bills_by_until = sum(v for d, v in by_day.items() if d <= until)
+    later = 0
+    if kind == "income":
+        income_by_day: dict[date, int] = defaultdict(int)
+        for d, cents, _ in incoming:
+            income_by_day[d] += cents
+        running = 0
+        d = until
+        while d <= end:
+            running += income_by_day.get(d, 0)
+            if d > until:
+                running -= by_day.get(d, 0)
+            later = max(later, -running)
+            d += timedelta(days=1)
+    bill_rows.sort(key=lambda b: (b["date"], -b["cents"]))
+
+    # Tax set aside (estimate).
+    tax_estimate = tax_held = 0
+    if self_employed:
+        paid = [r["last_date"] for r in tax_items if r.get("last_date")]
+        if paid:
+            since = date.fromisoformat(max(paid))
+        else:
+            since = date(as_of.year, 3 * ((as_of.month - 1) // 3) + 1, 1) - timedelta(days=1)
+        base = sum(t["amount_cents"] for t in posted if t["amount_cents"] > 0 and t["category"] == "INCOME" and counts_as_flow(t)
+                   and since < date.fromisoformat(t["date"]) <= as_of and not _is_wage(t))
+        tax_estimate = max(base * tax["rate_pct"] // 100, tax_due_in_window)
+        tax_held = sum(a["balance_cents"] for a in accounts or [] if a.get("group") == "cash" and a.get("reserved")
+                       and re.search(r"\btax", a.get("name") or "", re.I) and a["balance_cents"] > 0)
+    tax_cents = max(0, tax_estimate - tax_held)
+
+    # Safety cushion.
+    chosen = clean_cushion_months(cushion_months)
+    months = chosen if chosen is not None else (2.0 if irregular else 1.0)
+    cushion = max(0, essentials_cents) * int(months * 2) // 2
+
+    bills = bills_by_until + later
+    cents = available_cents - bills - tax_cents - cushion
+
+    # How much history this rests on.
+    first = min((date.fromisoformat(t["date"]) for t in posted), default=None)
+    history_days = (as_of - first).days + 1 if first else 0
+    reason = reason_zh = None
+    if not first:
+        reason, reason_zh = "No transactions yet, so bills and income can't be predicted.", "还没有交易记录，无法预测账单和收入。"
+    elif history_days < PROVISIONAL_DAYS:
+        reason = f"Only {history_days} days of history so far; bills and income may be missing until there are {PROVISIONAL_DAYS}."
+        reason_zh = f"目前只有 {history_days} 天的记录，满 {PROVISIONAL_DAYS} 天前可能漏掉部分账单和收入。"
+
+    return {
+        "cents": cents,
+        "until": until.isoformat(),
+        "until_kind": kind,
+        "next_income": next_income,
+        "days": days,
+        "per_day_cents": max(0, cents) // days,
+        "cash_cents": available_cents,
+        "bills_cents": bills,
+        "bills_after_income_cents": later,
+        "bills": bill_rows,
+        "tax_cents": tax_cents,
+        "tax_estimate_cents": tax_estimate,
+        "tax_held_cents": tax_held,
+        "tax_rate_pct": tax["rate_pct"],
+        "self_employed": self_employed,
+        "self_employed_source": "user" if tax["self_employed"] is not None else ("detected" if detected else "default"),
+        "cushion_cents": cushion,
+        "cushion_months": months,
+        "cushion_source": "user" if chosen is not None else "auto",
+        "essentials_cents": max(0, essentials_cents),
+        "irregular": irregular,
+        "history_days": history_days,
+        "provisional": reason is not None,
+        "provisional_reason": reason,
+        "provisional_reason_zh": reason_zh,
+        "settings": {"tax": {"self_employed": tax["self_employed"], "rate_pct": tax["rate_pct"]}, "cushion_months": chosen,
+                     "hidden": sorted(hidden)},
+    }
+
+
+def _profile_essentials(o: dict, txns: list[dict]) -> int:
+    from .advisor import profile  # late import: advisor builds on this module
+    return profile(o, txns)["essentials_ex_tax_cents"]
+
+
+def apply_safe(o: dict, txns: list[dict], hidden: set[str] | list[str] | None = None, tax: dict | None = None,
+               cushion_months: float | None = None) -> dict:
+    """Compute the safe-to-spend number for an overview and store it on `o["cash"]` (with the legacy mirrors
+    free_cents, cushion_cents and cushion_months). Returns it."""
+    safe = safe_to_spend(date.fromisoformat(o["as_of"]), o["cash"]["available_cents"], o.get("recurring", []), txns,
+                         _profile_essentials(o, txns), bool(o.get("income", {}).get("irregular")), o.get("accounts"),
+                         hidden=hidden, tax=tax, cushion_months=cushion_months)
+    o["cash"].update({"safe": safe, "free_cents": safe["cents"], "cushion_cents": safe["cushion_cents"], "cushion_months": safe["cushion_months"]})
+    return safe
+
+
+def safe_for(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
+    """The overview's safe-to-spend number. Recomputed, with the same tax and cushion settings, only when the caller
+    ignores bills the stored number still counts."""
+    safe = o["cash"].get("safe")
+    if safe is None:
+        return apply_safe(o, txns, hidden=hidden)
+    have = set(safe["settings"]["hidden"])
+    if not hidden or set(hidden) <= have:
+        return safe
+    st = safe["settings"]
+    return safe_to_spend(date.fromisoformat(o["as_of"]), o["cash"]["available_cents"], o.get("recurring", []), txns,
+                         _profile_essentials(o, txns), bool(o.get("income", {}).get("irregular")), o.get("accounts"),
+                         hidden=have | set(hidden), tax=st["tax"], cushion_months=st["cushion_months"])
 
 
 def daily_balances(accts: dict[str, dict], txns: list[dict], as_of: date, max_days: int = 366) -> tuple[list[str], dict[str, list[int]]]:

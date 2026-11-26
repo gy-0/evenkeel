@@ -80,7 +80,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
   useEffect(() => setRate(String(savedRate)), [savedRate]);
   const [saving, setSaving] = useState(false);
   // One month of essentials, in cents, from the cushion the calculation used (or the six-month profile).
-  const perMonth = safe.cushion_months > 0 ? Math.round(safe.cushion_cents / safe.cushion_months) : d.review?.profile.essentials_cents ?? 0;
+  const perMonth = safe.essentials_cents > 0 ? safe.essentials_cents : safe.cushion_months > 0 ? Math.round(safe.cushion_cents / safe.cushion_months) : d.review?.profile.essentials_cents ?? 0;
   const cushion = months === safe.cushion_months ? safe.cushion_cents : Math.round(perMonth * months);
   const preview = safe.cash_cents - safe.bills_cents - safe.tax_cents - cushion;
   // The slider previews instantly; the saved setting (and the server's own calculation) follows half a second later.
@@ -91,7 +91,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
   }, [months]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveTax = async (on: boolean, pct: number) => {
     setSaving(true);
-    await onSettings({ tax: { self_employed: on, rate_pct: Math.min(60, Math.max(0, Math.round(pct * 10) / 10)) } });
+    await onSettings({ tax: { self_employed: on, rate_pct: Math.min(60, Math.max(0, Math.round(pct))) } });
     setSaving(false);
   };
   const rows: [string, string, number][] = [
@@ -117,7 +117,10 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
               className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-emerald-600" />
             <span className="tnum w-24 shrink-0 text-right font-display text-[28px] leading-none">{months}<span className="ml-1 font-sans text-sm text-muted-foreground">{zh ? "个月" : months === 1 ? "month" : "months"}</span></span>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">{suggested}</p>
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span>{safe.cushion_source === "user" ? (zh ? "这是你自己设的月数。" : "You chose this.") : (zh ? "自动设置。" : "Set automatically.")} {suggested}</span>
+            {safe.cushion_source === "user" && <button type="button" onClick={() => onSettings({ cushion_months: undefined })} className="font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300">{zh ? "改回自动" : "Back to automatic"}</button>}
+          </p>
         </section>
 
         <section aria-label={zh ? "税" : "Taxes"} className="border-t pt-8">
@@ -131,11 +134,13 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
               <span className={cn("inline-block size-5 rounded-full bg-white shadow transition-transform", selfEmployed ? "translate-x-5.5" : "translate-x-0.5")} />
             </button>
           </div>
+          {safe.self_employed_source === "detected" && <p className="mt-3 text-xs text-muted-foreground">{zh ? "我们在你的记录里看到了预缴税款，所以自动打开了。" : "Turned on because your history shows estimated tax payments."}</p>}
+          {safe.tax_held_cents > 0 && <p className="mt-2 text-xs text-muted-foreground">{zh ? `已经有 ${money(safe.tax_held_cents, cur)} 存在报税专用账户里，这部分不再重复扣。` : `${money(safe.tax_held_cents, cur)} already sits in a tax savings account, so it isn't counted twice.`}</p>}
           {selfEmployed && (
             <form className="mt-5 flex items-center gap-3" onSubmit={(e) => { e.preventDefault(); saveTax(true, Number(rate)); }}>
               <label htmlFor="tax-rate" className="text-sm">{zh ? "预留税率" : "Set aside"}</label>
               <div className="relative">
-                <input id="tax-rate" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, "").slice(0, 4))}
+                <input id="tax-rate" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
                   onBlur={() => Number(rate) !== savedRate && saveTax(true, Number(rate) || 0)}
                   className="tnum h-9 w-20 rounded-lg border bg-background pl-3 pr-7 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-emerald-400" />
                 <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>

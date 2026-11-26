@@ -63,14 +63,14 @@ function renderPng(params: {
   // Brand & Month header
   ctx.fillStyle = t.canvasAccent;
   ctx.font = "600 24px 'Instrument Sans', system-ui, sans-serif";
-  ctx.fillText("PLAINSIGHT · MONEY BRIEF", pad, 108);
+  ctx.fillText(zh ? "Plainsight · 月度简报" : "Plainsight · Money brief", pad, 108);
   ctx.fillStyle = t.canvasMuted;
   ctx.textAlign = "right";
   ctx.fillText(month(brief.month, false), W - pad, 108);
   ctx.textAlign = "left";
 
   // Archetype headline
-  const archetype = hi ? (zh ? hi.archetype_zh : hi.archetype) : (zh ? "财务体检卡" : "Money Snapshot");
+  const archetype = hi ? (zh ? hi.archetype_zh : hi.archetype) : (zh ? "财务体检卡" : "Money snapshot");
   ctx.fillStyle = t.canvasFg;
   ctx.font = "400 76px 'Instrument Serif', Georgia, serif";
   ctx.fillText(archetype, pad, 212);
@@ -78,7 +78,7 @@ function renderPng(params: {
   // Hero metric (privacy-safe ratio vs real dollars)
   const sr = rev.profile.savings_rate;
   const heroLabel = hideAmounts
-    ? (zh ? "近 6 个月平均储蓄率" : "6-MONTH SAVINGS RATE")
+    ? (zh ? "近 6 个月平均储蓄率" : "6-month savings rate")
     : (zh ? `${month(brief.month, false)} 净结余` : `Kept in ${month(brief.month, false)}`);
   const heroVal = hideAmounts
     ? (sr !== null ? `${sr}%` : "—")
@@ -98,14 +98,14 @@ function renderPng(params: {
       v: rev.profile.cushion_months !== null ? `${rev.profile.cushion_months} ${zh ? "个月" : "mo"}` : "—",
     },
     {
-      k: zh ? "订阅数量" : "SUBSCRIPTIONS",
+      k: zh ? "订阅数量" : "Subscriptions",
       v: `${hi?.subscriptions_count ?? 0}`,
     },
     {
       k: hideAmounts ? (zh ? "必需开支占比" : "Share on essentials") : (zh ? "隐形年化漏水" : "Silent leaks"),
       v: hideAmounts
         ? `${Math.round((rev.profile.essentials_cents / Math.max(rev.profile.income_cents || rev.profile.spending_cents, 1)) * 100)}%`
-        : `${money(rev.leaks.total_yearly_cents, cur)}/yr`,
+        : `${money(rev.leaks.total_yearly_cents, cur)}${zh ? "/年" : "/yr"}`,
     },
   ];
   const cardW = (W - pad * 2 - 40) / 3;
@@ -196,10 +196,10 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
 
         {/* Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Card theme">
+          <div className="flex items-center gap-1.5" role="group" aria-label={zh ? "卡片主题" : "Card theme"}>
             {(Object.keys(THEMES) as Palette[]).map((p) => (
               <button key={p} type="button" onClick={() => setPalette(p)} aria-pressed={palette === p}
-                className={cn("h-7 rounded-full border px-3 text-xs font-medium transition-colors",
+                className={cn("h-7 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors",
                   palette === p ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]" : "bg-card text-muted-foreground hover:text-foreground")}>
                 {zh ? THEMES[p].nameZh : THEMES[p].name}
               </button>
@@ -209,7 +209,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
             type="button"
             aria-pressed={hideAmounts}
             onClick={() => setHideAmounts((v) => !v)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium transition-colors hover:bg-muted"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border bg-card px-3 text-xs font-medium transition-colors hover:bg-muted"
           >
             {hideAmounts ? <EyeOff className="size-3.5 text-brand" /> : <Eye className="size-3.5 text-muted-foreground" />}
             {hideAmounts ? (zh ? "已隐藏金额" : "Amounts hidden") : (zh ? "显示真实金额" : "Showing amounts")}
@@ -217,14 +217,14 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
         </div>
 
         {/* Live Card Preview */}
-        <div className={cn("relative overflow-hidden rounded-2xl p-6 shadow-float", t.bg)} aria-label="Share card preview">
+        <div className={cn("relative overflow-hidden rounded-2xl p-6 shadow-float", t.bg)} aria-label={zh ? "分享卡预览" : "Share card preview"}>
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span className={t.accent}>Plainsight · Money Brief</span>
+            <span className={t.accent}>{zh ? "Plainsight · 月度简报" : "Plainsight · Money brief"}</span>
             <span className={t.muted}>{month(brief.month, false)}</span>
           </div>
 
           <p className={cn("mt-3 font-display text-[32px] leading-none", t.fg)}>
-            {hi ? (zh ? hi.archetype_zh : hi.archetype) : (zh ? "财务体检卡" : "Money Snapshot")}
+            {hi ? (zh ? hi.archetype_zh : hi.archetype) : (zh ? "财务体检卡" : "Money snapshot")}
           </p>
 
           <div className="mt-5">
@@ -242,7 +242,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
             {[
               [zh ? "现金缓冲" : "Cushion", rev.profile.cushion_months !== null ? `${rev.profile.cushion_months} ${zh ? "月" : "mo"}` : "—"],
               [zh ? "订阅数" : "Subscriptions", String(hi?.subscriptions_count ?? 0)],
-              [hideAmounts ? (zh ? "必需占比" : "Essentials") : (zh ? "年化漏水" : "Silent leaks"), hideAmounts ? `${essShare}%` : `${money(rev.leaks.total_yearly_cents, cur)}/yr`],
+              [hideAmounts ? (zh ? "必需占比" : "Essentials") : (zh ? "年化漏水" : "Silent leaks"), hideAmounts ? `${essShare}%` : `${money(rev.leaks.total_yearly_cents, cur)}${zh ? "/年" : "/yr"}`],
             ].map(([k, v]) => (
               <div key={k} className={cn("rounded-xl px-3 py-2.5", t.chip)}>
                 <p className={cn("text-[10px]", t.muted)}>{k}</p>
@@ -270,7 +270,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
           )}
 
           <div className={cn("mt-5 flex items-center justify-between border-t border-current/10 pt-3 text-[10px]", t.muted)}>
-            <span>{hideAmounts ? (zh ? "隐私脱敏模式" : "Privacy-safe · balances hidden") : "Verified integer-cent math"}</span>
+            <span>{hideAmounts ? (zh ? "隐私脱敏模式" : "Privacy-safe · balances hidden") : (zh ? "数字由代码精确算到分" : "Verified integer-cent math")}</span>
             <Badge variant="secondary" className={cn("h-5 border-0 text-[10px]", t.chip)}>plainsight.gaoyuan.work</Badge>
           </div>
         </div>

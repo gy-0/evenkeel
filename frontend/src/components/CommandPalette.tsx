@@ -5,41 +5,46 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import MerchantLogo from "./MerchantLogo";
 import { NAV, type Tab } from "./AppShell";
 import { money } from "@/format";
+import { APP_NAV_ZH, ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
+
+const TRY_EN = ["Can I afford $400 this week?", "What am I paying for subscriptions?", "Where does most of my money go?"];
 
 /** ⌘K: jump anywhere, find an account, search transactions or hand a question to Ask. */
 export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, onSearchTransactions, onAccount }: {
   open: boolean; onOpenChange: (o: boolean) => void; d: Overview; onTab: (t: Tab) => void;
   onAsk: (q: string) => void; onSearchTransactions: (q: string) => void; onAccount: (id: string) => void;
 }) {
+  const zh = useAppLang()[0] === "zh";
+  const L = (en: string, cn: string) => (zh ? cn : en);
   const [q, setQ] = useState("");
   const inst = Object.fromEntries(d.institutions.map((i) => [i.id, i]));
   const run = (fn: () => void) => { onOpenChange(false); setQ(""); fn(); };
   const text = q.trim();
   return (
-    <CommandDialog className="sm:max-w-xl" open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQ(""); }} title="Search Plainsight" description="Jump to a page or account, search transactions, or ask a question.">
+    <CommandDialog className="sm:max-w-xl" open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQ(""); }} title={L("Search Plainsight", "搜索 Plainsight")} description={L("Jump to a page or account, search transactions, or ask a question.", "跳到某个页面或账户，搜索交易，或者直接提问。")}>
       <Command className="**:data-[slot=command-input-wrapper]:h-12">
-      <CommandInput placeholder="Ask a question, find an account, search transactions…" value={q} onValueChange={setQ} />
+      <CommandInput placeholder={L("Ask a question, find an account, search transactions…", "提个问题、找账户或搜索交易…")} value={q} onValueChange={setQ} />
       <CommandList>
-        <CommandEmpty>Nothing found.</CommandEmpty>
+        <CommandEmpty>{L("Nothing found.", "没有找到。")}</CommandEmpty>
         {text && (
-          <CommandGroup heading="Actions" forceMount>
+          <CommandGroup heading={L("Actions", "操作")} forceMount>
             <CommandItem value={`ask ${text}`} forceMount onSelect={() => run(() => onAsk(text))}>
-              <Sparkles className="text-emerald-500" />Ask Plainsight: <span className="truncate font-medium">“{text}”</span>
+              <Sparkles className="text-emerald-500" />{L("Ask Plainsight:", "问问 Plainsight：")} <span className="truncate font-medium">“{text}”</span>
             </CommandItem>
             <CommandItem value={`search transactions ${text}`} forceMount onSelect={() => run(() => onSearchTransactions(text))}>
-              <Search />Search transactions for <span className="truncate font-medium">“{text}”</span>
+              <Search />{L("Search transactions for", "搜索交易：")} <span className="truncate font-medium">“{text}”</span>
             </CommandItem>
           </CommandGroup>
         )}
-        <CommandGroup heading="Go to">
+        <CommandGroup heading={L("Go to", "前往")}>
           {NAV.map((n) => (
             <CommandItem key={n.id} value={`go ${n.label}`} onSelect={() => run(() => onTab(n.id))}>
-              <n.icon />{n.label}
+              <n.icon />{zh ? APP_NAV_ZH[n.id]?.label ?? n.label : n.label}
             </CommandItem>
           ))}
         </CommandGroup>
         <CommandSeparator />
-        <CommandGroup heading="Accounts">
+        <CommandGroup heading={L("Accounts", "账户")}>
           {d.accounts.map((a) => {
             const i = a.institution_id ? inst[a.institution_id] : undefined;
             const debt = a.group === "credit" || a.group === "loans";
@@ -54,8 +59,8 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
           })}
         </CommandGroup>
         {!text && (
-          <CommandGroup heading="Try asking">
-            {["Can I afford $400 this week?", "What am I paying for subscriptions?", "Where does most of my money go?"].map((s) => (
+          <CommandGroup heading={L("Try asking", "试着问问")}>
+            {(zh ? ASK_EXAMPLES_ZH.slice(0, 3) : TRY_EN).map((s) => (
               <CommandItem key={s} value={`try ${s}`} onSelect={() => run(() => onAsk(s))}><Sparkles className="text-emerald-500" />{s}</CommandItem>
             ))}
           </CommandGroup>

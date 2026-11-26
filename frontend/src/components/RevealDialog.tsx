@@ -59,7 +59,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
             <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over ? "text-white/75" : "text-white")} data-testid="reveal-figure">
               <Odometer value={(over ? "−" : "") + money(Math.abs(safe.cents), cur)} />
             </p>
-            {safe.per_day_cents > 0 && <p className="mt-2 text-sm text-emerald-200/90">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
+            {safe.per_day_cents > 0 && safe.days > 1 && <p className="mt-2 text-sm text-emerald-200/90">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
           </DialogHeader>
         </div>
 

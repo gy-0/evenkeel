@@ -14,6 +14,14 @@ YEARLY_MULT = {"weekly": 52, "every 2 weeks": 26, "twice a month": 24, "monthly"
 TAX_FEE_CATS = {"GOVERNMENT_AND_NON_PROFIT", "BANK_FEES"}
 # Indicative reference rates per 1 USD — never applied automatically; used only when a user opts into a combined estimate.
 REF_FX_PER_USD = {"USD": 1.0, "CAD": 1.38, "CNY": 7.22, "EUR": 0.92, "GBP": 0.79, "JPY": 152.0, "AUD": 1.54, "HKD": 7.78}
+# Simplified Chinese category names, keyed like money.CATEGORY_NAMES. Every sentence this module writes has a `_zh` twin
+# so the app can show the brief in either language without another request.
+CATEGORY_ZH = {
+    "INCOME": "收入", "TRANSFER_IN": "转入", "TRANSFER_OUT": "转出", "LOAN_PAYMENTS": "贷款还款", "BANK_FEES": "银行费用",
+    "ENTERTAINMENT": "娱乐", "FOOD_AND_DRINK": "餐饮", "GENERAL_MERCHANDISE": "购物", "HOME_IMPROVEMENT": "家居", "MEDICAL": "医疗健康",
+    "PERSONAL_CARE": "个人护理", "GENERAL_SERVICES": "服务与订阅", "GOVERNMENT_AND_NON_PROFIT": "税费", "TRANSPORTATION": "交通",
+    "TRAVEL": "旅行", "RENT_AND_UTILITIES": "房租水电", "OTHER": "其他",
+}
 
 
 def _idle_cash(o: dict, essentials_cents: int) -> dict:
@@ -125,7 +133,9 @@ def _leaks(o: dict, txns: list[dict], hidden: set[str]) -> dict:
                     "id": f"interest:{a['id']}",
                     "kind": "interest",
                     "title": f"{a['name']} interest",
+                    "title_zh": f"{a['name']} 的利息",
                     "detail": f"{fmt(bal, cur)} balance at {apr:.2f}% APR",
+                    "detail_zh": f"欠款 {fmt(bal, cur)}，年利率 {apr:.2f}%",
                     "yearly_cents": yearly,
                     "action": "account",
                     "target": a["id"],
@@ -146,6 +156,8 @@ def _leaks(o: dict, txns: list[dict], hidden: set[str]) -> dict:
                     "id": f"price:{rk}:{pc['date']}",
                     "kind": "price_up",
                     "title": f"{pretty_merchant(r['merchant'])} price rise",
+                    "title_zh": f"{pretty_merchant(r['merchant'])} 涨价了",
+                    "merchant": pretty_merchant(r["merchant"]),
                     "detail": f"{fmt(pc['from_cents'], cur)} → {fmt(pc['to_cents'], cur)} per charge",
                     "detail_zh": f"每次 {fmt(pc['from_cents'], cur)} → {fmt(pc['to_cents'], cur)}",
                     "yearly_cents": yearly,
@@ -164,7 +176,9 @@ def _leaks(o: dict, txns: list[dict], hidden: set[str]) -> dict:
             "id": "fees:bank",
             "kind": "fees",
             "title": "Bank & overdraft fees",
+            "title_zh": "银行手续费和透支费",
             "detail": f"{len(fees)} {'charge' if len(fees) == 1 else 'charges'} over the last 12 months",
+            "detail_zh": f"过去 12 个月共 {len(fees)} 笔",
             "yearly_cents": fee_total,
             "action": "category",
             "target": CATEGORY_NAMES["BANK_FEES"],
@@ -208,6 +222,7 @@ def _actions(o: dict, leaks: dict, optimize: dict) -> dict:
             "surface": "planner",
             "target": "idle-cash",
             "ask": "How much cash should I keep in checking, and how much should move to high-yield savings?",
+            "ask_zh": "活期里应该留多少钱？多少可以转去高息储蓄？",
         })
 
     debts = optimize.get("debts", [])
@@ -227,11 +242,12 @@ def _actions(o: dict, leaks: dict, optimize: dict) -> dict:
                 "surface": "planner",
                 "target": debt["id"],
                 "ask": "Which debt should I pay off first and how much should I pay extra each month?",
+                "ask_zh": "我应该先还哪笔债？每个月多还多少合适？",
             })
 
     for leak in leaks.get("items", []):
         if leak["kind"] == "price_up":
-            merchant = leak["title"].replace(" price rise", "")
+            merchant = leak.get("merchant") or leak["title"].replace(" price rise", "")
             out.append({
                 "id": f"action:{leak['id']}",
                 "kind": "subscription_price",
@@ -243,7 +259,8 @@ def _actions(o: dict, leaks: dict, optimize: dict) -> dict:
                 "confidence": "high",
                 "surface": "recurring",
                 "target": leak["target"],
-                "ask": f"What if I cancel {leak['title'].replace(' price rise', '')}?",
+                "ask": f"What if I cancel {merchant}?",
+                "ask_zh": f"如果我取消 {merchant} 会怎样？",
             })
         elif leak["kind"] == "fees":
             out.append({
@@ -252,17 +269,35 @@ def _actions(o: dict, leaks: dict, optimize: dict) -> dict:
                 "title": "Stop recurring bank fees",
                 "title_zh": "停止重复发生的银行手续费",
                 "detail": f"{leak['detail']}, costing about {fmt(leak['yearly_cents'], cur)} over 12 months.",
-                "detail_zh": f"{leak['detail']}，过去 12 个月大约损失 {fmt(leak['yearly_cents'], cur)}。",
+                "detail_zh": f"{leak.get('detail_zh', leak['detail'])}，一共大约 {fmt(leak['yearly_cents'], cur)}。",
                 "yearly_cents": leak["yearly_cents"],
                 "confidence": "high",
                 "surface": "activity",
                 "target": leak["target"],
                 "ask": "Which bank fees am I paying and how can I avoid them?",
+                "ask_zh": "我在付哪些银行手续费？怎么才能避免？",
             })
 
     out.sort(key=lambda x: -x["yearly_cents"])
     out = out[:4]
     return {"total_yearly_cents": sum(x["yearly_cents"] for x in out), "items": out}
+
+
+def _summary_zh(f: dict, rate: int | None, movers_up: list[dict], movers_down: list[dict], cur: str) -> str:
+    """The brief's one-line summary in Simplified Chinese, from the same figures as the English line."""
+    if f["net_cents"] > 0:
+        s = f"这个月存下了 {fmt(f['net_cents'], cur)}" + (f"，占收入的 {rate}%" if rate is not None else "") + "。"
+    elif f["net_cents"] < 0:
+        s = ("本月到目前为止，" if f["partial"] else "这个月") + f"支出比收入多了 {fmt(-f['net_cents'], cur)}。"
+    else:
+        s = "这个月收支刚好打平。"
+    if movers_up and not f["partial"]:
+        top_up = movers_up[0]
+        s += f"涨得最多的是{top_up['name_zh']}，比平时多 {fmt(top_up['delta_cents'], cur)}。"
+    elif movers_down and not f["partial"]:
+        top_dn = movers_down[0]
+        s += f"{top_dn['name_zh']}比平时少花了 {fmt(-top_dn['delta_cents'], cur)}。"
+    return s
 
 
 def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
@@ -312,7 +347,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
                 delta = now_c - usual_c
                 if abs(delta) < 5000:
                     continue
-                row = {"id": c, "name": CATEGORY_NAMES.get(c, "Other"), "cents": now_c, "usual_cents": usual_c, "delta_cents": delta}
+                row = {"id": c, "name": CATEGORY_NAMES.get(c, "Other"), "name_zh": CATEGORY_ZH.get(c, "其他"), "cents": now_c, "usual_cents": usual_c, "delta_cents": delta}
                 if delta > 0:
                     movers_up.append(row)
                 else:
@@ -329,6 +364,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             "raw_name": t["name"],
             "amount_cents": -t["amount_cents"],
             "category_name": t["category_name"],
+            "category_name_zh": CATEGORY_ZH.get(t["category"], "其他"),
             "account_name": t["account_name"],
             "logo": t.get("logo"),
         } for t in charges]
@@ -354,6 +390,8 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             top_dn = movers_down[0]
             s += f" {top_dn['name']} came in {fmt(-top_dn['delta_cents'], cur)} below usual."
 
+        s_zh = _summary_zh(f, rate, movers_up, movers_down, cur)
+
         briefs.append({
             "month": ym,
             "partial": f["partial"],
@@ -372,6 +410,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             "movers_up": movers_up[:3],
             "movers_down": movers_down[:3],
             "summary": s,
+            "summary_zh": s_zh,
         })
 
     leaks = _leaks(o, home_txns, hidden)

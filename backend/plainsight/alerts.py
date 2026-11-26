@@ -38,6 +38,18 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
                     "body_zh": f"{zd(today + timedelta(days=3))}前有 {len(soon)} 笔账单共 {m(due)} 要付，账上可用 {m(cash)}。",
                     "dedupe": f"low:{today.isoformat()}"})
 
+    # Nothing safe to spend: the same number as Home and Ask (cash − bills before the next income − tax − cushion).
+    safe = o["cash"].get("safe")
+    if safe and safe["cents"] < 0:
+        until = date.fromisoformat(safe["until"])
+        held_en = "bills due by then" + (", tax set aside" if safe["self_employed"] else "") + " and your safety cushion"
+        held_zh = "这期间的账单" + ("、预留税款" if safe["self_employed"] else "") + "和安全垫"
+        out.append({"kind": "safe_short", "title": f"Nothing is safe to spend until {until:%b} {until.day}",
+                    "body": f"After {held_en}, you're {m(-safe['cents'])} short. Planned essentials are fine; hold off on extras.",
+                    "title_zh": f"{zd(until)}前没有能放心花的钱",
+                    "body_zh": f"扣掉{held_zh}后，还差 {m(-safe['cents'])}。必要开支照常，额外消费先缓一缓。",
+                    "dedupe": f"safe:{safe['until']}"})
+
     # Large bills due tomorrow.
     for u in upcoming:
         if u["next_date"] == (today + timedelta(days=1)).isoformat() and u["amount_cents"] >= 5000:

@@ -10,8 +10,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { day, money, pretty } from "@/format";
+import { catName, day, money } from "@/format";
+import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { cadenceName, manageLabel, merchantName, tipText } from "@/lib/zh";
 
 const key = (r: Recurring) => `${r.account_id}|${r.merchant}`;
 const merchantKey = (name: string) => name.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\b(inc|llc|ltd|pmt|payment|autopay|subscription|purchase|pos|debit|pre auth|online)\b/g, " ").split(/\s+/).filter(Boolean).slice(0, 3).join(" ");
@@ -20,6 +22,8 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
   d: Overview; hidden: string[]; onToggle: (k: string) => void; initialOpenKey?: string | null; onCloseOpen?: () => void;
 }) {
   const cur = d.currency;
+  const zh = useAppLang()[0] === "zh";
+  const L = (en: string, cn: string) => (zh ? cn : en);
   const shown = d.recurring.filter((r) => !hidden.includes(key(r)));
   const ignored = d.recurring.filter((r) => hidden.includes(key(r)));
   const bills = shown.filter((r) => r.kind !== "subscription");
@@ -45,68 +49,68 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
   const open = d.recurring.find((r) => key(r) === openKey);
   return (
     <div>
-      <PageHeader title="Recurring" description="Bills and subscriptions found from charges that repeat on a steady rhythm." />
+      <PageHeader title={L("Recurring", "账单与订阅")} description={L("Bills and subscriptions found from charges that repeat on a steady rhythm.", "从按固定节奏重复出现的扣款里，找出你的账单和订阅。")} />
       <div className="mb-6 grid grid-cols-3 border-y sm:divide-x">
-        <Summary label="Bills" value={`${money(monthly(bills), cur)}/mo`} note={`${bills.length} recurring`} />
-        <Summary label="Subscriptions" value={`${money(monthly(subs), cur)}/mo`} note={`${money(monthly(subs) * 12, cur)} a year`} />
-        <Summary label="Due, 30 days" value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={`${upcoming.length} payments`} />
+        <Summary label={L("Bills", "账单")} value={`${money(monthly(bills), cur)}${L("/mo", "/月")}`} note={zh ? `${bills.length} 项固定支出` : `${bills.length} recurring`} />
+        <Summary label={L("Subscriptions", "订阅")} value={`${money(monthly(subs), cur)}${L("/mo", "/月")}`} note={zh ? `一年 ${money(monthly(subs) * 12, cur)}` : `${money(monthly(subs) * 12, cur)} a year`} />
+        <Summary label={L("Due, 30 days", "30 天内到期")} value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={zh ? `${upcoming.length} 笔` : `${upcoming.length} payments`} />
       </div>
-      {upcoming.length > 0 && <BillCalendar asOf={d.as_of} upcoming={upcoming} cur={cur} onOpen={(r) => setOpenKey(key(r))} />}
+      {upcoming.length > 0 && <BillCalendar asOf={d.as_of} upcoming={upcoming} cur={cur} zh={zh} onOpen={(r) => setOpenKey(key(r))} />}
       {d.recurring.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No repeating payments found yet. Plainsight needs a few charges at a steady rhythm: three for monthly bills, two a year apart for yearly ones.</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{L("No repeating payments found yet. Plainsight needs a few charges at a steady rhythm: three for monthly bills, two a year apart for yearly ones.", "还没找到重复扣款。Plainsight 需要看到几笔节奏稳定的扣款：月付账单要 3 笔，年付的要相隔一年的 2 笔。")}</CardContent></Card>
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
-            <TabsTrigger value="bills">Bills <span className="ml-1 text-muted-foreground">{bills.length}</span></TabsTrigger>
-            <TabsTrigger value="subs">Subscriptions <span className="ml-1 text-muted-foreground">{subs.length}</span></TabsTrigger>
-            {ignored.length > 0 && <TabsTrigger value="ignored">Ignored <span className="ml-1 text-muted-foreground">{ignored.length}</span></TabsTrigger>}
+            <TabsTrigger value="bills" className="whitespace-nowrap">{L("Bills", "账单")} <span className="ml-1 text-muted-foreground">{bills.length}</span></TabsTrigger>
+            <TabsTrigger value="subs" className="whitespace-nowrap">{L("Subscriptions", "订阅")} <span className="ml-1 text-muted-foreground">{subs.length}</span></TabsTrigger>
+            {ignored.length > 0 && <TabsTrigger value="ignored" className="whitespace-nowrap">{L("Ignored", "已忽略")} <span className="ml-1 text-muted-foreground">{ignored.length}</span></TabsTrigger>}
           </TabsList>
-          <TabsContent value="bills"><List rows={bills} cur={cur} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} empty="No bills found." /></TabsContent>
+          <TabsContent value="bills"><List rows={bills} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} empty={L("No bills found.", "没有找到账单。")} /></TabsContent>
           <TabsContent value="subs">
             {subs.length > 0 && (
               <p className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
                 <Scissors className="size-3.5 text-brand" />
-                Check any subscription to simulate what cancelling it saves over a year.
+                {L("Check any subscription to simulate what cancelling it saves over a year.", "勾选任意订阅，看看取消它一年能省多少。")}
               </p>
             )}
-            <List rows={subs} cur={cur} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} trimKeys={trimKeys} onToggleTrim={toggleTrim} empty="No subscriptions found." />
+            <List rows={subs} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} trimKeys={trimKeys} onToggleTrim={toggleTrim} empty={L("No subscriptions found.", "没有找到订阅。")} />
             {trimmed.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0a2540] px-5 py-4 text-white shadow-raise" role="status" aria-live="polite">
                 <div>
                   <p className="text-xs font-medium text-emerald-300">
-                    What-if savings · {trimmed.length} {trimmed.length === 1 ? "subscription" : "subscriptions"}
+                    {zh ? `如果取消 · ${trimmed.length} 项订阅` : `What-if savings · ${trimmed.length} ${trimmed.length === 1 ? "subscription" : "subscriptions"}`}
                   </p>
                   <p className="mt-1 flex items-baseline gap-2.5">
                     <span className="figure text-[36px] text-white"><Odometer value={money(trimMonthly * 12, cur)} /></span>
-                    <span className="text-sm text-white/70">saved a year ({money(trimMonthly, cur, true)}/mo)</span>
+                    <span className="text-sm text-white/70">{zh ? `一年省下（每月 ${money(trimMonthly, cur, true)}）` : `saved a year (${money(trimMonthly, cur, true)}/mo)`}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {trimmed[0]?.merchant_info?.manage_url && (
                     <Button asChild size="sm" className="rounded-full bg-emerald-400 text-[#0a2540] hover:bg-emerald-300">
                       <a href={trimmed[0].merchant_info.manage_url} target="_blank" rel="noopener noreferrer">
-                        Open {pretty(trimmed[0].merchant)} <ArrowUpRight />
+                        {zh ? `打开 ${merchantName(trimmed[0].merchant, zh)}` : `Open ${merchantName(trimmed[0].merchant, zh)}`} <ArrowUpRight />
                       </a>
                     </Button>
                   )}
                   <Button size="sm" variant="ghost" className="rounded-full text-white/75 hover:bg-white/10 hover:text-white" onClick={() => setTrimKeys([])}>
-                    <X className="size-3.5" />Clear
+                    <X className="size-3.5" />{L("Clear", "清除")}
                   </Button>
                 </div>
               </div>
             )}
-            {subs.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Plainsight can't cancel these for you, and never moves money. It shows what you pay and when.</p>}
+            {subs.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{L("Plainsight can't cancel these for you, and never moves money. It shows what you pay and when.", "Plainsight 不能替你取消订阅，也从不动你的钱。它只告诉你付了什么、什么时候付。")}</p>}
           </TabsContent>
-          <TabsContent value="ignored"><List rows={ignored} cur={cur} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} ignored empty="Nothing ignored." /></TabsContent>
+          <TabsContent value="ignored"><List rows={ignored} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} ignored empty={L("Nothing ignored.", "没有忽略的项目。")} /></TabsContent>
         </Tabs>
       )}
-      <p className="mt-6 text-xs text-muted-foreground">Dates and amounts are predicted from past charges, not bills from the provider. Variable amounts (~) use the average of the last three charges.</p>
-      <RecurringSheet r={open} d={d} ignored={!!open && hidden.includes(key(open))} onClose={() => { setOpenKey(null); onCloseOpen?.(); }} onToggle={(k) => { onToggle(k); setOpenKey(null); onCloseOpen?.(); }} />
+      <p className="mt-6 text-xs text-muted-foreground">{L("Dates and amounts are predicted from past charges, not bills from the provider. Variable amounts (~) use the average of the last three charges.", "日期和金额是根据过去的扣款推算的，不是商家发来的账单。金额不固定的（标 ~）取最近三次扣款的平均值。")}</p>
+      <RecurringSheet r={open} d={d} zh={zh} ignored={!!open && hidden.includes(key(open))} onClose={() => { setOpenKey(null); onCloseOpen?.(); }} onToggle={(k) => { onToggle(k); setOpenKey(null); onCloseOpen?.(); }} />
     </div>
   );
 }
 
-function BillCalendar({ asOf, upcoming, cur, onOpen }: { asOf: string; upcoming: Recurring[]; cur: string; onOpen: (r: Recurring) => void }) {
+function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcoming: Recurring[]; cur: string; zh: boolean; onOpen: (r: Recurring) => void }) {
   const days = useMemo(() => {
     const start = new Date(asOf + "T00:00:00Z");
     const byDate = new Map<string, Recurring[]>();
@@ -126,14 +130,14 @@ function BillCalendar({ asOf, upcoming, cur, onOpen }: { asOf: string; upcoming:
   const selected = days.find((x) => x.iso === picked && x.items.length > 0) ?? days.find((x) => x.items.length > 0) ?? null;
 
   return (
-    <section aria-label="Next 30 days bill calendar" className="mb-7 rounded-2xl border bg-card p-4 sm:p-5">
+    <section aria-label={zh ? "未来 30 天账单日历" : "Next 30 days bill calendar"} className="mb-7 rounded-2xl border bg-card p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <CalendarDays className="size-3.5 text-brand" />Next 30 days at a glance
+          <CalendarDays className="size-3.5 text-brand" />{zh ? "未来 30 天一览" : "Next 30 days at a glance"}
         </p>
         {selected && (
           <p className="tnum text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">{day(selected.iso, false)}</span> · {money(selected.total, cur, true)} ({selected.items.length} {selected.items.length === 1 ? "charge" : "charges"})
+            <span className="font-medium text-foreground">{day(selected.iso, false)}</span> · {money(selected.total, cur, true)} {zh ? `（${selected.items.length} 笔）` : `(${selected.items.length} ${selected.items.length === 1 ? "charge" : "charges"})`}
           </p>
         )}
       </div>
@@ -169,9 +173,9 @@ function BillCalendar({ asOf, upcoming, cur, onOpen }: { asOf: string; upcoming:
           {selected.items.map((r) => (
             <li key={key(r)}>
               <button type="button" onClick={() => onOpen(r)}
-                className="flex items-center gap-2 rounded-full border bg-background py-1 pl-1.5 pr-3 text-xs transition-colors hover:border-foreground/30 hover:bg-muted/50">
+                className="flex items-center gap-2 whitespace-nowrap rounded-full border bg-background py-1 pl-1.5 pr-3 text-xs transition-colors hover:border-foreground/30 hover:bg-muted/50">
                 <MerchantLogo name={r.merchant} logo={r.logo} size="sm" className="size-5" />
-                <span className="font-medium">{pretty(r.merchant)}</span>
+                <span className="font-medium">{merchantName(r.merchant, zh)}</span>
                 <span className="tnum text-muted-foreground">{money(r.amount_cents, cur, true)}</span>
               </button>
             </li>
@@ -192,8 +196,8 @@ function Summary({ label, value, note }: { label: string; value: string; note: s
   );
 }
 
-function List({ rows, cur, onToggle, onOpen, ignored, empty, trimKeys, onToggleTrim }: {
-  rows: Recurring[]; cur: string; onToggle: (k: string) => void; onOpen: (r: Recurring) => void; ignored?: boolean; empty: string;
+function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onToggleTrim }: {
+  rows: Recurring[]; cur: string; zh: boolean; onToggle: (k: string) => void; onOpen: (r: Recurring) => void; ignored?: boolean; empty: string;
   trimKeys?: string[]; onToggleTrim?: (k: string) => void;
 }) {
   const pending = useRef<string | null>(null);
@@ -211,7 +215,7 @@ function List({ rows, cur, onToggle, onOpen, ignored, empty, trimKeys, onToggleT
                 type="button"
                 role="checkbox"
                 aria-checked={trimmed}
-                aria-label={`Simulate cancelling ${pretty(r.merchant)}`}
+                aria-label={zh ? `模拟取消 ${merchantName(r.merchant, zh)}` : `Simulate cancelling ${merchantName(r.merchant, zh)}`}
                 onClick={() => onToggleTrim(rk)}
                 className={cn(
                   "flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors",
@@ -223,44 +227,45 @@ function List({ rows, cur, onToggle, onOpen, ignored, empty, trimKeys, onToggleT
                 {trimmed && <Check className="size-3.5" strokeWidth={2.5} />}
               </button>
             )}
-            <button type="button" onClick={() => onOpen(r)} aria-label={`Open details for ${pretty(r.merchant)}`}
+            <button type="button" onClick={() => onOpen(r)} aria-label={zh ? `打开 ${merchantName(r.merchant, zh)} 的详情` : `Open details for ${merchantName(r.merchant, zh)}`}
               className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <MerchantLogo name={r.merchant} logo={r.logo} />
               <span className="min-w-0 flex-1">
                 <span className={cn("flex items-center gap-2 truncate text-sm font-medium", trimmed && "line-through opacity-60")}>
-                  {pretty(r.merchant)}
+                  {merchantName(r.merchant, zh)}
                   {r.price_change && !ignored && (
-                    <Badge variant="secondary" className="gap-1 bg-amber-50 text-[11px] text-amber-700 dark:bg-amber-400/10 dark:text-amber-300"><TrendingUp className="size-3" />Up from {money(r.price_change.from_cents, cur, true)}</Badge>
+                    <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-amber-50 text-[11px] text-amber-700 dark:bg-amber-400/10 dark:text-amber-300"><TrendingUp className="size-3" />{zh ? `原价 ${money(r.price_change.from_cents, cur, true)}` : `Up from ${money(r.price_change.from_cents, cur, true)}`}</Badge>
                   )}
                 </span>
                 <span className="block truncate text-xs capitalize text-muted-foreground">
-                  {r.cadence} · {ignored ? `last ${day(r.last_date, false)}` : `next ${day(r.next_date, false)}`}<span className="hidden sm:inline"> · {r.category_name}</span>
+                  {cadenceName(r.cadence, zh)} · {ignored ? (zh ? `上次 ${day(r.last_date, false)}` : `last ${day(r.last_date, false)}`) : (zh ? `下次 ${day(r.next_date, false)}` : `next ${day(r.next_date, false)}`)}<span className="hidden sm:inline"> · {catName(r.category_name, zh)}</span>
                 </span>
               </span>
             </button>
             {!ignored && r.merchant_info?.manage_url && (
-              <Button asChild variant="outline" size="sm" className="hidden h-7 rounded-full px-3 text-xs sm:inline-flex">
-                <a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer" aria-label={`${r.merchant_info.manage_label ?? "Manage"} at ${pretty(r.merchant)}`}>
-                  {r.merchant_info.manage_label ?? (r.kind === "subscription" ? "Manage" : "Account")}<ArrowUpRight />
+              <Button asChild variant="outline" size="sm" className="hidden h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs sm:inline-flex">
+                <a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer"
+                  aria-label={zh ? `在 ${merchantName(r.merchant, zh)} ${manageLabel(r.merchant_info.manage_label, zh, { en: "Manage", zh: "管理" })}` : `${r.merchant_info.manage_label ?? "Manage"} at ${merchantName(r.merchant, zh)}`}>
+                  {manageLabel(r.merchant_info.manage_label, zh, r.kind === "subscription" ? { en: "Manage", zh: "管理" } : { en: "Account", zh: "账户" })}<ArrowUpRight />
                 </a>
               </Button>
             )}
-            <div className="text-right">
+            <div className="shrink-0 whitespace-nowrap text-right">
               <p className="tnum text-sm font-semibold">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</p>
-              {r.cadence !== "monthly" && <p className="tnum text-xs text-muted-foreground">{money(r.monthly_cents, cur)}/mo</p>}
+              {r.cadence !== "monthly" && <p className="tnum text-xs text-muted-foreground">{money(r.monthly_cents, cur)}{zh ? "/月" : "/mo"}</p>}
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Options for ${pretty(r.merchant)}`}><EllipsisVertical /></Button>
+                <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={zh ? `${merchantName(r.merchant, zh)} 的选项` : `Options for ${merchantName(r.merchant, zh)}`}><EllipsisVertical /></Button>
               </DropdownMenuTrigger>
               {/* Act only once the menu has closed: removing the row while Radix is still closing its menu leaves the page unclickable. */}
               <DropdownMenuContent align="end" onCloseAutoFocus={(e) => { if (pending.current === key(r)) { e.preventDefault(); pending.current = null; onToggle(key(r)); } }}>
-                {!ignored && r.merchant_info?.manage_url && <DropdownMenuItem asChild><a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer"><ArrowUpRight />{r.merchant_info.manage_label ?? "Manage"}</a></DropdownMenuItem>}
-                {!ignored && !r.merchant_info?.manage_url && r.merchant_info?.search_url && <DropdownMenuItem asChild><a href={r.merchant_info.search_url} target="_blank" rel="noopener noreferrer"><Search />How to cancel</a></DropdownMenuItem>}
-                {!ignored && r.merchant_info?.phone && <DropdownMenuItem asChild><a href={`tel:${r.merchant_info.phone.replace(/[^\d+]/g, "")}`}><Phone />Call {r.merchant_info.phone}</a></DropdownMenuItem>}
+                {!ignored && r.merchant_info?.manage_url && <DropdownMenuItem asChild><a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer"><ArrowUpRight />{manageLabel(r.merchant_info.manage_label, zh, { en: "Manage", zh: "管理" })}</a></DropdownMenuItem>}
+                {!ignored && !r.merchant_info?.manage_url && r.merchant_info?.search_url && <DropdownMenuItem asChild><a href={r.merchant_info.search_url} target="_blank" rel="noopener noreferrer"><Search />{zh ? "怎么取消" : "How to cancel"}</a></DropdownMenuItem>}
+                {!ignored && r.merchant_info?.phone && <DropdownMenuItem asChild><a href={`tel:${r.merchant_info.phone.replace(/[^\d+]/g, "")}`}><Phone />{zh ? `致电 ${r.merchant_info.phone}` : `Call ${r.merchant_info.phone}`}</a></DropdownMenuItem>}
                 {ignored
-                  ? <DropdownMenuItem onSelect={() => { pending.current = key(r); }}><RotateCcw />Count it again</DropdownMenuItem>
-                  : <DropdownMenuItem onSelect={() => { pending.current = key(r); }}><EyeOff />Not a recurring charge</DropdownMenuItem>}
+                  ? <DropdownMenuItem onSelect={() => { pending.current = key(r); }}><RotateCcw />{zh ? "重新计入" : "Count it again"}</DropdownMenuItem>
+                  : <DropdownMenuItem onSelect={() => { pending.current = key(r); }}><EyeOff />{zh ? "这不是固定扣款" : "Not a recurring charge"}</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           </li>
@@ -271,7 +276,7 @@ function List({ rows, cur, onToggle, onOpen, ignored, empty, trimKeys, onToggleT
   );
 }
 
-function RecurringSheet({ r, d, ignored, onClose, onToggle }: { r: Recurring | undefined; d: Overview; ignored: boolean; onClose: () => void; onToggle: (k: string) => void }) {
+function RecurringSheet({ r, d, zh, ignored, onClose, onToggle }: { r: Recurring | undefined; d: Overview; zh: boolean; ignored: boolean; onClose: () => void; onToggle: (k: string) => void }) {
   const cur = d.currency;
   const account = r ? d.accounts.find((a) => a.id === r.account_id) : undefined;
   const wanted = r ? merchantKey(r.merchant) : "";
@@ -279,6 +284,8 @@ function RecurringSheet({ r, d, ignored, onClose, onToggle }: { r: Recurring | u
     .filter((t) => t.amount_cents < 0 && t.account_id === r.account_id && merchantKey(t.merchant || t.name) === wanted)
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 5) : [];
+  const L = (en: string, cn: string) => (zh ? cn : en);
+  const tip = tipText(r?.merchant_info?.tip, zh);
   const rise = r?.price_change ? Math.round(((r.price_change.to_cents - r.price_change.from_cents) / r.price_change.from_cents) * 100) : 0;
   return (
     <Sheet open={!!r} onOpenChange={(o) => !o && onClose()}>
@@ -289,22 +296,22 @@ function RecurringSheet({ r, d, ignored, onClose, onToggle }: { r: Recurring | u
               <div className="flex items-center gap-3">
                 <MerchantLogo name={r.merchant} logo={r.logo} size="lg" />
                 <div className="min-w-0">
-                  <SheetTitle className="truncate text-left text-lg">{pretty(r.merchant)}</SheetTitle>
-                  <SheetDescription className="text-left capitalize">{r.cadence} · {account?.name ?? r.category_name}</SheetDescription>
+                  <SheetTitle className="truncate text-left text-lg">{merchantName(r.merchant, zh)}</SheetTitle>
+                  <SheetDescription className="text-left capitalize">{cadenceName(r.cadence, zh)} · {account?.name ?? catName(r.category_name, zh)}</SheetDescription>
                 </div>
               </div>
               <p className="figure mt-5 text-[52px] leading-none">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</p>
-              <p className="mt-2 text-sm text-muted-foreground">per charge · {money(r.monthly_cents * 12, cur, true)} a year at the current rhythm</p>
+              <p className="mt-2 text-sm text-muted-foreground">{zh ? `每次扣款 · 按现在的节奏一年 ${money(r.monthly_cents * 12, cur, true)}` : `per charge · ${money(r.monthly_cents * 12, cur, true)} a year at the current rhythm`}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                <Badge variant="secondary">{r.kind === "subscription" ? "Subscription" : r.kind === "tax" ? "Estimated tax" : "Bill"}</Badge>
-                {r.variable && <Badge variant="outline">Variable amount</Badge>}
-                {ignored && <Badge variant="outline">Ignored</Badge>}
+                <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{r.kind === "subscription" ? L("Subscription", "订阅") : r.kind === "tax" ? L("Estimated tax", "预缴税") : L("Bill", "账单")}</Badge>
+                {r.variable && <Badge variant="outline" className="shrink-0 whitespace-nowrap">{L("Variable amount", "金额不固定")}</Badge>}
+                {ignored && <Badge variant="outline" className="shrink-0 whitespace-nowrap">{L("Ignored", "已忽略")}</Badge>}
               </div>
             </SheetHeader>
 
             <div className="space-y-7 px-6 py-6">
               <section className="grid grid-cols-3 gap-2">
-                {[["Next", day(r.next_date, false)], ["Monthly", money(r.monthly_cents, cur, true)], ["Yearly", money(r.monthly_cents * 12, cur, true)]].map(([label, value]) => (
+                {[[L("Next", "下次"), day(r.next_date, false)], [L("Monthly", "每月"), money(r.monthly_cents, cur, true)], [L("Yearly", "每年"), money(r.monthly_cents * 12, cur, true)]].map(([label, value]) => (
                   <div key={label} className="rounded-xl bg-muted/60 px-3 py-2.5">
                     <p className="text-[11px] text-muted-foreground">{label}</p>
                     <p className="figure mt-1 truncate text-[21px]">{value}</p>
@@ -314,50 +321,54 @@ function RecurringSheet({ r, d, ignored, onClose, onToggle }: { r: Recurring | u
 
               {r.price_change && (
                 <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-400/20 dark:bg-amber-400/10">
-                  <p className="flex items-center gap-2 text-sm font-medium text-amber-900 dark:text-amber-100"><TrendingUp className="size-4" />Price rise</p>
+                  <p className="flex items-center gap-2 text-sm font-medium text-amber-900 dark:text-amber-100"><TrendingUp className="size-4" />{L("Price rise", "涨价了")}</p>
                   <p className="mt-2 text-sm leading-relaxed text-amber-900/85 dark:text-amber-100/85">
-                    {money(r.price_change.from_cents, cur, true)} → {money(r.price_change.to_cents, cur, true)} on {day(r.price_change.date, false)}{rise > 0 ? `, up ${rise}%` : ""}.
+                    {zh
+                      ? `${day(r.price_change.date, false)}从 ${money(r.price_change.from_cents, cur, true)} 涨到 ${money(r.price_change.to_cents, cur, true)}${rise > 0 ? `，涨了 ${rise}%` : ""}。`
+                      : `${money(r.price_change.from_cents, cur, true)} → ${money(r.price_change.to_cents, cur, true)} on ${day(r.price_change.date, false)}${rise > 0 ? `, up ${rise}%` : ""}.`}
                   </p>
                 </section>
               )}
 
               <section>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Actions</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Actions", "可以做什么")}</p>
                 <div className="space-y-2">
                   {r.merchant_info?.manage_url && (
                     <Button asChild className="w-full">
-                      <a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer">{r.merchant_info.manage_label ?? "Manage"}<ArrowUpRight /></a>
+                      <a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer">{manageLabel(r.merchant_info.manage_label, zh, { en: "Manage", zh: "管理" })}<ArrowUpRight /></a>
                     </Button>
                   )}
                   {!r.merchant_info?.manage_url && r.merchant_info?.search_url && (
                     <Button asChild variant="outline" className="w-full">
-                      <a href={r.merchant_info.search_url} target="_blank" rel="noopener noreferrer"><Search />How to cancel</a>
+                      <a href={r.merchant_info.search_url} target="_blank" rel="noopener noreferrer"><Search />{L("How to cancel", "怎么取消")}</a>
                     </Button>
                   )}
                   {r.merchant_info?.phone && (
                     <Button asChild variant="outline" className="w-full">
-                      <a href={`tel:${r.merchant_info.phone.replace(/[^\d+]/g, "")}`}><Phone />Call {r.merchant_info.phone}</a>
+                      <a href={`tel:${r.merchant_info.phone.replace(/[^\d+]/g, "")}`}><Phone />{zh ? `致电 ${r.merchant_info.phone}` : `Call ${r.merchant_info.phone}`}</a>
                     </Button>
                   )}
                   <Button variant="ghost" className="w-full" onClick={() => onToggle(key(r))}>
-                    {ignored ? <><RotateCcw />Count it again</> : <><EyeOff />Not a recurring charge</>}
+                    {ignored ? <><RotateCcw />{L("Count it again", "重新计入")}</> : <><EyeOff />{L("Not a recurring charge", "这不是固定扣款")}</>}
                   </Button>
                 </div>
-                {r.merchant_info?.tip && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{r.merchant_info.tip}</p>}
+                {tip && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{tip}</p>}
               </section>
 
               <section>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Why Plainsight counts it</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Why Plainsight counts it", "为什么算作固定扣款")}</p>
                 <p className="text-sm leading-relaxed">
-                  Seen {r.count} times, most recently {day(r.last_date, false)}. The charges repeat {r.cadence}, so the next one is expected {day(r.next_date, false)}.
-                  {r.variable ? " The amount varies, so the monthly figure uses the average of the last three charges." : " The monthly figure uses the latest charge at this rhythm."}
+                  {zh
+                    ? `一共出现过 ${r.count} 次，最近一次是${day(r.last_date, false)}。扣款节奏是“${cadenceName(r.cadence, zh)}”，所以下一次预计在${day(r.next_date, false)}。${r.variable ? "金额不固定，所以每月金额取最近三次扣款的平均值。" : "每月金额按这个节奏下最近一次扣款计算。"}`
+                    : <>Seen {r.count} times, most recently {day(r.last_date, false)}. The charges repeat {r.cadence}, so the next one is expected {day(r.next_date, false)}.
+                      {r.variable ? " The amount varies, so the monthly figure uses the average of the last three charges." : " The monthly figure uses the latest charge at this rhythm."}</>}
                 </p>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">This is a prediction from your transactions, not a bill sent by the provider.</p>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{L("This is a prediction from your transactions, not a bill sent by the provider.", "这是根据你的交易推算的，不是商家发来的账单。")}</p>
               </section>
 
               {recent.length > 0 && (
                 <section>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">Recent charges</p>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Recent charges", "最近的扣款")}</p>
                   <ul className="divide-y border-y">
                     {recent.map((t) => (
                       <li key={t.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
