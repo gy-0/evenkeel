@@ -12,7 +12,33 @@ The product direction is decided and shipped. Read `docs/product-spec.md` first:
 - **Chinese:** in-app pages, the ⌘K palette and backend-generated brief sentences have ZH; `e2e/i18n.spec.ts` guards it.
 - **Privacy:** the AI vendor is not named in the UI (owner decision); a service-provider list is shown instead.
 - **Live:** production runs branch `claude/great-meitner-aeeip6` (deployed with the Vercel connector). Fast-forward `main` to it before new work.
-- **Tests:** backend 249, frontend 81.
+- **Tests:** backend 322, frontend 103.
+
+## Overnight update (2026-11-27, morning) — eleven shipped batches
+
+Read `docs/overnight-log.md` for the full batch-by-batch narrative (batches 42–57). The short version:
+
+- **Thin-data honesty (42):** first-time bank links no longer pretend. `assumed_monthly_bills`, `profile_prudence`, irregular-unknown income, provisional suppression of idle-cash moves; the safe number shows its estimate honestly in the UI.
+- **Ask memory (43, 47, 49):** "remember that…" in EN/ZH, always a proposal never a silent save, visible-editable-deletable, never input to math, aliased in private mode. On the landing demo. Semantic evals pin the guardrails; compound sentences store only the fact clause.
+- **Income confirmation (44, 50, 57):** members confirm/correct what counts as earned income; refunds never count; dividends/interest/pension never enter the self-employment tax base. Bulk confirm-all in Money → Transactions → Income. Dismissals sync across devices.
+- **What-if sandbox (45, 54):** a first-class Plan view, Plus-gated for free members (blurred own numbers behind the door), and — the important one — it no longer double-charges the self-employed their own taxes: income enters net of the member's rate, spending excludes tax installments.
+- **Conversion paths (46, 50, 52, 55):** mobile landing compressed; plan-limit errors and low-answer notices carry the upgrade action; the demo reveal offers "link my bank"; signup invitations name the exact blocked action.
+- **Passkey e2e infra (51):** CDP virtual authenticator drives real registration/sign-in ceremonies. It immediately caught two honesty bugs (silent signup from demo; Settings lying to signed-in members in demo).
+- **Ask semantic evals (49, 53, 56):** 90 rows. Bills/income/cash/net-worth intents pinned; the anti-invention probe fails the build if any figure traces to nothing. It caught three real routing defects ("came in", "owe before payday", "我下个月要付什么").
+- **Design audit (48):** memory panel phone overflow, subtitle clipping, headline sizing — fixed; everything else passed the screenshot review.
+
+### Still open, needs the owner (unchanged since yesterday, plus none new)
+- Dodo Payments keys and products (Plus checkout shows honest errors but can't convert).
+- Email provider key (digest promised on the pricing page).
+- `PRIVACY_CONTACT` and the founder line in `copy.ts`.
+- Connect Vercel to Git for PR previews.
+- Before scale: move the AI model to a US-hosted provider (spec §11.4).
+
+### Known small gaps worth a morning decision (not blockers)
+- Memory entry only lives in Ask; no data-management row in Settings/Privacy yet.
+- No automated eval for "LLM mentions memory when irrelevant" (probe covers numbers, not mention discipline).
+- The mobile hero is still ~1,084px; further compression is a design decision, not a mechanical one.
+- Demo shows "store a memory" but not "memory changes the answer" (that demo needs the LLM; can't be deterministic).
 
 ### Open, needs the owner
 - Dodo Payments keys and products (Plus checkout); an email provider key (daily/weekly summaries, which the pricing copy already promises).
