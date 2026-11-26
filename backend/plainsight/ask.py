@@ -201,7 +201,9 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "cancel"
     elif re.search(r"subscri|订阅|续费|会员|(go|went|gone|going) up|price (rise|increase|hike)|more expensive|raised? the price|涨价|加价", s):
         intent = "subscriptions"
-    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)", s) and not re.search(r"spen[dt]", s):
+    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)|(要|该|得|需要)付", s) and not re.search(r"spen[dt]", s):
+        intent = "bills"
+    elif re.search(r"owe.*(before|by|until|this month|next)|what do i owe", s):
         intent = "bills"
     elif re.search(r"\binterest\b|\bapr\b|\bapy\b|利息|利率", s):
         intent = "interest"
@@ -215,7 +217,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "deposit_pattern"
     elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账)|工资什么时候|下次(发工资|发薪)|发工资", s):
         intent = "payday"
-    elif re.search(r"\b(income|earn|earned|make|made|paid me|got paid|get paid|salary|revenue|paychecks?|pay ?days?)\b|收入|工资|赚|到账", s):
+    elif re.search(r"\b(income|earn|earned|earnings|make|made|paid me|got paid|get paid|salary|revenue|paychecks?|pay ?days?|came in|comes in|coming in|brought in|deposits?)\b|收入|工资|赚|到账|进账", s):
         intent = "income"
     elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus|结余|存下|现金流|剩下", s):
         intent = "cash_flow"

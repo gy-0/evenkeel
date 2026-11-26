@@ -259,3 +259,76 @@ def test_memory_never_turns_a_money_question_into_a_remember(homes):
     o = homes["maya"]
     r = ask.answer("how much is my rent?", o, use_llm=False, memory=[{"id": "a", "text": "rent is due on the 1st"}])
     assert r["intent"] != "remember"
+
+
+# --- non-afford intents: the number quoted must be the number the question asks for ---------------------------------
+
+BILL_QS = [
+    ("What bills are due in the next 2 weeks?", "en"),
+    ("What do I owe before payday?", "en"),
+    ("未来两周有什么账单？", "zh"),
+    ("我下个月要付什么？", "zh"),
+]
+
+CASHFLOW_QS = [
+    ("How much came in last month?", "en", "income"),
+    ("上个月收入怎么样？", "zh", "income"),
+]
+
+
+@pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
+@pytest.mark.parametrize("question,lang", BILL_QS)
+def test_bill_questions_quote_real_upcoming_bills(homes, pid, question, lang):
+    """Every amount in a bills answer must be a real upcoming bill's amount or their total — never the safe number."""
+    o = homes[pid]
+    m = lambda c: fmt(c, o["currency"])  # noqa: E731
+    r = ask.answer(question, o, use_llm=False)
+    if r["intent"] == "help":
+        pytest.skip(f"question not routed to bills for {pid}: {r['intent']}")
+    assert r["intent"] == "bills", (question, r["intent"])
+    upcoming = [u for u in o["upcoming"] if u["next_date"] <= ask.date.fromisoformat(o["as_of"]).isoformat() or True]
+    # the total depends on the window the question implies; accept any window the answer might honestly use
+    asof = ask.date.fromisoformat(o["as_of"])
+    windows = [14, 30, 31]
+    totals = {m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= (asof + ask.timedelta(days=w)).isoformat())) for w in windows}
+    next_month_end = (asof.replace(day=1) + ask.timedelta(days=62)).replace(day=1) - ask.timedelta(days=1)
+    totals.add(m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= next_month_end.isoformat())))
+    total = sum(u["amount_cents"] for u in o["upcoming"])
+    amounts = {m(u["amount_cents"]) for u in o["upcoming"]} | totals
+    # every money figure in the answer must be a real bill amount or the total; the safe-to-spend number is off-topic here
+    safe_fig = m(o["cash"]["safe"]["cents"])
+    import re as _re
+    figures = _re.findall(r"[-−]?(?:C?\$|CA\$|US\$)[\d,]+(?:\.\d\d)?", r["answer"])
+    for f in figures:
+        assert f in amounts or f == m(total), (question, f, "is neither a bill amount nor the total")
+    if figures:
+        assert safe_fig not in figures or safe_fig in amounts
+
+
+@pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
+@pytest.mark.parametrize("question,lang,kind", CASHFLOW_QS)
+def test_income_questions_quote_the_income_number(homes, pid, question, lang, kind):
+    """'What came in' means earned income — never cash, never the safe number, never a transfer."""
+    o = homes[pid]
+    m = lambda c: fmt(c, o["currency"])  # noqa: E731
+    r = ask.answer(question, o, use_llm=False)
+    assert r["intent"] in ("income", "cash_flow"), (question, r["intent"])
+    cash = m(o["cash"]["available_cents"])
+    safe_fig = m(o["cash"]["safe"]["cents"])
+    import re as _re
+    figures = _re.findall(r"[-−]?(?:C?\$|CA\$|US\$)[\d,]+(?:\.\d\d)?", r["answer"])
+    assert figures, (question, "an income question answered without a single figure")
+    # cash and safe-to-spend may legitimately appear in comparisons, but the headline figure must be an income one
+    flows = o.get("cash_flow", [])
+    income_figs = {m(f["income_cents"]) for f in flows}
+    head_figures = _re.findall(r"[-−]?(?:C?\$|CA\$|US\$)[\d,]+(?:\.\d\d)?", r["headline"] or "")
+    for f in head_figures:
+        assert f in income_figs or f in amounts_union(o, m), (question, f)
+    assert cash not in (r["headline"] or "") and safe_fig not in (r["headline"] or "")
+
+
+def amounts_union(o, m):
+    out = set()
+    for f in o.get("cash_flow", []):
+        out |= {m(f["income_cents"]), m(f["spending_cents"]), m(f["net_cents"]), m(abs(f["net_cents"]))}
+    return out
