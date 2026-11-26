@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 61 — The hero's theatre no longer spoils its own ending
+
+**Why.** The landing hero counted down while its ledger already printed every final amount — including the ending, $1,132.16, under a headline still reading $8,000-something. The product whose promise is "the number is worked out in front of you" was spoiling its own proof.
+
+**What changed.** Nothing states the ending before it lands: each deduction's amount blurs in with its stage, the total reveals last, the per-day line waits, and the performance starts when the card scrolls into view instead of firing unseen above the fold.
+
+**Verified.** E2E 108 passed, impeccable scan clean. Deployed to production.
+
 ## Batch 60 — The reveal's figure tells the same story as its rows
 
 **Why.** The ledger is the product's signature, but the reveal played it half-heartedly: rows stepped in while the figure counted up from zero — two unrelated animations sharing the moment that should be the product's best.
