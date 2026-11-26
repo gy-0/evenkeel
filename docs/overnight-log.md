@@ -2,6 +2,20 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 44 — Income confirmation: the member's word wins over the bank's filing
+
+**Why.** Banks file money-in as they see fit, and the product's core numbers rest on what counts as income: monthly income, the self-employment tax set-aside, the deposit rhythm that predicts the next paycheck, the safe-to-spend number itself. Three failures compounded: (1) there was no correction path at all — a misfiled deposit distorted everything downstream forever; (2) money back (refunds, rebates, tax refunds) filed as INCOME counted as income earned; (3) dividends, interest, pensions and unemployment filed under INCOME fed the quarterly-estimated-tax base even though they are never self-employment income.
+
+**Fixed.**
+
+- `money.is_income()` is now the single definition of "money earned", used by every computation that cares: cash-flow months, the tax base, income-steadiness analysis, deposit patterns, monthly review, alerts, advisor profiles. Money back is excluded by wording (EN+ZH) however the bank filed it; non-self-employment INCOME subcategories never fund the tax set-aside.
+- Members answer "is this income you earned?" on any money-in transaction sheet: both answers and the reset persist in prefs (`edit.income`), and the member's word wins over the bank everywhere. The sheet explains exactly what the current answer counts toward — income figures, tax set-aside, deposit rhythms — so a correction is an informed decision, not a mystery toggle. Visitors hit the existing sign-up path, same as other corrections.
+- Unreviewed money-in (last 60 days, ≥ $20) becomes a "Needs you" item — members only, since visitors can't act on it — deep-linking into Activity filtered to income. Confirming or correcting every deposit clears it. Positive rows now carry `income`/`income_override` flags so the app always shows the honest state.
+
+**Verified.** Backend 279 passed (+7: unit semantics both directions, needs-you gating for visitors vs members, full member roundtrip including the attention item clearing after review). E2E 92 passed (+2 EN/ZH sheet flows). Live production spot-check on the demo household: Stripe payout counts as income, Venmo reimbursement and card-payment credits don't.
+
+**Left undone.** The needs-you item fires for any unreviewed deposit ≥ $20 within 60 days — for a brand-new member that can be a dozen items' worth of triage on day one (the item aggregates them, but the triage itself is real work). A "looks right, confirm all" bulk action is the natural follow-up. Visitors still can't correct money-in at all — acceptable, since corrections are the membership's moat, but the signup prompt copy should say exactly that.
+
 ## Batch 43 — Ask memory: Plainsight remembers what you tell it, visible and editable
 
 **Why.** The product's promise is a planner who knows your life — a baby on the way, a move, a new job — and no transaction ever shows those things. The landing page already sold that promise; the app didn't keep it. It is also the single clearest Plus-worth-paying-for surface: a money app that remembers is a different product from one that calculates.
