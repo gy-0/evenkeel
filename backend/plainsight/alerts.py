@@ -35,16 +35,32 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
                         "body": f"{'About ' if u.get('variable') else ''}{m(u['amount_cents'])} from your linked account.",
                         "dedupe": f"due:{u['merchant']}:{u['next_date']}"})
 
-    # Price rises on recurring charges in the last five weeks.
+    # Price rises on recurring charges from the last quarter: still worth acting on even if nobody opened the app that week.
+    yearly_mult = {"weekly": 52, "every 2 weeks": 26, "twice a month": 24, "monthly": 12, "quarterly": 4, "yearly": 1}
     for r in o.get("recurring", []):
+        if f'{r["account_id"]}|{r["merchant"]}' in hidden:
+            continue
         pc = r.get("price_change")
-        if pc and pc["date"] >= (today - timedelta(days=35)).isoformat():
+        if pc and pc["date"] >= (today - timedelta(days=90)).isoformat():
+            mult = yearly_mult.get(r.get("cadence") or "", 1)
             out.append({"kind": "price_up", "title": f"{r['merchant'][:40]} went up",
-                        "body": f"From {m(pc['from_cents'])} to {m(pc['to_cents'])} a charge, about {m((pc['to_cents'] - pc['from_cents']) * 12 if r['cadence'] == 'monthly' else pc['to_cents'] - pc['from_cents'])} more a year.",
+                        "body": f"From {m(pc['from_cents'])} to {m(pc['to_cents'])} a charge, about {m((pc['to_cents'] - pc['from_cents']) * mult)} more a year.",
                         "dedupe": f"price:{r['merchant']}:{pc['date']}"})
 
+    # A category running meaningfully ahead of its usual month-to-date pace.
+    days_in_month = (date(today.year + (today.month == 12), today.month % 12 + 1, 1) - today.replace(day=1)).days
+    pace_alerts = []
+    for c in o.get("spending", {}).get("categories", [])[:8]:
+        usual_month = c.get("prior_avg_cents") or 0
+        usual_so_far = int(usual_month * today.day / days_in_month) if usual_month else 0
+        if usual_so_far >= 5000 and c["cents"] > 1.3 * usual_so_far and c["cents"] - usual_so_far >= 10000:
+            pace_alerts.append((c["cents"] - usual_so_far, {"kind": "spend_pace", "title": f"{c['name']} is running high",
+                "body": f"{m(c['cents'])} so far this month; by today you usually spend {m(usual_so_far)}.",
+                "dedupe": f"pace:{c['id']}:{today.isoformat()[:7]}"}))
+    out.extend(a for _, a in sorted(pace_alerts, reverse=True)[:1])
+
     # Unusual charges in the last two days: far above what that merchant usually costs, or big and new.
-    txns = [t for t in o.get("transactions", []) if t["amount_cents"] < 0 and counts_as_flow(t) and not t.get("pending")]
+    txns = [t for t in o.get("transactions", []) if t["amount_cents"] < 0 and counts_as_flow(t) and not t.get("pending") and (t.get("currency") or cur) == cur]
     by = defaultdict(list)
     for t in txns:
         by[merchant_key(t.get("merchant") or t["name"])].append(-t["amount_cents"])
@@ -63,7 +79,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
 
     # Paycheck (or client payment) landed.
     for t in o.get("transactions", []):
-        if t["amount_cents"] >= 50_000 and t["category"] == "INCOME" and t["date"] >= (today - timedelta(days=1)).isoformat():
+        if t["amount_cents"] >= 50_000 and t["category"] == "INCOME" and (t.get("currency") or cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():
             out.append({"kind": "income", "title": "Money in", "body": f"{m(t['amount_cents'])} from {(t.get('merchant') or t['name'])[:40]} landed.",
                         "dedupe": f"income:{t['id']}"})
 

@@ -106,10 +106,17 @@ def build(u: dict) -> dict:
     o["member"] = {**public_user(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
                    "asks_used": _asks_used(u["id"]), "banks": len(rows),
                    "synced_at": max((r.get("synced_at") or 0 for r in rows), default=None)}
-    from .plan import goals as _goals
+    from .plan import forecast as _forecast, goals as _goals
+    from .review import build as _review
+    o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", [])}
+    if o["prefs"]["hidden"]:
+        home_ids = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
+        home_txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
+        hidden_set = set(o["prefs"]["hidden"])
+        o["forecast"] = _forecast(o, home_txns, hidden=hidden_set)
+        o["review"] = _review(o, home_txns, hidden=hidden_set)
     o["goals"] = _goals(o, o["transactions"], prefs.get("goals", []))
     o["attention"] = [a for a in alerts.compute(o) if a["kind"] != "weekly"]
-    o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", [])}
     return o
 
 
@@ -173,8 +180,11 @@ def my_connect(req: Connect, request: Request):
     if not is_plus(u) and len(existing) >= FREE_BANKS:
         return _err(402, "plan_limit", f"The free plan links {FREE_BANKS} banks. Plus links as many as you have.")
     try:
+        fresh_access: str | None = None
         if req.sealed:
             conn = vault.unseal(req.sealed)
+            if not isinstance(conn, dict) or not all(isinstance(conn.get(k), str) and conn.get(k) for k in ("a", "i", "n")):
+                return _err(400, "connection_invalid", "This bank connection is no longer valid. Connect it again.")
         else:
             public_token = req.public_token
             synthetic = not public_token
@@ -183,10 +193,16 @@ def my_connect(req: Connect, request: Request):
                     return _err(400, "bad_request", "Pick one of the Sandbox test banks.")
                 public_token = plaid.sandbox_public_token(req.institution_id)
             access, item_id = plaid.exchange(public_token)
+            fresh_access = access
             inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
             inst = plaid.institution(inst_id)
             conn = {"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "w": inst.get("url"), "s": synthetic}
         if conn.get("inst") and any(e["institution"].get("plaid_id") == conn["inst"] for e in existing):
+            if fresh_access:
+                try:
+                    plaid.remove(fresh_access)
+                except plaid.PlaidError:
+                    pass
             return _err(409, "already_linked", f"{conn['n']} is already linked.")
         row = {"id": store.new_id(), "user_id": u["id"], "plaid_item_id": conn["i"], "sealed": vault.seal(conn),
                "institution": {"id": conn["i"], "plaid_id": conn.get("inst"), "name": conn["n"], "color": conn.get("c"), "website": conn.get("w"), "synthetic": conn.get("s", False)},
@@ -237,17 +253,38 @@ def my_prefs(req: Prefs, request: Request):
         e = {k: str(v)[:80] for k, v in req.edit.items() if k in ("category", "merchant", "note") and v}
         edits = dict(p.get("edits", {}))
         if e:
+            if len(edits) >= 500 and str(req.edit["id"])[:128] not in edits:
+                edits.pop(next(iter(edits)))
             edits[str(req.edit["id"])[:128]] = e
         else:
             edits.pop(str(req.edit["id"]), None)
         p["edits"] = edits
     if req.rule and req.rule.get("match"):
         rule = {"match": str(req.rule["match"])[:60].strip(), **{k: str(req.rule[k])[:60] for k in ("category", "merchant") if req.rule.get(k)}}
-        p["rules"] = [r for r in p.get("rules", []) if r["match"].lower() != rule["match"].lower()] + [rule]
+        p["rules"] = ([r for r in p.get("rules", []) if r["match"].lower() != rule["match"].lower()] + [rule])[-100:]
     if req.remove_rule is not None:
         p["rules"] = [r for i, r in enumerate(p.get("rules", [])) if i != req.remove_rule]
     if req.goals is not None:
-        p["goals"] = req.goals[:20]
+        clean_goals = []
+        for g in req.goals[:20]:
+            if not isinstance(g, dict):
+                continue
+            cents = g.get("cents")
+            if not isinstance(cents, int) or isinstance(cents, bool) or cents <= 0 or cents > 100_000_000:
+                continue
+            cat = g.get("category") if g.get("category") in money.CATEGORY_NAMES else None
+            sub = str(g["subcategory"])[:60] if isinstance(g.get("subcategory"), str) and g["subcategory"] else None
+            if not (cat or sub):
+                continue
+            clean_goals.append({
+                "id": str(g.get("id") or store.new_id())[:64],
+                "kind": "cap",
+                "category": cat,
+                "subcategory": sub,
+                "cents": cents,
+                "label": str(g.get("label") or money.CATEGORY_NAMES.get(cat or "", "Spending"))[:60],
+            })
+        p["goals"] = clean_goals
     store.set_prefs(u["id"], p)
     return build(u)
 

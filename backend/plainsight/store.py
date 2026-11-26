@@ -89,6 +89,13 @@ usage = Table("ps_usage", meta,
 
 def url() -> str:
     u = env("DATABASE_URL") or os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or ""
+    if not u:
+        # The Vercel-Neon integration names variables after a user-chosen prefix
+        # (STORAGE_URL, NEON_URL, anything). Accept any variable holding a Postgres DSN.
+        for k, v in sorted(os.environ.items()):
+            if k.endswith("_URL") and v.startswith(("postgres://", "postgresql://")):
+                u = v
+                break
     if u.startswith("postgres://"):
         u = "postgresql://" + u[len("postgres://"):]
     if u.startswith("postgresql://"):

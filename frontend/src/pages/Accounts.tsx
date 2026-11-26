@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Area, AreaChart, YAxis } from "recharts";
+import { ChevronRight, Globe } from "lucide-react";
 import type { Account, Overview } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import { Notice } from "@/components/ErrorBanner";
@@ -10,21 +10,36 @@ import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { compact, day, money, pretty } from "@/format";
+import { day, money, pretty } from "@/format";
 import { cn } from "@/lib/utils";
 
 const GROUPS = [
-  { id: "cash", name: "Cash", color: "#10b981" }, { id: "investments", name: "Investments", color: "#635bff" },
+  { id: "cash", name: "Cash", color: "#10b981" }, { id: "investments", name: "Investments", color: "#0ea5a8" },
   { id: "credit", name: "Credit cards", color: "#f59e0b" }, { id: "loans", name: "Loans", color: "#ef4444" }, { id: "other", name: "Other", color: "#94a3b8" },
 ] as const;
 const isDebt = (a: Account) => a.group === "credit" || a.group === "loans";
 const SUBTYPE: Record<string, string> = { ira: "IRA", tfsa: "TFSA", rrsp: "RRSP", "credit card": "Credit card", brokerage: "Brokerage", student: "Student loan", auto: "Auto loan" };
 const kind = (a: Account) => SUBTYPE[a.subtype ?? ""] ?? (a.subtype ? a.subtype[0].toUpperCase() + a.subtype.slice(1) : a.type);
 
-export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Overview; onShowTransactions: (accountId: string) => void; initialOpen?: string | null }) {
+export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOpen, initialGroup = "type", focusInstitution }: {
+  d: Overview; onShowTransactions: (accountId: string) => void; initialOpen?: string | null; onCloseOpen?: () => void;
+  initialGroup?: "type" | "institution"; focusInstitution?: string | null;
+}) {
   const cur = d.currency;
-  const [by, setBy] = useState<"type" | "institution">("type");
+  const [by, setBy] = useState<"type" | "institution">(initialGroup);
+  const [fxTarget, setFxTarget] = useState<string | null>(null);
   const [open, setOpen] = useState<Account | null>(() => d.accounts.find((a) => a.id === initialOpen) ?? null);
+  useEffect(() => {
+    if (initialOpen) setOpen(d.accounts.find((a) => a.id === initialOpen) ?? null);
+  }, [initialOpen, d.accounts]);
+  useEffect(() => {
+    if (focusInstitution) {
+      setBy("institution");
+      requestAnimationFrame(() => {
+        document.getElementById(`inst-${focusInstitution}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }, [focusInstitution]);
   const inst = useMemo(() => Object.fromEntries(d.institutions.map((i) => [i.id, i])), [d.institutions]);
   const instOf = (a: Account) => (a.institution_id ? inst[a.institution_id] : d.institutions.length === 1 ? d.institutions[0] : undefined);
   const home = d.accounts.filter((a) => a.currency === cur);
@@ -40,9 +55,9 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
     <div>
       <PageHeader title="Accounts" description={`${d.accounts.length} accounts at ${d.institutions.length} ${d.institutions.length === 1 ? "institution" : "institutions"}`}
         actions={
-          <ToggleGroup type="single" size="sm" variant="outline" value={by} onValueChange={(v) => v && setBy(v as "type" | "institution")}>
-            <ToggleGroupItem value="type" className="px-3 text-xs">By type</ToggleGroupItem>
-            <ToggleGroupItem value="institution" className="px-3 text-xs">By institution</ToggleGroupItem>
+          <ToggleGroup type="single" size="sm" value={by} onValueChange={(v) => v && setBy(v as "type" | "institution")} className="rounded-full bg-muted p-0.5">
+            <ToggleGroupItem value="type" className="h-7 rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">By type</ToggleGroupItem>
+            <ToggleGroupItem value="institution" className="h-7 rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">By institution</ToggleGroupItem>
           </ToggleGroup>
         } />
       {synthetic.length > 0 && <div className="mb-4"><Notice>{synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test {synthetic.length === 1 ? "bank" : "banks"} filled with Plainsight's synthetic demo data.</Notice></div>}
@@ -51,11 +66,11 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-sm text-muted-foreground">Net worth</p>
-            <p className="mt-1 text-4xl font-semibold tracking-tight"><Odometer value={money(d.net_worth.net_cents, cur)} /></p>
+            <p className="figure mt-1.5 text-[56px]"><Odometer value={money(d.net_worth.net_cents, cur)} /></p>
           </div>
-          <div className="flex gap-8 text-sm">
-            <div><p className="text-muted-foreground">Assets</p><p className="tnum mt-0.5 font-semibold">{money(d.net_worth.assets_cents, cur)}</p></div>
-            <div><p className="text-muted-foreground">Debts</p><p className="tnum mt-0.5 font-semibold">{money(d.net_worth.liabilities_cents, cur)}</p></div>
+          <div className="flex gap-10 text-sm">
+            <div><p className="text-muted-foreground">Assets</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.assets_cents, cur)}</p></div>
+            <div><p className="text-muted-foreground">Debts</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.liabilities_cents, cur)}</p></div>
           </div>
         </div>
         <div className="mt-6 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
@@ -66,19 +81,54 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
             <span key={g.id} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name}<span className="tnum font-medium text-foreground">{money(g.cents, cur)}</span><span>{Math.round((g.cents / gross) * 100)}%</span></span>
           ))}
         </div>
+        {d.review?.fx_per_usd && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="flex items-center gap-1 text-muted-foreground"><Globe className="size-3.5" />Reference view:</span>
+              {[null, "USD", "CAD", "CNY"].filter((c, idx, arr) => c !== cur && arr.indexOf(c) === idx).map((c) => (
+                <button key={c ?? "orig"} type="button" onClick={() => setFxTarget(c)}
+                  className={cn("h-6 rounded-full px-2.5 font-medium transition-colors",
+                    fxTarget === c ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]" : "border bg-background text-muted-foreground hover:text-foreground")}>
+                  {c ?? `${cur} only`}
+                </button>
+              ))}
+            </div>
+            {fxTarget && (() => {
+              const rates = d.review!.fx_per_usd!;
+              const toTarget = (cents: number, from: string) => {
+                const rFrom = rates[from]; const rTo = rates[fxTarget];
+                if (!rFrom || !rTo) return null;
+                return Math.round((cents / rFrom) * rTo);
+              };
+              let combined = 0, skipped = 0;
+              for (const a of d.accounts) {
+                if (a.group === "other") continue;
+                const conv = toTarget(isDebt(a) ? -a.balance_cents : a.balance_cents, a.currency);
+                if (conv === null) skipped += 1; else combined += conv;
+              }
+              const sym = fxTarget === "CNY" ? "¥" : fxTarget === "CAD" ? "C$" : "$";
+              const formatted = (combined < 0 ? "−" : "") + sym + Math.round(Math.abs(combined) / 100).toLocaleString("en-US");
+              return (
+                <p className="tnum text-muted-foreground">
+                  Estimated total: <b className="text-foreground">~{formatted} {fxTarget}</b> · indicative reference rate{skipped ? ` (${skipped} unmapped)` : ""}
+                </p>
+              );
+            })()}
+          </div>
+        )}
       </section>
 
       <div className="space-y-8">
         {sections.filter((s) => s.accounts.length).map((s) => {
           const total = s.accounts.filter((a) => a.currency === cur).reduce((t, a) => t + (isDebt(a) ? -a.balance_cents : a.balance_cents), 0);
           return (
-            <section key={s.key}>
+            <section key={s.key} id={by === "institution" ? `inst-${s.key}` : undefined} className="scroll-mt-20">
               <div className="mb-2 flex items-center justify-between px-1">
                 <h2 className="flex items-center gap-2.5 text-sm font-semibold">
                   {s.logo && <MerchantLogo name={s.logo.name} logo={s.logo.logo} size="sm" />}
                   {s.title}<span className="font-normal text-muted-foreground">{s.accounts.length}</span>
                 </h2>
-                <span className="tnum text-sm font-semibold">{total < 0 ? "−" : ""}{money(Math.abs(total), cur)}</span>
+                <span className="figure text-2xl">{total < 0 ? "−" : ""}{money(Math.abs(total), cur)}</span>
               </div>
               <ul className="overflow-hidden rounded-2xl border bg-card">
                 {s.accounts.map((a) => (
@@ -92,8 +142,8 @@ export default function Accounts({ d, onShowTransactions, initialOpen }: { d: Ov
         })}
       </div>
 
-      <AccountSheet a={open} d={d} institution={open ? instOf(open) : undefined} onClose={() => setOpen(null)}
-        onShowTransactions={(id) => { setOpen(null); onShowTransactions(id); }} />
+      <AccountSheet a={open} d={d} institution={open ? instOf(open) : undefined} onClose={() => { setOpen(null); onCloseOpen?.(); }}
+        onShowTransactions={(id) => { setOpen(null); onCloseOpen?.(); onShowTransactions(id); }} />
     </div>
   );
 }
@@ -123,18 +173,18 @@ function AccountRow({ a, d, institution, showInstitution, onOpen }: { a: Account
   const change = month.length > 1 ? month[month.length - 1].value - month[0].value : 0;
   const good = debt ? change < 0 : change > 0;
   return (
-    <button onClick={onOpen} className="group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors duration-200 hover:bg-muted/50">
-      <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} />
+    <button onClick={onOpen} className="group flex w-full items-center gap-3 px-4 py-4 text-left transition-colors duration-200 hover:bg-muted/50 sm:gap-4 sm:px-5">
+      <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="sm" className="sm:size-10 sm:text-sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{a.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? `${institution.name} · ` : ""}{kind(a)}{a.mask ? ` ··${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
+        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? institution.name : kind(a)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
       </div>
       <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
-      <div className="w-32 text-right">
-        <p className="tnum text-sm font-semibold">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
-        {change !== 0 && <p className={cn("tnum text-xs", good ? "text-emerald-600" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} 30d</p>}
+      <div className="w-24 text-right sm:w-32">
+        <p className="tnum text-[13px] font-semibold sm:text-sm">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
+        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} 30d</p>}
       </div>
-      <ChevronRight className="size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
+      <ChevronRight className="hidden size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground sm:block" />
     </button>
   );
 }
@@ -155,11 +205,11 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
   const txns = d.transactions.filter((t) => t.account_id === a.id).slice(0, 12);
   const used = a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
   const info: [string, string][] = [
-    ["Institution", institution?.name ?? "—"], ["Type", kind(a)], ["Account", a.mask ? `··${a.mask}` : "—"], ["Currency", a.currency],
+    ["Institution", institution?.name ?? "—"], ["Type", kind(a)], ["Account", a.mask ? `•• ${a.mask}` : "—"], ["Currency", a.currency],
     ...(a.available_cents !== null ? [["Available", money(a.available_cents, a.currency, true)] as [string, string]] : []),
     ...(a.limit_cents ? [["Credit limit", money(a.limit_cents, a.currency)] as [string, string]] : []),
-    ...(a.apr ? [["APR", `${a.apr.toFixed(2)}%`] as [string, string]] : []),
-    ...(a.apy ? [["APY", `${a.apy.toFixed(2)}%`] as [string, string]] : []),
+    ...(a.apr ? [["APR", `${a.apr.toFixed(2)}%`] as [string, string], ["Rough yearly cost", money(Math.abs(a.balance_cents) * a.apr / 100, a.currency)] as [string, string]] : []),
+    ...(a.apy ? [["APY", `${a.apy.toFixed(2)}%`] as [string, string], ["Rough yearly yield", money(Math.max(0, a.balance_cents) * a.apy / 100, a.currency)] as [string, string]] : []),
   ];
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
@@ -169,40 +219,38 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
             <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="lg" />
             <div className="min-w-0">
               <SheetTitle className="truncate text-lg">{a.name}</SheetTitle>
-              <SheetDescription>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a)}{a.mask ? ` ··${a.mask}` : ""}</SheetDescription>
+              <SheetDescription>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a)}{a.mask ? ` •• ${a.mask}` : ""}</SheetDescription>
             </div>
           </div>
         </SheetHeader>
         <div className="space-y-8 px-6 py-6">
-          <div>
-            <p className="text-sm text-muted-foreground">{debt ? "Balance owed" : "Balance"}</p>
-            <p className="mt-1 text-4xl font-semibold tracking-tight"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
+          <div className="grid items-end gap-5 sm:grid-cols-[1fr_200px]">
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">{debt ? "Balance owed" : "Balance"}</p>
+              <p className="figure mt-1.5 text-[52px]"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
+              {pts.length > 1 && (
+                <p className={cn("tnum mt-2 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+                  {change >= 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} over {range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`}
+                </p>
+              )}
+            </div>
             {pts.length > 1 && (
-              <p className={cn("tnum mt-1 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600" : "text-muted-foreground")}>
-                {change >= 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} over {range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`}
-              </p>
-            )}
-          </div>
-          {pts.length > 1 && (
-            <div>
-              <div className="mb-3 flex justify-end">
-                <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)}>
-                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-7 px-2.5 text-xs">{k}</ToggleGroupItem>)}
+              <div>
+                <ChartContainer config={config} className="aspect-auto h-20 w-full">
+                  <AreaChart data={pts} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
+                    <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
+                    <YAxis hide domain={["auto", "auto"]} />
+                    <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent hideIndicator labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
+                      formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
+                    <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.8} fill="url(#acct-fill)" animationDuration={350} animationEasing="ease-out" />
+                  </AreaChart>
+                </ChartContainer>
+                <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)} className="mt-1.5 w-full justify-between">
+                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-6 flex-1 rounded-full px-0 text-[11px] data-[state=on]:bg-foreground data-[state=on]:text-background">{k}</ToggleGroupItem>)}
                 </ToggleGroup>
               </div>
-              <ChartContainer config={config} className="aspect-auto h-44 w-full">
-                <AreaChart data={pts} margin={{ top: 6, right: 4, bottom: 0, left: 0 }}>
-                  <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.25} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                  <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={40} tickFormatter={(v: string) => day(v, false)} />
-                  <YAxis width={52} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, a.currency)} domain={["auto", "auto"]} tickCount={4} />
-                  <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent indicator="line" labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
-                    formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
-                  <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} fill="url(#acct-fill)" animationDuration={350} animationEasing="ease-out" />
-                </AreaChart>
-              </ChartContainer>
-            </div>
-          )}
+            )}
+          </div>
           {used !== null && (
             <div>
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">Credit used</span><span className="tnum font-medium">{Math.round(used)}% of {money(a.limit_cents!, a.currency)}</span></div>
@@ -210,9 +258,12 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
               <p className="mt-1.5 text-xs text-muted-foreground">Keeping cards under 30% of the limit helps your credit score.</p>
             </div>
           )}
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl bg-muted/50 p-4 text-sm">
-            {info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="tnum mt-0.5 font-medium">{v}</dd></div>)}
-          </dl>
+          <div>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl bg-muted/50 p-4 text-sm">
+              {info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="tnum mt-0.5 font-medium">{v}</dd></div>)}
+            </dl>
+            {(a.apr || a.apy) && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Yearly cost or yield is a simple estimate from today's balance and rate, before compounding, fees, payments or rate changes.</p>}
+          </div>
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-sm font-semibold">Recent transactions</h3>
@@ -224,7 +275,7 @@ function AccountSheet({ a, d, institution, onClose, onShowTransactions }: {
                   <li key={t.id} className="flex items-center gap-3 py-2.5">
                     <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="sm" />
                     <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {t.category_name}</p></div>
-                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && "text-emerald-600")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
+                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-emerald-600 dark:text-emerald-400")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
                   </li>
                 ))}
               </ul>

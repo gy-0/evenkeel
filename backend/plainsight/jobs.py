@@ -8,7 +8,9 @@ import json
 import logging
 import os
 import time
+from urllib.parse import urlparse
 
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -67,16 +69,46 @@ class PushSub(BaseModel):
     keys: dict
 
 
+_PUSH_HOST_SUFFIXES = (
+    ".push.apple.com",
+    ".push.services.mozilla.com",
+    ".notify.windows.com",
+    ".push.samsungosp.com",
+)
+_PUSH_HOSTS = frozenset({
+    "fcm.googleapis.com",
+    "android.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "web.push.apple.com",
+})
+
+
+def _valid_push_endpoint(endpoint: str) -> bool:
+    u = urlparse(endpoint)
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not host or u.username or u.password or u.port not in (None, 443):
+        return False
+    return host in _PUSH_HOSTS or any(host.endswith(s) for s in _PUSH_HOST_SUFFIXES)
+
+
 @router.post("/api/me/push")
 def push_subscribe(req: PushSub, request: Request):
     u = current_user(request)
     if not u:
         return _err(401, "signed_out", "Sign in first.")
-    if not req.endpoint.startswith("https://") or not req.keys.get("p256dh") or not req.keys.get("auth"):
-        return _err(400, "bad_request", "That push subscription is incomplete.")
+    p256dh = str(req.keys.get("p256dh") or "")
+    auth = str(req.keys.get("auth") or "")
+    if not _valid_push_endpoint(req.endpoint) or not p256dh or not auth:
+        return _err(400, "bad_request", "That push subscription is incomplete or unsupported.")
+    try:
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), webpush.b64d(p256dh))
+        if len(webpush.b64d(auth)) < 8:
+            raise ValueError("auth too short")
+    except Exception:  # noqa: BLE001
+        return _err(400, "bad_request", "Invalid push encryption keys.")
     store.run(delete(store.push_subs).where(store.push_subs.c.endpoint == req.endpoint),
-              insert(store.push_subs).values(endpoint=req.endpoint, user_id=u["id"], p256dh=str(req.keys["p256dh"])[:200],
-                                             auth=str(req.keys["auth"])[:100], created_at=time.time()))
+              insert(store.push_subs).values(endpoint=req.endpoint, user_id=u["id"], p256dh=p256dh[:200],
+                                             auth=auth[:100], created_at=time.time()))
     return {"ok": True}
 
 
@@ -121,6 +153,8 @@ def _verify_plaid(request: Request, body: bytes) -> bool:
         jwk = plaid.webhook_verification_key(header["kid"])
         pub = ec.EllipticCurvePublicNumbers(int.from_bytes(d(jwk["x"]), "big"), int.from_bytes(d(jwk["y"]), "big"), ec.SECP256R1()).public_key()
         sig = d(s64)
+        if len(sig) != 64:
+            return False
         pub.verify(encode_dss_signature(int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big")), f"{h64}.{c64}".encode(), ec.ECDSA(hashes.SHA256()))
         claims = json.loads(d(c64))
         return abs(time.time() - claims["iat"]) < 300 and hmac.compare_digest(claims["request_body_sha256"], hashlib.sha256(body).hexdigest())
@@ -133,7 +167,12 @@ async def plaid_webhook(request: Request):
     body = await request.body()
     if not _verify_plaid(request, body):
         return _err(401, "unverified", "Webhook signature didn't verify.")
-    msg = json.loads(body)
+    try:
+        msg = json.loads(body)
+    except ValueError:
+        return _err(400, "bad_request", "Invalid webhook payload.")
+    if not isinstance(msg, dict):
+        return _err(400, "bad_request", "Invalid webhook payload.")
     if msg.get("webhook_type") in ("TRANSACTIONS", "ITEM") and msg.get("item_id"):
         row = store.one(select(store.items).where(store.items.c.plaid_item_id == msg["item_id"]))
         if row:
@@ -148,7 +187,8 @@ async def plaid_webhook(request: Request):
 @router.get("/api/cron/daily")
 def daily(request: Request):
     secret = os.environ.get("CRON_SECRET")
-    if not secret or request.headers.get("authorization") != f"Bearer {secret}":
+    auth_header = request.headers.get("authorization") or ""
+    if not secret or not hmac.compare_digest(auth_header, f"Bearer {secret}"):
         return _err(401, "unauthorized", "Not allowed.")
     started, done, raised = time.time(), 0, 0
     for u in store.all_(select(store.users.c.id)):

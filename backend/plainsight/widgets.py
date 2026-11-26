@@ -66,6 +66,16 @@ def build(intent: str, res: dict, o: dict, txns: list[dict], ctx: dict | None = 
         out.append({"type": "trend", "title": "Income by month" if intent == "income" else "Kept each month (in minus out)",
                     "rows": [{"label": f["month"], "cents": f[key], "partial": f["partial"]} for f in flows]})
 
+    if intent in ("payday", "deposit_pattern") and res.get("items"):
+        rows = [{"date": i["date"], "label": i["merchant"], "cents": i["amount_cents"], "logo": i.get("logo")} for i in res["items"] if i.get("date")]
+        if rows:
+            out.append({"type": "timeline", "title": "Money coming in", "rows": rows[:6]})
+
+    if intent == "interest" and (ctx.get("debts") or ctx.get("yields")):
+        rows = [{"label": d["name"], "cents": d["yearly_cents"], "highlight": i == 0} for i, d in enumerate(ctx["debts"])]
+        rows += [{"label": y["name"], "cents": y["yearly_cents"], "muted": True} for y in ctx.get("yields", [])]
+        out.append(bars("A year of interest, account by account", rows, "Cost in colour, savings yield muted — a simple estimate from today's balance and rate"))
+
     if intent == "spending":
         cat, sub = ctx.get("category"), ctx.get("subcategory")
         if cat or sub:

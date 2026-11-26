@@ -4,7 +4,7 @@ Dodo Payments (preferred when configured) is a Merchant of Record: it is the leg
 worldwide, and accepts sellers verified with a Chinese ID, paying out in USD. Set
   DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY (whsec_...), DODO_PRODUCT_MONTHLY, DODO_PRODUCT_YEARLY
   and DODO_PAYMENTS_ENV=test while testing (live by default).
-The two products are subscription products created in the Dodo dashboard ($6.99 monthly, $69 yearly).
+The two products are subscription products created in the Dodo dashboard ($7.99 monthly, $79.99 yearly).
 Webhook endpoint: /api/dodo/webhook (events subscription.*).
 
 Stripe remains as an alternative: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET, prices created inline.
@@ -29,7 +29,7 @@ from . import store
 from .auth import _rp, current_user
 
 router = APIRouter()
-PRICES = {"month": 699, "year": 6900}
+PRICES = {"month": 799, "year": 7999}
 
 
 def provider() -> str | None:
@@ -113,6 +113,8 @@ def portal(request: Request):
     u = current_user(request)
     if not u or not u.get("stripe_customer"):
         return _err(400, "no_subscription", "There's no subscription to manage yet.")
+    if not enabled():
+        return _err(503, "billing_unavailable", "Billing isn't configured on this server.")
     _, origin = _rp(request)
     if provider() == "dodo":
         try:
@@ -147,7 +149,12 @@ async def webhook(request: Request):
     secret = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
     if not secret or not verify(payload, request.headers.get("stripe-signature", ""), secret):
         return _err(400, "unverified", "Signature didn't verify.")
-    event = json.loads(payload)
+    try:
+        event = json.loads(payload)
+    except ValueError:
+        return _err(400, "bad_request", "Invalid webhook payload.")
+    if not isinstance(event, dict):
+        return _err(400, "bad_request", "Invalid webhook payload.")
     obj = event.get("data", {}).get("object", {})
     kind = event.get("type", "")
     if kind == "checkout.session.completed" and obj.get("client_reference_id"):
@@ -155,11 +162,14 @@ async def webhook(request: Request):
             stripe_customer=obj.get("customer"), plan="plus", plan_until=time.time() + 3 * 86400))  # firmed up by the subscription event
     elif kind.startswith("customer.subscription."):
         uid = (obj.get("metadata") or {}).get("user_id")
-        row = store.one(select(store.users).where(store.users.c.id == uid)) if uid else store.one(select(store.users).where(store.users.c.stripe_customer == obj.get("customer")))
+        cust = obj.get("customer")
+        row = store.one(select(store.users).where(store.users.c.id == uid)) if uid else (
+            store.one(select(store.users).where(store.users.c.stripe_customer == cust)) if cust else None)
         if row:
             active = obj.get("status") in ("active", "trialing", "past_due") and kind != "customer.subscription.deleted"
+            until = (_period_end(obj) or time.time() + 32 * 86400) if active else time.time()
             store.run(update(store.users).where(store.users.c.id == row["id"]).values(
-                plan="plus" if active else "free", plan_until=_period_end(obj) if active else time.time(), stripe_customer=obj.get("customer") or row.get("stripe_customer")))
+                plan="plus" if active else "free", plan_until=until, stripe_customer=cust or row.get("stripe_customer")))
     return {"received": True}
 
 
@@ -190,7 +200,12 @@ async def dodo_webhook(request: Request):
     secret = os.environ.get("DODO_PAYMENTS_WEBHOOK_KEY", "")
     if not secret or not verify_standard(payload, request.headers, secret):
         return _err(400, "unverified", "Signature didn't verify.")
-    event = json.loads(payload)
+    try:
+        event = json.loads(payload)
+    except ValueError:
+        return _err(400, "bad_request", "Invalid webhook payload.")
+    if not isinstance(event, dict):
+        return _err(400, "bad_request", "Invalid webhook payload.")
     kind, d = event.get("type", ""), event.get("data", {}) or {}
     if not kind.startswith("subscription."):
         return {"received": True}

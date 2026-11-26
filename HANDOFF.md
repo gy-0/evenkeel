@@ -9,7 +9,7 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 - Live: https://plainsight.gaoyuan.work (custom domain, attached to the Vercel project; DNS is a CNAME in Cloudflare, where gaoyuan.work is hosted, to `7d148d9006bc247a.vercel-dns-017.com`). Fallback: https://plainsight-realgaoyuans-projects.vercel.app
 - The app was renamed from Evenkeel to Plainsight. The GitHub repo (`gy-0/evenkeel`, until the owner renames it) and the token-sealing salt keep the old name; `PLAINSIGHT_*` env vars fall back to `EVENKEEL_*`, and the browser migrates `evenkeel.*` localStorage keys once.
 - Repo: https://github.com/gy-0/evenkeel
-- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. Later work (Ask, CI, Plainsight rename) is on branch `claude/confident-galileo-xt0z91`, and production is deployed from that branch's commit 1437825; it is not merged into `main` yet.
+- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. Later work (Ask, CI, Plainsight rename) is on branch `claude/confident-galileo-xt0z91`, and production is deployed manually from the current tip of that branch; it is not merged into `main` yet.
 
 ## Layout
 
@@ -36,8 +36,8 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 ```bash
 pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
-cd backend && python3 -m pytest          # 53 tests
-cd frontend && npm run build && npm run e2e   # 5 Playwright tests
+cd backend && python3 -m pytest          # 148 tests
+cd frontend && npm run build && npm run e2e   # 29 Playwright tests
 cd backend && python3 -m uvicorn plainsight.app:app --port 8000
 ```
 
@@ -77,14 +77,23 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - App: sidebar with institution balances and a ⌘K `CommandPalette` (pages, accounts, transaction search, send a question to Ask). Overview hero is a serif figure with a daily net-worth chart (1M/3M/6M/YTD/1Y/All, scrubbing drives the headline) and a stats strip. Accounts group by type or institution and open a detail sheet.
 - Data: demo households span 3-5 institutions; investments have a daily market path. `money.daily_balances` replays every account per day; overview returns `balances` and `net_worth.daily`. Accounts carry `institution_id`; Plaid connections keep the bank website for logos.
 - Logos: `/api/logo/<domain>` fetches icons server-side from gstatic (DuckDuckGo fallback) for any well-formed domain. The browser shows Simple Icons glyphs for 41 brands and fits other favicons from their pixels.
-- Ask: `agent.py` is a DeepSeek tool-calling agent over eleven deterministic tools with a number guard; it falls back to the single-step router, then rules. AI answers are metered (30/h per visitor via `x-vercel-forwarded-for`, 600/h per instance). The key is read from `DEEPSEEK_API_KEY` or `PLAINSIGHT_LLM_API_KEY` and must be added to the Vercel project as a Sensitive production variable (not yet done; until then production answers with rules). Tests never call a real model.
+- Ask: `agent.py` is a DeepSeek tool-calling agent over eleven deterministic tools with a number guard; it falls back to the single-step router, then rules. AI answers are metered (30/h per visitor via `x-vercel-forwarded-for`, 600/h per instance). The key is read from `DEEPSEEK_API_KEY` or `PLAINSIGHT_LLM_API_KEY`; production currently reports `ai: true` at `/api/health`. Tests never call a real model.
 - Deploy: Vercel project `plainsight` builds from the repo root (`app.py`, `requirements.txt`, `vercel.json`); deploy a pushed commit with the Vercel connector's `create_deployment` (gitSource `gy-0/evenkeel`). DNS for plainsight.gaoyuan.work is a CNAME in Cloudflare (DNS only).
 - Product strategy and freemium plan: `docs/strategy.md`.
+
+
+## Overnight product pass (Nov 25)
+
+- Read `docs/overnight-log.md` first for the batch-by-batch owner summary and screenshot paths.
+- The visual world is now deliberately unified: deep navy, emerald, pale mint. The WebGL silk ribbon, Ask orb/glow, product mark and browser selection/caret/scrollbars all use it. Do not reintroduce rainbow AI styling.
+- The first-run demo/connect flow now opens a reveal dialog before the Overview; e2e covers it. Attention alerts include 90-day price rises and month-to-date spending pace. Overview now puts safe-to-spend, cash, bills and debts before the net-worth chart; Activity is an editorial ledger with neutral transfer treatment; account sheets estimate yearly cost/yield from APR/APY; Chinese rule-fallback Ask answers and followups are in Chinese.
+- Local dev often needs port 8001 because port 8000 is occupied on the owner's Mac: run the API on 8001 and start Vite with `PLAINSIGHT_API_ORIGIN=http://localhost:8001`.
+- Production deploys were made with `vercel deploy --prod --yes` after linking the repo to `realgaoyuans-projects/plainsight`. `.vercel` and `.env*` are gitignored; never commit them.
 
 ## Ask as a planner (Nov 23)
 - `backend/plainsight/advisor.py`: `purchase()` weighs a purchase against habits (share of a usual month's leftover, typical charge in that category, month-to-date there, months of essentials covered, high-APR card debt, irregular income); `health()` answers "how am I doing". Rules and the agent both use it.
 - `agent.py`: language decided in code (`language()`), model returns JSON {headline, answer, followups}; one retry naming invented numbers; last step forces an answer; small counts allowed by `_stray`, money/percentages are not.
-- Landing: `components/AskDemo.tsx` plays real Maya answers in the hero; dark "Should I?" section shows the tool trace. Plus is $6.99/mo or $69/yr.
+- Landing: `components/AskDemo.tsx` plays real Maya answers in the hero; dark "Should I?" section shows the tool trace. Plus is $7.99/mo or $79.99/yr.
 - Recurring: monthly bills keep their day of month; quarterly/yearly cadences; estimated tax on IRS/CRA dates; linked banks also merge Plaid `/transactions/recurring/get` streams (`money.from_plaid_streams`, `merge_recurring`).
 
 ## Members, billing, alerts (Nov 23, later)
@@ -93,6 +102,6 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - `jobs.py`: verified Plaid webhook (PLAID_WEBHOOK_URL), daily Vercel cron `/api/cron/daily` (CRON_SECRET), alerts (`alerts.py`) pushed with our own Web Push (`webpush.py`, PLAINSIGHT_VAPID_PRIVATE).
 - `billing.py`: Dodo Payments (preferred; Merchant of Record, accepts sellers with a Chinese ID) or Stripe. Dodo needs DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY, DODO_PRODUCT_MONTHLY, DODO_PRODUCT_YEARLY (+ DODO_PAYMENTS_ENV=test while testing); webhook /api/dodo/webhook, events subscription.*. Stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (/api/stripe/webhook).
 - `plan.py`: 30-day cash forecast (steady paychecks only) and monthly goal caps; Ask's `set_goal` tool proposes one.
-- Frontend: Settings page, bell, Planning cards (attention, forecast, goals), transaction edit sheet, MobileAsk orb, RevealDialog, dark theme (app only), /zh landing (`copy.ts`), FreeTools.
+- Frontend: Settings page, bell, Planning cards (attention, forecast, goals), transaction edit sheet, MobileAsk orb, RevealDialog, dark theme (app only), /zh landing (`copy.ts`), FreeTools, live landing demo snapshot and Ask examples, production PWA shell (offline static assets only; API responses are never cached), and an integrated mobile bottom navigation with Ask in the centre.
 - Set on Vercel already: PLAINSIGHT_VAPID_PRIVATE, CRON_SECRET, PLAID_WEBHOOK_URL. Still needed from the owner: a Postgres database (Vercel → Storage → Neon), Dodo Payments keys and products.
 - Do not set PLAINSIGHT_SEAL_KEY in production: the sealing key falls back to PLAID_SECRET, and changing it invalidates every saved connection.

@@ -50,15 +50,62 @@ def test_invented_numbers_are_rejected(maya, monkeypatch):
     assert "1,234,567" not in r["answer"] and r["answer"].startswith("Your net worth is $")
 
 
+def test_interest_questions_have_a_tool(maya, monkeypatch):
+    expected = ask.answer("how much interest am I paying?", maya)["headline"]
+    seen = script(monkeypatch, [call("interest_cost"),
+                                {"content": f"Interest costs you about {expected} a year at current balances."}])
+    r = ask.answer("how much interest am I paying?", maya)
+    assert r["checked"] and r["tools"][0]["name"] == "interest_cost" and expected in r["answer"]
+    tool_msg = seen[1][-1]
+    assert "24.49" in tool_msg["content"]
+
+
+
+
+def test_deposit_pattern_questions_have_a_tool(maya, monkeypatch):
+    seen = script(monkeypatch, [call("deposit_patterns", text="government", account="TD"),
+                                {"content": "I checked the deposit pattern rather than guessing."}])
+    r = ask.answer("when will the next government reimbursement arrive in my TD account?", maya)
+    assert r["intent"] == "deposit_pattern" and r["tools"][0]["name"] == "deposit_patterns"
+    assert r["tools"][0]["args"]["account"] == "TD"
+    tool_msg = seen[1][-1]["content"]
+    assert "program rules" in tool_msg or "pattern" in tool_msg
+
+
+def test_cancel_questions_have_a_tool(maya, monkeypatch):
+    seen = script(monkeypatch, [call("cancel_saving", merchant="netflix"),
+                                {"content": "Cancelling Netflix saves $17.99 a month — $215.88 a year — and it just went up, so it's a good time."}])
+    r = ask.answer("what if I cancel Netflix?", maya)
+    assert r["checked"] and r["intent"] == "cancel" and r["tools"][0]["name"] == "cancel_saving"
+    tool_msg = seen[1][-1]
+    assert "$215.88" in tool_msg["content"]
+
+
+def test_payday_questions_have_a_tool(maya, monkeypatch):
+    seen = script(monkeypatch, [call("paydays"),
+                                {"content": "Your income is irregular, so there's no fixed payday — it averages out over the year."}])
+    r = ask.answer("when do I get paid?", maya)
+    assert r["checked"] and r["intent"] == "payday" and r["tools"][0]["name"] == "paydays"
+
+
 def test_agent_can_combine_tools(maya, monkeypatch):
     bills = ask.answer("What bills are due in the next 7 days?", maya)
     afford = ask.answer("Can I afford $300 this week?", maya)
     safe = next(f["value"] for f in afford["facts"] if f["label"].startswith("Free after bills"))
-    seen = script(monkeypatch, [{"content": "", "tool_calls": [call("upcoming_bills", days=7)["tool_calls"][0], call("can_afford", amount_dollars=300, days=7)["tool_calls"][0]]},
+    seen = script(monkeypatch, [{"content": "", "tool_calls": [call("can_afford", amount_dollars=300, days=7)["tool_calls"][0], call("upcoming_bills", days=7)["tool_calls"][0]]},
                                 {"content": f"Yes. After {bills['headline']} in bills you'd still have {safe}, so $300 is fine."}])
     r = ask.answer("can I spend 300 this week given my bills?", maya)
-    assert r["checked"] and {t["name"] for t in r["tools"]} == {"upcoming_bills", "can_afford"}
+    assert r["checked"] and r["intent"] == "afford" and {t["name"] for t in r["tools"]} == {"upcoming_bills", "can_afford"}
     assert len([m for m in seen[1] if m["role"] == "tool"]) == 2
+
+
+def test_supporting_tools_do_not_steal_the_answers_intent(maya, monkeypatch):
+    bills = ask.answer("What bills are due in the next 14 days?", maya, use_llm=False)
+    cash = ask.answer("How much cash do I have?", maya, use_llm=False)
+    reply = {"headline": bills["headline"], "answer": f"Next two weeks cost {bills['headline']}; you have {cash['headline']} available.", "cards": [], "tip": "", "followups": []}
+    script(monkeypatch, [{"content": "", "tool_calls": [call("upcoming_bills", days=14)["tool_calls"][0], call("cash")["tool_calls"][0]]}, {"content": json.dumps(reply)}])
+    r = ask.answer("what bills are coming in the next two weeks?", maya)
+    assert r["intent"] == "bills" and {t["name"] for t in r["tools"]} == {"upcoming_bills", "cash"}
 
 
 def test_a_reply_without_tools_may_not_state_numbers(maya, monkeypatch):
@@ -105,7 +152,7 @@ def test_reply_in_the_users_language_with_headline_and_followups(maya, monkeypat
                          {"content": json.dumps(reply, ensure_ascii=False)}])
     r = ask.answer("这周花 200 刀吃顿晚饭合适吗？", maya)
     assert r["checked"] and r["headline"] == reply["headline"] and r["answer"] == reply["answer"]
-    assert r["followups"] == reply["followups"] and r["facts"][0]["label"] == "dinner"
+    assert r["followups"] == reply["followups"] and r["facts"][0]["label"] == "你想花的钱"
 
 
 def test_general_money_advice_uses_the_health_tool(maya, monkeypatch):
@@ -138,3 +185,30 @@ def test_a_tip_with_an_invented_number_is_not_shown(maya, monkeypatch):
     script(monkeypatch, [call("cash"), {"content": json.dumps(reply)}, {"content": json.dumps(reply)}])
     r = ask.answer("how much cash do I have", maya)
     assert r["checked"] is False and not r.get("tip")
+
+
+def test_leaked_dsml_tool_markup_is_never_shown_to_users(maya, monkeypatch):
+    dsml = '< | DSML | calls>< | DSML | invoke name="search_transactions">< | DSML | parameter name="text">GST</ | DSML | parameter></ | DSML | invoke></ | DSML | calls>'
+    script(monkeypatch, [
+        call("search_transactions", text="GST"),
+        {"content": dsml},
+        {"content": dsml},
+    ])
+    r = ask.answer("check my GST reimbursement pattern", maya)
+    assert "DSML" not in r["answer"] and "invoke" not in r["answer"]
+    assert r["checked"] is False
+
+
+def test_search_transactions_supports_account_and_inflow_filter_and_dedups(maya, monkeypatch):
+    seen = script(monkeypatch, [
+        call("search_transactions", account="Chase", direction="inflow"),
+        call("search_transactions", account="Chase", direction="inflow"),
+        {"content": json.dumps({"headline": "Recent deposits", "answer": "Checked your Chase inflows.", "cards": [], "tip": "", "followups": []})},
+    ])
+    r = ask.answer("show deposits into my Chase account", maya)
+    assert r["checked"] is True
+    assert len(r["tools"]) == 1  # duplicate identical call was deduplicated
+    tool_msgs = [m["content"] for m in seen[0] if m["role"] == "tool"]
+    first_tool = json.loads(tool_msgs[0])
+    assert first_tool["transactions"] and all(t["direction"] == "inflow" and t["amount"].startswith("+") for t in first_tool["transactions"])
+    assert "Already ran" in tool_msgs[1]

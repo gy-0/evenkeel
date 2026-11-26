@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, ChevronDown, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, RotateCcw, Sparkles, Target } from "lucide-react";
 import { postJson, type ApiError, type GoalSpec } from "@/api";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Odometer } from "@/components/motion";
@@ -8,6 +8,7 @@ import AnswerCards, { Tip, type Card as AnswerCard } from "@/components/AnswerCa
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { day, money, pretty } from "@/format";
+import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export type AskAnswer = {
@@ -33,21 +34,20 @@ const EXAMPLES = [
   "Can I afford a $1,199 iPhone right now?",
   "How am I doing financially?",
   "What am I paying for subscriptions?",
-  "这个月外出吃饭花了多少？",
   "How can I save more each month?",
   "What bills are due in the next 2 weeks?",
 ];
 const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Types an example question out, holds it, erases it, then moves to the next one. */
-function useTypewriter(active: boolean): string {
+function useTypewriter(active: boolean, list: string[]): string {
   const [text, setText] = useState("");
   useEffect(() => {
     if (!active) return;
-    if (reduceMotion()) { setText(EXAMPLES[0]); return; }
+    if (reduceMotion()) { setText(list[0]); return; }
     let i = 0, n = 0, deleting = false, timer = 0;
     const tick = () => {
-      const full = EXAMPLES[i];
+      const full = list[i];
       if (!deleting) {
         n += 1;
         setText(full.slice(0, n));
@@ -56,19 +56,22 @@ function useTypewriter(active: boolean): string {
       } else {
         n -= 2;
         setText(full.slice(0, Math.max(0, n)));
-        if (n <= 0) { deleting = false; n = 0; i = (i + 1) % EXAMPLES.length; timer = window.setTimeout(tick, 380); return; }
+        if (n <= 0) { deleting = false; n = 0; i = (i + 1) % list.length; timer = window.setTimeout(tick, 380); return; }
         timer = window.setTimeout(tick, 16);
       }
     };
     timer = window.setTimeout(tick, 500);
     return () => window.clearTimeout(timer);
-  }, [active]);
+  }, [active, list]);
   return text;
 }
 
-export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, className }: {
-  body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null; endpoint?: string; onGoal?: (g: GoalSpec) => void; className?: string;
+export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGoal, onPrefillConsumed, fill, className }: {
+  body: Record<string, unknown>; hidden: string[]; prefill?: { q: string; n: number } | null; endpoint?: string; onGoal?: (g: GoalSpec) => void; onPrefillConsumed?: () => void; fill?: boolean; className?: string;
 }) {
+  const [lang] = useAppLang();
+  const zh = lang === "zh";
+  const examples = zh ? ASK_EXAMPLES_ZH : EXAMPLES;
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -77,7 +80,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   const thread = useRef<HTMLOListElement>(null);
   const nextId = useRef(1);
   const busy = turns.some((t) => t.state === "loading");
-  const typed = useTypewriter(!q && !focused && turns.length === 0);
+  const typed = useTypewriter(!q && !focused && turns.length === 0, examples);
   const last = turns[turns.length - 1];
   const root = useRef<HTMLDivElement>(null);
   // A question sent from the command palette: bring Ask into view and ask it.
@@ -85,6 +88,8 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
     if (!prefill) return;
     root.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     ask(prefill.q);
+    // Consumed once: without this a remount (a goal being added, a bank refresh) would silently re-ask the question.
+    onPrefillConsumed?.();
   }, [prefill?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -114,28 +119,28 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   }
 
   const follow = last?.state === "done" ? (last.res!.followups.length ? last.res!.followups : last.res!.suggestions) : [];
-  const chips = turns.length === 0 ? EXAMPLES.slice(0, 4) : busy ? [] : follow;
+  const chips = turns.length === 0 ? examples.slice(0, 4) : busy ? [] : follow;
 
   return (
-    <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", className)} aria-label="Ask about your money">
+    <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", fill && "flex h-full flex-col overflow-hidden", className)} aria-label="Ask about your money">
       <span className={cn("ask-aurora", busy && "on")} aria-hidden="true" />
       <div className="relative flex items-start justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-6">
         <div className="flex items-center gap-3">
           <span className={cn("ai-orb size-9 shrink-0", busy && "is-thinking")} aria-hidden="true" />
           <div>
-            <h2 className="font-semibold leading-tight">Ask Plainsight</h2>
-            <p className="text-xs text-muted-foreground">Your planner. Every number checked.</p>
+            <h2 className="font-semibold leading-tight">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
+            <p className="text-xs text-muted-foreground">{zh ? "你的私人财务规划师，每个数字皆经程序核验。" : "Your planner. Every number checked."}</p>
           </div>
         </div>
         {turns.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => { setTurns([]); setOpen(new Set()); input.current?.focus(); }}>
-            <RotateCcw /><span className="sr-only sm:not-sr-only">New conversation</span>
+            <RotateCcw /><span className="sr-only sm:not-sr-only">{zh ? "新对话" : "New conversation"}</span>
           </Button>
         )}
       </div>
 
       {turns.length > 0 && (
-        <ol ref={thread} className="ask-thread relative mt-4 flex max-h-[min(72vh,760px)] flex-col gap-5 overflow-y-auto px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]">
+        <ol ref={thread} className={cn("ask-thread relative mt-4 flex flex-col gap-5 overflow-y-auto px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]", fill ? "min-h-0 flex-1" : "max-h-[min(72vh,760px)]")}>
           <AnimatePresence initial={false}>
             {turns.map((t, i) => {
               const latest = i === turns.length - 1;
@@ -190,10 +195,10 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
               <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
                 onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} maxLength={300}
                 aria-label="Your question" autoComplete="off" enterKeyHint="send"
-                className="w-full bg-transparent py-2 text-[15px] text-foreground outline-none" />
+                className="w-full bg-transparent py-2 text-base text-foreground outline-none" />
               {!q && (
-                <span className="pointer-events-none absolute inset-0 flex items-center truncate text-[15px] text-muted-foreground" aria-hidden="true">
-                  {turns.length ? "Ask a follow-up…" : focused ? "Ask anything about your money…" : <>{typed}<span className="ml-px inline-block h-5 w-px animate-pulse bg-emerald-500" /></>}
+                <span className="pointer-events-none absolute inset-0 flex items-center truncate text-base text-muted-foreground" aria-hidden="true">
+                  {turns.length ? (zh ? "继续追问…" : "Ask a follow-up…") : focused ? (zh ? "关于你的钱，随便问…" : "Ask anything about your money…") : <>{typed}<span className="ml-px inline-block h-5 w-px animate-pulse bg-emerald-500" /></>}
                 </span>
               )}
             </div>
@@ -206,20 +211,35 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 }
 
 function verdictColor(v?: AskAnswer["verdict"]) {
-  return v === "yes" || v === "comfortable" ? "text-emerald-700" : v === "splurge" || v === "big" ? "text-sky-700" : v === "tight" || v === "stretch" ? "text-amber-600" : v === "no" ? "text-destructive" : "";
+  return v === "yes" || v === "comfortable"
+    ? "text-emerald-700 dark:text-emerald-400"
+    : v === "splurge" || v === "big"
+      ? "text-sky-700 dark:text-sky-300"
+      : v === "tight" || v === "stretch"
+        ? "text-amber-600 dark:text-amber-300"
+        : v === "no" ? "text-destructive" : "";
 }
 
 /** What Ask is doing while the model and the calculations run, in the order it really does them. */
 function steps(q: string): string[] {
   const s = q.toLowerCase();
-  const buy = /afford|should i|buy|spend \$|worth|买|花|吃饭|值得/.test(s);
-  const health = /doing|save|saving|budget|存|预算|财务/.test(s);
-  return [
-    "Reading your accounts",
-    buy ? "Comparing it with how you usually spend" : health ? "Averaging your last six months" : "Finding the transactions that matter",
-    buy ? "Checking bills before your next payday" : "Checking what's coming up",
-    "Writing it up, numbers checked",
-  ];
+  const mid =
+    /afford|should i|buy|worth|买|值得/.test(s) ? ["Comparing it with how you usually spend", "Checking bills before your next payday"] :
+    /cancel|取消|退订/.test(s) ? ["Finding that subscription in your recurring charges", "Adding up what cancelling saves over a year"] :
+    /subscri|订阅|会员/.test(s) ? ["Separating subscriptions from everyday bills", "Checking each one for price rises"] :
+    /bill|due|upcoming|账单|待付/.test(s) ? ["Collecting every recurring charge", "Ordering them by what's due first"] :
+    /interest|apr|apy|利息|利率/.test(s) ? ["Reading the rate on each debt and deposit", "Costing the debt and crediting the savings"] :
+    /paycheck|payday|get paid|发工资|工资/.test(s) ? ["Looking for steady paycheques in your income", "Working out when the next one lands"] :
+    /invest|401k|ira|brokerage|投资/.test(s) ? ["Reading your investment accounts", "Separating growth from contributions"] :
+    /net worth|净资产/.test(s) ? ["Adding up every asset", "Subtracting every debt"] :
+    /rent|房租/.test(s) ? ["Finding the rent in your recurring charges", "Checking it against last month"] :
+    /save|saving|budget|存|预算/.test(s) ? ["Averaging your last six months", "Separating what you keep from what you spend"] :
+    /doing|health|财务/.test(s) ? ["Averaging your last six months", "Measuring your cushion against the essentials"] :
+    /income|earn|收入|赚/.test(s) ? ["Picking income out from transfers and refunds", "Comparing the rhythm month by month"] :
+    /biggest|largest|最大|大额/.test(s) ? ["Ranking this month's transactions by size", "Checking them against your usual"] :
+    /grocer|restaurant|eat|dining|菜|饭|吃/.test(s) ? ["Pulling every transaction in that category", "Comparing with your usual month"] :
+    ["Finding the transactions that matter", "Checking what's coming up"];
+  return ["Reading your accounts", ...mid, "Writing it up, numbers checked"];
 }
 
 function Thinking({ question }: { question: string }) {
@@ -235,7 +255,7 @@ function Thinking({ question }: { question: string }) {
         <motion.p key={label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
           className={cn("flex items-center gap-2 text-sm", i < n ? "text-muted-foreground" : "")}>
           {i < n
-            ? <span className="flex size-4 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-700">✓</span>
+            ? <span className="flex size-4 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-700 dark:text-emerald-300">✓</span>
             : <span className="ai-orb is-thinking size-4" />}
           <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>
         </motion.p>
@@ -258,12 +278,26 @@ function Streamed({ text, live }: { text: string; live: boolean }) {
   return <>{parts.current.slice(0, n).join("")}{n < parts.current.length && <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-emerald-500/70" />}</>;
 }
 
-function GoalButton({ goal, onGoal }: { goal: GoalSpec; onGoal: (g: GoalSpec) => void }) {
+function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: GoalSpec) => void; currency: string }) {
   const [done, setDone] = useState(false);
+  const monthly = (goal.cents / 100).toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
   return (
-    <Button size="sm" className="mt-3 rounded-full" disabled={done} onClick={() => { onGoal(goal); setDone(true); }}>
-      {done ? "Tracking it on your Overview" : `Track “${goal.label}” every month`}
-    </Button>
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
+      className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors", done ? "border-emerald-500/40 bg-emerald-50/60 dark:bg-emerald-400/10" : "border-brand/30 bg-gradient-to-br from-brand/[0.06] to-emerald-500/[0.08]")}>
+      <div className="flex items-center gap-4 px-4 py-3.5 sm:px-5">
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", done ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-brand/10 text-brand")}>
+          {done ? <Check className="size-5" /> : <Target className="size-5" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{done ? "Now tracking" : "Proposed goal"}</p>
+          <p className="mt-0.5 truncate text-sm font-medium">{goal.label} · <span className="tnum font-display text-base">{monthly}</span>/mo</p>
+        </div>
+        <Button size="sm" className={cn("shrink-0 rounded-full px-4", done && "pointer-events-none opacity-0")} onClick={() => { onGoal(goal); setDone(true); }}>
+          Track it
+        </Button>
+      </div>
+      {done && <p className="border-t border-emerald-500/20 px-4 py-2 text-xs text-emerald-800 dark:text-emerald-200 sm:px-5">On your Overview now — progress against this cap updates every month.</p>}
+    </motion.div>
   );
 }
 
@@ -282,7 +316,7 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
           {latest && moneyHeadline ? <Odometer value={res.headline} /> : res.headline}
         </motion.div>
       )}
-      <p className="mt-2 text-[15px] leading-relaxed text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
+      <p className="mt-2.5 font-display text-[17px] leading-[1.65] tracking-[0.002em] text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
       {res.widgets?.length ? <AnswerCards cards={res.widgets} cur={cur} live={latest} /> : res.facts.some((f) => f.label !== "You asked about") && (
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {res.facts.filter((f) => f.label !== "You asked about").slice(0, 6).map((f, i) => (
@@ -295,10 +329,12 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
         </dl>
       )}
       {res.tip && <Tip text={res.tip} />}
-      {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} />}
+      {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} currency={cur} />}
       {typeof res.asks_left === "number" && res.asks_left <= 3 && <p className="mt-3 text-xs text-muted-foreground">{res.asks_left} AI answers left this month on the free plan. Plus answers without limits.</p>}
       {rows.length > 0 && (
-        <ul className="mt-3 divide-y">
+        <>
+          <p className="mt-5 border-t pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{res.intent === "afford" ? "Still to clear" : "Transactions behind the answer"}</p>
+          <ul className="divide-y">
           {shown.map((r) => r.kind === "item" ? (
             <li key={r.key} className="flex items-center gap-3 py-2.5">
               <MerchantLogo name={r.i.merchant} logo={r.i.logo} size="sm" />
@@ -309,10 +345,13 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
             <li key={r.key} className="flex items-center gap-3 py-2.5">
               <MerchantLogo name={r.t.merchant || r.t.name} logo={r.t.logo} size="sm" />
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(r.t.merchant || r.t.name)}</p><p className="truncate text-xs text-muted-foreground">{day(r.t.date, false)} · {r.t.account_name}</p></div>
-              <span className="tnum text-sm font-medium">{money(-r.t.amount_cents, cur, true)}</span>
+              <span className={cn("tnum text-sm font-medium", r.t.amount_cents > 0 && "text-emerald-700 dark:text-emerald-400")}>
+                {r.t.amount_cents > 0 ? `+${money(r.t.amount_cents, cur, true)}` : money(-r.t.amount_cents, cur, true)}
+              </span>
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       )}
       {rows.length > 4 && <Button variant="link" size="sm" className="show-all h-auto px-0" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</Button>}
       <div className="mt-3 flex items-start justify-between gap-3">

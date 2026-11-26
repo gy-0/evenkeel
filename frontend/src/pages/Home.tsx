@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { ArrowDownRight, ArrowUpRight, CircleAlert, Info, Lightbulb, TrendingUp } from "lucide-react";
-import type { Overview, Recurring } from "@/api";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleAlert, Info, Lightbulb, TrendingUp } from "lucide-react";
+import type { GoalSpec, Overview, Recurring } from "@/api";
 import Ask from "@/Ask";
 import { AttentionPanel, ForecastCard, GoalsCard } from "@/components/Planning";
+import WhatIfBar from "@/components/WhatIfBar";
+import ActionPlanCard from "@/components/ActionPlanCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,8 +14,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Odometer, Reveal } from "@/components/motion";
-import type { Tab } from "@/components/AppShell";
+import { today, type Tab } from "@/components/AppShell";
 import { compact, day, money, month, pretty } from "@/format";
+import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const recurringKey = (r: Recurring) => `${r.account_id}|${r.merchant}`;
@@ -23,37 +26,72 @@ function greeting() {
   return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefill, onAsk, onGoal, onRemoveGoal }: {
+const GOAL_CATS = new Set(["FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "ENTERTAINMENT", "TRAVEL", "TRANSPORTATION", "PERSONAL_CARE"]);
+function suggestGoals(d: Overview): GoalSpec[] {
+  const existing = new Set((d.goals ?? []).map((g) => g.category));
+  return d.spending.categories
+    .filter((c) => GOAL_CATS.has(c.id) && !existing.has(c.id) && Math.max(c.prior_avg_cents, c.cents) >= 8_000)
+    .slice(0, 3)
+    .map((c) => {
+      const base = c.prior_avg_cents > 0 ? c.prior_avg_cents : c.cents;
+      // Round to a clean $25 or $50 cap near the user's usual spend.
+      const step = base >= 30_000 ? 5_000 : 2_500;
+      const cents = Math.max(5_000, Math.round(base / step) * step);
+      return { kind: "cap", category: c.id, subcategory: null, cents, label: c.name };
+    });
+}
+
+export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefill, onAsk, onPrefillConsumed, onGoal, onRemoveGoal, onCategory, onRecurring }: {
   d: Overview; onTab: (t: Tab) => void; hidden: string[]; askBody: Record<string, unknown> | null; askEndpoint?: string; askPrefill?: { q: string; n: number } | null;
-  onAsk: (q: string) => void; onGoal: (g: NonNullable<Overview["goals"]>[number] | import("@/api").GoalSpec) => void; onRemoveGoal: (i: number) => void;
+  onAsk: (q: string) => void; onPrefillConsumed?: () => void; onGoal: (g: NonNullable<Overview["goals"]>[number] | GoalSpec) => void; onRemoveGoal: (i: number) => void;
+  onCategory?: (catName: string) => void; onRecurring?: (key: string) => void;
 }) {
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
   const due = upcoming.reduce((s, r) => s + r.amount_cents, 0);
   const missing = d.source.missing ?? [];
   const unknown = (d.source.kind === "csv" && !d.source.balance_known) || (missing.length > 0 && d.counts.accounts === 0);
+  const [lang] = useAppLang();
+  const zh = lang === "zh";
+  const goalSuggestions = useMemo(() => suggestGoals(d), [d]);
+  const leaksYearly = d.review?.leaks.total_yearly_cents ?? 0;
+  const idleYearly = d.review?.optimize?.idle_cash.missed_yearly_cents ?? 0;
   return (
     <div className="space-y-10">
-      <div>
-        <p className="text-sm text-muted-foreground">{greeting()}</p>
-        <h1 className="mt-1 font-display text-[40px] leading-none tracking-[-0.01em]">Here's where your money stands</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="kicker">{today()} · {zh ? "欢迎回来" : greeting()}</p>
+          <h1 className="mt-3 font-display text-[48px] leading-[0.95] tracking-[-0.015em]">{zh ? "你的财务全景" : "Here's where your money stands"}</h1>
+        </div>
+        {!unknown && d.review && (
+          <Button variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => onTab(idleYearly >= 50_000 ? "planner" : "review")}>
+            {idleYearly >= 50_000
+              ? (zh ? `闲置现金 +${money(idleYearly, d.currency)}/年` : `Idle cash +${money(idleYearly, d.currency)}/yr`)
+              : (zh ? "月度简报" : "Monthly brief") + (leaksYearly > 0 ? ` · ${money(leaksYearly, d.currency)}/yr` : "")}
+            <HoverArrow />
+          </Button>
+        )}
       </div>
 
       {!!d.attention?.length && <AttentionPanel items={d.attention} />}
 
       <Reveal><NetWorthCard d={d} unknown={unknown} due={due} onTab={onTab} /></Reveal>
 
-      {askBody && !unknown && <Reveal delay={80}><Ask key={JSON.stringify(askBody).length + d.as_of + d.counts.transactions} body={askBody} endpoint={askEndpoint} hidden={hidden} prefill={askPrefill} onGoal={onGoal} /></Reveal>}
+      {!unknown && <Reveal delay={50}><WhatIfBar d={d} due={due} onAsk={onAsk} /></Reveal>}
+
+      {!unknown && <Reveal delay={70}><ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} /></Reveal>}
+
+      {askBody && !unknown && <Reveal delay={80}><Ask key={d.source.kind + (d.source.persona?.id ?? "") + d.counts.accounts} body={askBody} endpoint={askEndpoint} hidden={hidden} prefill={askPrefill} onPrefillConsumed={onPrefillConsumed} onGoal={onGoal} /></Reveal>}
 
       {!unknown && d.forecast && (
         <Reveal delay={100} className="grid gap-x-14 gap-y-10 lg:grid-cols-5">
           <ForecastCard f={d.forecast} cur={d.currency} className="lg:col-span-3" />
-          <GoalsCard goals={d.goals ?? []} cur={d.currency} className="lg:col-span-2" onRemove={onRemoveGoal} onAsk={() => onAsk("Help me set a monthly cap for eating out")} />
+          <GoalsCard goals={d.goals ?? []} suggestions={goalSuggestions} cur={d.currency} className="lg:col-span-2" onAdd={onGoal} onRemove={onRemoveGoal} onAsk={() => onAsk("Help me set a monthly cap for eating out")} />
         </Reveal>
       )}
 
       <Reveal delay={140} className="grid gap-x-14 lg:grid-cols-2">
-        <SpendingCard d={d} />
-        <UpcomingCard d={d} upcoming={upcoming} onTab={onTab} />
+        <SpendingCard d={d} onCategory={onCategory} />
+        <UpcomingCard d={d} upcoming={upcoming} onTab={onTab} onRecurring={onRecurring} />
       </Reveal>
 
       <Reveal className="grid gap-x-14 lg:grid-cols-3">
@@ -141,21 +179,30 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
             </Tooltip>
           )}
         </CardDescription>
-        <CardTitle className="font-display text-[68px] font-normal leading-[0.95] tracking-[-0.02em]">
-          {unknown ? "—" : hover ? <span className="tnum">{money(hover.value, cur)}</span> : <Odometer value={money(d.net_worth.net_cents, cur)} />}
+        <CardTitle className="font-display text-[56px] font-normal leading-[0.95] sm:text-[68px] tracking-[-0.02em]">
+          {unknown ? "—" : <Odometer value={money(shown, cur)} instant={!!hover} />}
         </CardTitle>
         {!unknown && enough && (
-          <p className={cn("tnum text-sm font-medium", change >= 0 ? "text-emerald-600" : "text-destructive")}>
+          <p className={cn("tnum text-sm font-medium", change >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive")}>
             {change >= 0 ? "+" : "−"}{money(Math.abs(change), cur)} ({change >= 0 ? "+" : "−"}{Math.abs(pct).toFixed(1)}%)
             <span className="ml-1.5 font-normal text-muted-foreground">{hover ? `since ${day(points[0].date, false)}` : RANGE_LABEL[range]}</span>
           </p>
         )}
       </CardHeader>
       <CardContent className="space-y-4">
+        {!unknown && (
+          <div className="grid grid-cols-2 gap-x-6 border-y sm:grid-cols-4 sm:gap-x-0 sm:divide-x">
+            <StripStat label="Safe to spend" value={`${d.cash.available_cents - due < 0 ? "−" : ""}${money(Math.abs(d.cash.available_cents - due), cur)}`} tone={d.cash.available_cents - due < 0 ? "bad" : "good"}
+              hint="Spendable cash minus every bill expected in the next 30 days." onClick={() => onTab("accounts")} className="border-b sm:border-b-0" />
+            <StripStat label="Cash" value={money(d.cash.available_cents, cur)} hint="Checking and savings you can spend today." onClick={() => onTab("accounts")} className="border-b sm:border-b-0" />
+            <StripStat label="Bills, 30 days" value={money(due, cur)} hint="Recurring charges expected in the next 30 days." onClick={() => onTab("recurring")} />
+            <StripStat label="Debts" value={money(d.net_worth.liabilities_cents, cur)} hint={`Cards and loans across ${d.institutions.length} institutions.`} onClick={() => onTab("accounts")} />
+          </div>
+        )}
         {unknown ? (
           <p className="text-sm text-muted-foreground">{d.source.kind === "csv" ? "Your file has no balance column, so balances are unknown." : "Your bank isn't answering right now, so balances are unavailable. Reconnect or remove it in Privacy & data."}</p>
         ) : enough ? (
-          <ChartContainer config={config} className="aspect-auto h-64 w-full">
+          <ChartContainer config={config} className="aspect-auto h-52 w-full sm:h-64">
             <AreaChart data={all} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
               onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); const p = all[i]; if (Number.isFinite(i) && p && p.t >= x0 && p.t <= x1) setHover(p); }}
               onMouseLeave={() => setHover(null)}>
@@ -179,32 +226,23 @@ function NetWorthCard({ d, unknown, due, onTab, className }: { d: Overview; unkn
         {!unknown && daily.length > 7 && (
           <div className="flex items-center justify-between gap-3">
             <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v as Range)} className="gap-0.5">
-              {RANGES.map((r) => <ToggleGroupItem key={r} value={r} className="h-7 rounded-full px-3 text-xs font-medium data-[state=on]:bg-foreground data-[state=on]:text-background">{r}</ToggleGroupItem>)}
+              {RANGES.map((r) => <ToggleGroupItem key={r} value={r} className="h-7 rounded-full px-3 text-xs font-medium data-[state=on]:bg-foreground data-[state=on]:text-background dark:data-[state=on]:bg-emerald-400 dark:data-[state=on]:text-[#061523]">{r}</ToggleGroupItem>)}
             </ToggleGroup>
           </div>
         )}
-        {!unknown && (
-          <div className="grid grid-cols-2 border-y sm:grid-cols-4 sm:divide-x">
-            <StripStat label="Safe to spend" value={money(d.cash.available_cents - due, cur)} tone={d.cash.available_cents - due < 0 ? "bad" : "good"}
-              hint="Spendable cash minus every bill expected in the next 30 days." onClick={() => onTab("accounts")} />
-            <StripStat label="Cash" value={money(d.cash.available_cents, cur)} hint="Checking and savings you can spend today." onClick={() => onTab("accounts")} />
-            <StripStat label="Bills, 30 days" value={money(due, cur)} hint="Recurring charges expected in the next 30 days." onClick={() => onTab("recurring")} />
-            <StripStat label="Debts" value={money(d.net_worth.liabilities_cents, cur)} hint={`Cards and loans across ${d.institutions.length} institutions.`} onClick={() => onTab("accounts")} />
-          </div>
-        )}
-        {!unknown && missing.length > 0 && <p className="text-xs text-amber-700">Not included: {missing.join(", ")} (needs attention)</p>}
+        {!unknown && missing.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">Not included: {missing.join(", ")} (needs attention)</p>}
       </CardContent>
     </Card>
   );
 }
 
-function StripStat({ label, value, hint, tone, onClick }: { label: string; value: string; hint: string; tone?: "good" | "bad"; onClick: () => void }) {
+function StripStat({ label, value, hint, tone, onClick, className }: { label: string; value: string; hint: string; tone?: "good" | "bad"; onClick: () => void; className?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button onClick={onClick} className="group px-0 py-4 text-left transition-colors duration-200 hover:bg-muted/40 sm:px-5 sm:first:pl-0">
+        <button onClick={onClick} className={cn("group px-0 py-4 text-left transition-colors duration-200 hover:bg-muted/40 sm:px-5 sm:first:pl-0", className)}>
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className={cn("tnum mt-1 text-xl font-semibold tracking-tight", tone === "bad" && "text-destructive", tone === "good" && "text-foreground")}>{value}</p>
+          <p className={cn("figure mt-1.5 text-[28px] sm:text-[32px]", tone === "bad" && "text-destructive", tone === "good" && "text-emerald-700 dark:text-emerald-400")}>{value}</p>
         </button>
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>
@@ -217,13 +255,13 @@ export function Delta({ cents, cur, invert = false }: { cents: number; cur: stri
   const good = invert ? cents < 0 : cents > 0;
   const Icon = cents > 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <Badge variant="secondary" className={cn("tnum gap-0.5 font-medium", good ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")}>
+    <Badge variant="secondary" className={cn("tnum gap-0.5 font-medium", good ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" : "bg-red-50 text-red-700 dark:bg-rose-400/10 dark:text-rose-300")}>
       <Icon className="size-3.5" />{money(Math.abs(cents), cur)}
     </Badge>
   );
 }
 
-function SpendingCard({ d }: { d: Overview }) {
+function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: string) => void }) {
   const cur = d.currency;
   const all = d.spending.categories;
   const rest = all.slice(5);
@@ -233,24 +271,39 @@ function SpendingCard({ d }: { d: Overview }) {
     <Card className="flat">
       <CardHeader>
         <CardDescription>Spending in {month(d.spending.month, false)}</CardDescription>
-        <CardTitle className="tnum text-2xl font-semibold">{money(d.spending.total_cents, cur)}</CardTitle>
+        <CardTitle className="figure font-display text-[40px] font-normal">{money(d.spending.total_cents, cur)}</CardTitle>
         <CardAction><span className="text-xs text-muted-foreground">so far</span></CardAction>
       </CardHeader>
       <CardContent>
         {cats.length === 0 && <p className="text-sm text-muted-foreground">No spending yet this month.</p>}
-        <ul className="space-y-3.5">
+        <ul className="-mx-2 space-y-1">
           {cats.map((c) => {
             const over = c.prior_avg_cents > 0 && c.cents > c.prior_avg_cents * 1.15;
-            return (
-              <li key={c.id} className="space-y-1.5">
+            const clickable = !!onCategory && c.id !== "_rest";
+            const inner = (
+              <>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate">{c.name}</span>
+                  <span className="flex min-w-0 items-center gap-1 truncate">
+                    <span className="truncate">{c.name}</span>
+                    {clickable && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/0 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-muted-foreground" />}
+                  </span>
                   <span className="tnum shrink-0 font-medium">{money(c.cents, cur)}</span>
                 </div>
                 <div className="relative h-1.5 rounded-full bg-muted">
                   <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-amber-400" : "bg-brand")} style={{ width: `${(c.cents / max) * 100}%` }} />
                   {c.prior_avg_cents > 0 && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/40" style={{ left: `${(c.prior_avg_cents / max) * 100}%` }} title={`Usual month: ${money(c.prior_avg_cents, cur)}`} />}
                 </div>
+              </>
+            );
+            return (
+              <li key={c.id}>
+                {clickable ? (
+                  <button type="button" onClick={() => onCategory(c.name)} className="group block w-full space-y-1.5 rounded-lg px-2 py-2 text-left transition-colors duration-200 hover:bg-muted/60">
+                    {inner}
+                  </button>
+                ) : (
+                  <div className="space-y-1.5 px-2 py-2">{inner}</div>
+                )}
               </li>
             );
           })}
@@ -261,7 +314,7 @@ function SpendingCard({ d }: { d: Overview }) {
   );
 }
 
-function UpcomingCard({ d, upcoming, onTab }: { d: Overview; upcoming: Recurring[]; onTab: (t: Tab) => void }) {
+function UpcomingCard({ d, upcoming, onTab, onRecurring }: { d: Overview; upcoming: Recurring[]; onTab: (t: Tab) => void; onRecurring?: (key: string) => void }) {
   const cur = d.currency;
   return (
     <Card className="flat">
@@ -274,13 +327,16 @@ function UpcomingCard({ d, upcoming, onTab }: { d: Overview; upcoming: Recurring
         {upcoming.length === 0 && <p className="text-sm text-muted-foreground">{d.source.syncing ? "Still reading your transaction history…" : "No repeating payments expected in the next 30 days."}</p>}
         <ul className="-mx-2">
           {upcoming.slice(0, 6).map((r) => (
-            <li key={recurringKey(r) + r.next_date} className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-200 hover:bg-muted/60">
-              <MerchantLogo name={r.merchant} logo={r.logo} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{pretty(r.merchant)}</p>
-                <p className="text-xs text-muted-foreground">{day(r.next_date, false)} · {r.cadence}</p>
-              </div>
-              <span className="tnum text-sm font-medium">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</span>
+            <li key={recurringKey(r) + r.next_date}>
+              <button type="button" onClick={() => (onRecurring ? onRecurring(recurringKey(r)) : onTab("recurring"))}
+                className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-200 hover:bg-muted/60">
+                <MerchantLogo name={r.merchant} logo={r.logo} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{pretty(r.merchant)}</p>
+                  <p className="text-xs text-muted-foreground">{day(r.next_date, false)} · {r.cadence}</p>
+                </div>
+                <span className="tnum text-sm font-medium">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -303,7 +359,7 @@ function CashFlowCard({ d, className }: { d: Overview; className?: string }) {
         {full.length > 0 && (
           <CardAction className="text-right">
             <p className="text-xs text-muted-foreground">Avg. monthly net</p>
-            <p className={cn("tnum text-sm font-semibold", avgNet < 0 ? "text-destructive" : "text-emerald-700")}>{avgNet >= 0 ? "+" : "−"}{money(Math.abs(avgNet), cur)}</p>
+            <p className={cn("tnum text-sm font-semibold", avgNet < 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-400")}>{avgNet >= 0 ? "+" : "−"}{money(Math.abs(avgNet), cur)}</p>
           </CardAction>
         )}
       </CardHeader>
@@ -336,7 +392,7 @@ function CashFlowCard({ d, className }: { d: Overview; className?: string }) {
 
 function InsightsCard({ d, onTab }: { d: Overview; onTab: (t: Tab) => void }) {
   const icon = { bad: CircleAlert, warn: TrendingUp, info: Lightbulb } as const;
-  const tint = { bad: "bg-red-50 text-red-600", warn: "bg-amber-50 text-amber-600", info: "bg-sky-50 text-sky-600" } as const;
+  const tint = { bad: "bg-red-50 text-red-600 dark:bg-red-400/10 dark:text-red-300", warn: "bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300", info: "bg-sky-50 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300" } as const;
   return (
     <Card className="flat">
       <CardHeader>

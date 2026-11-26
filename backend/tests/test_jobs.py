@@ -39,6 +39,14 @@ def test_alerts_from_a_demo_household():
     assert len(keys) == len(set(keys))
 
 
+def test_attention_surfaces_real_warning_insights():
+    expected = {"maya": {"price_up"}, "diego": {"price_up", "spend_pace"}, "priya": {"price_up", "spend_pace"}}
+    for pid, wanted in expected.items():
+        h = households.build(pid)
+        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        assert wanted <= {a["kind"] for a in alerts.compute(o)}
+
+
 def test_alerts_are_raised_once(client, monkeypatch):  # noqa: F811
     fake_plaid(monkeypatch)
     uid = sign_in(client)
@@ -111,3 +119,46 @@ def test_dodo_is_preferred_when_configured(monkeypatch):
     for k, v in {"DODO_PAYMENTS_API_KEY": "k", "DODO_PRODUCT_MONTHLY": "pdt_m", "DODO_PRODUCT_YEARLY": "pdt_y"}.items():
         monkeypatch.setenv(k, v)
     assert billing.provider() == "dodo"
+
+
+def test_stripe_webhook_ignores_missing_customer_and_handles_missing_period_end(client, monkeypatch):  # noqa: F811
+    import hashlib
+    import hmac
+    import time as t
+    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+    uid = sign_in(client)
+
+    def post(event):
+        body = json.dumps(event).encode()
+        ts = int(t.time())
+        sig = hmac.new(b"whsec_test", f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+        return client.post("/api/stripe/webhook", content=body, headers={"stripe-signature": f"t={ts},v1={sig}"})
+
+    # Missing both metadata.user_id and customer must NEVER match a free user whose stripe_customer is NULL.
+    assert post({"type": "customer.subscription.updated", "data": {"object": {"status": "active"}}}).status_code == 200
+    assert client.get("/api/me").json()["user"]["plan"] == "free"
+
+    # Active subscription without current_period_end still activates Plus cleanly.
+    assert post({"type": "customer.subscription.updated", "data": {"object": {"customer": "cus_x", "status": "active", "metadata": {"user_id": uid}}}}).status_code == 200
+    assert client.get("/api/me").json()["user"]["plan"] == "plus"
+
+
+def test_push_subscribe_blocks_ssrf_and_invalid_keys(client):  # noqa: F811
+    sign_in(client)
+    ua = ec.generate_private_key(ec.SECP256R1())
+    pub = webpush.b64e(ua.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+    auth = webpush.b64e(b"0123456789abcdef")
+
+    for bad_url in ("https://169.254.169.254/latest/meta-data", "https://127.0.0.1/hook", "https://evil.example/push", "http://fcm.googleapis.com/fcm/send/x"):
+        assert client.post("/api/me/push", json={"endpoint": bad_url, "keys": {"p256dh": pub, "auth": auth}}).status_code == 400
+    assert client.post("/api/me/push", json={"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": "not-a-key", "auth": auth}}).status_code == 400
+    assert client.post("/api/me/push", json={"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": pub, "auth": auth}}).status_code == 200
+
+
+def test_alerts_skip_hidden_price_rises_and_foreign_currency():
+    h = households.build("maya")
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    netflix = next(r for r in o["recurring"] if "netflix" in r["merchant"].lower())
+    hidden_key = f"{netflix['account_id']}|{netflix['merchant']}"
+    with_hidden = alerts.compute({**o, "prefs": {"hidden": [hidden_key]}})
+    assert not any(a["kind"] == "price_up" and "netflix" in a["title"].lower() for a in with_hidden)

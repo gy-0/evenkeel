@@ -1,0 +1,615 @@
+# Overnight product log
+
+This log is written for the owner: what changed, why, and where to look. Newest batches first.
+
+## Batch 41 — Ask overhaul from owner feedback (bugs, honesty, texture)
+
+**Why.** The owner walked through Ask and found a chain of real problems: a goal re-ask bug, fake thinking steps, mobile sheet breakage, and typography without texture.
+
+**Fixed.**
+
+- **Goal re-ask bug (root-caused).** `sourceBody` embeds the goals array in askBody, and Ask's remount key included `JSON.stringify(askBody).length` — clicking Track changed the goals array, the key changed, Ask remounted (wiping the whole conversation) and the mount-time prefill effect re-asked the same question. Two-part fix: the key is now stable source identity only (a data refresh never wipes a conversation), and prefill is cleared when consumed so no future remount can ever re-fire it.
+- **iOS auto-zoom.** The Ask input was 15px; iOS zooms any focused input under 16px. Now 16px.
+- **Mobile sheet rebuilt.** Was double-scroll (sheet scrolled AND the thread inside it scrolled), which read as broken layering. Now the sheet is a fixed flex column: drag handle + always-visible close button, thread is the only scroll region, composer pinned to the bottom.
+- **Chinese example gone from the English rotation** — the typewriter no longer types `这个月外出吃饭花了多少？` at English users.
+- **Thinking steps are now honest and specific** — they name what the engine actually does for this kind of question (subscriptions: separating subscriptions from bills, checking for price rises; cancel: adding up what cancelling saves; payday: working out when the next one lands…), instead of the same four generic lines every time.
+- **Goal proposal is a real card** — target icon, serif amount, prominent Track action, confirmation state — replacing the small text button at the bottom of the answer.
+- **Typography texture.** Answer body is now serif (17px, generous leading) — the planner's voice reads like a letter, not a form label. Chinese display type gets real serif fallbacks (Songti SC / Noto Serif SC) instead of unpredictable system defaults, so Chinese headlines share the Instrument Serif texture.
+- **Anti-template agent instruction** — never open two answers the same way, no stock openings, start with the fact or the call itself.
+
+**Verification.** Backend 148 passed, end-to-end 29/29. Evidence: `docs/screenshots/overnight/ask-overhaul/`.
+
+## Batch 40 — The hero number only ever climbs (owner feedback)
+
+**Why.** The owner watched the landing hero and hated two things: the big number tracked the partial sums of the rows as they landed, so it climbed to a peak ($108k) and then *fell* when the loan row arrived — reading as loss at the exact moment the product should feel like a win — and the sequence ended on negative debt rows, closing the whole hero on a downbeat.
+
+**Changed.**
+
+- The headline now rolls monotonically from zero straight to the final net worth over 1.8s the moment the first row lands. Rows are evidence beneath; the number no longer re-adds them in arrival order. Frame sampling confirms zero dips: $0 → $7k → $42k → … → $93,865 and hold.
+- Rows sort ascending by balance: debts land first — acknowledged honestly, never the finale — and the sequence ends on the strongest asset (Total Checking +$49,571), so the hero closes on a high note.
+
+**Verification.** End-to-end 29/29 passed; animation sampled frame-by-frame for monotonicity; final state captured at `color-restore/hero-final.png`.
+
+## Batch 39 — The rainbow comes back (owner feedback)
+
+**Why.** The owner reviewed the product and hated the monochrome green: the Ask orb had become a dark navy-green ball and the landing silk an all-green wave. Both were rainbow before `391cebf` ("Commit to one visual language") — an overcorrection that read "no AI slop" as "no colour". The owner's call: the multicolour was better. They are right — Stripe's own hero wave is multicolour; monochrome green was the generic choice, not the safe one.
+
+**Changed.**
+
+- Silk ribbon palette restored: emerald → cyan → indigo → violet → pink → amber.
+- Ask orb restored to the rainbow conic ring, keeping the refined specular highlight and depth shadow from the monochrome iteration; the core stays light-blurred in light mode and deepens to translucent navy in dark mode so it never glares.
+- The Ask input glow, the thinking glow and the aurora all return to rainbow.
+
+**Verification.** End-to-end 29/29 passed. Evidence: `docs/screenshots/overnight/color-restore/` — multicolour silk on the landing, rainbow orb close-ups.
+
+## Batch 38 — The hero never swaps numbers mid-count-up
+
+**Why.** The batch 37 audit found one real first-impression flaw: the landing hero starts its account-by-account count-up as soon as it scrolls into view. On a slow connection the animation could begin with the static fallback rows and then visibly swap amounts when the live snapshot arrived mid-sequence — numbers changing for no explained reason is exactly the kind of moment that erodes trust in a money product.
+
+**Changed.** The sequence now waits for the live snapshot before the first row lands, so the count-up always plays with real numbers. If the API is slow, a 900ms ceiling starts the animation with the fallback rather than leaving the card empty — the fallback matches a recent snapshot, so even the worst case is close and internally consistent.
+
+**Verification.** End-to-end 29/29 passed; hero captured playing to the correct final net worth (`first-five/hero-after-fix.png`).
+
+## Batch 37 — First-five-minutes audit: the flow holds up (verification, no code changes)
+
+**Why.** Work-plan item 1 — landing → demo → reveal → Overview — was the one core surface never systematically audited. Captured the real click-through at desktop and phone sizes (`docs/screenshots/overnight/first-five/`).
+
+**What the audit found.**
+
+- The persona reveal is genuinely strong: net worth counts up with an odometer, evidence rows stagger in one at a time (accounts → transactions → monthly recurring → due in 30 days → safe to spend), and the honest footer — "Synthetic data for a fictional household. Calculations are real; the person is not." — is exactly the trust tone the bar asks for.
+- The Overview entry lands fully formed: dateline, attention item with real math ("Netflix went up… about $30 more a year" — $2.50 × 12 checks out), net worth with 3-month change, the four-stat grid, chart with range picker, and "Demo household · synthetic data" disclosure in the sidebar.
+- Direct links to `/?demo=maya` skip the reveal ceremony and go straight to the dashboard — correct for returning visitors; the reveal is a first-click moment.
+- Error handling exists: with the API blocked, the landing shows a designed toast ("Could not reach Plainsight. Check your connection and try again.") rather than a broken page.
+- Numbers are consistent live: the landing hero, the snapshot endpoint, the reveal and the Overview all derive from the same `as_of`. Production vs local differ only because the demo is relative to the server's date (UTC vs local) — internally consistent on each. The static hero fallback matches a recent snapshot and only shows if the API is slow or down.
+
+**Left undone (small, noted for later).** The hero animation can start with fallback rows and swap to live mid-count-up on a slow connection — usually won in practice; a future batch could gate the animation on the snapshot. The truncated sidebar institution names ("American Expre…") could use the available width better.
+
+**Verification.** No code changed; backend 148 passed, e2e 29/29 (unchanged). Evidence screenshots committed.
+
+## Batch 36 — Chinese category words reach the matcher
+
+**Why.** The category matcher knew Chinese words for food, shopping and travel, but not for the rest — so `我的房租是多少？` fell all the way into the generic help answer. Rent is the biggest expense in most households; a Chinese-first product cannot whiff it.
+
+**Changed.**
+
+- Chinese category words added across the board: `房租/租金/水电/电费/网费` → rent & utilities; `买菜/杂货/超市` → groceries; `交通/打车/油费/停车/通勤` → transportation; `娱乐/电影/游戏` → entertainment; `医疗/看病/买药/医保` → medical; `家居/家具` → home improvement.
+- `我这个月交通花了多少？` now answers `…你在交通上花了 $152.27，共 6 笔交易。` instead of a shrug.
+
+**Verification.** Backend 148 passed (+3). End-to-end unaffected (backend-only).
+
+## Batch 35 — Biggest purchases are transactions, unknown merchants are honest
+
+**Why.** Two answer-quality gaps from a natural-question sweep:
+
+- "What are my biggest purchases?" answered with spending *categories* — but a purchase is a transaction, not a category. The user wants to see the actual big charges.
+- "What did I spend at Target?" silently answered with spending on *everything* when Target appears nowhere in the user's transactions — a quietly misleading non-answer.
+
+**Changed.**
+
+- Biggest/largest purchase/expense/transaction questions (plus `大额支出`, `最大笔`) now list the actual biggest transactions: merchant, amount, date — `Your biggest purchases this month: Riverside Properties Rent $1,850 on Nov 1; Providence Health Plan $478.20 on Nov 3…`
+- When a question names a merchant (capitalized after `at`/`from`, or Latin name after 在) that matches nothing in the user's transactions, the answer says so honestly and suggests the bank may record it under a different name — instead of pretending the question was about everything.
+- `pretty_merchant` polish: store numbers (`#542`) stripped, apostrophes fixed (`Trader Joe'S` → `Trader Joe's`).
+
+**Verification.** Backend 145 passed (+4). End-to-end 29/29 passed.
+
+## Batch 34 — "Am I spending more than usual?" compares the pace
+
+**Why.** Comparison questions used to get a flat total: "am I spending more than usual?" answered "you spent $3,869.69 this month" with no comparison at all — the one piece of information the question actually asks for.
+
+**Changed.**
+
+- Spending questions with comparison phrasing (`than usual`, `than normal`, `compared`, `比平时`, `比平常`, `比以前`) now append a pace comparison: the usual full-month total (averaged from up to six complete months), that total pace-adjusted to today's position in the month, and the verdict — tracking above, below, or about the same, by how much.
+- The method note is honest about the approximation: spending is assumed to spread evenly, but real spending bunches (rent lands on the 1st), so the comparison is rough. Better a labelled rough answer than a silent non-answer.
+- Two new facts join the answer: "A usual full month" and "Pace-adjusted to today", localized in Chinese.
+- Example: `A usual full month totals about $5,783; adjusted for where today falls in the month, that's roughly $4,240.87 by now — you're tracking about $371.18 below usual.`
+
+**Verification.** Backend 141 passed (+3). End-to-end 29/29 passed.
+
+## Batch 33 — The agent knows when pay arrives
+
+**Why.** Same shape as interest and cancel: the deterministic payday answer existed, but the LLM agent had no paydays tool, so production answers were composed from generic tools and the answer's intent label got stolen (`cash`).
+
+**Changed.**
+
+- New `paydays` tool exposing the deterministic forward income calculation to the model, with a description pointing payday/salary-timing questions at it.
+- Regression test: the answer stays checked, keeps intent `payday` and uses the tool.
+
+**Verification.** Backend 138 passed (+1).
+
+## Batch 32 — Dark mode reaches the Paycheck page
+
+**Why.** A dark-mode audit of the remaining screens found the Paycheck hero broken: the card uses a hardcoded navy-to-emerald gradient in both themes, but its text used `text-primary-foreground` — a token that flips dark in dark mode, leaving the big paycheck figure and its subtitle nearly invisible. The amber warning banner was also a hardcoded pale-yellow strip that glared against the navy UI.
+
+**Changed.**
+
+- Paycheck hero text is now hardcoded white at the same opacities, correct on the always-dark gradient in both themes: `$1,830` and its schedule line are crisp in dark mode.
+- Warning notices (`Notice` warn tone) get designed dark variants: amber tint at low alpha with warm light text instead of a pale strip.
+- Same class of fix swept in three more spots: the "Worth a look" insight tints on Home, the price-rise badge on Recurring, and a warning text in goals — all were light-only amber/red/sky.
+- Accounts and Recurring dark modes were audited and already pass (screenshots archived).
+
+**Before / after.** `docs/screenshots/overnight/dark-audit/paycheck-dark.png` → `paycheck-dark-fixed.png`.
+
+**Verification.** End-to-end 29/29 passed.
+
+## Batch 31 — The agent can answer cancel questions precisely
+
+**Why.** After Batch 29 the deterministic fallback answered "what if I cancel Netflix?" perfectly, but production answers mostly come through the LLM agent — and the agent had no cancel tool. A live check showed it composing the right sentiment from generic tools while the answer got mislabeled `health` because no tool carries the cancel intent.
+
+**Changed.**
+
+- New `cancel_saving` tool: monthly and yearly saving, next charge date, any price rise and the manage link for one merchant — the deterministic cancel calculation, exposed to the model.
+- The answer's primary intent now stays `cancel` end to end, verified by regression: the tool returns the real figures ($215.88 reaches the model) and the answer remains checked.
+
+**Verification.** Backend 137 passed (+1).
+
+## Batch 30 — "When do I get paid?" looks forward
+
+**Why.** Payday timing questions used to route to the backward-looking income answer ("you brought in $0 so far this month"), which is true but does not answer when money next arrives. The forecasting engine already detects steady-rhythm income — the answer just never used it.
+
+**Changed.**
+
+- New deterministic `payday` intent, routed for timing phrasings in English (`when do I get paid`, `when is my next paycheck`, `when does my salary arrive`) and Chinese (`什么时候发工资`, `工资什么时候到账`).
+- Steady income gets a forward answer: `Your next pay: $569.93 from DoorDash Dasher on Nov 23 (weekly); $612.44 from Blue Bottle Cafe on Nov 27 (every 2 weeks).` — amount, source, date and cadence per income stream, plus a "Money coming in" timeline card.
+- Irregular income (Maya) gets an honest answer instead of a fake date: no steady rhythm means no predictable payday, with the real monthly average and a pointer to the Paycheck page, which exists for exactly this.
+- Merchant names in answers are humanized: a new backend `pretty_merchant` strips payment noise (`DOORDASH DASHER PAYOUT` → `DoorDash Dasher`, `BLUE BOTTLE CAFE PAYROLL DIR DEP` → `Blue Bottle Cafe`) — bank memos no longer leak into answer text.
+- Cadences localized in Chinese answers (每周 / 每两周); follow-up suggestions added for the intent in both languages.
+- The two older routing expectations for these questions were updated from `income` to `payday` — a deliberate behaviour improvement, not a weakened test.
+- Eight regression tests covering routing, exact dates/amounts, the irregular-income honest path and Chinese localization.
+
+**Verification.** Backend 136 passed (+8). End-to-end 29/29 passed.
+
+## Batch 29 — "What if I cancel Netflix?" gets a real answer
+
+**Why.** The single most natural subscription question — what happens if I cancel — used to land in a merchant spending search answering "you spent $17.99", which does not answer the question at all.
+
+**Changed.**
+
+- New deterministic `cancel` intent, routed when a cancel phrasing (`cancel`, `退订`, `取消`) meets a recognized merchant. A cancel question without a known merchant still falls to the subscriptions overview, which is the useful answer there.
+- The answer computes what cancelling actually saves: monthly cost, yearly cost (12×), the next charge date and whether cancelling before it means the charge never lands. If the price just went up, it says so — the strongest possible moment to act. It ends with the verified manage URL domain (e.g. netflix.com) where that is known.
+- Asking about a merchant that exists but is not a recurring charge (e.g. Trader Joe's) gets an honest "no recurring charge matches" answer instead of a fabrication.
+- Chinese fully localized: `Netflix 每月 $17.99，一年 $215.88。取消后这些钱全部留在你手里；下次扣款是12月6日，在那之前取消就不会再扣。它刚从 $15.49 涨到 $17.99。`
+- Follow-up suggestions for both `cancel` and `interest` intents in English and Chinese (both previously fell through to empty English follow-ups).
+- Eight regression tests: routing in both languages, exact saving arithmetic, manage-page pointer, honest unknown case, localization.
+
+**Verification.** Backend 128 passed (+8). End-to-end 29/29 passed.
+
+## Batch 28 — The LLM agent can compute interest too
+
+**Why.** Batch 26 gave the deterministic fallback a real interest answer, but production mostly answers through the LLM agent — and the agent's toolbelt had no interest calculation. A live check confirmed it: "how much interest am I paying?" was answered through the generic health tool instead of the per-account cost math. The guard means the model cannot invent the figure, so without the tool it simply could not answer well.
+
+**Changed.**
+
+- New `interest_cost` tool: same deterministic per-debt yearly cost and savings yield as the fallback, exposed to the model with a description pointing interest/APR/rate questions at it.
+- The agent prompt now names `interest_cost` for interest, APR and what-debt-costs questions.
+- Regression test: the tool returns the real figures (24.49% reaches the model), the answer stays checked, and the headline matches the deterministic calculation.
+
+**Verification.** Backend 120 passed (+1). End-to-end 29/29 passed.
+
+## Batch 27 — Paycheck tabs fit on a phone
+
+**Why.** Auditing the never-reviewed Paycheck page at 390px showed the tab strip (Paycheck / Last 12 months / Income inbox / Taxes) overflowing the viewport, with "Taxes" clipped mid-glyph at the screen edge. The desktop page is strong; the phone strip was broken.
+
+**Changed.**
+
+- `TabsList` in the design system now caps at its container width and scrolls horizontally with the scrollbar hidden, instead of overflowing the viewport. Any tab strip in the app gets the fix.
+- Verified by measurement: the strip now sits inside the 16px content margins (x=16, width 358 on a 390px screen) and every tab remains reachable.
+- Regression test at 390px asserts the strip's right edge stays within the viewport and the Taxes tab can be activated.
+- Also audited Settings and Privacy & data while here: both are honest and well-composed (screenshots archived in `docs/screenshots/overnight/subpages-current/`); no changes needed.
+
+**Before / after.** `docs/screenshots/overnight/subpages-current/paycheck-phone.png` → `paycheck-phone-fixed.png`.
+
+**Verification.** Backend 119 passed. End-to-end 29/29 passed.
+
+## Batch 26 — Interest questions get a real answer
+
+**Why.** "How much interest am I paying on my credit card?" used to fall through to a spending search, match the word "credit" as a merchant and answer $0 — a confidently wrong answer to one of the most important debt questions. The overview already knows every account's APR/APY and balance, and the account pages already turn that into a rough yearly cost; Ask simply had no intent for it.
+
+**Changed.**
+
+- New deterministic `interest` intent. Routing: `interest`, `apr`, `apy`, `利息`, `利率`, checked before both net-worth and spending so "interest on my credit card" can no longer be misread as a spending search.
+- The answer computes each interest-bearing debt's simple yearly cost (`balance × rate`), sums them, and — because interest is two-sided — also shows what each savings account earns at its APY, noting that it offsets part of the cost. Per-account facts, a total fact when more than one debt exists, and a method note using exactly the same caveat as the account pages ("simple estimate from today's balance and rate, before compounding, fees, payments or rate changes").
+- Chinese answers fully localized: `你的负债利息一年约 $929.67：Direct Loan 欠款 $14,200、利率 5.5%，一年利息约 $781…`.
+- New bars card "A year of interest, account by account" — cost in colour, savings yield muted.
+- Households with no interest-bearing debt get an honest empty answer instead of a zero.
+- Tests: routing in English and Chinese, exact cost arithmetic per account, savings yield, Chinese localization, plus an end-to-end test through the real API asserting the card renders.
+
+**After.** `docs/screenshots/overnight/interest-after/interest-desktop.png` — headline, per-account costs, yield offset and the expandable method note read like a report. (Screenshot figures differ from the pinned test figures because the demo household is dated: the test fixture is Nov 22, the dev server Nov 25; both are internally consistent.)
+
+**Verification.** Backend 119 passed (+8). End-to-end 28/28 passed.
+
+## Batch 25 — Price-rise and payday questions reach their evidence
+
+**Why.** A sweep of natural questions against the demo household exposed routing gaps in Ask's deterministic layer: "did anything go up in price?" fell through to the generic help answer even though price-rise evidence is one of the product's best features, and "when is my next paycheck?" never reached income because the pattern knew `salary` but not `paycheck`. Chinese twins of both questions had the same gaps.
+
+**Changed.**
+
+- Price-rise phrasings now route to subscriptions, whose answer already names the risen merchant with before/after amounts: `(go|went|gone) up`, `price rise/increase/hike`, `more expensive`, `raised the price`, `涨价`, `加价`.
+- Payday phrasings now route to income: `paycheck`, `payday`, `pay day`, `get paid` in addition to the existing `salary`, `got paid`, `工资`, `到账`.
+- Eight regression tests cover both directions in English and Chinese, including one asserting the price-rise answer actually names Netflix.
+
+**Verification.** Backend 111 passed (+8). End-to-end 27/27 passed.
+
+## Batch 24 — No dead links in the footer
+
+**Why.** The footer's "Open source" column linked to `github.com/gy-0/evenkeel`, which is a private repository: for any visitor it is a 404. A landing page whose footer promises open source and delivers a dead page spends the exact trust the rest of the page earns. The link can return when the repository is public.
+
+**Changed.**
+
+- Removed the GitHub link and the inaccurate "Open source" heading.
+- The column is now "Explore" (探索) with two real destinations: a Demo button that smooth-scrolls to the live demo households, and the API reference at `/api/docs` (verified 200 in production).
+- All nav anchors were audited at the same time — `#product`, `#security`, `#pricing`, `#faq` and `/api/docs` all resolve; this was the only dead end.
+- Added an end-to-end regression: no GitHub link in the footer, the API reference link is present, and clicking the footer Demo control scrolls toward the demo section. The test asserts the wiring rather than the finished animation, because headless Chromium throttles long smooth-scroll animations (the scroll was verified to move correctly; instant scrolling lands exactly).
+
+**Verification.** Backend 103 passed. Frontend `tsc -b` and build passed. End-to-end 27/27 passed.
+
+## Batch 23 — FAQ answers earn their claims
+
+**Why.** Several FAQ answers made claims that could not be proven or were stronger than reality: "the service most US and Canadian finance apps use", "nothing is kept after the answer", "any other language", and a cancellation flow promised "in two clicks" that could not be counted on. A trust section that overclaims teaches users not to trust it. Separately, the FAQ opened fully collapsed, so the single most important answer — bank safety — was invisible until tapped.
+
+**Changed.**
+
+- Safety answer now describes Plaid as "a bank-connection network used by finance apps across the US and Canada" instead of claiming most apps use it.
+- The AI answer now says Plainsight keeps no copy of the conversation after the answer, which is the true, verifiable claim, instead of the sweeping "nothing is kept".
+- Chinese support is described accurately: Chinese is a first-class path with the same checked calculations; other languages are available without promising perfection in every language.
+- Cancellation is described honestly — from Settings, no phone call, no email, no retention script — without inventing a click count.
+- Chinese copy updated to match, in natural phrasing.
+- The first FAQ item (bank safety) is now open by default, so the trust section shows its most important answer without interaction; the rest stay collapsed.
+- Added an end-to-end regression verifying the safety answer is visible on load.
+
+**Before / after.** `docs/screenshots/overnight/landing-sections-current/faq-desktop.png` → `docs/screenshots/overnight/faq-after/faq-desktop.png` (mobile Chinese: `faq-phone-zh.png`). Tablet evidence: `docs/screenshots/overnight/tablet-current/`.
+
+**Verification.** Backend 103 passed. Frontend `tsc -b` and build passed. End-to-end 26/26 passed.
+
+## Batch 22 — Ask cards feel designed in dark mode
+
+**Why.** Ask's answer cards were structurally strong, but the dark theme still behaved like an inversion: muted comparison bars became bright white, split segments were separated by literal white lines, timeline logos carried white halos, and one fallback colour was violet. The split card also said `a month in`, broken English that undermined the otherwise report-like tone.
+
+**Changed.**
+
+- Dark-mode muted bars now recede to low-emphasis slate/white tints; the highlighted answer remains the brightest element.
+- Comparison ticks, meter marks, zero lines and timeline dividers now adapt to the dark surface instead of staying light-theme navy or disappearing.
+- Split segments use a deliberate navy / teal / emerald / slate sequence rather than the old sky/violet accent mix, and their separators follow the card surface.
+- Timeline merchant logos ring the card colour rather than white.
+- The split total is labelled `total income`, replacing `a month in`.
+- Added an end-to-end regression that asks `How am I doing financially?` and verifies the report cards render with the corrected label.
+
+**Before / after.** `docs/screenshots/overnight/ask-cards-before/health-desktop-dark.png` and `afford-phone-dark.png` → `docs/screenshots/overnight/ask-cards-after/health-desktop-dark.png` and `afford-phone-dark-settled.png`.
+
+**Verification.** Backend 103 passed. Frontend `tsc -b` and build passed. End-to-end 25/25 passed. Impeccable detector reports no findings on `AnswerCards.tsx`.
+
+## Batch 21 — LLM answers keep the user's real intent
+
+**Why.** When the model used supporting tools, the response inherited the intent of whichever tool ran last. A purchase question could be labelled `bills` because the model checked upcoming bills after `can_afford`; a bills question could be labelled `cash` because cash was supporting evidence. The answer text looked right, but the structure underneath was wrong.
+
+**Changed.** Ask now chooses the primary calculation from the user's question and the tools called, rather than blindly using the last tool. Supporting tools still contribute facts and cards, but they no longer steal the answer's intent or follow-up family. Added regression coverage for both purchase+bills and bills+cash tool orderings.
+
+**Verification.** Backend 103 passed. End-to-end 24/24 passed. No frontend files changed.
+
+## Batch 20 — Chinese Ask answers stay Chinese across the core money questions
+
+**Why.** Ask promises answers in the person's own language, but only spending, purchase advice and financial health had Chinese fallbacks. Common Chinese questions about bills, subscriptions, net worth, cash, income and cash flow still received English sentences, which made the product feel partially translated rather than genuinely bilingual.
+
+**Changed.**
+
+- Bills, subscriptions, net worth, cash, top categories, income and cash-flow fallback answers are now written in Chinese when the question is Chinese.
+- Facts, method explanations, monthly labels and chart item labels are localized with the answer; the underlying integer-cent calculations are unchanged.
+- Natural Chinese phrasing such as `钱都花在哪里了` now routes to category breakdown instead of a flat total-spending answer.
+- Regression coverage now exercises the core Chinese money intents end to end.
+
+Examples after the fix:
+
+- `未来两周有什么账单？` → `到12月9日前，预计有 6 笔定期付款，共 $2,424.17。`
+- `我每个月订阅多少钱？` → `你有 6 项订阅，每月 $127.96，一年约 $1,535.52。Netflix 从 $15.49 涨到 $17.99。`
+- `我的净资产是多少？` → `你的净资产是 $93,865.38：资产 $108,721.77 减去负债 $14,856.39。比上月减少 $837.29。`
+- `上个月结余多少？` → `2026年10月，你入账 $13,212.45，支出 $4,424.43，因此结余 $8,788.02。`
+
+**Verification.** Backend 102 passed. End-to-end 24/24 passed. No frontend files changed.
+
+## Batch 19 — Ask understands Chinese currency amounts
+
+**Why.** A real Chinese purchase question — `我适合买1200美元的相机吗？` — did not parse `1200美元` as money because the amount parser depended on ASCII word boundaries. Ask therefore fell back to a generic English safe-to-spend answer instead of a Chinese purchase recommendation. This was a core product failure, not a copy issue.
+
+**Changed.**
+
+- The deterministic amount parser now understands Chinese currency units written directly after the number: `美元`, `美金`, `加元`, `澳元`, `元`, `块` and `刀`.
+- `相机` now maps to the shopping/merchandise category, so camera purchase questions compare against the right spending history.
+- The parser still ignores numbers that are really periods, such as `未来14天`.
+- Added red-green regression coverage proving `1200美元` becomes a `$1,200` purchase calculation and the fallback answer is Chinese, specific and numeric.
+
+Example after the fix: `我适合买1200美元的相机吗？` now answers with a Chinese recommendation explaining that monthly shopping would rise to `$1,505.11` versus a usual `$443.67`, that the purchase uses 28% of normal monthly leftover, and why irregular income matters.
+
+**Verification.** Backend 101 passed. End-to-end 24/24 passed. No frontend files changed.
+
+## Batch 18 — transactions are keyboard-accessible and masks are consistent
+
+**Why.** Transaction rows looked clickable but were implemented as `li` elements with click handlers. Keyboard and assistive-technology users could not reliably open the transaction detail sheet, even though that sheet contains the merchant evidence, actions and editing flows. Account masks were also written three different ways across the product (`··8821`, `••8821` and `•• 8821`).
+
+**Changed.**
+
+- Transaction rows are now real buttons with descriptive accessible names, keyboard focus rings and Enter/Space activation.
+- The transaction sheet remains full-width on phones and shows consistent account masking.
+- Transaction account names, account filters, the landing hero and the product accounts now use the same `•• 8821` mask style.
+- Updated an older end-to-end test that depended on the implementation-detail selector `li.cursor-pointer`; it now uses the same accessible button contract a user or screen reader sees.
+- Added a regression that focuses the first Trader Joe's row with the keyboard, presses Enter and verifies the detail sheet opens with the correct account mask.
+
+**Before / after.** `docs/screenshots/overnight/core-current/activity-phone.png` → `docs/screenshots/overnight/activity-access-after/transaction-sheet-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 24/24 passed. Impeccable detector reports no findings on the changed frontend files.
+
+## Batch 17 — recurring charges explain themselves
+
+**Why.** Recurring rows showed a merchant, a date and sometimes a management link, but the row itself was inert. A user could not see why Plainsight believed the charge repeated, what evidence sat underneath a price rise, what the charge cost over a year, or the recent charges behind the prediction. For a money product, “trust us” is not enough.
+
+**Changed.**
+
+- Recurring rows now open a detail sheet from a real keyboard-focusable button.
+- The sheet puts the high-intent actions first: manage or cancel at the merchant, call customer service when a verified number exists, or mark the item as not recurring.
+- It shows exact per-charge, monthly and yearly figures; Netflix is `$17.99` and `$215.88`, not a rounded `$18` and `$216`.
+- Price rises are shown as a before/after calculation with the date and percentage.
+- A plain “Why Plainsight counts it” section explains the repetition evidence and states clearly that the date and amount are predictions from transactions, not provider bills.
+- Recent charges are listed as evidence, newest first.
+- Fixed the shared right-side sheet primitive so `w-full` actually wins on phones; detail sheets are now full-width at 390px instead of being compressed into 75% by the base component.
+- Added an end-to-end regression that opens Netflix, checks the evidence, exact management link, full phone width and that the manage action is visible in the first phone viewport.
+
+**Before / after.** `docs/screenshots/overnight/recurring-detail-before/recurring-desktop.png` and `recurring-phone.png` → `docs/screenshots/overnight/recurring-detail-after/recurring-sheet-desktop.png` and `recurring-sheet-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 23/23 passed. Impeccable detector reports no findings on `Bills.tsx`, `TxnSheet.tsx` or `ui/sheet.tsx`.
+
+## Batch 16 — competitor claims with dates and caveats
+
+**Why.** The comparison table used precise-looking competitor prices, but those prices are volatile and Rocket Money does not actually sell an annual plan. It also used the absolute claim “Only on Plainsight”, which is impossible to keep proving as competitors add AI features. A trust-first money product should not make marketing claims it cannot maintain.
+
+**Changed.**
+
+- The comparison note now gives the exact verification date (November 25, 2026), explains that Rocket's number annualizes its $7–14 choose-your-price Premium tier, excludes Premium+, and tells readers to check current pricing before deciding.
+- The differentiator copy no longer says “Only on Plainsight”. It now states what Plainsight focuses on without making an unprovable claim about every competitor.
+- Chinese copy carries the same verification date, Rocket caveat and non-absolute wording.
+- Added an end-to-end regression covering the dated source note, Rocket explanation and removal of the absolute claim.
+
+**Before / after.** `docs/screenshots/overnight/comparison-truth-before/comparison-desktop.png` → `docs/screenshots/overnight/comparison-truth-after/comparison-desktop.png`; Chinese phone check at `comparison-zh-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 22/22 passed. Impeccable detector reports no findings.
+
+## Batch 15 — pricing promises only what Plus really does
+
+**Why.** The pricing page and Settings were selling the wrong thing. They listed phone alerts and the paycheck planner as Plus-only even though the product definition only gates bank count, history depth and AI answers; worse, they listed partner sharing as a paid benefit before it exists. The Paycheck screen and the landing product tile also carried PLUS badges although the feature is not actually paywalled. That is not a launch-worthy pricing page.
+
+**Changed.**
+
+- Plus now promises only the shipped differences: every bank, full history and unlimited Ask. The unshipped partner-sharing claim is gone from pricing, and Settings uses the same truthful sentence.
+- The dark Plus card now shows a compact Free → Plus comparison table — banks, history and Ask answers — instead of a sparse bullet list with a large empty area.
+- Table headings are localized (`免费版` / `Plus` on `/zh`), and the Chinese annual-price note was shortened so it does not break awkwardly on a phone.
+- Paycheck is no longer labelled PLUS in the sidebar, page header or landing product section, matching the actual freemium model.
+- Added an end-to-end regression that rejects the unshipped sharing claim and checks that Paycheck is not presented as paywalled.
+
+**Before / after.** `docs/screenshots/overnight/pricing-truth-before/pricing-desktop.png` → `docs/screenshots/overnight/pricing-truth-after/pricing-desktop.png`; phone checks at `pricing-phone.png` and `pricing-zh-phone.png`, plus `paycheck-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 21/21 passed. Impeccable detector reports no findings on the changed UI files.
+
+## Batch 14 — free tools that behave like financial inputs
+
+**Why.** The free tools were useful, but the details still felt like a form demo: money appeared as raw `12000`, the result card did not explain its arithmetic, and one status colour sat outside the navy/emerald system. A regression test also exposed a real editing flaw: rewriting a controlled input while it was being selected could turn `12,000` into `120002000`.
+
+**Changed.**
+
+- Money fields now show grouped amounts when resting (`5,200`, `12,000`) but use an uncontrolled input while editing, so selection, replacement and caret position behave normally. Amounts are formatted again on blur.
+- The afford result now includes a concise “How this was worked out” note in English and Chinese: leftover means take-home pay minus essentials; cushion means spendable savings divided by one month of essentials; no return, tax change or raise is assumed.
+- The verdict region is announced politely to assistive technology when the answer changes.
+- The middle cushion state moved from bright sky blue to teal, staying inside the product palette.
+- Added an end-to-end regression covering comma formatting, replacement editing and the visible calculation explanation.
+
+**Before / after.** `docs/screenshots/overnight/free-tools-before/tools-desktop.png` → `docs/screenshots/overnight/free-tools-after/tools-desktop.png`; phone checks at `tools-phone.png` and `tools-zh-phone.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 20/20 passed. Impeccable detector reports no findings on `FreeTools.tsx`.
+
+## Batch 13 — every landing number is a live calculation
+
+**Why.** The landing page had quietly accumulated three kinds of drift: the Ask examples were copied from real calculations but frozen in copy, and the product tiles still showed older hardcoded balances, a stale forecast low and a stale $2,070 paycheck. On the day inspected, Maya's real paycheck was $1,830 and the real forecast low was $65,259.52 on Dec 21. A product whose promise is “every number is computed and checked” cannot market itself with stale arithmetic.
+
+**Changed.**
+
+- Added `/api/demo_ask_examples/<persona>?lang=en|zh`. It runs the same deterministic Ask engine used by the app, once per persona/language/day, and returns the three landing examples with no transaction data.
+- AskDemo now replaces its bundled fallback with those live answers. Fact tiles use compact labels and compact values for the small landing layout, but the numbers themselves are unchanged.
+- Extended `/api/demo_snapshot/<persona>` with the forecast low, live paycheck amount and the next three subscriptions. The hero and product section share the same snapshot hook.
+- Product tiles now render live account balances, subscription dates and price rises, the real 30-day forecast low and the real paycheck amount in both English and Chinese.
+- Negative amounts in the marketing product sheet use the same proper minus sign as the app.
+- Added backend and end-to-end coverage proving the examples and product tiles come from the live snapshot rather than static copy.
+
+**Before / after.** `docs/screenshots/overnight/landing-live-before/product-desktop.png` → `docs/screenshots/overnight/landing-live-after/product-desktop.png` and `product-phone.png` / `product-zh-phone.png`. Live Ask check: `docs/screenshots/overnight/askdemo-live/ask-desktop.png`.
+
+**Verification.** Backend 101 passed. Frontend `tsc -b` and build passed. End-to-end 19/19 passed, including the new live-landing regressions. Impeccable detector reports no findings on the changed UI files.
+
+## Batch 12 — mobile accounts people can actually read
+
+**Why.** On a 390px phone the Accounts ledger compressed names into “Total Chec…”, and the floating Ask orb could sit directly on top of the 30-day balance change. A money app cannot hide either the account name or the number.
+
+**Changed.**
+
+- Account rows now use a compact phone layout: smaller institution mark, tighter gutters, a narrower amount column on small screens, and no decorative chevron competing for width.
+- Row subtitles now show the useful disambiguator rather than redundant type text: institution plus mask when grouped by type, or account type plus mask when grouped by institution.
+- Investments moved from violet to teal in the allocation strip, keeping the palette in the navy/emerald/mint world while preserving category separation.
+- Ask is no longer a floating overlay. The phone tab bar is now seven measured columns with Ask built into the centre: Overview, Accounts and Activity on the left; Recurring, Paycheck and Settings on the right. Settings moved out of the crowded top bar, and the dark-mode sign-up button is emerald rather than a glaring white pill.
+- Added a regression test that proves account names do not truncate on a phone and that the Ask control cannot overlap the 30-day change figure.
+
+**Before / after.** `docs/screenshots/overnight/accounts-mobile-before/accounts-phone-dark.png` → `docs/screenshots/overnight/accounts-mobile-after/accounts-phone.png` and `accounts-phone-dark.png`; desktop check at `accounts-desktop.png`.
+
+**Verification.** Backend 100 passed. Frontend `tsc -b` and build passed. End-to-end 17/17 passed. Impeccable detector reports no findings on the changed UI files.
+
+## Batch 11 — actually installable, without caching money data
+
+**Why.** Mobile is the primary device, but the app only looked installable. The service worker was registered only after someone enabled push, it had no fetch handler, the manifest lacked maskable icons, and the viewport did not opt into edge-to-edge phone layouts. A first paying user adding Plainsight to their home screen would have had a worse product than the screenshots promised.
+
+**Changed.**
+
+- Registered the service worker automatically in production builds. It caches only the static app shell, including the hashed scripts, styles and font assets discovered from the built HTML/CSS, so the shell can launch offline after install.
+- API responses are explicitly excluded from the cache. Account and transaction data must always come from the live read-only API rather than a stale local copy.
+- Added a network-first navigation fallback, while keeping the existing push-notification behaviour.
+- Completed the manifest with `id`, `scope`, maskable icons and a navy splash background; generated full-bleed maskable icons so Android/iOS masks cannot crop the mark into transparent corners.
+- Added `viewport-fit=cover` and the Apple web-app metadata needed for a proper phone shell.
+- Added a Playwright regression that verifies the manifest, service-worker registration, static shell cache, absence of cached `/api/` entries and offline relaunch.
+
+**Look at.** `frontend/public/icon-maskable-512.png` for the new full-bleed install icon; the visible app UI is intentionally unchanged in this batch.
+
+**Verification.** Backend 100 passed. Frontend `tsc -b` and build passed. End-to-end 16/16 passed, including the PWA regression. Impeccable detector reports no findings on the changed frontend entry file.
+
+## Batch 10 — the landing hero can no longer drift from the real demo
+
+**Why.** The hero account card was marked internally as real Maya data but used frozen balances from an older snapshot. Its net worth, safe-to-spend and credit-card balance no longer agreed with the demo household a visitor could open one click later. That is exactly the kind of small inconsistency that damages trust in a money product.
+
+**Changed.**
+
+- Added a lightweight `/api/demo_snapshot/{persona}` endpoint that computes only the hero-sized truth: account names, masks, signed balances, net worth, safe-to-spend, 30-day bills and monthly subscriptions. It is cached per household per day and does not ship the full transaction list.
+- The hero still has a close static fallback for resilience, but hydrates from the live snapshot whenever the API is available. Net worth remains the sum of the visible signed account rows.
+- Refreshed the fallback to the current Maya shape and corrected the account mask bullets.
+- Added backend coverage proving the snapshot is small, signed correctly and sums exactly to net worth, plus a Playwright test proving the landing hero renders the live snapshot rather than the frozen fallback.
+
+**Look at.** Before `docs/screenshots/overnight/aesthetic-after/landing-final-phone.png`; after `docs/screenshots/overnight/hero-live-after/landing-phone-card.png` and `zh-phone-card.png`.
+
+**Verification.** Backend 100 passed. Frontend typecheck/build passed. End-to-end 15/15 passed, including the new live-hero regression. Impeccable detector reports no findings on the changed UI file.
+
+## Batch 9 — landing trust details and truly Chinese fallback advice
+
+**Why.** The landing page still had two visible inconsistencies: the dark Ask section retained a blue/violet/pink glow outside the navy/emerald world, and the Chinese headline broke “规划师” across lines on phones. More importantly, the scripted Ask examples had drifted away from Maya's current calculated outputs, and Chinese afford questions such as “你建议吗 / 适合买吗” did not always reach the purchase calculator.
+
+**Changed.**
+
+- Replaced the remaining multicolor Ask glow with a navy/emerald/mint aura and balanced headline wrapping.
+- Rewrote the Chinese Ask headline as a short parallel pair and forced the two clauses onto intentional lines on phones.
+- Refreshed the English and Chinese scripted Ask examples using current deterministic Maya calculations, including the stronger 14.5-month cushion and 42% savings-rate picture.
+- Chinese “建议吗”, “适合买”, “要不要买”, “值不值得买”, “负担得起” and “能承受” now route to the afford intent; “这周 / 本周 / 下周” correctly uses a seven-day bill horizon.
+- Rule-based purchase and financial-health fallbacks now answer in natural Chinese with Chinese fact labels and Chinese explanations of method. The numbers still come only from the same integer-cent calculations.
+- Updated the agent regression expectation so the Chinese answer path is explicitly expected to carry Chinese evidence labels.
+
+**Look at.** `docs/screenshots/overnight/landing-after/en-desktop-ask-answer.png`, `zh-phone-hero-final.png` and `zh-phone-ask-copy.png`.
+
+**Verification.** Backend 99 passed. Frontend typecheck/build passed. End-to-end 14/14 passed. Impeccable detector reports no findings on the changed UI files.
+
+## Batch 8 — Recurring becomes a bill ledger with real exits
+
+**Why.** Recurring payments were presented as three generic metric cards above a boxed table, unlike the rest of the product's editorial ledger language. Several important billers also had no direct account link, and raw bank strings such as “IRS USATAXPYMT EFTPS” made the product feel less trustworthy than the underlying calculation really is.
+
+**Changed.**
+
+- Rebuilt the summary as one quiet hairline strip and the rows as a recurring-payment ledger, matching Activity.
+- Canonicalised visible names: IRS estimated tax, Riverside Properties and GEICO now read as people would say them.
+- On phones the category is omitted from each row's second line so cadence and next date remain readable instead of truncating the meaningful part.
+- Manage buttons now use the merchant's real action label (“Manage policy”, “Member portal”, “Sign in to PGE”) rather than the generic “Account”.
+- Extended the verified merchant directory with Xfinity, Verizon, Bell, State Farm, Portland General Electric, Providence Health Plan, Duolingo, LinkedIn, Peloton, Paramount+ and Peacock, including app-store caveats where subscriptions may be billed elsewhere. Added logo-domain recognition for the new subscription brands and Providence.
+- Added backend regression coverage for the new directory entries.
+
+**Look at.** Before `docs/screenshots/overnight/dark-before/recurring-desktop.png`; after `docs/screenshots/overnight/recurring-after/recurring-desktop.png` and `recurring-phone.png`.
+
+**Verification.** Backend and frontend suites were run for this batch; Impeccable detector reports no findings on the changed UI files.
+
+## Batch 7 — Chinese rule fallback answers in Chinese
+
+**Why.** Chinese questions already routed to the right calculations, but if the model was unavailable the fallback answered in English and offered English next steps. A planner that claims “in their own language” must degrade in the same language too.
+
+**Changed.** Rule-based spending answers now use natural Chinese copy, Chinese category names, Chinese date ranges and Chinese fact/method labels. Chinese follow-up questions stay in Chinese and move forward in time instead of repeating the question just asked. The help fallback and its starter questions are also Chinese. The calculation itself is unchanged: every number still comes from the deterministic overview. Added regression tests; backend coverage is now 98 tests.
+
+**Verification.** Backend 98 passed. No frontend bundle change.
+
+## Batch 6 — Accounts explain what money costs and earns
+
+**Why.** Accounts already showed APR and APY, but a rate alone does not answer the owner's real question: what is this account costing or earning? The sheet now translates rates into a clearly labelled annual estimate without pretending to predict exact interest.
+
+**Changed.** Credit and loan sheets show a rough yearly cost beside APR; savings sheets show a rough yearly yield beside APY. A footnote states exactly what the estimate leaves out. Recent transactions inside account sheets now use the same neutral treatment for card payments and own-account transfers as the Activity ledger, and account masks read as bullet-masked numbers rather than typographic noise.
+
+**Look at.** `docs/screenshots/overnight/accounts-cost-after/account-sheet-desktop.png`.
+
+**Verification.** Frontend typecheck/build and the end-to-end suite were run for this batch; Impeccable detector reports no findings on the changed file.
+
+## Batch 5 — Transactions as a ledger, not a table
+
+**Why.** Activity was functionally fine but visually generic: a boxed table with heavy grey date bars. It also had a trust problem: a credit-card payment moving money between the owner's own accounts was rendered in positive-income green. Money movement must not masquerade as earnings.
+
+**Changed.**
+
+- Rebuilt the list as an editorial ledger: hairline rules, quieter uppercase day headers, no enclosing card.
+- Multi-transaction days now show their net total; one-transaction days no longer duplicate the same number.
+- Repeated years are omitted from current-year date headers.
+- Card payments and own-account transfers are neutral grey rather than income green.
+- Common bank strings are humanised further: “Autopay Payment - Thank You” becomes “Card payment”, marketplace and brand abbreviations are corrected.
+- Merchant and bank logos now show a monogram underneath while favicons load, eliminating blank white holes.
+- On phones, category and account filters sit side by side so the ledger starts sooner.
+
+**Look at.** Before `docs/screenshots/overnight/baseline/-demo-maya-tab-activity-desktop.png`; after `docs/screenshots/overnight/activity-ledger-after/activity-desktop.png` and `activity-phone.png`.
+
+**Verification.** Frontend typecheck/build and the end-to-end suite were run for this batch; Impeccable detector reports no findings on the changed files.
+
+## Batch 4 — cash facts first, with quieter motion
+
+**Why.** The Overview had the right facts but not the right order: on a phone, safe-to-spend still sat below the chart. A money home screen should answer “am I okay today?” before asking the reader to interpret a trend. Two remaining motion details also broke the product's own restraint rule: gradient shimmer text and a spring curve with visible overshoot.
+
+**Changed.**
+
+- Moved safe-to-spend, cash, next-30-day bills and debts above the net-worth chart, so the phone first screen now carries the decision facts.
+- Made safe-to-spend emerald rather than just neutral foreground, giving it a clear role without adding another card.
+- Kept the attention heading on one line at desktop width.
+- Made the active chart range emerald in dark mode instead of a bright white pill.
+- Replaced gradient shimmer text with a simple opacity pulse and removed the overshooting spring curve; motion now stays within the stated 150–350ms ease-out language.
+
+**Look at.** Light/dark desktop and phone captures in `docs/screenshots/overnight/overview-hierarchy-after/`.
+
+**Verification.** Frontend typecheck/build passed. End-to-end 14/14 passed. Impeccable detector reports no findings on the changed UI files.
+
+## Batch 3 — Overview tuned for the phone first
+
+**Why.** On a phone the net-worth chart consumed the whole first viewport, hiding the range control and pushing the cash facts below the tab bar. The phone is the primary device, so the chart now yields space to the decisions around it.
+
+**Changed.** Slightly smaller mobile net-worth figure and chart, smaller mobile strip statistics, preserving the desktop composition. The new Ask lens is now visible in mobile captures.
+
+**Look at.** Before `docs/screenshots/overnight/first-run-after/overview-final-phone.png`; after `docs/screenshots/overnight/overview-mobile-after/home-phone.png`.
+
+**Verification.** Frontend typecheck/build passed. End-to-end 14/14 passed.
+
+## Batch 2 — one coherent visual world, plus better Chinese routing
+
+**Why.** The product had strong ingredients but two visual systems competing: a rainbow AI/ribbon language and a navy/emerald money language. Award-level craft comes from commitment, so the whole product now uses one deep-navy, emerald, pale-mint spectrum.
+
+**Changed.**
+
+- Rebuilt the WebGL silk ribbon palette around deep navy, teal, emerald and pale mint; removed the violet/pink/amber rainbow.
+- Rebuilt the Ask orb as a dark lens with an emerald rim instead of a generic rainbow AI sphere; Ask glows and auroras now use the same spectrum.
+- Refined the Plainsight mark into a simpler navy/emerald horizon and regenerated app icons.
+- Designed browser-owned details: selection, caret and scrollbars now come from the same palette.
+- Answer cards are quieter and more report-like: solid bars, uppercase evidence labels, and a clear “Still to clear” section before listed bills.
+- Chinese questions now route through rules for subscriptions, bills, net worth, spending, income, cash flow, cash and category/period phrases such as 上个月, 过去90天 and 未来两周. Added regression tests.
+
+**Look at.**
+
+- Before: `docs/screenshots/overnight/baseline/landing-desktop.png`, `docs/screenshots/overnight/baseline/landing-phone.png`
+- After: `docs/screenshots/overnight/aesthetic-after/landing-final-desktop.png`, `docs/screenshots/overnight/aesthetic-after/landing-final-phone.png`, `docs/screenshots/overnight/aesthetic-after/ask-answer-desktop.png`
+
+**Verification.** Backend 97 passed. Frontend typecheck/build passed. End-to-end 14/14 passed.
+
+**Left undone.** Rule-based fallback answers are still English when the LLM is unavailable; production has the model enabled, but Chinese fallback copy deserves a dedicated pass.
+
+## Batch 1 — first-run reveal and attention that actually appears
+
+**Why.** The first run ended too abruptly: a demo or bank simply appeared as a dashboard. The product already had the ingredients for a memorable “here's what we found” moment, but it did not use them. Separately, the Overview had an attention surface that was almost always empty because price rises disappeared after five weeks and spending-pace insights never became alerts.
+
+**Changed.**
+
+- Reworked the post-connect/demo reveal into a concise readout: institutions, account count, transaction history, recurring monthly cost, next 30 days of bills, safe-to-spend and net worth. Demo households are explicitly labelled synthetic.
+- Demo household cards now show an immediate “Opening…” state instead of feeling unresponsive.
+- Price-rise alerts remain relevant for 90 days, and month-to-date category pace can become an attention item. Added a regression test covering Maya, Diego and Priya.
+- The attention area is now part of the Overview editorial hierarchy instead of a small floating card rail.
+- Replaced the fragile digit-column odometer with a count-up implementation; the old version clipped and misaligned serif digits at large sizes.
+- Made the Vite API proxy configurable with `PLAINSIGHT_API_ORIGIN` so a local occupied port does not require editing source.
+- Made Playwright use the backend virtualenv when present; system Python on this machine does not have uvicorn.
+- Added an end-to-end test for the demo reveal flow.
+
+**Look at.**
+
+- Before: `docs/screenshots/overnight/baseline/-demo-maya-desktop.png`, `docs/screenshots/overnight/baseline/-demo-maya-phone.png`
+- Reveal after: `docs/screenshots/overnight/first-run-after/reveal-desktop.png`, `docs/screenshots/overnight/first-run-after/reveal-phone.png`
+- Overview after: `docs/screenshots/overnight/first-run-after/overview-final-desktop.png`, `docs/screenshots/overnight/first-run-after/overview-final-phone.png`
+
+**Verification.** Backend 96 passed. Frontend typecheck/build passed. Full end-to-end run passed: 14/14. Deployed to production and verified `/api/health` plus demo attention alerts.
+
+**Left undone.** The reveal copy is English-only like the app shell. The desktop Overview still needs a deeper hierarchy pass beyond the attention rail.
+
+## Baseline captured
+
+Before making product changes, the current landing, `/zh`, demo Overview, Accounts, Activity and Recurring screens were captured at desktop, phone and tablet sizes in `docs/screenshots/overnight/baseline/`. Backend baseline: 95 passed. Frontend baseline: typecheck/build passed and 13 end-to-end tests passed.

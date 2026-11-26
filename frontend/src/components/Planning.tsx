@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import { motion } from "motion/react";
-import { AlertTriangle, ArrowDownLeft, BellRing, CalendarClock, Flag, Sparkles, Target, TrendingUp, X } from "lucide-react";
-import type { Attention, Forecast, Goal } from "@/api";
+import { AlertTriangle, ArrowDownLeft, BellRing, CalendarClock, Flag, Plus, Sparkles, Target, TrendingUp, X } from "lucide-react";
+import type { Attention, Forecast, Goal, GoalSpec } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
@@ -10,10 +10,10 @@ import MerchantLogo from "./MerchantLogo";
 import { day, money, pretty } from "@/format";
 import { cn } from "@/lib/utils";
 
-const ICON: Record<string, typeof AlertTriangle> = { low_balance: AlertTriangle, bill_tomorrow: CalendarClock, price_up: TrendingUp, unusual: BellRing, income: ArrowDownLeft };
+const ICON: Record<string, typeof AlertTriangle> = { low_balance: AlertTriangle, bill_tomorrow: CalendarClock, price_up: TrendingUp, spend_pace: TrendingUp, unusual: BellRing, income: ArrowDownLeft };
 const TONE: Record<string, string> = {
   low_balance: "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300", unusual: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
-  price_up: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300", income: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  price_up: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300", spend_pace: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300", income: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
   bill_tomorrow: "bg-sky-50 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
 };
 const DISMISSED = "plainsight.dismissed-attention.v1";
@@ -25,20 +25,20 @@ export function AttentionPanel({ items }: { items: Attention[] }) {
   if (!shown.length) return null;
   const dismiss = (k: string) => { const next = [...gone, k].slice(-200); setGone(next); localStorage.setItem(DISMISSED, JSON.stringify(next)); };
   return (
-    <section aria-label="Needs your attention" className="space-y-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Needs your attention</p>
-      <ul className="grid gap-2 sm:grid-cols-2">
+    <section aria-label="Needs your attention" className="grid gap-x-10 gap-y-3 border-y py-4 sm:grid-cols-[170px_1fr]">
+      <p className="whitespace-nowrap text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Needs your attention</p>
+      <ul className="divide-y divide-border/70">
         {shown.map((a, i) => {
           const Icon = ICON[a.kind] ?? Flag;
           return (
             <motion.li key={a.dedupe} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06, duration: 0.35, ease: [0.25, 1, 0.5, 1] }}
-              className="group relative flex gap-3 rounded-xl border bg-card p-3.5 pr-9 shadow-[0_1px_2px_rgba(10,37,64,0.04)]">
-              <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", TONE[a.kind] ?? "bg-muted")}><Icon className="size-4" /></span>
-              <div className="min-w-0">
+              className="group relative flex gap-3 py-3 pr-9 first:pt-0 last:pb-0">
+              <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", TONE[a.kind] ?? "bg-muted")}><Icon className="size-4" /></span>
+              <div className="min-w-0 self-center">
                 <p className="text-sm font-medium leading-snug">{a.title}</p>
                 <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{a.body}</p>
               </div>
-              <button className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground opacity-60 hover:bg-muted hover:opacity-100" aria-label={`Dismiss ${a.title}`} onClick={() => dismiss(a.dedupe)}><X className="size-3.5" /></button>
+              <button className="absolute right-0 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground opacity-50 transition-opacity hover:bg-muted hover:opacity-100 focus-visible:opacity-100" aria-label={`Dismiss ${a.title}`} onClick={() => dismiss(a.dedupe)}><X className="size-4" /></button>
             </motion.li>
           );
         })}
@@ -89,7 +89,7 @@ export function ForecastCard({ f, cur, className }: { f: Forecast; cur: string; 
               <li key={d.date + k} className="flex items-center gap-1.5 rounded-full border bg-card py-1 pl-1 pr-2.5 text-xs">
                 <MerchantLogo name={e.label} logo={e.logo} size="sm" className="size-5" />
                 <span className="text-muted-foreground">{day(d.date, false)}</span>
-                <span className={cn("tnum font-medium", e.cents > 0 && "text-emerald-600")}>{e.cents > 0 ? "+" : "−"}{money(Math.abs(e.cents), cur)}</span>
+                <span className={cn("tnum font-medium", e.cents > 0 && "text-emerald-600 dark:text-emerald-400")}>{e.cents > 0 ? "+" : "−"}{money(Math.abs(e.cents), cur)}</span>
               </li>
             )))}
           </ul>
@@ -107,7 +107,9 @@ function axisMoney(cents: number, cur: string, span: number) {
 }
 
 /** Monthly spending caps with this month's progress and pace. */
-export function GoalsCard({ goals, cur, onRemove, onAsk, className }: { goals: Goal[]; cur: string; onRemove?: (i: number) => void; onAsk: () => void; className?: string }) {
+export function GoalsCard({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: {
+  goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string;
+}) {
   return (
     <Card className={cn("flat", className)}>
       <CardHeader>
@@ -115,7 +117,7 @@ export function GoalsCard({ goals, cur, onRemove, onAsk, className }: { goals: G
         <CardDescription>{goals.length ? "This month, against the caps you set." : "Set a monthly cap by asking, e.g. “keep eating out under $300 a month”."}</CardDescription>
         {!goals.length && <CardAction><Button variant="outline" size="sm" onClick={onAsk}><Sparkles className="text-emerald-500" />Ask for a goal</Button></CardAction>}
       </CardHeader>
-      {goals.length > 0 && (
+      {goals.length > 0 ? (
         <CardContent className="space-y-4">
           {goals.map((g, i) => {
             const pct = Math.min(1, g.spent_cents / g.cents), pace = Math.min(1, g.pace_cents / g.cents);
@@ -136,7 +138,25 @@ export function GoalsCard({ goals, cur, onRemove, onAsk, className }: { goals: G
             );
           })}
         </CardContent>
-      )}
+      ) : suggestions.length > 0 && onAdd ? (
+        <CardContent className="space-y-2">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">Quick caps from your spending</p>
+          <ul className="space-y-2">
+            {suggestions.map((s) => (
+              <li key={s.label}>
+                <button type="button" onClick={() => onAdd(s)}
+                  className="group flex w-full items-center justify-between gap-3 rounded-xl border bg-card px-3.5 py-2.5 text-left text-sm transition-colors hover:border-brand/40 hover:bg-muted/40">
+                  <span className="min-w-0 truncate font-medium">{s.label}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="tnum text-muted-foreground">{money(s.cents, cur)}/mo</span>
+                    <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover:bg-brand group-hover:text-white dark:group-hover:text-[#061523]"><Plus className="size-3.5" /></span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      ) : null}
     </Card>
   );
 }

@@ -73,6 +73,22 @@ def categorize(description: str, amount_cents: int) -> tuple[str, str]:
     return "OTHER", "OTHER_OTHER"
 
 
+def pretty_merchant(s: str) -> str:
+    """A bank memo a person can read: strip payment noise and title-case shouty uppercase."""
+    t = re.sub(r"^(PRE-AUTH DEBIT|POS DEBIT|POS|ACH|ZELLE PAYMENT TO)\s+", "", s, flags=re.I)
+    t = re.sub(r"\s+(PAYROLL.*|DIR\s+DEP.*|DIRECT\s+DEP.*|PAYOUT|AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC)\b.*$", "", t, flags=re.I).strip()
+    t = re.sub(r"\s+#\S+$", "", t).strip()
+    if not t:
+        t = s.strip()
+    if t == t.upper():
+        t = t.lower()
+        t = re.sub(r"\b[a-z]", lambda m: m.group(0).upper(), t)
+        t = re.sub(r"'S\b", "'s", t)
+    for wrong, right in (("Doordash", "DoorDash"), ("T-mobile", "T-Mobile"), ("Mktplace", "Marketplace"), ("Fastpass", "FastPass"), ("Geico", "GEICO")):
+        t = re.sub(rf"\b{wrong}\b", right, t, flags=re.I)
+    return t
+
+
 def merchant_key(name: str) -> str:
     s = re.sub(r"[^a-z ]", " ", name.lower())
     s = re.sub(r"\b(inc|llc|ltd|pmt|payment|autopay|subscription|purchase|pos|debit|pre auth|online)\b", " ", s)
@@ -412,7 +428,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     for t in txns:
         t["category_name"] = CATEGORY_NAMES.get(t["category"], "Other")
         a = all_accts.get(t["account_id"])
-        t["account_name"] = f'{a["name"]} ··{a["mask"]}' if a and a.get("mask") else (a["name"] if a else "")
+        t["account_name"] = f'{a["name"]} •• {a["mask"]}' if a and a.get("mask") else (a["name"] if a else "")
         t["currency"] = a["currency"] if a else currency
         t["on_credit"] = bool(a and a["group"] == "credit")
         t["logo"] = t.get("logo") or logos.url(logos.merchant_domain(t.get("merchant") or t["name"]))
@@ -491,6 +507,9 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     if streams:
         home = {a["id"] for a in accounts if (a.get("currency") or currency) == currency}
         rec = merge_recurring(rec, [r for r in from_plaid_streams(streams, txns, as_of) if r["account_id"] in home])
+    from .merchants import info as merchant_info  # late import keeps the module graph simple
+    for r in rec:
+        r["merchant_info"] = merchant_info(r["merchant"], r.get("logo"))
     horizon = as_of + timedelta(days=30)
     upcoming = []
     for r in rec:
@@ -530,7 +549,9 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         insights.append({"tone": "info", "title": f"{len(subs)} subscription{'s' if len(subs) != 1 else ''}, {_m(sum(r['monthly_cents'] for r in subs), currency)} a month", "body": "Listed under Bills, with the next charge date for each."})
 
     from .plan import forecast  # late import: plan builds on this module
+    from .review import build as build_review
     home_ids = {a["id"] for a in all_accts.values() if a["currency"] == currency}
+    home_txns = [t for t in txns if t["account_id"] in home_ids]
     result = {
         "as_of": as_of.isoformat(),
         "currency": currency,
@@ -552,7 +573,8 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "other_currencies": foreign,
         "counts": {"transactions": len(txns), "accounts": len(accts)},
     }
-    result["forecast"] = forecast(result, [t for t in txns if t["account_id"] in home_ids])
+    result["forecast"] = forecast(result, home_txns)
+    result["review"] = build_review(result, home_txns)
     return result
 
 

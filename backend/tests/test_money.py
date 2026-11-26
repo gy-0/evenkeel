@@ -209,3 +209,18 @@ def test_plaid_streams_fill_in_what_short_history_cannot_show():
     o = money.overview([_acct("chk")], txns, [{"id": "i", "name": "Bank"}], "USD", date(2026, 11, 23), streams)
     assert [(r["merchant"], r["kind"], r["next_date"], r["source"]) for r in o["recurring"]] == [("Netflix", "subscription", "2026-12-06", "plaid")]
     assert [u["merchant"] for u in o["upcoming"]] == ["Netflix"]
+
+
+def test_subscriptions_carry_a_manage_link():
+    from plainsight import merchants
+    n = merchants.info("NETFLIX.COM 866-579-7172")
+    assert n["manage_url"].startswith("https://www.netflix.com/") and n["website"] == "https://netflix.com" and n["phone"]
+    pge = merchants.info("PORTLAND GENERAL ELECTRIC")
+    assert pge["manage_url"] == "https://portlandgeneral.com/auth/sign-in" and pge["phone"] == "1-800-542-8818"
+    duo = merchants.info("DUOLINGO SUPER")
+    assert duo["manage_url"] == "https://www.duolingo.com/settings/super" and "app store" in duo["tip"]
+    unknown = merchants.info("LOCAL YOGA STUDIO")
+    assert unknown["manage_url"] is None and "cancel" in unknown["search_url"]
+    h = households.build("maya")
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    assert all("merchant_info" in r for r in o["recurring"])

@@ -68,12 +68,17 @@ export async function analyze(req: AnalyzeRequest): Promise<Analysis> {
 }
 
 export async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(path);
+  let res: Response;
+  try {
+    res = await fetch(path);
+  } catch {
+    throw { code: "network", message: "Could not reach Plainsight. Check your connection and try again.", details: [] } as ApiError;
+  }
+  const body = await res.json().catch(() => null);
   if (!res.ok) {
-    const body = await res.json().catch(() => null);
     throw (body?.error ?? { code: "http_" + res.status, message: "Something went wrong. Try again.", details: [] }) as ApiError;
   }
-  return res.json();
+  return body as T;
 }
 
 export type SmoothingRow = { id: string; date: string; description: string; amount_cents: number; balance_cents: number; category: string };
@@ -91,6 +96,7 @@ export type Recurring = {
   merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
   last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription" | "tax"; logo?: string | null;
   price_change: { from_cents: number; to_cents: number; date: string } | null;
+  merchant_info?: { website: string | null; manage_url: string | null; manage_label: string | null; phone: string | null; tip: string | null; search_url: string };
 };
 export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
 export type Overview = {
@@ -115,8 +121,51 @@ export type Overview = {
   forecast?: Forecast;
   goals?: Goal[];
   attention?: Attention[];
+  review?: ReviewData;
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
   prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[] };
+};
+export type ReviewMover = { id: string; name: string; cents: number; usual_cents: number; delta_cents: number };
+export type ReviewCharge = { id: string; date: string; merchant: string; raw_name: string; amount_cents: number; category_name: string; account_name: string; logo?: string | null };
+export type MonthlyBrief = {
+  month: string; partial: boolean; income_cents: number; spending_cents: number; net_cents: number; savings_rate: number | null;
+  essentials_cents: number; flexible_cents: number; tax_fees_cents: number;
+  prior_spending_avg_cents: number | null; spending_delta_cents: number | null;
+  net_worth_end_cents: number | null; net_worth_delta_cents: number | null;
+  top_charges: ReviewCharge[]; movers_up: ReviewMover[]; movers_down: ReviewMover[]; summary: string;
+};
+export type SilentLeak = {
+  id: string; kind: "interest" | "price_up" | "fees"; title: string; detail: string; yearly_cents: number;
+  action: "account" | "recurring" | "category"; target: string; manage_url?: string | null; logo?: string | null;
+};
+export type IdleCash = {
+  checking_cents: number; recommended_buffer_cents: number; excess_cents: number; target_apy: number; uses_own_apy: boolean; missed_yearly_cents: number;
+  accounts: { id: string; name: string; balance_cents: number; apy: number }[];
+};
+export type DebtItem = {
+  id: string; name: string; group: "credit" | "loans"; balance_cents: number; apr: number; apr_estimated: boolean; min_payment_cents: number;
+};
+export type MoneyAction = {
+  id: string; kind: "idle_cash" | "debt" | "subscription_price" | "bank_fees";
+  title: string; title_zh: string; detail: string; detail_zh: string; yearly_cents: number;
+  confidence: "high" | "medium" | "low"; surface: "planner" | "recurring" | "activity" | "review"; target: string; ask: string;
+};
+export type ReviewHighlights = {
+  archetype: string; archetype_zh: string;
+  top_spots: { merchant: string; count: number; total_cents: number; logo?: string | null }[];
+  subscriptions_count: number; leaks_yearly_cents: number;
+};
+export type ReviewData = {
+  profile: {
+    months: number; income_cents: number; spending_cents: number; essentials_cents: number; flexible_cents: number;
+    surplus_cents: number; savings_rate: number | null; cushion_months: number | null; cash_cents: number; irregular: boolean;
+  };
+  months: MonthlyBrief[];
+  leaks: { total_yearly_cents: number; yield_yearly_cents: number; items: SilentLeak[] };
+  optimize?: { idle_cash: IdleCash; debts: DebtItem[] };
+  actions?: { total_yearly_cents: number; items: MoneyAction[] };
+  highlights?: ReviewHighlights;
+  fx_per_usd?: Record<string, number>;
 };
 export type Member = { id: string; name: string; plan: "free" | "plus"; plan_until: number | null; created_at: number };
 export type Rule = { match: string; category?: string; merchant?: string };

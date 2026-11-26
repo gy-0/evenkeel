@@ -14,6 +14,7 @@ MERCHANTS: tuple[tuple[str, str], ...] = (
     # streaming, software, subscriptions
     (r"netflix", "netflix.com"),
     (r"spotify", "spotify.com"),
+    (r"audible", "audible.com"),
     (r"disney ?\+|disney plus|disneyplus", "disneyplus.com"),
     (r"\bhulu\b", "hulu.com"),
     (r"\bhbo\b|\bmax\.com", "max.com"),
@@ -31,6 +32,12 @@ MERCHANTS: tuple[tuple[str, str], ...] = (
     (r"steam(powered|games)?\b", "steampowered.com"),
     (r"planet fitness", "planetfitness.com"),
     (r"goodlife fitness", "goodlifefitness.com"),
+    (r"duolingo", "duolingo.com"),
+    (r"linkedin", "linkedin.com"),
+    (r"peloton", "onepeloton.com"),
+    (r"paramount ?\+|paramount plus", "paramountplus.com"),
+    (r"peacock", "peacocktv.com"),
+    (r"providence health", "providencehealthplan.com"),
     # shopping
     (r"amazon|amzn", "amazon.com"),
     (r"target", "target.com"),

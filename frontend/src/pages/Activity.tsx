@@ -1,155 +1,258 @@
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Download, Search, X } from "lucide-react";
 import type { Overview, Txn } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CATEGORY_LABELS, day, money, pretty } from "@/format";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { day, money, pretty } from "@/format";
+import TxnSheet from "@/components/TxnSheet";
 import { cn } from "@/lib/utils";
 
 const ALL = "__all";
+type KindFilter = "all" | "spending" | "income" | "large" | "transfers";
+type TimeFilter = "all" | "this_month" | "last_month" | "last_90";
 
-export default function Activity({ d, initialAccount, initialQuery, onEdit, onRule, onSignUp }: {
-  d: Overview; initialAccount?: string | null; initialQuery?: string | null;
+const isNeutral = (t: Txn) =>
+  t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT" || t.subcategory === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
+
+function csvCell(v: string): string {
+  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function downloadCsv(rows: Txn[], cur: string, asOf: string) {
+  const header = ["Date", "Merchant", "Statement", "Category", "Account", "Amount", "Currency"];
+  const lines = [
+    header.join(","),
+    ...rows.map((t) =>
+      [
+        t.date,
+        pretty(t.merchant || t.name),
+        t.name,
+        t.category_name,
+        t.account_name,
+        (t.amount_cents / 100).toFixed(2),
+        t.currency || cur,
+      ]
+        .map((c) => csvCell(String(c)))
+        .join(","),
+    ),
+  ];
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `plainsight-transactions-${asOf}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function timeRange(tf: TimeFilter, asOf: string): [string | null, string | null] {
+  if (tf === "all") return [null, null];
+  const [y, m] = asOf.split("-").map(Number);
+  if (tf === "this_month") return [`${y}-${String(m).padStart(2, "0")}-01`, asOf];
+  if (tf === "last_month") {
+    const py = m === 1 ? y - 1 : y;
+    const pm = m === 1 ? 12 : m - 1;
+    const lastDay = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+    return [`${py}-${String(pm).padStart(2, "0")}-01`, `${py}-${String(pm).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`];
+  }
+  const start = new Date(new Date(asOf + "T00:00:00Z").getTime() - 90 * 864e5).toISOString().slice(0, 10);
+  return [start, asOf];
+}
+
+const KIND_CHIPS: { id: KindFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "spending", label: "Spending" },
+  { id: "income", label: "Income" },
+  { id: "large", label: "$100+" },
+  { id: "transfers", label: "Transfers" },
+];
+
+export default function Activity({ d, initialAccount, initialQuery, initialCategory, onEdit, onRule, onSignUp, onAsk }: {
+  d: Overview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null;
   onEdit?: (edit: { id: string; category?: string; merchant?: string; note?: string }) => Promise<void>;
-  onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: () => void;
+  onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: () => void; onAsk?: (q: string) => void;
 }) {
   const cur = d.currency;
   const [editing, setEditing] = useState<Txn | null>(null);
   const [q, setQ] = useState(initialQuery ?? "");
-  const [cat, setCat] = useState(ALL);
+  const [cat, setCat] = useState(initialCategory ?? ALL);
   const [acct, setAcct] = useState(initialAccount ?? ALL);
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [tf, setTf] = useState<TimeFilter>("all");
   const [limit, setLimit] = useState(60);
+
   const cats = useMemo(() => Array.from(new Set(d.transactions.map((t) => t.category_name))).sort(), [d]);
+  const [startDate, endDate] = useMemo(() => timeRange(tf, d.as_of), [tf, d.as_of]);
+
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return d.transactions.filter((t) => (cat === ALL || t.category_name === cat) && (acct === ALL || t.account_id === acct)
-      && (!needle || (t.merchant || t.name).toLowerCase().includes(needle) || t.name.toLowerCase().includes(needle)));
-  }, [d, q, cat, acct]);
+    return d.transactions.filter((t) => {
+      if (cat !== ALL && t.category_name !== cat) return false;
+      if (acct !== ALL && t.account_id !== acct) return false;
+      if (startDate && t.date < startDate) return false;
+      if (endDate && t.date > endDate) return false;
+      if (needle && !(t.merchant || t.name).toLowerCase().includes(needle) && !t.name.toLowerCase().includes(needle)) return false;
+      const neutral = isNeutral(t);
+      if (kind === "spending" && (neutral || t.amount_cents >= 0)) return false;
+      if (kind === "income" && (neutral || t.amount_cents <= 0)) return false;
+      if (kind === "large" && (neutral || Math.abs(t.amount_cents) < 10_000)) return false;
+      if (kind === "transfers" && !neutral) return false;
+      return true;
+    });
+  }, [d, q, cat, acct, kind, startDate, endDate]);
+
   const groups: [string, Txn[]][] = [];
   for (const t of rows.slice(0, limit)) {
     const last = groups[groups.length - 1];
     if (last && last[0] === t.date) last[1].push(t); else groups.push([t.date, [t]]);
   }
+
   const netCur = acct !== ALL ? d.accounts.find((a) => a.id === acct)?.currency || cur : cur;
-  const filtered = q || cat !== ALL || acct !== ALL;
-  const total = rows.filter((t) => (t.currency || cur) === netCur).reduce((s, t) => s + t.amount_cents, 0);
+  const latestYear = rows[0]?.date.slice(0, 4);
+  const filtered = Boolean(q.trim() || cat !== ALL || acct !== ALL || kind !== "all" || tf !== "all");
+  const clearFilters = () => { setQ(""); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); };
+
+  const stats = useMemo(() => {
+    const matching = rows.filter((t) => (t.currency || cur) === netCur);
+    const out = matching.filter((t) => !isNeutral(t) && t.amount_cents < 0);
+    const inc = matching.filter((t) => !isNeutral(t) && t.amount_cents > 0);
+    const spent = -out.reduce((s, t) => s + t.amount_cents, 0);
+    const earned = inc.reduce((s, t) => s + t.amount_cents, 0);
+    const avg = out.length ? Math.round(spent / out.length) : 0;
+    const net = matching.reduce((s, t) => s + t.amount_cents, 0);
+    return { spent, earned, avg, net, outCount: out.length };
+  }, [rows, cur, netCur]);
+
   return (
     <div>
-      <PageHeader title="Transactions" description={`${rows.length.toLocaleString()} transactions${filtered ? ` · net ${total >= 0 ? "+" : "−"}${money(Math.abs(total), netCur)}` : ""}`} />
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
+      <PageHeader
+        title="Transactions"
+        description={`${rows.length.toLocaleString()} transactions${filtered ? ` · net ${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}` : ""}`}
+        actions={
+          <div className="flex items-center gap-2">
+            {filtered && (
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                <X className="size-3.5" />Clear filters
+              </Button>
+            )}
+            {rows.length > 0 && (
+              <Button variant="outline" size="sm" className="rounded-full" onClick={() => downloadCsv(rows, netCur, d.as_of)}>
+                <Download className="size-3.5" />Export CSV
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      {/* Search + Category + Account + Timeframe */}
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <div className="relative col-span-2 flex-1 sm:min-w-48">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" placeholder="Search merchants" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label="Search transactions" className="h-9 bg-card pl-9" />
         </div>
-        <Select value={cat} onValueChange={setCat}>
-          <SelectTrigger className="h-9 w-full bg-card sm:w-48" aria-label="Category"><SelectValue /></SelectTrigger>
+        <Select value={cat} onValueChange={(v) => { setCat(v); setLimit(60); }}>
+          <SelectTrigger className="h-9 w-full bg-card sm:w-44" aria-label="Category"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value={ALL}>All categories</SelectItem>{cats.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
         </Select>
-        <Select value={acct} onValueChange={setAcct}>
-          <SelectTrigger className="h-9 w-full bg-card sm:w-56" aria-label="Account"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>All accounts</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` ··${a.mask}` : ""}</SelectItem>)}</SelectContent>
+        <Select value={acct} onValueChange={(v) => { setAcct(v); setLimit(60); }}>
+          <SelectTrigger className="h-9 w-full bg-card sm:w-48" aria-label="Account"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL}>All accounts</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` •• ${a.mask}` : ""}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={tf} onValueChange={(v) => { setTf(v as TimeFilter); setLimit(60); }}>
+          <SelectTrigger className="col-span-2 h-9 w-full bg-card sm:col-span-1 sm:w-36" aria-label="Timeframe"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All dates</SelectItem>
+            <SelectItem value="this_month">This month</SelectItem>
+            <SelectItem value="last_month">Last month</SelectItem>
+            <SelectItem value="last_90">Last 90 days</SelectItem>
+          </SelectContent>
         </Select>
       </div>
-      <Card className="gap-0 py-0">
-        {groups.length === 0 && <p className="p-10 text-center text-sm text-muted-foreground">No transactions match.</p>}
-        {groups.map(([date, ts]) => (
-          <section key={date}>
-            <h3 className="sticky top-14 z-10 border-b bg-muted/80 px-5 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur lg:top-0">{day(date)}</h3>
-            <ul className="divide-y">
-              {ts.map((t) => (
-                <li key={t.id} className="flex cursor-pointer items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50" onClick={() => setEditing(t)}>
-                  <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{pretty(t.merchant || t.name)}{t.pending && <Badge variant="outline" className="ml-2 h-5 text-[10px]">Pending</Badge>}</p>
-                    <p className="truncate text-xs text-muted-foreground">{t.category_name} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${(t as Txn & { note?: string }).note}` : ""}{(t as Txn & { edited?: boolean }).edited ? " · edited" : ""}</p>
-                  </div>
-                  <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && "text-emerald-700")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        {rows.length > limit && <div className="border-t p-3 text-center"><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>Show more</Button></div>}
-      </Card>
-      <EditSheet t={editing} cur={cur} onClose={() => setEditing(null)} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} />
-    </div>
-  );
-}
 
-function EditSheet({ t, cur, onClose, onEdit, onRule, onSignUp }: {
-  t: Txn | null; cur: string; onClose: () => void; onSignUp: () => void;
-  onEdit?: (edit: { id: string; category?: string; merchant?: string; note?: string }) => Promise<void>;
-  onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>;
-}) {
-  const [merchant, setMerchant] = useState("");
-  const [category, setCategory] = useState("");
-  const [note, setNote] = useState("");
-  const [all, setAll] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [shown, setShown] = useState<string | null>(null);
-  if (t && shown !== t.id) {
-    setShown(t.id);
-    setMerchant(t.merchant || pretty(t.name)); setCategory(t.category); setNote((t as Txn & { note?: string }).note ?? ""); setAll(false);
-  }
-  const save = async () => {
-    if (!t || !onEdit) return;
-    setBusy(true);
-    try {
-      const name = merchant.trim() !== (t.merchant || pretty(t.name)) ? merchant.trim() : undefined;
-      const cat = category !== t.category ? category : undefined;
-      if (all && onRule && (name || cat)) await onRule({ match: (t.merchant || t.name).trim(), ...(cat ? { category: cat } : {}), ...(name ? { merchant: name } : {}) });
-      await onEdit({ id: t.id, ...(cat ? { category: cat } : {}), ...(name ? { merchant: name } : {}), ...(note.trim() ? { note: note.trim() } : {}) });
-      onClose();
-    } finally { setBusy(false); }
-  };
-  return (
-    <Sheet open={!!t} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full sm:max-w-md">
-        {t && (
-          <>
-            <SheetHeader>
-              <div className="flex items-center gap-3">
-                <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="lg" />
-                <div>
-                  <SheetTitle className="text-left">{pretty(t.merchant || t.name)}</SheetTitle>
-                  <SheetDescription className="text-left">{day(t.date)} · {t.account_name}</SheetDescription>
-                </div>
-              </div>
-              <p className={cn("tnum mt-3 font-display text-5xl", t.amount_cents > 0 && "text-emerald-700")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</p>
-              <p className="text-xs text-muted-foreground">As the bank shows it: {t.name}</p>
-            </SheetHeader>
-            {onEdit ? (
-              <form className="space-y-4 px-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
-                <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">Name</span>
-                  <Input value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={60} /></label>
-                <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">Category</span>
-                  <Select value={category} onValueChange={setCategory}>
-                    <SelectTrigger className="w-full" aria-label="Category for this transaction"><SelectValue /></SelectTrigger>
-                    <SelectContent>{Object.entries(CATEGORY_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
-                  </Select></label>
-                <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">Note</span>
-                  <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder="e.g. split with Sam" /></label>
-                <label className="flex items-start gap-2.5 text-sm">
-                  <input type="checkbox" className="mt-0.5 size-4 accent-emerald-600" checked={all} onChange={(e) => setAll(e.target.checked)} />
-                  <span>Do the same for every transaction from <b>{pretty(t.merchant || t.name)}</b>, past and future</span>
-                </label>
-                <Button type="submit" className="w-full" disabled={busy}>Save</Button>
-              </form>
-            ) : (
-              <div className="space-y-3 px-4 text-sm">
-                <p className="text-muted-foreground">Rename it, re-file it, add a note or make a rule for everything from this merchant: that needs a free account, so your changes follow you.</p>
-                <Button onClick={() => { onClose(); onSignUp(); }}>Create a free account</Button>
-              </div>
+      {/* Quick filter chips */}
+      <div className="mb-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick transaction filters">
+        {KIND_CHIPS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={kind === c.id}
+            onClick={() => { setKind(c.id); setLimit(60); }}
+            className={cn(
+              "h-7 rounded-full px-3 text-xs font-medium transition-colors",
+              kind === c.id
+                ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]"
+                : "border bg-card text-muted-foreground hover:text-foreground",
             )}
-          </>
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Live aggregate summary strip whenever filtered */}
+      {filtered && rows.length > 0 && (
+        <div className="mb-5 grid grid-cols-3 gap-3 rounded-2xl border bg-card px-4 py-3.5 sm:px-5" aria-live="polite">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">Total spent</p>
+            <p className="figure mt-1 text-[24px] sm:text-[28px]">{money(stats.spent, netCur, true)}</p>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">Money in</p>
+            <p className="figure mt-1 text-[24px] text-emerald-700 dark:text-emerald-400 sm:text-[28px]">{money(stats.earned, netCur, true)}</p>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">Avg. charge</p>
+            <p className="figure mt-1 text-[24px] sm:text-[28px]">{stats.outCount ? money(stats.avg, netCur, true) : "—"}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="border-y">
+        {groups.length === 0 && (
+          <div className="p-10 text-center text-sm text-muted-foreground">
+            <p>No transactions match.</p>
+            {filtered && <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={clearFilters}>Reset filters</Button>}
+          </div>
         )}
-      </SheetContent>
-    </Sheet>
+        {groups.map(([date, ts]) => {
+          const dayCur = ts.every((t) => (t.currency || cur) === (ts[0].currency || cur)) ? ts[0].currency || cur : null;
+          const dayTotal = dayCur ? ts.reduce((sum, t) => sum + t.amount_cents, 0) : null;
+          return (
+            <section key={date} className="border-t first:border-t-0">
+              <h3 className="sticky top-14 z-10 flex items-baseline justify-between border-b bg-background/95 py-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground backdrop-blur lg:top-0">
+                <span>{day(date, date.slice(0, 4) !== latestYear)}</span>
+                {ts.length > 1 && dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
+              </h3>
+              <ul className="divide-y divide-border/70">
+                {ts.map((t) => {
+                  const neutral = isNeutral(t);
+                  return (
+                    <li key={t.id} className="transition-colors hover:bg-muted/40">
+                      <button type="button" onClick={() => setEditing(t)} aria-label={`Open transaction details for ${pretty(t.merchant || t.name)}`}
+                        className="flex w-full items-center gap-3 px-1 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">{pretty(t.merchant || t.name)}{t.pending && <Badge variant="outline" className="ml-2 h-5 text-[10px]">Pending</Badge>}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{t.category_name} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${(t as Txn & { note?: string }).note}` : ""}{(t as Txn & { edited?: boolean }).edited ? " · edited" : ""}</span>
+                        </span>
+                        <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-400", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+        {rows.length > limit && <div className="border-t p-3 text-center"><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>Show more</Button></div>}
+      </div>
+      <TxnSheet t={editing} d={d} onClose={() => setEditing(null)} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} onAsk={onAsk}
+        onSearch={(text) => { setQ(text); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+    </div>
   );
 }
