@@ -509,7 +509,8 @@ export default function App() {
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}
           {tab === "settings" && <Settings d={data} member={member} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={() => { setMember(null); setData(null); setSource(null); setTab("home"); }}
-            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/cushion")} onPlanner={() => setTab("plan/debt")} />}
+            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/cushion")} onPlanner={() => setTab("plan/debt")}
+            memory={memory} onForgetMemory={removeMemory} onEditMemory={editMemory} />}
           </Suspense>
         </div>
         <RevealDialog d={data} safe={safe} bank={reveal ?? ""} open={!!reveal} onClose={() => setReveal(null)}

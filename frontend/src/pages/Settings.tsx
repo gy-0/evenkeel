@@ -12,9 +12,10 @@ import { CATEGORY_LABELS, catName } from "@/format";
 import { useAppLang } from "@/i18n";
 import { useTheme, type Theme } from "@/theme";
 
-export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck, onPlanner }: {
+export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck, onPlanner, memory, onForgetMemory, onEditMemory }: {
   d: Overview; member?: import("@/api").Member | null; onSignUp: () => void; onSignOut: () => void; onDeleted: () => void;
   onPrefs: (body: Record<string, unknown>) => Promise<void>; setError: (e: ApiError | null) => void; onPrivacy?: () => void; onPaycheck?: () => void; onPlanner?: () => void;
+  memory?: import("@/api").MemoryFact[]; onForgetMemory?: (id: string) => void; onEditMemory?: (id: string, text: string) => void;
 }) {
   const m = d.member ?? null;
   // The session member carries no limits; it proves identity when the overview is a demo's. Rich rows degrade to nothing.
@@ -154,6 +155,8 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
         </Card>
       )}
 
+      <MemoryCard zh={zh} memory={memory} onForgetMemory={onForgetMemory} onEditMemory={onEditMemory} signedIn={!!signedIn} />
+
       {m && (
         <Card className="border-destructive/30">
           <CardHeader>
@@ -193,6 +196,63 @@ function PrivateAskCard({ zh }: { zh: boolean }) {
           </span>
           {on ? (zh ? "已开启：名称只留在 Plainsight" : "On: names stay with Plainsight") : (zh ? "已关闭：AI 会看到真实名称" : "Off: the AI sees real names")}
         </button>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The memory data-management row. Memory is only what the member asked Plainsight to keep — it is never input to any figure — and this card is where they audit it: every fact visible, editable, deletable, with the honest note of what it is for. */
+function MemoryCard({ zh, memory, onForgetMemory, onEditMemory, signedIn }: {
+  zh: boolean; memory?: import("@/api").MemoryFact[]; onForgetMemory?: (id: string) => void; onEditMemory?: (id: string, text: string) => void; signedIn: boolean;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const items = memory ?? [];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-emerald-600" />{zh ? "Plainsight 记住的事" : "What Plainsight remembers"}</CardTitle>
+        <CardDescription>
+          {zh
+            ? "只有你亲口让它记的才会出现在这里——记东西永远先经你确认，绝不推测、绝不静默保存。这些事实帮助 Ask 更贴合你，但从不参与任何金额计算。"
+            : "Only what you asked it to keep — saving always needs your confirmation, never a guess, never silent. These facts help Ask fit you better; they are never input to any figure."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {items.length === 0
+          ? (
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">{zh ? "还没有记住任何事。在 Ask 里说“记住……”，它会先给你看再存。" : "Nothing remembered yet. Say “remember…” in Ask and it shows you before saving."}</p>
+              {!signedIn && <p className="text-xs text-muted-foreground">{zh ? "作为访客，记忆只留在这台设备上；注册后跨设备同步。" : "As a visitor, memory stays on this device; signing up syncs it everywhere."}</p>}
+            </div>
+          )
+          : (
+              <ul className="space-y-2">
+                {items.map((f) => (
+                  <li key={f.id} className="flex items-center gap-2 text-sm">
+                    {editing === f.id ? (
+                      <>
+                        <input
+                          className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-sm"
+                          value={draft}
+                          onChange={(e) => setDraft(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter" && draft.trim() && onEditMemory) { onEditMemory(f.id, draft.trim()); setEditing(null); } if (e.key === "Escape") setEditing(null); }}
+                          autoFocus
+                        />
+                        <Button variant="ghost" size="icon-sm" aria-label={zh ? "保存" : "Save"} onClick={() => { if (draft.trim() && onEditMemory) { onEditMemory(f.id, draft.trim()); setEditing(null); } }}><Check /></Button>
+                        <Button variant="ghost" size="icon-sm" aria-label={zh ? "取消" : "Cancel"} onClick={() => setEditing(null)}><X /></Button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="min-w-0 flex-1 leading-snug">{f.text}</span>
+                        {onEditMemory && <Button variant="ghost" size="icon-sm" aria-label={zh ? `编辑「${f.text}」` : `Edit “${f.text}”`} onClick={() => { setEditing(f.id); setDraft(f.text); }}><Wand2 /></Button>}
+                        {onForgetMemory && <Button variant="ghost" size="icon-sm" aria-label={zh ? `删除「${f.text}」` : `Delete “${f.text}”`} onClick={() => onForgetMemory(f.id)}><X /></Button>}
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
       </CardContent>
     </Card>
   );
