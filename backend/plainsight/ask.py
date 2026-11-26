@@ -769,12 +769,12 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             avg = o.get("income", {}).get("monthly_avg_cents", 0)
             res["headline"] = m(avg)
             if zh:
-                res["answer"] = f"你的收入不按稳定节奏到账，所以无法预测确切的发工资日期。过去一年平均每月到账 {m(avg)}，但有些月份间隔很长。Paycheck 页能把不规则收入算成一份固定工资。"
+                res["answer"] = f"你的收入不按稳定节奏到账，所以无法预测确切的发工资日期。过去一年平均每月到账 {m(avg)}，但有些月份间隔很长。所以“能放心花”会按下一个 30 天来算，并多留一些安全垫。"
                 res["facts"] = [{"label": "过去一年的月均收入", "value": m(avg)}]
                 res["method"] = ["在收入记录里没有找到稳定节奏（每周、每两周或每月）重复出现的同一来源。"]
             else:
                 res["answer"] = (f"Your income doesn't arrive on a steady rhythm, so there is no exact payday to predict. Over the last year it averaged {m(avg)} a month, with long gaps between payments. "
-                                 "The Paycheck page can turn uneven income into one steady amount.")
+                                 "So safe to spend looks 30 days ahead and keeps a thicker cushion.")
                 res["facts"] = [{"label": "Average monthly income, last year", "value": m(avg)}]
                 res["method"] = ["No income source repeating on a steady rhythm (weekly, every two weeks or monthly) was found in the income history."]
         return res
@@ -1041,12 +1041,12 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             if zh:
                 res["answer"] = f"{label}，你有 {m(target['income_cents'])} 入账。过去一年月均收入是 {m(o['income']['monthly_avg_cents'])}。"
                 if o["income"]["irregular"]:
-                    res["answer"] += "你的收入每月波动很大；Paycheck 页面可以把它整理成稳定金额。"
+                    res["answer"] += "你的收入每月波动很大，所以“能放心花”会多留一些安全垫。"
                 res["facts"] = [{"label": label, "value": m(target["income_cents"])}, {"label": "月均收入", "value": m(o["income"]["monthly_avg_cents"])}]
             else:
                 res["answer"] = f"You brought in {m(target['income_cents'])} in {label}. Your monthly average over the last year is {m(o['income']['monthly_avg_cents'])}."
                 if o["income"]["irregular"]:
-                    res["answer"] += " Your income swings a lot month to month; the Paycheck tab can turn it into a steady amount."
+                    res["answer"] += " Your income swings a lot month to month, so safe to spend keeps a thicker cushion."
                 res["facts"] = [{"label": label, "value": m(target["income_cents"])}, {"label": "Monthly average", "value": m(o["income"]["monthly_avg_cents"])}]
         else:
             net = target["net_cents"]
