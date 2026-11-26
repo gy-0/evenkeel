@@ -22,7 +22,8 @@ export default function ErrorBanner({ error, onDismiss, onRetry }: { error: ApiE
           <ul className="mt-1 list-disc pl-4 text-muted-foreground">{details.slice(0, 5).map((d) => <li key={d}>{d}</li>)}</ul>
         )}
       </div>
-      {onRetry && <Button size="sm" variant="outline" className="shrink-0 whitespace-nowrap" onClick={onRetry}>{zh ? "再试一次" : "Try again"}</Button>}
+      {error.code === "plan_limit" && <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => { window.location.href = "/api/billing/checkout?interval=year"; }}>{zh ? "升级 Plus · 每年 $79.99" : "Upgrade to Plus · $79.99/yr"}</Button>}
+      {onRetry && error.code !== "plan_limit" && <Button size="sm" variant="outline" className="shrink-0 whitespace-nowrap" onClick={onRetry}>{zh ? "再试一次" : "Try again"}</Button>}
       <Button size="icon-sm" variant="ghost" onClick={onDismiss} aria-label={zh ? "关闭" : "Dismiss"}><X /></Button>
     </div>
   );

@@ -191,7 +191,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
                     </div>
                   )}
                   {t.state === "done" && t.res && (expanded
-                    ? <Answer res={t.res} latest={latest} onGoal={onGoal} onMemory={onMemory} zh={zh} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
+                    ? <Answer res={t.res} latest={latest} onGoal={onGoal} onMemory={onMemory} zh={zh} member={endpoint.includes("/me/")} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
                     : (
                       <button className="ask-a ask-collapsed flex w-full items-baseline gap-3 rounded-2xl rounded-tl-md bg-muted/70 px-4 py-2.5 text-left text-sm hover:bg-muted"
                         onClick={() => setOpen((s) => new Set(s).add(t.id))} aria-expanded="false">
@@ -333,7 +333,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
   );
 }
 
-function Answer({ res, latest, onCollapse, onGoal, onMemory, zh }: { res: AskAnswer; latest: boolean; onCollapse?: () => void; onGoal?: (g: GoalSpec) => void; onMemory?: (text: string) => void; zh?: boolean }) {
+function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res: AskAnswer; latest: boolean; onCollapse?: () => void; onGoal?: (g: GoalSpec) => void; onMemory?: (text: string) => void; zh?: boolean; member?: boolean }) {
   const cur = res.currency;
   const moneyHeadline = !!res.headline && /^[−+-]?C?\$[\d,]/.test(res.headline);
   const [all, setAll] = useState(false);
@@ -363,7 +363,12 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh }: { res: AskAns
       {res.tip && <Tip text={res.tip} />}
       {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} currency={cur} />}
       {res.memory && !res.memory.duplicate && onMemory && <MemoryChip fact={res.memory.fact} zh={!!zh} onSave={onMemory} />}
-      {typeof res.asks_left === "number" && res.asks_left <= 3 && <p className="mt-3 text-xs text-muted-foreground">{res.asks_left} AI answers left this month on the free plan. Plus answers without limits.</p>}
+      {typeof res.asks_left === "number" && res.asks_left <= 3 && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span>{zh ? `本月免费额度还剩 ${res.asks_left} 次 AI 回答。` : `${res.asks_left} AI answers left this month on the free plan.`}</span>
+          {member && <a href="/api/billing/checkout?interval=year" className="font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">{zh ? "Plus 不限次数 · 每年 $79.99" : "Plus answers without limits · $79.99 a year"}</a>}
+        </p>
+      )}
       {rows.length > 0 && (
         <>
           <p className="mt-5 border-t pt-4 text-xs font-semibold text-muted-foreground">{res.intent === "afford" ? "Still to clear" : "Transactions behind the answer"}</p>

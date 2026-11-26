@@ -92,6 +92,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   const [kind, setKind] = useState<KindFilter>(initialKind ?? "all");
   const [tf, setTf] = useState<TimeFilter>("all");
   const [limit, setLimit] = useState(60);
+  const [confirming, setConfirming] = useState(false);
 
   const cats = useMemo(() => Array.from(new Set(d.transactions.map((t) => t.category_name))).sort(), [d]);
   const [startDate, endDate] = useMemo(() => timeRange(tf, d.as_of), [tf, d.as_of]);
@@ -118,6 +119,18 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
     const last = groups[groups.length - 1];
     if (last && last[0] === t.date) last[1].push(t); else groups.push([t.date, [t]]);
   }
+
+  // Mirrors the "Confirm N deposits" attention item: filed as income, positive, and nobody has answered yet.
+  const unreviewed = useMemo(() => (d.corrections ? d.transactions.filter((t) =>
+    t.amount_cents >= 2_000 && t.category === "INCOME" && t.income_override === undefined && !t.pending) : []), [d]);
+
+  const confirmAllIncome = async () => {
+    if (!onEdit || !unreviewed.length) return;
+    setConfirming(true);
+    try {
+      for (const t of unreviewed) await onEdit({ id: t.id, income: true });
+    } finally { setConfirming(false); }
+  };
 
   const netCur = acct !== ALL ? d.accounts.find((a) => a.id === acct)?.currency || cur : cur;
   const latestYear = rows[0]?.date.slice(0, 4);
@@ -202,6 +215,24 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           </button>
         ))}
       </div>
+
+      {/* The attention item lands here: confirm the new deposits in one tap instead of one sheet at a time.
+          Only in the money-in view, only for members (corrections), and honest about what it does. */}
+      {kind === "income" && unreviewed.length > 0 && onEdit && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-400/20 dark:bg-emerald-400/5">
+          <p className="min-w-0 flex-1 text-sm text-foreground/90">
+            {zh
+              ? `${unreviewed.length} 笔进账还没确认。银行按自己的理解记账——退款、报销被记成收入会让能放心花的钱和预留税款失真。`
+              : `${unreviewed.length} deposit${unreviewed.length !== 1 ? "s are" : " is"} waiting for your answer. The bank files them as it sees fit — a refund or a rebate counted as income inflates your safe-to-spend and tax set-aside.`}
+          </p>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">{zh ? "逐笔打开可纠正" : "Open any one to correct it"}</span>
+            <Button size="sm" className="rounded-full" disabled={confirming} onClick={confirmAllIncome}>
+              {confirming ? (zh ? "正在确认…" : "Confirming…") : (zh ? "全部是我的收入" : "They're all income")}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Live aggregate summary strip whenever filtered */}
       {filtered && rows.length > 0 && (
