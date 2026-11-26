@@ -110,7 +110,7 @@ function AskEntry({ zh, onAsk }: { zh: boolean; onAsk: (q: string) => void }) {
   const examples = zh ? ASK_EXAMPLES_ZH.slice(0, 4) : ASK_EXAMPLES;
   const send = (text: string) => { const t = text.trim(); if (t) { onAsk(t); setQ(""); } };
   return (
-    <section aria-label={zh ? "问问 Plainsight" : "Ask Plainsight"} className="hidden lg:block">
+    <section aria-label={zh ? "从今天提问" : "Ask from Today"} className="hidden lg:block">
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="ai-orb size-5" aria-hidden="true" />
         <h2 className="text-[15px] font-medium">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>

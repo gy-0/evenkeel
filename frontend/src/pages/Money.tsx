@@ -29,7 +29,7 @@ export default function Money({ d, view, onView, accounts, transactions, bills, 
     <div>
       <SubNav label={zh ? "钱的分类" : "Money sections"} items={MONEY_VIEWS} value={view} onChange={onView} />
       <PageHeaderOverride.Provider value={{
-        kicker: zh ? "钱" : "Money", title: zh ? item.zh : item.label, description: description[view],
+        kicker: zh ? "钱" : "Money", title: view === "months" ? undefined : zh ? item.zh : item.label, description: description[view],
         after: view === "accounts" && !unknown ? <div className="mb-8"><NetWorthCard d={d} /></div> : undefined,
       }}>
         {view === "accounts" && accounts}

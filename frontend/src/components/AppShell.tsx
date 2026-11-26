@@ -25,7 +25,7 @@ export const DESTS: Item<"home" | "money" | "plan" | "ask">[] = [
 ];
 export const MONEY_VIEWS: Item<MoneyView>[] = [
   { id: "accounts", label: "Accounts", zh: "账户", icon: Landmark },
-  { id: "transactions", label: "Transactions", zh: "明细", icon: ArrowLeftRight },
+  { id: "transactions", label: "Transactions", zh: "交易明细", icon: ArrowLeftRight },
   { id: "bills", label: "Bills & subscriptions", zh: "账单与订阅", icon: CalendarClock },
   { id: "months", label: "Months", zh: "按月回顾", icon: BookOpenText },
 ];
@@ -100,7 +100,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             const on = tab === n.id;
             return (
               <div key={n.id} className="flex flex-col">
-                <button onClick={() => onTab(n.id)} aria-current={on ? "page" : undefined}
+                <button onClick={() => onTab(n.id)} data-dest={n.id} aria-current={on ? "page" : undefined}
                   className={cn("group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-200",
                     on ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2.5 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
                   {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className={cn("size-4", on ? "text-emerald-300" : "")} strokeWidth={on ? 2.2 : 1.8} />}

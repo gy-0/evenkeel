@@ -137,8 +137,8 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
           {safe.self_employed_source === "detected" && <p className="mt-3 text-xs text-muted-foreground">{zh ? "我们在你的记录里看到了预缴税款，所以自动打开了。" : "Turned on because your history shows estimated tax payments."}</p>}
           {safe.tax_held_cents > 0 && <p className="mt-2 text-xs text-muted-foreground">{zh ? `已经有 ${money(safe.tax_held_cents, cur)} 存在报税专用账户里，这部分不再重复扣。` : `${money(safe.tax_held_cents, cur)} already sits in a tax savings account, so it isn't counted twice.`}</p>}
           {selfEmployed && (
-            <form className="mt-5 flex items-center gap-3" onSubmit={(e) => { e.preventDefault(); saveTax(true, Number(rate)); }}>
-              <label htmlFor="tax-rate" className="text-sm">{zh ? "预留税率" : "Set aside"}</label>
+            <form className="mt-5 flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); saveTax(true, Number(rate)); }}>
+              <label htmlFor="tax-rate" className="whitespace-nowrap text-sm">{zh ? "预留税率" : "Set aside"}</label>
               <div className="relative">
                 <input id="tax-rate" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
                   onBlur={() => Number(rate) !== savedRate && saveTax(true, Number(rate) || 0)}
