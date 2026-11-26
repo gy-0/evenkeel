@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 60 — The reveal's figure tells the same story as its rows
+
+**Why.** The ledger is the product's signature, but the reveal played it half-heartedly: rows stepped in while the figure counted up from zero — two unrelated animations sharing the moment that should be the product's best.
+
+**What changed.** The figure now starts at the cash and steps down as each set-aside lands, settling exactly on the safe number. Same grammar as the landing hero; one language for the signature moment. Reduced motion and the tax answer's recomputation behave honestly.
+
+**Verified.** E2E 108 passed, backend 323 passed. Deployed to production.
+
 ## Batch 59 — Memory speaks on the decisions it bears on
 
 **Why.** The rules answers never mentioned what you'd asked Plainsight to remember — "it remembers you" only existed where the LLM happened to use it. The feature's promise was invisible in the deterministic path, which is the path the demo shows.
