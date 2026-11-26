@@ -14,6 +14,7 @@ test.describe("desktop", () => {
 
   test("four destinations, in English and Chinese", async ({ page }) => {
     await page.goto("/?demo=maya");
+    await expect(sections(page).locator("button[data-dest]")).toHaveCount(4);
     const names = async () => (await sections(page).locator("button[data-dest]").allInnerTexts()).map((t) => t.trim());
     expect(await names()).toEqual(["Today", "Money", "Plan", "Ask"]);
     await page.locator("aside").getByRole("button", { name: "切换到中文" }).click();
