@@ -117,6 +117,7 @@ def build(u: dict) -> dict:
     o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", []),
                   # The member's own safe-to-spend settings; None means "worked out from the data" (see cash.safe).
                   "tax": settings["tax"], "cushion_months": settings["cushion_months"],
+                  "dismissed_attention": prefs.get("dismissed_attention", []),
                   # What the member asked Plainsight to remember: visible, editable, deletable. Never inferred.
                   "memory": clean_list(prefs.get("memory"))}
     if o["prefs"]["hidden"]:
@@ -249,6 +250,7 @@ class Prefs(BaseModel):
     rule: dict | None = None        # {"match", "category"?, "merchant"?}
     remove_rule: int | None = None
     goals: list[dict] | None = Field(default=None, max_length=20)
+    dismissed_attention: list[str] | None = Field(default=None, max_length=250)   # attention dedupe keys the member swiped away
     # Safe-to-spend settings. Sending null resets to "work it out from my data".
     tax: dict | None = None             # {"self_employed": true | false | null, "rate_pct": 0-60}
     cushion_months: float | None = Field(default=None, ge=0, le=6)
@@ -264,6 +266,8 @@ def my_prefs(req: Prefs, request: Request):
     p = store.get_prefs(u["id"])
     if req.hidden is not None:
         p["hidden"] = [str(h)[:200] for h in req.hidden]
+    if req.dismissed_attention is not None:
+        p["dismissed_attention"] = [str(k)[:160] for k in req.dismissed_attention][-200:]
     if req.edit and req.edit.get("id"):
         e = {k: str(v)[:80] for k, v in req.edit.items() if k in ("category", "merchant", "note") and v}
         # Income confirmation is its own axis: true = this is money I earned, false = it isn't, null/absent = back to the bank's filing.

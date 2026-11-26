@@ -27,9 +27,9 @@ const ASK_EXAMPLES = ["Can I afford a $1,199 iPhone right now?", "What bills are
  * Today: one number (what's safe to spend before money comes in next), the next two weeks, at most three
  * things that want a decision, and a way to ask. Everything else lives in Money and Plan.
  */
-export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecurring, onMoneyIn }: {
+export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecurring, onMoneyIn, onSyncDismissed }: {
   d: Overview; safe: SafeToSpend; onTab: (t: Tab) => void; hidden: string[]; onAsk: (q: string) => void;
-  onCategory?: (catName: string) => void; onRecurring?: (key: string) => void; onMoneyIn?: () => void;
+  onCategory?: (catName: string) => void; onRecurring?: (key: string) => void; onMoneyIn?: () => void; onSyncDismissed?: (keys: string[]) => void;
 }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
@@ -74,7 +74,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
           </Reveal>
           <div className="space-y-4 lg:col-start-2 lg:row-start-1 lg:pt-1">
             <MonthCard d={d} zh={zh} onOpen={() => onTab("money/months")} />
-            <NeedsYou items={needs} />
+            <NeedsYou items={needs} memberDismissed={d.member ? (d.prefs as { dismissed_attention?: string[] } | undefined)?.dismissed_attention : undefined} onSyncDismissed={onSyncDismissed} />
           </div>
         </div>
       )}

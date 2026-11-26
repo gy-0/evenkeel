@@ -27,11 +27,18 @@ export const attentionItems = (items: Attention[], zh: boolean, open?: (cta: str
     onOpen: a.cta && open ? () => open(a.cta!) : undefined }));
 
 /** At most three things that want a decision today. Swiping one away keeps it away on this device. */
-export function NeedsYou({ items, max = 3 }: { items: NeedItem[]; max?: number }) {
+export function NeedsYou({ items, max = 3, memberDismissed, onSyncDismissed }: { items: NeedItem[]; max?: number; memberDismissed?: string[]; onSyncDismissed?: (keys: string[]) => void }) {
   const zh = useAppLang()[0] === "zh";
-  const [gone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
+  const [localGone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
+  // Members: the account's list is the truth across devices; anything swiped before signing in rides along once.
+  const gone = memberDismissed ? Array.from(new Set([...memberDismissed, ...localGone])) : localGone;
   const shown = items.filter((a) => !gone.includes(a.key)).slice(0, max);
-  const dismiss = (k: string) => { const next = [...gone, k].slice(-200); setGone(next); try { localStorage.setItem(DISMISSED, JSON.stringify(next)); } catch { /* ignore */ } };
+  const dismiss = (k: string) => {
+    const next = [...gone, k].slice(-200);
+    setGone(next);
+    try { localStorage.setItem(DISMISSED, JSON.stringify(next)); } catch { /* ignore */ }
+    if (memberDismissed && onSyncDismissed) onSyncDismissed(next);
+  };
   return (
     <section aria-label={zh ? "需要你处理" : "Needs you"}>
       <h2 className="mb-2 text-[15px] font-medium">{zh ? "需要你处理" : "Needs you"}</h2>
