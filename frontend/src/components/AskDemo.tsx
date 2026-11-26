@@ -74,7 +74,7 @@ type Phase = "typing" | "thinking" | "answer" | "hold";
 const TONE = { good: "text-emerald-700", note: "text-sky-700", warn: "text-amber-600" };
 const cjk = (s: string) => /[぀-ヿ一-鿿]/.test(s);
 
-export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, lang = "en" }: { turns?: DemoTurn[]; className?: string; lang?: "en" | "zh" }) {
+export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, lang = "en", count }: { turns?: DemoTurn[]; className?: string; lang?: "en" | "zh"; count?: number }) {
   const zh = lang === "zh";
   const [liveTurns, setLiveTurns] = useState<DemoTurn[] | null>(null);
   useEffect(() => {
@@ -84,9 +84,11 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
     }).catch(() => { /* keep the bundled example if the API is unavailable */ });
     return () => { live = false; };
   }, [lang]);
-  const turns = liveTurns ?? fallbackTurns;
+  // `count` keeps the landing to the "can I afford it?" questions the live examples lead with.
+  const turns = (liveTurns ?? fallbackTurns).slice(0, count ?? undefined);
   const [i, setI] = useState(0);
-  const [phase, setPhase] = useState<Phase>("typing");
+  // Opens on a finished answer, so the box is never an empty frame at first paint; the loop plays on from there.
+  const [phase, setPhase] = useState<Phase>("hold");
   const [typed, setTyped] = useState(0);
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState(0);
@@ -125,7 +127,7 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
   const asked = phase !== "typing";
   return (
     <div ref={root} className={cn("relative w-full text-[#0a2540]", className)} aria-label="Ask Plainsight, playing example questions">
-      <div className="relative flex h-[460px] flex-col overflow-hidden rounded-[22px] border border-white/80 bg-white/90 shadow-float backdrop-blur-xl sm:h-[470px]">
+      <div className="relative flex h-[470px] flex-col overflow-hidden rounded-[22px] border border-white/80 bg-white/90 shadow-float backdrop-blur-xl sm:h-[410px]">
         <span className={cn("ask-aurora", phase === "thinking" && "on")} aria-hidden="true" />
         <div className="relative flex items-center gap-2.5 border-b border-[#e3e8ee]/70 px-5 py-3.5">
           <span className={cn("ai-orb size-6", phase === "thinking" && "is-thinking")} aria-hidden="true" />
@@ -165,8 +167,8 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
                   <motion.p initial={{ opacity: 0, y: 6, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}
                     className={cn("font-display text-[30px] leading-[1.1] tracking-[-0.01em]", TONE[t.tone])}>{t.headline}</motion.p>
                   <p className="mt-2 text-[14.5px] leading-relaxed text-[#1a2b3f]">
-                    {words.slice(0, shown).join("")}
-                    {shown < words.length && <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-emerald-500/70" />}
+                    {(phase === "hold" ? words : words.slice(0, shown)).join("")}
+                    {phase === "answer" && shown < words.length && <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-emerald-500/70" />}
                   </p>
                   {phase === "hold" && (
                     <div className="mt-4 grid grid-cols-3 gap-2">
