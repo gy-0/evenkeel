@@ -99,13 +99,23 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
       <section className="grid gap-8 border-y py-7 lg:grid-cols-[1.2fr_1fr] lg:items-end">
         <div>
           <p className="kicker">{month(active.month, false)}{active.partial ? " · month to date" : " · closed month"}</p>
-          <p className={cn(
-            "figure mt-2 text-[56px] sm:text-[68px]",
-            active.net_cents >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive",
-          )}>
-            {active.net_cents >= 0 ? "+" : "−"}<Odometer value={money(Math.abs(active.net_cents), cur)} />
-          </p>
-          <p className="mt-3 max-w-xl font-display text-[20px] leading-snug text-foreground/90">{active.summary}</p>
+          {active.partial ? (
+            // Mid-month the honest headline is what has gone out; a net figure before the month's income lands only alarms.
+            <>
+              <p className="figure mt-2 text-[56px] sm:text-[68px]"><Odometer value={money(active.spending_cents, cur)} /></p>
+              <p className="mt-3 max-w-xl font-display text-[20px] leading-snug text-foreground/90">
+                {zh ? `本月目前已花出。${active.income_cents > 0 ? `已进账 ${money(active.income_cents, cur)}。` : "本月还没有进账，等收入到账后再看结余。"}`
+                  : `Spent so far this month. ${active.income_cents > 0 ? `${money(active.income_cents, cur)} has come in.` : "No income has landed yet, so the month's balance can wait until it does."}`}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className={cn("figure mt-2 text-[56px] sm:text-[68px]", active.net_cents >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>
+                {active.net_cents >= 0 ? "+" : "−"}<Odometer value={money(Math.abs(active.net_cents), cur)} />
+              </p>
+              <p className="mt-3 max-w-xl font-display text-[20px] leading-snug text-foreground/90">{active.summary}</p>
+            </>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-2">
           <StatCell label="Money in" value={money(active.income_cents, cur)} />

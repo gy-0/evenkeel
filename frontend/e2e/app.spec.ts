@@ -163,7 +163,7 @@ test("demo household loads and every section renders", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?demo=maya");
   await expect(page.getByText("Net worth").first()).toBeVisible();
-  for (const [name, heading] of [["Accounts", "Accounts"], ["Transactions", "Transactions"], ["Recurring", "Recurring"], ["Paycheck", "Paycheck"], ["Privacy", "Privacy & data"], ["Overview", /^Good (morning|afternoon|evening)\.$/]] as [string, string | RegExp][]) {
+  for (const [name, heading] of [["Accounts", "Accounts"], ["Transactions", "Transactions"], ["Recurring", "Recurring"], ["Paycheck", "Paycheck"], ["Settings", "Settings"], ["Overview", /^Good (morning|afternoon|evening)\.$/]] as [string, string | RegExp][]) {
     await nav(page, name).click();
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
@@ -312,11 +312,14 @@ test("create an account with a passkey, sign out and back in", async ({ page }) 
   await page.getByRole("button", { name: "Create an account" }).click();
   await page.getByPlaceholder("First name").fill("Ana");
   await page.getByRole("button", { name: "Create account with a passkey" }).click();
-  await expect(page.getByText("Signed in as")).toContainText("Ana");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome, Ana.");
+  await expect(page.getByRole("button", { name: /Link my first bank/ })).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(page.getByText("Signed in as")).toContainText("Ana");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome, Ana.");
+  await page.getByRole("button", { name: "Look around a demo first" }).click();
+  await expect(page.getByText("Net worth").first()).toBeVisible();
 });
 
 test("demo overview shows the 30-day forecast, goals and editable transactions prompt", async ({ page }) => {
@@ -506,10 +509,10 @@ test("privacy-safe share card hides amounts by default and downloads PNG", async
 
 test("app supports in-app Chinese language toggle and opt-in FX reference view", async ({ page }) => {
   await page.goto("/?demo=maya&tab=accounts");
-  await page.getByRole("button", { name: "CNY" }).click();
-  await expect(page.getByText(/Estimated total:.*CNY/)).toBeVisible();
-
+  await expect(page.getByRole("button", { name: "CNY" })).toHaveCount(0);  // hidden for a one-currency English user
   await page.locator("aside").getByRole("button", { name: "切换到中文" }).click();
+  await page.getByRole("button", { name: "CNY" }).click();
+  await expect(page.getByText(/CNY/).first()).toBeVisible();
   await expect(page.locator("aside")).toContainText("决策沙盘");
   await page.locator("aside").getByRole("button", { name: /^总览/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /好。$/ })).toBeVisible();

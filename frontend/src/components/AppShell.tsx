@@ -49,15 +49,22 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             </button>
           </div>
         )}
+        {/* Two groups, the way people think about money: where it is, and what to do with it. Privacy lives in Settings. */}
         <nav className="flex flex-col gap-0.5 px-3" aria-label="Sections">
-          {NAV.map((n) => (
-            <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id ? "page" : undefined}
-              className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200",
-                tab === n.id ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
-              <n.icon className={cn("size-4", tab === n.id ? "text-emerald-300" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
-              <span className="flex-1 text-left">{navLabel(n)}</span>
-              {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[11px] font-medium text-emerald-200">Plus</Badge>}
-            </button>
+          {([["home", "accounts", "activity", "recurring"], ["review", "planner", "smoothing"], ["settings"]] as Tab[][]).map((group, gi) => (
+            <div key={gi} className={cn("flex flex-col gap-0.5", gi > 0 && "mt-4")}>
+              {gi === 1 && <p className="px-3 pb-1 text-xs font-medium text-white/40">{zh ? "规划" : "Plan"}</p>}
+              {gi === 2 && <div className="mx-3 mb-2 border-t border-white/10" />}
+              {group.map((id) => NAV.find((n) => n.id === id)!).map((n) => (
+                <button key={n.id} onClick={() => onTab(n.id)} aria-current={tab === n.id || (n.id === "settings" && tab === "privacy") ? "page" : undefined}
+                  className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200",
+                    tab === n.id || (n.id === "settings" && tab === "privacy") ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
+                  <n.icon className={cn("size-4", tab === n.id ? "text-emerald-300" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
+                  <span className="flex-1 text-left">{navLabel(n)}</span>
+                  {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[11px] font-medium text-emerald-200">Plus</Badge>}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-3">

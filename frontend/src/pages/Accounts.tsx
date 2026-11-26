@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { day, money, pretty } from "@/format";
 import { cn } from "@/lib/utils";
+import { useAppLang } from "@/i18n";
 
 const GROUPS = [
   { id: "cash", name: "Cash", color: "#10b981" }, { id: "investments", name: "Investments", color: "#0ea5a8" },
@@ -28,6 +29,7 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
   const cur = d.currency;
   const [by, setBy] = useState<"type" | "institution">(initialGroup);
   const [fxTarget, setFxTarget] = useState<string | null>(null);
+  const zh = useAppLang()[0] === "zh";
   const [open, setOpen] = useState<Account | null>(() => d.accounts.find((a) => a.id === initialOpen) ?? null);
   useEffect(() => {
     if (initialOpen) setOpen(d.accounts.find((a) => a.id === initialOpen) ?? null);
@@ -81,7 +83,8 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
             <span key={g.id} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name}<span className="tnum font-medium text-foreground">{money(g.cents, cur)}</span><span>{Math.round((g.cents / gross) * 100)}%</span></span>
           ))}
         </div>
-        {d.review?.fx_per_usd && (
+        {/* A reference currency matters to people who live across currencies; everyone else never sees this row. */}
+        {d.review?.fx_per_usd && (fxTarget || zh || (d.other_currencies?.length ?? 0) > 0) && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="flex items-center gap-1 text-muted-foreground"><Globe className="size-3.5" />Reference view:</span>
@@ -156,7 +159,8 @@ function seriesOf(d: Overview, a: Account, days: number) {
 }
 
 function Sparkline({ points, up }: { points: number[]; up: boolean }) {
-  if (points.length < 2) return <span className="w-24" />;
+  // A flat line (a savings balance or a loan that hasn't moved) says nothing; leave the space quiet.
+  if (points.length < 2 || Math.max(...points) - Math.min(...points) < Math.max(100, Math.abs(points[0]) * 0.002)) return <span className="hidden w-24 sm:block" />;
   const min = Math.min(...points), max = Math.max(...points), span = max - min || 1, w = 96, h = 28;
   const path = points.map((v, i) => `${i ? "L" : "M"}${((i / (points.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(" ");
   return (

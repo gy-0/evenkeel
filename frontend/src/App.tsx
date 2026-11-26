@@ -7,6 +7,8 @@ import { Button } from "./components/ui/button";
 import { TooltipProvider } from "./components/ui/tooltip";
 import Welcome from "./pages/Welcome";
 import AccountDialog from "./components/AccountDialog";
+import AppSkeleton from "./components/AppSkeleton";
+import Onboarding from "./pages/Onboarding";
 import NotificationBell from "./components/Notifications";
 import RevealDialog from "./components/RevealDialog";
 import MobileAsk from "./components/MobileAsk";
@@ -95,6 +97,14 @@ export default function App() {
   const [reveal, setReveal] = useState<string | null>(null);
   const loadSeq = useRef(0);
   const booted = useRef(false);
+  // Someone arriving with a demo link, saved banks or a past sign-in is headed for the app: show its frame while
+  // their money loads, instead of flashing the marketing page first.
+  const [booting, setBooting] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    let member = false;
+    try { member = localStorage.getItem("plainsight.member") === "1"; } catch { /* ignore */ }
+    return !!q.get("demo") || savedConnections().length > 0 || member;
+  });
   useEffect(() => { applyTheme(!!data); }, [data]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); } };
@@ -148,19 +158,22 @@ export default function App() {
       const uri = window.location.href;
       window.history.replaceState(null, "", window.location.pathname);
       booted.current = true;
+      setBooting(false);
       openLink({ token, uri });
       return;
     }
     if (demo) {
-      load({ kind: "demo", persona_id: demo }).finally(() => { booted.current = true; });
+      load({ kind: "demo", persona_id: demo }).finally(() => { booted.current = true; setBooting(false); });
       fetchMe().then((r) => { setMember(r.user); setAccountsOn(r.accounts_enabled); });
       return;
     }
     fetchMe().then(async (r) => {
       setMember(r.user); setAccountsOn(r.accounts_enabled);
+      try { if (r.user) localStorage.setItem("plainsight.member", "1"); else localStorage.removeItem("plainsight.member"); } catch { /* ignore */ }
       if (r.user) await loadAccount();
       else if (saved.length) await load({ kind: "plaid", connections: saved }, "Refreshing your accounts…");
       booted.current = true;
+      setBooting(false);
     });
   }, [load]);
 
@@ -281,6 +294,7 @@ export default function App() {
   // A new member brings the banks and goals they set up before signing up; then the account is the source.
   const onMember = async (m: Member) => {
     setMember(m);
+    try { localStorage.setItem("plainsight.member", "1"); } catch { /* ignore */ }
     const saved = savedConnections();
     if (saved.length) {
       setBusy("Moving your banks into your account…");
@@ -291,7 +305,7 @@ export default function App() {
     if (source?.kind === "demo") { setBusy(null); return; }
     await loadAccount();
   };
-  const doSignOut = async () => { await signOut().catch(() => {}); setMember(null); setData(null); setSource(null); setTab("home"); };
+  const doSignOut = async () => { await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
 
   const disconnectOne = async (index: number, name: string) => {
     if (source?.kind === "account") {
@@ -331,6 +345,18 @@ export default function App() {
     if (source.kind === "csv") return { source: "csv", csv_text: source.csv_text };
     return data.smoothing_rows?.length ? { source: "linked", transactions: data.smoothing_rows, currency: data.smoothing_currency || data.currency } : null;
   }, [data, source]);
+
+  if (!data && booting) return <AppSkeleton />;
+
+  // A signed-in member with no bank yet gets one clear next step, not the marketing page.
+  if (!data && member) {
+    return (
+      <TooltipProvider>
+        <Onboarding member={member} canLink={!!plaid?.enabled} busy={busy} error={error} onDismiss={() => setError(null)}
+          onLink={() => openLink()} onDemo={() => startDemo(personas[0]?.id ?? "maya")} onSignOut={doSignOut} />
+      </TooltipProvider>
+    );
+  }
 
   if (!data) {
     const saved = savedConnections();
