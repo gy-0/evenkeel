@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import type { Overview, SafeToSpend } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,18 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
     ...(safe.tax_cents > 0 || safe.self_employed ? [["tax", zh ? "留给税" : "Taxes", -safe.tax_cents] as [string, string, number]] : []),
     ["cushion", zh ? `安全垫（${safe.cushion_months} 个月）` : `Cushion (${safe.cushion_months} mo)`, -safe.cushion_cents],
   ];
+  // The figure tells the same story as the rows: it starts at the cash and steps down as each set-aside lands,
+  // settling exactly on the safe number. Reduced motion and re-computation (the tax answer) skip the theatre.
+  const reduced = useReducedMotion();
+  const [stage, setStage] = useState(rows.length);
+  useEffect(() => {
+    if (reduced) { setStage(rows.length); return; }
+    setStage(1);
+    const ids = rows.slice(1).map((_, k) => window.setTimeout(() => setStage(k + 2), 520 + k * 420));
+    return () => ids.forEach(window.clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced, open, safe.cash_cents, rows.length]);
+  const shown = rows.slice(0, stage).reduce((sum, [, , c]) => sum + c, 0);
   const lead = safe.until_kind === "income" ? (zh ? `${when}下一笔钱进来前，你能放心花` : `Until ${when}, you can safely spend`)
     : (zh ? `到${when}，你能放心花` : `Through ${when}, you can safely spend`);
   return (
@@ -59,8 +71,8 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               {zh ? `读完了 ${accts.length} 个账户、${d.counts.transactions.toLocaleString()} 笔交易。` : `Read ${accts.length} ${accts.length === 1 ? "account" : "accounts"} and ${d.counts.transactions.toLocaleString()} transactions.`}
             </DialogDescription>
             <DialogTitle className="mt-2 text-[17px] font-medium leading-snug text-white/85">{lead}</DialogTitle>
-            <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over ? "text-white/75" : "text-white")} data-testid="reveal-figure">
-              <Odometer value={(over ? "−" : "") + money(Math.abs(safe.cents), cur)} />
+            <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-white/75" : "text-white")} data-testid="reveal-figure" data-cents={safe.cents}>
+              <Odometer value={(shown < 0 ? "−" : "") + money(Math.abs(shown), cur)} />
             </p>
             {showPerDay(safe) && <p className="mt-2 text-sm text-emerald-200/90">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
           </DialogHeader>
