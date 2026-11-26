@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 52 — The demo's reveal moment carries its honest conversion step
+
+**Why.** The reveal dialog is the product's entire pitch in one screen: "Through Dec 27, you can safely spend $30,364 — here's the arithmetic." Demo visitors felt the conviction and then got a disclaimer and nowhere to put it. The spec says upgrade asks live at the moment of value; nothing is a more valuable moment than this one.
+
+**What changed.** The same dialog now offers "Link my bank and see my own number" as the honest second step — opening the passkey signup with the reason spelled out (banks stay linked, corrections remembered). It never appears for members: the prop is undefined when signed in, so the already-converted are never asked to convert. "See today" stays primary; conversion is the second step, not a hijack.
+
+**Verified.** conversion.spec.ts pins both behaviors. E2E 101 passed, backend 285 passed. Phone screenshot checked: numeral, arithmetic rows, question and both actions sit clean. Deployed to production.
+
 ## Batch 51 — Passkey e2e infrastructure, and two honesty fixes it immediately caught
 
 **Why.** The auth loop — the single most important flow in the product — had zero end-to-end coverage. Everything else tonight was tested to the inch; signing up was assumed.
