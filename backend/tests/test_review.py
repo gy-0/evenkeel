@@ -61,17 +61,20 @@ def test_action_plan_ranks_money_moves_without_double_counting():
     assert all(i["title_zh"] and i["detail_zh"] and i["ask"] for i in items)
 
 
-def test_free_to_spend_keeps_a_three_month_cushion_and_purchases_respect_it():
+def test_free_to_spend_is_the_safe_number_and_purchases_respect_its_cushion():
     from plainsight import advisor
     h = households.build("maya", date(2026, 11, 25))
     o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     c = o["cash"]
-    ess = o["review"]["profile"]["essentials_cents"]
-    assert c["cushion_cents"] == 3 * ess
-    assert c["free_cents"] == c["available_cents"] - c["due_30_cents"] - c["cushion_cents"]
-    # A purchase bigger than what's free, but smaller than cash after bills, dips into the cushion: a stretch, said plainly.
-    amount = c["free_cents"] + 50_000
-    a = advisor.purchase(o, o["transactions"], amount, 30, c["due_30_cents"])
+    s = c["safe"]
+    ess = advisor.profile(o, o["transactions"])["essentials_ex_tax_cents"]
+    # Maya's income is irregular: a two-month cushion of essentials (tax left out, it is set aside on its own).
+    assert s["irregular"] and s["cushion_months"] == 2.0 and s["cushion_cents"] == 2 * ess
+    assert c["cushion_cents"] == s["cushion_cents"] and c["cushion_months"] == s["cushion_months"]
+    assert c["free_cents"] == s["cents"] == s["cash_cents"] - s["bills_cents"] - s["tax_cents"] - s["cushion_cents"]
+    # A purchase bigger than what's safe, but smaller than cash after bills and tax, dips into the cushion: a stretch, said plainly.
+    amount = s["cents"] + 50_000
+    a = advisor.purchase(o, o["transactions"], amount)
     assert a["verdict"] == "stretch" and a["data"]["dips"]
     assert "cushion" in a["answer"]
 

@@ -241,7 +241,10 @@ def forecast(o: dict, txns: list[dict], hidden: set[str] | None = None, days: in
         rows.append({"date": d, "cents": bal, "events": ev if k > 0 else []})
         if low is None or bal < low["cents"]:
             low = {"date": d, "cents": bal}
-    return {"days": rows, "low": low, "income_counted": [p["merchant"] for p in pays], "start_cents": o["cash"]["available_cents"]}
+    # A balance projection, not a spending allowance: what's spendable is the one safe-to-spend number, quoted as is.
+    safe = o["cash"].get("safe") or {}
+    return {"days": rows, "low": low, "income_counted": [p["merchant"] for p in pays], "start_cents": o["cash"]["available_cents"],
+            "safe_cents": safe.get("cents"), "safe_until": safe.get("until")}
 
 
 def goals(o: dict, txns: list[dict], goal_list: list[dict]) -> list[dict]:

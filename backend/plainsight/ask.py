@@ -15,7 +15,7 @@ from datetime import date, timedelta
 
 from . import advisor, ai, plan, widgets
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, merchant_key, pretty_merchant
+from .money import CATEGORY_NAMES, counts_as_flow, merchant_key, pretty_merchant, safe_for
 
 INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
@@ -181,13 +181,19 @@ def match_account(q: str, txns: list[dict]) -> str | None:
     return None
 
 
+# "What's left after tax / what can I spend": answered by the one safe-to-spend number, never by cash minus bills.
+SAFE_QUESTION = re.compile(r"after (the )?tax|tax(es)?\b.{0,30}\b(left|remain)|(left|remain\w*)\b.{0,30}\btax|free to spend|spendable|"
+                           r"how much (can|could) i (safely )?spend|税后|交完税|扣完税|交税.{0,8}剩|扣税.{0,8}剩|还剩多少|剩多少钱|放心花|能花多少|可以花多少", re.I)
+
+
 def parse_rules(q: str, txns: list[dict]) -> Query:
     s = q.lower()
     period, days = parse_period(q)
     cat, sub = match_category(q)
     merchant = match_merchant(q, txns)
     amount = parse_amount(q)
-    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? to (buy|spend)|worth (it|buying)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买|建议吗|适合买|要不要买|值不值得买|负担得起|能承受", s):
+    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? to (buy|spend)|worth (it|buying)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买|建议吗|适合买|要不要买|值不值得买|负担得起|能承受", s) \
+            or SAFE_QUESTION.search(s):
         intent = "afford"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务状况|财务健康|应急", s):
         intent = "health"
@@ -353,6 +359,8 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
             return ["什么时候发工资？", "上个月收入怎么样？", "未来两周有什么账单？"]
         if q.intent == "interest":
             return ["我的净资产是多少？", "现在还有多少现金？"]
+        if q.intent == "afford":
+            return ["未来两周有什么账单？", "这个月钱都花在哪里了？", "我能放心花多少？"] if q.amount_cents is not None else ["未来两周有什么账单？", "什么时候发工资？", "这个月钱都花在哪里了？"]
         return ["这个月钱都花在哪里了？", "我的净资产是多少？", "我每个月订阅多少钱？"]
     if q.intent == "spending":
         what = q.merchant or {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}.get(q.subcategory or "") or CATEGORY_PHRASES.get(q.category or "")
@@ -368,7 +376,9 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
         out.append("Can I afford $200 this week?")
         return out
     if q.intent == "afford":
-        return ["What bills are due in the next 2 weeks?", "Where is my money going this month?", "Did I save money last month?"]
+        if q.amount_cents is None:
+            return ["What bills are due in the next 2 weeks?", "When do I get paid?", "Where is my money going this month?"]
+        return ["How much can I safely spend?", "What bills are due in the next 2 weeks?", "Where is my money going this month?"]
     if q.intent == "bills":
         return ["Can I afford $300 this week?", "What am I paying for subscriptions?"]
     if q.intent == "subscriptions":
@@ -419,9 +429,9 @@ ZH_MONTHS = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 
 def _zh_fact_label(label: str, q: Query) -> str:
     if label == "You asked about":
         return "你想花的钱"
-    mdate = re.match(r"Free after bills due by ([A-Z][a-z]{2}) (\d+)$", label)
+    mdate = re.match(r"Safe to spend until ([A-Z][a-z]{2}) (\d+)$", label)
     if mdate:
-        return f"付完{ZH_MONTHS.get(mdate.group(1), '')}月{mdate.group(2)}日前的账单后可用"
+        return f"{ZH_MONTHS.get(mdate.group(1), '')}月{mdate.group(2)}日前能放心花"
     if label == "Usually left over per month":
         return "每月通常结余"
     if label == "Months of essentials covered":
@@ -443,6 +453,8 @@ def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
     d = dict(a["data"])
     amount, typical, usual_month, this_month = d["amount"], d.get("typical"), d.get("usual_month"), d.get("this_month")
     surplus, safe = d["surplus"], d["safe"]
+    until = zh_day(date.fromisoformat(d["until"]))
+    held = f"{until}前要付的账单 {m(d['due'])}" + (f"和预留的税款 {m(d['tax'])}" if d.get("tax") else "")
     what = _zh_purchase_what(q)
     headlines = {"yes": "可以买", "comfortable": "可以轻松承担", "splurge": "可以，但有点奢侈", "big": "可以，但金额不小",
                  "stretch": "有点吃力", "tight": "会很紧", "no": "现在不建议"}
@@ -450,10 +462,10 @@ def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
     if a["verdict"] == "no":
         parts.append(f"{m(amount)}超过你当前可动用的现金 {m(d['cash'])}")
     elif a["verdict"] == "tight":
-        parts.append(f"虽然有这些现金，但花完后会低于接下来 {d['days']} 天应付的账单")
+        parts.append(f"虽然有这些现金，但花完后只剩 {m(d['cash'] - amount)}，不够{held}")
     else:
         if d.get("dips"):
-            parts.append(f"它会动用你付完未来 {d['days']} 天账单后留着的三个月安全垫（{m(d['cushion_floor'])}）")
+            parts.append(f"它超过了{until}前能放心花的 {m(max(0, safe))}，会动用你在{held}之外留的 {d['cushion_months']:g} 个月安全垫（{m(d['cushion_floor'])}）")
         if typical and amount >= typical * 2:
             parts.append(f"它相当于你平时一次{what} {m(typical)} 的 {amount / typical:.1f} 倍")
         if this_month is not None and usual_month and this_month + amount > usual_month:
@@ -472,14 +484,89 @@ def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
             debt = a["profile"]["high_apr_debt"][0]
             parts.append(f"{debt['name']}还有 {m(debt['balance_cents'])}、利率 {debt['apr']}% 的欠款；先还它相当于确定获得同样利率的回报")
         if not parts:
-            parts.append(f"付完接下来 {d['days']} 天的账单后，你仍有约 {m(safe - amount)} 可自由支配")
+            parts.append(f"买完后，{until}前你仍能放心花 {m(safe - amount)}")
     answer = "；".join(parts[:3]) + "。"
     facts = [{"label": _zh_fact_label(f["label"], q), "value": f["value"].replace("usual", "通常")} for f in a["facts"]]
-    method = [f"把 {m(amount)} 与付完未来 {d['days']} 天 {m(d['due'])} 账单后的现金进行比较。",
+    method = [f"把 {m(amount)} 与{until}前能放心花的钱比较：现金 {m(d['cash'])}，减去账单 {m(d['due'])}"
+              + (f"、预留税款 {m(d['tax'])}" if d.get("tax") else "") + f"，再留出 {d['cushion_months']:g} 个月的安全垫 {m(d['cushion_floor'])}，剩下 {m(safe)}。",
               "你的通常月份取最近几个完整月的平均：收入减去支出后得到每月结余。",
               "同类消费的中位数来自过去一年你的真实交易。",
               "必需开支包括住房、水电、贷款、保险、医疗、交通、税费和食品杂货。"]
     return {**a, "headline": headlines.get(a["verdict"], a["headline"]), "answer": answer, "facts": facts, "method": method}
+
+
+def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
+    """The answer to "how much can I spend / what's left after tax", built only from money.safe_to_spend."""
+    m = lambda c: fmt(c, cur)  # noqa: E731
+    until = date.fromisoformat(sf["until"])
+    ni = sf.get("next_income")
+    cents, per_day, cash, bills, tax, cushion = sf["cents"], sf["per_day_cents"], sf["cash_cents"], sf["bills_cents"], sf["tax_cents"], sf["cushion_cents"]
+    months, rate, se, later = sf["cushion_months"], sf["tax_rate_pct"], sf["self_employed"], sf.get("bills_after_income_cents", 0)
+    asks_tax = bool(re.search(r"tax|税", question, re.I))
+    irregular_default = sf.get("cushion_source") == "auto" and sf.get("irregular")
+    if zh:
+        lead = "" if ni else "目前没有能确定的固定收入，所以按 30 天算。"
+        when = f"到{zh_day(until)}（{ni['merchant']} 预计到账约 {m(ni['cents'])}）之前" if ni else f"到{zh_day(until)}前"
+        daily = f"，每天大约 {m(per_day)}" if sf["days"] > 1 else ""
+        bills_zh = f"这期间到期的账单 {m(bills)}" if not later else f"要留给账单的 {m(bills)}（含发薪后下一笔收入不够付的部分）"
+        parts = (f"现金 {m(cash)}，减去{bills_zh}" + (f"、预留税款 {m(tax)}（按 {rate}% 估算）" if se else "")
+                 + f"，再留出 {months:g} 个月的安全垫 {m(cushion)}")
+        if cents > 0:
+            answer = f"{lead}{when}，你能放心花 {m(cents)}{daily}。算法是：{parts}。"
+        else:
+            answer = f"{lead}{when}，暂时没有能放心花的钱：{parts}，结果是 {m(cents)}。必要开支照常，额外消费先缓一缓。"
+        if se and asks_tax:
+            answer += f"税款已经单独留好 {m(tax)}，这个数字是扣完税之后的。"
+        elif asks_tax:
+            answer += "目前没有预留税款：你没有设置“我自己交税”，也没发现预缴税记录；如果你自己报税，可以在设置里打开。"
+        if sf.get("provisional"):
+            answer += f"这是暂定数字：{sf['provisional_reason_zh']}"
+        facts = [{"label": "可用现金", "value": m(cash)}, {"label": f"{zh_day(until)}前到期的账单" if not later else "要留给账单", "value": m(bills)}]
+        if se:
+            facts.append({"label": f"预留税款（按 {rate}% 估算）", "value": m(tax)})
+        facts += [{"label": f"安全垫（{months:g} 个月必要开支）", "value": m(cushion)}, {"label": f"{zh_day(until)}前能放心花", "value": m(cents)}]
+        if sf["days"] > 1:
+            facts.append({"label": "每天大约", "value": m(per_day)})
+        method = ["能放心花 = 现金 − 下次进账前到期的账单 − 预留税款（仅自己交税的人）− 安全垫。首页、问答、提醒和买前检查都用这一个数字。",
+                  (f"下次进账：{ni['merchant']}，按它的固定节奏预计在{zh_day(until)}到账。" if ni else "没有能预测的固定收入，所以按未来 30 天计算。"),
+                  "账单是这期间预计的定期付款" + (f"；另外留了 {m(later)}，因为发薪后紧接着的账单，后面几笔收入不够付。" if later else "。"),
+                  (f"税款是估算：上次预缴税之后收到的自雇收入 × {rate}%（工资已经代扣税，不计入），且不少于 30 天内要交的预缴税。" if se
+                   else "没有预留税款：你没有被标记为自己交税。"),
+                  f"安全垫是 {months:g} 个月的必要开支（住房、水电、贷款、保险、食品杂货、交通等，不含税款）"
+                  + ("；你的收入不稳定，所以默认留 2 个月。" if irregular_default else "；这是你自己设的。" if sf.get("cushion_source") == "user" else "。")]
+    else:
+        when = f"until {_day(until)}, when about {m(ni['cents'])} from {ni['merchant']} should arrive" if ni else f"until {_day(until)}"
+        daily = f"about {m(per_day)} a day" if sf["days"] > 1 else ""
+        tail = f" ({daily}; with no steady income to count on, this covers 30 days)" if not ni else (f", {daily}" if daily else "")
+        mo = f"{months:g} month" + ("" if months == 1 else "s")
+        bills_en = "in bills due by then" if not later else "kept for bills (some fall after payday, and the coming pay won't cover them)"
+        parts = (f"{m(cash)} in cash, minus {m(bills)} {bills_en}" + (f", {m(tax)} set aside for tax ({rate}% estimate)" if se else "")
+                 + f" and a {months:g}-month safety cushion of {m(cushion)}")
+        if cents > 0:
+            answer = f"You can safely spend {m(cents)} {when}{tail}. That's {parts}."
+        else:
+            answer = f"Nothing is safe to spend {when}: {parts} leaves {m(cents)}. Planned essentials are fine; hold off on extras."
+        if se and asks_tax:
+            answer += f" Tax is already set aside ({m(tax)}), so this is what's left after tax."
+        elif asks_tax:
+            answer += " No tax is set aside: you aren't marked as paying your own tax and no estimated-tax payments were found. If you do, turn it on in settings."
+        if sf.get("provisional"):
+            answer += f" Provisional: {sf['provisional_reason']}"
+        facts = [{"label": "Cash available", "value": m(cash)}, {"label": f"Bills due by {_day(until)}" if not later else "Kept for bills", "value": m(bills)}]
+        if se:
+            facts.append({"label": f"Tax set aside ({rate}% estimate)", "value": m(tax)})
+        facts += [{"label": f"Safety cushion ({mo} of essentials)", "value": m(cushion)}, {"label": f"Safe to spend until {_day(until)}", "value": m(cents)}]
+        if sf["days"] > 1:
+            facts.append({"label": "About per day", "value": m(per_day)})
+        method = ["Safe to spend = cash − bills due before your next income − tax set aside (only if you pay your own tax) − safety cushion. "
+                  "Home, Ask, alerts and the purchase check all use this one number.",
+                  (f"Next income: {ni['merchant']} on {_day(until)}, predicted from its steady rhythm." if ni else "No steady income could be predicted, so this covers the next 30 days."),
+                  "Bills are the recurring payments expected by then" + (f"; it also keeps {m(later)} for bills right after that payday that the next paychecks won't cover." if later else "."),
+                  (f"Tax is an estimate: {rate}% of the self-employment income received since your last estimated-tax payment (wages are left out, their tax is withheld), "
+                   "and never less than an estimated-tax payment due within 30 days." if se else "No tax is set aside: you're not marked as paying your own tax."),
+                  f"The cushion is {mo} of essentials (housing, utilities, loans, insurance, groceries, transport; tax left out)"
+                  + ("; 2 months because your income is irregular." if irregular_default else "; you chose it." if sf.get("cushion_source") == "user" else ".")]
+    return {"headline": m(cents), "answer": answer, "facts": facts, "method": method}
 
 
 def localize_health_zh(a: dict) -> dict:
@@ -489,7 +576,7 @@ def localize_health_zh(a: dict) -> dict:
     m = lambda c: fmt(c, cur)
     notes: list[str] = []
     if p.get("cushion_months") is not None:
-        tail = "，缓冲很扎实" if p["cushion_months"] >= 6 else "，低于常见的一到三个月缓冲" if p["cushion_months"] < 3 else ""
+        tail = "，缓冲很扎实" if p["cushion_months"] >= 6 else "，低于常见的三到六个月缓冲" if p["cushion_months"] < 3 else ""
         notes.append(f"你的现金可以覆盖 {p['cushion_months']} 个月的必需开支{tail}")
     if p.get("savings_rate") is not None:
         notes.append(f"你大约能存下收入的 {p['savings_rate']}%" if p["savings_rate"] >= 0 else f"你的支出大约比收入多 {-p['savings_rate']}%")
@@ -617,41 +704,21 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         return res
 
     if q.intent == "afford":
-        avail = o["cash"]["available_cents"]
-        horizon = as_of + timedelta(days=q.days)
-        due = [u for u in o["upcoming"] if date.fromisoformat(u["next_date"]) <= horizon and f'{u["account_id"]}|{u["merchant"]}' not in hidden_set]
-        due_total = sum(u["amount_cents"] for u in due)
-        safe = max(0, avail - due_total)
-        res["facts"] = [{"label": "Cash available", "value": m(avail)}, {"label": f"Bills due by {_day(horizon)}", "value": m(due_total)}, {"label": "Safe to spend", "value": m(safe)}]
-        res["method"] = [
-            "Cash available is the spendable balance of your checking and savings, leaving out CDs, HSAs and accounts named for taxes.",
-            f"Subtracted every recurring bill expected from {_day(as_of)} to {_day(horizon)} ({len(due)} payment{'s' if len(due) != 1 else ''}).",
-            "Expected income is not counted, so this is the cautious number.",
-        ]
-        res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"]} for u in due[:8]]
+        zh = chinese(question)
+        sf = safe_for(o, txns, hidden_set)
+        res["items"] = [{"merchant": b["merchant"], "logo": b.get("logo"), "date": b["date"], "amount_cents": b["cents"]} for b in sf["bills"][:8]]
         if q.amount_cents is None:
-            cushion = o["cash"].get("cushion_cents") or 0
-            free = safe - cushion
-            if cushion:
-                res["facts"].append({"label": "Safety cushion (3 months of essentials)", "value": m(cushion)})
-                res["facts"].append({"label": "Free to spend", "value": m(max(0, free))})
-                res["method"].insert(2, "The safety cushion is three months of your usual essentials (housing, utilities, loans, insurance, groceries, transport and so on), kept aside before anything counts as free.")
-            res["headline"] = m(max(0, free))
-            if not cushion:
-                res["answer"] = f"You can safely spend about {m(safe)} until {_day(horizon)} after the {len(due)} bills due by then."
-            elif free > 0:
-                res["answer"] = (f"About {m(free)} is free to spend. That's after the {len(due)} bills due by {_day(horizon)} ({m(due_total)}) "
-                                 f"and a three-month safety cushion of {m(cushion)}.")
-            else:
-                res["answer"] = (f"Your bills through {_day(horizon)} are covered, with {m(safe)} left; that sits inside the three-month safety cushion "
-                                 f"of {m(cushion)}, so there's nothing truly spare right now. Small, planned spending is fine; hold off on big extras.")
+            res.update(safe_answer(sf, cur, zh, question))
+            res["_ctx"] = {"safe": sf}
             return res
-        a = advisor.purchase(o, txns, q.amount_cents, q.days, due_total, q.category, q.subcategory, q.merchant.title() if q.merchant else None)
-        if chinese(question):
+        a = advisor.purchase(o, txns, q.amount_cents, q.category, q.subcategory, q.merchant.title() if q.merchant else None, safe=sf)
+        if zh:
             a = localize_purchase_zh(a, q, cur)
         res.update({k: a[k] for k in ("verdict", "headline", "answer", "facts")})
-        res["_ctx"] = {"purchase": a["data"]}
-        res["method"] = a["method"] + res["method"][2:]
+        res["_ctx"] = {"purchase": a["data"], "safe": sf}
+        res["method"] = a["method"] + [
+            "可用现金是支票和储蓄账户里可以花的余额，不含定期存款、HSA 和名字里带“税”的账户。" if zh else
+            "Cash available is the spendable balance of your checking and savings, leaving out CDs, HSAs and accounts named for taxes."]
         return res
 
     if q.intent == "health":
@@ -836,15 +903,23 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
 
     if q.intent == "cash":
         c = o["cash"]
+        sf = safe_for(o, txns, hidden_set)
+        until = date.fromisoformat(sf["until"])
         res["headline"] = m(c["available_cents"])
         if chinese(question):
-            res["answer"] = f"你现在有 {m(c['available_cents'])} 可动用现金；未来30天预计还有 {m(c['due_30_cents'])} 账单。"
-            res["facts"] = [{"label": "可用现金", "value": m(c["available_cents"])}, {"label": "已预留（CD、HSA、税务）", "value": m(c["reserved_cents"])}, {"label": "未来30天账单", "value": m(c["due_30_cents"])}]
-            res["method"] = ["可用现金是主要币种下支票和储蓄账户的可花余额；预留账户单独列出。"]
+            res["answer"] = (f"你现在有 {m(c['available_cents'])} 可动用现金；未来30天预计还有 {m(c['due_30_cents'])} 账单。"
+                             f"扣掉{zh_day(until)}前的账单" + ("、预留税款" if sf["self_employed"] else "") + f"和安全垫后，能放心花的是 {m(sf['cents'])}。")
+            res["facts"] = [{"label": "可用现金", "value": m(c["available_cents"])}, {"label": "已预留（CD、HSA、税务）", "value": m(c["reserved_cents"])},
+                            {"label": "未来30天账单", "value": m(c["due_30_cents"])}, {"label": f"{zh_day(until)}前能放心花", "value": m(sf["cents"])}]
+            res["method"] = ["可用现金是主要币种下支票和储蓄账户的可花余额；预留账户单独列出。",
+                             "能放心花 = 现金 − 下次进账前到期的账单 − 预留税款（仅自己交税的人）− 安全垫。"]
         else:
-            res["answer"] = f"You have {m(c['available_cents'])} available to spend, with {m(c['due_30_cents'])} in bills expected over the next 30 days."
-            res["facts"] = [{"label": "Available", "value": m(c["available_cents"])}, {"label": "Set aside (CDs, HSA, tax)", "value": m(c["reserved_cents"])}, {"label": "Bills next 30 days", "value": m(c["due_30_cents"])}]
-            res["method"] = ["Available is the spendable balance of checking and savings in the main currency; reserved accounts are shown separately."]
+            res["answer"] = (f"You have {m(c['available_cents'])} in cash, with {m(c['due_30_cents'])} in bills expected over the next 30 days. "
+                             f"After the bills due by {_day(until)}" + (", tax set aside" if sf["self_employed"] else "") + f" and your safety cushion, {m(sf['cents'])} is safe to spend.")
+            res["facts"] = [{"label": "Available", "value": m(c["available_cents"])}, {"label": "Set aside (CDs, HSA, tax)", "value": m(c["reserved_cents"])},
+                            {"label": "Bills next 30 days", "value": m(c["due_30_cents"])}, {"label": f"Safe to spend until {_day(until)}", "value": m(sf["cents"])}]
+            res["method"] = ["Available is the spendable balance of checking and savings in the main currency; reserved accounts are shown separately.",
+                             "Safe to spend = cash − bills due before your next income − tax set aside (only if you pay your own tax) − safety cushion."]
         return res
 
     if q.intent == "bills":
