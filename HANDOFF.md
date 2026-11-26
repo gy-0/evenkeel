@@ -1,6 +1,6 @@
 # Plainsight handoff
 
-State as of 2026-11-23, for whoever picks this up next (Claude Code).
+State as of 2026-11-26, for whoever picks this up next (any agent, local or cloud).
 
 ## What it is
 
@@ -9,7 +9,7 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 - Live: https://plainsight.gaoyuan.work (custom domain, attached to the Vercel project; DNS is a CNAME in Cloudflare, where gaoyuan.work is hosted, to `7d148d9006bc247a.vercel-dns-017.com`). Fallback: https://plainsight-realgaoyuans-projects.vercel.app
 - The app was renamed from Evenkeel to Plainsight. The GitHub repo (`gy-0/evenkeel`, until the owner renames it) and the token-sealing salt keep the old name; `PLAINSIGHT_*` env vars fall back to `EVENKEEL_*`, and the browser migrates `evenkeel.*` localStorage keys once.
 - Repo: https://github.com/gy-0/evenkeel
-- PR https://github.com/gy-0/evenkeel/pull/2 is merged into `main`. Later work (Ask, CI, Plainsight rename) is on branch `claude/confident-galileo-xt0z91`, and production is deployed manually from the current tip of that branch; it is not merged into `main` yet.
+- Everything through PR https://github.com/gy-0/evenkeel/pull/4 is merged into `main` (security hardening, Monthly Brief, Planner & Scenarios, privacy-safe share cards, in-app EN/ZH i18n, opt-in FX reference view, Ask reliability fixes, deposit-pattern answers, and the ranked "next best money moves" action plan). Production is deployed from the tip of `main` with `vercel deploy --prod`; a fresh cloud agent should branch off `main`.
 
 ## Layout
 
@@ -17,6 +17,8 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 | --- | --- |
 | `backend/plainsight/app.py` | FastAPI app. `/api/overview` (sources `plaid`, `demo`, `csv`), `/api/analyze` (Paycheck engine), `/api/plaid/{status,link-token,connect,remove}` |
 | `backend/plainsight/ask.py` | Ask: rules (or an optional LLM) turn a question into a typed query; the answer is integer-cent math over the overview |
+| `backend/plainsight/agent.py` | Tool-calling agent loop behind Ask (DeepSeek): typed tools, per-tool deterministic math, DSML/XML tool-markup leak interception, duplicate-call dedup |
+| `backend/plainsight/review.py` | Monthly briefs, silent-leaks audit, idle-cash/debt optimizer inputs, ranked next-best-money-moves `actions`, share-card highlights, reference FX table |
 | `backend/plainsight/ai.py` | Optional OpenAI-compatible LLM client, DeepSeek by default. No Anthropic dependency: the owner does not want to pay for the Claude API |
 | `backend/plainsight/money.py` | Deterministic overview math: net worth, cash vs bills, cash flow, spending by category, recurring detection, insights, `smoothing_rows()` |
 | `backend/plainsight/plaid.py` | Small `httpx` Plaid client; Sandbox one-tap banks map to synthetic households via `user_custom` |
@@ -24,7 +26,11 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 | `backend/plainsight/engine.py` | Income smoothing engine (integer cents, unchanged from PR #1 apart from small fixes) |
 | `backend/plainsight/vault.py` | Fernet-seals Plaid access tokens; the sealed token lives in the browser's localStorage. No database |
 | `backend/plainsight/csvimport.py` | Locale-aware CSV import (decimal comma, DD/MM, headerless Canadian bank exports) |
-| `frontend/src/App.tsx` | Shell and tabs: Home, Accounts, Activity, Bills, Paycheck, Privacy |
+| `frontend/src/App.tsx` | Shell and tabs: Home, Monthly brief, Planner, Accounts, Activity, Bills, Paycheck, Privacy, Settings |
+| `frontend/src/pages/Planner.tsx` | Idle Cash Radar, debt payoff simulator (avalanche/snowball), 24-month life decision sandbox |
+| `frontend/src/components/ActionPlanCard.tsx` | Ranked next-best-money-moves card on Overview, deep-links into Planner/Recurring/Activity |
+| `frontend/src/components/ShareCardDialog.tsx` | Privacy-safe share card studio (hides absolute amounts by default, Canvas-rendered PNG, 3 themes) |
+| `frontend/src/i18n.ts` | App-wide EN/ZH language state and copy |
 | `frontend/src/Ask.tsx` | Ask card on Home |
 | `frontend/e2e/` | Playwright end-to-end tests (`npm run e2e`, needs `npm run build` first) |
 | `.github/workflows/ci.yml` | pytest, type-check/build, Playwright on every push and PR |
@@ -36,8 +42,8 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 ```bash
 pip install -r backend/requirements.txt
 cd frontend && npm ci && npm run build && cd ..
-cd backend && python3 -m pytest          # 148 tests
-cd frontend && npm run build && npm run e2e   # 29 Playwright tests
+cd backend && python3 -m pytest          # 169 tests
+cd frontend && npm run build && npm run e2e   # 41 Playwright tests
 cd backend && python3 -m uvicorn plainsight.app:app --port 8000
 ```
 
@@ -45,9 +51,9 @@ Without `PLAID_CLIENT_ID` / `PLAID_SECRET` the Plaid buttons are hidden and demo
 
 ## Deploy
 
-Vercel project `plainsight` (formerly `evenkeel`; id `prj_6WL7hSnv25ypb0pDicmr2YMPxotJ`) in the personal scope `realgaoyuans-projects` (team id `team_KRfTts3bP4MhtyRY1vIkSlgm`). The repository root deploys as is (`app.py`, `requirements.txt`, `vercel.json`). DNS for plainsight.gaoyuan.work is a CNAME in Cloudflare (DNS only, not proxied). The project is not linked to Git, so a push does not deploy on its own; deploy a pushed commit with the Vercel connector's `create_deployment` (`gitSource` github `gy-0/evenkeel`, the branch and sha, `target: "production"`), which is how the Plainsight release went out. `vercel deploy --prod` from the repository root also works.
+Vercel project `plainsight` (formerly `evenkeel`; id `prj_6WL7hSnv25ypb0pDicmr2YMPxotJ`) in the personal scope `realgaoyuans-projects` (team id `team_KRfTts3bP4MhtyRY1vIkSlgm`). The repository root deploys as is (`app.py`, `requirements.txt`, `vercel.json`). DNS for plainsight.gaoyuan.work is a CNAME in Cloudflare (DNS only, not proxied). The project is not linked to Git, so a push does not deploy on its own. Options: (1) connect the GitHub repo in the Vercel dashboard for push-to-deploy and PR previews (requires the owner's browser oauth once); (2) any machine with a `VERCEL_TOKEN` can run `vercel deploy --prod` from the repo root — the project/team ids live in `.vercel/project.json`, which is gitignored, so a fresh clone needs `vercel link` (non-interactive: `vercel link --yes --project plainsight` with the token's scope, or commit a copy of project.json); (3) the Vercel connector's `create_deployment` with `gitSource` github `gy-0/evenkeel`, branch and sha, `target: "production"`. Tests and demo mode need no secrets: pytest, the vite build and all 41 Playwright tests run against synthetic households without Plaid/LLM keys.
 
-Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`. Optional: `PLAINSIGHT_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `PLAINSIGHT_LLM_API_KEY` or `DEEPSEEK_API_KEY` (+ optional `PLAINSIGHT_LLM_BASE_URL`, `PLAINSIGHT_LLM_MODEL`; question routing, inflow labels and explanation wording only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
+Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=production`, `PLAINSIGHT_PLUS_USERS=*` (every signed-in user is treated as Plus while billing is not yet enforced; set to the owner's user id when real paid gating should apply). Optional: `PLAINSIGHT_SEAL_KEY` (otherwise derived from `PLAID_SECRET`; changing either invalidates every saved browser connection), `PLAINSIGHT_LLM_API_KEY` or `DEEPSEEK_API_KEY` (+ optional `PLAINSIGHT_LLM_BASE_URL`, `PLAINSIGHT_LLM_MODEL`; question routing, inflow labels and explanation wording only, never amounts). Vercel Authentication is turned off on the project so the URL is public.
 
 Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 holds the password, 2FA seed and recovery code in his password manager.
 
