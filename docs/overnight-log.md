@@ -2,6 +2,18 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 64 — Dark-mode merchant logos
+
+**What changed.** Hue-mapped fallback logos (the pastel disc for a merchant with no brand asset) no longer glow white in dark mode: same hue, deepened ground, lightened letter.
+
+## Batch 65 — A daily pace only when a window is long enough for one
+
+**Why.** "About C$2,235 a day" was arithmetically true for Priya — C$6,705 over three days until salary — and read as absurd: the exact kind of number that makes a money product feel tone-deaf.
+
+**What changed.** The per-day figure shows only when the window runs five days or more; over a shorter window the total is the honest frame. Arithmetic unchanged — only the telling. Regression test pins both branches.
+
+**Verified.** E2E 108 passed, backend 323 passed. Deployed to production.
+
 ## Batch 62 — Craft sweep: greeting, subnav edges
 
 **Why.** The screenshot sweep found small accidental-looking moments: the Chinese greeting leaked the persona's whole title (comma-split only handled half-width), and the scrolling section tabs cut their last label with no signal more exists.
