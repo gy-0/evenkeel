@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, safe_for
+from .money import CATEGORY_NAMES, counts_as_flow, safe_for, is_income
 
 ESSENTIAL = {"RENT_AND_UTILITIES", "LOAN_PAYMENTS", "MEDICAL", "GENERAL_SERVICES", "GOVERNMENT_AND_NON_PROFIT", "TRANSPORTATION", "BANK_FEES"}
 SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}
@@ -54,8 +54,8 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
     inc, out, ess, tax = [], [], [], []
     for start, end in spans:
         rows = [t for t in txns if start.isoformat() <= t["date"] <= end.isoformat() and counts_as_flow(t) and not t.get("pending")]
-        inc.append(sum(t["amount_cents"] for t in rows if t["amount_cents"] > 0 and t["category"] == "INCOME"))
-        spend = [t for t in rows if not (t["category"] == "INCOME" and t["amount_cents"] > 0)]
+        inc.append(sum(t["amount_cents"] for t in rows if is_income(t)))
+        spend = [t for t in rows if not is_income(t)]
         out.append(-sum(t["amount_cents"] for t in spend))
         ess.append(-sum(t["amount_cents"] for t in spend if _essential(t)))
         tax.append(-sum(t["amount_cents"] for t in spend if t["category"] == "GOVERNMENT_AND_NON_PROFIT"))

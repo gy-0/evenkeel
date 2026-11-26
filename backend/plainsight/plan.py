@@ -7,14 +7,14 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .advisor import _matches, _month
-from .money import CATEGORY_NAMES, NEUTRAL, counts_as_flow, is_card_payment, merchant_key, next_charge, pretty_merchant, recurring
+from .money import CATEGORY_NAMES, NEUTRAL, counts_as_flow, is_card_payment, is_income, merchant_key, next_charge, pretty_merchant, recurring
 
 
 def paychecks(txns: list[dict], as_of: date) -> list[dict]:
     """Income that arrives on a steady rhythm (salary, regular client retainers). Irregular income is left out on
     purpose: a forecast that counts money that may not come is worse than one that's cautious."""
     flipped = [{**t, "amount_cents": -t["amount_cents"], "category": "GENERAL_SERVICES"} for t in txns
-               if t["amount_cents"] > 0 and t["category"] == "INCOME" and not t.get("pending")]
+               if is_income(t) and not t.get("pending")]
     return [{**r, "category": "INCOME"} for r in recurring(flipped, as_of) if not r["variable"] or r["cadence"] != "monthly"]
 
 
@@ -67,8 +67,10 @@ def deposit_kind(t: dict) -> str | None:
         return "refund"
     if t["category"] in NEUTRAL:
         return "reimbursement" if P2P_INFLOW.search(text) else None
-    if t["category"] == "INCOME":
+    if is_income(t):
         return "income"
+    if t["category"] == "INCOME":
+        return None  # filed as income by the bank but corrected or money-back: never a deposit pattern
     return "other"
 
 

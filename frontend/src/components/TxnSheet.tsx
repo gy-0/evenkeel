@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { cadenceName, manageLabel, merchantName, tipText } from "@/lib/zh";
 
 export type MerchantInfo = { domain: string | null; website: string | null; name?: string; manage_url: string | null; manage_label: string | null; phone: string | null; tip: string | null; search_url: string };
-type Edit = { id: string; category?: string; merchant?: string; note?: string };
+type Edit = { id: string; category?: string; merchant?: string; note?: string; income?: boolean | null };
 type Rule = { match: string; category?: string; merchant?: string };
 
 const key = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, " ").trim().split(" ").filter((w) => w.length > 2).slice(0, 2).join(" ");
@@ -145,6 +145,11 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                 </section>
               )}
 
+              {/* Money in: is it income you earned? The answer changes safe-to-spend, tax set-aside and deposit rhythms. */}
+              {t.amount_cents > 0 && !t.pending && (
+                <IncomeSection t={t} zh={zh} L={L} onEdit={onEdit} onSignUp={() => { onClose(); onSignUp(); }} />
+              )}
+
               {/* Things to do */}
               <section>
                 <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Actions", "可以做什么")}</p>
@@ -170,6 +175,60 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** For money in: what Plainsight currently counts it as, and the member's one-tap correction.
+ *  The bank files every deposit as it sees fit; a tax refund or a rebate counted as income inflates the
+ *  safe-to-spend number, the tax set-aside and the deposit rhythm — so the member's word wins everywhere. */
+function IncomeSection({ t, zh, L, onEdit, onSignUp }: {
+  t: Txn; zh: boolean; L: (en: string, cn: string) => string; onEdit?: (e: Edit) => Promise<void>; onSignUp: () => void;
+}) {
+  const tx = t as Txn & { income?: boolean; income_override?: boolean };
+  const [busy, setBusy] = useState(false);
+  const counts = tx.income ?? (t.category === "INCOME");
+  const corrected = tx.income_override !== undefined;
+  const set = async (income: boolean | null) => {
+    if (!onEdit) { onSignUp(); return; }
+    setBusy(true);
+    try { await onEdit({ id: t.id, income }); } finally { setBusy(false); }
+  };
+  return (
+    <section className={cn("rounded-2xl border p-4", corrected ? "border-emerald-200 bg-emerald-50/50 dark:border-emerald-400/20 dark:bg-emerald-400/5" : "bg-muted/30")}>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-xs font-medium text-muted-foreground">{L("Money in", "进账")}</p>
+        {corrected && (
+          <button onClick={() => set(null)} disabled={busy} className="text-[11px] text-muted-foreground underline-offset-2 hover:underline">
+            {L("back to the bank's filing", "恢复银行原始分类")}
+          </button>
+        )}
+      </div>
+      <p className="mt-1.5 text-sm leading-snug">
+        {counts
+          ? (corrected
+            ? L("You confirmed this is income you earned. It counts toward income, tax set-aside and deposit rhythms.", "你已确认这是挣的收入。它会计入收入、预留税款和进账规律。")
+            : L("Your bank filed this as income, so it counts toward income, tax set-aside and deposit rhythms. Is that right?",
+                "银行把这笔钱记为收入，所以它会计入收入、预留税款和进账规律。对吗？"))
+          : (corrected
+            ? L("You marked this as not income — a refund, a transfer or money passed through. It's out of every income figure.", "你标记了这不是收入——退款、转账或经手的钱。所有收入数字都不含它。")
+            : L("This isn't counted as income. If it's money you earned, say so and your income figures will count it.",
+                "这笔钱没有计入收入。如果这是你挣的，说一声，收入数字就会算上它。"))}
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button disabled={busy} onClick={() => set(true)}
+          className={cn("rounded-xl border px-3 py-2 text-sm font-medium transition-colors",
+            counts && corrected ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+              : "bg-card hover:border-emerald-500/40 hover:bg-emerald-50/60 dark:hover:bg-emerald-400/5")}>
+          {counts && corrected ? "✓ " : ""}{L("It's income", "这是收入")}
+        </button>
+        <button disabled={busy} onClick={() => set(false)}
+          className={cn("rounded-xl border px-3 py-2 text-sm font-medium transition-colors",
+            !counts && corrected ? "border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+              : "bg-card hover:border-amber-500/40 hover:bg-amber-50/60 dark:hover:bg-amber-400/5")}>
+          {!counts && corrected ? "✓ " : ""}{L("It isn't", "不是收入")}
+        </button>
+      </div>
+    </section>
   );
 }
 

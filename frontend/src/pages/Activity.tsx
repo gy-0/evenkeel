@@ -77,9 +77,9 @@ const KIND_CHIPS: { id: KindFilter; label: string; zh: string }[] = [
   { id: "transfers", label: "Transfers", zh: "转账" },
 ];
 
-export default function Activity({ d, initialAccount, initialQuery, initialCategory, onEdit, onRule, onSignUp, onAsk }: {
-  d: Overview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null;
-  onEdit?: (edit: { id: string; category?: string; merchant?: string; note?: string }) => Promise<void>;
+export default function Activity({ d, initialAccount, initialQuery, initialCategory, initialKind, onEdit, onRule, onSignUp, onAsk }: {
+  d: Overview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null; initialKind?: KindFilter | null;
+  onEdit?: (edit: { id: string; category?: string; merchant?: string; note?: string; income?: boolean | null }) => Promise<void>;
   onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: () => void; onAsk?: (q: string) => void;
 }) {
   const cur = d.currency;
@@ -89,7 +89,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   const [q, setQ] = useState(initialQuery ?? "");
   const [cat, setCat] = useState(initialCategory ?? ALL);
   const [acct, setAcct] = useState(initialAccount ?? ALL);
-  const [kind, setKind] = useState<KindFilter>("all");
+  const [kind, setKind] = useState<KindFilter>(initialKind ?? "all");
   const [tf, setTf] = useState<TimeFilter>("all");
   const [limit, setLimit] = useState(60);
 

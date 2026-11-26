@@ -21,9 +21,10 @@ const DISMISSED = "plainsight.dismissed-attention.v1";
 
 export type NeedItem = { key: string; kind: string; title: string; body: string; icon?: typeof AlertTriangle; tone?: string; onOpen?: () => void };
 
-/** Turns the backend's alerts into "needs you" rows, in the app's language. */
-export const attentionItems = (items: Attention[], zh: boolean): NeedItem[] =>
-  items.map((a) => ({ key: a.dedupe, kind: a.kind, title: zh ? a.title_zh ?? a.title : a.title, body: zh ? a.body_zh ?? a.body : a.body }));
+/** Turns the backend's alerts into "needs you" rows, in the app's language. Items with a cta open wherever `open` sends them. */
+export const attentionItems = (items: Attention[], zh: boolean, open?: (cta: string) => void): NeedItem[] =>
+  items.map((a) => ({ key: a.dedupe, kind: a.kind, title: zh ? a.title_zh ?? a.title : a.title, body: zh ? a.body_zh ?? a.body : a.body,
+    onOpen: a.cta && open ? () => open(a.cta!) : undefined }));
 
 /** At most three things that want a decision today. Swiping one away keeps it away on this device. */
 export function NeedsYou({ items, max = 3 }: { items: NeedItem[]; max?: number }) {

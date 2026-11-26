@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from .advisor import HIGH_APR, _essential, profile
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, pretty_merchant
+from .money import CATEGORY_NAMES, counts_as_flow, is_income, pretty_merchant
 
 YEARLY_MULT = {"weekly": 52, "every 2 weeks": 26, "twice a month": 24, "monthly": 12, "quarterly": 4, "yearly": 1}
 TAX_FEE_CATS = {"GOVERNMENT_AND_NON_PROFIT", "BANK_FEES"}
@@ -323,7 +323,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             continue
         ym = t["date"][:7]
         by_month_txns[ym].append(t)
-        if not (t["category"] == "INCOME" and t["amount_cents"] > 0):
+        if not is_income(t):
             by_month_cat[ym][t["category"]] -= t["amount_cents"]
 
     all_months = [f["month"] for f in cash_flow]
@@ -336,7 +336,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
         prior_months = [m for m in all_months[max(0, idx - 3):idx] if not cash_flow[all_months.index(m)]["partial"]]
 
         m_txns = by_month_txns.get(ym, [])
-        spend_txns = [t for t in m_txns if not (t["category"] == "INCOME" and t["amount_cents"] > 0)]
+        spend_txns = [t for t in m_txns if not is_income(t)]
         tax_fees = -sum(t["amount_cents"] for t in spend_txns if t["category"] in TAX_FEE_CATS)
         essentials = -sum(t["amount_cents"] for t in spend_txns if _essential(t) and t["category"] not in TAX_FEE_CATS)
         flexible = max(0, f["spending_cents"] - essentials - tax_fees)

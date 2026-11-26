@@ -27,9 +27,9 @@ const ASK_EXAMPLES = ["Can I afford a $1,199 iPhone right now?", "What bills are
  * Today: one number (what's safe to spend before money comes in next), the next two weeks, at most three
  * things that want a decision, and a way to ask. Everything else lives in Money and Plan.
  */
-export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecurring }: {
+export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecurring, onMoneyIn }: {
   d: Overview; safe: SafeToSpend; onTab: (t: Tab) => void; hidden: string[]; onAsk: (q: string) => void;
-  onCategory?: (catName: string) => void; onRecurring?: (key: string) => void;
+  onCategory?: (catName: string) => void; onRecurring?: (key: string) => void; onMoneyIn?: () => void;
 }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
@@ -42,9 +42,12 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   const who = (d.source.kind === "account" ? d.member?.name : (zh ? d.source.persona?.name_zh : undefined) ?? d.source.persona?.name)?.split(",")[0]?.trim();
   const name = who && who !== "Plainsight member" ? who : null;
 
+  const onCta = (cta: string) => {
+    if (cta === "review_income") onMoneyIn?.();   // Activity filtered to money in: confirm each one in its sheet
+  };
   const move = d.review?.actions?.items[0];
   const needs: NeedItem[] = [
-    ...attentionItems(d.attention ?? [], zh),
+    ...attentionItems(d.attention ?? [], zh, onCta),
     ...(move ? [{
       key: `move:${move.id}`, kind: "move", icon: Sparkles, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
       title: zh ? move.title_zh : move.title,

@@ -82,6 +82,8 @@ def apply_edits(rows: list[dict], prefs: dict) -> None:
                 t["merchant"] = e["merchant"]
             if e.get("note"):
                 t["note"] = e["note"]
+            if "income" in e:
+                t["_income"] = bool(e["income"])  # the member's word wins over the bank's filing, everywhere
             t["edited"] = True
 
 
@@ -105,6 +107,7 @@ def build(u: dict) -> dict:
     o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings) if fetched else \
         money.overview([], [], [], "USD", date.today(), settings=settings)
     o["source"] = {**o.get("source", {"kind": "plaid"}), "kind": "account", "env": plaid.env()}
+    o["corrections"] = True  # members can confirm and correct income; attention items may ask them to
     o["member"] = {**public_user(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
                    "asks_used": _asks_used(u["id"]), "banks": len(rows),
                    "synced_at": max((r.get("synced_at") or 0 for r in rows), default=None)}
@@ -242,7 +245,7 @@ def my_remove(item_id: str, request: Request):
 
 class Prefs(BaseModel):
     hidden: list[str] | None = Field(default=None, max_length=300)
-    edit: dict | None = None        # {"id": txn id, "category"?, "merchant"?, "note"?} ; empty fields clear
+    edit: dict | None = None        # {"id": txn id, "category"?, "merchant"?, "note"?, "income"?: bool|null} ; empty fields clear
     rule: dict | None = None        # {"match", "category"?, "merchant"?}
     remove_rule: int | None = None
     goals: list[dict] | None = Field(default=None, max_length=20)
@@ -263,6 +266,9 @@ def my_prefs(req: Prefs, request: Request):
         p["hidden"] = [str(h)[:200] for h in req.hidden]
     if req.edit and req.edit.get("id"):
         e = {k: str(v)[:80] for k, v in req.edit.items() if k in ("category", "merchant", "note") and v}
+        # Income confirmation is its own axis: true = this is money I earned, false = it isn't, null/absent = back to the bank's filing.
+        if "income" in req.edit and req.edit["income"] is not None:
+            e["income"] = bool(req.edit["income"])
         edits = dict(p.get("edits", {}))
         if e:
             if len(edits) >= 500 and str(req.edit["id"])[:128] not in edits:

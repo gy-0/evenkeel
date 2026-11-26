@@ -91,6 +91,8 @@ export type Account = {
 export type Txn = {
   id: string; account_id: string; account_name: string; date: string; name: string; merchant: string | null; amount_cents: number;
   category: string; category_name: string; subcategory: string | null; pending: boolean; logo?: string | null; currency?: string;
+  income?: boolean;           // money in: whether it counts as income earned (bank filing plus any correction)
+  income_override?: boolean;  // the member's own answer, when they confirmed or corrected it
 };
 export type Recurring = {
   merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
@@ -208,7 +210,7 @@ export type SafeToSpend = {
   provisional: boolean; provisional_reason: string | null; provisional_reason_zh: string | null;
   settings: { tax: TaxSetting; cushion_months: number | null; hidden: string[] };
 };
-export type Attention = { kind: string; title: string; body: string; dedupe: string; title_zh?: string; body_zh?: string };
+export type Attention = { kind: string; title: string; body: string; dedupe: string; title_zh?: string; body_zh?: string; cta?: string };
 export type Notification = { id: string; kind: string; title: string; body: string; created_at: number; read: boolean };
 export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: string; name: string }[] };
 

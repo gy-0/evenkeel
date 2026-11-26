@@ -15,7 +15,7 @@ from datetime import date, timedelta
 
 from . import advisor, ai, plan, widgets
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, merchant_key, pretty_merchant, safe_for
+from .money import CATEGORY_NAMES, counts_as_flow, is_income, merchant_key, pretty_merchant, safe_for
 
 INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
@@ -643,7 +643,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         rows = []
         for t in txns:
             d = date.fromisoformat(t["date"])
-            if not (start <= d <= end) or not counts_as_flow(t) or (t["category"] == "INCOME" and t["amount_cents"] > 0):
+            if not (start <= d <= end) or not counts_as_flow(t) or is_income(t):
                 continue
             if q.merchant and q.merchant not in merchant_key(t.get("merchant") or t["name"]).split():
                 continue

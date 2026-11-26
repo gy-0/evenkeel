@@ -145,6 +145,27 @@ def counts_as_flow(t: dict) -> bool:
     return t["category"] not in NEUTRAL and not is_card_payment(t) and not t.get("pending")
 
 
+def is_income(t: dict) -> bool:
+    """Whether this transaction counts as money earned, everywhere it matters.
+
+    The bank's filing is the default; a member's explicit confirmation or correction always wins
+    (`t["_income"]` is set by apply_edits). Positive refunds, rebates and bank adjustments are never
+    income no matter how the bank filed them: counting them inflates the tax set-aside and the
+    deposit rhythm that safe-to-spend rests on."""
+    if t["amount_cents"] <= 0:
+        return False
+    over = t.get("_income")
+    if over is not None:
+        return bool(over)
+    if t["category"] != "INCOME":
+        return False
+    return not REFUND_INFLOW.search(f"{t.get('merchant') or ''} {t.get('name') or ''}")
+
+
+# Money-back wording: a positive transaction described this way is money returned, not earned.
+REFUND_INFLOW = re.compile(r"\b(refund|rebate|reversal|chargeback|cash\s*back|adjustment credit|return)\b|退货|退款|返现", re.I)
+
+
 # (name, median-gap range in days, months per step or None for day steps, charges per month, fewest charges)
 CADENCES = [
     ("weekly", (6, 8), None, 52 / 12, 3),
@@ -501,6 +522,10 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         t["currency"] = a["currency"] if a else currency
         t["on_credit"] = bool(a and a["group"] == "credit")
         t["logo"] = t.get("logo") or logos.url(logos.merchant_domain(t.get("merchant") or t["name"]))
+        if t["amount_cents"] > 0:
+            t["income"] = is_income(t)          # the effective answer, bank filing plus any member correction
+            if "_income" in t:
+                t["income_override"] = bool(t["_income"])  # kept on the row too: is_income reads it
     txns.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
     pair_card_payments(txns)
     # Transfers and card payoffs have no merchant: show the bank the money moves through.
@@ -550,7 +575,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         m = t["date"][:7]
         if m not in flows or not counts_as_flow(t):
             continue
-        if t["category"] == "INCOME" and t["amount_cents"] > 0:
+        if is_income(t):
             flows[m]["income"] += t["amount_cents"]
         else:
             flows[m]["spending"] -= t["amount_cents"]
@@ -688,6 +713,16 @@ def _is_wage(t: dict) -> bool:
     return (t.get("subcategory") or "").startswith("INCOME_WAGES") or bool(WAGES.search(f"{t.get('merchant') or ''} {t['name']}"))
 
 
+# Money-in that self-employment tax never rests on, however it was filed: tax refunds, dividends, interest,
+# pensions and benefits are taxed (or not) by their own rules, never by the quarterly-estimated rhythm this funds.
+NOT_SELF_EMPLOYMENT = ("INCOME_TAX_REFUND", "INCOME_DIVIDENDS", "INCOME_INTEREST", "INCOME_RETIREMENT_PENSION", "INCOME_UNEMPLOYMENT")
+
+
+def _self_employment_income(t: dict) -> bool:
+    sub = t.get("subcategory") or ""
+    return not any(sub.startswith(prefix) for prefix in NOT_SELF_EMPLOYMENT)
+
+
 def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict], txns: list[dict], essentials_cents: int,
                   irregular: bool, accounts: list[dict] | None = None, hidden: set[str] | list[str] | None = None,
                   tax: dict | None = None, cushion_months: float | None = None, irregular_unknown: bool = False) -> dict:
@@ -790,7 +825,7 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
             since = date.fromisoformat(max(paid))
         else:
             since = date(as_of.year, 3 * ((as_of.month - 1) // 3) + 1, 1) - timedelta(days=1)
-        base = sum(t["amount_cents"] for t in posted if t["amount_cents"] > 0 and t["category"] == "INCOME" and counts_as_flow(t)
+        base = sum(t["amount_cents"] for t in posted if is_income(t) and counts_as_flow(t) and _self_employment_income(t)
                    and since < date.fromisoformat(t["date"]) <= as_of and not _is_wage(t))
         tax_estimate = max(base * tax["rate_pct"] // 100, tax_due_in_window)
         tax_held = sum(a["balance_cents"] for a in accounts or [] if a.get("group") == "cash" and a.get("reserved")
@@ -897,7 +932,7 @@ def profile_prudence(o: dict, txns: list[dict]) -> tuple[int, bool, bool]:
         hist_days = (as_of - first).days + 1
         full_months = len([f for f in o.get("cash_flow", []) if not f.get("partial")])
         if not irregular and hist_days >= 45:
-            in_days = sorted(date.fromisoformat(t["date"]) for t in posted if t["amount_cents"] > 0 and t["category"] == "INCOME")
+            in_days = sorted(date.fromisoformat(t["date"]) for t in posted if is_income(t))
             if in_days:
                 gaps = [first] + in_days + [as_of]
                 longest = max((b - a).days for a, b in zip(gaps, gaps[1:]))

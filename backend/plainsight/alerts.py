@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .explain import money as fmt
-from .money import counts_as_flow, merchant_key
+from .money import counts_as_flow, is_income, merchant_key
 
 CAT_ZH = {"Food & drink": "餐饮", "Shopping": "购物", "Entertainment": "娱乐", "Travel": "旅行", "Transportation": "交通", "Health": "医疗健康",
           "Personal care": "个人护理", "Home": "家居", "Services & subscriptions": "服务与订阅", "Rent & utilities": "房租水电",
@@ -109,10 +109,27 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
 
     # Paycheck (or client payment) landed.
     for t in o.get("transactions", []):
-        if t["amount_cents"] >= 50_000 and t["category"] == "INCOME" and (t.get("currency") or cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():
+        if t["amount_cents"] >= 50_000 and is_income(t) and (t.get("currency") or cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():
             out.append({"kind": "income", "title": "Money in", "body": f"{m(t['amount_cents'])} from {(t.get('merchant') or t['name'])[:40]} landed.",
                         "title_zh": "钱到账了", "body_zh": f"{(t.get('merchant') or t['name'])[:40]} 的 {m(t['amount_cents'])} 已到账。",
                         "dedupe": f"income:{t['id']}"})
+
+    # Money in that nobody has confirmed. The bank files every deposit as it sees fit; a tax refund, a rebate or a
+    # transfer someone forgot about counted as income inflates everything downstream. Only members can confirm or
+    # correct, so the item appears only where corrections are possible (corrections is set by me.build).
+    if o.get("corrections"):
+        cutoff = (today - timedelta(days=60)).isoformat()
+        unreviewed = [t for t in o.get("transactions", [])
+                      if t["amount_cents"] >= 2_000 and t["category"] == "INCOME" and "_income" not in t and not t.get("pending")
+                      and (t.get("currency") or cur) == cur and t["date"] >= cutoff]
+        if unreviewed:
+            total = sum(t["amount_cents"] for t in unreviewed)
+            out.append({"kind": "income_review", "title": f"Confirm {len(unreviewed)} deposit{'s' if len(unreviewed) != 1 else ''}",
+                        "body": f"{m(total)} came in recently. Is it all income you earned? Whatever is misfiled distorts your safe-to-spend and your tax set-aside.",
+                        "title_zh": f"确认 {len(unreviewed)} 笔进账",
+                        "body_zh": f"最近有 {m(total)} 进账。都是你挣的收入吗？记错的账会让能放心花的钱和预留税款失真。",
+                        "cta": "review_income",
+                        "dedupe": "income-review:" + ",".join(sorted(t["id"] for t in unreviewed))})
 
     # Monday recap of the past week.
     if today.weekday() == 0:
