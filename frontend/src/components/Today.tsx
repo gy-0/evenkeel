@@ -18,9 +18,9 @@ export const payer = (label: string) => pretty(label).replace(/\s+(payroll|dir(e
 /** "set aside: bills $2,668 · taxes $7,300 · cushion $6,970" — the tax part only when there is one. */
 export function setAsideParts(s: SafeToSpend, cur: string, zh: boolean): string[] {
   return [
-    `${zh ? "账单" : "bills"} ${money(s.bills_cents, cur)}`,
-    ...(s.tax_cents > 0 ? [`${zh ? "税" : "taxes"} ${money(s.tax_cents, cur)}`] : []),
-    ...(s.cushion_cents > 0 ? [`${zh ? "安全垫" : "cushion"} ${money(s.cushion_cents, cur)}`] : []),
+    `${zh ? "账单" : "bills"} ${money(s.bills_cents, cur)}`.replace(" ", "\u00a0"),
+    ...(s.tax_cents > 0 ? [`${zh ? "税" : "taxes"} ${money(s.tax_cents, cur)}`.replace(" ", "\u00a0")] : []),
+    ...(s.cushion_cents > 0 ? [`${zh ? "安全垫" : "cushion"} ${money(s.cushion_cents, cur)}`.replace(" ", "\u00a0")] : []),
   ];
 }
 
