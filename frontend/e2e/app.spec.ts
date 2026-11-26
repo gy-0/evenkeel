@@ -56,7 +56,7 @@ test("the landing Ask demo loads live calculated examples", async ({ page }) => 
   const response = await responsePromise;
   const data = await response.json();
   expect(data.examples).toHaveLength(3);
-  expect(data.examples[0].answer).toMatch(/\$200/);
+  expect(data.examples[0].answer).toMatch(/\$[\d,]+\.\d{2}/);  // real figures; the wording shifts with the demo's date
   await expect(page.getByLabel("Ask Plainsight, playing example questions")).toBeVisible();
 });
 
@@ -155,7 +155,7 @@ test("opening a demo explains what Plainsight found before the overview", async 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/\d+ transactions/)).toBeVisible();
   await page.getByRole("button", { name: "Explore the Overview" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Here's where your money stands" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)\.$/ })).toBeVisible();
 });
 
 test("demo household loads and every section renders", async ({ page }) => {
@@ -163,7 +163,7 @@ test("demo household loads and every section renders", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?demo=maya");
   await expect(page.getByText("Net worth").first()).toBeVisible();
-  for (const [name, heading] of [["Accounts", "Accounts"], ["Transactions", "Transactions"], ["Recurring", "Recurring"], ["Paycheck", "Paycheck"], ["Privacy", "Privacy & data"], ["Overview", "Here's where your money stands"]]) {
+  for (const [name, heading] of [["Accounts", "Accounts"], ["Transactions", "Transactions"], ["Recurring", "Recurring"], ["Paycheck", "Paycheck"], ["Privacy", "Privacy & data"], ["Overview", /^Good (morning|afternoon|evening)\.$/]] as [string, string | RegExp][]) {
     await nav(page, name).click();
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
@@ -179,7 +179,8 @@ test("planner stays reachable from the phone tab bar", async ({ page }) => {
 
 test("net worth chart: axes, ranges and scrubbing", async ({ page }) => {
   await page.goto("/?demo=maya");
-  const card = page.locator("[data-slot=card]").first();
+  await page.getByRole("button", { name: /Net worth/ }).first().click();
+  const card = page.getByRole("dialog").locator("[data-slot=card]").first();
   const ticks = card.locator(".recharts-cartesian-axis-tick-value");
   await expect(ticks.filter({ hasText: /^\$\d+k$/ }).first()).toBeVisible();
   await card.getByRole("radio", { name: "1Y" }).click();
@@ -319,13 +320,13 @@ test("create an account with a passkey, sign out and back in", async ({ page }) 
 
 test("demo overview shows the 30-day forecast, goals and editable transactions prompt", async ({ page }) => {
   await page.goto("/?demo=diego");
-  await expect(page.getByText("Next 30 days", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Counts paychecks from/)).toBeVisible();
+  await expect(page.getByText("The next two weeks", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Next money in:/)).toBeVisible();
   await page.getByRole("navigation", { name: "Sections" }).first().getByRole("button", { name: /^Transactions/ }).click();
   await page.getByPlaceholder("Search merchants").fill("spotify");
   await page.getByRole("button", { name: /Open transaction details for Spotify/ }).first().click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByRole("link", { name: /Manage plan at Spotify/ })).toHaveAttribute("href", /spotify\.com/);
+  await expect(sheet.getByRole("link", { name: /Manage plan/ }).first()).toHaveAttribute("href", /spotify\.com/);
   await expect(sheet.getByText("spotify.com", { exact: true })).toBeVisible();
   await sheet.getByRole("button", { name: "Rename or re-file" }).click();
   await expect(page.getByRole("dialog")).toContainText("Create a free account to rename");
@@ -382,8 +383,8 @@ test("overview spending bars, upcoming bills and quick goal caps work interactiv
 
   // Clicking an upcoming bill on Home opens its Recurring detail sheet directly
   await nav(page, "Overview").click();
-  const upcomingRow = page.getByText("Bills in the next 30 days").locator("../..").getByRole("button").nth(1);
-  await upcomingRow.click();
+  const ribbon = page.getByRole("region", { name: "The next two weeks" });
+  await ribbon.getByRole("button", { name: /Riverside/ }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Why Plainsight counts it");
 });
 
@@ -509,6 +510,6 @@ test("app supports in-app Chinese language toggle and opt-in FX reference view",
   await page.locator("aside").getByRole("button", { name: "切换到中文" }).click();
   await expect(page.locator("aside")).toContainText("决策沙盘");
   await page.locator("aside").getByRole("button", { name: /^总览/ }).click();
-  await expect(page.getByRole("heading", { name: "你的财务全景" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /好。$/ })).toBeVisible();
   await expect(page.getByText("问问 Plainsight")).toBeVisible();
 });

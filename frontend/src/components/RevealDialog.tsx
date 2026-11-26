@@ -38,7 +38,7 @@ export default function RevealDialog({ d, bank, open, onClose }: { d: Overview; 
               <div className="flex -space-x-2.5">
                 {institutions.slice(0, 5).map((i) => <MerchantLogo key={i.id} name={i.name} logo={i.logo} className="size-10 ring-2 ring-[#0a2540]" />)}
               </div>
-              {demo && <span className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-white/60">Demo</span>}
+              {demo && <span className="rounded-full border border-white/15 px-2.5 py-1 text-xs font-medium text-white/60">Demo</span>}
             </div>
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
               <div>
@@ -48,7 +48,7 @@ export default function RevealDialog({ d, bank, open, onClose }: { d: Overview; 
                 <DialogDescription className="mt-2 text-white/62">Here's what Plainsight found.</DialogDescription>
               </div>
               <div className="text-left sm:text-right">
-                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/45">Net worth</p>
+                <p className="text-xs font-medium text-white/45">Net worth</p>
                 <p className="mt-1 font-display text-[38px] leading-none text-white sm:text-[48px]"><Odometer value={money(d.net_worth.net_cents, d.currency)} /></p>
               </div>
             </div>

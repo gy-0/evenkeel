@@ -53,14 +53,14 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                 tab === n.id ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
               <n.icon className={cn("size-4", tab === n.id ? "text-emerald-300" : "")} strokeWidth={tab === n.id ? 2.2 : 1.8} />
               <span className="flex-1 text-left">{navLabel(n)}</span>
-              {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[10px] font-semibold tracking-wide text-emerald-200">PLUS</Badge>}
+              {n.plus && <Badge variant="secondary" className="h-5 border border-emerald-300/30 bg-transparent px-1.5 text-[11px] font-medium text-emerald-200">Plus</Badge>}
             </button>
           ))}
         </nav>
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-3">
           {institutions.length > 0 && (
             <>
-              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-white/40">{zh ? "已连接机构" : "Institutions"}</p>
+              <p className="px-3 pb-1.5 text-xs font-medium text-white/40">{zh ? "已连接机构" : "Institutions"}</p>
               <ul>
                 {institutions.map((i) => (
                   <li key={i.id}>

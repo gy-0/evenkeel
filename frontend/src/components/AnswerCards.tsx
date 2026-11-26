@@ -22,7 +22,7 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
       {cards.map((c, i) => (
         <motion.section key={c.id} initial={live ? { opacity: 0, y: 10 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: live ? 0.35 + i * 0.12 : 0, duration: 0.45, ease }}
           className={cn("answer-card rounded-xl border bg-card p-4 shadow-[0_1px_2px_rgba(10,37,64,0.04)]", cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1 && "sm:col-span-2")}>
-          <h4 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{c.title}</h4>
+          <h4 className="mb-3 text-xs font-semibold text-muted-foreground">{c.title}</h4>
           {c.type === "bars" && <Bars c={c} cur={cur} live={live} />}
           {c.type === "meter" && <Meter c={c} live={live} />}
           {c.type === "split" && <Split c={c} cur={cur} live={live} />}

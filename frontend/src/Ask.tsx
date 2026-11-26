@@ -289,7 +289,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
           {done ? <Check className="size-5" /> : <Target className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{done ? "Now tracking" : "Proposed goal"}</p>
+          <p className="text-xs font-medium text-muted-foreground">{done ? "Now tracking" : "Proposed goal"}</p>
           <p className="mt-0.5 truncate text-sm font-medium">{goal.label} · <span className="tnum font-display text-base">{monthly}</span>/mo</p>
         </div>
         <Button size="sm" className={cn("shrink-0 rounded-full px-4", done && "pointer-events-none opacity-0")} onClick={() => { onGoal(goal); setDone(true); }}>
@@ -333,7 +333,7 @@ function Answer({ res, latest, onCollapse, onGoal }: { res: AskAnswer; latest: b
       {typeof res.asks_left === "number" && res.asks_left <= 3 && <p className="mt-3 text-xs text-muted-foreground">{res.asks_left} AI answers left this month on the free plan. Plus answers without limits.</p>}
       {rows.length > 0 && (
         <>
-          <p className="mt-5 border-t pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{res.intent === "afford" ? "Still to clear" : "Transactions behind the answer"}</p>
+          <p className="mt-5 border-t pt-4 text-xs font-semibold text-muted-foreground">{res.intent === "afford" ? "Still to clear" : "Transactions behind the answer"}</p>
           <ul className="divide-y">
           {shown.map((r) => r.kind === "item" ? (
             <li key={r.key} className="flex items-center gap-3 py-2.5">

@@ -69,7 +69,7 @@ function Afford({ c, lang }: { c: Copy["tools"]; lang: Lang }) {
         {field(c.price, price, setPrice)}
       </div>
       <div className="flex flex-col justify-center rounded-2xl border bg-white p-6" aria-live="polite">
-        <p className="text-xs font-medium uppercase tracking-wide text-[#5b6b82]">{c.verdictTitle}</p>
+        <p className="text-xs font-medium text-[#5b6b82]">{c.verdictTitle}</p>
         <motion.p key={head} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className={cn("mt-2 font-display text-4xl leading-none", tone)}>{head}</motion.p>
         <p className="mt-3 text-[15px] leading-relaxed text-[#1a2b3f]">{body}</p>
         <div className="mt-5 h-2.5 rounded-full bg-[#eef2f6]">

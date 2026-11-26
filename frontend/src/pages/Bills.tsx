@@ -73,7 +73,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
             {trimmed.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0a2540] px-5 py-4 text-white shadow-raise" role="status" aria-live="polite">
                 <div>
-                  <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-emerald-300">
+                  <p className="text-xs font-medium text-emerald-300">
                     What-if savings · {trimmed.length} {trimmed.length === 1 ? "subscription" : "subscriptions"}
                   </p>
                   <p className="mt-1 flex items-baseline gap-2.5">
@@ -128,7 +128,7 @@ function BillCalendar({ asOf, upcoming, cur, onOpen }: { asOf: string; upcoming:
   return (
     <section aria-label="Next 30 days bill calendar" className="mb-7 rounded-2xl border bg-card p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <CalendarDays className="size-3.5 text-brand" />Next 30 days at a glance
         </p>
         {selected && (
@@ -322,7 +322,7 @@ function RecurringSheet({ r, d, ignored, onClose, onToggle }: { r: Recurring | u
               )}
 
               <section>
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Actions</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Actions</p>
                 <div className="space-y-2">
                   {r.merchant_info?.manage_url && (
                     <Button asChild className="w-full">
@@ -347,7 +347,7 @@ function RecurringSheet({ r, d, ignored, onClose, onToggle }: { r: Recurring | u
               </section>
 
               <section>
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Why Plainsight counts it</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Why Plainsight counts it</p>
                 <p className="text-sm leading-relaxed">
                   Seen {r.count} times, most recently {day(r.last_date, false)}. The charges repeat {r.cadence}, so the next one is expected {day(r.next_date, false)}.
                   {r.variable ? " The amount varies, so the monthly figure uses the average of the last three charges." : " The monthly figure uses the latest charge at this rhythm."}
@@ -357,7 +357,7 @@ function RecurringSheet({ r, d, ignored, onClose, onToggle }: { r: Recurring | u
 
               {recent.length > 0 && (
                 <section>
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Recent charges</p>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">Recent charges</p>
                   <ul className="divide-y border-y">
                     {recent.map((t) => (
                       <li key={t.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">

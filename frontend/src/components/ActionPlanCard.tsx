@@ -36,7 +36,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs font-medium uppercase tracking-[0.12em] text-emerald-200/80">{zh ? "潜在年度影响" : "Potential yearly impact"}</p>
+          <p className="text-xs font-medium text-emerald-200/80">{zh ? "潜在年度影响" : "Potential yearly impact"}</p>
           <p className="tnum font-display text-4xl leading-none text-emerald-300">{money(plan.total_yearly_cents, d.currency)}</p>
         </div>
       </div>

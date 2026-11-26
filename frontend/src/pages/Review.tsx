@@ -186,7 +186,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
         <section className="overflow-hidden rounded-2xl border bg-card">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b bg-[#0a2540] px-6 py-6 text-white">
             <div>
-              <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.14em] text-amber-300">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-amber-300">
                 <Flame className="size-3.5" />Silent leaks audit
               </p>
               <h2 className="mt-2 font-display text-[34px] leading-none tracking-[-0.015em] sm:text-[40px]">
@@ -197,7 +197,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
               </p>
             </div>
             <div className="text-left sm:text-right">
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/50">Estimated yearly drag</p>
+              <p className="text-xs font-medium text-white/50">Estimated yearly drag</p>
               <p className="figure mt-1 text-[44px] text-amber-300">{money(leaks.total_yearly_cents, cur)}<span className="ml-1 font-sans text-sm text-white/60">/yr</span></p>
               {leaks.yield_yearly_cents > 0 && (
                 <p className="tnum mt-1 text-xs text-emerald-300">
@@ -268,7 +268,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
               <>
                 {active.movers_up.length > 0 && (
                   <div>
-                    <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
+                    <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                       <TrendingUp className="size-3.5" />Higher than usual
                     </p>
                     <ul className="-mx-2 divide-y divide-border/60">
@@ -290,7 +290,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
                 )}
                 {active.movers_down.length > 0 && (
                   <div>
-                    <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-400">
+                    <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                       <TrendingDown className="size-3.5" />Lower than usual
                     </p>
                     <ul className="-mx-2 divide-y divide-border/60">

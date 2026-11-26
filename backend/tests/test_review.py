@@ -1,3 +1,4 @@
+from datetime import date
 from plainsight import households, money, review
 
 
@@ -32,7 +33,7 @@ def test_silent_leaks_finds_high_apr_and_price_rises_and_respects_hidden():
 
 
 def test_optimizer_spots_idle_cash_debts_and_highlights():
-    h = households.build("maya")
+    h = households.build("maya", date(2026, 11, 25))  # pinned: idle cash depends on where the month's payments fall
     o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     opt = o["review"]["optimize"]
     idle = opt["idle_cash"]

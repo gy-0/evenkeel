@@ -82,7 +82,7 @@ export default function WhatIfBar({ d, due, onAsk }: { d: Overview; due: number;
       <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <SlidersHorizontal className="size-3.5 text-brand" />Before you buy
             </p>
             <Badge variant="secondary" className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", tone)}>{verdict}</Badge>

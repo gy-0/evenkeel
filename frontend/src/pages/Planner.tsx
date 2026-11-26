@@ -126,7 +126,7 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
     <section id="planner-idle-cash" aria-label={zh ? "闲置现金雷达" : "Idle cash radar"} className="overflow-hidden rounded-2xl border bg-card">
       <div className="grid gap-6 bg-[#0a2540] px-6 py-6 text-white lg:grid-cols-[1.2fr_1fr] lg:items-end">
         <div>
-          <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.14em] text-emerald-300">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-300">
             <Landmark className="size-3.5" />{zh ? "闲置现金雷达" : "Idle cash radar"}
           </p>
           <h2 className="mt-2 font-display text-[34px] leading-tight sm:text-[42px]">
@@ -141,7 +141,7 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
           </p>
         </div>
         <div className="text-left lg:text-right">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/50">
+          <p className="text-xs font-medium text-white/50">
             {zh ? `按 ${targetApy.toFixed(2)}% 年化参考估算` : `Estimated extra yield at ${targetApy.toFixed(2)}% APY`}
           </p>
           <p className="figure mt-1 text-[48px] text-emerald-300">
@@ -328,7 +328,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
         {/* Payoff priority queue */}
         <div className="border-t pt-4">
           <div className="mb-2.5 flex items-center justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{zh ? "建议还清顺序" : "Payoff order"}</p>
+            <p className="text-xs font-semibold text-muted-foreground">{zh ? "建议还清顺序" : "Payoff order"}</p>
             <Button size="sm" variant="ghost" className="h-7 text-xs text-accent-foreground" onClick={() => onAsk(zh ? "我应该先还哪笔债？每个月多还多少划算？" : "Which debt should I pay off first and how much interest am I paying?")}>
               {zh ? "让 Ask 规划还款" : "Ask for a payoff plan"} <HoverArrow />
             </Button>

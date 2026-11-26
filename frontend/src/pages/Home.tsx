@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleAlert, Info, Lightbulb, TrendingUp } from "lucide-react";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Info } from "lucide-react";
 import type { GoalSpec, Overview, Recurring } from "@/api";
 import Ask from "@/Ask";
-import { AttentionPanel, ForecastCard, GoalsCard } from "@/components/Planning";
+import { AttentionPanel, GoalsCard } from "@/components/Planning";
+import { DayRibbon, NetWorthMini, TodayBrief } from "@/components/Today";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import WhatIfBar from "@/components/WhatIfBar";
 import ActionPlanCard from "@/components/ActionPlanCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Odometer, Reveal } from "@/components/motion";
 import { today, type Tab } from "@/components/AppShell";
-import { compact, day, money, month, pretty } from "@/format";
+import { compact, day, money, month } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -53,51 +54,62 @@ export default function Home({ d, onTab, hidden, askBody, askEndpoint, askPrefil
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const goalSuggestions = useMemo(() => suggestGoals(d), [d]);
-  const leaksYearly = d.review?.leaks.total_yearly_cents ?? 0;
   const idleYearly = d.review?.optimize?.idle_cash.missed_yearly_cents ?? 0;
+  const [history, setHistory] = useState(false);
   return (
-    <div className="space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-12">
+      {/* 1. A letter, not a dashboard: how things stand, in four sentences, beside a small net worth. */}
+      <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <div>
-          <p className="kicker">{today()} · {zh ? "欢迎回来" : greeting()}</p>
-          <h1 className="mt-3 font-display text-[48px] leading-[0.95] tracking-[-0.015em]">{zh ? "你的财务全景" : "Here's where your money stands"}</h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="kicker">{today()}</p>
+            {!unknown && d.review && (
+              <Button variant="ghost" size="sm" className="-mr-2 h-7 rounded-full text-muted-foreground" onClick={() => onTab(idleYearly >= 50_000 ? "planner" : "review")}>
+                {idleYearly >= 50_000
+                  ? (zh ? `闲置现金每年少赚 ${money(idleYearly, d.currency)}` : `Idle cash could earn ${money(idleYearly, d.currency)}/yr`)
+                  : (zh ? "本月简报" : "Your monthly brief")}
+                <HoverArrow />
+              </Button>
+            )}
+          </div>
+          <h1 className="mt-3 font-display text-[44px] leading-[1] tracking-[-0.015em] sm:text-[52px]">{zh ? `${({ "Good morning": "早上好", "Good afternoon": "下午好", "Good evening": "晚上好" } as Record<string, string>)[greeting()] ?? "你好"}。` : `${greeting()}.`}</h1>
+          {!unknown
+            ? <div className="mt-5"><TodayBrief d={d} upcoming={upcoming} zh={zh} onBills={() => onTab("recurring")} onSpending={() => onTab("activity")} onAccounts={() => onTab("accounts")} /></div>
+            : <p className="mt-5 text-muted-foreground">{zh ? "暂时拿不到余额。" : "Balances aren't available right now."}</p>}
         </div>
-        {!unknown && d.review && (
-          <Button variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => onTab(idleYearly >= 50_000 ? "planner" : "review")}>
-            {idleYearly >= 50_000
-              ? (zh ? `闲置现金 +${money(idleYearly, d.currency)}/年` : `Idle cash +${money(idleYearly, d.currency)}/yr`)
-              : (zh ? "月度简报" : "Monthly brief") + (leaksYearly > 0 ? ` · ${money(leaksYearly, d.currency)}/yr` : "")}
-            <HoverArrow />
-          </Button>
-        )}
-      </div>
+        {!unknown && <NetWorthMini d={d} zh={zh} onHistory={() => setHistory(true)} />}
+      </section>
 
-      {!!d.attention?.length && <AttentionPanel items={d.attention} />}
+      {/* 2. Ask, right under the letter. */}
+      {askBody && !unknown && <Reveal delay={60}><Ask key={d.source.kind + (d.source.persona?.id ?? "") + d.counts.accounts} body={askBody} endpoint={askEndpoint} hidden={hidden} prefill={askPrefill} onPrefillConsumed={onPrefillConsumed} onGoal={onGoal} /></Reveal>}
 
-      <Reveal><NetWorthCard d={d} unknown={unknown} due={due} onTab={onTab} /></Reveal>
+      {/* 3. What happens next, day by day. */}
+      {!unknown && <Reveal delay={90}><DayRibbon d={d} zh={zh} onBills={() => onTab("recurring")}
+        onBill={(label) => { const r = upcoming.find((u) => u.merchant === label); if (r && onRecurring) onRecurring(recurringKey(r)); else onTab("recurring"); }} /></Reveal>}
 
-      {!unknown && <Reveal delay={50}><WhatIfBar d={d} due={due} onAsk={onAsk} /></Reveal>}
+      {/* 4. This month, and what wants a decision. */}
+      <Reveal delay={120} className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <SpendingCard d={d} onCategory={onCategory} />
+        <div className="space-y-6">
+          {!!d.attention?.length && <AttentionPanel items={d.attention} />}
+          {!unknown && <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />}
+        </div>
+      </Reveal>
 
-      {!unknown && <Reveal delay={70}><ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} /></Reveal>}
-
-      {askBody && !unknown && <Reveal delay={80}><Ask key={d.source.kind + (d.source.persona?.id ?? "") + d.counts.accounts} body={askBody} endpoint={askEndpoint} hidden={hidden} prefill={askPrefill} onPrefillConsumed={onPrefillConsumed} onGoal={onGoal} /></Reveal>}
-
-      {!unknown && d.forecast && (
-        <Reveal delay={100} className="grid gap-x-14 gap-y-10 lg:grid-cols-5">
-          <ForecastCard f={d.forecast} cur={d.currency} className="lg:col-span-3" />
+      {/* 5. Goals and the purchase simulator, for when you have a decision in mind. */}
+      {!unknown && (
+        <Reveal className="grid gap-x-14 gap-y-10 lg:grid-cols-5">
           <GoalsCard goals={d.goals ?? []} suggestions={goalSuggestions} cur={d.currency} className="lg:col-span-2" onAdd={onGoal} onRemove={onRemoveGoal} onAsk={() => onAsk("Help me set a monthly cap for eating out")} />
+          <div className="lg:col-span-3"><WhatIfBar d={d} due={due} onAsk={onAsk} /></div>
         </Reveal>
       )}
 
-      <Reveal delay={140} className="grid gap-x-14 lg:grid-cols-2">
-        <SpendingCard d={d} onCategory={onCategory} />
-        <UpcomingCard d={d} upcoming={upcoming} onTab={onTab} onRecurring={onRecurring} />
-      </Reveal>
-
-      <Reveal className="grid gap-x-14 lg:grid-cols-3">
-        <CashFlowCard d={d} className="lg:col-span-2" />
-        <InsightsCard d={d} onTab={onTab} />
-      </Reveal>
+      <Sheet open={history} onOpenChange={setHistory}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-3xl">
+          <SheetHeader><SheetTitle className="font-display text-3xl font-normal">{zh ? "净资产走势" : "Net worth over time"}</SheetTitle><SheetDescription>{zh ? "每一天，所有账户加起来。" : "Every account, added up, every day."}</SheetDescription></SheetHeader>
+          <div className="px-4 pb-8"><NetWorthCard d={d} unknown={unknown} due={due} onTab={(t) => { setHistory(false); onTab(t); }} /></div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
@@ -314,109 +326,3 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
   );
 }
 
-function UpcomingCard({ d, upcoming, onTab, onRecurring }: { d: Overview; upcoming: Recurring[]; onTab: (t: Tab) => void; onRecurring?: (key: string) => void }) {
-  const cur = d.currency;
-  return (
-    <Card className="flat">
-      <CardHeader>
-        <CardDescription>Coming up</CardDescription>
-        <CardTitle className="text-base font-semibold">Bills in the next 30 days</CardTitle>
-        <CardAction><Button variant="ghost" size="sm" className="text-accent-foreground" onClick={() => onTab("recurring")}>All recurring <HoverArrow /></Button></CardAction>
-      </CardHeader>
-      <CardContent>
-        {upcoming.length === 0 && <p className="text-sm text-muted-foreground">{d.source.syncing ? "Still reading your transaction history…" : "No repeating payments expected in the next 30 days."}</p>}
-        <ul className="-mx-2">
-          {upcoming.slice(0, 6).map((r) => (
-            <li key={recurringKey(r) + r.next_date}>
-              <button type="button" onClick={() => (onRecurring ? onRecurring(recurringKey(r)) : onTab("recurring"))}
-                className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-200 hover:bg-muted/60">
-                <MerchantLogo name={r.merchant} logo={r.logo} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{pretty(r.merchant)}</p>
-                  <p className="text-xs text-muted-foreground">{day(r.next_date, false)} · {r.cadence}</p>
-                </div>
-                <span className="tnum text-sm font-medium">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
-  );
-}
-
-function CashFlowCard({ d, className }: { d: Overview; className?: string }) {
-  const cur = d.currency;
-  const data = d.cash_flow.map((m) => ({ month: m.month, income: m.income_cents, spending: m.spending_cents, partial: m.partial }));
-  const config = { income: { label: "Money in", color: "var(--chart-1)" }, spending: { label: "Money out", color: "var(--chart-2)" } } satisfies ChartConfig;
-  const full = d.cash_flow.filter((m) => !m.partial);
-  const avgNet = full.length ? Math.round(full.reduce((s, m) => s + m.net_cents, 0) / full.length) : 0;
-  return (
-    <Card className={cn("flat", className)}>
-      <CardHeader>
-        <CardDescription>Cash flow · transfers between your accounts excluded</CardDescription>
-        <CardTitle className="text-base font-semibold">Money in vs. money out</CardTitle>
-        {full.length > 0 && (
-          <CardAction className="text-right">
-            <p className="text-xs text-muted-foreground">Avg. monthly net</p>
-            <p className={cn("tnum text-sm font-semibold", avgNet < 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-400")}>{avgNet >= 0 ? "+" : "−"}{money(Math.abs(avgNet), cur)}</p>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent>
-        <ChartContainer config={config} className="aspect-auto h-56 w-full">
-          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 4 }} barGap={2}>
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
-            <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} tickFormatter={(m: string) => month(m)} />
-            <YAxis width={56} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, cur)} tickCount={4} />
-            <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent
-              labelFormatter={(_, p) => { const r = p?.[0]?.payload; return r ? `${month(r.month, false)}${r.partial ? " (so far)" : ""}` : ""; }}
-              formatter={(v, name) => (
-                <div className="flex w-full items-center justify-between gap-4">
-                  <span className="text-muted-foreground">{config[name as keyof typeof config]?.label}</span>
-                  <span className="tnum font-medium">{money(Number(v), cur)}</span>
-                </div>
-              )} />} />
-            <Bar dataKey="income" fill="var(--color-income)" radius={[4, 4, 0, 0]} maxBarSize={18} animationDuration={400} />
-            <Bar dataKey="spending" fill="var(--color-spending)" radius={[4, 4, 0, 0]} maxBarSize={18} animationDuration={400} />
-          </BarChart>
-        </ChartContainer>
-        <div className="mt-3 flex gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-1" /> Money in</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-2" /> Money out</span>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function InsightsCard({ d, onTab }: { d: Overview; onTab: (t: Tab) => void }) {
-  const icon = { bad: CircleAlert, warn: TrendingUp, info: Lightbulb } as const;
-  const tint = { bad: "bg-red-50 text-red-600 dark:bg-red-400/10 dark:text-red-300", warn: "bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300", info: "bg-sky-50 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300" } as const;
-  return (
-    <Card className="flat">
-      <CardHeader>
-        <CardDescription>For you</CardDescription>
-        <CardTitle className="text-base font-semibold">Worth a look</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {d.insights.length === 0 && <p className="text-sm text-muted-foreground">Nothing unusual. Plainsight flags price hikes, spending spikes and bills that outrun your cash.</p>}
-        <ul className="space-y-4">
-          {d.insights.slice(0, 4).map((i) => {
-            const Icon = icon[i.tone];
-            return (
-              <li key={i.title + i.body} className="flex gap-3">
-                <span className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg", tint[i.tone])}><Icon className="size-4" /></span>
-                <div className="min-w-0 text-sm">
-                  <p className="font-medium leading-snug">{i.title}</p>
-                  <p className="mt-0.5 text-muted-foreground">{i.body}</p>
-                  {i.action === "smoothing" && <Button variant="link" size="sm" className="h-auto px-0 text-accent-foreground" onClick={() => onTab("smoothing")}>Set up a steady paycheck <HoverArrow /></Button>}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
-  );
-}

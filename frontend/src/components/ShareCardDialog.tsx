@@ -66,7 +66,7 @@ function renderPng(params: {
   ctx.fillText("PLAINSIGHT · MONEY BRIEF", pad, 108);
   ctx.fillStyle = t.canvasMuted;
   ctx.textAlign = "right";
-  ctx.fillText(month(brief.month, false).toUpperCase(), W - pad, 108);
+  ctx.fillText(month(brief.month, false), W - pad, 108);
   ctx.textAlign = "left";
 
   // Archetype headline
@@ -79,7 +79,7 @@ function renderPng(params: {
   const sr = rev.profile.savings_rate;
   const heroLabel = hideAmounts
     ? (zh ? "近 6 个月平均储蓄率" : "6-MONTH SAVINGS RATE")
-    : (zh ? `${month(brief.month, false)} 净结余` : `${month(brief.month, false).toUpperCase()} NET SAVED`);
+    : (zh ? `${month(brief.month, false)} 净结余` : `Kept in ${month(brief.month, false)}`);
   const heroVal = hideAmounts
     ? (sr !== null ? `${sr}%` : "—")
     : `${brief.net_cents >= 0 ? "+" : "−"}${money(Math.abs(brief.net_cents), cur)}`;
@@ -94,7 +94,7 @@ function renderPng(params: {
   // 3 stat tiles
   const stats = [
     {
-      k: zh ? "现金应急缓冲" : "CASH CUSHION",
+      k: zh ? "现金应急缓冲" : "Cash cushion",
       v: rev.profile.cushion_months !== null ? `${rev.profile.cushion_months} ${zh ? "个月" : "mo"}` : "—",
     },
     {
@@ -102,7 +102,7 @@ function renderPng(params: {
       v: `${hi?.subscriptions_count ?? 0}`,
     },
     {
-      k: hideAmounts ? (zh ? "必需开支占比" : "ESSENTIALS SHARE") : (zh ? "隐形年化漏水" : "SILENT LEAKS"),
+      k: hideAmounts ? (zh ? "必需开支占比" : "Share on essentials") : (zh ? "隐形年化漏水" : "Silent leaks"),
       v: hideAmounts
         ? `${Math.round((rev.profile.essentials_cents / Math.max(rev.profile.income_cents || rev.profile.spending_cents, 1)) * 100)}%`
         : `${money(rev.leaks.total_yearly_cents, cur)}/yr`,
@@ -127,7 +127,7 @@ function renderPng(params: {
   // Top frequented spots (privacy-safe counts!)
   ctx.fillStyle = t.canvasMuted;
   ctx.font = "600 22px 'Instrument Sans', system-ui, sans-serif";
-  ctx.fillText(zh ? "过去一年最常光顾" : "MOST FREQUENTED SPOTS (PAST YEAR)", pad, 820);
+  ctx.fillText(zh ? "过去一年最常光顾" : "Most visited this past year", pad, 820);
   const spots = hi?.top_spots ?? [];
   spots.slice(0, 3).forEach((s, idx) => {
     const y = 860 + idx * 102;
@@ -218,7 +218,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
 
         {/* Live Card Preview */}
         <div className={cn("relative overflow-hidden rounded-2xl p-6 shadow-float", t.bg)} aria-label="Share card preview">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em]">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={t.accent}>Plainsight · Money Brief</span>
             <span className={t.muted}>{month(brief.month, false)}</span>
           </div>
@@ -228,7 +228,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
           </p>
 
           <div className="mt-5">
-            <p className={cn("text-[10px] font-semibold uppercase tracking-[0.14em]", t.muted)}>
+            <p className={cn("text-xs font-semibold", t.muted)}>
               {hideAmounts
                 ? (zh ? "近 6 个月平均储蓄率" : "6-month savings rate")
                 : (zh ? `${month(brief.month, false)} 净结余` : `${month(brief.month, false)} net saved`)}
@@ -253,7 +253,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
 
           {hi && hi.top_spots.length > 0 && (
             <div className="mt-5">
-              <p className={cn("mb-2 text-[10px] font-semibold uppercase tracking-[0.14em]", t.muted)}>
+              <p className={cn("mb-2 text-xs font-semibold", t.muted)}>
                 {zh ? "过去一年最常光顾" : "Most frequented spots"}
               </p>
               <ul className="space-y-1.5">

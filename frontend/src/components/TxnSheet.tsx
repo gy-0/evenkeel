@@ -87,7 +87,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
               {/* The subscription, and the one link that manages it */}
               {rec && (
                 <section className="rounded-2xl border bg-gradient-to-b from-sky-50/70 to-transparent p-4 dark:from-sky-400/10">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{rec.kind === "subscription" ? "Subscription" : "Recurring bill"}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{rec.kind === "subscription" ? "Subscription" : "Recurring bill"}</p>
                   <div className="mt-2 flex items-baseline justify-between gap-3">
                     <p className="text-sm">Next charge <b>{day(rec.next_date, false)}</b>{rec.variable ? " (about)" : ""}</p>
                     <p className="figure text-2xl">{money(rec.monthly_cents * 12, cur)}<span className="ml-1 font-sans text-xs text-muted-foreground">a year</span></p>
@@ -103,7 +103,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
               {/* Who they are and how to reach them */}
               {info && (info.website || info.phone || (!rec && info.manage_url)) && (
                 <section className="space-y-1">
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Merchant</p>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">Merchant</p>
                   {!rec && info.manage_url && <Row icon={ArrowUpRight} href={info.manage_url} label={info.manage_label ?? "Manage account"} />}
                   {info.website && <Row icon={Globe} href={info.website} label={info.website.replace("https://", "")} />}
                   {info.phone && <Row icon={Phone} href={`tel:${info.phone.replace(/[^\d+]/g, "")}`} label={`${info.phone} · customer service`} />}
@@ -113,7 +113,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
               {/* What you usually spend there */}
               {history && history.count > 1 && (
                 <section>
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">You and {pretty(name)}, past year</p>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">You and {pretty(name)}, past year</p>
                   <div className="grid grid-cols-3 gap-2">
                     {[["Visits", String(history.count)], ["Spent", money(history.total, cur)], ["Typical", money(history.avg, cur)]].map(([k, v]) => (
                       <div key={k} className="rounded-xl bg-muted/60 px-3 py-2.5"><p className="text-[11px] text-muted-foreground">{k}</p><p className="figure mt-1 text-[22px]">{v}</p></div>
@@ -142,7 +142,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
 
               {/* Things to do */}
               <section>
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Actions</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Actions</p>
                 <div className="grid grid-cols-2 gap-2">
                   <Action icon={SquarePen} label="Rename or re-file" onClick={() => (onEdit ? setEditing((v) => !v) : (onClose(), onSignUp()))} />
                   <Action icon={Search} label="All from here" onClick={() => { onClose(); onSearch(t.merchant || pretty(t.name)); }} />

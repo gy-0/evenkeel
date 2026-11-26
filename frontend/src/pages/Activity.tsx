@@ -198,15 +198,15 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       {filtered && rows.length > 0 && (
         <div className="mb-5 grid grid-cols-3 gap-3 rounded-2xl border bg-card px-4 py-3.5 sm:px-5" aria-live="polite">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">Total spent</p>
+            <p className="text-xs text-muted-foreground">Total spent</p>
             <p className="figure mt-1 text-[24px] sm:text-[28px]">{money(stats.spent, netCur, true)}</p>
           </div>
           <div>
-            <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">Money in</p>
+            <p className="text-xs text-muted-foreground">Money in</p>
             <p className="figure mt-1 text-[24px] text-emerald-700 dark:text-emerald-400 sm:text-[28px]">{money(stats.earned, netCur, true)}</p>
           </div>
           <div>
-            <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">Avg. charge</p>
+            <p className="text-xs text-muted-foreground">Avg. charge</p>
             <p className="figure mt-1 text-[24px] sm:text-[28px]">{stats.outCount ? money(stats.avg, netCur, true) : "—"}</p>
           </div>
         </div>
@@ -224,7 +224,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           const dayTotal = dayCur ? ts.reduce((sum, t) => sum + t.amount_cents, 0) : null;
           return (
             <section key={date} className="border-t first:border-t-0">
-              <h3 className="sticky top-14 z-10 flex items-baseline justify-between border-b bg-background/95 py-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground backdrop-blur lg:top-0">
+              <h3 className="sticky top-14 z-10 flex items-baseline justify-between border-b bg-background/95 py-2 text-xs font-medium text-muted-foreground backdrop-blur lg:top-0">
                 <span>{day(date, date.slice(0, 4) !== latestYear)}</span>
                 {ts.length > 1 && dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
               </h3>
