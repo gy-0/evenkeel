@@ -354,11 +354,13 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
     # so it is never implied that it changed the figure; for decisions that live context genuinely bears on, the
     # facts you asked to be kept are surfaced beside the arithmetic as a note to you — framed as yours to weigh.
     if q.intent in ("afford", "health") and memories:
+        # The note names at most the first couple of facts — a decision note, not a memory dump.
+        shown = memories[:2] if q.intent == "health" else memories[:3]
         zh = chinese(question)
-        note = (f"你让它记住的事，做决定时别忘了：{('；'.join(memories[:3]))}。数字没有因此改变——值不值得，由你判断。"
+        note = (f"你让它记住的事，做决定时别忘了：{('；'.join(shown))}。数字没有因此改变——值不值得，由你判断。"
                 if zh else
-                f"While you decide, keep in mind what you asked me to remember: {'; '.join(memories[:3])}. The number doesn't change — whether it's worth it is your call.")
-        res["memory_note"] = {"facts": memories[:3], "text": note}
+                f"While you decide, keep in mind what you asked me to remember: {'; '.join(shown)}. The number doesn't change — whether it's worth it is your call.")
+        res["memory_note"] = {"facts": shown, "text": note}
     res["widgets"] = res["widgets"][:3]
     res["followups"] = followups(q, res, o)
     return res
