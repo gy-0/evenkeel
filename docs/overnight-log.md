@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 53 — Ask semantic evals beyond afford; three real routing defects caught
+
+**Why.** The semantic suite only covered afford-style questions. Bills and income questions — half of what people actually ask — had no semantic coverage at all.
+
+**Added.** Bills answers: every figure must be a real upcoming bill's amount or a window total, and the safe-to-spend number is off-topic there. Income answers: the headline must be an income figure, never cash, never the safe number. Both languages, all three households.
+
+**The three real routing defects the new rows caught on their first run.**
+
+1. "How much came in last month?" → help. People ask about income in the words money *arrives* in — "came in", "brought in", "deposits" — not in the word "income". Those words are now in the pattern.
+2. "What do I owe before payday?" → net worth. "Owe" belongs to bills when it's about what's due.
+3. "我下个月要付什么？" → help. The Chinese owing pattern never made it into the bills rule.
+
+**One eval-design lesson pinned in the test itself:** the bills total may honestly use any of several windows (14/30 days, month-end), so the eval accepts every honest window instead of the one the author happened to assume.
+
+**Verified.** Backend 303 passed (72 semantic rows), E2E 101 passed. Deployed to production.
+
 ## Batch 52 — The demo's reveal moment carries its honest conversion step
 
 **Why.** The reveal dialog is the product's entire pitch in one screen: "Through Dec 27, you can safely spend $30,364 — here's the arithmetic." Demo visitors felt the conviction and then got a disclaimer and nowhere to put it. The spec says upgrade asks live at the moment of value; nothing is a more valuable moment than this one.
