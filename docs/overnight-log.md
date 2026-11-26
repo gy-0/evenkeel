@@ -2,6 +2,20 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 47 — Memory on the landing page: the demo plays it, the copy promises it honestly
+
+**Why.** The most emotional feature in the product — Plainsight remembers what you tell it — shipped in batch 43 with zero marketing surface. A first-time visitor could never discover the product's best reason to come back.
+
+**Changed.**
+
+- The landing Ask demo rotation is now afford, afford, **remember**: "Remember that I'm expecting a baby in March" plays as the third turn, answered with the real deterministic engine output — headline "I'll remember — once you confirm", the confirmation-first honesty intact. This turn is safe in the examples API because the answer is deterministic; there are no numbers to drift. (Test contract updated accordingly.)
+- Remember answers now carry a headline in both languages instead of blank space — a product fix the in-app answer benefits from too.
+- The Ask section copy gains a third paragraph, emerald-tinted: "Tell it what no transaction shows — a baby on the way, a move, a new job — and it remembers only what you ask it to, always visible and editable." The promise and its limit in one sentence, which is exactly how the feature behaves.
+
+**Verified.** Backend 279 passed (examples contract now requires the confirmation wording); E2E 93 passed (rotation count and live-example tests updated); production API verified returning 4 examples with the memory turn third; phone screenshots reviewed — the memory turn plays exactly as designed.
+
+**Left undone.** The demo rotation shows memory being *saved*, not memory *changing an answer* — that second beat needs an LLM answer and can't be deterministic, so it stays out of the examples API by design. If we want it, it belongs in a scripted marketing video, not the live demo.
+
 ## Batch 46 — Mobile landing compression, and pricing that says what Plus is now
 
 **Why.** The phone landing ran 6,248px tall with pricing alone at 1,052px, and worse: the Plus feature list predated the features that make Plus worth paying for — no what-if scenarios, alert copy in two bullets where one honest line does. Meanwhile memory ("Plainsight remembers you") shipped in batch 43 with zero marketing surface; the what-if sandbox shipped in batch 45 the same way.
