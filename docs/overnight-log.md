@@ -2,6 +2,12 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 93 — Amountless afford weighs a typical purchase; day questions get day windows
+
+**Why.** "Can I afford coffee" used to answer with the generic safe-to-spend figure — the same reply as "can I afford a house". Now it weighs the median purchase in that category. And "what did I buy yesterday" fell to the help menu while "spending last friday" answered with the whole month. Day references resolve in both languages, single-day answers say the day once instead of a zero-length span.
+
+**Verified.** Backend 493 passed (semantic eval 249 → 253 lines), E2E 108 passed. Deployed.
+
 ## Batch 92 — Spending answers carry the comparison; payer income answers carry the payer
 
 **Why.** Two meaning fixes. "You spent $406 on groceries" was a number without meaning — now it closes with the comparison: "below your usual $526 a month", honest arithmetic over recent full months, both languages. And "uber earnings" used to answer with total income — every deposit wearing Uber's name. Payer income questions now filter: "Uber paid you $474.63 in November so far, across 2 deposits."
