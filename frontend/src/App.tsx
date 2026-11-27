@@ -28,6 +28,9 @@ const Review = lazy(() => import("./pages/Review"));
 const Planner = lazy(() => import("./pages/Planner"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Settings = lazy(() => import("./pages/Settings"));
+import DesignToggle from "@/components/DesignToggle";
+import { useNext } from "@/design";
+import { cn } from "@/lib/utils";
 import CommandPalette from "./components/CommandPalette";
 
 type Source = { kind: "demo"; persona_id: string } | { kind: "plaid"; connections: string[] } | { kind: "csv"; csv_text: string } | { kind: "account" };
@@ -108,6 +111,7 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [member, setMember] = useState<Member | null>(null);
   const zh = useAppLang()[0] === "zh";
+  const next = useNext();
   /** Go anywhere: a destination, a section inside Money or Plan, or an old tab id from a bookmark or the palette. */
   const setTab = useCallback((t: Tab | string) => {
     const r = route(t);
@@ -523,8 +527,9 @@ export default function App() {
           onAsk={askAbout}
           onSearchTransactions={(q) => showTransactions({ query: q })}
           onAccount={openAccountId} />
-        <footer className="mt-12 border-t pt-6 text-xs text-muted-foreground">{zh ? "Plainsight 只读取数据，不构成理财或税务建议，也永远不会动你的钱。" : "Plainsight is a read-only money overview, not financial or tax advice. It never moves money."}</footer>
+        <footer className={cn("mt-12 border-t pt-6 text-xs text-muted-foreground", next && tab === "ask" && "hidden")}>{zh ? "Plainsight 只读取数据，不构成理财或税务建议，也永远不会动你的钱。" : "Plainsight is a read-only money overview, not financial or tax advice. It never moves money."}</footer>
       </AppShell>
+      <DesignToggle />
     </TooltipProvider>
   );
 }

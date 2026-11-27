@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { day, money, pretty } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
+import { useNext } from "@/design";
 import { cn } from "@/lib/utils";
 
 export type AskAnswer = {
@@ -81,6 +82,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
+  const next = useNext();
   const cur = (body as { currency?: string }).currency ?? "USD";
   const examples = zh ? ASK_EXAMPLES_ZH.map((x) => (cur === "CAD" ? x.replace("$200", "C$200").replace("$1,199", "C$1,199") : x)) : examplesFor(cur);
   const [q, setQ] = useState("");
@@ -132,13 +134,15 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 
   const follow = last?.state === "done" ? (last.res!.followups.length ? last.res!.followups : last.res!.suggestions) : [];
   const chips = turns.length === 0 ? examples.slice(0, page ? 6 : 4) : busy ? [] : follow;
+  // New design, full-page Ask on a phone: no frame around the conversation, one swipeable row of follow-ups.
+  const slim = next && page;
 
   return (
-    <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", fill && "flex h-full flex-col overflow-hidden", className)} aria-label="Ask about your money">
+    <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", fill && "flex h-full flex-col overflow-hidden", slim && "max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none max-sm:ring-0", className)} aria-label="Ask about your money">
       <span className={cn("ask-aurora", busy && "on")} aria-hidden="true" />
-      <div className="relative flex items-start justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-6">
+      <div className={cn("relative flex items-start justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-6", slim && "max-sm:px-0 max-sm:pt-1")}>
         <div className="flex items-center gap-3">
-          <span className={cn("ai-orb size-9 shrink-0", busy && "is-thinking")} aria-hidden="true" />
+          <span className={cn("ai-orb size-9 shrink-0", slim && "max-sm:size-7", busy && "is-thinking")} aria-hidden="true" />
           <div>
             <h2 className="font-semibold leading-tight">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
             <p className="flex items-center gap-x-1.5 text-xs text-muted-foreground">
@@ -174,7 +178,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         </div>
       )}
       {turns.length > 0 && (
-        <ol ref={thread} className={cn("ask-thread relative mt-4 flex flex-col gap-5 overflow-y-auto px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]", fill ? "min-h-0 flex-1" : "max-h-[min(72vh,760px)]")}>
+        <ol ref={thread} className={cn("ask-thread relative mt-4 flex flex-col gap-5 overflow-y-auto px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]", slim && "max-sm:mt-2 max-sm:px-0", fill ? "min-h-0 flex-1" : "max-h-[min(72vh,760px)]")}>
           <AnimatePresence initial={false}>
             {turns.map((t, i) => {
               const latest = i === turns.length - 1;
@@ -209,13 +213,13 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         </ol>
       )}
 
-      <div className="relative space-y-3 px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
+      <div className={cn("relative space-y-3 px-4 pb-5 pt-4 sm:px-6 sm:pb-6", slim && "max-sm:space-y-2 max-sm:px-0 max-sm:pb-2 max-sm:pt-2")}>
         {chips.length > 0 && (
-          <div className={cn("chips flex items-center gap-2", page && turns.length === 0 ? "-mx-4 flex-nowrap overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" : "flex-wrap")}>
-            {turns.length > 0 && <span className="text-xs text-muted-foreground">{zh ? "接着问" : "Ask next"}</span>}
+          <div className={cn("chips flex items-center gap-2", (page && turns.length === 0) || slim ? "-mx-4 flex-nowrap overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" : "flex-wrap")}>
+            {turns.length > 0 && <span className={cn("text-xs text-muted-foreground", slim && "max-sm:hidden")}>{zh ? "接着问" : "Ask next"}</span>}
             {chips.map((s) => (
               <button key={s} onClick={() => ask(s)}
-                className={cn("chip rounded-full border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground", page && turns.length === 0 && "shrink-0 whitespace-nowrap")}>
+                className={cn("chip rounded-full border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground", ((page && turns.length === 0) || slim) && "shrink-0 whitespace-nowrap")}>
                 {s}
               </button>
             ))}

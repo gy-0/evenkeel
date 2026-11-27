@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { Download, Search, X } from "lucide-react";
+import { Download, Search, SlidersHorizontal, X } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useNext } from "@/design";
 import type { Overview, Txn } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -155,6 +157,39 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
     return { spent, earned, avg, net, outCount: out.length };
   }, [rows, cur, netCur]);
 
+  const selCat = (
+        <Select value={cat} onValueChange={(v) => { setCat(v); setLimit(60); }}>
+          <SelectTrigger className="h-9 w-full bg-card sm:w-44" aria-label={L("Category", "类别")}><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL}>{L("All categories", "全部类别")}</SelectItem>{cats.map((c) => <SelectItem key={c} value={c}>{catName(c, zh)}</SelectItem>)}</SelectContent>
+        </Select>
+  );
+  const selAcct = (
+        <Select value={acct} onValueChange={(v) => { setAcct(v); setLimit(60); }}>
+          <SelectTrigger className="h-9 w-full bg-card sm:w-48" aria-label={L("Account", "账户")}><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value={ALL}>{L("All accounts", "全部账户")}</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` •• ${a.mask}` : ""}</SelectItem>)}</SelectContent>
+        </Select>
+  );
+  const selTf = (
+        <Select value={tf} onValueChange={(v) => { setTf(v as TimeFilter); setLimit(60); }}>
+          <SelectTrigger className="col-span-2 h-9 w-full bg-card sm:col-span-1 sm:w-36" aria-label={L("Timeframe", "时间范围")}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{L("All dates", "全部时间")}</SelectItem>
+            <SelectItem value="this_month">{L("This month", "本月")}</SelectItem>
+            <SelectItem value="last_month">{L("Last month", "上个月")}</SelectItem>
+            <SelectItem value="last_90">{L("Last 90 days", "最近 90 天")}</SelectItem>
+          </SelectContent>
+        </Select>
+  );
+  const next = useNext();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = [cat !== ALL, acct !== ALL, tf !== "all"].filter(Boolean).length;
+  const dayLabel = (iso: string) => {
+    const asOf = new Date(d.as_of + "T00:00:00"), x = new Date(iso + "T00:00:00");
+    const diff = Math.round((asOf.getTime() - x.getTime()) / 864e5);
+    if (diff === 0) return L("Today", "今天");
+    if (diff === 1) return L("Yesterday", "昨天");
+    return day(iso, iso.slice(0, 4) !== latestYear);
+  };
   return (
     <div>
       <PageHeader
@@ -169,7 +204,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
                 <X className="size-3.5" />{L("Clear filters", "清除筛选")}
               </Button>
             )}
-            {rows.length > 0 && (
+            {rows.length > 0 && !next && (
               <Button variant="outline" size="sm" className="rounded-full" onClick={() => downloadCsv(rows, netCur, d.as_of)}>
                 <Download className="size-3.5" />{L("Export CSV", "导出 CSV")}
               </Button>
@@ -179,32 +214,48 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       />
 
       {/* Search + Category + Account + Timeframe */}
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      {next && (
+        <div className="mb-3 flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" placeholder={L("Search merchants", "搜索商家")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label={L("Search transactions", "搜索交易")} className="h-10 rounded-full bg-card pl-9" />
+          </div>
+          <div className="hidden items-center gap-2 sm:flex">{selCat}{selAcct}{selTf}
+            {rows.length > 0 && <Button variant="outline" size="icon" className="size-9 shrink-0 rounded-full" onClick={() => downloadCsv(rows, netCur, d.as_of)} aria-label={L("Export CSV", "导出 CSV")} title={L("Export CSV", "导出 CSV")}><Download className="size-4" /></Button>}
+          </div>
+          <Button variant="outline" className="h-10 shrink-0 rounded-full px-4 sm:hidden" onClick={() => setFiltersOpen(true)} aria-label={L("Filters", "筛选")}>
+            <SlidersHorizontal className="size-4" />{L("Filters", "筛选")}
+            {activeFilters > 0 && <span className="ml-0.5 grid size-5 place-items-center rounded-full bg-foreground text-[11px] font-semibold text-background">{activeFilters}</span>}
+          </Button>
+          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <SheetContent side="bottom" className="rounded-t-2xl px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+              <SheetHeader className="px-0"><SheetTitle>{L("Filters", "筛选")}</SheetTitle></SheetHeader>
+              <div className="grid gap-3">
+                <label className="grid gap-1.5 text-xs text-muted-foreground">{L("Category", "类别")}{selCat}</label>
+                <label className="grid gap-1.5 text-xs text-muted-foreground">{L("Account", "账户")}{selAcct}</label>
+                <label className="grid gap-1.5 text-xs text-muted-foreground">{L("Dates", "时间")}{selTf}</label>
+              </div>
+              <div className="mt-5 flex gap-2">
+                <Button variant="ghost" className="flex-1 rounded-full" onClick={() => { setCat(ALL); setAcct(ALL); setTf("all"); }}>{L("Reset", "重置")}</Button>
+                {rows.length > 0 && <Button variant="outline" size="icon" className="shrink-0 rounded-full" onClick={() => downloadCsv(rows, netCur, d.as_of)} aria-label={L("Export CSV", "导出 CSV")}><Download className="size-4" /></Button>}
+                <Button className="flex-1 rounded-full" onClick={() => setFiltersOpen(false)}>{zh ? `查看 ${rows.length} 笔` : `Show ${rows.length.toLocaleString()}`}</Button>
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
+      )}
+      <div className={next ? "hidden" : "mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"}>
         <div className="relative col-span-2 flex-1 sm:min-w-48">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" placeholder={L("Search merchants", "搜索商家")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label={L("Search transactions", "搜索交易")} className="h-9 bg-card pl-9" />
         </div>
-        <Select value={cat} onValueChange={(v) => { setCat(v); setLimit(60); }}>
-          <SelectTrigger className="h-9 w-full bg-card sm:w-44" aria-label={L("Category", "类别")}><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>{L("All categories", "全部类别")}</SelectItem>{cats.map((c) => <SelectItem key={c} value={c}>{catName(c, zh)}</SelectItem>)}</SelectContent>
-        </Select>
-        <Select value={acct} onValueChange={(v) => { setAcct(v); setLimit(60); }}>
-          <SelectTrigger className="h-9 w-full bg-card sm:w-48" aria-label={L("Account", "账户")}><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>{L("All accounts", "全部账户")}</SelectItem>{d.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}{a.mask ? ` •• ${a.mask}` : ""}</SelectItem>)}</SelectContent>
-        </Select>
-        <Select value={tf} onValueChange={(v) => { setTf(v as TimeFilter); setLimit(60); }}>
-          <SelectTrigger className="col-span-2 h-9 w-full bg-card sm:col-span-1 sm:w-36" aria-label={L("Timeframe", "时间范围")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{L("All dates", "全部时间")}</SelectItem>
-            <SelectItem value="this_month">{L("This month", "本月")}</SelectItem>
-            <SelectItem value="last_month">{L("Last month", "上个月")}</SelectItem>
-            <SelectItem value="last_90">{L("Last 90 days", "最近 90 天")}</SelectItem>
-          </SelectContent>
-        </Select>
+        {selCat}
+        {selAcct}
+        {selTf}
       </div>
 
       {/* Quick filter chips */}
-      <div className="mb-4 flex flex-wrap items-center gap-1.5" role="group" aria-label={L("Quick transaction filters", "快速筛选")}>
+      <div className={next ? "-mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" : "mb-4 flex flex-wrap items-center gap-1.5"} role="group" aria-label={L("Quick transaction filters", "快速筛选")}>
         {KIND_CHIPS.map((c) => (
           <button
             key={c.id}
@@ -241,8 +292,16 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
         </div>
       )}
 
+      {next && rows.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl bg-muted/60 px-4 py-2.5 text-sm" aria-live="polite" data-testid="txn-summary">
+          <span className="text-muted-foreground">{L("Spent", "支出")} <b className="tnum font-semibold text-foreground">{money(stats.spent, netCur, true)}</b></span>
+          <span className="text-muted-foreground">{L("In", "收入")} <b className="tnum font-semibold text-emerald-700 dark:text-emerald-400">+{money(stats.earned, netCur, true)}</b></span>
+          <span className="text-muted-foreground">{L("Net", "净额")} <b className="tnum font-semibold text-foreground">{stats.net >= 0 ? "+" : "−"}{money(Math.abs(stats.net), netCur, true)}</b></span>
+          <span className="ml-auto text-xs text-muted-foreground">{zh ? `${rows.length.toLocaleString()} 笔` : `${rows.length.toLocaleString()} transactions`}</span>
+        </div>
+      )}
       {/* Live aggregate summary strip whenever filtered */}
-      {filtered && rows.length > 0 && (
+      {!next && filtered && rows.length > 0 && (
         <div className="mb-5 grid grid-cols-3 gap-3 rounded-2xl border bg-card px-4 py-3.5 sm:px-5" aria-live="polite">
           <div>
             <p className="text-xs text-muted-foreground">{L("Total spent", "总支出")}</p>
@@ -272,8 +331,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           return (
             <section key={date} className="border-t first:border-t-0">
               <h3 className="sticky top-14 z-10 flex items-baseline justify-between border-b bg-background/95 py-2 text-xs font-medium text-muted-foreground backdrop-blur lg:top-0">
-                <span>{day(date, date.slice(0, 4) !== latestYear)}</span>
-                {ts.length > 1 && dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
+                <span className={cn(next && "font-semibold text-foreground")}>{next ? dayLabel(date) : day(date, date.slice(0, 4) !== latestYear)}</span>
+                {(next ? ts.length >= 1 : ts.length > 1) && dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
               </h3>
               <ul className="divide-y divide-border/70">
                 {ts.map((t) => {

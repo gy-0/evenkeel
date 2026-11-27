@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { catName, compact, day, money, month } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
 
 /**
  * Money: where it is and where it went. Accounts (with net worth over time), transactions, bills and
@@ -20,6 +21,7 @@ export default function Money({ d, view, onView, accounts, transactions, bills, 
   accounts: React.ReactNode; transactions: React.ReactNode; bills: React.ReactNode; months: React.ReactNode;
 }) {
   const zh = useAppLang()[0] === "zh";
+  const next = useNext();
   const item = MONEY_VIEWS.find((v) => v.id === view)!;
   const unknown = (d.source.kind === "csv" && !d.source.balance_known) || ((d.source.missing ?? []).length > 0 && d.counts.accounts === 0);
   const description: Partial<Record<MoneyView, string>> = zh
@@ -30,7 +32,7 @@ export default function Money({ d, view, onView, accounts, transactions, bills, 
       <SubNav label={zh ? "钱的分类" : "Money sections"} items={MONEY_VIEWS} value={view} onChange={onView} />
       <PageHeaderOverride.Provider value={{
         kicker: zh ? "钱" : "Money", title: view === "months" ? undefined : zh ? item.zh : item.label, description: description[view],
-        after: view === "accounts" && !unknown ? <div className="mb-8"><NetWorthCard d={d} /></div> : undefined,
+        after: view === "accounts" && !unknown && !next ? <div className="mb-8"><NetWorthCard d={d} /></div> : undefined,
       }}>
         {view === "accounts" && accounts}
         {view === "transactions" && transactions}

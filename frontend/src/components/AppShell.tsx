@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import { createContext, useContext, useState } from "react";
 import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Umbrella, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
@@ -6,6 +7,7 @@ import { getAppLang, useAppLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useNext } from "@/design";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 
@@ -16,7 +18,7 @@ export type PlanView = "cushion" | "goals" | "debt" | "whatif" | "moves";
 /** Anywhere the app can jump to: a destination, or a section inside Money or Plan. */
 export type Tab = Dest | `money/${MoneyView}` | `plan/${PlanView}`;
 
-type Item<T extends string> = { id: T; label: string; zh: string; icon: LucideIcon };
+type Item<T extends string> = { id: T; label: string; zh: string; icon: LucideIcon; short?: string; shortZh?: string };
 export const DESTS: Item<"home" | "money" | "plan" | "ask">[] = [
   { id: "home", label: "Today", zh: "今天", icon: Sun },
   { id: "money", label: "Money", zh: "钱", icon: Wallet },
@@ -25,16 +27,16 @@ export const DESTS: Item<"home" | "money" | "plan" | "ask">[] = [
 ];
 export const MONEY_VIEWS: Item<MoneyView>[] = [
   { id: "accounts", label: "Accounts", zh: "账户", icon: Landmark },
-  { id: "transactions", label: "Transactions", zh: "交易明细", icon: ArrowLeftRight },
-  { id: "bills", label: "Bills & subscriptions", zh: "账单与订阅", icon: CalendarClock },
-  { id: "months", label: "Months", zh: "按月回顾", icon: BookOpenText },
+  { id: "transactions", label: "Transactions", zh: "交易明细", icon: ArrowLeftRight, shortZh: "明细" },
+  { id: "bills", label: "Bills & subscriptions", zh: "账单与订阅", icon: CalendarClock, short: "Bills", shortZh: "账单" },
+  { id: "months", label: "Months", zh: "按月回顾", icon: BookOpenText, shortZh: "月报" },
 ];
 export const PLAN_VIEWS: Item<PlanView>[] = [
-  { id: "cushion", label: "Cushion & taxes", zh: "安全垫与税", icon: Umbrella },
+  { id: "cushion", label: "Cushion & taxes", zh: "安全垫与税", icon: Umbrella, short: "Cushion" },
   { id: "goals", label: "Goals", zh: "目标", icon: Goal },
-  { id: "debt", label: "Debt & idle cash", zh: "还债与闲钱", icon: Landmark },
+  { id: "debt", label: "Debt & idle cash", zh: "还债与闲钱", icon: Landmark, short: "Debt", shortZh: "还债" },
   { id: "whatif", label: "What if…", zh: "假如…", icon: Compass },
-  { id: "moves", label: "All moves", zh: "全部建议", icon: ListOrdered },
+  { id: "moves", label: "All moves", zh: "全部建议", icon: ListOrdered, short: "Moves", shortZh: "建议" },
 ];
 const ME: Item<"settings" | "privacy">[] = [
   { id: "settings", label: "Settings", zh: "设置", icon: Settings2 },
@@ -242,6 +244,29 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
 /** Sections inside Money and Plan: quiet text tabs with an emerald underline, scrollable on a phone. */
 export function SubNav<T extends string>({ label, items, value, onChange }: { label: string; items: Item<T>[]; value: T; onChange: (v: T) => void }) {
   const zh = useAppLang()[0] === "zh";
+  const next = useNext();
+  if (next) {
+    // New design: a segmented control. The active section is the page's title, so pages drop their own big heading.
+    return (
+      <nav aria-label={label} className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <ul className="inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
+          {items.map((it) => {
+            const on = it.id === value;
+            const full = zh ? it.zh : it.label, short = (zh ? it.shortZh : it.short) ?? full;
+            return (
+              <li key={it.id} className="relative">
+                {on && <motion.span layoutId={`subnav-${label}`} className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+                <button onClick={() => onChange(it.id)} aria-current={on ? "page" : undefined}
+                  className={cn("relative flex h-8 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                  <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    );
+  }
   return (
     <nav aria-label={label} className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-28px),transparent)] sm:[mask-image:none]">
       <ul className="flex min-w-max gap-1 border-b">
@@ -272,6 +297,23 @@ export const PageHeaderOverride = createContext<{ kicker?: string; title?: strin
 export function PageHeader({ title, description, actions, kicker }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; kicker?: string }) {
   const o = useContext(PageHeaderOverride);
   const desc = o && o.description !== undefined ? o.description : description;
+  const next = useNext();
+  if (next) {
+    // New design: data first. Inside Money and Plan the segmented control already names the page; elsewhere a small title.
+    const inSection = !!o;
+    return (
+      <>
+        {inSection ? <h1 className="sr-only">{o?.title ?? title}</h1> : (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-[22px] font-semibold tracking-[-0.01em]">{title}</h1>
+            {actions}
+          </div>
+        )}
+        {inSection && actions && <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+        {o?.after}
+      </>
+    );
+  }
   return (
     <>
     <div className="mb-8 border-b pb-6">
