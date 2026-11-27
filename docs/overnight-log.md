@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 80 — Savings balances and biggest paychecks stop landing in the wrong report
+
+**Why.** "How much is in my savings" hit the saving keyword and got a cash-flow verdict — a lecture about spending more than you earn in answer to a balance question. "Biggest paycheck this year" hit "biggest" and got a spending leaderboard.
+
+**What changed.** Account-balance phrasings route to cash in both languages; biggest-deposit phrasings route to income.
+
+**Verified.** Backend 388 passed, E2E 108 passed. Deployed.
+
 ## Batch 79 — "When does rent come out" answers with the date, not a list of everything
 
 **Why.** A merchant-named bill question routed correctly to bills but answered with every bill: the user asks when rent comes out and learns that nine payments total $2,594 — the right database, the wrong answer.
