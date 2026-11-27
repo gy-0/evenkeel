@@ -435,10 +435,11 @@ test("mobile users can open global search and reach Settings and Privacy from Me
 
 test("sidebar institution jump and AskDemo interactive dots work", async ({ page }) => {
   await page.goto("/");
+  // The example dots, plus the pause control WCAG asks of auto-playing animation.
   const dots = page.getByRole("group", { name: "Example questions" }).getByRole("button");
-  await expect(dots).toHaveCount(3);
-  await dots.nth(1).click();
-  await expect(dots.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(dots).toHaveCount(4);
+  await dots.nth(2).click();
+  await expect(dots.nth(2)).toHaveAttribute("aria-pressed", "true");
 
   await page.goto("/?demo=maya");
   await page.locator("aside").getByRole("button", { name: /Chase/ }).click();
