@@ -317,7 +317,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     if intent == "spending":
         query.biggest = bool(re.search(r"(biggest|largest|big) (purchase|expense|transaction|spending)|大额(支出|消费)|最大笔|最大的一?笔", s))
         if not merchant:
-            miss = re.search(r"(?:\bat|\bfrom|在)\s*([A-Z][A-Za-z0-9&']{2,})", q) or re.search(r"在\s*([A-Za-z][A-Za-z0-9&']{2,})", q)
+            miss = re.search(r"(?:\bat|\bfrom|在)\s*([A-Z][A-Za-z0-9&']{2,})", q) or re.search(r"在\s*([A-Za-z][A-Za-z0-9&']{2,})", q) \
+                or re.search(r"(?:\bat|\bfrom)\s+([a-z][a-z0-9&']{3,})", q)
             if miss and miss.group(1).lower() not in STOP and not match_category(miss.group(1))[0]:
                 query.merchant_missing = miss.group(1)
     return query
