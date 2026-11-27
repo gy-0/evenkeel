@@ -2,6 +2,8 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+> Ops note: `vercel deploy` must always run from the repo root — running it inside `frontend/` deploys to a separate orphan "frontend" project. Production was unaffected during the one near-miss; the alias stayed correct.
+
 ## Batch 93 — Amountless afford weighs a typical purchase; day questions get day windows
 
 **Why.** "Can I afford coffee" used to answer with the generic safe-to-spend figure — the same reply as "can I afford a house". Now it weighs the median purchase in that category. And "what did I buy yesterday" fell to the help menu while "spending last friday" answered with the whole month. Day references resolve in both languages, single-day answers say the day once instead of a zero-length span.
