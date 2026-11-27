@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 78 — The payment rail is not the merchant; ruin anxiety reaches the health report
+
+**Why.** Miss-hunt round seven, two finds. "ZELLE PAYMENT TO RIVERSIDE PROPERTIES RENT" reduced to "zelle to riverside" — the rail ate the first word of the merchant key, so "when does rent come out" never matched the rent. And "will I run out of money" / 钱会花光吗 — the most anxious question the product exists for — fell to help.
+
+**What changed.** Payment rails (zelle, venmo, paypal, ach, transfer) are stripped from merchant keys; the landlord, and the word rent itself, survives. Ruin anxiety reaches the health report in both languages; splurge/treat-myself judgments join afford; merchant charge-date questions join bills.
+
+**Verified.** Backend 388 passed, E2E 108 passed. Deployed.
+
 ## Batch 77 — A Canadian household no longer plans dollar-priced iPhones
 
 **Why.** Priya and Sam's money is in Canadian dollars, but Ask's example questions priced the iPhone in US dollars — a small thing that says the product does not know whose money this is.
