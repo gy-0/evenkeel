@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 88 — "How much did I spend in October" stops answering about this month
+
+**Why.** A named month parsed to nothing: the question fell back to this_month and the user got November's partial figures under October's name — the wrong window wearing the right month's name.
+
+**What changed.** Calendar months resolve in both languages ("in october", 十月份, Chinese numerals included), the window is the true month, and the answer names it honestly.
+
+**Verified.** Backend 460 passed (semantic eval 219 → 228 lines), E2E 108 passed. Deployed.
+
 ## Batch 87 — The deficit question answers with the monthly average, not one partial month
 
 **Why.** "How much do I lose each month" used to answer with the current partial month — where income has not landed yet, so every household looks like it is bleeding. A deficit question is about the average.
