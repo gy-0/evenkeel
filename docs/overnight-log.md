@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 77 — A Canadian household no longer plans dollar-priced iPhones
+
+**Why.** Priya and Sam's money is in Canadian dollars, but Ask's example questions priced the iPhone in US dollars — a small thing that says the product does not know whose money this is.
+
+**What changed.** The examples carry the household's currency sign in both languages.
+
+**Verified.** E2E 108 passed; Priya's chips read C$1,199 / C$200. Deployed.
+
 ## Batch 76 — Miss-hunt round five: rent due dates, too-much judgments, wealth trajectories
 
 **Why.** The battery keeps finding real users losing deterministic answers: 房租付得起吗 routed to spending; "is $2000 too much for a watch" unheard; 房租什么时候到期 eaten by the merchant match (spending instead of bills); the wealth-trajectory question (richer or poorer / 越来越有钱还是越来越穷) falling to help.
