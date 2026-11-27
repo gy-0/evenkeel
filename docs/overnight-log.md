@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 76 — Miss-hunt round five: rent due dates, too-much judgments, wealth trajectories
+
+**Why.** The battery keeps finding real users losing deterministic answers: 房租付得起吗 routed to spending; "is $2000 too much for a watch" unheard; 房租什么时候到期 eaten by the merchant match (spending instead of bills); the wealth-trajectory question (richer or poorer / 越来越有钱还是越来越穷) falling to help.
+
+**What changed.** 付得起 joins afford; "too much for" judgments join afford; 到期 joins bills; trajectory phrasing joins net_worth. Pinned across all households in both languages.
+
+**Verified.** Backend 388 passed (semantic eval 141 → 156 lines), E2E 108 passed. Deployed.
+
 ## Batch 75 — Chinese users had no memory: 记一下， 记住， 别忘了 now all reach it
 
 **Why.** The overnight's biggest asymmetry, found by the miss-hunt's fourth round: the memory regex heard only the exact word 记住. 记一下我要搬家了 — the way a Chinese speaker actually asks — fell through to help, which means the memory feature, the product's whole second act, did not exist in Chinese.
