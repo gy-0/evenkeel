@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 69 — Ask's widget cards speak Chinese; 'how am I doing' in Chinese routes deterministically
+
+**Why.** Two leaks in the Chinese experience, found by walking the product as the owner would — in Chinese, on a phone. The widget cards Ask answers with (the meter of months covered, the kept-each-month trend, the income split) carried server-built English titles, row labels and notes into a Chinese conversation. And the most natural way to ask "how am I doing" in Chinese — 我这个月财务怎么样 — fell through the rules to the language model, which sometimes answered brilliantly and sometimes declined with a generic fallback: the same question, two different products, depending on the model's mood.
+
+**What changed.** widget-zh.ts translates every fixed widget template string at render time — titles, row labels, notes, meter legends — with dynamic nouns (merchant names, categories) passing through. 财务 now routes to the health report in the deterministic rules, pinned by tests for the three most natural phrasings.
+
+**Verified.** Production in Chinese on a phone: the question "我这个月财务怎么样" now produces the full judgment answer ("这个月很漂亮。……不过拉长看月均支出比月均收入多……所以这个月的盈余更像是收入到账时间凑巧") with all-Chinese cards. Backend 323 passed, E2E 108 passed. Deployed.
+
 ## Batch 68 — The landing page stops paying 350KB for a classnames helper
 
 **Why.** recharts depends on clsx; rollup vendored the tiny utility inside the big charts chunk, and since the entry needs clsx for class-variance-authority, every visitor — including the landing page that draws no chart — statically preloaded 352KB (105KB gzipped) of charting code just to join class names.
