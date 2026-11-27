@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 81 — The Chinese long tail: how people actually ask
+
+**Why.** Round ten aimed at real Chinese sentences, not textbook ones, and eight misses fell out — every one a real question a real user would type. 我想买个包两千块合适吗 unheard; 这个月底能换个手机吗 misrouted to spending; 下周要交什么钱 and 还有什么没付的 falling to help; 我钱够不够用 and 存款还能撑多久 — the sufficiency and runway questions the product exists for — both unheard.
+
+**What changed.** Desire-plus-judgment joins afford (想买/想换个/合适吗); 能换 joins afford; obligation phrasings join bills (要交/没付/还要交); bare timing joins payday (钱什么时候到); sufficiency and runway join health (够不够用/还能撑多久). 21 new evals pin the long tail across every household.
+
+**Verified.** Backend 409 passed (semantic eval 156 → 177 lines), E2E 108 passed. Deployed.
+
 ## Batch 80 — Savings balances and biggest paychecks stop landing in the wrong report
 
 **Why.** "How much is in my savings" hit the saving keyword and got a cash-flow verdict — a lecture about spending more than you earn in answer to a balance question. "Biggest paycheck this year" hit "biggest" and got a spending leaderboard.
