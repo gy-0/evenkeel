@@ -80,6 +80,7 @@ class Query:
     biggest: bool = False
     merchant_missing: str | None = None
     notes: list[str] = field(default_factory=list)
+    month: int | None = None  # a named calendar month (1-12); the year resolves against as_of in window()
     deposit_text: str | None = None
     account: str | None = None
     deposit_kind: str = "all"
@@ -211,6 +212,28 @@ SAFE_QUESTION = re.compile(r"after (the )?tax|tax(es)?\b.{0,30}\b(left|remain)|(
                            r"how much (can|could) i (safely )?spend|税后|交完税|扣完税|交税.{0,8}剩|扣税.{0,8}剩|还剩多少|剩多少钱|放心花|能花多少|可以花多少", re.I)
 
 
+MONTH_WORDS = {"january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6, "july": 7, "august": 8,
+               "september": 9, "october": 10, "november": 11, "december": 12}
+
+
+ZH_MONTH_NUM = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "十一": 11, "十二": 12}
+
+
+def named_month(q: str) -> int | None:
+    """The calendar month a question names — 'in october', '十月份' — as 1-12; the year resolves against as_of later."""
+    s = q.lower()
+    for word, num in MONTH_WORDS.items():
+        if re.search(rf"\b{word}\b", s):
+            return num
+    m = re.search(r"(\d{1,2})\s*月", q)
+    if m and 1 <= int(m.group(1)) <= 12:
+        return int(m.group(1))
+    z = re.search(r"(十一|十二|十|[一二两三四五六七八九])月", q)
+    if z:
+        return ZH_MONTH_NUM[z.group(1)]
+    return None
+
+
 def parse_rules(q: str, txns: list[dict]) -> Query:
     s = q.lower()
     period, days = parse_period(q)
@@ -268,6 +291,11 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     else:
         intent = "help"
     query = Query(intent, cat, sub, merchant, period, days, amount)
+    if intent in ("spending", "income", "cash_flow", "top_categories") and period == "this_month":
+        # a named month is a stronger window than the default — but "this month" itself stays this month
+        nm = named_month(q)
+        if nm and not re.search(r"this month|这个月|本月", s):
+            query.month = nm
     if intent == "deposit_pattern":
         if re.search(r"government|benefit|gst|hst|cra|irs|政府|补贴|退税", s):
             query.deposit_text = "government"
@@ -317,6 +345,15 @@ def parse_llm(q: str, txns: list[dict]) -> Query | None:
     # The amount must be one the user actually wrote: the model may read it, never invent it.
     amount = parse_amount(q) if data.get("amount") is not None else None
     return Query(data["intent"], cat, sub, merchant, period, days, amount)
+
+
+def month_window(month: int, as_of: date) -> tuple[date, date]:
+    """The full window of a named calendar month, nearest past occurrence."""
+    year = as_of.year if month <= as_of.month else as_of.year - 1
+    start = date(year, month, 1)
+    end = (date(year + (month == 12), month % 12 + 1, 1) if month < 12 else date(year + 1, 1, 1)) - timedelta(days=1)
+    end = (date(year, month + 1, 1) - timedelta(days=1)) if month < 12 else (date(year + 1, 1, 1) - timedelta(days=1))
+    return start, min(end, as_of)
 
 
 def window(period: str, as_of: date) -> tuple[date, date]:
@@ -704,7 +741,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         return res
 
     if q.intent == "spending":
-        start, end = window(q.period, as_of)
+        start, end = month_window(q.month, as_of) if q.month else window(q.period, as_of)
         oldest = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
         rows = []
         for t in txns:
@@ -723,10 +760,10 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         zh = chinese(question)
         if zh:
             what = q.merchant or ZH_SUB_NAMES.get(q.subcategory or "") or (ZH_CATEGORIES.get(q.category or "", "所有消费") if q.category else "所有消费")
-            when = ZH_PERIODS[q.period]
+            when = f"{start.year}年{start.month}月" if q.month else ZH_PERIODS[q.period]
         else:
             what = q.merchant.title() if q.merchant else SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES.get(q.category, "") if q.category else "everything")
-            when = PERIOD_NAMES[q.period]
+            when = (f"in {date(start.year, start.month, 1).strftime('%B %Y')}") if q.month else PERIOD_NAMES[q.period]
         res["headline"] = m(total)
         if zh:
             res["answer"] = f"{when}（{zh_day(start)}到{zh_day(end)}），你在{what}上花了 {m(total)}，共 {len(rows)} 笔交易。"
