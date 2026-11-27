@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 96 — JSON armor: a user never sees raw model output again
+
+**Why.** Caught in production: "should I lease or buy a car" once answered with the model's raw JSON — `{"headline": "Buy, don't lease"…` — because an unescaped apostrophe broke the reply parse and the fallback served the raw body. The machine showing through the answer is the one failure mode a consumer finance product may never ship.
+
+**What changed.** The parse now salvages answer text from malformed objects; total garbage empties out so deterministic rules answer instead. Pinned in tests. Production verified 5/5 clean. Plus: empty states speak in words not zeros ("No subscriptions detected yet…"), CJK-adjacent amounts parse (周末能花100吗), and 哪里能省钱 routes to the spending breakdown.
+
+**Verified.** Backend 582 passed, E2E 108 passed. Deployed.
+
 ## Batch 95 — The miss-hunt firewall, compound questions, and the biggest-purchase fix
 
 **Why.** "Biggest purchase this month" answered "I don't see any spending at biggest" — the bare-merchant detector swallowed the superlative. Aggregation and superlative words (biggest, average, weekly, monthly) can never be merchants now. Compound questions ("how much did I spend and earn") answer both sides via cash_flow. And the overnight manual batteries are now a permanent CI firewall: 22 harvested natural phrasings that each routed wrong once, pinned so they can never route wrong again.
