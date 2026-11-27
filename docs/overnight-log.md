@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 66 — The share card stops dressing a negative month in green
+
+**Why.** The shareable money snapshot rendered its hero figure in accent green no matter what — including "−8%", where green reads as applause for a month in the red. The growth surface was undermining the honesty the rest of the product trades on.
+
+**What changed.** Accent means what it means: positive numbers wear it, negative ones read in plain ink. Live preview and rendered PNG agree.
+
+**Verified.** E2E 108 passed. Deployed to production.
+
 ## Batch 64 — Dark-mode merchant logos
 
 **What changed.** Hue-mapped fallback logos (the pastel disc for a merchant with no brand asset) no longer glow white in dark mode: same hue, deepened ground, lightened letter.
