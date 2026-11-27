@@ -102,7 +102,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   return (
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar: an ink column (the app's dark tokens, scoped) that frames a white page. */}
-      <aside className="dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#0a2540] text-foreground lg:flex">
+      <aside className={cn("dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col text-foreground lg:flex", next ? "border-r border-white/[0.06] bg-[oklch(0.17_0.005_70)]" : "bg-[#0a2540]")}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-60" style={{ background: "radial-gradient(120% 80% at 0% 0%, rgba(52,211,153,0.16), transparent 60%)" }} />
         <div className="relative flex h-16 items-center justify-between pl-5 pr-3">
           <button onClick={() => onTab("home")} aria-label={zh ? "Plainsight 今天" : "Plainsight today"}><Brand /></button>
@@ -123,8 +123,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               <div key={n.id} className="flex flex-col">
                 <button onClick={() => onTab(n.id)} data-dest={n.id} aria-current={on ? "page" : undefined}
                   className={cn("group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-200",
-                    on ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2.5 before:h-5 before:w-[3px] before:rounded-r before:bg-emerald-400" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
-                  {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className={cn("size-4", on ? "text-emerald-300" : "")} strokeWidth={on ? 2.2 : 1.8} />}
+                    on ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2.5 before:h-5 before:w-[3px] before:rounded-r " + (next ? "before:bg-white/80" : "before:bg-emerald-400") : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
+                  {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className={cn("size-4", on ? (next ? "text-white" : "text-emerald-300") : "")} strokeWidth={on ? 2.2 : 1.8} />}
                   <span className="flex-1 text-left">{zh ? n.zh : n.label}</span>
                 </button>
                 {/* Where the money is: each bank's balance, one tap from its accounts. */}
@@ -150,7 +150,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             <DropdownMenuTrigger asChild>
               <button aria-label={zh ? "我的：设置与隐私" : "Me: settings and privacy"} aria-current={inMe ? "page" : undefined}
                 className={cn("flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-white/[0.06]", inMe && "bg-white/[0.08]")}>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-sm font-semibold text-emerald-200">{initial}</span>
+                <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold", next ? "bg-white/10 text-white" : "bg-emerald-400/15 text-emerald-200")}>{initial}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-white">{sourceLabel}</span>
                   {sourceNote && <span className="block truncate text-xs text-white/50">{sourceNote}</span>}
@@ -172,7 +172,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               <Globe className="size-3" />{zh ? "EN" : "中文"}
             </button>
           </div>
-          {cta && <div className="px-1 pb-1 [&>button]:w-full [&>button]:bg-emerald-400 [&>button]:text-[#0a2540] [&>button:hover]:bg-emerald-300">{cta}</div>}
+          {cta && <div className={cn("px-1 pb-1 [&>button]:w-full", next ? "[&>button]:bg-white [&>button]:text-[oklch(0.2_0.006_70)] [&>button:hover]:bg-white/90" : "[&>button]:bg-emerald-400 [&>button]:text-[#0a2540] [&>button:hover]:bg-emerald-300")}>{cta}</div>}
         </div>
       </aside>
 
@@ -203,8 +203,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}
               className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors active:scale-95",
                 on ? cn("text-foreground", !next && "before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500") : "text-muted-foreground")}>
-              {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute top-1.5 h-8 w-14 rounded-full bg-emerald-500/12 dark:bg-emerald-400/15" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
-              <Icon className={cn("relative size-5", next && on && "text-emerald-700 dark:text-emerald-300")} strokeWidth={on ? 2.2 : 1.8} />
+              {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute top-1.5 h-8 w-14 rounded-full bg-foreground/[0.07]" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
+              <Icon className={cn("relative size-5", next && on && "text-foreground")} strokeWidth={on ? 2.2 : 1.8} />
               <span className="relative max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
             </button>
           );
@@ -231,7 +231,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       <Sheet open={me} onOpenChange={setMe}>
         <SheetContent side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)] lg:hidden">
           <SheetHeader className="flex-row items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-base font-semibold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">{initial}</span>
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold", next ? "bg-muted text-foreground" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300")}>{initial}</span>
             <div className="min-w-0 text-left">
               <SheetTitle className="truncate">{sourceLabel}</SheetTitle>
               <SheetDescription className="truncate">{sourceNote ?? (zh ? "我的" : "Me")}</SheetDescription>

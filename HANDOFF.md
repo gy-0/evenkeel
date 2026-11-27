@@ -9,6 +9,9 @@ The product direction is decided and shipped. Read `docs/product-spec.md` first:
 - **Redesign round 2, behind `?design=next` only** (owner approves before it becomes default; before/after in `docs/design-preview/round2-*.png`): credit check-up (gauge hero, factor tiles, card faces), safe-to-spend card with the cash split bar, carded transactions and bills, cushion & taxes as cards with a filled slider, goals with rings, sliding tab-bar pill, phone top bar that hides on scroll down (never on Ask), page fade. Components adapted from Magic UI and Motion Primitives (MIT) live in `frontend/src/components/fx/`. Keep the rainbow Ask styling.
 - **Vercel function storage:** the free plan's 10 GB filled up; `vercel.json` `functions.app.py.excludeFiles` now keeps docs, screenshots, frontend sources and tests out of every deployment. The function serves the built app from `frontend/dist`, so never exclude that.
 
+### 2026-11-27, evening: preview restyled to "ink and paper" after owner feedback
+The owner rejected green as the theme colour and the colourful, flat look of round 2. The preview (`?design=next` adds `html.design-next`) now remaps the theme in `index.css`: warm neutral OKLCH grays (after Linear's 2026 refresh), near-black ink for actions, green only for money in, Ask's rainbow as the one colourful element; tactile buttons (inset highlight, 0.97 press, after coss UI); metal payment cards that tilt, catch light and turn over (`components/fx/TiltCard.tsx`). Before/after: `docs/design-preview/round3-*.png`. Still not the default until the owner approves.
+
 ### Owner decision, 2026-11-27: no private mode
 Ask's AI sees real merchant, account and bank names, so answers can name the merchant and the charge. `privacy.py` (aliasing) is gone and nothing in the UI or on the landing page promises aliases any more. Account numbers and bank logins are still never sent (Plainsight does not hold them). The privacy page discloses this plainly.
 

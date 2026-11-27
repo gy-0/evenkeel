@@ -9,7 +9,18 @@ const KEY = "plainsight.design";
 const SEEN = "plainsight.design.preview";
 type Design = "next" | "classic";
 
+/** The preview restyles the whole app through CSS variables (see `html.design-next` in index.css). */
+function mark(d: Design) {
+  try { document.documentElement.classList.toggle("design-next", d === "next"); } catch { /* ignore */ }
+}
+
 function read(): Design {
+  const d = readStored();
+  mark(d);
+  return d;
+}
+
+function readStored(): Design {
   try {
     const p = new URLSearchParams(window.location.search).get("design");
     if (p === "next" || p === "classic") {
@@ -31,6 +42,7 @@ let current: Design | null = null;
 
 export function setDesign(d: Design) {
   current = d;
+  mark(d);
   try { localStorage.setItem(KEY, d); } catch { /* ignore */ }
   listeners.forEach((f) => f(d));
 }
@@ -41,3 +53,6 @@ export function useNext(): boolean {
   useEffect(() => { listeners.add(setD); return () => { listeners.delete(setD); }; }, []);
   return d === "next";
 }
+
+// Apply the preview's look before the first paint, not only once a component asks.
+if (typeof window !== "undefined") current ??= read();

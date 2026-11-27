@@ -52,7 +52,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
   return (
     <div>
       <PageHeader title={L("Recurring", "账单与订阅")} description={L("Bills and subscriptions found from charges that repeat on a steady rhythm.", "从按固定节奏重复出现的扣款里，找出你的账单和订阅。")} />
-      <div className={next ? "mb-6 grid grid-cols-3 gap-2 [&>div]:rounded-2xl [&>div]:bg-card [&>div]:px-3.5! [&>div]:shadow-[0_1px_2px_rgba(10,37,64,0.05),0_8px_20px_-14px_rgba(10,37,64,0.2)] [&>div]:ring-1 [&>div]:ring-border" : "mb-6 grid grid-cols-3 border-y sm:divide-x"}>
+      <div className={next ? "mb-6 grid grid-cols-3 gap-2 [&>div]:rounded-2xl [&>div]:bg-card [&>div]:px-3.5! [&>div]:[box-shadow:var(--shadow-card)]" : "mb-6 grid grid-cols-3 border-y sm:divide-x"}>
         <Summary label={L("Bills", "账单")} value={`${money(monthly(bills), cur)}${L("/mo", "/月")}`} note={zh ? `${bills.length} 项固定支出` : `${bills.length} recurring`} />
         <Summary label={L("Subscriptions", "订阅")} value={`${money(monthly(subs), cur)}${L("/mo", "/月")}`} note={zh ? `一年 ${money(monthly(subs) * 12, cur)}` : `${money(monthly(subs) * 12, cur)} a year`} />
         <Summary label={L("Due, 30 days", "30 天内到期")} value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={zh ? `${upcoming.length} 笔` : `${upcoming.length} payments`} />
@@ -208,7 +208,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
   const next = useNext();
   if (!rows.length) return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{empty}</CardContent></Card>;
   return (
-    <div className={next ? "overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_rgba(10,37,64,0.05),0_10px_24px_-16px_rgba(10,37,64,0.22)] ring-1 ring-border" : "border-y"}>
+    <div className={next ? "overflow-hidden rounded-2xl bg-card [box-shadow:var(--shadow-card)]" : "border-y"}>
       <ul className="divide-y divide-border/70">
         {rows.map((r) => {
           const rk = key(r);

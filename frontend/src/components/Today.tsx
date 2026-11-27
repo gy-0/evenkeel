@@ -191,7 +191,7 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
       <div className="-mx-4 overflow-x-auto overscroll-x-contain px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" data-testid="ribbon-scroll">
         <div className="relative min-w-[868px] rounded-2xl border bg-card">
           <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-x-0 top-[52px] h-12 w-full" preserveAspectRatio="none" aria-hidden="true">
-            <motion.path d={path} fill="none" stroke="#10b981" strokeOpacity="0.55" strokeWidth="1.6" vectorEffect="non-scaling-stroke"
+            <motion.path d={path} fill="none" stroke="var(--color-emerald-500)" style={{ stroke: "var(--ribbon-line, #10b981)" }} strokeOpacity="0.55" strokeWidth="1.6" vectorEffect="non-scaling-stroke"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1, ease }} />
           </svg>
           <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>

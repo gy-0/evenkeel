@@ -92,8 +92,8 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
 function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe: SafeToSpend; settings: SafeSettings; onSettings: (s: SafeSettings) => Promise<void> | void; zh: boolean }) {
   const cur = d.currency;
   const next = useNext();
-  const card = next ? "rounded-3xl bg-card p-5 shadow-[0_1px_2px_rgba(10,37,64,0.05),0_10px_28px_-16px_rgba(10,37,64,0.22)] ring-1 ring-border sm:p-6" : "";
-  const tile = (Icon: typeof Umbrella, tone: string) => next ? <span className={cn("mr-3 grid size-10 shrink-0 place-items-center rounded-2xl", tone)}><Icon className="size-5" /></span> : null;
+  const card = next ? "rounded-3xl bg-card p-5 [box-shadow:var(--shadow-card)] sm:p-6" : "";
+  const tile = (Icon: typeof Umbrella, tone: string) => next ? <span className={cn("mr-3 grid size-9 shrink-0 place-items-center rounded-[10px]", tone)}><Icon className="size-5" /></span> : null;
   const [months, setMonths] = useState(safe.cushion_months);
   useEffect(() => setMonths(safe.cushion_months), [safe.cushion_months]);
   const selfEmployed = settings.tax?.self_employed ?? safe.self_employed;
@@ -129,7 +129,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
       <div className={next ? "space-y-4" : "space-y-10"}>
         <section aria-label={zh ? "安全垫" : "Cushion"} className={card}>
           <div className={cn("flex justify-between gap-4", next ? "items-center" : "items-baseline")}>
-            <h2 className="flex items-center text-[17px] font-medium">{tile(Umbrella, "bg-amber-500/10 text-amber-600 dark:text-amber-400")}{zh ? "安全垫" : "Cushion"}</h2>
+            <h2 className="flex items-center text-[17px] font-medium">{tile(Umbrella, "bg-muted text-foreground/75")}{zh ? "安全垫" : "Cushion"}</h2>
             <p className="tnum text-sm text-muted-foreground"><b className="font-medium text-foreground">{money(cushion, cur)}</b></p>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{zh ? "万一收入断了，必需开支（房租、水电、保险、买菜、交通）能撑几个月。" : "How many months of essentials (rent, utilities, insurance, groceries, transport) to keep in case income stops."}</p>
@@ -149,7 +149,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
         <section aria-label={zh ? "税" : "Taxes"} className={next ? card : "border-t pt-8"}>
           <div className="flex items-start justify-between gap-6">
             <div className={next ? "flex" : undefined}>
-              {tile(Landmark, "bg-violet-500/10 text-violet-600 dark:text-violet-400")}
+              {tile(Landmark, "bg-muted text-foreground/75")}
               <div>
               <h2 className="text-[17px] font-medium">{zh ? "我自己交税" : "I pay my own taxes"}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{zh ? "自由职业、1099 或个体经营：收入到账时没有预扣税，Plainsight 先替你把税留出来。" : "Freelance, 1099 or self-employed: no tax is withheld when you're paid, so Plainsight sets it aside first."}</p>
@@ -178,8 +178,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
       </div>
 
       <section aria-label={zh ? "能放心花的算式" : "Safe to spend, worked out"} className={cn("relative h-fit overflow-hidden rounded-3xl border bg-card p-6 lg:sticky lg:top-10",
-        next && "border-0 shadow-[0_1px_2px_rgba(10,37,64,0.05),0_20px_48px_-24px_rgba(10,37,64,0.3)] ring-1 ring-border")}>
-        {next && <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-emerald-300/30 blur-3xl dark:bg-emerald-400/10" />}
+        next && "border-0 [box-shadow:var(--shadow-card)]")}>
         <p className="text-sm font-medium text-muted-foreground">{safeHeading(safe, zh)}</p>
         <p className={cn("figure mt-2 text-[56px]", preview < 0 && "text-foreground/70")} data-testid="plan-safe">
           <Odometer value={(preview < 0 ? "−" : "") + money(Math.abs(preview), cur)} />

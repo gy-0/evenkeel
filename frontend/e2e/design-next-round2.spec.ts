@@ -110,3 +110,21 @@ test("bills (next): the list is a card and rows still open the bill", async ({ p
   await expect(list).toBeVisible();
   await expect(list.locator("li").first()).toBeVisible();
 });
+
+test("ink and paper (next): the preview restyles the app through one class; the current design is untouched", async ({ page }) => {
+  await page.goto("/?demo=maya&design=next");
+  await expect(page.locator("html")).toHaveClass(/design-next/);
+  const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim());
+  expect(primary).toMatch(/^oklch\((0\.2|20%) /);                       // near-black ink, not a brand green
+  await page.goto("/?demo=maya&design=classic");
+  await expect(page.locator("html")).not.toHaveClass(/design-next/);
+});
+
+test("credit (next): a card turns over on tap to show its details", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=plan/credit&design=next");
+  const card = page.getByRole("button", { name: /Blue Cash Preferred\. Tap to turn over/ });
+  await expect(card).toHaveAttribute("aria-pressed", "false");
+  await card.click();
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByText("Room under 30%")).toBeAttached();
+});

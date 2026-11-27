@@ -281,9 +281,9 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       {rows.length > 0 && (
         next ? (
         <div className="mb-5 grid grid-cols-3 gap-2" aria-live="polite" data-testid="txn-summary">
-          {[[L("Spent", "支出"), money(stats.spent, netCur), "text-foreground", "bg-rose-500", money(stats.spent, netCur, true)], [L("In", "收入"), `+${money(stats.earned, netCur)}`, "text-emerald-700 dark:text-emerald-400", "bg-emerald-500", `+${money(stats.earned, netCur, true)}`],
-            [L("Net", "净额"), `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}`, "text-foreground", "bg-sky-500", `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur, true)}`]].map(([k, v, tone, dot, exact]) => (
-            <div key={k} className="rounded-2xl bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(10,37,64,0.05),0_8px_20px_-14px_rgba(10,37,64,0.2)] ring-1 ring-border">
+          {[[L("Spent", "支出"), money(stats.spent, netCur), "text-foreground", "bg-[var(--negative)]", money(stats.spent, netCur, true)], [L("In", "收入"), `+${money(stats.earned, netCur)}`, "text-[var(--positive)]", "bg-[var(--positive)]", `+${money(stats.earned, netCur, true)}`],
+            [L("Net", "净额"), `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}`, "text-foreground", "bg-foreground/40", `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur, true)}`]].map(([k, v, tone, dot, exact]) => (
+            <div key={k} className="rounded-2xl bg-card px-3.5 py-3 [box-shadow:var(--shadow-card)]">
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={cn("size-1.5 rounded-full", dot)} />{k}</span>
               <b className={cn("tnum mt-1 block truncate text-[15px] font-semibold sm:text-base", tone)} title={exact}><span className="sm:hidden">{v}</span><span className="hidden sm:inline">{exact}</span></b>
             </div>
@@ -317,7 +317,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
                 <span className="font-semibold text-foreground">{dayLabel(date)}</span>
                 {dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
               </h3>
-              <ul className={next ? "divide-y divide-border/60 overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_rgba(10,37,64,0.05),0_10px_24px_-16px_rgba(10,37,64,0.22)] ring-1 ring-border" : "divide-y divide-border/70"}>
+              <ul className={next ? "divide-y divide-border/60 overflow-hidden rounded-2xl bg-card [box-shadow:var(--shadow-card)]" : "divide-y divide-border/70"}>
                 {ts.map((t) => {
                   const neutral = isNeutral(t);
                   return (
