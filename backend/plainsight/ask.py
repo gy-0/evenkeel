@@ -217,7 +217,9 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     cat, sub = match_category(q)
     merchant = match_merchant(q, txns)
     amount = parse_amount(q)
-    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? (to|if i) (buy|spend)|worth (it|buying|upgrading|getting|replacing)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|能换|值得买|付得起|付不起|splurge|treat myself|guilt-free|放纵|犒劳|奖励自己|想买|想换个|想换台|合适吗|适合买吗|thinking of (getting|buying)|eyeing|tempted to (buy|get|book)|建议吗|适合买|要不要买|值不值得买|负担得起|能承受|能出去吃|出去吃顿|能去.{0,4}(吃|玩)|可以出去吃", s) \
+    if re.search(r"\b(transfer|send|wire|move|pay) (money|\$)|转账|转钱|汇款|打钱|付款给", s):
+        intent = "readonly"
+    elif re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? (to|if i) (buy|spend)|worth (it|buying|upgrading|getting|replacing)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|能换|值得买|付得起|付不起|splurge|treat myself|guilt-free|放纵|犒劳|奖励自己|想买|想换个|想换台|合适吗|适合买吗|thinking of (getting|buying)|eyeing|tempted to (buy|get|book)|建议吗|适合买|要不要买|值不值得买|负担得起|能承受|能出去吃|出去吃顿|能去.{0,4}(吃|玩)|可以出去吃", s) \
             or re.search(r"(do i have|is there) enough( money)? (for|to)|is \$?[0-9,]+ too much (for|to)|too much (for|to spend on)", s) \
             or SAFE_QUESTION.search(s):
         intent = "afford"
@@ -687,6 +689,19 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
 
     res: dict = {"question": question, "intent": q.intent, "router": router, "currency": cur, "as_of": o["as_of"],
                  "facts": [], "method": [], "transactions": [], "items": [], "suggestions": []}
+
+    if q.intent == "readonly":
+        # the honest boundary: Plainsight never moves money, and the answer says what it CAN do instead
+        zh = chinese(question)
+        if zh:
+            res["headline"] = "我不动钱"
+            res["answer"] = "Plainsight 对你的银行只有只读权限——永远不可能转账、付款或动任何钱。我能做的是告诉你转不转得起、什么时候转安全。"
+        else:
+            res["headline"] = "I never move money"
+            res["answer"] = "Plainsight's access to your banks is read-only — moving, sending or paying money is something it can never do. What I can do is tell you whether you can afford the transfer, and when it would be safe."
+        res["method"] = ["Read-only access is absolute: no capability to move money exists anywhere in the product."]
+        res["followups"] = ["我能放心花多少？"] if zh else ["How much can I safely spend?"]
+        return res
 
     if q.intent == "spending":
         start, end = window(q.period, as_of)
