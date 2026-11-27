@@ -1165,13 +1165,27 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         else:
             net = target["net_cents"]
             res["headline"] = ("+" if net >= 0 else "−") + m(abs(net))
+            # a deficit question — how much do I lose each month — is about the average, not one partial month
+            deficit_q = re.search(r"deficit|lose|losing|亏|赤字", question.lower())
+            full = [f for f in flows if not f["partial"]]
+            avg_net = sum(f["net_cents"] for f in full[-6:]) // len(full[-6:]) if full else None
             if zh:
                 ending = f"因此结余 {m(net)}。" if net >= 0 else f"因此支出比收入多 {m(-net)}。"
                 res["answer"] = f"{label}，你入账 {m(target['income_cents'])}，支出 {m(target['spending_cents'])}，{ending}"
+                if deficit_q and avg_net is not None:
+                    res["answer"] += f"看完整月份更接近真实：近 {min(len(full), 6)} 个月平均每月{'结余 ' + m(avg_net) if avg_net >= 0 else '亏 ' + m(-avg_net)}。"
                 res["facts"] = [{"label": "入账", "value": m(target["income_cents"])}, {"label": "支出", "value": m(target["spending_cents"])}, {"label": "净额", "value": res["headline"]}]
+                if deficit_q and avg_net is not None:
+                    res["facts"].append({"label": "月均净额", "value": ("+" if avg_net >= 0 else "−") + m(abs(avg_net))})
+                    res["headline"] = ("+" if avg_net >= 0 else "−") + m(abs(avg_net)) + "/月"
             else:
                 res["answer"] = f"In {label} you brought in {m(target['income_cents'])} and spent {m(target['spending_cents'])}, so you " + (f"kept {m(net)}." if net >= 0 else f"spent {m(-net)} more than you made.")
+                if deficit_q and avg_net is not None:
+                    res["answer"] += f" Full months tell the truer story: over the last {min(len(full), 6)} you averaged " + (f"{m(avg_net)} kept" if avg_net >= 0 else f"{m(-avg_net)} lost") + " a month."
                 res["facts"] = [{"label": "In", "value": m(target["income_cents"])}, {"label": "Out", "value": m(target["spending_cents"])}, {"label": "Net", "value": res["headline"]}]
+                if deficit_q and avg_net is not None:
+                    res["facts"].append({"label": "Monthly average", "value": ("+" if avg_net >= 0 else "−") + m(abs(avg_net))})
+                    res["headline"] = ("+" if avg_net >= 0 else "−") + m(abs(avg_net)) + "/mo"
         res["items"] = [{"merchant": ((lambda fm: f"{fm.year}年{fm.month}月")(date.fromisoformat(f["month"] + "-01")) if zh else date.fromisoformat(f["month"] + "-01").strftime("%b %Y")), "amount_cents": f["income_cents"] if q.intent == "income" else f["net_cents"]} for f in flows[-6:]]
         res["method"] = (["收入是标记为工资或存款的入账；你自己的账户间转账和退款不算收入。",
                           "支出不含转账和信用卡还款，所以还信用卡不会被重复计算。"] if zh else
