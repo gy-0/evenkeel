@@ -87,7 +87,10 @@ function renderPng(params: {
   ctx.fillStyle = t.canvasMuted;
   ctx.font = "600 22px 'Instrument Sans', system-ui, sans-serif";
   ctx.fillText(heroLabel, pad, 326);
-  ctx.fillStyle = t.canvasAccent;
+  // The accent color means "good"; a negative savings rate or a month in the red reads in the plain ink instead —
+  // honest without scolding.
+  const heroNegative = hideAmounts ? (sr !== null && sr < 0) : brief.net_cents < 0;
+  ctx.fillStyle = heroNegative ? t.canvasFg : t.canvasAccent;
   ctx.font = "400 132px 'Instrument Serif', Georgia, serif";
   ctx.fillText(heroVal, pad, 462);
 
@@ -170,6 +173,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
 
   const t = THEMES[palette];
   const sr = rev.profile.savings_rate;
+  const heroNeg = hideAmounts ? (sr !== null && sr < 0) : brief.net_cents < 0;
   const essShare = Math.round((rev.profile.essentials_cents / Math.max(rev.profile.income_cents || rev.profile.spending_cents, 1)) * 100);
 
   const download = () => {
@@ -233,7 +237,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
                 ? (zh ? "近 6 个月平均储蓄率" : "6-month savings rate")
                 : (zh ? `${month(brief.month, false)} 净结余` : `${month(brief.month, false)} net saved`)}
             </p>
-            <p className={cn("figure mt-1 text-[54px]", t.accent)}>
+            <p className={cn("figure mt-1 text-[54px]", heroNeg ? t.fg : t.accent)}>
               {hideAmounts ? (sr !== null ? `${sr}%` : "—") : `${brief.net_cents >= 0 ? "+" : "−"}${money(Math.abs(brief.net_cents), cur)}`}
             </p>
           </div>
