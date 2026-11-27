@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 75 — Chinese users had no memory: 记一下， 记住， 别忘了 now all reach it
+
+**Why.** The overnight's biggest asymmetry, found by the miss-hunt's fourth round: the memory regex heard only the exact word 记住. 记一下我要搬家了 — the way a Chinese speaker actually asks — fell through to help, which means the memory feature, the product's whole second act, did not exist in Chinese.
+
+**What changed.** Six command forms now capture: 记一下 / 记住 / 记下 / 帮我记住 / 别忘了 / 不要忘记 / 记得, each pinned by tests. Two afford misses fixed on the way: "worth upgrading" was heard as net worth, and "do I have enough for a $500 gift" was unheard entirely.
+
+**Verified.** Backend 373 passed (semantic eval 135 → 141 lines), E2E 108 passed. Deployed.
+
 ## Batch 74 — "Am I spending more than I earn" stops answering with an income report
 
 **Why.** The comparison at the heart of cash flow matched "earn" first and got the income answer: the right numbers for the wrong question.
