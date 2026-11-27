@@ -51,7 +51,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
       key: `move:${move.id}`, kind: "move", icon: Sparkles, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
       title: zh ? move.title_zh : move.title,
       body: zh ? `最值得做的一件事，一年约 ${money(move.yearly_cents, cur)}。` : `Your best money move, worth about ${money(move.yearly_cents, cur)} a year.`,
-      onOpen: () => openMove(move, { onTab, onRecurring, onCategory }),
+      onOpen: () => openMove(move, { onTab, onRecurring, onCategory }), cents: move.yearly_cents, unit: "year" as const,
     }] : []),
   ];
 
@@ -73,7 +73,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
           </Reveal>
           <div className="space-y-4 lg:col-start-2 lg:row-start-1 lg:pt-1">
             <MonthCard d={d} zh={zh} onOpen={() => onTab("money/months")} />
-            <NeedsYou items={needs} memberDismissed={d.member ? (d.prefs as { dismissed_attention?: string[] } | undefined)?.dismissed_attention : undefined} onSyncDismissed={onSyncDismissed} />
+            <NeedsYou items={needs} cur={cur} memberDismissed={d.member ? (d.prefs as { dismissed_attention?: string[] } | undefined)?.dismissed_attention : undefined} onSyncDismissed={onSyncDismissed} />
           </div>
         </div>
       )}

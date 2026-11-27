@@ -221,7 +221,9 @@ export type SafeToSpend = {
   provisional: boolean; provisional_reason: string | null; provisional_reason_zh: string | null;
   settings: { tax: TaxSetting; cushion_months: number | null; hidden: string[] };
 };
-export type Attention = { kind: string; title: string; body: string; dedupe: string; title_zh?: string; body_zh?: string; cta?: string };
+export type Attention = { kind: string; title: string; body: string; dedupe: string; title_zh?: string; body_zh?: string; cta?: string;
+  /** for the card: who it is about, their logo, and the figures behind it */
+  merchant?: string; logo?: string | null; cents?: number; unit?: "year"; from_cents?: number; to_cents?: number; category?: string; usual_cents?: number };
 export type Notification = { id: string; kind: string; title: string; body: string; created_at: number; read: boolean };
 export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: string; name: string }[] };
 

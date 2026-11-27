@@ -199,7 +199,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           : `${rows.length.toLocaleString()} transactions${filtered ? ` · net ${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}` : ""}`}
         actions={
           <div className="flex items-center gap-2">
-            {filtered && (
+            {filtered && !next && (
               <Button variant="ghost" size="sm" onClick={clearFilters}>
                 <X className="size-3.5" />{L("Clear filters", "清除筛选")}
               </Button>
@@ -251,13 +251,19 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
             className={cn(
               "h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors",
               kind === c.id
-                ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]"
+                ? cn("bg-foreground text-background", !next && "dark:bg-emerald-400 dark:text-[#061523]")
                 : "border bg-card text-muted-foreground hover:text-foreground",
             )}
           >
             {zh ? c.zh : c.label}
           </button>
         ))}
+        {/* preview: clearing filters sits with the filters, not on a line of its own */}
+        {next && filtered && (
+          <button type="button" onClick={clearFilters} className="press inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+            <X className="size-3.5" />{L("Clear", "清除")}
+          </button>
+        )}
       </div>
 
       {/* The attention item lands here: confirm the new deposits in one tap instead of one sheet at a time.

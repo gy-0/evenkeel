@@ -12,6 +12,7 @@ import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useNext } from "@/design";
 import GoalsNext from "./GoalsNext";
+import NeedsYouNext from "./NeedsYouNext";
 
 const ICON: Record<string, typeof AlertTriangle> = { low_balance: AlertTriangle, bill_tomorrow: CalendarClock, price_up: TrendingUp, spend_pace: TrendingUp, unusual: BellRing, income: ArrowDownLeft };
 const TONE: Record<string, string> = {
@@ -21,15 +22,19 @@ const TONE: Record<string, string> = {
 };
 const DISMISSED = "plainsight.dismissed-attention.v1";
 
-export type NeedItem = { key: string; kind: string; title: string; body: string; icon?: typeof AlertTriangle; tone?: string; onOpen?: () => void };
+export type NeedItem = { key: string; kind: string; title: string; body: string; icon?: typeof AlertTriangle; tone?: string; onOpen?: () => void; data?: Attention; cents?: number; unit?: "year" };
 
 /** Turns the backend's alerts into "needs you" rows, in the app's language. Items with a cta open wherever `open` sends them. */
 export const attentionItems = (items: Attention[], zh: boolean, open?: (cta: string) => void): NeedItem[] =>
   items.map((a) => ({ key: a.dedupe, kind: a.kind, title: zh ? a.title_zh ?? a.title : a.title, body: zh ? a.body_zh ?? a.body : a.body,
-    onOpen: a.cta && open ? () => open(a.cta!) : undefined }));
+    onOpen: a.cta && open ? () => open(a.cta!) : undefined, data: a }));
 
 /** At most three things that want a decision today. Swiping one away keeps it away on this device. */
-export function NeedsYou({ items, max = 3, memberDismissed, onSyncDismissed }: { items: NeedItem[]; max?: number; memberDismissed?: string[]; onSyncDismissed?: (keys: string[]) => void }) {
+export function NeedsYou(props: { items: NeedItem[]; max?: number; memberDismissed?: string[]; onSyncDismissed?: (keys: string[]) => void; cur?: string }) {
+  return useNext() ? <NeedsYouNext {...props} /> : <NeedsYouClassic {...props} />;
+}
+
+function NeedsYouClassic({ items, max = 3, memberDismissed, onSyncDismissed }: { items: NeedItem[]; max?: number; memberDismissed?: string[]; onSyncDismissed?: (keys: string[]) => void; cur?: string }) {
   const zh = useAppLang()[0] === "zh";
   const [localGone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
   // Members: the account's list is the truth across devices; anything swiped before signing in rides along once.

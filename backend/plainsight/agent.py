@@ -520,7 +520,8 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             if memo:
                 res["memory"] = memo
             res["tools"] = [{"name": n, "args": a} for n, a, _, _ in calls]
-            res["method"] = list(res.get("method", [])) + [f"Ask called {', '.join(sorted({n for n, *_ in calls}))} to answer this."]
+            # (which calculations ran stays in res["tools"] for the record; people see plain steps, not function names)
+            res["method"] = list(res.get("method", []))
             primary = _primary_query(question, txns, calls)
             if primary:
                 res["intent"] = primary.intent

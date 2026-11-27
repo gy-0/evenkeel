@@ -1,21 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, YAxis } from "recharts";
 import { ChevronRight, Globe } from "lucide-react";
-import type { Account, Overview } from "@/api";
+import type { Account, Overview, Txn } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import { Notice } from "@/components/ErrorBanner";
 import MerchantLogo from "@/components/MerchantLogo";
 import { HoverArrow, Odometer } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useBottomSheet } from "@/components/ui/adaptive-sheet";
+import { useSheetSide } from "@/components/Today";
+import TxnSheet from "@/components/TxnSheet";
+import { AnimatePresence, motion } from "motion/react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { catName, day, money } from "@/format";
 import { cn } from "@/lib/utils";
 import BalanceHeader from "@/components/BalanceHeader";
 import { useAppLang } from "@/i18n";
 import { merchantName, subtypeZh } from "@/lib/zh";
-import { themeColor } from "@/design";
+import { themeColor, useNext } from "@/design";
 
 const GROUPS = [
   { id: "cash", name: "Cash", zh: "现金", color: "var(--grp-cash, #10b981)" }, { id: "investments", name: "Investments", zh: "投资", color: "var(--grp-inv, #0ea5a8)" },
@@ -27,8 +30,8 @@ const kindEn = (a: Account) => SUBTYPE[a.subtype ?? ""] ?? (a.subtype ? a.subtyp
 /** An account's type ("Credit card", "Student loan") in the app's language. */
 const kind = (a: Account, zh: boolean) => (zh ? subtypeZh(a.subtype, a.type) : kindEn(a));
 
-export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOpen, initialGroup = "type", focusInstitution }: {
-  d: Overview; onShowTransactions: (accountId: string) => void; initialOpen?: string | null; onCloseOpen?: () => void;
+export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOpen, onCloseOpen, initialGroup = "type", focusInstitution }: {
+  d: Overview; onShowTransactions: (accountId: string) => void; onSearchTxn?: (q: string) => void; initialOpen?: string | null; onCloseOpen?: () => void;
   initialGroup?: "type" | "institution"; focusInstitution?: string | null;
 }) {
   const cur = d.currency;
@@ -153,7 +156,7 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
       </div>
 
       <AccountSheet a={open} d={d} zh={zh} institution={open ? instOf(open) : undefined} onClose={() => { setOpen(null); onCloseOpen?.(); }}
-        onShowTransactions={(id) => { setOpen(null); onCloseOpen?.(); onShowTransactions(id); }} />
+        onShowTransactions={(id) => { setOpen(null); onCloseOpen?.(); onShowTransactions(id); }} onSearch={onSearchTxn} />
     </div>
   );
 }
@@ -202,11 +205,15 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
 
 const RANGES = [["1M", 31], ["3M", 92], ["6M", 183], ["1Y", 366]] as const;
 
-function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions }: {
-  a: Account | null; d: Overview; zh: boolean; institution?: Overview["institutions"][number]; onClose: () => void; onShowTransactions: (id: string) => void;
+function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSearch }: {
+  a: Account | null; d: Overview; zh: boolean; institution?: Overview["institutions"][number]; onClose: () => void; onShowTransactions: (id: string) => void; onSearch?: (q: string) => void;
 }) {
   const [range, setRange] = useState<string>("3M");
-  if (!a) return <Sheet open={false} onOpenChange={() => onClose()}><SheetContent /></Sheet>;
+  const [txn, setTxn] = useState<Txn | null>(null);
+  // On a phone in the preview the account comes up as a drawer: pull it down to go back.
+  const BS = useBottomSheet(useSheetSide() === "bottom");
+  const next = useNext();
+  if (!a) return <BS.Root open={false} onOpenChange={() => onClose()}><BS.Content side="right" /></BS.Root>;
   const debt = isDebt(a);
   const days = RANGES.find(([k]) => k === range)?.[1] ?? 92;
   const pts = seriesOf(d, a, days);
@@ -231,17 +238,18 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions }: {
     ? (range === "1Y" ? "过去一年" : `过去 ${range.replace("M", "")} 个月`)
     : (range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`);
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        <SheetHeader className="border-b px-6 py-5">
+    <>
+    <BS.Root open onOpenChange={(o) => !o && onClose()}>
+      <BS.Content side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
+        <BS.Header className="border-b px-6 py-5">
           <div className="flex items-center gap-3">
             <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="lg" />
             <div className="min-w-0">
-              <SheetTitle className="truncate text-lg">{a.name}</SheetTitle>
-              <SheetDescription>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}</SheetDescription>
+              <BS.Title className="truncate text-lg">{a.name}</BS.Title>
+              <BS.Description>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}</BS.Description>
             </div>
           </div>
-        </SheetHeader>
+        </BS.Header>
         <div className="space-y-8 px-6 py-6">
           <div className="grid items-end gap-5 sm:grid-cols-[1fr_200px]">
             <div className="min-w-0">
@@ -255,15 +263,20 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions }: {
             </div>
             {pts.length > 1 && (
               <div>
+                <AnimatePresence mode="wait" initial={false}>
+                <motion.div key={range} initial={{ opacity: 0, filter: "blur(2px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} exit={{ opacity: 0, filter: "blur(2px)" }}
+                  transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}>
                 <ChartContainer config={config} className="aspect-auto h-20 w-full">
                   <AreaChart data={pts} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
                     <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
                     <YAxis hide domain={["auto", "auto"]} />
                     <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent hideIndicator labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
                       formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
-                    <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.8} fill="url(#acct-fill)" animationDuration={350} animationEasing="ease-out" />
+                    <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.8} fill="url(#acct-fill)" isAnimationActive={!next} animationDuration={350} animationEasing="ease-out" />
                   </AreaChart>
                 </ChartContainer>
+                </motion.div>
+                </AnimatePresence>
                 <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)} className="mt-1.5 w-full justify-between">
                   {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-6 flex-1 whitespace-nowrap rounded-full px-0 text-[11px] data-[state=on]:bg-foreground data-[state=on]:text-background">{zh ? (k === "1Y" ? "1年" : `${k.replace("M", "")}个月`) : k}</ToggleGroupItem>)}
                 </ToggleGroup>
@@ -291,17 +304,24 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions }: {
             {txns.length === 0 ? <p className="text-sm text-muted-foreground">{zh ? `这个账户没有交易记录${a.group === "investments" ? "，它的价值随市场涨跌" : ""}。` : `No transactions on this account${a.group === "investments" ? "; its value moves with the market" : ""}.`}</p> : (
               <ul className="divide-y">
                 {txns.map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 py-2.5">
+                  <li key={t.id}>
+                    <button type="button" onClick={() => setTxn(t)} aria-label={zh ? `打开 ${merchantName(t.merchant || t.name, zh)} 的交易详情` : `Open transaction details for ${merchantName(t.merchant || t.name, zh)}`}
+                      className="press -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-muted/50">
                     <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="sm" />
                     <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{merchantName(t.merchant || t.name, zh)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {catName(t.category_name, zh)}</p></div>
                     <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-emerald-600 dark:text-emerald-400")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+                    </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
+      </BS.Content>
+    </BS.Root>
+    <TxnSheet t={txn} d={d} onClose={() => setTxn(null)} onSignUp={() => setTxn(null)}
+      onSearch={(q) => { setTxn(null); if (onSearch) { onClose(); onSearch(q); } }} />
+    </>
   );
 }

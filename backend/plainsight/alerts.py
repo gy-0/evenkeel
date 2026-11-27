@@ -58,7 +58,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
                         "body": f"{'About ' if u.get('variable') else ''}{m(u['amount_cents'])} from your linked account.",
                         "title_zh": f"{u['merchant'][:40]} 明天扣款",
                         "body_zh": f"{'约 ' if u.get('variable') else ''}{m(u['amount_cents'])}，从你关联的账户扣。",
-                        "dedupe": f"due:{u['merchant']}:{u['next_date']}"})
+                        "dedupe": f"due:{u['merchant']}:{u['next_date']}", "merchant": u["merchant"], "logo": u.get("logo"), "cents": u["amount_cents"]})
 
     # Price rises on recurring charges from the last quarter: still worth acting on even if nobody opened the app that week.
     yearly_mult = {"weekly": 52, "every 2 weeks": 26, "twice a month": 24, "monthly": 12, "quarterly": 4, "yearly": 1}
@@ -72,7 +72,10 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
                         "body": f"From {m(pc['from_cents'])} to {m(pc['to_cents'])} a charge, about {m((pc['to_cents'] - pc['from_cents']) * mult)} more a year.",
                         "title_zh": f"{r['merchant'][:40]} 涨价了",
                         "body_zh": f"每次从 {m(pc['from_cents'])} 涨到 {m(pc['to_cents'])}，一年大约多花 {m((pc['to_cents'] - pc['from_cents']) * mult)}。",
-                        "dedupe": f"price:{r['merchant']}:{pc['date']}"})
+                        "dedupe": f"price:{r['merchant']}:{pc['date']}",
+                        # for the card: who, and the two prices
+                        "merchant": r["merchant"], "logo": r.get("logo"), "from_cents": pc["from_cents"], "to_cents": pc["to_cents"],
+                        "cents": (pc["to_cents"] - pc["from_cents"]) * mult, "unit": "year"})
 
     # A category running meaningfully ahead of its usual month-to-date pace.
     days_in_month = (date(today.year + (today.month == 12), today.month % 12 + 1, 1) - today.replace(day=1)).days
@@ -85,7 +88,8 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
             pace_alerts.append((c["cents"] - usual_so_far, {"kind": "spend_pace", "title": f"{c['name']} is running high",
                 "body": f"{m(c['cents'])} so far this month; by today you usually spend {m(usual_so_far)}.",
                 "title_zh": f"{CAT_ZH.get(c['name'], c['name'])}花得比平时快", "body_zh": f"这个月已经花了 {m(c['cents'])}，往常到今天一般是 {m(usual_so_far)}。",
-                "dedupe": f"pace:{c['id']}:{today.isoformat()[:7]}"}))
+                "dedupe": f"pace:{c['id']}:{today.isoformat()[:7]}",
+                "category": c["name"], "cents": c["cents"], "usual_cents": usual_so_far}))
     out.extend(a for _, a in sorted(pace_alerts, reverse=True)[:1])
 
     # Unusual charges in the last two days: far above what that merchant usually costs, or big and new.
@@ -106,14 +110,14 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
                         "body": f"{m(amt)} on {date.fromisoformat(t['date']):%b %-d}" + (f", about {round(amt / typical)}× what it usually costs." if typical else ", the first charge from them."),
                         "title_zh": f"异常扣款：{name[:40]}",
                         "body_zh": f"{zd(date.fromisoformat(t['date']))} 扣了 {m(amt)}" + (f"，大约是平时的 {round(amt / typical)} 倍。" if typical else "，这是第一次来自这个商家的扣款。"),
-                        "dedupe": f"unusual:{t['id']}"})
+                        "dedupe": f"unusual:{t['id']}", "merchant": name, "logo": t.get("logo"), "cents": amt})
 
     # Paycheck (or client payment) landed.
     for t in o.get("transactions", []):
         if t["amount_cents"] >= 50_000 and is_income(t) and (t.get("currency") or cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():
             out.append({"kind": "income", "title": "Money in", "body": f"{m(t['amount_cents'])} from {(t.get('merchant') or t['name'])[:40]} landed.",
                         "title_zh": "钱到账了", "body_zh": f"{(t.get('merchant') or t['name'])[:40]} 的 {m(t['amount_cents'])} 已到账。",
-                        "dedupe": f"income:{t['id']}"})
+                        "dedupe": f"income:{t['id']}", "merchant": t.get("merchant") or t["name"], "logo": t.get("logo"), "cents": t["amount_cents"]})
 
     # Money in that nobody has confirmed. The bank files every deposit as it sees fit; a tax refund, a rebate or a
     # transfer someone forgot about counted as income inflates everything downstream. Only members can confirm or

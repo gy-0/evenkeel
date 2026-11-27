@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
 
 const SURFACE_TAB: Record<string, Tab> = { planner: "plan/debt", recurring: "money/bills", activity: "money/transactions", review: "money/months" };
 
@@ -29,6 +30,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const plan = d.review?.actions;
+  const next = useNext();
   if (!plan?.items.length) return null;
   const items = limit ? plan.items.slice(0, limit) : plan.items;
   return (
@@ -40,9 +42,9 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
             {zh ? "按一年能省下或多赚的钱排序，全部来自你的真实余额、利率和账单记录。" : "Ranked by annual impact, using only your real balances, rates and recurring history."}
           </p>
         </div>
-        <div className="text-right">
-          <p className="text-xs font-medium text-emerald-200/80">{zh ? "一年可能的影响" : "Potential yearly impact"}</p>
-          <p className="tnum font-display text-4xl leading-none text-emerald-300">{money(plan.total_yearly_cents, d.currency)}</p>
+        <div className={next ? "w-full border-t border-white/10 pt-4" : "text-right"}>
+          <p className={next ? "text-[13px] text-white/55" : "text-xs font-medium text-emerald-200/80"}>{zh ? "一年可能的影响" : "Potential yearly impact"}</p>
+          <p className={cn("tnum font-display leading-none", next ? "mt-1 text-[44px] text-white" : "text-4xl text-emerald-300")}>{money(plan.total_yearly_cents, d.currency)}</p>
         </div>
       </div>
 
@@ -51,7 +53,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
           <li key={a.id}>
             <button type="button" onClick={() => openMove(a, { onTab, onRecurring, onCategory })}
               className="group flex w-full items-start gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.045] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-inset sm:px-6">
-              <span className="tnum mt-1 flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-300 text-sm font-semibold text-[#0a2540]">{i + 1}</span>
+              <span className={cn("tnum mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold", next ? "bg-white/12 text-white ring-1 ring-white/15" : "mt-1 size-7 bg-emerald-300 text-sm text-[#0a2540]")}>{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-medium text-white">{zh ? a.title_zh : a.title}</span>
@@ -60,11 +62,15 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
                 <span className="mt-1 block max-w-3xl text-sm leading-6 text-white/58">{zh ? a.detail_zh : a.detail}</span>
               </span>
               <span className="flex shrink-0 items-center gap-3">
-                <span className="text-right">
-                  <span className="tnum block whitespace-nowrap font-semibold text-emerald-200">{money(a.yearly_cents, d.currency)}</span>
-                  <span className="text-xs text-white/45">/{zh ? "年" : "yr"}</span>
-                </span>
-                <ArrowRight className="size-4 text-emerald-200 transition-transform group-hover:translate-x-0.5" />
+                {next ? (
+                  <span className="tnum whitespace-nowrap text-[15px] font-semibold text-white">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-white/45">/{zh ? "年" : "yr"}</span></span>
+                ) : (
+                  <span className="text-right">
+                    <span className="tnum block whitespace-nowrap font-semibold text-emerald-200">{money(a.yearly_cents, d.currency)}</span>
+                    <span className="text-xs text-white/45">/{zh ? "年" : "yr"}</span>
+                  </span>
+                )}
+                <ArrowRight className={cn("size-4 transition-transform group-hover:translate-x-0.5", next ? "text-white/40" : "text-emerald-200")} />
               </span>
             </button>
           </li>
@@ -76,7 +82,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
         {onAsk && (
           <Button size="sm" variant="outline" className="h-8 rounded-full border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white"
             onClick={() => onAsk(zh ? items[0].ask_zh ?? "根据我的真实账户，先做什么最省钱？" : items[0].ask || "Based on my real accounts, which money move should I do first?")}>
-            <Sparkles className="size-3.5 text-emerald-300" />{zh ? "问问怎么做" : "Ask how to do it"}
+            {next ? <span className="ai-orb size-3.5" aria-hidden="true" /> : <Sparkles className="size-3.5 text-emerald-300" />}{zh ? "问问怎么做" : "Ask how to do it"}
           </Button>
         )}
       </div>

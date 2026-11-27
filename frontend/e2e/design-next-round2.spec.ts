@@ -187,3 +187,28 @@ test("accounts (next): charts and the asset bar use ink, not brand green", async
   const cashBar = await page.locator('[title^="Cash "]').first().evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(cashBar).toBe(ink);
 });
+
+test("needs you (next): items show the merchant and the figure that matters, not tinted icons", async ({ page }) => {
+  await page.goto("/?demo=maya&design=next");
+  const needs = page.locator('section[aria-label="Needs you"][data-design="next"]');
+  await expect(needs).toBeVisible();
+  const price = needs.locator('[data-need="price_up"]');
+  await expect(price.getByText("+$30")).toBeVisible();
+  await expect(price.getByText("$17.99")).toBeVisible();
+  await expect(needs.locator('[data-need="spend_pace"]').getByText(/so far/)).toBeVisible();
+});
+
+test("an account's recent transactions open their details, and the chart range switch fades", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=money/accounts&design=next");
+  await page.getByRole("button", { name: /Total Checking/ }).first().click();
+  await page.getByRole("button", { name: /Open transaction details for New Seasons/ }).first().click();
+  await expect(page.getByText(/On your statement/)).toBeVisible();
+});
+
+test("transactions (next): clearing filters sits in the chip row, not on a line of its own", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=money/transactions&design=next");
+  await page.getByRole("button", { name: "Income", exact: true }).click();
+  const chips = page.getByRole("group", { name: /Quick transaction filters/ });
+  await expect(chips.getByRole("button", { name: "Clear" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+});

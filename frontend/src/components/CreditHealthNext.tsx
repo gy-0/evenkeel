@@ -125,7 +125,7 @@ export default function CreditHealthNext({ d, zh, onAsk }: { d: Overview; zh: bo
               <h2 className="text-[15px] font-semibold">{L("Card by card", "逐张信用卡")}</h2>
               <p className="inline-flex items-center gap-1 text-[12px] text-muted-foreground"><RotateCw className="size-3" />{L("Tap a card to turn it over", "点卡片可以翻面")}</p>
             </div>
-            <ul className="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 pt-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(280px,340px))] sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+            <ul className="-mx-4 -mb-8 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-12 pt-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(280px,340px))] sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
               {c.cards.map((r) => {
                 const fin = finishOf(r.name);
                 const tip = r.status === "high" && worth(r.pay_to_fair_cents, r.limit_cents) ? (zh ? `再还 ${money(r.pay_to_fair_cents ?? 0, cur)}，降到 30% 以下` : `Pay ${money(r.pay_to_fair_cents ?? 0, cur)} to get under 30%`)

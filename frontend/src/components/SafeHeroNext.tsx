@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { SafeToSpend } from "@/api";
 import { Odometer } from "./motion";
 import { BlurFade } from "@/components/fx/BlurFade";
@@ -82,10 +82,12 @@ export default function SafeHeroNext({ s, cur, zh, onOpen }: { s: SafeToSpend; c
           </BlurFade>
         )}
         {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
-        <button type="button" onClick={onOpen} className="ink-btn press group mt-6 inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium">
-          {zh ? "看看怎么算的" : "How it's worked out"}<ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-        </button>
       </div>
+      {/* a quiet row at the foot of the card, the way a settings list opens its detail */}
+      <button type="button" onClick={onOpen} className="group relative -mx-5 -mb-5 mt-5 flex w-[calc(100%+2.5rem)] items-center justify-between border-t border-border px-5 py-3.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground sm:-mx-7 sm:-mb-7 sm:w-[calc(100%+3.5rem)] sm:px-7">
+        <span>{zh ? "看看怎么算的" : "How it's worked out"}</span>
+        <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+      </button>
     </section>
   );
 }

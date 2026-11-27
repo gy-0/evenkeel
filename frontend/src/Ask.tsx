@@ -417,21 +417,12 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
               </dl>
             ) : null}
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">{res.method.map((m) => <li key={m}>{m}</li>)}</ul>
-            {res.tools && res.tools.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {res.tools.map((t, i) => (
-                  <code key={i} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                    {t.name}({Object.entries(t.args).map(([k, v]) => `${k}=${typeof v === "string" ? v.toLowerCase().replace(/_/g, " ") : v}`).join(", ")})
-                  </code>
-                ))}
-              </div>
-            )}
             <p className="mt-2 text-xs text-muted-foreground">
               {res.router === "llm"
                 ? res.tools?.length
                   ? res.checked === false
-                    ? "Plainsight AI called these calculations; its wording mentioned a number they didn't produce, so the calculation's own words are shown instead."
-                    : "Plainsight AI called these calculations and wrote the answer from their results. Every number in it was checked against them."
+                    ? "The wording mentioned a number the calculations didn't produce, so their own words are shown instead."
+                    : "Every number in this answer was calculated from your accounts and checked before it was shown."
                   : "Plainsight AI read your question and picked the calculation; it saw no balances or amounts."
                 : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app."}
             </p>

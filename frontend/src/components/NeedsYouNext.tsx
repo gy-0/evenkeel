@@ -1,0 +1,108 @@
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowDownLeft, CalendarClock, ChevronRight, Landmark, ShoppingBag, TriangleAlert, X } from "lucide-react";
+import { useState } from "react";
+import MerchantLogo from "./MerchantLogo";
+import type { NeedItem } from "./Planning";
+import { money } from "@/format";
+import { useAppLang } from "@/i18n";
+import { cn } from "@/lib/utils";
+
+const DISMISSED = "plainsight.dismissed-attention.v1";
+const GLYPH: Record<string, typeof ShoppingBag> = { spend_pace: ShoppingBag, low_balance: TriangleAlert, safe_short: TriangleAlert, bill_tomorrow: CalendarClock, income: ArrowDownLeft, income_review: ArrowDownLeft, move: Landmark };
+
+/**
+ * "Needs you", redesigned (preview): each item shows who it is about (the merchant's own logo) and the figure that
+ * matters (the yearly cost of a price rise, this month against the usual, the bill), instead of a tinted icon.
+ * Figures come from the server's alerts; dismissing collapses the row away and is remembered as before.
+ */
+export default function NeedsYouNext({ items, max = 3, memberDismissed, onSyncDismissed, cur = "USD" }: {
+  items: NeedItem[]; max?: number; memberDismissed?: string[]; onSyncDismissed?: (keys: string[]) => void; cur?: string;
+}) {
+  const zh = useAppLang()[0] === "zh";
+  const [localGone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
+  const gone = memberDismissed ? Array.from(new Set([...memberDismissed, ...localGone])) : localGone;
+  const shown = items.filter((a) => !gone.includes(a.key)).slice(0, max);
+  const dismiss = (k: string) => {
+    const next = [...gone, k].slice(-200);
+    setGone(next);
+    try { localStorage.setItem(DISMISSED, JSON.stringify(next)); } catch { /* ignore */ }
+    if (memberDismissed && onSyncDismissed) onSyncDismissed(next);
+  };
+  const m = (c: number) => money(c, cur);
+
+  return (
+    <section aria-label={zh ? "需要你处理" : "Needs you"} data-design="next">
+      <div className="mb-3 flex items-baseline gap-2">
+        <h2 className="text-[15px] font-semibold">{zh ? "需要你处理" : "Needs you"}</h2>
+        {shown.length > 0 && <span className="tnum text-[13px] text-muted-foreground">{shown.length}</span>}
+      </div>
+      {shown.length === 0 ? (
+        <p className="surface px-5 py-4 text-sm text-muted-foreground">{zh ? "今天没有要你处理的事。" : "Nothing needs you today."}</p>
+      ) : (
+        <ul className="surface overflow-hidden">
+          <AnimatePresence initial={false}>
+            {shown.map((a, i) => {
+              const d = a.data;
+              const who = d?.merchant;
+              const Glyph = GLYPH[a.kind] ?? CalendarClock;
+              const figure = a.kind === "price_up" && d?.cents ? { text: `+${m(d.cents)}`, sub: zh ? "/年" : "/yr", tone: "text-[var(--negative)]" }
+                : a.kind === "bill_tomorrow" && d?.cents ? { text: m(d.cents), sub: zh ? "明天" : "tomorrow", tone: "" }
+                : a.kind === "unusual" && d?.cents ? { text: m(d.cents), sub: "", tone: "text-[var(--negative)]" }
+                : a.kind === "income" && d?.cents ? { text: `+${m(d.cents)}`, sub: "", tone: "text-[var(--positive)]" }
+                : a.kind === "move" && a.cents ? { text: m(a.cents), sub: zh ? "/年" : "/yr", tone: "text-[var(--positive)]" }
+                : null;
+              const body = (
+                <>
+                  {who ? <MerchantLogo name={who} logo={d?.logo} className="mt-0.5" />
+                    : <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground/70"><Glyph className="size-[18px]" strokeWidth={1.75} /></span>}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="text-[15px] font-medium leading-snug">{a.title}</span>
+                      {figure && <span className={cn("tnum shrink-0 text-[15px] font-semibold leading-snug", figure.tone)}>{figure.text}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">{figure.sub}</span></span>}
+                    </span>
+                    {a.kind === "price_up" && d?.from_cents != null && d?.to_cents != null ? (
+                      <span className="mt-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">
+                        <span className="tnum rounded-md bg-muted px-1.5 py-0.5 line-through decoration-foreground/30">{money(d.from_cents, cur, true)}</span>
+                        <span aria-hidden="true">→</span>
+                        <span className="tnum rounded-md bg-muted px-1.5 py-0.5 font-medium text-foreground">{money(d.to_cents, cur, true)}</span>
+                        <span>{zh ? "每次" : "a charge"}</span>
+                      </span>
+                    ) : a.kind === "spend_pace" && d?.cents && d?.usual_cents ? (
+                      <span className="mt-2 block">
+                        <span className="relative block h-1.5 rounded-full bg-muted" aria-hidden="true">
+                          <span className="absolute inset-y-0 left-0 rounded-full bg-foreground" style={{ width: `${Math.min(100, (d.cents / Math.max(d.cents, d.usual_cents * 1.6)) * 100)}%` }} />
+                          <span className="absolute -top-1 h-3.5 w-0.5 rounded bg-[var(--negative)]" style={{ left: `${(d.usual_cents / Math.max(d.cents, d.usual_cents * 1.6)) * 100}%` }} />
+                        </span>
+                        <span className="tnum mt-1.5 flex justify-between text-[12px] text-muted-foreground">
+                          <span>{zh ? `已花 ${m(d.cents)}` : `${m(d.cents)} so far`}</span>
+                          <span>{zh ? `往常到今天 ${m(d.usual_cents)}` : `usually ${m(d.usual_cents)} by today`}</span>
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{a.body}</span>
+                    )}
+                  </span>
+                  {a.onOpen && <ChevronRight className="mt-2 size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />}
+                </>
+              );
+              return (
+                <motion.li key={a.key} data-need={a.kind} layout
+                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.05, duration: 0.3, ease: [0.23, 1, 0.32, 1] } }}
+                  exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] } }}
+                  className="group relative border-b border-border last:border-b-0">
+                  {a.onOpen
+                    ? <button type="button" onClick={a.onOpen} className="press flex w-full items-start gap-3.5 px-5 py-4 pr-12 text-left transition-colors hover:bg-muted/40">{body}</button>
+                    : <div className="flex items-start gap-3.5 px-5 py-4 pr-12">{body}</div>}
+                  <button type="button" onClick={() => dismiss(a.key)} aria-label={zh ? `忽略：${a.title}` : `Dismiss ${a.title}`}
+                    className="absolute right-3 top-3.5 grid size-7 place-items-center rounded-full text-muted-foreground/50 transition-colors hover:bg-muted hover:text-foreground">
+                    <X className="size-3.5" />
+                  </button>
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </ul>
+      )}
+    </section>
+  );
+}

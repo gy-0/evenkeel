@@ -183,8 +183,8 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-[15px] font-medium">{zh ? "未来两周" : "The next two weeks"}</h2>
         <p className="tnum text-sm text-muted-foreground">
-          {outs > 0 && <span className="whitespace-nowrap">{zh ? "支出" : "Out"} <b className="font-medium text-foreground">{money(outs, cur)}</b></span>}
-          {ins > 0 && <span className="whitespace-nowrap"> · {zh ? "进账" : "In"} <b className="font-medium text-emerald-600">{money(ins, cur)}</b></span>}
+          {outs > 0 && <span className="whitespace-nowrap">{zh ? "要付 " : ""}<b className="font-medium text-foreground">{money(outs, cur)}</b>{zh ? "" : " going out"}</span>}
+          {ins > 0 && <span className="whitespace-nowrap"> · {zh ? "进账 " : ""}<b className="font-medium text-emerald-600">{money(ins, cur)}</b>{zh ? "" : " coming in"}</span>}
           {" · "}<button className="whitespace-nowrap underline-offset-4 hover:text-foreground hover:underline" onClick={onBills}>{zh ? "全部账单" : "All bills"}</button>
         </p>
       </div>
