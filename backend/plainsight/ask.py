@@ -192,10 +192,10 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     cat, sub = match_category(q)
     merchant = match_merchant(q, txns)
     amount = parse_amount(q)
-    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? to (buy|spend)|worth (it|buying)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买|建议吗|适合买|要不要买|值不值得买|负担得起|能承受", s) \
+    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? (to|if i) (buy|spend)|worth (it|buying)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买|建议吗|适合买|要不要买|值不值得买|负担得起|能承受|能出去吃|出去吃顿|能去.{0,4}(吃|玩)|可以出去吃", s) \
             or SAFE_QUESTION.search(s):
         intent = "afford"
-    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务|财务健康|应急|理财状况", s):
+    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够", s):
         intent = "health"
     elif re.search(r"cancel|退订|取消", s) and merchant:
         intent = "cancel"
@@ -214,6 +214,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
         intent = "top_categories"
     elif re.search(r"(government|tax|gst|hst|cra|irs).*(reimburse|refund|benefit|payment|deposit)|reimburse|deposit pattern|next payment from the government|when.*(receive|get).*(reimbursement|refund|benefit)|政府.*(退税|报销|补贴|到账)|下一笔.*(退税|报销|补贴)", s):
+        intent = "deposit_pattern"
+    elif merchant and re.search(r"when (does|do|will).*(pay|pay me|land|arrive|come in|deposit)|when.*(money|income).*(arrive|land|come)|什么时候到账|啥时候到账|多久到账", s):
         intent = "deposit_pattern"
     elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账)|工资什么时候|下次(发工资|发薪)|发工资", s):
         intent = "payday"

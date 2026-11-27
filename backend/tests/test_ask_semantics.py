@@ -275,6 +275,31 @@ CASHFLOW_QS = [
     ("上个月收入怎么样？", "zh", "income"),
 ]
 
+TIMING_QS = [
+    ("when does stripe pay me", "en", "deposit_pattern"),
+    ("stripe什么时候到账", "zh", "deposit_pattern"),
+    ("when do I get paid", "en", "payday"),
+]
+
+HABIT_QS = [
+    ("is it ok if I buy coffee every day", "en", "afford"),
+    ("今晚能出去吃吗", "zh", "afford"),
+    ("am I saving enough", "en", "health"),
+    ("我存的钱够吗", "zh", "health"),
+]
+
+
+@pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
+@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS)
+def test_timing_and_habit_questions_route_right(homes, pid, question, lang, intent):
+    """Income-timing and habit questions must reach their deterministic answer, not fall to the model.
+    A merchant-timed question only routes when the merchant exists in that household's history."""
+    o = homes[pid]
+    if "stripe" in question.lower() and not any("stripe" in (t.get("merchant") or t.get("name", "")).lower() for t in o["transactions"]):
+        pytest.skip(f"{pid} has no stripe income to time")
+    r = ask.answer(question, o, use_llm=False)
+    assert r["intent"] == intent, (pid, question, r["intent"])
+
 INTEREST_QS = [
     ("How much interest am I paying?", "en"),
     ("What does my credit card cost me?", "en"),
