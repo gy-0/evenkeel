@@ -254,7 +254,7 @@ def _tax_payments(txns: list[dict], as_of: date) -> list[dict]:
             "due_dates": due,
             "count": len(rows),
             "account_id": rows[-1]["account_id"],
-            "logo": rows[-1].get("logo"),
+            "logo": rows[-1].get("logo"), "domain": rows[-1].get("domain"),
             "price_change": None,
             "kind": "tax",
         })
@@ -336,7 +336,7 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
             **r,
             "count": len(rows),
             "account_id": rows[-1]["account_id"],
-            "logo": rows[-1].get("logo"),
+            "logo": rows[-1].get("logo"), "domain": rows[-1].get("domain"),
             "price_change": change,
             "kind": "subscription" if subscription else "bill",
         })
@@ -402,7 +402,7 @@ def assumed_monthly_bills(txns: list[dict], as_of: date, recurring_items: list[d
             **r,
             "count": len(rows),
             "account_id": rows[-1]["account_id"],
-            "logo": rows[-1].get("logo"),
+            "logo": rows[-1].get("logo"), "domain": rows[-1].get("domain"),
             "price_change": None,
             "kind": "bill",
             "assumed": True,
@@ -452,7 +452,7 @@ def from_plaid_streams(streams: list[dict], txns: list[dict], as_of: date) -> li
             "merchant": name, "category": category, "category_name": CATEGORY_NAMES.get(category, "Other"), "cadence": cadence,
             "amount_cents": last_amt, "monthly_cents": monthly, "variable": variable, "last_date": last.isoformat(), "next_date": nxt.isoformat(),
             **r, "count": len(st.get("transaction_ids") or []), "account_id": st.get("account_id"),
-            "logo": sample.get("logo") if sample else None, "price_change": None, "kind": kind, "source": "plaid",
+            "logo": sample.get("logo") if sample else None, "domain": sample.get("domain") if sample else None, "price_change": None, "kind": kind, "source": "plaid",
         })
     return out
 
@@ -624,7 +624,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     assumed = assumed_monthly_bills(txns, as_of, rec)
     from .merchants import info as merchant_info  # late import keeps the module graph simple
     for r in rec:
-        r["merchant_info"] = merchant_info(r["merchant"], r.get("logo"))
+        r["merchant_info"] = merchant_info(r["merchant"], r.get("logo"), r.get("domain"))
     horizon = as_of + timedelta(days=30)
     upcoming = []
     for r in rec + assumed:
@@ -705,7 +705,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     for t in result["transactions"]:
         k = t.get("merchant") or t.get("name") or ""
         if k and k not in sites:
-            mi = merchant_info(k, t.get("logo"))
+            mi = merchant_info(k, t.get("logo"), t.get("domain"))
             if mi.get("domain"):
                 sites[k] = {f: mi[f] for f in ("domain", "website", "name", "manage_url", "manage_label", "phone", "tip") if mi.get(f)}
     result["merchant_sites"] = sites
@@ -1161,6 +1161,10 @@ def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict
             "subcategory": pfc.get("detailed"), "pending": bool(t.get("pending")),
             # Plaid's own logos first (the transaction's, then a counterparty's), then the merchant's site icon
             "logo": t.get("logo_url") or next((c.get("logo_url") for c in t.get("counterparties") or [] if c.get("logo_url") and c.get("type") != "financial_institution"), None)
-                    or logos.url(logos.domain_from_url(t.get("website") or next((c.get("website") for c in t.get("counterparties") or [] if c.get("website")), None))),
+                    or logos.url(logos.domain_from_url(t.get("website") or next((c.get("website") for c in t.get("counterparties") or []
+                                                                                  if c.get("website") and c.get("type") != "financial_institution"), None))),
+            # the merchant's own website as Plaid identifies it (never the bank that processed the payment)
+            "domain": logos.domain_from_url(t.get("website") or next((c.get("website") for c in t.get("counterparties") or []
+                                                                       if c.get("website") and c.get("type") != "financial_institution"), None)),
         })
     return accounts, rows

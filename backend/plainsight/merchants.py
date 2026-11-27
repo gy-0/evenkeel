@@ -51,9 +51,12 @@ DIRECTORY: dict[str, tuple[str, str, str, str | None, str | None]] = {
 }
 
 
-def info(name: str, logo: str | None = None) -> dict:
-    """Website, management link, phone and tip for one merchant name (as it appears on a transaction)."""
-    domain = logos.merchant_domain(name) or logos.bank_domain(name)
+def info(name: str, logo: str | None = None, domain: str | None = None) -> dict:
+    """Website, management link, phone and tip for one merchant name (as it appears on a transaction).
+
+    The bank feed's own website for the merchant (`domain`, from Plaid) wins; then our table of names; then the
+    domain behind a site-icon logo."""
+    domain = (domain if domain and logos.valid_domain(domain) else None) or logos.merchant_domain(name) or logos.bank_domain(name)
     if not domain and logo and logo.startswith("/api/logo/"):
         cand = logo.rsplit("/", 1)[-1]
         if logos.valid_domain(cand):
