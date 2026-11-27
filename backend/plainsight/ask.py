@@ -286,7 +286,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "deposit_pattern"
     elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账|到)|工资什么时候|下次(发工资|发薪)|发工资|钱什么时候到", s):
         intent = "payday"
-    elif re.search(r"spend(ing)? (more|less) than (i )?(earn|make)|花的比(挣|赚)|入不敷出|月光|(monthly |each month )?deficit|lose .* (each|a|per) month|losing money|(how much (do|am) i )?los(e|ing)( money)? (each|a|per|every) month|每月(亏|亏多少|赤字)|(一个|每)月亏", s):
+    elif re.search(r"spend(ing)? (more|less) than (i )?(earn|make)|花的比(挣|赚)|入不敷出|月光|(monthly |each month )?deficit|lose .* (each|a|per) month|losing money|(how much (do|am) i )?los(e|ing)( money)? (each|a|per|every) month|每月(亏|亏多少|赤字)|(一个|每)月亏", s) \
+            or (re.search(r"spen[dt]|spending|支出|花", s) and re.search(r"income|earn|make|made|收入|挣|赚", s) and re.search(r"\band\b|compar|vs\.?\b|和|与|对比", s)):
         intent = "cash_flow"
     elif re.search(r"\b(income|earn|earned|earnings|make|made|paid me|got paid|get paid|salary|revenue|paychecks?|pay ?days?|came in|comes in|coming in|brought in|deposits?)\b|(money|cash|anything).{0,12}(came|come|coming) in|收入|工资|赚|到账|进账", s):
         intent = "income"
