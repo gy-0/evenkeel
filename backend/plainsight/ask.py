@@ -214,6 +214,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "interest"
     elif re.search(r"net worth|worth|assets|debt|owe|净资产|资产|负债|欠|richer or poorer|越来越(有钱|穷)", s):
         intent = "net_worth"
+    elif re.search(r"(biggest|largest|big) (paycheck|paycheque|deposit|income|payment received)|最大(一笔)?(收入|进账)|最大笔收入", s):
+        intent = "income"
     elif re.search(r"(biggest|largest|big) (purchase|expense|transaction|spending)|大额(支出|消费)|最大笔|最大的一?笔", s):
         intent = "spending"
     elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
@@ -228,6 +230,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "cash_flow"
     elif re.search(r"\b(income|earn|earned|earnings|make|made|paid me|got paid|get paid|salary|revenue|paychecks?|pay ?days?|came in|comes in|coming in|brought in|deposits?)\b|(money|cash|anything).{0,12}(came|come|coming) in|收入|工资|赚|到账|进账", s):
         intent = "income"
+    elif re.search(r"(in|inside) (my )?(savings?|checking|bank account)|savings? account|储蓄账户|存款账户|存款有", s):
+        intent = "cash"
     elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus|结余|存下|现金流|剩下", s):
         intent = "cash_flow"
     elif re.search(r"balance|how much (cash|money) (do i have|is there)|in (my )?(checking|bank)|cash|余额|现金|可用|还有多少钱", s):
