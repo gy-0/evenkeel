@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 68 — The landing page stops paying 350KB for a classnames helper
+
+**Why.** recharts depends on clsx; rollup vendored the tiny utility inside the big charts chunk, and since the entry needs clsx for class-variance-authority, every visitor — including the landing page that draws no chart — statically preloaded 352KB (105KB gzipped) of charting code just to join class names.
+
+**What changed.** clsx and cva now form their own 1KB chunk; charts load lazily with the screens that use them.
+
+**Verified.** First paint on production: 2,184ms → 1,673ms; charts no longer in the initial preload. E2E 108 passed. Deployed.
+
 ## Batch 67 — The demo's motion is pausable
 
 **Why.** The AskDemo runs forever — exactly the auto-playing animation WCAG 2.2.2 says must be pausable. Vestibular-sensitive users had no way to stop being read a story they didn't ask for.
