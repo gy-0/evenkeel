@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useBottomSheet } from "@/components/ui/adaptive-sheet";
+import { useSheetSide } from "@/components/Today";
 import { CATEGORY_LABELS, catName, day, money, month, pretty } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,8 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
     const months = Object.keys(byMonth).sort().slice(-6).map((m) => ({ m, cents: byMonth[m] }));
     return { count: rows.length, total, avg: rows.length ? total / rows.length : 0, months, recent: rows.slice(0, 5) };
   }, [t, d]);
+  // On a phone in the preview, the details come up from the bottom as a drawer you can drag away.
+  const BS = useBottomSheet(useSheetSide() === "bottom");
   const rec = t ? d.recurring.find((r) => key(r.merchant) === key(t.merchant || t.name) && r.account_id === t.account_id) : undefined;
   const acct = t ? d.accounts.find((a) => a.id === t.account_id) : undefined;
   const bank = acct?.institution_id ? d.institutions.find((i) => i.id === acct.institution_id) : undefined;
@@ -65,16 +68,16 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
   const neutral = !!t && (t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT" || t.subcategory === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT");
 
   return (
-    <Sheet open={!!t} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md">
+    <BS.Root open={!!t} onOpenChange={(o) => !o && onClose()}>
+      <BS.Content side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md">
         {t && (
           <>
-            <SheetHeader className="border-b px-6 pb-6 pt-7">
+            <BS.Header className="border-b px-6 pb-6 pt-7">
               <div className="flex items-center gap-3">
                 <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="lg" />
                 <div className="min-w-0">
-                  <SheetTitle className="truncate text-left text-lg">{shown}</SheetTitle>
-                  <SheetDescription className="text-left">{day(t.date)} · {t.account_name}</SheetDescription>
+                  <BS.Title className="truncate text-left text-lg">{shown}</BS.Title>
+                  <BS.Description className="text-left">{day(t.date)} · {t.account_name}</BS.Description>
                 </div>
               </div>
               <p className={cn("figure mt-5 text-[56px]", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-400", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</p>
@@ -86,7 +89,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
               </div>
               {(t as Txn & { note?: string }).note && !flagged && <p className="mt-2 text-sm text-muted-foreground">“{(t as Txn & { note?: string }).note}”</p>}
               <p className="mt-2 text-xs text-muted-foreground">{L("On your statement:", "账单上显示：")} {t.name}</p>
-            </SheetHeader>
+            </BS.Header>
 
             <div className="space-y-6 px-6 py-6">
               {/* The subscription, and the one link that manages it */}
@@ -173,8 +176,8 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
             </div>
           </>
         )}
-      </SheetContent>
-    </Sheet>
+      </BS.Content>
+    </BS.Root>
   );
 }
 

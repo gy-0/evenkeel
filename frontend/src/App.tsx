@@ -38,6 +38,10 @@ const Privacy = lazy(PAGES.privacy);
 const Settings = lazy(PAGES.settings);
 import DesignToggle from "@/components/DesignToggle";
 import { PageFade } from "@/components/fx/PageFade";
+import { Toaster } from "sonner";
+import { notify } from "./notify";
+import { catName, money } from "./format";
+import { useNext } from "./design";
 import { cn } from "@/lib/utils";
 import CommandPalette from "./components/CommandPalette";
 
@@ -122,6 +126,9 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [member, setMember] = useState<Member | null>(null);
   const zh = useAppLang()[0] === "zh";
+  const next = useNext();
+  // In the preview, one-off messages arrive as a toast instead of a banner above the page.
+  useEffect(() => { if (banner && next && notify(banner)) setBanner(null); }, [banner, next]);
   /** Go anywhere: a destination, a section inside Money or Plan, or an old tab id from a bookmark or the palette. */
   const setTab = useCallback((t: Tab | string) => {
     const r = route(t);
@@ -331,12 +338,20 @@ export default function App() {
     else if (source) await load(source, null);
   };
 
+  const addGoalRaw = (g: GoalSpec) => {
+    if (source?.kind === "account") { savePrefs({ goals: [...(data?.prefs?.goals ?? []), { ...g, id: crypto.randomUUID() }] }); return; }
+    localStorage.setItem(GOALS, JSON.stringify([...localGoals(), { ...g, id: crypto.randomUUID() }]));
+    if (source) load(source, null);
+  };
   const addGoal = (g: GoalSpec) => {
+    notify(zh ? "上限已设好" : "Cap set", { description: zh ? `${catName(g.label, zh)}，每月 ${money(g.cents, data?.currency ?? "USD")}` : `${catName(g.label, zh)}, ${money(g.cents, data?.currency ?? "USD")} a month` });
     if (source?.kind === "account") { savePrefs({ goals: [...(data?.prefs?.goals ?? []), { ...g, id: crypto.randomUUID() }] }); return; }
     localStorage.setItem(GOALS, JSON.stringify([...localGoals(), { ...g, id: crypto.randomUUID() }]));
     if (source) load(source, null);
   };
   const removeGoal = (i: number) => {
+    const gone = (source?.kind === "account" ? data?.prefs?.goals : localGoals())?.[i];
+    if (gone) notify(zh ? "目标已删除" : "Goal removed", { description: catName(gone.label, zh), undo: { label: zh ? "撤销" : "Undo", run: () => addGoalRaw(gone) } });
     if (source?.kind === "account") { savePrefs({ goals: (data?.prefs?.goals ?? []).filter((_, k) => k !== i) }); return; }
     localStorage.setItem(GOALS, JSON.stringify(localGoals().filter((_, k) => k !== i)));
     if (source) load(source, null);
@@ -348,6 +363,7 @@ export default function App() {
   void memTick;
   const memory: MemoryFact[] = source?.kind === "account" ? (data?.prefs?.memory ?? []) : localMemory();
   const addMemory = (text: string) => {
+    notify(zh ? "记住了" : "Remembered", { description: text });
     const fact = { id: crypto.randomUUID().slice(0, 12), text };
     if (source?.kind === "account") { savePrefs({ memory_add: text }); return; }
     if (!localMemory().some((m) => m.text.toLowerCase() === text.toLowerCase())) saveLocalMemory([...localMemory(), fact]);
@@ -491,7 +507,7 @@ export default function App() {
         cta={!member && accountsOn ? <Button size="sm" className="rounded-full dark:bg-emerald-400 dark:text-[#0a2540] dark:hover:bg-emerald-300" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{src.kind === "plaid" ? (zh ? "保存到账户" : "Save to an account") : (zh ? "免费创建账户" : "Create a free account")}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
-          {banner && <Notice tone="good" action={<Button size="sm" variant="ghost" onClick={() => setBanner(null)}>Dismiss</Button>}>{banner}</Notice>}
+          {banner && !next && <Notice tone="good" action={<Button size="sm" variant="ghost" onClick={() => setBanner(null)}>Dismiss</Button>}>{banner}</Notice>}
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
           {data.institutions.filter((i) => i.duplicate).map((i) => (
             <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>Remove it</Button>}><b>{i.name}</b> is linked twice. The second link is left out so nothing is counted twice.</Notice>
@@ -552,6 +568,7 @@ export default function App() {
         <footer className={cn("mt-12 border-t pt-6 text-xs text-muted-foreground", tab === "ask" && "hidden")}>{zh ? "Plainsight 只读取数据，不构成理财或税务建议，也永远不会动你的钱。" : "Plainsight is a read-only money overview, not financial or tax advice. It never moves money."}</footer>
       </AppShell>
       <DesignToggle />
+      {next && <Toaster position="bottom-center" theme={document.documentElement.classList.contains("dark") ? "dark" : "light"} mobileOffset={{ bottom: 92 }} offset={{ bottom: 24 }} gap={8} />}
     </TooltipProvider>
   );
 }

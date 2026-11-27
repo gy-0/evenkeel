@@ -156,3 +156,24 @@ test.describe("phone, tab bar and sheets", () => {
     await expect(drawer).toBeHidden();
   });
 });
+
+test("goals (next): removing a goal shows a toast whose Undo brings it back", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=plan/goals&design=next");
+  await page.getByRole("button", { name: /Food & drink/ }).click();
+  await expect(page.getByText("Cap set")).toBeVisible();
+  await page.getByRole("button", { name: "Remove Food & drink goal" }).click();
+  await expect(page.getByText("Goal removed")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Remove Food & drink goal" })).toBeVisible();
+});
+
+test.describe("phone, transaction details", () => {
+  test.use(IPHONE);
+  test("a transaction opens as a drawer from the bottom", async ({ page }) => {
+    await page.goto("/?demo=maya&tab=money/transactions&design=next");
+    await page.getByRole("button", { name: /Open transaction details for Trader/ }).first().click();
+    const drawer = page.locator("[data-vaul-drawer]");
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByText("Trader Joe's").first()).toBeVisible();
+  });
+});
