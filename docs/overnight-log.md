@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 98 — Private mode: brand names stop leaking in lowercase and short forms
+
+**Why.** Private mode's promise — the model sees aliases, never the names in your financial life — had two holes. Institution short forms leaked ("Ally" passed through when only "Ally Bank" was aliased). And case-sensitive matching leaked everything lowercase: people type "netflix" and "chase" lowercase, and those sailed to the model unaliased.
+
+**What changed.** Institution tokens join their bank's alias; proper names match case-insensitively while derived tokens ("express") stay strict so ordinary words never garble. Roundtrips restore real names. Production verified end-to-end: the private-mode answer reads "Nothing from Netflix has hit your accounts…" — the model saw Merchant F.
+
+**Verified.** Backend 584 passed, E2E 108 passed. Deployed.
+
 ## Batch 97 — The connect click answers where it was clicked
 
 **Why.** "Connect your bank" opens Plaid, but the token roundtrip takes seconds — and the "Opening Plaid…" spinner sat below the hero buttons, out of sight. For those seconds the product looked dead at the exact moment a visitor decided to trust it.
