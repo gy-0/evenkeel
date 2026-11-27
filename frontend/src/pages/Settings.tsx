@@ -188,8 +188,8 @@ function MemoryCard({ zh, memory, onForgetMemory, onEditMemory, signedIn }: {
         <CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-emerald-600" />{zh ? "Plainsight 记住的事" : "What Plainsight remembers"}</CardTitle>
         <CardDescription>
           {zh
-            ? "只有你亲口让它记的才会出现在这里——记东西永远先经你确认，绝不推测、绝不静默保存。这些事实帮助 Ask 更贴合你，但从不参与任何金额计算。"
-            : "Only what you asked it to keep — saving always needs your confirmation, never a guess, never silent. These facts help Ask fit you better; they are never input to any figure."}
+            ? "这里只有你亲口让它记住的事。每一条都先经你确认才保存，不会靠推测，也不会悄悄记下。这些事实帮助 Ask 更贴合你，但从不参与任何金额计算。"
+            : "Only what you asked it to keep. Each one is saved after you confirm it; nothing is guessed or saved quietly. These facts help Ask fit you better; they are never input to any figure."}
         </CardDescription>
       </CardHeader>
       <CardContent>

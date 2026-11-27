@@ -170,7 +170,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 py-4 text-center">
           <span className="ai-orb size-10 sm:size-14" aria-hidden="true" />
           <p className="mt-4 font-display text-[24px] leading-tight tracking-[-0.01em] sm:text-[36px]">{zh ? "关于你的钱，想知道什么？" : "What would you like to know?"}</p>
-          <p className="mt-2 hidden max-w-sm text-sm sm:block text-muted-foreground">{zh ? "能不能买、够不够用、钱去了哪。答案里的每个数字都由程序算出。" : "Whether you can afford it, whether it's enough, where it went. Every number in the answer is computed, not guessed."}</p>
+          <p className="mt-2 hidden max-w-sm text-sm sm:block text-muted-foreground">{zh ? "能不能买、够不够用、钱去了哪。答案里的每个数字都由程序算出。" : "Whether you can afford it, whether it's enough, where it went. Every number in the answer comes from your own accounts."}</p>
         </div>
       )}
       {turns.length > 0 && (
@@ -284,7 +284,7 @@ function Thinking({ question }: { question: string }) {
     return () => window.clearInterval(t);
   }, [list.length]);
   return (
-    <div className="ask-a flex w-full max-w-sm flex-col gap-1.5 rounded-2xl rounded-tl-md border border-white/60 bg-white/70 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-white/5" role="status" aria-label="Working it out">
+    <div className="ask-a flex w-full max-w-sm flex-col gap-1.5 rounded-2xl rounded-tl-md border bg-card px-4 py-3" role="status" aria-label="Working it out">
       {list.slice(0, n + 1).map((label, i) => (
         <motion.p key={label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
           className={cn("flex items-center gap-2 text-sm", i < n ? "text-muted-foreground" : "")}>
@@ -317,9 +317,9 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
   const monthly = (goal.cents / 100).toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
-      className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors", done ? "border-emerald-500/40 bg-emerald-50/60 dark:bg-emerald-400/10" : "border-brand/30 bg-gradient-to-br from-brand/[0.06] to-emerald-500/[0.08]")}>
+      className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors", done ? "border-emerald-600/40 bg-card" : "bg-card")}>
       <div className="flex items-center gap-4 px-4 py-3.5 sm:px-5">
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", done ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-brand/10 text-brand")}>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", done ? "text-emerald-700 dark:text-emerald-300" : "text-brand")}>
           {done ? <Check className="size-5" /> : <Target className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">

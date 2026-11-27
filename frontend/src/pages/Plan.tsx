@@ -206,8 +206,8 @@ function WhatIf({ d, onAsk, zh }: { d: Overview; onAsk: (q: string) => void; zh:
           <h3 className="mt-3 font-display text-2xl">{zh ? "假如…是 Plus 的情景模拟" : "What if… is the Plus sandbox"}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {zh
-              ? "换更好的公寓、买车、停薪休假三个月——摊开 24 个月看对你净资产的影响。数字全部来自你真实的收支。"
-              : "The better apartment, the car, the three-month sabbatical — stretched over 24 months against your net worth. Every figure starts from your real income and spending."}
+              ? "换更好的公寓、买车、停薪休假三个月，摊开 24 个月看对你净资产的影响。数字全部来自你真实的收支。"
+              : "Try a better apartment, a car or a three-month sabbatical, and see 24 months of your net worth. Every figure starts from your real income and spending."}
           </p>
           <Button asChild className="mt-4 w-full rounded-full">
             <a href="/api/billing/checkout?interval=year">{zh ? "开通 Plus · 每年 $79.99" : "Get Plus · $79.99 a year"}</a>

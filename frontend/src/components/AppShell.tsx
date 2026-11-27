@@ -83,7 +83,6 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar: an ink column (the app's dark tokens, scoped) that frames a white page. */}
       <aside className="dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#0a2540] text-foreground lg:flex">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-60" style={{ background: "radial-gradient(120% 80% at 0% 0%, rgba(52,211,153,0.16), transparent 60%)" }} />
         <div className="relative flex h-16 items-center justify-between pl-5 pr-3">
           <button onClick={() => onTab("home")} aria-label={zh ? "Plainsight 今天" : "Plainsight today"}><Brand /></button>
           {bell}

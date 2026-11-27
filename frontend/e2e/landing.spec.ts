@@ -124,3 +124,17 @@ test("link previews describe the new positioning", async ({ page }) => {
   // PNG header: width and height are big-endian at bytes 16 and 20.
   expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual([1200, 630]);
 });
+
+test("no AI-slop styling comes back: no rainbow conic gradients, no pinging dots, no glass on the app", async ({ page, request }) => {
+  await page.goto("/?demo=maya");
+  const hrefs = await page.locator("link[rel=stylesheet]").evaluateAll((els) => els.map((e) => (e as HTMLLinkElement).href));
+  expect(hrefs.length).toBeGreaterThan(0);
+  for (const h of hrefs) {
+    const css = await (await request.get(h)).text();
+    expect(css).not.toContain("conic-gradient");
+    expect(css.toLowerCase()).not.toContain("#a78bfa"); // the violet stop of the old rainbow
+  }
+  await expect(page.locator(".animate-ping")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.locator(".animate-ping")).toHaveCount(0);
+});

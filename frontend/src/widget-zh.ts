@@ -42,7 +42,7 @@ const EXACT: Record<string, string> = {
   // notes
   "Cash minus bills, tax set aside and your cushion": "现金减去账单、留出的税和你的安全垫",
   "You spent more than you earned on average": "平均下来，你花的比挣的多",
-  "Cost in colour, savings yield muted — a simple estimate from today's balance and rate": "彩色是利息成本，灰色是存款收益——按当前余额和利率的粗略估算",
+  "Cost in colour, savings yield muted. A simple estimate from today's balance and rate": "彩色是利息成本，灰色是存款收益，按当前余额和利率的粗略估算",
   "total income": "总收入",
   // meter legends
   months: "个月",

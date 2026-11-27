@@ -206,7 +206,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Percent className="size-4 text-brand" />{zh ? "还债加速器" : "Debt payoff simulator"}</CardTitle>
-          <CardDescription>{zh ? "当前没有检测到有余额的信用卡或贷款，零负债状态非常棒。" : "No credit card or loan balances found — you're debt-free."}</CardDescription>
+          <CardDescription>{zh ? "当前没有检测到有余额的信用卡或贷款，零负债状态非常棒。" : "No credit card or loan balances found. You're debt-free."}</CardDescription>
         </CardHeader>
       </Card>
     );
