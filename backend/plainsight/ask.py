@@ -192,11 +192,11 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     cat, sub = match_category(q)
     merchant = match_merchant(q, txns)
     amount = parse_amount(q)
-    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? (to|if i) (buy|spend)|worth (it|buying|upgrading|getting|replacing)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买|付得起|付不起|splurge|treat myself|guilt-free|放纵|犒劳|奖励自己|建议吗|适合买|要不要买|值不值得买|负担得起|能承受|能出去吃|出去吃顿|能去.{0,4}(吃|玩)|可以出去吃", s) \
+    if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? (to|if i) (buy|spend)|worth (it|buying|upgrading|getting|replacing)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|能换|值得买|付得起|付不起|splurge|treat myself|guilt-free|放纵|犒劳|奖励自己|想买|想换个|想换台|合适吗|适合买吗|建议吗|适合买|要不要买|值不值得买|负担得起|能承受|能出去吃|出去吃顿|能去.{0,4}(吃|玩)|可以出去吃", s) \
             or re.search(r"(do i have|is there) enough( money)? (for|to)|is \$?[0-9,]+ too much (for|to)|too much (for|to spend on)", s) \
             or SAFE_QUESTION.search(s):
         intent = "afford"
-    elif re.search(r"run out of money|going broke|go broke|money.{0,10}run out|钱会?花光|花光钱|破产|钱不够花", s):
+    elif re.search(r"run out of money|going broke|go broke|money.{0,10}run out|钱会?花光|花光钱|破产|钱不够花|钱够不够用|够不够用|还能撑多久|撑多久|撑得过", s):
         intent = "health"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够", s):
         intent = "health"
@@ -206,7 +206,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "subscriptions"
     elif merchant and re.search(r"when (does|do|is|will).*(charge|charge me|come out|renew|hit|bill)|charge date|renewal date|什么时候(扣|续|扣费)|何时(扣|续)", s):
         intent = "bills"
-    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)|(要|该|得|需要)付|到期", s) and not re.search(r"spen[dt]", s):
+    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)|(要|该|得|需要)(付|交)|到期|没付|未付|还要交", s) and not re.search(r"spen[dt]", s):
         intent = "bills"
     elif re.search(r"owe.*(before|by|until|this month|next)|what do i owe", s):
         intent = "bills"
@@ -224,7 +224,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "deposit_pattern"
     elif merchant and re.search(r"when (does|do|will).*(pay|pay me|land|arrive|come in|deposit)|when.*(money|income).*(arrive|land|come)|什么时候到账|啥时候到账|多久到账", s):
         intent = "deposit_pattern"
-    elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账)|工资什么时候|下次(发工资|发薪)|发工资", s):
+    elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账|到)|工资什么时候|下次(发工资|发薪)|发工资|钱什么时候到", s):
         intent = "payday"
     elif re.search(r"spend(ing)? (more|less) than (i )?(earn|make)|花的比(挣|赚)|入不敷出|月光", s):
         intent = "cash_flow"
