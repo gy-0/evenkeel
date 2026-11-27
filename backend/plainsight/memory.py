@@ -54,7 +54,7 @@ def looks_secret(text: str) -> bool:
 
 REMEMBER_EN = re.compile(
     r"(?:please\s+)?(?:remember|note|keep in mind|don't forget)(?:\s+for me)?(?:\s+that)?\s*[:\-–—]?\s*(?P<fact>.+?)\s*$", re.I)
-REMEMBER_ZH = re.compile(r"^(?:请)?(?:帮我)?记住[：:，,]?\s*(?P<fact>.+?)\s*$")
+REMEMBER_ZH = re.compile(r"^(?:请)?(?:帮我)?(?:记住|记一下|记下|别忘了|不要忘记|记得)[：:，,]?\s*(?P<fact>.+?)\s*$")
 
 
 # A memory is one fact. When the message is compound — "remember X, and how much can I spend?" —

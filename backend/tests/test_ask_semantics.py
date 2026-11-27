@@ -294,9 +294,14 @@ FLOW_QS = [
     ("any money come in recently", "en", "income"),
 ]
 
+WORTH_QS = [
+    ("worth upgrading my laptop", "en", "afford"),
+    ("do I have enough for a $500 gift", "en", "afford"),
+]
+
 
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
-@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS)
+@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS + WORTH_QS)
 def test_timing_and_habit_questions_route_right(homes, pid, question, lang, intent):
     """Income-timing and habit questions must reach their deterministic answer, not fall to the model.
     A merchant-timed question only routes when the merchant exists in that household's history."""

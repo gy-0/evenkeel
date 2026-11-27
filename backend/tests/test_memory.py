@@ -22,6 +22,12 @@ def test_clean_fact_shape():
 def test_remember_fact_parses_en_and_zh():
     assert remember_fact("remember that I get paid weekly") == "I get paid weekly"
     assert remember_fact("Please remember: my rent is due on the 1st") == "my rent is due on the 1st"
+    # the chinese memory commands: without these a whole language had no memory at all
+    assert remember_fact("记一下我要搬家了") == "我要搬家了"
+    assert remember_fact("记住我三月份要生孩子") == "我三月份要生孩子"
+    assert remember_fact("帮我记住房租12月涨到2200") == "房租12月涨到2200"
+    assert remember_fact("别忘了孩子明年上学") == "孩子明年上学"
+    assert remember_fact("记得我每周五给妈转账") == "我每周五给妈转账"
     assert remember_fact("记住我三月份要搬家") == "我三月份要搬家"
     assert remember_fact("帮我记住：房租每月1号交") == "房租每月1号交"
     assert remember_fact("how much did I spend on groceries?") is None
