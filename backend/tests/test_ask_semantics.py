@@ -288,9 +288,15 @@ HABIT_QS = [
     ("我存的钱够吗", "zh", "health"),
 ]
 
+FLOW_QS = [
+    ("am I spending more than I earn", "en", "cash_flow"),
+    ("我花的比挣的多吗", "zh", "cash_flow"),
+    ("any money come in recently", "en", "income"),
+]
+
 
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
-@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS)
+@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS)
 def test_timing_and_habit_questions_route_right(homes, pid, question, lang, intent):
     """Income-timing and habit questions must reach their deterministic answer, not fall to the model.
     A merchant-timed question only routes when the merchant exists in that household's history."""
