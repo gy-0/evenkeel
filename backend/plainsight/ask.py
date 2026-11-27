@@ -267,7 +267,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "bills"
     elif re.search(r"owe.*(before|by|until|this month|next)|what do i owe", s):
         intent = "bills"
-    elif re.search(r"\binterest\b|\bapr\b|\bapy\b|利息|利率|(credit card|卡).{0,24}(cost|costing|charge|charging)|cost.{0,16}(interest|卡息)", s):
+    elif re.search(r"\binterest\b|\bapr\b|\bapy\b|利息|利率|(credit card|卡).{0,24}(cost|costing|charge|charging)|cost.{0,16}(interest|卡息)", s) \
+            and not re.search(r"compound interest|复利|what is (interest|apr|apy)|什么是(利息|利率)|explain interest", s):
         intent = "interest"
     elif re.search(r"net worth|worth|assets|debt|owe|净资产|资产|负债|欠|richer or poorer|越来越(有钱|穷)", s):
         intent = "net_worth"
