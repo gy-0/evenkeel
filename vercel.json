@@ -1,5 +1,10 @@
 {
   "buildCommand": "cd frontend && npm ci && npm run build && rm -rf ../public && cp -r dist ../public && rm -rf node_modules",
+  "functions": {
+    "app.py": {
+      "excludeFiles": "{docs/**,frontend/**,backend/tests/**,scripts/**,.github/**,.claude/**,README.md,HANDOFF.md,AGENTS.md,CLAUDE.md,start.sh}"
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/daily",
