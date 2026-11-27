@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Download, Search, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useNext } from "@/design";
 import type { Overview, Txn } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -180,7 +179,6 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           </SelectContent>
         </Select>
   );
-  const next = useNext();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = [cat !== ALL, acct !== ALL, tf !== "all"].filter(Boolean).length;
   const dayLabel = (iso: string) => {
@@ -204,17 +202,13 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
                 <X className="size-3.5" />{L("Clear filters", "清除筛选")}
               </Button>
             )}
-            {rows.length > 0 && !next && (
-              <Button variant="outline" size="sm" className="rounded-full" onClick={() => downloadCsv(rows, netCur, d.as_of)}>
-                <Download className="size-3.5" />{L("Export CSV", "导出 CSV")}
-              </Button>
-            )}
           </div>
         }
       />
 
       {/* Search + Category + Account + Timeframe */}
-      {next && (
+      {/* Search and filters: one row; on a phone the filters open in a sheet */}
+      {(
         <div className="mb-3 flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -244,18 +238,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           </Sheet>
         </div>
       )}
-      <div className={next ? "hidden" : "mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"}>
-        <div className="relative col-span-2 flex-1 sm:min-w-48">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" placeholder={L("Search merchants", "搜索商家")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label={L("Search transactions", "搜索交易")} className="h-9 bg-card pl-9" />
-        </div>
-        {selCat}
-        {selAcct}
-        {selTf}
-      </div>
-
       {/* Quick filter chips */}
-      <div className={next ? "-mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" : "mb-4 flex flex-wrap items-center gap-1.5"} role="group" aria-label={L("Quick transaction filters", "快速筛选")}>
+      <div className="-mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label={L("Quick transaction filters", "快速筛选")}>
         {KIND_CHIPS.map((c) => (
           <button
             key={c.id}
@@ -292,7 +276,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
         </div>
       )}
 
-      {next && rows.length > 0 && (
+      {rows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl bg-muted/60 px-4 py-2.5 text-sm" aria-live="polite" data-testid="txn-summary">
           <span className="text-muted-foreground">{L("Spent", "支出")} <b className="tnum font-semibold text-foreground">{money(stats.spent, netCur, true)}</b></span>
           <span className="text-muted-foreground">{L("In", "收入")} <b className="tnum font-semibold text-emerald-700 dark:text-emerald-400">+{money(stats.earned, netCur, true)}</b></span>
@@ -300,24 +284,6 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           <span className="ml-auto text-xs text-muted-foreground">{zh ? `${rows.length.toLocaleString()} 笔` : `${rows.length.toLocaleString()} transactions`}</span>
         </div>
       )}
-      {/* Live aggregate summary strip whenever filtered */}
-      {!next && filtered && rows.length > 0 && (
-        <div className="mb-5 grid grid-cols-3 gap-3 rounded-2xl border bg-card px-4 py-3.5 sm:px-5" aria-live="polite">
-          <div>
-            <p className="text-xs text-muted-foreground">{L("Total spent", "总支出")}</p>
-            <p className="figure mt-1 text-[24px] sm:text-[28px]">{money(stats.spent, netCur, true)}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{L("Money in", "收入")}</p>
-            <p className="figure mt-1 text-[24px] text-emerald-700 dark:text-emerald-400 sm:text-[28px]">{money(stats.earned, netCur, true)}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{L("Avg. charge", "平均每笔")}</p>
-            <p className="figure mt-1 text-[24px] sm:text-[28px]">{stats.outCount ? money(stats.avg, netCur, true) : "—"}</p>
-          </div>
-        </div>
-      )}
-
       <div className="border-y">
         {groups.length === 0 && (
           <div className="p-10 text-center text-sm text-muted-foreground">
@@ -331,8 +297,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           return (
             <section key={date} className="border-t first:border-t-0">
               <h3 className="sticky top-14 z-10 flex items-baseline justify-between border-b bg-background/95 py-2 text-xs font-medium text-muted-foreground backdrop-blur lg:top-0">
-                <span className={cn(next && "font-semibold text-foreground")}>{next ? dayLabel(date) : day(date, date.slice(0, 4) !== latestYear)}</span>
-                {(next ? ts.length >= 1 : ts.length > 1) && dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
+                <span className="font-semibold text-foreground">{dayLabel(date)}</span>
+                {dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
               </h3>
               <ul className="divide-y divide-border/70">
                 {ts.map((t) => {

@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { day, money, pretty } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
-import { useNext } from "@/design";
 import { cn } from "@/lib/utils";
 
 export type AskAnswer = {
@@ -82,7 +81,6 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
-  const next = useNext();
   const cur = (body as { currency?: string }).currency ?? "USD";
   const examples = zh ? ASK_EXAMPLES_ZH.map((x) => (cur === "CAD" ? x.replace("$200", "C$200").replace("$1,199", "C$1,199") : x)) : examplesFor(cur);
   const [q, setQ] = useState("");
@@ -134,8 +132,8 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 
   const follow = last?.state === "done" ? (last.res!.followups.length ? last.res!.followups : last.res!.suggestions) : [];
   const chips = turns.length === 0 ? examples.slice(0, page ? 6 : 4) : busy ? [] : follow;
-  // New design, full-page Ask on a phone: no frame around the conversation, one swipeable row of follow-ups.
-  const slim = next && page;
+  // Full-page Ask on a phone: no frame around the conversation, one swipeable row of follow-ups.
+  const slim = !!page;
 
   return (
     <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", fill && "flex h-full flex-col overflow-hidden", slim && "max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none max-sm:ring-0", className)} aria-label="Ask about your money">

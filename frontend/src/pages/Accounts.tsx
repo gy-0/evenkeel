@@ -12,7 +12,6 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { catName, day, money } from "@/format";
 import { cn } from "@/lib/utils";
-import { useNext } from "@/design";
 import BalanceHeader from "@/components/BalanceHeader";
 import { useAppLang } from "@/i18n";
 import { merchantName, subtypeZh } from "@/lib/zh";
@@ -53,12 +52,12 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
   const totals = GROUPS.map((g) => ({ ...g, name: zh ? g.zh : g.name, cents: home.filter((a) => a.group === g.id).reduce((s, a) => s + a.balance_cents, 0) })).filter((g) => g.cents > 0);
   const gross = totals.reduce((s, g) => s + g.cents, 0) || 1;
   const synthetic = d.institutions.filter((i) => i.synthetic);
+  const unknown = (d.source.kind === "csv" && !d.source.balance_known) || ((d.source.missing ?? []).length > 0 && d.counts.accounts === 0);
 
   const sections = by === "type"
     ? GROUPS.map((g) => ({ key: g.id, title: zh ? g.zh : g.name, logo: null as null | { name: string; logo?: string | null }, accounts: d.accounts.filter((a) => a.group === g.id) }))
     : d.institutions.map((i) => ({ key: i.id, title: i.name, logo: { name: i.name, logo: i.logo }, accounts: d.accounts.filter((a) => instOf(a)?.id === i.id) }));
 
-  const next = useNext();
   const toggle = (
           <ToggleGroup type="single" size="sm" value={by} onValueChange={(v) => v && setBy(v as "type" | "institution")} className="rounded-full bg-muted p-0.5">
             <ToggleGroupItem value="type" className="h-7 whitespace-nowrap rounded-full px-3 text-xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">{zh ? "按类型" : "By type"}</ToggleGroupItem>
@@ -67,32 +66,19 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
   );
   return (
     <div>
-      <PageHeader title={zh ? "账户" : "Accounts"} actions={next ? undefined : toggle} description={zh ? `${d.institutions.length} 家机构的 ${d.accounts.length} 个账户` : `${d.accounts.length} accounts at ${d.institutions.length} ${d.institutions.length === 1 ? "institution" : "institutions"}`}
+      <PageHeader title={zh ? "账户" : "Accounts"} description={zh ? `${d.institutions.length} 家机构的 ${d.accounts.length} 个账户` : `${d.accounts.length} accounts at ${d.institutions.length} ${d.institutions.length === 1 ? "institution" : "institutions"}`}
         />
       {synthetic.length > 0 && <div className="mb-4"><Notice>{zh ? `${synthetic.map((i) => i.name).join("、")}：Plaid 沙盒测试银行，里面是 Plainsight 生成的演示数据。` : `${synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test ${synthetic.length === 1 ? "bank" : "banks"} filled with Plainsight's synthetic demo data.`}</Notice></div>}
 
-      {next && (
-        <BalanceHeader id="networth" label={zh ? "净资产" : "Net worth"} cents={d.net_worth.net_cents} currency={cur} asOf={d.as_of}
-          series={(d.net_worth.daily ?? []).map((p) => ({ date: p.date, cents: p.net_cents }))} />
-      )}
-      <section className={next ? "mb-8 rounded-2xl border bg-card p-5" : "mb-8 rounded-2xl border bg-card p-6"}>
-        <div className={next ? "hidden" : "flex flex-wrap items-end justify-between gap-6"}>
-          <div>
-            <p className="text-sm text-muted-foreground">{zh ? "净资产" : "Net worth"}</p>
-            <p className="figure mt-1.5 text-[56px]"><Odometer value={money(d.net_worth.net_cents, cur)} /></p>
-          </div>
-          <div className="flex gap-10 text-sm">
-            <div><p className="text-muted-foreground">{zh ? "资产" : "Assets"}</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.assets_cents, cur)}</p></div>
-            <div><p className="text-muted-foreground">{zh ? "负债" : "Debts"}</p><p className="figure mt-1.5 text-3xl">{money(d.net_worth.liabilities_cents, cur)}</p></div>
-          </div>
+      {/* A CSV without balances (or a bank that failed before any account loaded) has no net worth to show. */}
+      {!unknown && <BalanceHeader id="networth" label={zh ? "净资产" : "Net worth"} cents={d.net_worth.net_cents} currency={cur} asOf={d.as_of}
+        series={(d.net_worth.daily ?? []).map((p) => ({ date: p.date, cents: p.net_cents }))} />}
+      <section className="mb-8 rounded-2xl border bg-card p-5">
+        <div className="flex items-baseline justify-between gap-4 text-sm">
+          <span className="text-muted-foreground">{zh ? "资产" : "Assets"} <b className="tnum ml-1 font-semibold text-foreground">{money(d.net_worth.assets_cents, cur)}</b></span>
+          <span className="text-muted-foreground">{zh ? "负债" : "Debts"} <b className="tnum ml-1 font-semibold text-foreground">{money(d.net_worth.liabilities_cents, cur)}</b></span>
         </div>
-        {next && (
-          <div className="flex items-baseline justify-between gap-4 text-sm">
-            <span className="text-muted-foreground">{zh ? "资产" : "Assets"} <b className="tnum ml-1 font-semibold text-foreground">{money(d.net_worth.assets_cents, cur)}</b></span>
-            <span className="text-muted-foreground">{zh ? "负债" : "Debts"} <b className="tnum ml-1 font-semibold text-foreground">{money(d.net_worth.liabilities_cents, cur)}</b></span>
-          </div>
-        )}
-        <div className={cn(next ? "mt-3" : "mt-6", "flex h-2.5 gap-0.5 overflow-hidden rounded-full")}>
+        <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
           {totals.map((g) => <div key={g.id} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(g.cents / gross) * 100}%`, background: g.color }} title={`${g.name} ${money(g.cents, cur)}`} />)}
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
@@ -140,8 +126,8 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
         )}
       </section>
 
-      {next && <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">{zh ? "账户" : "Accounts"}</h2>{toggle}</div>}
-      <div className={next ? "space-y-6" : "space-y-8"}>
+      <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">{zh ? "账户" : "Accounts"}</h2>{toggle}</div>
+      <div className="space-y-6">
         {sections.filter((s) => s.accounts.length).map((s) => {
           const total = s.accounts.filter((a) => a.currency === cur).reduce((t, a) => t + (isDebt(a) ? -a.balance_cents : a.balance_cents), 0);
           return (
@@ -151,7 +137,7 @@ export default function Accounts({ d, onShowTransactions, initialOpen, onCloseOp
                   {s.logo && <MerchantLogo name={s.logo.name} logo={s.logo.logo} size="sm" />}
                   {s.title}<span className="font-normal text-muted-foreground">{s.accounts.length}</span>
                 </h2>
-                <span className={next ? "tnum text-sm font-semibold" : "figure text-2xl"}>{total < 0 ? "−" : ""}{money(Math.abs(total), cur)}</span>
+                <span className="tnum text-sm font-semibold">{total < 0 ? "−" : ""}{money(Math.abs(total), cur)}</span>
               </div>
               <ul className="overflow-hidden rounded-2xl border bg-card">
                 {s.accounts.map((a) => (

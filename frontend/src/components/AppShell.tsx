@@ -7,7 +7,6 @@ import { getAppLang, useAppLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useNext } from "@/design";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 
@@ -241,44 +240,21 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   );
 }
 
-/** Sections inside Money and Plan: quiet text tabs with an emerald underline, scrollable on a phone. */
+/** Sections inside Money and Plan: a segmented control (short labels on a phone) that also serves as the page title. */
 export function SubNav<T extends string>({ label, items, value, onChange }: { label: string; items: Item<T>[]; value: T; onChange: (v: T) => void }) {
   const zh = useAppLang()[0] === "zh";
-  const next = useNext();
-  if (next) {
-    // New design: a segmented control. The active section is the page's title, so pages drop their own big heading.
-    return (
-      <nav aria-label={label} className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-        <ul className="inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
-          {items.map((it) => {
-            const on = it.id === value;
-            const full = zh ? it.zh : it.label, short = (zh ? it.shortZh : it.short) ?? full;
-            return (
-              <li key={it.id} className="relative">
-                {on && <motion.span layoutId={`subnav-${label}`} className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-                <button onClick={() => onChange(it.id)} aria-current={on ? "page" : undefined}
-                  className={cn("relative flex h-8 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
-                  <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    );
-  }
   return (
-    <nav aria-label={label} className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-28px),transparent)] sm:[mask-image:none]">
-      <ul className="flex min-w-max gap-1 border-b">
+    <nav aria-label={label} className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+      <ul className="inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
         {items.map((it) => {
           const on = it.id === value;
+          const full = zh ? it.zh : it.label, short = (zh ? it.shortZh : it.short) ?? full;
           return (
-            <li key={it.id}>
+            <li key={it.id} className="relative">
+              {on && <motion.span layoutId={`subnav-${label}`} className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
               <button onClick={() => onChange(it.id)} aria-current={on ? "page" : undefined}
-                className={cn("relative flex h-10 items-center gap-1.5 whitespace-nowrap px-3 text-sm transition-colors after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full",
-                  on ? "font-medium text-foreground after:bg-emerald-500" : "text-muted-foreground hover:text-foreground")}>
-                <it.icon className={cn("size-4", on ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} strokeWidth={on ? 2.1 : 1.8} />
-                {zh ? it.zh : it.label}
+                className={cn("relative flex h-8 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span>
               </button>
             </li>
           );
@@ -293,40 +269,20 @@ export const today = () => new Date().toLocaleDateString(getAppLang() === "zh" ?
 /** Money and Plan mount existing pages inside their sections; this lets them name the page for its section. */
 export const PageHeaderOverride = createContext<{ kicker?: string; title?: string; description?: React.ReactNode; after?: React.ReactNode } | null>(null);
 
-/** Every page opens the same way: a small dateline, a serif title, a plain sentence, a hairline. */
-export function PageHeader({ title, description, actions, kicker }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; kicker?: string }) {
+/** Pages open with their data. Inside Money and Plan the segmented control names the page; elsewhere a small title. */
+export function PageHeader({ title, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; kicker?: string }) {
   const o = useContext(PageHeaderOverride);
-  const desc = o && o.description !== undefined ? o.description : description;
-  const next = useNext();
-  if (next) {
-    // New design: data first. Inside Money and Plan the segmented control already names the page; elsewhere a small title.
-    const inSection = !!o;
-    return (
-      <>
-        {inSection ? <h1 className="sr-only">{o?.title ?? title}</h1> : (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-[22px] font-semibold tracking-[-0.01em]">{title}</h1>
-            {actions}
-          </div>
-        )}
-        {inSection && actions && <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div>}
-        {o?.after}
-      </>
-    );
-  }
+  const inSection = !!o;
   return (
     <>
-    <div className="mb-8 border-b pb-6">
-      <p className="kicker">{o?.kicker ?? kicker ?? today()}</p>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-[40px] leading-[0.95] tracking-[-0.015em] sm:text-[48px]">{o?.title ?? title}</h1>
-          {desc && <p className="mt-3 text-[15px] text-muted-foreground">{desc}</p>}
+      {inSection ? <h1 className="sr-only">{o?.title ?? title}</h1> : (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[22px] font-semibold tracking-[-0.01em]">{title}</h1>
+          {actions}
         </div>
-        {actions}
-      </div>
-    </div>
-    {o?.after}
+      )}
+      {inSection && actions && <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+      {o?.after}
     </>
   );
 }

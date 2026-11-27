@@ -192,20 +192,25 @@ test("Plan and its debt planner stay reachable from the phone tab bar", async ({
   await page.goto("/?demo=maya");
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Plan", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Cushion & taxes" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Plan sections" }).getByRole("button", { name: "Debt & idle cash" }).click();
+  // on a phone the segmented control uses short labels
+  await page.getByRole("navigation", { name: "Plan sections" }).getByRole("button", { name: "Debt", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Debt & idle cash" })).toBeVisible();
 });
 
-test("net worth chart: axes, ranges and scrubbing", async ({ page }) => {
+test("net worth header: the number, its change over a stated range, and scrubbing", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money&view=accounts");
-  const card = page.getByLabel("Net worth over time");
-  const ticks = card.locator(".recharts-cartesian-axis-tick-value");
-  await expect(ticks.filter({ hasText: /^\$\d+k$/ }).first()).toBeVisible();
-  await card.getByRole("radio", { name: "1Y" }).click();
-  await expect(card.getByText("past year")).toBeVisible();
-  const box = (await card.locator(".recharts-surface").first().boundingBox())!;
+  const header = page.getByRole("region", { name: "Net worth" });
+  const fig = page.getByTestId("networth-figure");
+  await expect(fig).toBeVisible();
+  const today = await fig.getAttribute("data-value");
+  await expect(header.getByText("past 3 months")).toBeVisible();
+  await header.getByRole("button", { name: "1Y" }).click();
+  await expect(header.getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true");
+  await expect(header.getByText("past year")).toBeVisible();
+  const box = (await header.locator(".recharts-surface").first().boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2);
-  await expect(card.getByText(/^since /)).toBeVisible();
+  await expect.poll(() => fig.getAttribute("data-value")).not.toBe(today);   // the number becomes that day's value
+  await expect(header.getByText("past year")).toHaveCount(0);                // and the period line becomes the date
 });
 
 test("account names stay untruncated on a phone", async ({ page }) => {
@@ -225,9 +230,10 @@ test("account names stay untruncated on a phone", async ({ page }) => {
 
 test("accounts span several banks and open into a detail panel", async ({ page }) => {
   await page.goto("/?demo=maya&tab=accounts");
-  await expect(page.getByText(/at 5 institutions/)).toBeVisible();
   await page.getByRole("radio", { name: "By institution" }).click();
-  await expect(page.getByRole("heading", { name: /Fidelity/ })).toBeVisible();
+  for (const bank of ["Chase", "Ally Bank", "American Express", "Fidelity", "Nelnet"]) {
+    await expect(page.getByRole("heading", { level: 2, name: new RegExp(bank) })).toBeVisible();   // five banks, one group each
+  }
   await page.getByRole("button", { name: /Blue Cash Preferred/ }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText("Recent transactions")).toBeVisible();
@@ -443,7 +449,7 @@ test("sidebar institution jump and AskDemo interactive dots work", async ({ page
 
   await page.goto("/?demo=maya");
   await page.locator("aside").getByRole("button", { name: /Chase/ }).click();
-  await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeAttached();
   await expect(page.getByRole("radio", { name: "By institution" })).toHaveAttribute("data-state", "on");
 });
 
@@ -502,9 +508,12 @@ test("recurring bill calendar and subscription what-if savings simulator work", 
 
 test("transactions quick filter chips, live summary strip and CSV export work", async ({ page }) => {
   await page.goto("/?demo=maya&tab=activity");
+  const summary = page.getByTestId("txn-summary");
+  await expect(summary).toContainText("Spent");
+  const before = await summary.innerText();
   await page.getByRole("group", { name: "Quick transaction filters" }).getByRole("button", { name: "$100+" }).click();
-  await expect(page.getByText("Total spent")).toBeVisible();
-  await expect(page.getByText("Avg. charge")).toBeVisible();
+  await expect(summary).toContainText("Net");
+  await expect.poll(() => summary.innerText()).not.toBe(before);   // the summary follows the filter
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),

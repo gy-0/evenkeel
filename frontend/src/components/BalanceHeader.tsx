@@ -6,6 +6,7 @@ import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/
 import { day, money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
 
 export const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "All"] as const;
 export type Range = (typeof RANGES)[number];
@@ -30,6 +31,7 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   label: string; cents: number; series: { date: string; cents: number }[]; currency: string; asOf: string; id: string; after?: React.ReactNode;
 }) {
   const zh = useAppLang()[0] === "zh";
+  const compact = useNext();
   const [range, setRange] = useState<Range>("3M");
   const [scrub, setScrub] = useState<number | null>(null);
   const points = useMemo(() => {
@@ -69,7 +71,8 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
       </p>
       {enough ? (
         <div className="mt-4" onMouseLeave={() => setScrub(null)} onTouchEnd={() => setScrub(null)}>
-          <ChartContainer config={config} className="aspect-auto h-44 w-full touch-pan-y sm:h-56">
+          {/* Proposal under review (?design=next): a trend band instead of a large chart — the number is the point. */}
+          <ChartContainer config={config} className={cn("aspect-auto w-full touch-pan-y", compact ? "h-24 sm:h-36" : "h-44 sm:h-56")}>
             <AreaChart data={points} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}
               onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); if (Number.isFinite(i)) setScrub(i); }}>
               <defs>

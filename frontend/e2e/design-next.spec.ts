@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// The redesign preview (?design=next). The classic design stays the default until the owner approves each item.
+// Round 1 of the redesign is approved and now the default; these keep its hierarchy. ?design=next shows the next proposal.
 const IPHONE = { viewport: { width: 390, height: 664 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 
 test.describe("phone", () => {
@@ -51,10 +51,13 @@ test("desktop: scrubbing the chart turns the number into that day's value and ba
   await expect.poll(() => fig.getAttribute("data-value")).toBe(today);
 });
 
-test("the preview switch flips between the current and the new design", async ({ page }) => {
+test("the preview switch flips the proposal under review: a compact trend band under the number", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money&view=accounts&design=next");
-  await expect(page.getByTestId("networth-figure")).toBeVisible();
+  const chart = page.getByRole("region", { name: "Net worth" }).locator("[data-slot=chart]").first();
+  await expect(chart).toBeVisible();
+  const compact = (await chart.boundingBox())!.height;
   await page.getByRole("button", { name: "Current" }).click();
-  await expect(page.getByTestId("networth-figure")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
+  await expect.poll(async () => (await chart.boundingBox())!.height).toBeGreaterThan(compact + 40);
+  await page.getByRole("button", { name: "New" }).click();
+  await expect.poll(async () => (await chart.boundingBox())!.height).toBe(compact);
 });
