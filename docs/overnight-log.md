@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 74 — "Am I spending more than I earn" stops answering with an income report
+
+**Why.** The comparison at the heart of cash flow matched "earn" first and got the income answer: the right numbers for the wrong question.
+
+**What changed.** The spending-vs-earning comparison now wins over either side's keyword, in both languages (spending more than I earn, 我花的比挣的多吗, 入不敷出, 月光); "any money come in recently" reaches income.
+
+**Verified.** Backend 367 passed (semantic eval 126 → 135 lines), E2E 108 passed. Deployed.
+
 ## Batch 73 — Seven more natural questions reach their deterministic answer
 
 **Why.** A wider miss-hunt battery: each miss was a real user losing the deterministic answer to the model's mood. "When does stripe pay me" — the freelancer's most natural income question — fell to spending. "Am I saving enough" fell to help. "Is it ok if I buy coffee every day" — a habit question, the heart of the product — fell to spending.
