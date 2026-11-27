@@ -270,6 +270,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "interest"
     elif re.search(r"net worth|worth|assets|debt|owe|净资产|资产|负债|欠|richer or poorer|越来越(有钱|穷)", s):
         intent = "net_worth"
+    elif re.search(r"(which|what) month.{0,20}(most|best|highest)|哪个月.{0,6}(最多|最高)", s) and re.search(r"earn|income|make|挣|赚|收入", s):
+        intent = "income"
     elif re.search(r"(biggest|largest|big) (paycheck|paycheque|deposit|income|payment received)|最大(一笔)?(收入|进账)|最大笔收入", s):
         intent = "income"
     elif re.search(r"(biggest|largest|big) (purchase|expense|transaction|spending)|大额(支出|消费)|最大笔|最大的一?笔", s):
