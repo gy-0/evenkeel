@@ -2,6 +2,12 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 95 — The miss-hunt firewall, compound questions, and the biggest-purchase fix
+
+**Why.** "Biggest purchase this month" answered "I don't see any spending at biggest" — the bare-merchant detector swallowed the superlative. Aggregation and superlative words (biggest, average, weekly, monthly) can never be merchants now. Compound questions ("how much did I spend and earn") answer both sides via cash_flow. And the overnight manual batteries are now a permanent CI firewall: 22 harvested natural phrasings that each routed wrong once, pinned so they can never route wrong again.
+
+**Verified.** Backend 577 passed (semantic eval 266 → 288 lines), E2E 108 passed. The final integrity battery holds 18/18 simultaneously. Deployed.
+
 ## Batch 94 — Anxiety routing and the card-balance fix
 
 **Why.** "Credit card balance" answered with $43,365 in available cash — the exact opposite of what was asked, in the most confident voice. Card balance questions now answer with the debt across cards. Plus: overdraft anxiety routes to health, "will I make rent" to afford (while "will I make it to payday" correctly stays health), and conceptual interest questions ("explain compound interest") reach the LLM instead of triggering your debt numbers.
