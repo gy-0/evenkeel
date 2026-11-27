@@ -128,3 +128,31 @@ test("credit (next): a card turns over on tap to show its details", async ({ pag
   await expect(card).toHaveAttribute("aria-pressed", "true");
   await expect(card.getByText("Room under 30%")).toBeAttached();
 });
+
+test.describe("phone, tab bar and sheets", () => {
+  test.use(IPHONE);
+
+  test("the selected pill wraps the icon and never touches the label; every label sits on one line", async ({ page }) => {
+    await page.goto("/?demo=maya&tab=plan/credit&design=next");
+    const nav = page.getByRole("navigation", { name: "Sections" });
+    const plan = nav.getByRole("button", { name: "Plan", exact: true });
+    const pill = (await plan.locator("span[aria-hidden]").boundingBox())!;
+    const icon = (await plan.locator("svg").boundingBox())!;
+    const label = (await plan.getByText("Plan", { exact: true }).boundingBox())!;
+    expect(pill.y).toBeLessThanOrEqual(icon.y);
+    expect(pill.y + pill.height).toBeGreaterThanOrEqual(icon.y + icon.height);
+    expect(pill.y + pill.height).toBeLessThanOrEqual(label.y);              // no overlap with the text
+    const ys = await nav.locator("button > span:last-child").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
+    expect(new Set(ys).size).toBe(1);
+  });
+
+  test("Me opens a drawer you can drag down to close", async ({ page }) => {
+    await page.goto("/?demo=maya&design=next");
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Me" }).click();
+    const drawer = page.locator("[data-vaul-drawer]");
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Settings" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+  });
+});

@@ -5,12 +5,12 @@ import type { Overview, SafeToSpend } from "@/api";
 import MerchantLogo from "./MerchantLogo";
 import { Odometer } from "./motion";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { day, money, pretty } from "@/format";
 import { provisionalNote, safeHeading, showPerDay } from "@/safe";
 import { cn } from "@/lib/utils";
 import { useNext } from "@/design";
 import SafeHeroNext from "./SafeHeroNext";
+import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 
 const ease = [0.25, 1, 0.5, 1] as const;
 
@@ -112,13 +112,14 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
           ? (zh ? "记录还不够判断收入稳不稳，先按偏保守留" : "Too little history to tell how steady income is, so a little extra is kept")
           : (zh ? "房租、水电、保险、买菜、交通这些必需开支" : "Rent, utilities, insurance, groceries, transport"), cents: -s.cushion_cents },
   ];
+  const BS = useBottomSheet(side === "bottom");
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={side} className={cn("overflow-y-auto", side === "bottom" ? "max-h-[88dvh] rounded-t-3xl" : "w-full sm:max-w-md")}>
-        <SheetHeader className="px-6 pt-6">
-          <SheetTitle className="font-display text-[30px] font-normal leading-tight">{zh ? "这个数字怎么来的" : "How it's worked out"}</SheetTitle>
-          <SheetDescription>{zh ? "全部由程序按你的余额和账单算出，没有让 AI 估。" : "Computed by code from your balances and bills. No AI guesses."}</SheetDescription>
-        </SheetHeader>
+    <BS.Root open={open} onOpenChange={onOpenChange}>
+      <BS.Content side={side} className={cn("overflow-y-auto", side === "bottom" ? "max-h-[88dvh] rounded-t-3xl" : "w-full sm:max-w-md")}>
+        <BS.Header className="px-6 pt-6">
+          <BS.Title className="font-display text-[30px] font-normal leading-tight">{zh ? "这个数字怎么来的" : "How it's worked out"}</BS.Title>
+          <BS.Description>{zh ? "全部由程序按你的余额和账单算出，没有让 AI 估。" : "Computed by code from your balances and bills. No AI guesses."}</BS.Description>
+        </BS.Header>
         <div className="px-6 pb-8">
           <ol className="divide-y border-y" aria-label={zh ? "算式" : "Formula"}>
             {rows.map((r, i) => (
@@ -147,8 +148,8 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
             {zh ? "调整安全垫和税" : "Change cushion or taxes"}<ArrowRight />
           </Button>
         </div>
-      </SheetContent>
-    </Sheet>
+      </BS.Content>
+    </BS.Root>
   );
 }
 

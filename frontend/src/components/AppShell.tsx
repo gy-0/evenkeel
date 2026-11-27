@@ -6,9 +6,9 @@ import { compact } from "@/format";
 import { getAppLang, useAppLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useNext } from "@/design";
+import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 import { Brand } from "./Brand";
 
 /** Four places to go, as the product spec has it, plus the two that live under "me". */
@@ -83,6 +83,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   const inMe = tab === "settings" || tab === "privacy";
   const initial = (sourceLabel.trim()[0] ?? "P").toUpperCase();
   const next = useNext();
+  const BS = useBottomSheet();
   // Preview: on a phone the top bar slides away while scrolling down and comes back on the way up (never on Ask,
   // which is laid out between the two bars).
   const [barHidden, setBarHidden] = useState(false);
@@ -201,10 +202,12 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         {(() => {
           const render = (id: Dest, label: string, Icon: LucideIcon, onClick: () => void, on: boolean) => (
             <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}
-              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors active:scale-95",
+              className={cn("relative flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors", next ? "gap-1" : "gap-1 py-2.5 active:scale-95",
                 on ? cn("text-foreground", !next && "before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500") : "text-muted-foreground")}>
-              {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute top-1.5 h-8 w-14 rounded-full bg-foreground/[0.07]" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
-              <Icon className={cn("relative size-5", next && on && "text-foreground")} strokeWidth={on ? 2.2 : 1.8} />
+              <span className={cn("relative grid place-items-center", next && "h-8 w-16")}>
+                {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute inset-0 rounded-full bg-foreground/[0.08]" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />}
+                <Icon className={cn("relative size-5", next && on && "text-foreground")} strokeWidth={on ? 2.2 : 1.8} />
+              </span>
               <span className="relative max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
             </button>
           );
@@ -216,8 +219,9 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                 {render("money", zh ? d("money").zh : d("money").label, d("money").icon, () => onTab("money"), tab === "money")}
               </div>
               <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? "Ask Plainsight" : "Ask Plainsight"} aria-current={tab === "ask" ? "page" : undefined}
-                className="relative flex w-16 shrink-0 flex-col items-center gap-1 py-2.5 transition-transform active:scale-95">
-                <span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" />
+                className={cn("relative flex w-16 shrink-0 flex-col items-center gap-1 transition-transform active:scale-95", next ? "py-2" : "py-2.5")}>
+                {next ? <span className="grid h-8 w-16 place-items-center"><span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" /></span>
+                  : <span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" />}
                 <span className={cn("whitespace-nowrap text-[11px] font-medium", tab === "ask" ? "text-foreground" : "text-muted-foreground")}>Ask</span>
               </button>
               <div className="flex min-w-0 flex-1">
@@ -228,15 +232,15 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           );
         })()}
       </nav>
-      <Sheet open={me} onOpenChange={setMe}>
-        <SheetContent side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)] lg:hidden">
-          <SheetHeader className="flex-row items-center gap-3">
+      <BS.Root open={me} onOpenChange={setMe}>
+        <BS.Content side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)] lg:hidden" drawerClassName="lg:hidden">
+          <BS.Header className="flex-row items-center gap-3">
             <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold", next ? "bg-muted text-foreground" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300")}>{initial}</span>
             <div className="min-w-0 text-left">
-              <SheetTitle className="truncate">{sourceLabel}</SheetTitle>
-              <SheetDescription className="truncate">{sourceNote ?? (zh ? "我的" : "Me")}</SheetDescription>
+              <BS.Title className="truncate">{sourceLabel}</BS.Title>
+              <BS.Description className="truncate">{sourceNote ?? (zh ? "我的" : "Me")}</BS.Description>
             </div>
-          </SheetHeader>
+          </BS.Header>
           <ul className="divide-y border-y px-4">
             {ME.map((m) => (
               <li key={m.id}>
@@ -255,8 +259,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             <Button variant="outline" className="h-11 rounded-full" onClick={() => { setMe(false); onAction(); }}><ActionIcon />{actionLabel}</Button>
             {cta && <div className="[&>button]:h-11 [&>button]:w-full" onClick={() => setMe(false)}>{cta}</div>}
           </div>
-        </SheetContent>
-      </Sheet>
+        </BS.Content>
+      </BS.Root>
     </div>
   );
 }
