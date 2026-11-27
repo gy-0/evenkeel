@@ -85,3 +85,28 @@ test.describe("phone", () => {
     await expect(page.locator("ul.rounded-2xl").first()).toBeVisible();
   });
 });
+
+test("goals (next): an empty state that invites a goal, and a tapped suggestion becomes a card with a ring", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=plan/goals&design=next");
+  await expect(page.getByText("Put a cap on what runs away")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask for a goal" })).toBeVisible();
+  await page.getByRole("button", { name: /Food & drink/ }).click();
+  await expect(page.getByRole("button", { name: "Remove Food & drink goal" })).toBeVisible();
+  await expect(page.getByText(/On track|On pace for|Over by/).first()).toBeVisible();
+});
+
+test("cushion & taxes (next): settings sit in cards and the slider still moves the number", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=plan/cushion&design=next");
+  const slider = page.getByRole("slider", { name: "Cushion in months" });
+  await expect(slider).toHaveClass(/range-next/);
+  const before = await page.getByTestId("plan-safe").textContent();
+  await slider.fill("4");
+  await expect(page.getByTestId("plan-safe")).not.toHaveText(before!);
+});
+
+test("bills (next): the list is a card and rows still open the bill", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=money/bills&design=next");
+  const list = page.locator("div.rounded-2xl > ul.divide-y").first();
+  await expect(list).toBeVisible();
+  await expect(list.locator("li").first()).toBeVisible();
+});

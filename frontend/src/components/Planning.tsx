@@ -10,6 +10,8 @@ import MerchantLogo from "./MerchantLogo";
 import { catName, day, money, pretty } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
+import GoalsNext from "./GoalsNext";
 
 const ICON: Record<string, typeof AlertTriangle> = { low_balance: AlertTriangle, bill_tomorrow: CalendarClock, price_up: TrendingUp, spend_pace: TrendingUp, unusual: BellRing, income: ArrowDownLeft };
 const TONE: Record<string, string> = {
@@ -133,9 +135,13 @@ function axisMoney(cents: number, cur: string, span: number) {
 }
 
 /** Monthly spending caps with this month's progress and pace. */
-export function GoalsCard({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: {
-  goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string;
-}) {
+type GoalsProps = { goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string };
+
+export function GoalsCard(props: GoalsProps) {
+  return useNext() ? <GoalsNext {...props} /> : <GoalsClassic {...props} />;
+}
+
+function GoalsClassic({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: GoalsProps) {
   const zh = useAppLang()[0] === "zh";
   return (
     <Card className={cn("flat", className)}>

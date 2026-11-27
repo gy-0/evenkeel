@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Compass } from "lucide-react";
+import { Compass, Landmark, Umbrella } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GoalSpec, Overview, SafeSettings, SafeToSpend } from "@/api";
 import ActionPlanCard from "@/components/ActionPlanCard";
@@ -13,6 +13,7 @@ import { day, money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { DEFAULT_TAX_RATE, safeHeading } from "@/safe";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
 
 const GOAL_CATS = new Set(["FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "ENTERTAINMENT", "TRAVEL", "TRANSPORTATION", "PERSONAL_CARE"]);
 function suggestGoals(d: Overview): GoalSpec[] {
@@ -90,6 +91,9 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
 /** The cushion slider and the "I pay my own taxes" switch, beside the live formula they change. */
 function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe: SafeToSpend; settings: SafeSettings; onSettings: (s: SafeSettings) => Promise<void> | void; zh: boolean }) {
   const cur = d.currency;
+  const next = useNext();
+  const card = next ? "rounded-3xl bg-card p-5 shadow-[0_1px_2px_rgba(10,37,64,0.05),0_10px_28px_-16px_rgba(10,37,64,0.22)] ring-1 ring-border sm:p-6" : "";
+  const tile = (Icon: typeof Umbrella, tone: string) => next ? <span className={cn("mr-3 grid size-10 shrink-0 place-items-center rounded-2xl", tone)}><Icon className="size-5" /></span> : null;
   const [months, setMonths] = useState(safe.cushion_months);
   useEffect(() => setMonths(safe.cushion_months), [safe.cushion_months]);
   const selfEmployed = settings.tax?.self_employed ?? safe.self_employed;
@@ -122,17 +126,18 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
     : (zh ? "收入稳定的话，1 个月通常就够了。" : "With steady income, one month is usually enough.");
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-14">
-      <div className="space-y-10">
-        <section aria-label={zh ? "安全垫" : "Cushion"}>
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-[17px] font-medium">{zh ? "安全垫" : "Cushion"}</h2>
+      <div className={next ? "space-y-4" : "space-y-10"}>
+        <section aria-label={zh ? "安全垫" : "Cushion"} className={card}>
+          <div className={cn("flex justify-between gap-4", next ? "items-center" : "items-baseline")}>
+            <h2 className="flex items-center text-[17px] font-medium">{tile(Umbrella, "bg-amber-500/10 text-amber-600 dark:text-amber-400")}{zh ? "安全垫" : "Cushion"}</h2>
             <p className="tnum text-sm text-muted-foreground"><b className="font-medium text-foreground">{money(cushion, cur)}</b></p>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{zh ? "万一收入断了，必需开支（房租、水电、保险、买菜、交通）能撑几个月。" : "How many months of essentials (rent, utilities, insurance, groceries, transport) to keep in case income stops."}</p>
           <div className="mt-5 flex items-center gap-4">
             <input type="range" min={0} max={6} step={0.5} value={months} onChange={(e) => setMonths(Number(e.target.value))}
               aria-label={zh ? "安全垫月数" : "Cushion in months"} aria-valuetext={zh ? `${months} 个月` : `${months} months`}
-              className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-emerald-600" />
+              className={cn("h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-emerald-600", next && "range-next")}
+              style={next ? { "--fill": `${(months / 6) * 100}%` } as React.CSSProperties : undefined} />
             <span className="tnum w-24 shrink-0 text-right font-display text-[28px] leading-none">{months}<span className="ml-1 font-sans text-sm text-muted-foreground">{zh ? "个月" : months === 1 ? "month" : "months"}</span></span>
           </div>
           <p className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -141,11 +146,14 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
           </p>
         </section>
 
-        <section aria-label={zh ? "税" : "Taxes"} className="border-t pt-8">
+        <section aria-label={zh ? "税" : "Taxes"} className={next ? card : "border-t pt-8"}>
           <div className="flex items-start justify-between gap-6">
-            <div>
+            <div className={next ? "flex" : undefined}>
+              {tile(Landmark, "bg-violet-500/10 text-violet-600 dark:text-violet-400")}
+              <div>
               <h2 className="text-[17px] font-medium">{zh ? "我自己交税" : "I pay my own taxes"}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{zh ? "自由职业、1099 或个体经营：收入到账时没有预扣税，Plainsight 先替你把税留出来。" : "Freelance, 1099 or self-employed: no tax is withheld when you're paid, so Plainsight sets it aside first."}</p>
+              </div>
             </div>
             <button type="button" role="switch" aria-checked={selfEmployed} aria-label={zh ? "我自己交税" : "I pay my own taxes"} onClick={() => saveTax(!selfEmployed, Number(rate) || DEFAULT_TAX_RATE)}
               className={cn("relative mt-1 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400", selfEmployed ? "bg-emerald-600" : "bg-muted-foreground/30")}>
@@ -169,7 +177,9 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
         </section>
       </div>
 
-      <section aria-label={zh ? "能放心花的算式" : "Safe to spend, worked out"} className="h-fit rounded-3xl border bg-card p-6 lg:sticky lg:top-10">
+      <section aria-label={zh ? "能放心花的算式" : "Safe to spend, worked out"} className={cn("relative h-fit overflow-hidden rounded-3xl border bg-card p-6 lg:sticky lg:top-10",
+        next && "border-0 shadow-[0_1px_2px_rgba(10,37,64,0.05),0_20px_48px_-24px_rgba(10,37,64,0.3)] ring-1 ring-border")}>
+        {next && <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-emerald-300/30 blur-3xl dark:bg-emerald-400/10" />}
         <p className="text-sm font-medium text-muted-foreground">{safeHeading(safe, zh)}</p>
         <p className={cn("figure mt-2 text-[56px]", preview < 0 && "text-foreground/70")} data-testid="plan-safe">
           <Odometer value={(preview < 0 ? "−" : "") + money(Math.abs(preview), cur)} />

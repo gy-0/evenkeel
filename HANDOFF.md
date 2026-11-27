@@ -6,7 +6,7 @@ The product direction is decided and shipped. Read `docs/product-spec.md` first:
 
 ### 2026-11-27, afternoon: redesign round 2 (preview) and smoother switching
 - **Switching pages:** every page's code is preloaded in idle time once the app shows; navigation runs in a React transition (old page stays until the new one is ready; nav highlights instantly). Live for everyone.
-- **Redesign round 2, behind `?design=next` only** (owner approves before it becomes default; before/after in `docs/design-preview/round2-*.png`): credit check-up (gauge hero, factor tiles, card faces), safe-to-spend card with the cash split bar, carded transactions, sliding tab-bar pill, phone top bar that hides on scroll down (never on Ask), page fade. Components adapted from Magic UI and Motion Primitives (MIT) live in `frontend/src/components/fx/`. Keep the rainbow Ask styling.
+- **Redesign round 2, behind `?design=next` only** (owner approves before it becomes default; before/after in `docs/design-preview/round2-*.png`): credit check-up (gauge hero, factor tiles, card faces), safe-to-spend card with the cash split bar, carded transactions and bills, cushion & taxes as cards with a filled slider, goals with rings, sliding tab-bar pill, phone top bar that hides on scroll down (never on Ask), page fade. Components adapted from Magic UI and Motion Primitives (MIT) live in `frontend/src/components/fx/`. Keep the rainbow Ask styling.
 - **Vercel function storage:** the free plan's 10 GB filled up; `vercel.json` `functions.app.py.excludeFiles` now keeps docs, screenshots, frontend sources and tests out of every deployment. The function serves the built app from `frontend/dist`, so never exclude that.
 
 ### Owner decision, 2026-11-27: no private mode
