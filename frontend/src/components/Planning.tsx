@@ -16,9 +16,9 @@ import NeedsYouNext from "./NeedsYouNext";
 
 const ICON: Record<string, typeof AlertTriangle> = { low_balance: AlertTriangle, bill_tomorrow: CalendarClock, price_up: TrendingUp, spend_pace: TrendingUp, unusual: BellRing, income: ArrowDownLeft };
 const TONE: Record<string, string> = {
-  low_balance: "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300", unusual: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
-  price_up: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300", spend_pace: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300", income: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
-  bill_tomorrow: "bg-sky-50 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
+  low_balance: "bg-muted text-negative", unusual: "bg-muted text-warning",
+  price_up: "bg-muted text-warning", spend_pace: "bg-muted text-warning", income: "bg-muted text-positive",
+  bill_tomorrow: "bg-muted text-foreground",
 };
 const DISMISSED = "plainsight.dismissed-attention.v1";
 
@@ -50,7 +50,7 @@ function NeedsYouClassic({ items, max = 3, memberDismissed, onSyncDismissed }: {
     <section aria-label={zh ? "需要你处理" : "Needs you"}>
       <h2 className="mb-2 text-[15px] font-medium">{zh ? "需要你处理" : "Needs you"}</h2>
       {shown.length === 0 ? (
-        <p className="flex items-center gap-2 rounded-2xl border border-dashed px-4 py-4 text-sm text-muted-foreground"><Check className="size-4 text-emerald-600" />{zh ? "今天没有要你处理的事。" : "Nothing needs you today."}</p>
+        <p className="flex items-center gap-2 rounded-2xl border border-dashed px-4 py-4 text-sm text-muted-foreground"><Check className="size-4 text-positive" />{zh ? "今天没有要你处理的事。" : "Nothing needs you today."}</p>
       ) : (
         <ul className="divide-y divide-border/70 rounded-2xl border bg-card">
           {shown.map((a, i) => {
@@ -122,7 +122,7 @@ export function ForecastCard({ f, cur, className }: { f: Forecast; cur: string; 
               <li key={d.date + k} className="flex items-center gap-1.5 rounded-full border bg-card py-1 pl-1 pr-2.5 text-xs">
                 <MerchantLogo name={e.label} logo={e.logo} size="sm" className="size-5" />
                 <span className="text-muted-foreground">{day(d.date, false)}</span>
-                <span className={cn("tnum font-medium", e.cents > 0 && "text-emerald-600 dark:text-emerald-400")}>{e.cents > 0 ? "+" : "−"}{money(Math.abs(e.cents), cur)}</span>
+                <span className={cn("tnum font-medium", e.cents > 0 && "text-positive")}>{e.cents > 0 ? "+" : "−"}{money(Math.abs(e.cents), cur)}</span>
               </li>
             )))}
           </ul>
@@ -153,7 +153,7 @@ function GoalsClassic({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, cl
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Target className="size-4" />{zh ? "目标" : "Goals"}</CardTitle>
         <CardDescription>{goals.length ? (zh ? "这个月的花销，对照你设的上限。" : "This month, against the caps you set.") : (zh ? "直接问就能设每月上限，比如“外出吃饭每月不超过 $300”。" : "Set a monthly cap by asking, e.g. “keep eating out under $300 a month”.")}</CardDescription>
-        {!goals.length && <CardAction><Button variant="outline" size="sm" onClick={onAsk}><Sparkles className="text-emerald-500" />{zh ? "让 AI 帮我设" : "Ask for a goal"}</Button></CardAction>}
+        {!goals.length && <CardAction><Button variant="outline" size="sm" onClick={onAsk}><Sparkles className="text-muted-foreground" />{zh ? "让 AI 帮我设" : "Ask for a goal"}</Button></CardAction>}
       </CardHeader>
       {goals.length > 0 ? (
         <CardContent className="space-y-4">
@@ -168,7 +168,7 @@ function GoalsClassic({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, cl
                 </div>
                 <div className="relative h-2.5 rounded-full bg-muted">
                   <motion.div initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ duration: 0.8, ease: [0.25, 1, 0.5, 1] }}
-                    className={cn("h-full rounded-full", g.status === "over" ? "bg-rose-500" : g.status === "at_risk" ? "bg-amber-500" : "bg-emerald-500")} />
+                    className={cn("h-full rounded-full", g.status === "over" ? "bg-negative" : g.status === "at_risk" ? "bg-warning" : "bg-foreground")} />
                   <span className="absolute -top-1 h-4.5 w-0.5 rounded bg-foreground/50" style={{ left: `calc(${pace * 100}% - 1px)` }} title="Where this month's pace lands" />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{zh
@@ -189,7 +189,7 @@ function GoalsClassic({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, cl
                   <span className="min-w-0 truncate font-medium">{catName(s.label, zh)}</span>
                   <span className="flex shrink-0 items-center gap-2">
                     <span className="tnum text-muted-foreground">{money(s.cents, cur)}{zh ? "/月" : "/mo"}</span>
-                    <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover:bg-brand group-hover:text-white dark:group-hover:text-[#061523]"><Plus className="size-3.5" /></span>
+                    <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover:bg-brand group-hover:text-white dark:group-hover:text-foreground"><Plus className="size-3.5" /></span>
                   </span>
                 </button>
               </li>

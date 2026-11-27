@@ -1,0 +1,6 @@
+# Plainsight: the public pages are open to everyone. The app's own data sits behind /api/ and is never indexable.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://plainsight.gaoyuan.work/sitemap.xml

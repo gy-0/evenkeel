@@ -68,7 +68,7 @@ export default function MemoryPanel({ memory, onAdd, onRemove, onEdit, open, onC
                         <input autoFocus value={editText} maxLength={140} onChange={(e) => setEditText(e.target.value)}
                           onKeyDown={(e) => { if (e.key === "Enter") saveEdit(); if (e.key === "Escape") setEditing(null); }}
                           className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1 text-sm outline-none focus:border-brand" />
-                        <button onClick={saveEdit} aria-label={zh ? "保存" : "Save"} className="rounded-lg p-1 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-400/10"><Check className="size-4" /></button>
+                        <button onClick={saveEdit} aria-label={zh ? "保存" : "Save"} className="rounded-lg p-1 text-positive hover:bg-muted"><Check className="size-4" /></button>
                         <button onClick={() => setEditing(null)} aria-label={zh ? "取消" : "Cancel"} className="rounded-lg p-1 text-muted-foreground hover:bg-accent"><X className="size-4" /></button>
                       </div>
                     ) : (
@@ -113,10 +113,10 @@ export function MemoryChip({ fact, zh, onSave }: { fact: string; zh: boolean; on
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
       className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors",
-        done ? "border-emerald-500/40 bg-emerald-50/60 dark:bg-emerald-400/10" : "border-brand/30 bg-gradient-to-br from-brand/[0.06] to-emerald-500/[0.08]")}>
+        "border-transparent bg-muted")}>
       <div className="flex items-center gap-4 px-4 py-3 sm:px-5">
         <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl",
-          done ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-brand/10 text-brand")}>
+          "bg-card text-foreground/75 shadow-[0_0_0_1px_var(--border)]")}>
           {done ? <Check className="size-4" /> : <Brain className="size-4" />}
         </span>
         <div className="min-w-0 flex-1">
@@ -130,7 +130,7 @@ export function MemoryChip({ fact, zh, onSave }: { fact: string; zh: boolean; on
         )}
       </div>
       {done && (
-        <p className="border-t border-emerald-500/20 px-4 py-2 text-xs text-emerald-800 dark:text-emerald-200 sm:px-5">
+        <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground sm:px-5">
           {zh ? "之后的回答会考虑进去。点右上角的大脑图标可以随时改或删。" : "Later answers will take it into account. Edit or delete it anytime from the brain icon above."}
         </p>
       )}

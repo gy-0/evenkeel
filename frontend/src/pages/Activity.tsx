@@ -251,7 +251,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
             className={cn(
               "h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors",
               kind === c.id
-                ? cn("bg-foreground text-background", !next && "dark:bg-emerald-400 dark:text-[#061523]")
+                ? cn("bg-foreground text-background", !next && " dark:text-foreground")
                 : "border bg-card text-muted-foreground hover:text-foreground",
             )}
           >
@@ -269,7 +269,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       {/* The attention item lands here: confirm the new deposits in one tap instead of one sheet at a time.
           Only in the money-in view, only for members (corrections), and honest about what it does. */}
       {kind === "income" && unreviewed.length > 0 && onEdit && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-400/20 dark:bg-emerald-400/5">
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-border bg-muted px-4 py-3">
           <p className="min-w-0 flex-1 text-sm text-foreground/90">
             {zh
               ? `${unreviewed.length} 笔进账还没确认。银行按自己的方式记账。退款、报销如果被当成收入，能放心花的钱和预留税款都会算多。`
@@ -299,7 +299,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
         ) : (
         <div className="mb-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl bg-muted/60 px-4 py-2.5 text-sm" aria-live="polite" data-testid="txn-summary">
           <span className="text-muted-foreground">{L("Spent", "支出")} <b className="tnum font-semibold text-foreground">{money(stats.spent, netCur, true)}</b></span>
-          <span className="text-muted-foreground">{L("In", "收入")} <b className="tnum font-semibold text-emerald-700 dark:text-emerald-400">+{money(stats.earned, netCur, true)}</b></span>
+          <span className="text-muted-foreground">{L("In", "收入")} <b className="tnum font-semibold text-positive">+{money(stats.earned, netCur, true)}</b></span>
           <span className="text-muted-foreground">{L("Net", "净额")} <b className="tnum font-semibold text-foreground">{stats.net >= 0 ? "+" : "−"}{money(Math.abs(stats.net), netCur, true)}</b></span>
           <span className="ml-auto text-xs text-muted-foreground">{zh ? `${rows.length.toLocaleString()} 笔` : `${rows.length.toLocaleString()} transactions`}</span>
         </div>
@@ -335,8 +335,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
                           <span className="block truncate text-sm font-medium">{merchantName(t.merchant || t.name, zh)}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
                           <span className="block truncate text-xs text-muted-foreground">{catName(t.category_name, zh)} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
-                        <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-400", neutral && "text-muted-foreground",
-                          next && "font-semibold", next && t.amount_cents > 0 && !neutral && "rounded-md bg-emerald-500/10 px-1.5 py-0.5")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                        <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground",
+                          next && "font-semibold", next && t.amount_cents > 0 && !neutral && "text-positive")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
                       </button>
                     </li>
                   );

@@ -46,14 +46,14 @@ function SafeHeroClassic({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; 
     <section aria-label={zh ? "能放心花" : "Safe to spend"} data-testid="safe-hero">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="flex items-center gap-2 text-[15px] font-medium text-foreground/80 sm:text-base">
-          <span className={cn("size-2 rounded-full", over ? "bg-amber-400" : "bg-emerald-500")} aria-hidden="true" />
+          <span className={cn("size-2 rounded-full", over ? "bg-warning" : "bg-positive")} aria-hidden="true" />
           {safeHeading(s, zh)}
         </h1>
-        {s.provisional && <span className="whitespace-nowrap rounded-full border border-amber-300/60 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-400/10 dark:text-amber-200" title={note ?? undefined}>{zh ? "估算" : "estimate"}</span>}
+        {s.provisional && <span className="whitespace-nowrap rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-warning" title={note ?? undefined}>{zh ? "估算" : "estimate"}</span>}
       </div>
       <motion.button type="button" onClick={onOpen} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}
         aria-label={zh ? `能放心花 ${money(s.cents, cur)}，查看怎么算的` : `Safe to spend ${money(s.cents, cur)}. See how it's worked out`}
-        className={cn("figure -ml-1 mt-2 block rounded-xl px-1 text-left text-[72px] leading-[0.95] tracking-[-0.03em] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 sm:text-[96px]",
+        className={cn("figure -ml-1 mt-2 block rounded-xl px-1 text-left text-[72px] leading-[0.95] tracking-[-0.03em] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[96px]",
           over ? "text-foreground/70" : "text-foreground")}>
         <span data-testid="safe-figure"><Odometer value={(over ? "−" : "") + money(Math.abs(s.cents), cur)} /></span>
       </motion.button>
@@ -71,7 +71,7 @@ function SafeHeroClassic({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; 
           </p>
           <div className="mt-2.5 h-2 max-w-sm overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={zh ? "安全垫进度" : "Cushion progress"}
             aria-valuemin={0} aria-valuemax={s.cushion_target_cents!} aria-valuenow={s.cushion_cents}>
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, (s.cushion_cents / Math.max(1, s.cushion_target_cents!)) * 100)}%` }} />
+            <div className="h-full rounded-full bg-foreground" style={{ width: `${Math.min(100, (s.cushion_cents / Math.max(1, s.cushion_target_cents!)) * 100)}%` }} />
           </div>
         </div>
       ) : (
@@ -81,7 +81,7 @@ function SafeHeroClassic({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; 
         </p>
       )}
       {note && <p className="mt-1.5 text-xs text-muted-foreground">{note}</p>}
-      <button type="button" onClick={onOpen} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300">
+      <button type="button" onClick={onOpen} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-positive underline-offset-4 hover:underline">
         {zh ? "看看怎么算的" : "How it's worked out"}<ArrowRight className="size-3.5" />
       </button>
     </section>
@@ -128,7 +128,7 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{r.label}</p>
                   <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{r.hint}</p>
-                  {r.action && <button type="button" onClick={r.action.on} className="mt-1 text-xs font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300">{r.action.label} →</button>}
+                  {r.action && <button type="button" onClick={r.action.on} className="mt-1 text-xs font-medium text-positive underline-offset-4 hover:underline">{r.action.label} →</button>}
                 </div>
                 <span className="tnum shrink-0 whitespace-nowrap text-[15px] font-medium">{m(Math.abs(r.cents))}</span>
               </li>
@@ -184,7 +184,7 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
         <h2 className="text-[15px] font-medium">{zh ? "未来两周" : "The next two weeks"}</h2>
         <p className="tnum text-sm text-muted-foreground">
           {outs > 0 && <span className="whitespace-nowrap">{zh ? "要付 " : ""}<b className="font-medium text-foreground">{money(outs, cur)}</b>{zh ? "" : " going out"}</span>}
-          {ins > 0 && <span className="whitespace-nowrap"> · {zh ? "进账 " : ""}<b className="font-medium text-emerald-600">{money(ins, cur)}</b>{zh ? "" : " coming in"}</span>}
+          {ins > 0 && <span className="whitespace-nowrap"> · {zh ? "进账 " : ""}<b className="font-medium text-positive">{money(ins, cur)}</b>{zh ? "" : " coming in"}</span>}
           {" · "}<button className="whitespace-nowrap underline-offset-4 hover:text-foreground hover:underline" onClick={onBills}>{zh ? "全部账单" : "All bills"}</button>
         </p>
       </div>
@@ -215,7 +215,7 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
                           aria-label={`${pretty(e.label)} ${money(Math.abs(e.cents), cur, true)} on ${day(x.date, false)}${e.assumed ? (zh ? "，预估" : " (estimate)") : ""}`}
                           className="flex w-full flex-col items-center gap-0.5 rounded-lg py-1 transition-colors enabled:hover:bg-muted">
                           <MerchantLogo name={e.label} logo={e.logo} size="sm" className={cn("size-6 text-[9px]", e.assumed && "opacity-70")} />
-                          <span data-amount className={cn("tnum whitespace-nowrap text-[11px] leading-none tracking-[-0.01em]", e.cents > 0 ? "font-medium text-emerald-600" : "text-foreground/80", e.assumed && "italic opacity-75")}>
+                          <span data-amount className={cn("tnum whitespace-nowrap text-[11px] leading-none tracking-[-0.01em]", e.cents > 0 ? "font-medium text-positive" : "text-foreground/80", e.assumed && "italic opacity-75")}>
                             {e.cents > 0 ? "+" : "−"}{whole(Math.abs(e.cents))}{e.assumed ? "*" : ""}
                           </span>
                         </button>

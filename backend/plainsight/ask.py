@@ -437,6 +437,16 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
 
     # "Remember that…" isn't a money question: it produces a save proposal, never a lookup.
     fact = mem.remember_fact(question)
+    if fact and mem.storable_fact(fact) is None:
+        # A password or an account or ID number is never proposed, never echoed back and never sent on to a model.
+        zh = chinese(question)
+        return {"question": question, "intent": "remember", "router": "rules", "currency": o["currency"], "as_of": o["as_of"],
+                "headline": "这条我不会记" if zh else "I won't remember that",
+                "answer": mem.SECRET_REFUSAL_ZH if zh else mem.SECRET_REFUSAL,
+                "facts": [], "method": ["Memory is only ever what you ask to be remembered; passwords and account or ID numbers are never kept."],
+                "transactions": [], "items": [], "suggestions": [], "widgets": [],
+                "followups": (["我现在能放心花多少？", "未来两周有什么账单？"] if zh else
+                              ["How much can I safely spend?", "What bills are due in the next 2 weeks?"])}
     if fact:
         zh = chinese(question)
         dup = fact.lower() in {str(m.get("text", "")).lower() for m in (memory or [])}
@@ -458,7 +468,9 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
     cur = o["currency"]
     home_ids = {a["id"] for a in o["accounts"] if a["currency"] == cur}
     txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
-    memories = [m["text"] for m in (memory or []) if isinstance(m, dict) and m.get("text")][:20]
+    # The same gate as saving: an entry that looks like a secret (kept on a visitor's device, or saved before the gate
+    # existed) stays where the user put it, but is never passed to a model or quoted back in an answer.
+    memories = [m["text"] for m in (memory or []) if isinstance(m, dict) and m.get("text") and mem.storable_fact(m["text"])][:20]
     router = "rules"
     q = None
     if use_llm and ai.enabled():
@@ -1031,7 +1043,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                 "Only income arriving on a steady rhythm counts (salary, regular retainers); irregular income is left out because a forecast should not count money that may not come.",
             ])
             if zh:
-                cad_zh = {"weekly": "每周", "every 2 weeks": "每两周", "monthly": "每月"}
+                cad_zh = {"weekly": "每周", "every 2 weeks": "每两周", "twice a month": "每月两次", "monthly": "每月"}
                 parts = [f"{pretty_merchant(p['merchant'])} {m(p['amount_cents'])}（{zh_day(date.fromisoformat(p['next_date']))}，{cad_zh.get(p['cadence'], p['cadence'])}）" for p in pays[:3]]
                 res["answer"] = "下一笔到账：" + "；".join(parts) + "。"
                 res["facts"] = [{"label": pretty_merchant(p["merchant"]), "value": f"{m(p['amount_cents'])} · {zh_day(date.fromisoformat(p['next_date']))}"} for p in pays[:4]]
@@ -1086,7 +1098,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
 
         def cad_label(c: str) -> str:
             if zh:
-                return {"weekly": "每周", "every 2 weeks": "约每两周", "monthly": "每月", "quarterly": "每季度", "yearly": "每年", "irregular": "不规律"}.get(c, c)
+                return {"weekly": "每周", "every 2 weeks": "约每两周", "twice a month": "每月两次", "monthly": "每月", "quarterly": "每季度", "yearly": "每年", "irregular": "不规律"}.get(c, c)
             return c
 
         res["items"] = [{"merchant": p["source"], "logo": None, "date": p["next_date"] or p["last_date"], "amount_cents": p["expected_cents"]} for p in pats[:6]]
@@ -1112,7 +1124,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                                  f"上一笔是{zh_day(date.fromisoformat(first['last_date']))}的 {m(first['last_amount_cents'])}。{amount_line_zh}"
                                  f"按这个节奏估算，下一笔约 {m(first['expected_cents'])} 可能在{zh_day(date.fromisoformat(first['next_date']))}到账。这只是基于历史节奏的估算，不保证到账。")
             else:
-                cadence_en = {"weekly": "weekly", "every 2 weeks": "about every two weeks", "monthly": "once a month", "quarterly": "about once a quarter", "yearly": "about once a year"}.get(first["cadence"], first["cadence"])
+                cadence_en = {"weekly": "weekly", "every 2 weeks": "about every two weeks", "twice a month": "twice a month", "monthly": "once a month", "quarterly": "about once a quarter", "yearly": "about once a year"}.get(first["cadence"], first["cadence"])
                 res["answer"] = (f"Based on {first['count']} deposits since {_day(date.fromisoformat(first['first_date']))}, {first['source']} has arrived {cadence_en}. "
                                  f"The latest was {m(first['last_amount_cents'])} on {_day(date.fromisoformat(first['last_date']))}.{amount_line} "
                                  f"The pattern points to about {m(first['expected_cents'])} around {_day(date.fromisoformat(first['next_date']))}. That is a pattern-based estimate, not a guarantee or a program rule.")

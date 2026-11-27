@@ -104,12 +104,14 @@ def current_user(request: Request) -> dict | None:
 
 
 def _plus_override(u: dict) -> bool:
-    """PLAINSIGHT_PLUS_USERS='id1,name' (or '*' during beta) grants Plus without a billing subscription."""
+    """PLAINSIGHT_PLUS_USERS='id1,id2' (or '*' during beta) grants Plus without a billing subscription.
+
+    Only user ids match. A display name is whatever someone typed at sign-up, so it can never grant anything."""
     raw = (_env("PLUS_USERS") or "").strip()
     if not raw:
         return False
     tokens = {t.strip().lower() for t in raw.split(",") if t.strip()}
-    return "*" in tokens or (u.get("id") or "").lower() in tokens or (u.get("name") or "").strip().lower() in tokens
+    return "*" in tokens or (u.get("id") or "").lower() in tokens
 
 
 def public_user(u: dict) -> dict:

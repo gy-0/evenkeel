@@ -1,3 +1,4 @@
+import { goPlus } from "@/plus";
 import { useEffect, useMemo, useState } from "react";
 import { Compass, Landmark, Umbrella } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -136,13 +137,13 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
           <div className="mt-5 flex items-center gap-4">
             <input type="range" min={0} max={6} step={0.5} value={months} onChange={(e) => setMonths(Number(e.target.value))}
               aria-label={zh ? "安全垫月数" : "Cushion in months"} aria-valuetext={zh ? `${months} 个月` : `${months} months`}
-              className={cn("h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-emerald-600", next && "range-next")}
+              className={cn("h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-[oklch(0.2_0.006_70)]", next && "range-next")}
               style={next ? { "--fill": `${(months / 6) * 100}%` } as React.CSSProperties : undefined} />
             <span className="tnum w-24 shrink-0 text-right font-display text-[28px] leading-none">{months}<span className="ml-1 font-sans text-sm text-muted-foreground">{zh ? "个月" : months === 1 ? "month" : "months"}</span></span>
           </div>
           <p className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <span>{safe.cushion_source === "user" ? (zh ? "这是你自己设的月数。" : "You chose this.") : (zh ? "自动设置。" : "Set automatically.")} {suggested}</span>
-            {safe.cushion_source === "user" && <button type="button" onClick={() => onSettings({ cushion_months: undefined })} className="font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300">{zh ? "改回自动" : "Back to automatic"}</button>}
+            {safe.cushion_source === "user" && <button type="button" onClick={() => onSettings({ cushion_months: undefined })} className="font-medium text-positive underline-offset-4 hover:underline">{zh ? "改回自动" : "Back to automatic"}</button>}
           </p>
         </section>
 
@@ -156,7 +157,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
               </div>
             </div>
             <button type="button" role="switch" aria-checked={selfEmployed} aria-label={zh ? "我自己交税" : "I pay my own taxes"} onClick={() => saveTax(!selfEmployed, Number(rate) || DEFAULT_TAX_RATE)}
-              className={cn("relative mt-1 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400", selfEmployed ? "bg-emerald-600" : "bg-muted-foreground/30")}>
+              className={cn("relative mt-1 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", selfEmployed ? "bg-foreground" : "bg-muted-foreground/30")}>
               <span className={cn("inline-block size-5 rounded-full bg-white shadow transition-transform", selfEmployed ? "translate-x-5.5" : "translate-x-0.5")} />
             </button>
           </div>
@@ -168,7 +169,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
               <div className="relative">
                 <input id="tax-rate" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
                   onBlur={() => Number(rate) !== savedRate && saveTax(true, Number(rate) || 0)}
-                  className="tnum h-9 w-20 rounded-lg border bg-background pl-3 pr-7 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-emerald-400" />
+                  className="tnum h-9 w-20 rounded-lg border bg-background pl-3 pr-7 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
                 <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
               </div>
               <span className="text-xs text-muted-foreground">{zh ? "收入的百分比，含联邦、州和自雇税。不确定就用 25%。" : "of income, federal, state and self-employment together. Not sure? 25% is a safe start."}</span>
@@ -225,9 +226,7 @@ function WhatIf({ d, onAsk, zh }: { d: Overview; onAsk: (q: string) => void; zh:
               ? "换更好的公寓、买车、停薪休假三个月：摊开 24 个月，看对净资产的影响。数字全部来自你真实的收支。"
               : "Try a better apartment, a car or a three-month sabbatical, and see 24 months of your net worth. Every figure starts from your real income and spending."}
           </p>
-          <Button asChild className="mt-4 w-full rounded-full">
-            <a href="/api/billing/checkout?interval=year">{zh ? "开通 Plus · 每年 $79.99" : "Get Plus · $79.99 a year"}</a>
-          </Button>
+          <Button className="mt-4 w-full rounded-full" onClick={() => { void goPlus("year"); }}>{zh ? "开通 Plus · 每年 $79.99" : "Get Plus · $79.99 a year"}</Button>
           <p className="mt-2 text-xs text-muted-foreground">{zh ? "在 App 里一键取消；数据导出永远免费。" : "Cancel in the app in one tap; your data export is always free."}</p>
         </div>
       </div>

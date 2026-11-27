@@ -49,7 +49,7 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   const change = shown - first;
   const up = change >= 0;
   const pct = first !== 0 ? Math.abs(change / first) : 0;
-  const tone = up ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
+  const tone = up ? "text-positive" : "text-negative";
   const next = useNext();
   // In the preview the line is ink; only a fall keeps its red.
   const stroke = up ? (next ? themeColor("--foreground", "#10b981") : "#10b981") : "#e11d48";

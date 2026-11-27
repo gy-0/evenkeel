@@ -41,31 +41,28 @@ export default function CreditHealthNext({ d, zh, onAsk }: { d: Overview; zh: bo
       {c.utilization !== null && (
         <BlurFade>
           <section aria-label={L("Card limits used", "信用卡额度使用率")}
-            className="relative overflow-hidden rounded-[24px] bg-[linear-gradient(160deg,var(--acc-deep),color-mix(in_oklch,var(--acc-deep)_78%,black))] px-6 pb-7 pt-7 text-white shadow-[0_1px_2px_rgba(0,0,0,0.2),0_24px_48px_-24px_rgba(0,0,0,0.5)] ring-1 ring-black/5 sm:px-10 sm:pt-9 dark:ring-white/[0.07]">
-            {/* a single, faint top light, like a lamp over paper */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-            <div aria-hidden="true" className="pointer-events-none absolute -top-32 left-1/2 h-64 w-[120%] -translate-x-1/2 rounded-[100%] bg-white/[0.06] blur-2xl" />
+            className="surface relative overflow-hidden px-6 pb-7 pt-7 sm:px-10 sm:pt-9">
             <div className="relative grid items-center gap-8 sm:grid-cols-[1fr_minmax(0,280px)]">
               <div className="order-2 sm:order-1">
-                <p className="text-[13px] text-white/55">{L("Card limits used", "信用卡额度用了")}</p>
+                <p className="text-[13px] text-muted-foreground">{L("Card limits used", "信用卡额度用了")}</p>
                 <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.01em]">
                   {zh ? <>{utilLabel(c.utilization, zh)}。欠 {money(c.total_balance_cents, cur)}，总额度 {money(c.total_limit_cents, cur)}。</>
                     : <>{utilLabel(c.utilization, zh)}. {money(c.total_balance_cents, cur)} owed on {money(c.total_limit_cents, cur)} of limits.</>}
                 </p>
-                <dl className="mt-6 grid max-w-sm grid-cols-3 border-t border-white/10 pt-4 text-[12px]">
+                <dl className="mt-6 grid max-w-sm grid-cols-3 border-t pt-4 text-[12px]">
                   {[["0–10%", L("Best", "最好")], ["10–30%", L("Fine", "还行")], ["30%+", L("Weighs on a score", "拉低信用分")]].map(([r, t], i) => {
                     const here = i === (c.utilization! < 0.1 ? 0 : c.utilization! < 0.3 ? 1 : 2);
                     return (
                       <div key={r} className={cn("pr-3", !here && "opacity-45")}>
                         <dt className="tnum font-medium">{r}</dt>
-                        <dd className="mt-0.5 leading-snug text-white/60">{t}</dd>
+                        <dd className="mt-0.5 leading-snug text-muted-foreground">{t}</dd>
                       </div>
                     );
                   })}
                 </dl>
               </div>
-              <div className="relative order-1 mx-auto w-full max-w-[280px] text-white sm:order-2">
-                <Gauge value={c.utilization} zones={[{ to: 1.0001, color: "#f5f4f0" }]} track="rgba(255,255,255,0.09)" marks={[0.1, 0.3]} glow={false} />
+              <div className="relative order-1 mx-auto w-full max-w-[280px] text-foreground sm:order-2">
+                <Gauge value={c.utilization} zones={[{ to: 1.0001, color: "var(--foreground)" }]} track="var(--muted)" marks={[0.1, 0.3]} glow={false} />
                 <div className="absolute inset-x-0 bottom-0 text-center">
                   <p className="figure text-[60px] leading-none" data-testid="credit-utilization">{pct(c.utilization)}</p>
                 </div>

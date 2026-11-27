@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, or_, select, update
 
+from . import clock
 from . import ai, alerts, ask, money, plaid, store, vault
 from .auth import current_user, public_user
 
@@ -92,7 +93,7 @@ def build(u: dict) -> dict:
     rows = store.all_(select(store.items).where(store.items.c.user_id == u["id"]).order_by(store.items.c.created_at))
     prefs = store.get_prefs(u["id"])
     plus = is_plus(u)
-    cutoff = (date.today() - timedelta(days=FREE_DAYS)).isoformat()
+    cutoff = (clock.today() - timedelta(days=FREE_DAYS)).isoformat()
     fetched = []
     for r in rows:
         if r["status"] == "error" and not r.get("accounts"):
@@ -105,7 +106,7 @@ def build(u: dict) -> dict:
     from .app import plaid_overview  # the app module builds the multi-bank overview; imported late to avoid a cycle
     settings = {"hidden": prefs.get("hidden", []), "tax": money.clean_tax(prefs.get("tax")), "cushion_months": money.clean_cushion_months(prefs.get("cushion_months"))}
     o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings) if fetched else \
-        money.overview([], [], [], "USD", date.today(), settings=settings)
+        money.overview([], [], [], "USD", clock.today(), settings=settings)
     o["source"] = {**o.get("source", {"kind": "plaid"}), "kind": "account", "env": plaid.env()}
     o["corrections"] = True  # members can confirm and correct income; attention items may ask them to
     o["member"] = {**public_user(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
@@ -320,12 +321,16 @@ def my_prefs(req: Prefs, request: Request):
         else:
             p["cushion_months"] = months
     if req.memory_add or req.memory_remove:
-        from .memory import clean_fact, clean_list
+        from .memory import SECRET_REFUSAL, SECRET_REFUSAL_ZH, clean_fact, clean_list, storable_fact
         items = clean_list(p.get("memory"))
         if req.memory_remove:
             items = [m for m in items if m["id"] != req.memory_remove]
         if req.memory_add:
-            fact = clean_fact(req.memory_add)
+            fact = storable_fact(req.memory_add)
+            if fact is None and clean_fact(req.memory_add):
+                # A real line of text that looks like a password or an ID number: say so, and save nothing from this request.
+                return JSONResponse({"error": {"code": "memory_secret", "message": SECRET_REFUSAL, "message_zh": SECRET_REFUSAL_ZH, "details": []}},
+                                    status_code=422)
             if fact and fact.lower() not in {m["text"].lower() for m in items}:
                 items = (items + [{"id": store.new_id()[:12], "text": fact}])[-50:]
         p["memory"] = items
@@ -358,13 +363,25 @@ def delete_me(request: Request):
     u = _user(request)
     if not u:
         return _err(401, "signed_out", "Sign in first.")
+    # A paid plan is cancelled first, from Settings, while there is still an account to manage it from: deleting an
+    # account must never leave a subscription that keeps charging with nowhere to stop it.
+    if u.get("stripe_customer") and u.get("plan") == "plus" and (u.get("plan_until") or 0) > time.time():
+        return JSONResponse({"error": {"code": "subscription_active", "details": [],
+                                       "message": "Cancel Plus first (Settings, Manage plan), then delete your account. That way nothing keeps charging you.",
+                                       "message_zh": "请先取消 Plus（设置里的“管理套餐”），再删除账户，这样就不会继续扣费。"}}, status_code=409)
+    # Every bank is disconnected at Plaid. One Plaid doesn't confirm is reported by name instead of passed over in
+    # silence: the records are erased either way, and the person is told which link to check.
+    unconfirmed: list[str] = []
     for r in store.all_(select(store.items).where(store.items.c.user_id == u["id"])):
         try:
             plaid.remove(vault.unseal(r["sealed"])["a"])
-        except (plaid.PlaidError, vault.SealError):
-            pass
+        except plaid.PlaidError as exc:
+            if exc.code not in ("ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN"):   # already gone at Plaid is a success
+                unconfirmed.append(str((r.get("institution") or {}).get("name") or "a bank"))
+        except vault.SealError:
+            unconfirmed.append(str((r.get("institution") or {}).get("name") or "a bank"))
     store.delete_user(u["id"])
-    resp = JSONResponse({"deleted": True})
+    resp = JSONResponse({"deleted": True, "plaid_unconfirmed": unconfirmed})
     resp.delete_cookie("ps_session", path="/")
     return resp
 

@@ -33,7 +33,7 @@ export default function SafeHeroNext({ s, cur, zh, onOpen }: { s: SafeToSpend; c
             <span className={cn("size-1.5 rounded-full", over ? "bg-[var(--warning)]" : "bg-[var(--positive)]")} aria-hidden="true" />
             {safeHeading(s, zh)}
           </h1>
-          {s.provisional && <span className="whitespace-nowrap rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200" title={note ?? undefined}>{zh ? "估算" : "estimate"}</span>}
+          {s.provisional && <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground" title={note ?? undefined}>{zh ? "估算" : "estimate"}</span>}
         </div>
         <button type="button" onClick={onOpen}
           aria-label={zh ? `能放心花 ${money(s.cents, cur)}，查看怎么算的` : `Safe to spend ${money(s.cents, cur)}. See how it's worked out`}

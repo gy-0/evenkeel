@@ -16,8 +16,16 @@ MAX_LEN = 140
 WS = re.compile(r"\s+")
 
 # Obvious secrets have no business in memory (or anywhere near a model). This is a soft guardrail, not a scanner:
-# long digit runs and the words people use around credentials.
-SECRETISH = re.compile(r"\b\d{9,}\b|\b(ssn|sin|password|passwd|passcode|pin code|secret answer|cvv)\b|信用卡密码|密码|口令|社保|工卡号", re.I)
+# long digit runs, the shapes card and government ID numbers are written in, and the words people use around credentials.
+# Numbers are bounded by "not another digit" rather than a word boundary: Chinese has no spaces, so a card number
+# usually sits right against the characters around it.
+SECRETISH = re.compile(
+    r"(?<!\d)\d{9,}"                                       # a bare account, card or ID number
+    r"|(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)"                     # SSN, as it is usually written
+    r"|(?<!\d)\d{3}[ -]\d{3}[ -]\d{3}(?!\d)"               # SIN
+    r"|(?<!\d)(?:\d{4}[ -]){3}\d{1,4}(?!\d)"               # card number in groups of four
+    r"|(?<!\d)\d{4}[ -]\d{6}[ -]\d{5}(?!\d)"               # card number, 4-6-5
+    r"|\b(ssn|sin|password|passwd|passcode|pin code|secret answer|cvv)\b|信用卡密码|密码|口令|社保|工卡号", re.I)
 
 
 def clean_fact(text: object) -> str | None:
@@ -49,6 +57,18 @@ def clean_list(items: object) -> list[dict]:
 
 def looks_secret(text: str) -> bool:
     return bool(SECRETISH.search(text))
+
+
+# What the person is told when a fact is turned away, the same words wherever it happens.
+SECRET_REFUSAL = "That looks like a password or an account or ID number. Plainsight never remembers those. Say it without that part and I'll keep it."
+SECRET_REFUSAL_ZH = "这看起来像密码、账号或证件号码，Plainsight 不会记住这类信息。去掉这部分再说一遍，我就能记住。"
+
+
+def storable_fact(text: object) -> str | None:
+    """The one gate every path that saves or proposes a memory goes through (the memory panel, a "remember that…"
+    message, the model's remember tool): a clean one-line fact, or None when it isn't one or looks like a secret."""
+    fact = clean_fact(text)
+    return None if fact is None or looks_secret(fact) else fact
 
 
 REMEMBER_EN = re.compile(

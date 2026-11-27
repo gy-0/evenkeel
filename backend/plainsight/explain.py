@@ -45,15 +45,15 @@ def is_consistent(text: str, facts: dict) -> bool:
     return all(n in allowed for n in numbers_in(text))
 
 
-def _finish(template: str, facts: dict) -> dict:
+def _finish(template: str, facts: dict, use_ai: bool = True) -> dict:
     assert is_consistent(template, facts), template
-    rewritten = ai.rewrite_explanation(template, facts)
+    rewritten = ai.rewrite_explanation(template, facts) if use_ai else None
     if rewritten and is_consistent(rewritten, facts):
         return {"text": rewritten.strip(), "source": "ai", "facts": facts}
     return {"text": template, "source": "template", "facts": facts, "ai_rejected": bool(rewritten)}
 
 
-def paycheck(result: dict, currency: str) -> dict:
+def paycheck(result: dict, currency: str, use_ai: bool = True) -> dict:
     p = result["paycheck"]
     bt = result["backtest"]
     when = "the 1st and 15th" if p["schedule"] == "semimonthly" else "the 1st"
@@ -66,27 +66,27 @@ def paycheck(result: dict, currency: str) -> dict:
     }
     if p["amount_cents"] == 0:
         text = f"Over the last {facts['window_days']} days your after-tax income was {facts['after_tax_income']}, which arrived too late or too thin to fund a fixed paycheck from the start. Add a starting buffer in Settings to see what you could pay yourself."
-        return _finish(text, facts)
+        return _finish(text, facts, use_ai)
     text = f"Pay yourself {facts['paycheck']} on {when}, {facts['monthly']} a month. "
     if p["binding"]["kind"] == "lean_stretch":
         facts["binding_date"] = nice_date(p["binding"]["date"])
         text += f"That is the most you could have paid yourself on all {facts['paydays']} paydays of the last {facts['window_days']} days without your buffer running dry; the tightest point was the payday on {facts['binding_date']}."
     else:
         text += f"It is capped by your average: {facts['paydays']} paydays sharing {facts['after_tax_income']} of after-tax income, so the buffer does not shrink over time."
-    return _finish(text, facts)
+    return _finish(text, facts, use_ai)
 
 
-def runway(result: dict, currency: str) -> dict:
+def runway(result: dict, currency: str, use_ai: bool = True) -> dict:
     rw = result["runway"]
     bal = result["balance"]
     facts = {"buffer": money(bal["buffer_cents"], currency), "reserve": money(bal["tax_reserve_cents"], currency)}
     if not rw.get("no_income"):
-        return _finish("There is no fixed paycheck yet, so there is no runway to forecast.", facts)
+        return _finish("There is no fixed paycheck yet, so there is no runway to forecast.", facts, use_ai)
     ni, co = rw["no_income"], rw["conservative"]
     if bal["buffer_cents"] <= 0:
         facts["short_by"] = money(-bal["buffer_cents"], currency)
         facts["balance"] = money(bal["current_cents"], currency)
-        return _finish(f"Your balance ({facts['balance']}) is less than the {facts['reserve']} you should be holding for taxes, so you are {facts['short_by']} short before paying yourself anything. Rebuild the tax reserve first.", facts)
+        return _finish(f"Your balance ({facts['balance']}) is less than the {facts['reserve']} you should be holding for taxes, so you are {facts['short_by']} short before paying yourself anything. Rebuild the tax reserve first.", facts, use_ai)
     facts["covered"] = str(ni["paychecks_covered"])
     text = f"After keeping {facts['reserve']} for taxes, your buffer is {facts['buffer']}. With no new income it covers {facts['covered']} more {'paycheck' if ni['paychecks_covered'] == 1 else 'paychecks'}"
     if ni["covered_through"]:
@@ -101,10 +101,10 @@ def runway(result: dict, currency: str) -> dict:
         text += f" If income only matches a slow month ({facts['p25']}), the first short paycheck is {facts['short']}, {facts['weeks']} {'week' if co['weeks_warning'] == 1 else 'weeks'} from now."
     else:
         text += f" If income only matches a slow month ({facts['p25']}), every paycheck in the next 12 months is covered."
-    return _finish(text, facts)
+    return _finish(text, facts, use_ai)
 
 
-def backtest(result: dict, currency: str) -> dict:
+def backtest(result: dict, currency: str, use_ai: bool = True) -> dict:
     bt = result["backtest"]
     facts = {
         "lean": str(len(bt["lean_months_without"])),
@@ -119,4 +119,4 @@ def backtest(result: dict, currency: str) -> dict:
         f"{facts['lean']} of {facts['full_months']} months fell short of {facts['monthly']}. "
         f"With a fixed paycheck from the buffer, {facts['missed']} paychecks would have been missed."
     )
-    return _finish(text, facts)
+    return _finish(text, facts, use_ai)

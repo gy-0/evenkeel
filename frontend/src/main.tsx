@@ -1,11 +1,23 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
+const Legal = lazy(() => import("./pages/Legal"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+/** The few public addresses outside the app: the two legal pages, and an honest 404 for everything unknown. */
+function Root() {
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  const legal = /^(\/zh)?\/(privacy|terms)$/.exec(path);
+  if (legal) return <Suspense fallback={null}><Legal kind={legal[2] as "privacy" | "terms"} lang={legal[1] ? "zh" : "en"} /></Suspense>;
+  if (path === "/" || path === "/zh") return <App />;
+  return <Suspense fallback={null}><NotFound /></Suspense>;
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Root />
   </StrictMode>,
 );
 

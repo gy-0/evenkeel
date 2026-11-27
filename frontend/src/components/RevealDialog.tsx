@@ -60,26 +60,26 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="overflow-hidden p-0 max-sm:bottom-3 max-sm:top-auto max-sm:w-[calc(100%-1.5rem)] max-sm:translate-y-0 max-sm:rounded-3xl sm:max-w-lg">
-        <div className="bg-[#0a2540] px-6 pb-7 pt-6 text-white sm:px-8">
+        <div className="px-6 pb-3 pt-6 sm:px-8">
           <DialogHeader className="gap-0 text-left">
             <div className="flex items-center justify-between gap-4">
               <div className="flex -space-x-2.5">
-                {institutions.slice(0, 5).map((i) => <MerchantLogo key={i.id} name={i.name} logo={i.logo} className="size-9 ring-2 ring-[#0a2540]" />)}
+                {institutions.slice(0, 5).map((i) => <MerchantLogo key={i.id} name={i.name} logo={i.logo} className="size-9 ring-2 ring-card" />)}
               </div>
-              {demo && <span className="rounded-full border border-white/15 px-2.5 py-1 text-xs font-medium text-white/60">{zh ? "演示" : "Demo"}</span>}
+              {demo && <span className="rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground">{zh ? "演示" : "Demo"}</span>}
             </div>
-            <DialogDescription className="mt-5 text-[13px] text-white/55">
+            <DialogDescription className="mt-5 text-[13px] text-muted-foreground">
               {zh ? `读完了 ${accts.length} 个账户、${d.counts.transactions.toLocaleString()} 笔交易。` : `Read ${accts.length} ${accts.length === 1 ? "account" : "accounts"} and ${d.counts.transactions.toLocaleString()} transactions.`}
             </DialogDescription>
-            <DialogTitle className="mt-2 text-[17px] font-medium leading-snug text-white/85">{lead}</DialogTitle>
-            <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-white/75" : "text-white")} data-testid="reveal-figure" data-cents={safe.cents}>
+            <DialogTitle className="mt-1.5 text-[17px] font-medium leading-snug text-foreground">{lead}</DialogTitle>
+            <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-muted-foreground" : "text-foreground")} data-testid="reveal-figure" data-cents={safe.cents}>
               <Odometer value={(shown < 0 ? "−" : "") + money(Math.abs(shown), cur)} />
             </p>
-            {showPerDay(safe) && <p className="mt-2 text-sm text-emerald-200/90">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
+            {showPerDay(safe) && <p className="mt-2 text-sm text-muted-foreground">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
           </DialogHeader>
         </div>
 
-        <ol className="px-6 pt-4 sm:px-8" aria-label={zh ? "算式" : "How it's worked out"}>
+        <ol className="mx-6 border-t pt-1 sm:mx-8" aria-label={zh ? "算式" : "How it's worked out"}>
           {rows.map(([k, label, cents], i) => (
             <motion.li key={k} data-part={k} data-cents={cents} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.12, duration: 0.3, ease }}
               className="flex items-baseline gap-3 border-b py-2.5 text-sm last:border-b-0">
@@ -104,7 +104,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
                 </>
               ) : (
                 <p className="flex items-center gap-2 text-sm">
-                  {busy ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Check className="size-4 text-emerald-600" />}
+                  {busy ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <Check className="size-4 text-positive" />}
                   {answer
                     ? (zh ? "好的，税会先留出来（按收入的 25%，可以在规划里改）。" : "Done. Taxes are set aside first, at 25% of income; change it in Plan.")
                     : (zh ? "好的，不预留税款。" : "Got it. No taxes set aside.")}
@@ -120,7 +120,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               {zh ? "连接我的银行，算我自己的数" : "Link my bank and see my own number"}
             </Button>
           )}
-          <button type="button" onClick={onDetails} className="block w-full text-center text-xs font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300">
+          <button type="button" onClick={onDetails} className="block w-full text-center text-xs font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground">
             {zh ? "调整安全垫和税" : "Change the cushion or taxes"}
           </button>
           <p className="text-center text-xs leading-relaxed text-muted-foreground">

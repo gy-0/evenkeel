@@ -1,3 +1,5 @@
+import { track } from "@/analytics";
+import { goPlus } from "@/plus";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Brain, Check, ChevronDown, RotateCcw, Sparkles, Target } from "lucide-react";
@@ -119,6 +121,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
     setTurns((ts) => [...ts.slice(-19), { id, question: text, state: "loading" }]);
     try {
       const history = turns.filter((t) => t.state === "done" && t.res).slice(-6).map((t) => ({ question: t.question, answer: t.res!.answer }));
+      track("ask_asked", { turn: history.length });   // that a question was asked; never the question itself
       const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history, memory });
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "done", res } : t)));
     } catch (e) {
@@ -155,7 +158,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
             <Button variant="ghost" size="sm" onClick={() => setMemoryOpen((v) => !v)} aria-expanded={memoryOpen}
               className={cn(memoryOpen && "bg-accent")} title={zh ? "Plainsight 记得的事" : "Things Plainsight remembers"}>
               <Brain /><span className="sr-only sm:not-sr-only">{zh ? "记得的事" : "Memory"}</span>
-              {memory.length > 0 && <span className="rounded-full bg-brand/10 px-1.5 text-[11px] font-semibold tabular-nums text-brand">{memory.length}</span>}
+              {memory.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] font-semibold tabular-nums text-foreground">{memory.length}</span>}
             </Button>
           )}
           {turns.length > 0 && (
@@ -232,11 +235,11 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
             <div className="relative min-w-0 flex-1">
               <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
                 onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} maxLength={300}
-                aria-label="Your question" autoComplete="off" enterKeyHint="send"
+                aria-label={zh ? "你的问题" : "Your question"} autoComplete="off" enterKeyHint="send"
                 className="w-full bg-transparent py-2 text-base text-foreground outline-none" />
               {!q && (
                 <span className="pointer-events-none absolute inset-0 flex items-center truncate text-base text-muted-foreground" aria-hidden="true">
-                  {turns.length ? (zh ? "继续追问…" : "Ask a follow-up…") : focused ? (zh ? "关于你的钱，随便问…" : "Ask anything about your money…") : <>{typed}<span className="ml-px inline-block h-5 w-px animate-pulse bg-emerald-500" /></>}
+                  {turns.length ? (zh ? "继续追问…" : "Ask a follow-up…") : focused ? (zh ? "关于你的钱，随便问…" : "Ask anything about your money…") : <>{typed}<span className="ml-px inline-block h-5 w-px animate-pulse bg-foreground" /></>}
                 </span>
               )}
             </div>
@@ -250,38 +253,38 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 
 function verdictColor(v?: AskAnswer["verdict"]) {
   return v === "yes" || v === "comfortable"
-    ? "text-emerald-700 dark:text-emerald-400"
-    : v === "splurge" || v === "big"
-      ? "text-sky-700 dark:text-sky-300"
-      : v === "tight" || v === "stretch"
-        ? "text-amber-600 dark:text-amber-300"
-        : v === "no" ? "text-destructive" : "";
+    ? "text-positive"
+    : v === "tight" || v === "stretch"
+      ? "text-warning"
+      : v === "no" ? "text-negative" : "";
 }
 
 /** What Ask is doing while the model and the calculations run, in the order it really does them. */
-function steps(q: string): string[] {
+function steps(q: string, zh = false): string[] {
   const s = q.toLowerCase();
+  const pick = (en: [string, string], cn: [string, string]) => (zh ? cn : en);
   const mid =
-    /afford|should i|buy|worth|买|值得/.test(s) ? ["Comparing it with how you usually spend", "Checking bills before your next payday"] :
-    /cancel|取消|退订/.test(s) ? ["Finding that subscription in your recurring charges", "Adding up what cancelling saves over a year"] :
-    /subscri|订阅|会员/.test(s) ? ["Separating subscriptions from everyday bills", "Checking each one for price rises"] :
-    /bill|due|upcoming|账单|待付/.test(s) ? ["Collecting every recurring charge", "Ordering them by what's due first"] :
-    /interest|apr|apy|利息|利率/.test(s) ? ["Reading the rate on each debt and deposit", "Costing the debt and crediting the savings"] :
-    /paycheck|payday|get paid|发工资|工资/.test(s) ? ["Looking for steady paycheques in your income", "Working out when the next one lands"] :
-    /invest|401k|ira|brokerage|投资/.test(s) ? ["Reading your investment accounts", "Separating growth from contributions"] :
-    /net worth|净资产/.test(s) ? ["Adding up every asset", "Subtracting every debt"] :
-    /rent|房租/.test(s) ? ["Finding the rent in your recurring charges", "Checking it against last month"] :
-    /save|saving|budget|存|预算/.test(s) ? ["Averaging your last six months", "Separating what you keep from what you spend"] :
-    /doing|health|财务/.test(s) ? ["Averaging your last six months", "Measuring your cushion against the essentials"] :
-    /income|earn|收入|赚/.test(s) ? ["Picking income out from transfers and refunds", "Comparing the rhythm month by month"] :
-    /biggest|largest|最大|大额/.test(s) ? ["Ranking this month's transactions by size", "Checking them against your usual"] :
-    /grocer|restaurant|eat|dining|菜|饭|吃/.test(s) ? ["Pulling every transaction in that category", "Comparing with your usual month"] :
-    ["Finding the transactions that matter", "Checking what's coming up"];
-  return ["Reading your accounts", ...mid, "Writing it up, numbers checked"];
+    /afford|should i|buy|worth|买|值得/.test(s) ? pick(["Comparing it with how you usually spend", "Checking bills before your next payday"], ["对比你平时的花法", "核对下次进账前要付的账单"]) :
+    /cancel|取消|退订/.test(s) ? pick(["Finding that subscription in your recurring charges", "Adding up what cancelling saves over a year"], ["在固定扣款里找到这项订阅", "算一算取消后一年能省多少"]) :
+    /subscri|订阅|会员/.test(s) ? pick(["Separating subscriptions from everyday bills", "Checking each one for price rises"], ["把订阅和日常账单分开", "逐项检查有没有涨价"]) :
+    /bill|due|upcoming|账单|待付/.test(s) ? pick(["Collecting every recurring charge", "Ordering them by what's due first"], ["汇总每一笔固定扣款", "按到期先后排好"]) :
+    /interest|apr|apy|利息|利率/.test(s) ? pick(["Reading the rate on each debt and deposit", "Costing the debt and crediting the savings"], ["读取每笔欠款和存款的利率", "算出欠款的成本和存款的收益"]) :
+    /paycheck|payday|get paid|发工资|工资/.test(s) ? pick(["Looking for steady paycheques in your income", "Working out when the next one lands"], ["在收入里找固定的工资", "推算下一笔什么时候到"]) :
+    /invest|401k|ira|brokerage|投资/.test(s) ? pick(["Reading your investment accounts", "Separating growth from contributions"], ["读取你的投资账户", "把增值和存入分开"]) :
+    /net worth|净资产/.test(s) ? pick(["Adding up every asset", "Subtracting every debt"], ["加总每一项资产", "减去每一笔欠款"]) :
+    /rent|房租/.test(s) ? pick(["Finding the rent in your recurring charges", "Checking it against last month"], ["在固定扣款里找到房租", "和上个月对比"]) :
+    /save|saving|budget|存|预算/.test(s) ? pick(["Averaging your last six months", "Separating what you keep from what you spend"], ["取最近六个月的平均", "把留下的和花掉的分开"]) :
+    /doing|health|财务/.test(s) ? pick(["Averaging your last six months", "Measuring your cushion against the essentials"], ["取最近六个月的平均", "用必要开支衡量你的安全垫"]) :
+    /income|earn|收入|赚/.test(s) ? pick(["Picking income out from transfers and refunds", "Comparing the rhythm month by month"], ["把收入和转账、退款区分开", "逐月比较节奏"]) :
+    /biggest|largest|最大|大额/.test(s) ? pick(["Ranking this month's transactions by size", "Checking them against your usual"], ["按金额给本月交易排序", "和你平时的水平对比"]) :
+    /grocer|restaurant|eat|dining|菜|饭|吃/.test(s) ? pick(["Pulling every transaction in that category", "Comparing with your usual month"], ["找出这个类别的每一笔交易", "和你平常的月份对比"]) :
+    pick(["Finding the transactions that matter", "Checking what's coming up"], ["找出相关的交易", "看看接下来要付什么"]);
+  return [zh ? "读取你的账户" : "Reading your accounts", ...mid, zh ? "写出回答，核对数字" : "Writing it up, numbers checked"];
 }
 
 function Thinking({ question }: { question: string }) {
-  const list = steps(question);
+  const zh = useAppLang()[0] === "zh";
+  const list = steps(question, zh);
   const [n, setN] = useState(0);
   const next = useNext();
   useEffect(() => {
@@ -289,12 +292,12 @@ function Thinking({ question }: { question: string }) {
     return () => window.clearInterval(t);
   }, [list.length]);
   return (
-    <div className="ask-a flex w-full max-w-sm flex-col gap-1.5 rounded-2xl rounded-tl-md border border-white/60 bg-white/70 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-white/5" role="status" aria-label="Working it out">
+    <div className="ask-a flex w-full max-w-sm flex-col gap-1.5 rounded-2xl rounded-tl-md bg-card px-4 py-3 shadow-[var(--shadow-card)]" role="status" aria-label={zh ? "正在计算" : "Working it out"}>
       {list.slice(0, n + 1).map((label, i) => (
         <motion.p key={label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
           className={cn("flex items-center gap-2 text-sm", i < n ? "text-muted-foreground" : "")}>
           {i < n
-            ? <span className="flex size-4 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-700 dark:text-emerald-300">✓</span>
+            ? <span className="flex size-4 items-center justify-center rounded-full bg-foreground/[0.08] text-[10px] text-foreground">✓</span>
             : <span className="ai-orb is-thinking size-4" />}
           {i === n && next ? <TextShimmer className="font-medium">{label}</TextShimmer> : <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>}
         </motion.p>
@@ -314,34 +317,34 @@ function Streamed({ text, live }: { text: string; live: boolean }) {
     const t = window.setInterval(() => setN((x) => { if (x >= parts.current.length) { window.clearInterval(t); return x; } return x + (cjk ? 3 : 2); }), 28);
     return () => window.clearInterval(t);
   }, [text, live]);
-  return <>{parts.current.slice(0, n).join("")}{n < parts.current.length && <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-emerald-500/70" />}</>;
+  return <>{parts.current.slice(0, n).join("")}{n < parts.current.length && <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-foreground/60" />}</>;
 }
 
 function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: GoalSpec) => void; currency: string }) {
+  const zh = useAppLang()[0] === "zh";
   const [done, setDone] = useState(false);
   const monthly = (goal.cents / 100).toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
-      className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors", done ? "border-emerald-500/40 bg-emerald-50/60 dark:bg-emerald-400/10" : "border-brand/30 bg-gradient-to-br from-brand/[0.06] to-emerald-500/[0.08]")}>
+      className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors", "border-transparent bg-muted")}>
       <div className="flex items-center gap-4 px-4 py-3.5 sm:px-5">
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", done ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-brand/10 text-brand")}>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", "bg-card text-foreground/75 shadow-[0_0_0_1px_var(--border)]")}>
           {done ? <Check className="size-5" /> : <Target className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-muted-foreground">{done ? "Now tracking" : "Proposed goal"}</p>
-          <p className="mt-0.5 truncate text-sm font-medium">{goal.label} · <span className="tnum font-display text-base">{monthly}</span>/mo</p>
+          <p className="text-xs font-medium text-muted-foreground">{done ? (zh ? "已开始跟踪" : "Now tracking") : (zh ? "建议的目标" : "Proposed goal")}</p>
+          <p className="mt-0.5 truncate text-sm font-medium">{goal.label} · <span className="tnum font-display text-base">{monthly}</span>{zh ? "/月" : "/mo"}</p>
         </div>
         <Button size="sm" className={cn("shrink-0 rounded-full px-4", done && "pointer-events-none opacity-0")} onClick={() => { onGoal(goal); setDone(true); }}>
-          Track it
+          {zh ? "开始跟踪" : "Track it"}
         </Button>
       </div>
-      {done && <p className="border-t border-emerald-500/20 px-4 py-2 text-xs text-emerald-800 dark:text-emerald-200 sm:px-5">Tracked under Plan → Goals. Progress against this cap updates every month.</p>}
+      {done && <p className="border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">{zh ? "已放进「规划 → 目标」，每个月会更新进度。" : "Tracked under Plan → Goals. Progress against this cap updates every month."}</p>}
     </motion.div>
   );
 }
 
 function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res: AskAnswer; latest: boolean; onCollapse?: () => void; onGoal?: (g: GoalSpec) => void; onMemory?: (text: string) => void; zh?: boolean; member?: boolean }) {
-  const next = useNext();
   const cur = res.currency;
   const moneyHeadline = !!res.headline && /^[−+-]?C?\$[\d,]/.test(res.headline);
   const [all, setAll] = useState(false);
@@ -356,12 +359,12 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
           {latest && moneyHeadline ? <Odometer value={res.headline} /> : res.headline}
         </motion.div>
       )}
-      <p className="mt-2.5 font-display text-[17px] leading-[1.65] tracking-[0.002em] text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
+      <p className="mt-3 max-w-[68ch] text-[15.5px] leading-[1.7] text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
       {res.memory_note && (
         <motion.aside initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.4 : 0, duration: 0.35 }}
-          className="mt-3 rounded-xl border border-brand/25 bg-brand/[0.06] px-3.5 py-2.5">
+          className="mt-3 rounded-xl bg-muted px-3.5 py-2.5">
           <p className="flex items-start gap-2 text-[13.5px] leading-snug text-foreground/85">
-            <span className="mt-0.5 shrink-0"><Brain className="size-3.5 text-brand" /></span>
+            <span className="mt-0.5 shrink-0"><Brain className="size-3.5 text-muted-foreground" /></span>
             <span>{res.memory_note.text}</span>
           </p>
         </motion.aside>
@@ -383,12 +386,12 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
       {typeof res.asks_left === "number" && res.asks_left <= 3 && (
         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{zh ? `本月免费额度还剩 ${res.asks_left} 次 AI 回答。` : `${res.asks_left} AI answers left this month on the free plan.`}</span>
-          {member && <a href="/api/billing/checkout?interval=year" className="font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">{zh ? "Plus 不限次数 · 每年 $79.99" : "Plus answers without limits · $79.99 a year"}</a>}
+          {member && <button type="button" onClick={() => { void goPlus("year"); }} className="font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground">{zh ? "Plus 不限次数 · 每年 $79.99" : "Plus answers without limits · $79.99 a year"}</button>}
         </p>
       )}
       {rows.length > 0 && (
         <>
-          <p className="mt-5 border-t pt-4 text-xs font-semibold text-muted-foreground">{res.intent === "afford" ? "Still to clear" : "Transactions behind the answer"}</p>
+          <p className="mt-5 border-t pt-4 text-xs font-semibold text-muted-foreground">{res.intent === "afford" ? (zh ? "还没扣的款" : "Still to clear") : (zh ? "这个回答用到的交易" : "Transactions behind the answer")}</p>
           <ul className="divide-y">
           {shown.map((r) => r.kind === "item" ? (
             <li key={r.key} className="flex items-center gap-3 py-2.5">
@@ -400,7 +403,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
             <li key={r.key} className="flex items-center gap-3 py-2.5">
               <MerchantLogo name={r.t.merchant || r.t.name} logo={r.t.logo} size="sm" />
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(r.t.merchant || r.t.name)}</p><p className="truncate text-xs text-muted-foreground">{day(r.t.date, false)} · {r.t.account_name}</p></div>
-              <span className={cn("tnum text-sm font-medium", r.t.amount_cents > 0 && "text-emerald-700 dark:text-emerald-400")}>
+              <span className={cn("tnum text-sm font-medium", r.t.amount_cents > 0 && "text-positive")}>
                 {r.t.amount_cents > 0 ? `+${money(r.t.amount_cents, cur, true)}` : money(-r.t.amount_cents, cur, true)}
               </span>
             </li>
@@ -408,9 +411,10 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
           </ul>
         </>
       )}
-      {rows.length > 4 && <Button variant="link" size="sm" className="show-all h-auto px-0" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</Button>}
+      {rows.length > 4 && <Button variant="link" size="sm" className="show-all h-auto px-0" onClick={() => setAll((v) => !v)}>{all ? (zh ? "收起" : "Show fewer") : (zh ? `显示全部 ${rows.length} 笔` : `Show all ${rows.length}`)}</Button>}
       <div className="mt-3 flex items-start justify-between gap-3">
-        {res.method.length > 0 && (next ? <Disclosure label={zh ? "怎么算出来的" : "How this was worked out"}>{<>
+        {res.method.length > 0 && (
+          <Disclosure label={zh ? "怎么算出来的" : "How this was worked out"}>
             {res.widgets?.length ? (
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
                 {res.facts.map((f) => <div key={f.label} className="contents"><dt className="text-muted-foreground">{f.label}</dt><dd className="tnum font-medium">{f.value}</dd></div>)}
@@ -421,34 +425,14 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
               {res.router === "llm"
                 ? res.tools?.length
                   ? res.checked === false
-                    ? "The wording mentioned a number the calculations didn't produce, so their own words are shown instead."
-                    : "Every number in this answer was calculated from your accounts and checked before it was shown."
-                  : "Plainsight AI read your question and picked the calculation; it saw no balances or amounts."
-                : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app."}
+                    ? (zh ? "措辞里出现了计算没有给出的数字，所以这里显示的是计算本身的原话。" : "The wording mentioned a number the calculations didn't produce, so their own words are shown instead.")
+                    : (zh ? "这个回答里的每个数字都由你的账户算出，并在显示前核对过。" : "Every number in this answer was calculated from your accounts and checked before it was shown.")
+                  : (zh ? "Plainsight AI 读了你的问题并选了算法；它没有看到任何余额或金额。" : "Plainsight AI read your question and picked the calculation; it saw no balances or amounts.")
+                : (zh ? "你的问题由规则匹配，没有用到 AI。每个数字都来自和 App 其他地方相同的计算。" : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app.")}
             </p>
-</>}</Disclosure> : (
-          <details className="ask-method group text-sm">
-            <summary className="cursor-pointer list-none font-medium text-accent-foreground marker:hidden">
-              <span className="inline-flex items-center gap-1">How this was worked out <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></span>
-            </summary>
-            {res.widgets?.length ? (
-              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
-                {res.facts.map((f) => <div key={f.label} className="contents"><dt className="text-muted-foreground">{f.label}</dt><dd className="tnum font-medium">{f.value}</dd></div>)}
-              </dl>
-            ) : null}
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">{res.method.map((m) => <li key={m}>{m}</li>)}</ul>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {res.router === "llm"
-                ? res.tools?.length
-                  ? res.checked === false
-                    ? "The wording mentioned a number the calculations didn't produce, so their own words are shown instead."
-                    : "Every number in this answer was calculated from your accounts and checked before it was shown."
-                  : "Plainsight AI read your question and picked the calculation; it saw no balances or amounts."
-                : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app."}
-            </p>
-          </details>
-        ))}
-        {onCollapse && <Button variant="ghost" size="xs" onClick={onCollapse}>Collapse</Button>}
+          </Disclosure>
+        )}
+        {onCollapse && <Button variant="ghost" size="xs" onClick={onCollapse}>{zh ? "收起" : "Collapse"}</Button>}
       </div>
     </div>
   );

@@ -98,7 +98,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
               {[null, "USD", "CAD", "CNY"].filter((c, idx, arr) => c !== cur && arr.indexOf(c) === idx).map((c) => (
                 <button key={c ?? "orig"} type="button" onClick={() => setFxTarget(c)}
                   className={cn("h-6 shrink-0 whitespace-nowrap rounded-full px-2.5 font-medium transition-colors",
-                    fxTarget === c ? "bg-foreground text-background dark:bg-emerald-400 dark:text-[#061523]" : "border bg-background text-muted-foreground hover:text-foreground")}>
+                    fxTarget === c ? "bg-foreground text-background dark:text-foreground" : "border bg-background text-muted-foreground hover:text-foreground")}>
                   {c ?? (zh ? `仅 ${cur}` : `${cur} only`)}
                 </button>
               ))}
@@ -196,7 +196,7 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
       <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
       <div className="w-24 shrink-0 whitespace-nowrap text-right sm:w-32">
         <p className="tnum text-[13px] font-semibold sm:text-sm">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
-        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} {zh ? "30天" : "30d"}</p>}
+        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-positive" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} {zh ? "30天" : "30d"}</p>}
       </div>
       <ChevronRight className="hidden size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground sm:block" />
     </button>
@@ -256,7 +256,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
               <p className="text-sm text-muted-foreground">{debt ? L("Balance owed", "欠款") : L("Balance", "余额")}</p>
               <p className="figure mt-1.5 text-[52px]"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
               {pts.length > 1 && (
-                <p className={cn("tnum mt-2 text-sm", (debt ? change < 0 : change > 0) ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+                <p className={cn("tnum mt-2 text-sm", (debt ? change < 0 : change > 0) ? "text-positive" : "text-muted-foreground")}>
                   {zh ? `${rangeText}${change >= 0 ? "增加" : "减少"}了 ${money(Math.abs(change), a.currency)}` : `${change >= 0 ? "+" : "−"}${money(Math.abs(change), a.currency)} over ${rangeText}`}
                 </p>
               )}
@@ -286,7 +286,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
           {used !== null && (
             <div>
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">{L("Credit used", "已用额度")}</span><span className="tnum font-medium">{zh ? `${money(a.limit_cents!, a.currency)} 的 ${Math.round(used)}%` : `${Math.round(used)}% of ${money(a.limit_cents!, a.currency)}`}</span></div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", used >= 30 ? "bg-amber-400" : "bg-emerald-500")} style={{ width: `${used}%` }} /></div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", used >= 30 ? "bg-warning" : "bg-foreground")} style={{ width: `${used}%` }} /></div>
               <p className="mt-1.5 text-xs text-muted-foreground">{L("Keeping cards under 30% of the limit helps your credit score.", "信用卡用量保持在额度的 30% 以下，对信用分有帮助。")}</p>
             </div>
           )}
@@ -309,7 +309,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
                       className="press -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-muted/50">
                     <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="sm" />
                     <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{merchantName(t.merchant || t.name, zh)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {catName(t.category_name, zh)}</p></div>
-                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-emerald-600 dark:text-emerald-400")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
+                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-positive")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
                     </button>
                   </li>

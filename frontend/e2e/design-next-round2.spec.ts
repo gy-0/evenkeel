@@ -59,12 +59,13 @@ test.describe("phone", () => {
     await expect(bar).not.toHaveAttribute("data-hidden", "true");
   });
 
-  test("the current design keeps the top bar in place", async ({ page }) => {
+  test("there is one design: an old ?design=classic link gets the same top bar behaviour", async ({ page }) => {
     await page.goto("/?demo=maya&tab=money/transactions&design=classic");
+    await expect(page.locator("html")).toHaveClass(/design-next/);
     await expect(page.getByTestId("txn-summary")).toBeVisible();
-    for (const y of [200, 500, 900]) await page.evaluate((to) => window.scrollTo(0, to), y);
-    await page.waitForTimeout(300);
-    await expect(page.locator("header.sticky")).not.toHaveAttribute("data-hidden", "true");
+    const bar = page.locator("header.sticky");
+    for (const y of [200, 500, 900]) { await page.evaluate((to) => window.scrollTo(0, to), y); await page.waitForTimeout(120); }
+    await expect(bar).toHaveAttribute("data-hidden", "true");
   });
 
   test("the tab bar's pill follows the current page", async ({ page }) => {
@@ -111,15 +112,20 @@ test("bills (next): the list is a card and rows still open the bill", async ({ p
   await expect(list.locator("li").first()).toBeVisible();
 });
 
-test("preview palette: warm paper, a friendly accent for actions (three to choose from); the current design is untouched", async ({ page }) => {
+test("one palette: ink on warm paper, and no accent colours to choose from", async ({ page }) => {
+  // Owner decision: a single visual system. ?accent= and ?design= from old links are ignored.
   await page.goto("/?demo=maya&design=next&accent=ocean");
   await expect(page.locator("html")).toHaveClass(/design-next/);
-  await expect(page.locator("html")).toHaveAttribute("data-accent", "ocean");
-  const [primary, acc] = await page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.getPropertyValue("--primary").trim(), s.getPropertyValue("--acc").trim()]; });
-  expect(primary).toBe(acc);
-  expect(acc).toMatch(/^oklch\(/);
+  await expect(page.locator("html")).not.toHaveAttribute("data-accent", /.+/);
+  const probe = (v: string) => page.evaluate((name) => { const el = document.createElement("i"); el.style.background = `var(${name})`; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }, v);
+  const [primary, ink, paper] = [await probe("--primary"), await probe("--foreground"), await probe("--background")];
+  expect(primary).toBe(ink);                                   // the action colour is ink
+  const chroma = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+)/.exec(c); return m ? Number(m[2]) : NaN; };
+  expect(chroma(ink)).toBeLessThan(0.02);                      // near-neutral, never a hue
+  expect(chroma(paper)).toBeLessThan(0.02);
   await page.goto("/?demo=maya&design=classic");
-  await expect(page.locator("html")).not.toHaveClass(/design-next/);
+  await expect(page.locator("html")).toHaveClass(/design-next/);
+  expect(await probe("--primary")).toBe(ink);
 });
 
 test("credit (next): a card turns over on tap to show its details", async ({ page }) => {
@@ -180,7 +186,7 @@ test.describe("phone, transaction details", () => {
   });
 });
 
-test("accounts (next): charts and the asset bar use the accent, not brand green", async ({ page }) => {
+test("accounts: charts and the asset bar are drawn in ink, not brand green", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money/accounts&design=next");
   await expect(page.getByTestId("networth-figure")).toBeVisible();
   const ink = await page.evaluate(() => getComputedStyle(document.body).color);
@@ -189,18 +195,34 @@ test("accounts (next): charts and the asset bar use the accent, not brand green"
   const cashBar = await page.locator('[title^="Cash "]').first().evaluate((e) => getComputedStyle(e).backgroundColor);
   const acc = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--acc)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
   expect(cashBar).toBe(acc);
-  expect(ink).not.toBe(acc);
+  expect(acc).toBe(ink);                                       // the emphasis tone is ink itself
 });
 
 test("needs you (next): items show the merchant and the figure that matters, not tinted icons", async ({ page }) => {
+  // Which alerts a demo household has depends on the day of the month, so this pins the two under test.
+  await page.route("**/api/overview", async (route) => {
+    const res = await route.fetch();
+    const o = await res.json();
+    o.attention = [
+      { kind: "price_up", title: "Netflix went up", body: "From $15.49 to $17.99 a charge, about $30 more a year.", title_zh: "Netflix 涨价了", body_zh: "每次从 $15.49 涨到 $17.99，一年大约多花 $30。",
+        dedupe: "price:Netflix:2026-10-06", merchant: "Netflix", logo: "/api/logo/netflix.com", from_cents: 1549, to_cents: 1799, cents: 3000, unit: "year" },
+      { kind: "spend_pace", title: "Shopping is running high", body: "$649.08 so far this month; by today you usually spend $347.70.", title_zh: "购物花得比平时快", body_zh: "这个月已经花了 $649.08，往常到今天一般是 $347.70。",
+        dedupe: "pace:GENERAL_MERCHANDISE:2026-11", category: "Shopping", cents: 64908, usual_cents: 34770 },
+    ];
+    await route.fulfill({ response: res, json: o });
+  });
   await page.goto("/?demo=maya&design=next");
   const needs = page.locator('section[aria-label="Needs you"][data-design="next"]');
   await expect(needs).toBeVisible();
   const price = needs.locator('[data-need="price_up"]');
   await expect(price.getByText("+$30")).toBeVisible();
   await expect(price.getByText("$17.99")).toBeVisible();
-  await expect(needs.locator('[data-need="spend_pace"]').getByText(/so far/)).toBeVisible();
+  const pace = needs.locator('[data-need="spend_pace"]');
+  await expect(pace.getByText("$649 so far")).toBeVisible();
+  await expect(pace.getByText("usually $348 by today")).toBeVisible();
+  await expect(needs.locator('[class*="bg-amber"], [class*="bg-emerald"]')).toHaveCount(0);   // no tinted icon tiles
 });
+
 
 test("an account's recent transactions open their details, and the chart range switch fades", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money/accounts&design=next");

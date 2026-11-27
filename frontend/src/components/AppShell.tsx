@@ -103,41 +103,40 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   }, [next, tab]);
   return (
     <div className="min-h-dvh bg-background">
-      {/* Desktop sidebar: an ink column (the app's dark tokens, scoped) that frames a white page. */}
-      <aside className={cn("dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col text-foreground lg:flex", next ? "border-r border-white/[0.06] bg-[oklch(0.17_0.005_70)]" : "bg-[#0a2540]")}>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-60" style={{ background: "radial-gradient(120% 80% at 0% 0%, rgba(52,211,153,0.16), transparent 60%)" }} />
-        <div className="relative flex h-16 items-center justify-between pl-5 pr-3">
+      {/* Desktop sidebar: a paper column, a shade deeper than the page, with a hairline edge. */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-sidebar text-foreground lg:flex">
+        <div className="flex h-16 items-center justify-between pl-5 pr-3">
           <button onClick={() => onTab("home")} aria-label={zh ? "Plainsight 今天" : "Plainsight today"}><Brand /></button>
           {bell}
         </div>
         {onSearch && (
           <div className="px-3 pb-3">
-            <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm text-white/60 transition-colors hover:border-white/20 hover:text-white">
+            <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-card px-3 text-sm text-muted-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-colors hover:text-foreground">
               <Search className="size-4" /><span className="flex-1 text-left">{zh ? "搜索或提问…" : "Search or ask…"}</span>
-              <kbd className="rounded border border-white/15 px-1.5 font-sans text-[10px] font-medium text-white/60">⌘K</kbd>
+              <kbd className="rounded border px-1.5 font-sans text-[10px] font-medium text-muted-foreground">⌘K</kbd>
             </button>
           </div>
         )}
-        <nav className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3" aria-label="Sections">
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3" aria-label="Sections">
           {DESTS.map((n) => {
             const on = tab === n.id;
             return (
               <div key={n.id} className="flex flex-col">
                 <button onClick={() => onTab(n.id)} data-dest={n.id} aria-current={on ? "page" : undefined}
-                  className={cn("group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-200",
-                    on ? "bg-white/[0.08] font-medium text-white before:absolute before:-left-3 before:top-2.5 before:h-5 before:w-[3px] before:rounded-r " + (next ? "before:bg-white/80" : "before:bg-emerald-400") : "text-white/60 hover:bg-white/[0.05] hover:text-white")}>
-                  {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className={cn("size-4", on ? (next ? "text-white" : "text-emerald-300") : "")} strokeWidth={on ? 2.2 : 1.8} />}
+                  className={cn("group flex h-9 items-center gap-3 rounded-[10px] px-3 text-[14px] transition-colors duration-150",
+                    on ? "bg-card font-medium text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.06)]" : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}>
+                  {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className="size-4" strokeWidth={on ? 2.2 : 1.8} />}
                   <span className="flex-1 text-left">{zh ? n.zh : n.label}</span>
                 </button>
                 {/* Where the money is: each bank's balance, one tap from its accounts. */}
                 {n.id === "money" && institutions.length > 0 && (
-                  <ul className="mb-2 ml-[22px] mt-0.5 border-l border-white/10 pl-2" aria-label={zh ? "已连接机构" : "Institutions"}>
+                  <ul className="mb-2 ml-[22px] mt-1 border-l pl-2" aria-label={zh ? "已连接机构" : "Institutions"}>
                     {institutions.map((i) => (
                       <li key={i.id}>
-                        <button onClick={() => (onInstitution ? onInstitution(i.id) : onTab("money/accounts"))} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-white/[0.05]">
+                        <button onClick={() => (onInstitution ? onInstitution(i.id) : onTab("money/accounts"))} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-foreground/[0.04]">
                           <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-4.5 shrink-0 text-[8px]" />
-                          <span className="min-w-0 flex-1 truncate text-white/65">{i.name}</span>
-                          <span className={cn("tnum shrink-0 text-xs text-white/80", i.cents < 0 && "text-white/50")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
+                          <span className="min-w-0 flex-1 truncate text-muted-foreground">{i.name}</span>
+                          <span className={cn("tnum shrink-0 text-xs", i.cents < 0 ? "text-muted-foreground" : "text-foreground")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), currency)}</span>
                         </button>
                       </li>
                     ))}
@@ -147,34 +146,36 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             );
           })}
         </nav>
-        <div className="m-3 rounded-xl border border-white/10 bg-white/[0.04] p-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button aria-label={zh ? "我的：设置与隐私" : "Me: settings and privacy"} aria-current={inMe ? "page" : undefined}
-                className={cn("flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-white/[0.06]", inMe && "bg-white/[0.08]")}>
-                <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold", next ? "bg-white/10 text-white" : "bg-emerald-400/15 text-emerald-200")}>{initial}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-white">{sourceLabel}</span>
-                  {sourceNote && <span className="block truncate text-xs text-white/50">{sourceNote}</span>}
-                </span>
-                <ChevronsUpDown className="size-4 shrink-0 text-white/40" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" className="w-56">
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{zh ? "我" : "Me"}</DropdownMenuLabel>
-              {ME.map((m) => <DropdownMenuItem key={m.id} onSelect={() => onTab(m.id)}><m.icon />{zh ? m.zh : m.label}</DropdownMenuItem>)}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setLang(zh ? "en" : "zh")}><Globe />{zh ? "English" : "中文"}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <div className="mt-2 flex items-center gap-1.5 px-1 pb-1">
-            <Button variant="outline" size="sm" className="flex-1 border-white/15 bg-transparent text-white hover:bg-white/10" onClick={onAction}><ActionIcon />{actionLabel}</Button>
+        <div className="m-3 space-y-2">
+          {cta && <div className="[&>button]:h-9 [&>button]:w-full [&>button]:rounded-[10px]">{cta}</div>}
+          <div className="flex items-center gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button aria-label={zh ? "我的：设置与隐私" : "Me: settings and privacy"} aria-current={inMe ? "page" : undefined}
+                  className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] p-1.5 text-left transition-colors hover:bg-foreground/[0.04]", inMe && "bg-foreground/[0.05]")}>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/[0.07] text-sm font-semibold text-foreground">{initial}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{sourceLabel}</span>
+                    {sourceNote && <span className="block truncate text-xs text-muted-foreground">{sourceNote}</span>}
+                  </span>
+                  <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="w-56">
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{zh ? "我" : "Me"}</DropdownMenuLabel>
+                {ME.map((m) => <DropdownMenuItem key={m.id} onSelect={() => onTab(m.id)}><m.icon />{zh ? m.zh : m.label}</DropdownMenuItem>)}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setLang(zh ? "en" : "zh")}><Globe />{zh ? "English" : "中文"}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button variant="outline" size="sm" className="h-8 flex-1" onClick={onAction}><ActionIcon />{actionLabel}</Button>
             <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-white/15 px-2 text-[11px] font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white">
-              <Globe className="size-3" />{zh ? "EN" : "中文"}
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
+              <Globe className="size-3.5" />{zh ? "EN" : "中文"}
             </button>
           </div>
-          {cta && <div className={cn("px-1 pb-1 [&>button]:w-full", next ? "[&>button]:bg-white [&>button]:text-[oklch(0.2_0.006_70)] [&>button:hover]:bg-white/90" : "[&>button]:bg-emerald-400 [&>button]:text-[#0a2540] [&>button:hover]:bg-emerald-300")}>{cta}</div>}
         </div>
       </aside>
 
@@ -207,7 +208,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           const render = (id: Dest, label: string, Icon: LucideIcon, onClick: () => void, on: boolean) => (
             <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}
               className={cn("relative flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors", next ? "gap-1" : "gap-1 py-2.5 active:scale-95",
-                on ? cn("text-foreground", !next && "before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500") : "text-muted-foreground")}>
+                on ? cn("text-foreground", !next && "before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-foreground") : "text-muted-foreground")}>
               <span className={cn("relative grid place-items-center", next && "h-8 w-16")}>
                 {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute inset-0 rounded-full bg-[var(--acc-soft)]" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />}
                 <Icon className={cn("relative size-5", next && on && "text-[var(--acc-ink)]")} strokeWidth={on ? 2.2 : 1.8} />
@@ -239,7 +240,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       <BS.Root open={me} onOpenChange={setMe}>
         <BS.Content side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)] lg:hidden" drawerClassName="lg:hidden">
           <BS.Header className="flex-row items-center gap-3">
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold", next ? "bg-muted text-foreground" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300")}>{initial}</span>
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold", next ? "bg-muted text-foreground" : "bg-muted text-positive")}>{initial}</span>
             <div className="min-w-0 text-left">
               <BS.Title className="truncate">{sourceLabel}</BS.Title>
               <BS.Description className="truncate">{sourceNote ?? (zh ? "我的" : "Me")}</BS.Description>

@@ -4,9 +4,9 @@ export default function AppSkeleton() {
   const bar = "rounded-md bg-muted/80 animate-pulse";
   return (
     <div className="min-h-dvh bg-background" aria-busy="true" aria-label="Loading your money">
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-3 bg-[#0a2540] p-5 lg:flex">
-        <div className="mb-4 h-7 w-32 rounded-md bg-white/10" />
-        {Array.from({ length: 4 }, (_, i) => <div key={i} className="h-6 rounded-md bg-white/[0.06]" style={{ width: `${55 + ((i * 17) % 30)}%` }} />)}
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-3 border-r bg-sidebar p-5 lg:flex">
+        <div className="mb-4 h-7 w-32 rounded-md bg-foreground/[0.07]" />
+        {Array.from({ length: 4 }, (_, i) => <div key={i} className="h-6 rounded-md bg-foreground/[0.05]" style={{ width: `${55 + ((i * 17) % 30)}%` }} />)}
       </aside>
       <header className="flex h-14 items-center border-b px-4 lg:hidden"><div className="h-7 w-28 rounded-md bg-muted" /></header>
       <main className="lg:pl-60">

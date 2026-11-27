@@ -20,6 +20,7 @@
     --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
+    --color-ink: var(--ink);
     --color-chart-5: var(--chart-5);
     --color-positive: var(--positive);
     --color-negative: var(--negative);
@@ -393,27 +394,22 @@ html.design-next [data-slot=toggle-group-item][data-state=on] {
 html.design-next [data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 8px 24px -8px oklch(0 0 0 / 0.2) !important; }
 html.design-next [data-sonner-toast] [data-button] { background: var(--primary) !important; color: var(--primary-foreground) !important; border-radius: 9999px !important; }
 /* Account groups in the preview: ink for cash, then calm, distinct tones (never colour alone: each has a label). */
-html.design-next { --grp-cash: var(--foreground); --grp-inv: oklch(0.58 0.07 250); --grp-credit: oklch(0.72 0.08 75); --grp-loans: oklch(0.6 0.12 30); }
+html.design-next { --grp-cash: var(--foreground); --grp-inv: color-mix(in oklch, var(--foreground) 42%, var(--card)); --grp-credit: color-mix(in oklch, var(--negative) 45%, var(--card)); --grp-loans: var(--negative); }
 /* Ink surfaces in the preview: panels that were brand navy become near-black ink; brand-green links become ink. */
-html.design-next .bg-\[\#0a2540\] { background-color: oklch(0.19 0.006 70); }
-html.design-next .ring-\[\#0a2540\] { --tw-ring-color: oklch(0.19 0.006 70); }
 html.design-next .text-emerald-700.underline-offset-4, html.design-next .dark\:text-emerald-300.underline-offset-4 { color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--foreground) 30%, transparent); }
 html.design-next .text-emerald-200\/90 { color: oklch(1 0 0 / 0.7); }
 
-/* ───────── Preview, round 4: a friendly accent on warm paper ─────────
-   Big black slabs read as gloomy. The accent carries actions, the selected state and the one number that matters;
-   panels are light. Three candidates for the owner to choose from (html[data-accent]). */
-html.design-next { --acc: oklch(0.55 0.2 278); --acc-deep: oklch(0.38 0.15 278); --acc-soft: oklch(0.955 0.024 278); --acc-ink: oklch(0.46 0.19 278); }
-html.design-next[data-accent=ocean] { --acc: oklch(0.56 0.16 245); --acc-deep: oklch(0.38 0.11 245); --acc-soft: oklch(0.955 0.022 245); --acc-ink: oklch(0.46 0.15 245); }
-html.design-next[data-accent=sunset] { --acc: oklch(0.6 0.18 42); --acc-deep: oklch(0.42 0.13 38); --acc-soft: oklch(0.965 0.025 55); --acc-ink: oklch(0.5 0.16 40); }
-html.design-next.dark { --acc: oklch(0.7 0.15 278); --acc-deep: oklch(0.3 0.09 278); --acc-soft: oklch(0.27 0.05 278); --acc-ink: oklch(0.8 0.12 278); }
-html.design-next.dark[data-accent=ocean] { --acc: oklch(0.72 0.12 245); --acc-deep: oklch(0.3 0.07 245); --acc-soft: oklch(0.27 0.045 245); --acc-ink: oklch(0.82 0.1 245); }
-html.design-next.dark[data-accent=sunset] { --acc: oklch(0.74 0.14 50); --acc-deep: oklch(0.32 0.08 40); --acc-soft: oklch(0.28 0.05 45); --acc-ink: oklch(0.84 0.11 55); }
-html.design-next { --primary: var(--acc); --primary-foreground: #fff; --ring: color-mix(in oklch, var(--acc) 55%, transparent); --brand: var(--acc); --chart-1: var(--acc); --grp-cash: var(--acc); --ribbon-line: var(--acc); }
-html.design-next.dark { --primary-foreground: oklch(0.16 0.01 270); }
-/* selected chips and segmented "on" states take the accent instead of black */
-html.design-next .bg-foreground.text-background { background: var(--acc); color: var(--primary-foreground); }
-/* panels that were navy, then ink, become a deep accent tone: rich, not black */
-html.design-next .bg-\[\#0a2540\] { background: linear-gradient(160deg, var(--acc-deep), color-mix(in oklch, var(--acc-deep) 80%, black)); }
-html.design-next .ring-\[\#0a2540\] { --tw-ring-color: var(--acc-deep); }
-html.design-next .text-emerald-700.underline-offset-4, html.design-next .dark\:text-emerald-300.underline-offset-4 { color: var(--acc-ink); text-decoration-color: color-mix(in oklch, var(--acc-ink) 35%, transparent); }
+/* ───────── One system: ink on warm paper ─────────
+   Owner decision (2026-11-28): one considered visual system, no accent colours to pick from. Ink carries actions,
+   the selected state and the one number that matters; panels are paper, never colour slabs. Green means money in.
+   Ask's rainbow is the only colourful thing. `--acc*` stay as names for "the emphasis tone" so components keep
+   one vocabulary; they resolve to ink. */
+html.design-next { --ink: oklch(0.21 0.006 70); --sidebar: oklch(0.968 0.003 80); --acc: var(--foreground); --acc-deep: oklch(0.21 0.006 70); --acc-soft: oklch(0.94 0.004 80); --acc-ink: var(--foreground);
+  --ring: oklch(0.2 0.006 70 / 0.35); --grp-cash: var(--foreground); --ribbon-line: var(--foreground); }
+html.design-next.dark { --ink: oklch(0.27 0.005 70); --acc-deep: oklch(0.25 0.004 70); --acc-soft: oklch(0.28 0.004 70); }
+/* Keyboard focus is always findable: a solid ink outline (>= 3:1 on paper and on ink), not a faint halo. */
+html.design-next :is(a, button, [role=button], [role=tab], [role=switch], [role=checkbox], [role=menuitem], [role=option], summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--foreground); outline-offset: 2px; }
+html.design-next .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-color: #fff; }
+html.design-next :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible,
+html.design-next [data-slot=input-group]:focus-within { border-color: var(--foreground); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 14%, transparent); }

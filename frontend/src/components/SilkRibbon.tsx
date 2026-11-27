@@ -61,13 +61,13 @@ uniform float u_time;
 out vec4 outColor;
 
 vec3 palette(float x) {
-  // Brand-calm: emerald into teal and pale mint, cooling to a soft sky at the tail.
-  vec3 c0 = vec3(0.063, 0.725, 0.506);  // emerald #10b981
-  vec3 c1 = vec3(0.078, 0.722, 0.651);  // teal #14b8a6
-  vec3 c2 = vec3(0.369, 0.918, 0.831);  // aqua #5eead4
-  vec3 c3 = vec3(0.655, 0.953, 0.816);  // pale mint #a7f3d0
-  vec3 c4 = vec3(0.490, 0.827, 0.988);  // sky #7dd3fc
-  vec3 c5 = vec3(0.388, 0.553, 0.851);  // dusk blue #638dd9
+  // A sheet of paper turning in the light: warm whites and soft fog, never darker than a pencil shadow.
+  vec3 c0 = vec3(0.972, 0.968, 0.958);
+  vec3 c1 = vec3(0.905, 0.899, 0.885);
+  vec3 c2 = vec3(0.955, 0.950, 0.940);
+  vec3 c3 = vec3(0.870, 0.863, 0.848);
+  vec3 c4 = vec3(0.935, 0.930, 0.918);
+  vec3 c5 = vec3(0.845, 0.838, 0.822);
   x = clamp(x, 0.0, 1.0) * 5.0;
   if (x < 1.0) return mix(c0, c1, x);
   if (x < 2.0) return mix(c1, c2, x - 1.0);
@@ -87,8 +87,8 @@ void main() {
   float across = v_uv.y * 2.0 - 1.0;
   float sheen = pow(1.0 - abs(across), 2.2);                                  // light along the middle of the ribbon
   float satin = 0.5 + 0.5 * sin(v_uv.y * 18.0 + v_uv.x * 6.0 + u_time * 0.25);  // broad, slow satin bands (wide enough never to alias)
-  col = mix(col, col * 0.78, 1.0 - shade);
-  col += vec3(1.0) * (0.10 * sheen + 0.05 * satin * sheen);
+  col = mix(col, col * 0.86, 1.0 - shade);
+  col += vec3(1.0) * (0.035 * sheen + 0.02 * satin * sheen);
   // Dither by a fraction of one 8-bit step so the long gradient never shows bands.
   col += (hash12(gl_FragCoord.xy + fract(u_time) * 97.0) - 0.5) / 255.0;
 
@@ -140,6 +140,8 @@ export default function SilkRibbon({ className }: { className?: string }) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
+    // Someone who asked for less motion gets the ribbon as a still; a hidden tab stops drawing.
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0, visible = true;
     const t0 = performance.now();
     const frame = () => {
@@ -149,15 +151,18 @@ export default function SilkRibbon({ className }: { className?: string }) {
       gl.viewport(0, 0, w, h);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform1f(uTime, (performance.now() - t0) / 1000 + 12);
+      gl.uniform1f(uTime, still ? 12 : (performance.now() - t0) / 1000 + 12);
       gl.uniform1f(uAspect, w / Math.max(1, h));
       gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
-      if (visible) raf = requestAnimationFrame(frame);
+      if (visible && !still && !document.hidden) raf = requestAnimationFrame(frame);
     };
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; cancelAnimationFrame(raf); if (visible) raf = requestAnimationFrame(frame); });
     io.observe(canvas);
+    const onVis = () => { cancelAnimationFrame(raf); if (visible && !document.hidden) raf = requestAnimationFrame(frame); };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("resize", onVis);
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); };
+    return () => { cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("resize", onVis); };
   }, []);
   return <canvas ref={ref} className={cn("h-full w-full", className)} aria-hidden="true" />;
 }

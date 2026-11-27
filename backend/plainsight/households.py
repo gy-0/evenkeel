@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from datetime import date, timedelta
 
+from . import clock
 from . import money, synthetic
 
 CARD_MERCHANTS = {
@@ -60,7 +61,7 @@ def market_history(current_cents: int, as_of: date, seed: str, days: int = 400, 
 
 def build(persona_id: str, as_of: date | None = None) -> dict:
     p = synthetic.PERSONAS[persona_id]
-    as_of = as_of or date.today()
+    as_of = as_of or clock.today()
     checking_txns = synthetic.generate(persona_id, as_of)
     rng = random.Random(f"card:{persona_id}:{as_of.isoformat()}")
     home = CHECKING_BANK[persona_id]

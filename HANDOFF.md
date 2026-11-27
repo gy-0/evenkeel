@@ -4,6 +4,28 @@
 
 The product direction is decided and shipped. Read `docs/product-spec.md` first: it is the owner-approved spec (diagnosis, positioning, cut list, IA, launch plan) and section 11 lists the decisions.
 
+### 2026-11-28: one design, and the launch gaps closed
+Read `docs/audit-2026-11-28.md` for the full audit this work came from (what was found, by area, and what is still open).
+
+- **One visual system, the default for everyone: ink on warm paper.** The owner's decision: no themes, no accent colours to pick, green only for money in, Ask's rainbow as the only colour. The `?design=next` preview is now the product (`index.html` puts `design-next` on `<html>`; `design.ts` no longer switches anything; the before/after toggle is gone; `?design=` and `?accent=` in old links do nothing). The purple gradient panels are gone; the sidebar is paper; the landing page, the reveal, sign-up, onboarding, monthly review, settings, privacy, debt and what-if pages were redone in the same card language. Classic-only branches (`useNext()` is always true) still sit in a few components and can be deleted file by file.
+- **A real bank needs an account** (owner decision). `/api/plaid/link_token` needs a session, `/api/plaid/connect` is retired, and `/api/overview` and `/api/ask` no longer accept `source: "plaid"` with a sealed connection. "Connect your bank" opens sign-up first and Plaid straight after. Banks left in a browser from before are not opened: the landing page offers to move them into an account or remove them.
+- **"Today" is the visitor's day.** Every request carries `X-Client-Date`; `clock.py` uses it when it is within a day of the server's UTC date.
+- **Public legal pages:** `/privacy`, `/terms`, `/zh/privacy`, `/zh/terms` (`pages/Legal.tsx`), with support@gaoyuan.work. The text is a plain-language draft written for this product: have a lawyer read it before a public launch. Unknown addresses show a real "no page here" screen and answer 404; `robots.txt` and `sitemap.xml` are real files; the API docs are off unless `PLAINSIGHT_API_DOCS=1`.
+- **Honest pricing:** while billing is off, the landing page says Plus isn't on sale yet and shows no trial or "Get Plus" button; the email summary is no longer promised. Every upgrade button goes through `plus.ts` (a POST; it says so when Plus isn't on sale).
+- **Hardening:** the number guard also checks follow-up questions; text from banks, merchants and memory is marked as untrusted data in the prompt; memory refuses passwords and account or ID numbers on every path; Plus is granted by user id only; `/api/analyze` shares Ask's model budget; private responses are `no-store`; deleting an account names any bank Plaid didn't confirm, refuses while a paid plan is running, and clears the browser.
+- **Money fixes:** twice-a-month bills and pay (the 1st and 15th, the 15th and the last day) are no longer read as fortnightly; a yearly Plaid stream that skipped its year is not predicted; idle-cash advice uses spendable cash; another currency's tax account never counts toward this one; the weekly digest uses the same income and spending rules as every screen; averages round the same way everywhere.
+- **Analytics:** `analytics.ts` sends a small funnel (landing, demo, sign-up, link, Plus intent, Ask asked, page viewed) and uncaught errors to PostHog, and only when `VITE_POSTHOG_KEY` is set at build time. It is off in production until the owner adds the key. Never a balance, amount, merchant, bank name or question.
+- **Live:** production runs `main`, deployed with `vercel deploy --prod --yes` from the repo root after pushing.
+- **Tests:** backend 687, frontend 163.
+
+### Still open after 2026-11-28 (from the audit)
+- The new name (candidates in `docs/naming.md`; Footing and Surefoot are out). `brand.ts`, `index.html`, the manifest, `llms.txt`, `og.png`, `robots.txt` and `sitemap.xml` carry the name and the domain.
+- `VITE_POSTHOG_KEY` in Vercel; Dodo keys; an email provider key.
+- Data quality, not yet reproduced or fixed: one subscription charged on two cards counted twice; predicted card payments missing from the two-week calendar; Zelle and Venmo deposits treated as income; one bank's sync failure shown as fresh data.
+- Accessibility: focus is now a solid outline, but the morphing move dialog does not trap focus and the memory panel does not return it; charts have no text alternative.
+- Feature depth: savings goals, budgets, manual assets, split transactions.
+- Sealed connections created before 2026-11-28 are still valid tokens until they are moved into an account or removed.
+
 ### 2026-11-27, afternoon: redesign round 2 (preview) and smoother switching
 - **Switching pages:** every page's code is preloaded in idle time once the app shows; navigation runs in a React transition (old page stays until the new one is ready; nav highlights instantly). Live for everyone.
 - **Redesign round 2, behind `?design=next` only** (owner approves before it becomes default; before/after in `docs/design-preview/round2-*.png`): credit check-up (gauge hero, factor tiles, card faces), safe-to-spend card with the cash split bar, carded transactions and bills, cushion & taxes as cards with a filled slider, goals with rings, sliding tab-bar pill, phone top bar that hides on scroll down (never on Ask), page fade. Components adapted from Magic UI and Motion Primitives (MIT) live in `frontend/src/components/fx/`. Keep the rainbow Ask styling.

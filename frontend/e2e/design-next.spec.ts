@@ -11,8 +11,10 @@ test.describe("phone", () => {
     const fig = page.getByTestId("networth-figure");
     await expect(fig).toBeVisible();
     const f = (await fig.boundingBox())!;
-    const chart = (await page.locator(".recharts-surface").first().boundingBox())!;
-    expect(f.y + f.height).toBeLessThan(chart.y);          // number before chart
+    // The trend is a small line beside the number; no large chart pushes the accounts down.
+    const spark = (await page.getByTestId("networth-spark").boundingBox())!;
+    expect(spark.y).toBeLessThan(f.y + f.height);
+    await expect(page.getByRole("region", { name: "Net worth" }).locator(".recharts-surface")).toHaveCount(0);
     expect(f.y + f.height).toBeLessThan(664 - 80);         // above the tab bar on a phone
     await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toHaveClass(/sr-only/); // the segmented control names the page
   });
@@ -66,14 +68,17 @@ test("desktop: scrubbing the chart turns the number into that day's value and ba
   const fig = page.getByTestId("networth-figure");
   await expect(fig).toBeVisible();
   const today = await fig.getAttribute("data-value");
-  const box = (await page.locator(".recharts-surface").first().boundingBox())!;
+  await page.getByTestId("networth-spark").click();                            // the trend opens into the full chart
+  const sheet = page.getByRole("dialog");
+  const big = sheet.getByTestId("networth-figure");
+  const box = (await sheet.locator(".recharts-surface").first().boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
-  await expect.poll(() => fig.getAttribute("data-value")).not.toBe(today);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 200);
-  await expect.poll(() => fig.getAttribute("data-value")).toBe(today);
+  await expect.poll(() => big.getAttribute("data-value")).not.toBe(today);
+  await page.mouse.move(box.x + box.width / 2, box.y - 60);
+  await expect.poll(() => big.getAttribute("data-value")).toBe(today);
 });
 
-test("proposal under review: the trend sits beside the number, and opens into the full chart", async ({ page }) => {
+test("net worth: the trend sits beside the number, and opens into the full chart", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money&view=accounts&design=next");
   const fig = page.getByTestId("networth-figure");
   const spark = page.getByTestId("networth-spark");
@@ -90,6 +95,8 @@ test("proposal under review: the trend sits beside the number, and opens into th
   await expect(sheet.locator(".recharts-surface")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Current" }).click();                 // the switch shows today's design again
-  await expect(page.getByTestId("networth-spark")).toHaveCount(0);
+  // One design: there is no before/after switch, and an old ?design=classic link changes nothing.
+  await expect(page.getByRole("group", { name: "Design preview" })).toHaveCount(0);
+  await page.goto("/?demo=maya&tab=money&view=accounts&design=classic");
+  await expect(page.getByTestId("networth-spark")).toBeVisible();
 });

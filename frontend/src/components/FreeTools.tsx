@@ -40,14 +40,14 @@ function NumberField({ label, value, onChange, prefix = "$", suffix, max = 999_9
   }, [value]);
   return (
     <label className={cn("block text-sm", className)}>
-      <span className="text-[#425466]">{label}</span>
-      <div className="mt-1 flex items-center rounded-xl border border-[#dfe5ec] bg-white px-3 transition-colors focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100">
-        {prefix && <span className="text-[#8792a2]">{prefix}</span>}
+      <span className="text-muted-foreground">{label}</span>
+      <div className="mt-1 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
+        {prefix && <span className="text-muted-foreground/70">{prefix}</span>}
         <input ref={input} aria-label={label} type="text" inputMode="numeric" autoComplete="off" defaultValue={grouped(value)}
           onChange={(e) => onChange(Math.min(max, Number(e.target.value.replace(/[^0-9]/g, "").slice(0, 9) || 0)))}
           onBlur={(e) => { e.currentTarget.value = grouped(value); }}
           className="tnum h-10 w-full min-w-0 bg-transparent px-1.5 text-base outline-none sm:text-[15px]" />
-        {suffix && <span className="shrink-0 text-[#8792a2]">{suffix}</span>}
+        {suffix && <span className="shrink-0 text-muted-foreground/70">{suffix}</span>}
       </div>
     </label>
   );
@@ -68,10 +68,10 @@ export default function SafeCalculator({ c, onCta, ctaLabel, heading }: { c: Cop
     taxRatePct: ownTax ? rate : 0, incomeSinceCents: ownTax ? income * 100 : 0, days,
   });
   const lines: [string, number, string][] = [
-    [c.lCash, cash * 100, "bg-[#0a2540]"],
-    [c.lBills, -bills * 100, "bg-[#94a3b8]"],
-    ...(ownTax ? [[c.lTax, -r.taxCents, "bg-amber-400"] as [string, number, string]] : []),
-    [c.lCushion(months), -r.cushionCents, "bg-[#8df0d2]"],
+    [c.lCash, cash * 100, "bg-foreground"],
+    [c.lBills, -bills * 100, "bg-foreground/50"],
+    ...(ownTax ? [[c.lTax, -r.taxCents, "bg-foreground/30"] as [string, number, string]] : []),
+    [c.lCushion(months), -r.cushionCents, "bg-foreground/15"],
   ];
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-end lg:gap-10">
@@ -82,11 +82,11 @@ export default function SafeCalculator({ c, onCta, ctaLabel, heading }: { c: Cop
         <NumberField label={c.bills} value={bills} onChange={setBills} />
         <NumberField label={c.essentials} value={essentials} onChange={setEssentials} />
         <div className="text-sm">
-          <span id="cushion-label" className="text-[#425466]">{c.cushion}</span>
-          <div role="radiogroup" aria-labelledby="cushion-label" className="mt-1 grid h-10 grid-cols-3 rounded-xl border border-[#dfe5ec] bg-[#f6f9fc] p-1">
+          <span id="cushion-label" className="text-muted-foreground">{c.cushion}</span>
+          <div role="radiogroup" aria-labelledby="cushion-label" className="mt-1 grid h-10 grid-cols-3 rounded-xl bg-muted p-1">
             {[1, 2, 3].map((m) => (
               <button key={m} type="button" role="radio" aria-checked={months === m} onClick={() => setMonths(m)}
-                className={cn("rounded-lg text-[13px] font-medium transition-colors", months === m ? "bg-white text-[#0a2540] shadow-sm" : "text-[#5b6b82] hover:text-[#0a2540]")}>
+                className={cn("rounded-lg text-[13px] font-medium transition-colors", months === m ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.08)]" : "text-muted-foreground hover:text-foreground")}>
                 {m}
               </button>
             ))}
@@ -94,9 +94,9 @@ export default function SafeCalculator({ c, onCta, ctaLabel, heading }: { c: Cop
         </div>
         <NumberField label={c.days} value={days} onChange={(n) => setDays(n)} prefix="" suffix={c.daysUnit} max={365} />
         <label className="col-span-2 mt-1 flex cursor-pointer items-center gap-2.5 text-sm">
-          <input type="checkbox" className="size-4 shrink-0 accent-emerald-600" checked={ownTax} onChange={(e) => setOwnTax(e.target.checked)} />
-          <span className="font-medium text-[#0a2540]">{c.ownTax}</span>
-          <span className="truncate text-[#8792a2]">{c.ownTaxHint}</span>
+          <input type="checkbox" className="size-4 shrink-0 accent-[oklch(0.2_0.006_70)]" checked={ownTax} onChange={(e) => setOwnTax(e.target.checked)} />
+          <span className="font-medium text-foreground">{c.ownTax}</span>
+          <span className="truncate text-muted-foreground/70">{c.ownTaxHint}</span>
         </label>
         {ownTax && (
           <>
@@ -107,30 +107,30 @@ export default function SafeCalculator({ c, onCta, ctaLabel, heading }: { c: Cop
       </div>
       </div>
 
-      <div className="flex flex-col rounded-2xl border border-[#dfe5ec] bg-white p-6 shadow-[0_1px_2px_rgba(10,37,64,0.04)]" aria-live="polite" data-testid="calc-result">
-        <p className="text-sm text-[#5b6b82]">{c.result}</p>
+      <div className="surface flex flex-col p-6 sm:p-7" aria-live="polite" data-testid="calc-result">
+        <p className="text-sm text-muted-foreground">{c.result}</p>
         <motion.p key={r.safeCents} initial={{ opacity: 0.4, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
-          className={cn("figure mt-1 text-[56px]", r.safeCents > 0 ? "text-[#0a2540]" : "text-[#5b6b82]")} data-cents={r.safeCents}>{dollars(r.safeCents)}</motion.p>
-        <p className="mt-2 text-[15px] text-[#425466]">
+          className={cn("figure mt-1 text-[56px]", r.safeCents > 0 ? "text-foreground" : "text-muted-foreground")} data-cents={r.safeCents}>{dollars(r.safeCents)}</motion.p>
+        <p className="mt-2 text-[15px] text-muted-foreground">
           {r.shortCents > 0 ? c.short(dollars(r.shortCents)) : c.perDay(dollars(r.perDayCents), days)}
         </p>
-        <dl className="mt-5 space-y-2 border-t border-[#eef2f6] pt-4 text-sm">
+        <dl className="mt-5 space-y-2 border-t border-border pt-4 text-sm">
           {lines.map(([label, cents, dot]) => (
             <div key={label} className="flex items-center gap-2.5">
               <span className={cn("size-2 shrink-0 rounded-full", dot)} />
-              <dt className="flex-1 text-[#425466]">{label}</dt>
+              <dt className="flex-1 text-muted-foreground">{label}</dt>
               <dd className="tnum font-medium" data-cents={cents}>{cents < 0 ? "− " + exact(-cents) : exact(cents)}</dd>
             </div>
           ))}
-          <div className="flex items-center gap-2.5 border-t border-[#eef2f6] pt-2">
-            <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
+          <div className="flex items-center gap-2.5 border-t border-border pt-2">
+            <span className="size-2 shrink-0 rounded-full bg-foreground" />
             <dt className="flex-1 font-medium">{c.lSafe}</dt>
-            <dd className="tnum font-semibold text-emerald-700" data-testid="calc-exact" data-cents={r.rawCents}>{r.rawCents < 0 ? "− " + exact(-r.rawCents) : exact(r.rawCents)}</dd>
+            <dd className="tnum font-semibold text-foreground" data-testid="calc-exact" data-cents={r.rawCents}>{r.rawCents < 0 ? "− " + exact(-r.rawCents) : exact(r.rawCents)}</dd>
           </div>
         </dl>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
-          <p className="text-xs leading-relaxed text-[#5b6b82]">{c.private}</p>
-          <button type="button" onClick={onCta} className="shrink-0 rounded-full bg-[#0a2540] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#163a63]">{ctaLabel}</button>
+          <p className="text-xs leading-relaxed text-muted-foreground">{c.private}</p>
+          <button type="button" onClick={onCta} className="press ink-btn shrink-0 rounded-full px-4 py-2 text-sm font-medium">{ctaLabel}</button>
         </div>
       </div>
     </div>

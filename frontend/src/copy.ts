@@ -21,7 +21,7 @@ const en = {
     more: "More demos:", csv: "import a CSV", or: "or",
     off: "Bank linking isn't switched on for this deployment yet. The demo uses the same screens.",
     signedIn: (n: string) => `Signed in as ${n}. Connect your first bank and it will stay linked and sync on its own.`,
-    linked: (k: number) => `You have ${k} linked ${k === 1 ? "bank" : "banks"} in this browser.`, open: "Open my accounts",
+    linked: (k: number) => `${k} ${k === 1 ? "bank is" : "banks are"} linked in this browser from before accounts were needed. Create an account to keep ${k === 1 ? "it" : "them"}; the link then leaves this browser.`, open: "Create account", forget: "Remove",
     names: { maya: "Maya", diego: "Diego", priya: "Priya and Sam" } as Record<string, string>,
   },
   card: {
@@ -67,19 +67,18 @@ const en = {
       ["Delete anytime", "One tap disconnects every bank at Plaid and erases every record."],
     ] as [string, string][],
     canH: "What we can see", can: ["Balances and transactions", "Account names and the last four digits"],
-    cantH: "What we can't", cant: ["Your bank password", "Move, send or borrow money"],
-    // TODO(owner): replace with your own one-line note and name.
-    founder: "“I wanted one number about my money I could trust. So I built it.”", founderBy: "The founder of Plainsight",
+    cantH: "What we can't", cant: ["Your bank password", "Move, send or borrow money"], contact: "Questions about your data?",
   },
   pricing: {
     h: "Simple pricing", p: "Start free. Upgrade when you want Plainsight to speak first.",
     free: { name: "Free", price: "$0", note: "forever", items: ["2 banks and 90 days of history", "Safe to spend, with taxes set aside", "Two-week calendar of what's coming", "Bills and subscriptions", "10 Ask answers a month"] },
     plus: {
       name: "Plus", price: "$7.99", note: "a month, or $79.99 a year",
-      items: ["Alerts when money lands, and before a bill your cash can't cover", "Price rises and quarterly tax reminders", "Daily or weekly email summary", "What-if scenarios over 24 months", "Unlimited banks and full history", "Unlimited Ask"],
+      items: ["Alerts when money lands, and before a bill your cash can't cover", "Price rises and quarterly tax reminders", "What-if scenarios over 24 months", "Unlimited banks and full history", "Unlimited Ask"],
     },
-    trial: "14-day free trial. Nothing is charged before it ends. Cancel in the app.",
-    start: "Start free", get: "Start free trial",
+    cancel: "Cancel in the app, in one tap. Your data export is always free.",
+    soon: "Coming soon", soonNote: "Plus isn't on sale yet. Everything in Free works today.",
+    start: "Start free", get: "Get Plus",
   },
   faq: {
     h: "Questions, answered",
@@ -92,7 +91,8 @@ const en = {
     ] as [string, string][],
   },
   demos: { empty: "That file is empty.", big: "That file is over 2 MB. Export at most two years of transactions and try again." },
-  footer: { blurb: "Know what's safe to spend. Read-only, never moves money. Not financial or tax advice.", product: "Product", explore: "Explore", demo: "Demo", api: "API reference" },
+  footer: { blurb: "Know what's safe to spend. Read-only, never moves money. Not financial or tax advice.", product: "Product", explore: "Explore", demo: "Demo",
+    legal: "Legal", privacy: "Privacy policy", terms: "Terms of use", contact: "Contact" },
 };
 
 const zh: typeof en = {
@@ -106,7 +106,7 @@ const zh: typeof en = {
     more: "更多演示：", csv: "导入 CSV", or: "或",
     off: "这个部署还没有开启银行连接，演示用的是同样的界面。",
     signedIn: (n: string) => `已登录：${n}。连接你的第一家银行，之后会自动同步。`,
-    linked: (k: number) => `这个浏览器里已连接 ${k} 家银行。`, open: "打开我的账户",
+    linked: (k: number) => `这个浏览器里还留着 ${k} 家银行的连接，是在需要账户之前连的。创建账户就能保留，之后连接不再留在这个浏览器里。`, open: "创建账户", forget: "移除",
     names: { maya: "Maya", diego: "Diego", priya: "Priya 和 Sam" },
   },
   card: {
@@ -152,18 +152,18 @@ const zh: typeof en = {
       ["随时删除", "一键断开所有银行连接，所有记录全部清除。"],
     ],
     canH: "我们能看到", can: ["余额和交易记录", "账户名称和尾号后四位"],
-    cantH: "我们做不到", cant: ["看到你的银行密码", "转账、付款或借钱"],
-    founder: "“我想要一个关于钱、真正信得过的数字，所以做了它。”", founderBy: "Plainsight 创始人",
+    cantH: "我们做不到", cant: ["看到你的银行密码", "转账、付款或借钱"], contact: "对你的数据有疑问？",
   },
   pricing: {
     h: "简单的价格", p: "免费开始。想让 Plainsight 主动提醒你时，再升级。",
     free: { name: "免费版", price: "$0", note: "永久", items: ["2 家银行，90 天历史", "能放心花（已扣税）", "未来两周日历", "账单和订阅", "每月 10 次提问"] },
     plus: {
       name: "Plus", price: "$7.99", note: "每月，或每年 $79.99",
-      items: ["钱到账、账单现金不够时主动提醒", "订阅涨价和季度税提醒", "每日或每周邮件摘要", "「假如…」24 个月情景模拟", "银行数量和历史不限", "提问不限次数"],
+      items: ["钱到账、账单现金不够时主动提醒", "订阅涨价和季度税提醒", "「假如…」24 个月情景模拟", "银行数量和历史不限", "提问不限次数"],
     },
-    trial: "14 天免费试用，试用结束前不扣款。在 App 里就能取消。",
-    start: "免费开始", get: "开始免费试用",
+    cancel: "在 App 里一键取消。数据导出永远免费。",
+    soon: "即将开放", soonNote: "Plus 还没有开始销售。免费版的功能现在都能用。",
+    start: "免费开始", get: "开通 Plus",
   },
   faq: {
     h: "常见问题",
@@ -176,7 +176,8 @@ const zh: typeof en = {
     ],
   },
   demos: { empty: "这个文件是空的。", big: "文件超过 2 MB，请最多导出两年的交易再试。" },
-  footer: { blurb: "能花多少，一眼就知道。只读，从不动你的钱。不提供理财或税务建议。", product: "产品", explore: "探索", demo: "演示", api: "API 文档" },
+  footer: { blurb: "能花多少，一眼就知道。只读，从不动你的钱。不提供理财或税务建议。", product: "产品", explore: "探索", demo: "演示",
+    legal: "条款", privacy: "隐私政策", terms: "使用条款", contact: "联系我们" },
 };
 
 export const COPY = { en, zh };

@@ -46,8 +46,8 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
 
 export function Tip({ text }: { text: string }) {
   return (
-    <div className="mt-3 flex gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-4 py-3 text-sm text-emerald-950 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100">
-      <Lightbulb className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+    <div className="mt-3 flex gap-3 rounded-xl bg-muted px-4 py-3 text-sm text-foreground">
+      <Lightbulb className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <p>{text}</p>
     </div>
   );
@@ -65,10 +65,10 @@ function Bars({ c, cur, live, t, zh }: { c: Extract<Card, { type: "bars" }>; cur
             </span>
             <span className={cn("tnum shrink-0", r.highlight ? "font-semibold" : "text-muted-foreground")}>{money(r.cents, cur, true)}</span>
           </div>
-          <div className="relative h-2 rounded-full bg-[#eef2f6] dark:bg-white/10">
+          <div className="relative h-2 rounded-full bg-muted dark:bg-white/10">
             <motion.div {...grow(i, live)} style={{ width: `${(Math.abs(r.cents) / max) * 100}%`, transformOrigin: "left" }}
-              className={cn("h-full rounded-full", r.highlight ? "bg-emerald-500" : r.muted ? "bg-[#cfd8e3] dark:bg-white/20" : "bg-[#0a2540]/70 dark:bg-slate-300/45")} />
-            {r.mark_cents ? <span className="absolute -top-0.5 h-3 w-0.5 rounded bg-[#0a2540] dark:bg-white/50" style={{ left: `${(r.mark_cents / max) * 100}%` }} title="A usual month" /> : null}
+              className={cn("h-full rounded-full", r.highlight ? "bg-foreground" : r.muted ? "bg-foreground/15" : "bg-foreground/45")} />
+            {r.mark_cents ? <span className="absolute -top-0.5 h-3 w-0.5 rounded bg-ink dark:bg-white/50" style={{ left: `${(r.mark_cents / max) * 100}%` }} title="A usual month" /> : null}
           </div>
         </div>
       ))}
@@ -95,7 +95,7 @@ function Txns({ c, cur, zh }: { c: Extract<Card, { type: "txns" }>; cur: string;
   }, [c.rows, cat, sort, zh]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = all ? rows : rows.slice(0, 8);
   const total = -rows.reduce((s, r) => s + r.cents, 0);
-  const chip = (on: boolean) => cn("shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors", on ? "border-[#0a2540] bg-[#0a2540] text-white dark:border-white dark:bg-white dark:text-[#0a2540]" : "text-muted-foreground hover:text-foreground");
+  const chip = (on: boolean) => cn("shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors", on ? "border-ink bg-ink text-white dark:border-white dark:bg-white dark:text-foreground" : "text-muted-foreground hover:text-foreground");
   return (
     <div data-testid="txns-card">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -124,7 +124,7 @@ function Txns({ c, cur, zh }: { c: Extract<Card, { type: "txns" }>; cur: string;
                 <span className="block truncate font-medium">{pretty(r.label)}</span>
                 <span className="block truncate text-[11px] text-muted-foreground">{day(r.date, false)} · {catName(r)}</span>
               </span>
-              <span className={cn("tnum shrink-0 whitespace-nowrap", r.cents > 0 ? "text-emerald-600" : "")}>{r.cents > 0 ? "+" : ""}{money(Math.abs(r.cents), cur, true)}</span>
+              <span className={cn("tnum shrink-0 whitespace-nowrap", r.cents > 0 ? "text-positive" : "")}>{r.cents > 0 ? "+" : ""}{money(Math.abs(r.cents), cur, true)}</span>
               <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open === r.id && "rotate-180")} />
             </button>
             {open === r.id && (
@@ -141,7 +141,7 @@ function Txns({ c, cur, zh }: { c: Extract<Card, { type: "txns" }>; cur: string;
       </ul>
       <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
         <span>{cat ? `${cat} · ` : ""}{zh ? `${rows.length} 笔，合计 ` : `${rows.length} transactions, `}<b className="tnum font-medium text-foreground">{money(total, cur, true)}</b>{c.count > c.rows.length ? (zh ? `（只显示最大的 ${c.rows.length} 笔）` : ` (largest ${c.rows.length} shown)`) : ""}</span>
-        {rows.length > 8 && <button type="button" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400" onClick={() => setAll(!all)}>{all ? (zh ? "收起" : "Show fewer") : (zh ? `显示全部 ${rows.length} 笔` : `Show all ${rows.length}`)}</button>}
+        {rows.length > 8 && <button type="button" className="font-medium text-positive hover:underline" onClick={() => setAll(!all)}>{all ? (zh ? "收起" : "Show fewer") : (zh ? `显示全部 ${rows.length} 笔` : `Show all ${rows.length}`)}</button>}
       </div>
     </div>
   );
@@ -150,18 +150,18 @@ function Txns({ c, cur, zh }: { c: Extract<Card, { type: "txns" }>; cur: string;
 function Meter({ c, live, zh }: { c: Extract<Card, { type: "meter" }>; live: boolean; zh: boolean }) {
   const pct = (v: number) => `${Math.max(0, Math.min(1, v / c.max)) * 100}%`;
   const now = c.after ?? c.before;
-  const tone = now < c.marks[0] ? "bg-amber-400" : now < c.marks[1] ? "bg-sky-400" : "bg-emerald-500";
+  const tone = now < c.marks[0] ? "bg-warning" : now < c.marks[1] ? "bg-foreground/60" : "bg-positive";
   return (
     <div>
       <p className="font-display text-3xl leading-none">
         {c.after !== null && c.after !== c.before ? <><span className="text-muted-foreground">{c.before}</span> → {c.after}</> : c.before}
         <span className="ml-1.5 font-sans text-sm text-muted-foreground">{zh ? zhWidget(c.unit) : c.unit}</span>
       </p>
-      <div className="relative mt-4 h-2.5 rounded-full bg-[#eef2f6] dark:bg-white/10">
+      <div className="relative mt-4 h-2.5 rounded-full bg-muted dark:bg-white/10">
         <motion.div initial={live ? { width: 0 } : false} animate={{ width: pct(now) }} transition={{ delay: live ? 0.3 : 0, duration: 0.9, ease }}
           className={cn("h-full rounded-full", tone)} />
-        {c.after !== null && c.after !== c.before && <span className="absolute top-0 h-full rounded-r-full bg-[#0a2540]/10 dark:bg-white/10" style={{ left: pct(c.after), width: `calc(${pct(c.before)} - ${pct(c.after)})` }} />}
-        {c.marks.map((m) => <span key={m} className="absolute -top-1 h-4.5 w-px bg-[#0a2540]/30 dark:bg-white/30" style={{ left: pct(m) }} />)}
+        {c.after !== null && c.after !== c.before && <span className="absolute top-0 h-full rounded-r-full bg-foreground/10 dark:bg-white/10" style={{ left: pct(c.after), width: `calc(${pct(c.before)} - ${pct(c.after)})` }} />}
+        {c.marks.map((m) => <span key={m} className="absolute -top-1 h-4.5 w-px bg-foreground/30 dark:bg-white/30" style={{ left: pct(m) }} />)}
       </div>
       <div className="relative mt-1.5 h-4 text-[10.5px] text-muted-foreground">
         {c.marks.map((m, i) => <span key={m} className="absolute -translate-x-1/2" style={{ left: pct(m) }}>{zh ? zhMeterMark(m, i === 0) : i === 0 ? `${m} min` : `${m} solid`}</span>)}
@@ -171,13 +171,13 @@ function Meter({ c, live, zh }: { c: Extract<Card, { type: "meter" }>; live: boo
   );
 }
 
-const SPLIT = ["bg-[#0a2540] dark:bg-slate-300/75", "bg-teal-400 dark:bg-teal-300/75", "bg-emerald-500 dark:bg-emerald-400", "bg-slate-400 dark:bg-slate-500"];
+const SPLIT = ["bg-foreground", "bg-foreground/45", "bg-positive", "bg-foreground/20"];
 function Split({ c, cur, live, t }: { c: Extract<Card, { type: "split" }>; cur: string; live: boolean; t: (x: string) => string }) {
   const sum = Math.max(c.parts.reduce((s, p) => s + Math.max(0, p.cents), 0), c.total, 1);
   return (
     <div>
       <p className="tnum font-display text-3xl leading-none">{money(c.total, cur)}<span className="ml-1.5 font-sans text-sm text-muted-foreground">{t("total income")}</span></p>
-      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-[#eef2f6] dark:bg-white/10">
+      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted dark:bg-white/10">
         {c.parts.map((p, i) => (
           <motion.div key={p.label} initial={live ? { width: 0 } : false} animate={{ width: `${(Math.max(0, p.cents) / sum) * 100}%` }}
             transition={{ delay: live ? 0.3 + i * 0.12 : 0, duration: 0.7, ease }} className={cn("h-full border-r-2 border-card last:border-r-0", SPLIT[i])} />
@@ -192,14 +192,14 @@ function Split({ c, cur, live, t }: { c: Extract<Card, { type: "split" }>; cur: 
           </li>
         ))}
       </ul>
-      {c.note && <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">{t(c.note)}</p>}
+      {c.note && <p className="mt-2 text-[11px] text-warning">{t(c.note)}</p>}
     </div>
   );
 }
 
 function Timeline({ c, cur }: { c: Extract<Card, { type: "timeline" }>; cur: string }) {
   return (
-    <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-px before:bg-[#e3e8ee] dark:before:bg-white/10">
+    <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-px before:bg-foreground/15 dark:before:bg-white/10">
       {c.rows.map((r, i) => (
         <li key={r.label + r.date + i} className="relative flex items-center gap-3 pl-0">
           <MerchantLogo name={r.label} logo={r.logo} size="sm" className="relative z-10 size-5 ring-2 ring-card" />
@@ -224,7 +224,7 @@ function Trend({ c, cur, live }: { c: Extract<Card, { type: "trend" }>; cur: str
           return neg ? (
             <div key={r.label} className="flex h-full flex-1 flex-col">
               <div className="flex flex-1 items-end">{r.cents >= 0 && <Bar i={i} h={h} live={live} partial={r.partial} last={last} up />}</div>
-              <div className="flex flex-1 items-start border-t border-[#cfd8e3] dark:border-white/15">{r.cents < 0 && <Bar i={i} h={h} live={live} partial={r.partial} last={false} up={false} />}</div>
+              <div className="flex flex-1 items-start border-t border-border dark:border-white/15">{r.cents < 0 && <Bar i={i} h={h} live={live} partial={r.partial} last={false} up={false} />}</div>
             </div>
           ) : (
             <div key={r.label} className="flex h-full flex-1 items-end"><Bar i={i} h={h} live={live} partial={r.partial} last={last} up /></div>
@@ -248,7 +248,7 @@ function Bar({ i, h, live, partial, last, up }: { i: number; h: number; live: bo
   return (
     <motion.div initial={live ? { scaleY: 0 } : false} animate={{ scaleY: 1 }} transition={{ delay: live ? 0.2 + i * 0.06 : 0, duration: 0.6, ease }}
       style={{ height: `${h}%`, transformOrigin: up ? "bottom" : "top" }}
-      className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-rose-400/80" : last ? "bg-emerald-500" : "bg-[#0a2540]/70 dark:bg-slate-300/45", partial && "opacity-60")} />
+      className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-negative/70" : last ? "bg-foreground" : "bg-foreground/35", partial && "opacity-60")} />
   );
 }
 

@@ -29,7 +29,7 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
         {text && (
           <CommandGroup heading={L("Actions", "操作")} forceMount>
             <CommandItem value={`ask ${text}`} forceMount onSelect={() => run(() => onAsk(text))}>
-              <Sparkles className="text-emerald-500" />{L("Ask Plainsight:", "Ask Plainsight：")} <span className="truncate font-medium">“{text}”</span>
+              <Sparkles className="text-muted-foreground" />{L("Ask Plainsight:", "Ask Plainsight：")} <span className="truncate font-medium">“{text}”</span>
             </CommandItem>
             <CommandItem value={`search transactions ${text}`} forceMount onSelect={() => run(() => onSearchTransactions(text))}>
               <Search />{L("Search transactions for", "搜索交易：")} <span className="truncate font-medium">“{text}”</span>
@@ -61,7 +61,7 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
         {!text && (
           <CommandGroup heading={L("Try asking", "试着问问")}>
             {(zh ? ASK_EXAMPLES_ZH.slice(0, 3) : TRY_EN).map((s) => (
-              <CommandItem key={s} value={`try ${s}`} onSelect={() => run(() => onAsk(s))}><Sparkles className="text-emerald-500" />{s}</CommandItem>
+              <CommandItem key={s} value={`try ${s}`} onSelect={() => run(() => onAsk(s))}><Sparkles className="text-muted-foreground" />{s}</CommandItem>
             ))}
           </CommandGroup>
         )}

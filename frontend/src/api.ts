@@ -67,10 +67,17 @@ export async function analyze(req: AnalyzeRequest): Promise<Analysis> {
   return body as Analysis;
 }
 
+/** The visitor's own calendar date. The server runs on UTC, where a North American evening is already tomorrow;
+ *  every request carries this so "today", "due tomorrow" and "this month" mean what they mean to the person. */
+export function clientDate(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export async function getJson<T>(path: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path);
+    res = await fetch(path, { headers: { "X-Client-Date": clientDate() } });
   } catch {
     throw { code: "network", message: "Could not reach Plainsight. Check your connection and try again.", details: [] } as ApiError;
   }
@@ -230,7 +237,7 @@ export type PlaidStatus = { enabled: boolean; env: string; sandbox_banks: { id: 
 export async function postJson<T>(url: string, body: unknown, method = "POST"): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: method === "GET" ? undefined : JSON.stringify(body) });
+    res = await fetch(url, { method, headers: { "Content-Type": "application/json", "X-Client-Date": clientDate() }, body: method === "GET" ? undefined : JSON.stringify(body) });
   } catch {
     throw { code: "network", message: "Could not reach Plainsight. Check your connection and try again.", details: [] } as ApiError;
   }

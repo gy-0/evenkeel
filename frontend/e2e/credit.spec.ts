@@ -30,8 +30,8 @@ test("a card carrying a big balance gets a concrete pay-down, and tiny ones are 
   await page.goto("/?demo=maya&tab=plan&view=credit");
   await expect(page.getByTestId("credit-utilization")).toHaveText("71%");
   await expect(page.getByText("Pay $2,050 on Scotia Visa before its statement closes to bring it under 30%.")).toBeVisible();
-  await expect(page.getByText(/pay \$2,050 to get under 30%/)).toBeVisible();
-  await expect(page.getByText(/pay \$1 to get under 10%/)).toHaveCount(0);
+  await expect(page.getByText(/pay \$2,050 to get under 30%/i).first()).toBeVisible();
+  await expect(page.getByText(/pay \$1 to get under 10%/i)).toHaveCount(0);
 });
 
 test("the Chinese credit page is Chinese", async ({ page }) => {

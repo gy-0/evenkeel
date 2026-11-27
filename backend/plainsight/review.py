@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from .advisor import HIGH_APR, _essential, profile
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, is_income, pretty_merchant
+from .money import CATEGORY_NAMES, counts_as_flow, is_income, mean_cents, pretty_merchant, spendable_cents
 
 YEARLY_MULT = {"weekly": 52, "every 2 weeks": 26, "twice a month": 24, "monthly": 12, "quarterly": 4, "yearly": 1}
 TAX_FEE_CATS = {"GOVERNMENT_AND_NON_PROFIT", "BANK_FEES"}
@@ -25,12 +25,15 @@ CATEGORY_ZH = {
 
 
 def _idle_cash(o: dict, essentials_cents: int) -> dict:
-    """Spot checking cash sitting at near-zero yield well above near-term bills and a sensible checking buffer."""
+    """Spot checking cash sitting at near-zero yield well above near-term bills and a sensible checking buffer.
+
+    Cash here is spendable cash, by the same rule as safe to spend (`money.spendable_cents`): money a pending payment
+    already holds, or an overdraft line the bank calls available, is never "idle"."""
     cur = o["currency"]
     due_30 = o.get("cash", {}).get("due_30_cents", 0)
     accts = [a for a in o.get("accounts", []) if a.get("currency") == cur and a.get("group") == "cash" and not a.get("reserved")]
-    checking = [a for a in accts if (a.get("apy") or 0) < 1.0 and (a.get("balance_cents") or 0) > 0]
-    checking_total = sum(a["balance_cents"] for a in checking)
+    checking = [a for a in accts if (a.get("apy") or 0) < 1.0 and spendable_cents(a) > 0]
+    checking_total = sum(spendable_cents(a) for a in checking)
     best_savings_apy = max((a.get("apy") or 0 for a in accts if (a.get("apy") or 0) >= 1.0), default=0.0)
     target_apy = best_savings_apy if best_savings_apy >= 3.0 else 4.25
     # Recommended checking floor: max(1.5 months of essentials, 30-day bills + $1,500).
@@ -44,7 +47,8 @@ def _idle_cash(o: dict, essentials_cents: int) -> dict:
         "target_apy": round(target_apy, 2),
         "uses_own_apy": best_savings_apy >= 3.0,
         "missed_yearly_cents": missed_yearly,
-        "accounts": [{"id": a["id"], "name": a["name"], "balance_cents": a["balance_cents"], "apy": a.get("apy") or 0.0} for a in checking],
+        "accounts": [{"id": a["id"], "name": a["name"], "balance_cents": a["balance_cents"], "spendable_cents": spendable_cents(a),
+                      "apy": a.get("apy") or 0.0} for a in checking],
     }
 
 
@@ -347,7 +351,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             all_cats = set(by_month_cat[ym]) | {c for pm in prior_months for c in by_month_cat[pm]}
             for c in all_cats:
                 now_c = by_month_cat[ym].get(c, 0)
-                usual_c = int(round(sum(by_month_cat[pm].get(c, 0) for pm in prior_months) / len(prior_months)))
+                usual_c = mean_cents(sum(by_month_cat[pm].get(c, 0) for pm in prior_months), len(prior_months))
                 delta = now_c - usual_c
                 if abs(delta) < 5000:
                     continue
@@ -373,7 +377,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             "logo": t.get("logo"),
         } for t in charges]
 
-        prior_spend_avg = int(round(sum(cash_flow[all_months.index(pm)]["spending_cents"] for pm in prior_months) / len(prior_months))) if prior_months else None
+        prior_spend_avg = mean_cents(sum(cash_flow[all_months.index(pm)]["spending_cents"] for pm in prior_months), len(prior_months)) if prior_months else None
         spend_delta = (f["spending_cents"] - prior_spend_avg) if prior_spend_avg is not None else None
         nw_end = nw_by_month.get(ym)
         prev_ym = all_months[idx - 1] if idx > 0 else None

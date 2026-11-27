@@ -144,6 +144,24 @@ def is_liability(acct: dict) -> bool:
     return group_of(acct) in ("credit", "loans")
 
 
+def spendable_cents(acct: dict) -> int:
+    """What a cash account can actually spend: the lower of what the bank calls available and the balance itself.
+
+    Available is lower when a payment is still pending; it is higher when the bank counts an overdraft line as
+    available, and that is borrowing. Safe to spend and the idle-cash advice both read this, so they never disagree."""
+    balance = acct.get("balance_cents") or 0
+    available = acct.get("available_cents")
+    return balance if available is None else min(available, balance)
+
+
+def mean_cents(total_cents: int, n: int) -> int:
+    """The average of n amounts that add up to total_cents, rounded half up to a whole cent, in integers only.
+
+    The monthly category averages on Home and in the monthly brief both use this, so the same average is the same
+    cent on every screen."""
+    return (2 * total_cents + n) // (2 * n) if n > 0 else 0
+
+
 CARD_PAYMENT = re.compile(r"payment\W*-?\W*thank|credit card \d* ?payment|card payment", re.I)
 NON_CARD_LOAN = re.compile(r"mortgage|student|auto (loan|pmt|finance)|car loan|heloc|home equity|personal loan", re.I)
 
@@ -190,6 +208,7 @@ CADENCES = [
     ("quarterly", (84, 98), 3, 1 / 3, 3),
     ("yearly", (350, 380), 12, 1 / 12, 2),
 ]
+TWICE_A_MONTH = ("twice a month", (13, 17), None, 2.0, 4)   # found by its calendar days (paired_days), not its median gap
 VARIABLE_CATEGORIES = ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL")
 MEMBERSHIP = re.compile(r"netflix|spotify|hulu|disney|max\b|hbo|paramount|peacock|crave|youtube|apple\.com|icloud|google one|adobe|figma|notion|dropbox|microsoft 365|chatgpt|openai|claude|github|audible|kindle|nytimes|new york times|wsj|economist|xbox|playstation|nintendo|fitness|\bgym\b|yoga|pilates|peloton|classpass|crossfit|orangetheory|equinox|ymca|membership|\bprime\b|costco|patreon|substack|onlyfans|duolingo|headspace|calm\b", re.I)
 # Estimated-tax payments follow the tax authority's calendar, not an even gap: (pattern, currency, (month, day) due dates).
@@ -197,6 +216,48 @@ TAX_SCHEDULES = [
     (re.compile(r"\birs\b|usataxpymt|eftps", re.I), "USD", [(1, 15), (4, 15), (6, 15), (9, 15)]),
     (re.compile(r"\bcra\b|receiver general", re.I), "CAD", [(3, 15), (6, 15), (9, 15), (12, 15)]),
 ]
+
+
+def _month_day(year: int, month: int, day: int) -> date:
+    """That day of that month, or the month's last day when it has no such day (the 31st of April is the 30th)."""
+    return date(year, month, min(day, calendar.monthrange(year, month)[1]))
+
+
+def paired_days(dates: list[date]) -> tuple[int, int] | None:
+    """The two days of the month a twice-a-month charge lands on (1 and 15; 15 and 31 meaning the last day), or None.
+
+    A fortnightly charge drifts through the calendar; a twice-a-month one alternates between the same two days,
+    give or take a weekend. At least four charges are needed, every other one within two days of the same day of the
+    month (or of the month's end), and a run where every gap is exactly 14 days stays "every 2 weeks": nothing in it
+    says the calendar is in charge."""
+    recent = dates[-8:]
+    if len(recent) < 4:
+        return None
+    gaps = [(b - a).days for a, b in zip(recent, recent[1:])]
+    if all(g == 14 for g in gaps) or not all(11 <= g <= 19 for g in gaps):
+        return None
+    slots = []
+    for half in (recent[0::2], recent[1::2]):
+        days = [d.day for d in half]
+        # Counted back from the month's end, so Feb 28, Apr 30 and Friday Feb 27 are all "the end of the month".
+        from_end = [calendar.monthrange(d.year, d.month)[1] - d.day for d in half]
+        if max(days) - min(days) > 2 and (max(from_end) > 3 or max(from_end) - min(from_end) > 2):
+            return None
+        # From the 28th on the day means the end of the month: keep the latest day seen, as monthly bills do, and short
+        # months clamp it. Otherwise the usual day is the one seen most often; when two days tie, the one whose misses
+        # all fell on a weekend (the charge moved to the Friday before or the Monday after) is the real one.
+        if max(days) >= 28:
+            slots.append(max(days))
+            continue
+        usual = sorted(statistics.multimode(days))
+        slots.append(max(usual, key=lambda day: sum(1 for d in half if d.day == day or _month_day(d.year, d.month, day).weekday() >= 5)))
+    first, second = sorted(slots)
+    return (first, second) if second - first >= 11 else None
+
+
+# A charge that came a day or two early (the Friday before the 31st) must not be followed by a second, phantom charge
+# on its own usual day: the search for the next twice-a-month charge starts this many days after the last one.
+PAIRED_SHIFT_DAYS = 3
 
 
 def add_months(d: date, months: int, day: int) -> date:
@@ -214,6 +275,14 @@ def next_charge(r: dict, after: date) -> date:
             for mo, dd in r["due_dates"]:
                 if date(y, mo, dd) > after:
                     return date(y, mo, dd)
+    if r.get("days_of_month"):
+        y, mo = after.year, after.month
+        while True:
+            for dd in sorted(r["days_of_month"]):
+                d = _month_day(y, mo, dd)
+                if d > after:
+                    return d
+            y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
     if r.get("interval_months"):
         d = add_months(after, 0, r["day_of_month"])
         while d <= after:
@@ -274,7 +343,10 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
         dates = [date.fromisoformat(t["date"]) for t in rows]
         gaps = [(b - a).days for a, b in zip(dates, dates[1:])]
         med = statistics.median(gaps)
-        found = next((c for c in CADENCES if c[1][0] <= med <= c[1][1]), None)
+        # Twice a month (the 1st and 15th, the 15th and the last day) is checked before the day-gap cadences: its
+        # gaps look like "every 2 weeks", but it follows the calendar and is 24 charges a year, never 26.
+        pair = paired_days(dates)
+        found = TWICE_A_MONTH if pair else next((c for c in CADENCES if c[1][0] <= med <= c[1][1]), None)
         if not found:
             continue
         cadence, _, months, per_month, fewest = found
@@ -298,7 +370,9 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
         if dom and dom >= 28:
             dom = max(d.day for d in dates[-6:])
         r = {"interval_days": round(med), "interval_months": months, "day_of_month": dom}
-        nxt = next_charge(r, last)
+        if pair:
+            r["days_of_month"] = list(pair)
+        nxt = next_charge(r, last + timedelta(days=PAIRED_SHIFT_DAYS) if pair else last)
         while nxt < as_of:
             nxt = next_charge(r, nxt)
         change = None
@@ -434,7 +508,11 @@ def from_plaid_streams(streams: list[dict], txns: list[dict], as_of: date) -> li
         if last_amt <= 0:
             continue
         last = date.fromisoformat(st["last_date"])
-        if (as_of - last).days > days * 1.8 + (31 if months == 12 else 0):
+        # Still expected only with a charge inside one interval plus a grace period, the same rule as our own
+        # detection: most of another interval up to monthly, a month for yearly. Plaid can keep a stream "active"
+        # long after its charges stopped; a yearly charge that skipped its year is not predicted for the next one.
+        grace = days * 0.8 if months in (None, 1) else 31
+        if (as_of - last).days > days + grace:
             continue
         name = st.get("merchant_name") or st.get("description") or "Recurring charge"
         variable = avg_amt > 0 and abs(avg_amt - last_amt) / avg_amt > 0.03
@@ -564,10 +642,8 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     for a in all_accts.values():
         a["reserved"] = a["group"] == "cash" and is_reserved(a)
     cash = sum(a["balance_cents"] for a in accts.values() if a["group"] == "cash")
-    # Spendable cash: the lower of what the bank calls available and the balance itself. Available is lower when a
-    # payment is still pending; it is higher when the bank counts an overdraft line as available, and that is borrowing.
-    available = sum((min(a["available_cents"], a["balance_cents"]) if a.get("available_cents") is not None else a["balance_cents"])
-                    for a in accts.values() if a["group"] == "cash" and not a["reserved"])
+    # Spendable cash: the lower of what the bank calls available and the balance itself (see spendable_cents).
+    available = sum(spendable_cents(a) for a in accts.values() if a["group"] == "cash" and not a["reserved"])
     reserved = sum(a["balance_cents"] for a in accts.values() if a["reserved"])
 
     # Daily balances for every account, replayed back from today's balances; net worth is their daily sum.
@@ -610,10 +686,10 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     categories = []
     for c, by_m in cats.items():
         now = by_m.get(cur_m, 0)
-        avg = int(sum(by_m.get(m, 0) for m in prior) / len(prior)) if prior else 0
+        avg = mean_cents(sum(by_m.get(m, 0) for m in prior), len(prior))
         if now == 0 and avg <= 0:
             continue
-        to_date = int(sum(mtd[c].get(m, 0) for m in prior) / len(prior)) if prior else None
+        to_date = mean_cents(sum(mtd[c].get(m, 0) for m in prior), len(prior)) if prior else None
         categories.append({"id": c, "name": CATEGORY_NAMES.get(c, "Other"), "cents": now, "prior_avg_cents": avg, "prior_to_date_cents": to_date})
     categories.sort(key=lambda r: -r["cents"])
 
@@ -648,7 +724,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
             insights.append({"tone": "warn", "title": f'{r["merchant"]} went up', "body": f'Charged {_m(r["price_change"]["to_cents"], currency)} on {_d(r["price_change"]["date"])}, up from {_m(r["price_change"]["from_cents"], currency)}.'})
     high = []
     for c in categories[:8]:
-        same_point = int(sum(mtd[c["id"]].get(m, 0) for m in prior) / len(prior)) if prior else 0
+        same_point = mean_cents(sum(mtd[c["id"]].get(m, 0) for m in prior), len(prior))
         if same_point >= 5000 and c["cents"] > 1.3 * same_point and c["cents"] - same_point >= 10000:
             high.append((c["cents"] - same_point, {"tone": "warn", "title": f'{c["name"]} is running high', "body": f'{_m(c["cents"], currency)} so far this month. By this day of the month you usually spend {_m(same_point, currency)}.'}))
     insights += [i for _, i in sorted(high, key=lambda x: -x[0])[:2]]
@@ -680,7 +756,7 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
         "cash_flow": cash_flow,
         "spending": {"month": cur_m, "total_cents": flows[cur_m]["spending"], "prior_months": prior, "categories": categories,
                      # What the prior months had spent by this same day of the month: a fair "usual by now" (rent on the 1st included).
-                     "usual_to_date_cents": int(sum(sum(by.get(m, 0) for by in mtd.values()) for m in prior) / len(prior)) if prior else 0},
+                     "usual_to_date_cents": mean_cents(sum(sum(by.get(m, 0) for by in mtd.values()) for m in prior), len(prior))},
         "recurring": rec,
         "upcoming": upcoming,
         "income": {"monthly_avg_cents": int(mean_inc), "variability": round(cv, 2), "irregular": cv >= 0.25},
@@ -756,7 +832,8 @@ def _self_employment_income(t: dict) -> bool:
 
 def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict], txns: list[dict], essentials_cents: int,
                   irregular: bool, accounts: list[dict] | None = None, hidden: set[str] | list[str] | None = None,
-                  tax: dict | None = None, cushion_months: float | None = None, irregular_unknown: bool = False) -> dict:
+                  tax: dict | None = None, cushion_months: float | None = None, irregular_unknown: bool = False,
+                  currency: str | None = None) -> dict:
     """How much is safe to spend until money next comes in. Integer cents throughout.
 
         cents = cash − bills − tax − cushion   (the cushion only holds back what's left: cents is 0 when cash can't fill
@@ -777,10 +854,14 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
     - cushion: months of essentials (living costs without tax), 1 for steady income and 2 when income is irregular,
       unless the user chose 0-6 months.
     - provisional: fewer than 60 days of history behind it.
+    - currency: the currency every amount here is in. Accounts in any other currency are left out entirely, so a tax
+      account or a card in another currency is never added to (or taken from) this one unconverted.
     """
     from .plan import _deposit_label, paychecks  # late import: plan builds on this module
 
     hidden = set(hidden or ())
+    if currency:
+        accounts = [a for a in accounts or [] if (a.get("currency") or currency) == currency]
     tax = clean_tax(tax) or {"self_employed": None, "rate_pct": DEFAULT_TAX_RATE_PCT}
     posted = [t for t in txns if not t.get("pending")]
 
@@ -1057,7 +1138,7 @@ def apply_safe(o: dict, txns: list[dict], hidden: set[str] | list[str] | None = 
     items = merged_items(o)
     safe = safe_to_spend(date.fromisoformat(o["as_of"]), o["cash"]["available_cents"], items, txns,
                          essentials, irregular, o.get("accounts"),
-                         hidden=hidden, tax=tax, cushion_months=cushion_months, irregular_unknown=unknown)
+                         hidden=hidden, tax=tax, cushion_months=cushion_months, irregular_unknown=unknown, currency=o["currency"])
     o["cash"].update({"safe": safe, "free_cents": safe["cents"], "cushion_cents": safe["cushion_cents"], "cushion_months": safe["cushion_months"]})
     return safe
 
@@ -1075,7 +1156,8 @@ def safe_for(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
     essentials, irregular, unknown = profile_prudence(o, txns)
     return safe_to_spend(date.fromisoformat(o["as_of"]), o["cash"]["available_cents"], merged_items(o), txns,
                          essentials, irregular, o.get("accounts"),
-                         hidden=have | set(hidden), tax=st["tax"], cushion_months=st["cushion_months"], irregular_unknown=unknown)
+                         hidden=have | set(hidden), tax=st["tax"], cushion_months=st["cushion_months"], irregular_unknown=unknown,
+                         currency=o["currency"])
 
 
 def daily_balances(accts: dict[str, dict], txns: list[dict], as_of: date, max_days: int = 366) -> tuple[list[str], dict[str, list[int]]]:

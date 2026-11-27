@@ -10,7 +10,7 @@ const pct = (u: number) => `${Math.round(u * 100)}%`;
 /** A pay-down worth suggesting: at least $5 and 1% of the limit (the server's rule for "what to do next"). */
 const worth = (cents: number | null, limit: number | null) => !!cents && cents >= Math.max(500, Math.floor((limit ?? 0) / 100));
 /** Where a utilization sits: under 10% is best, under 30% is fine, above weighs on a score. */
-const tone = (u: number) => (u < 0.1 ? "bg-emerald-500" : u < 0.3 ? "bg-sky-500" : "bg-amber-500");
+const tone = (u: number) => (u < 0.1 ? "bg-positive" : u < 0.3 ? "bg-foreground/60" : "bg-warning");
 
 /** A bar from 0 to 100% of the limit, with the 10% and 30% lines marked. */
 function UtilBar({ u, big }: { u: number; big?: boolean }) {
@@ -35,7 +35,7 @@ function CreditHealthClassic({ d, zh, onAsk }: { d: Overview; zh: boolean; onAsk
   const cur = d.currency;
   if (!c) return null;
   const L = (en: string, cn_: string) => (zh ? cn_ : en);
-  const icon = (s: string) => s === "good" ? <CheckCircle2 className="size-5 text-emerald-600" /> : s === "watch" ? <CircleDot className="size-5 text-sky-600" /> : <AlertCircle className="size-5 text-amber-600" />;
+  const icon = (s: string) => s === "good" ? <CheckCircle2 className="size-5 text-positive" /> : s === "watch" ? <CircleDot className="size-5 text-foreground" /> : <AlertCircle className="size-5 text-warning" />;
   return (
     <div className="max-w-3xl space-y-8" data-testid="credit-health">
       {c.utilization !== null && (

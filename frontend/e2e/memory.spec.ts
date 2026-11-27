@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 async function goToAsk(page: import("@playwright/test").Page, path = "/?demo=maya") {
   await page.goto(BASE + path);
   await page.getByRole("button", { name: /^Ask$|^问问$/ }).first().click();
-  await expect(page.getByLabel("Your question")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByLabel(/^(Your question|你的问题)$/)).toBeVisible({ timeout: 15_000 });
 }
 
 test("'remember that' proposes, confirm saves, and the fact rides along on later questions", async ({ page }) => {
@@ -78,7 +78,7 @@ test("a duplicate memory is named as already remembered, not saved twice", async
 test("memory works in Chinese: proposal, save and panel copy are Chinese", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
   await goToAsk(page);
-  await page.getByLabel("Your question").fill("记住我每个月15号还房贷");
+  await page.getByLabel("你的问题").fill("记住我每个月15号还房贷");   // in Chinese the field is named in Chinese
   await page.locator("button[type=submit][aria-label=Ask]").click();
   await expect(page.getByText("要我记住吗？")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "记住", exact: true }).click();

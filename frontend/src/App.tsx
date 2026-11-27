@@ -36,7 +36,6 @@ const Review = lazy(PAGES.review);
 const Planner = lazy(PAGES.planner);
 const Privacy = lazy(PAGES.privacy);
 const Settings = lazy(PAGES.settings);
-import DesignToggle from "@/components/DesignToggle";
 import { PageFade } from "@/components/fx/PageFade";
 import { Toaster } from "sonner";
 import { notify } from "./notify";
@@ -45,9 +44,12 @@ import { catName, money } from "./format";
 import { useNext } from "./design";
 import { cn } from "@/lib/utils";
 import CommandPalette from "./components/CommandPalette";
+import { reportErrors, track } from "./analytics";
 
 type Source = { kind: "demo"; persona_id: string } | { kind: "plaid"; connections: string[] } | { kind: "csv"; csv_text: string } | { kind: "account" };
 const STORE = "plainsight.connections.v1";
+const LINK_REASON = "Create your account first. Your bank link is kept sealed with your account, never in this browser.";
+const LINK_REASON_ZH = "先创建账户。银行连接会加密保存在你的账户里，不留在这个浏览器。";
 function sourceBody(src: Source): Record<string, unknown> {
   // Taxes and the cushion ride along as optional fields; a backend that doesn't know them yet ignores them.
   const goals = localGoals(), safe = localSafeSettings();
@@ -125,7 +127,11 @@ export default function App() {
   const [openRecurring, setOpenRecurring] = useState<string | null>(null);
   const [askPrefill, setAskPrefill] = useState<{ q: string; n: number } | null>(null);
   const [palette, setPalette] = useState(false);
-  const [member, setMember] = useState<Member | null>(null);
+  const [member, setMemberState] = useState<Member | null>(null);
+  // Callbacks made before sign-up finishes (Plaid's onSuccess, an OAuth return) must see the member too.
+  const memberRef = useRef<Member | null>(null);
+  const setMember = useCallback((m: Member | null) => { memberRef.current = m; setMemberState(m); }, []);
+  const pendingLink = useRef(false);
   const zh = useAppLang()[0] === "zh";
   const next = useNext();
   // In the preview, one-off messages arrive as a toast instead of a banner above the page.
@@ -152,9 +158,13 @@ export default function App() {
     const q = new URLSearchParams(window.location.search);
     let member = false;
     try { member = localStorage.getItem("plainsight.member") === "1"; } catch { /* ignore */ }
-    return !!q.get("demo") || savedConnections().length > 0 || member;
+    return !!q.get("demo") || member;
   });
   useEffect(() => { applyTheme(!!data); }, [data]);
+  useEffect(() => { reportErrors(); }, []);
+  // The funnel: who saw the landing page, and which page of the app is on screen. Paths and tab names only.
+  useEffect(() => { if (!data && !booting) track("landing_viewed"); }, [data, booting]);
+  useEffect(() => { if (data) track("page_viewed", { tab, view: tab === "money" ? moneyView : tab === "plan" ? planView : null, source: data.source.kind }); }, [data?.source.kind, tab, moneyView, planView]); // eslint-disable-line react-hooks/exhaustive-deps
   const hasData = !!data;
   useEffect(() => {
     if (!hasData) return;
@@ -198,6 +208,7 @@ export default function App() {
   const startDemo = useCallback(async (id: string) => {
     const persona = personas.find((p) => p.id === id);
     const name = persona?.name ?? "the demo household";
+    track("demo_opened", { persona: id });
     const o = await load({ kind: "demo", persona_id: id }, `Reading ${name}'s money…`);
     if (o) setReveal(persona?.name ?? "Demo household");
   }, [load, personas]);
@@ -207,15 +218,17 @@ export default function App() {
     const t = q.get("tab"), v = q.get("view");
     if (t) setTab(v ? `${t}/${v}` : t);
     const demo = q.get("demo");
-    const saved = savedConnections();
     const token = sessionStorage.getItem("plainsight-link-token");
     if (q.get("billing") === "success") setBanner("Welcome to Plus. Every bank, your full history and unlimited Ask are unlocked.");
     if (q.get("oauth_state_id") && token) {
       const uri = window.location.href;
       window.history.replaceState(null, "", window.location.pathname);
-      booted.current = true;
-      setBooting(false);
-      openLink({ token, uri });
+      fetchMe().then((r) => {
+        setMember(r.user); setAccountsOn(r.accounts_enabled);
+        booted.current = true;
+        setBooting(false);
+        openLink({ token, uri });
+      });
       return;
     }
     if (demo) {
@@ -227,7 +240,6 @@ export default function App() {
       setMember(r.user); setAccountsOn(r.accounts_enabled);
       try { if (r.user) localStorage.setItem("plainsight.member", "1"); else localStorage.removeItem("plainsight.member"); } catch { /* ignore */ }
       if (r.user) await loadAccount();
-      else if (saved.length) await load({ kind: "plaid", connections: saved }, "Refreshing your accounts…");
       booted.current = true;
       setBooting(false);
     });
@@ -240,31 +252,31 @@ export default function App() {
     window.history.replaceState(null, "", url);
   }, [source, data, tab, moneyView, planView]);
 
+  // A real bank is linked to an account, never kept in the browser (owner decision, 2026-11-28).
   const addConnection = async (payload: { public_token?: string; institution_id?: string }, name: string) => {
     setBusy(`Connecting ${name}…`);
     setError(null);
-    if (member) {
-      try {
-        const o = await postJson<Overview>("/api/me/connect", payload);
-        setData(o); setSource({ kind: "account" }); setTab("home"); setReveal(name);
-      } catch (e) {
-        const err = e as ApiError;
-        setError(err.code === "plan_limit" ? { ...err, message: err.message + " Upgrade in Settings." } : err);
-      } finally { setBusy(null); }
+    if (!memberRef.current) {
+      setBusy(null);
+      pendingLink.current = true;
+      setAuthOpen({ mode: "signup", reason: LINK_REASON, reasonZh: LINK_REASON_ZH });
       return;
     }
     try {
-      const existing = source?.kind === "plaid" ? source.connections : savedConnections();
-      const r = await postJson<{ connection: string; institution: string }>("/api/plaid/connect", { ...payload, existing });
-      const list = [...existing.filter((c) => c !== r.connection), r.connection];
-      localStorage.setItem(STORE, JSON.stringify(list));
-      setTab("home");
-      const o = await load({ kind: "plaid", connections: list }, `Pulling accounts and transactions from ${r.institution}…`);
-      if (o) setReveal(r.institution);
+      const o = await postJson<Overview>("/api/me/connect", payload);
+      setData(o); setSource({ kind: "account" }); setTab("home"); setReveal(name);
+      track("bank_linked");
     } catch (e) {
-      setError(e as ApiError);
-      setBusy(null);
-    }
+      const err = e as ApiError;
+      setError(err.code === "plan_limit" ? { ...err, message: err.message + " Upgrade in Settings." } : err);
+    } finally { setBusy(null); }
+  };
+
+  /** "Connect my bank": with an account it opens Plaid; without one, the account comes first and Plaid follows. */
+  const linkBank = () => {
+    track("link_intent", { signed_in: !!memberRef.current });
+    if (!memberRef.current) { pendingLink.current = true; setAuthOpen({ mode: "signup", reason: LINK_REASON, reasonZh: LINK_REASON_ZH }); return; }
+    void openLink();
   };
 
   const openLink = async (resume?: { token: string; uri: string }) => {
@@ -392,8 +404,12 @@ export default function App() {
 
   // A new member brings the banks and goals they set up before signing up; then the account is the source.
   const onMember = async (m: Member) => {
+    // Sign-up was asked for in order to link a bank: Plaid opens as soon as the account exists.
+    const linkNext = pendingLink.current;
+    pendingLink.current = false;
     setMember(m);
     try { localStorage.setItem("plainsight.member", "1"); } catch { /* ignore */ }
+    track("signed_up");
     const saved = savedConnections();
     if (saved.length) {
       setBusy("Moving your banks into your account…");
@@ -404,6 +420,12 @@ export default function App() {
     if (localMemory().length) {
       for (const m of localMemory()) { try { await postJson("/api/me/prefs", { memory_add: m.text }); } catch { /* keep local */ } }
       try { localStorage.removeItem(MEMORY); } catch { /* ignore */ }
+    }
+    if (linkNext) {
+      if (source?.kind !== "demo") await loadAccount();
+      setBusy(null);
+      void openLink();
+      return;
     }
     if (source?.kind === "demo") {
       // Signing up from inside a demo: the demo stays the show, but silence would read as "nothing happened".
@@ -456,7 +478,7 @@ export default function App() {
     return (
       <TooltipProvider>
         <Onboarding member={member} canLink={!!plaid?.enabled} busy={busy} error={error} onDismiss={() => setError(null)}
-          onLink={() => openLink()} onDemo={() => startDemo(personas[0]?.id ?? "maya")} onSignOut={doSignOut} />
+          onLink={linkBank} onDemo={() => startDemo(personas[0]?.id ?? "maya")} onSignOut={doSignOut} />
       </TooltipProvider>
     );
   }
@@ -466,10 +488,10 @@ export default function App() {
     return (
       <TooltipProvider>
         <Welcome personas={personas} plaid={plaid} busy={busy} error={error} onDismiss={() => setError(null)} onDemo={startDemo}
-          linked={saved.length} onResume={() => load({ kind: "plaid", connections: saved }, "Refreshing your accounts…")}
-          onLink={() => openLink()} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => load({ kind: "csv", csv_text: t }, "Reading your file…")}
+          linked={member ? 0 : saved.length} onResume={() => setAuthOpen({ mode: "signup", reason: LINK_REASON, reasonZh: LINK_REASON_ZH })} onForget={() => disconnect(true)}
+          onLink={linkBank} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => load({ kind: "csv", csv_text: t }, "Reading your file…")}
           member={member} accountsOn={accountsOn} onSignIn={() => setAuthOpen({ mode: "signin" })} onSignUp={() => setAuthOpen({ mode: "signup" })} onSignOut={doSignOut} />
-        {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
+        {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
       </TooltipProvider>
     );
   }
@@ -479,7 +501,7 @@ export default function App() {
   const sourceNote = src.kind === "account" ? `${data.member?.plan === "plus" ? "Plus" : "Free plan"} · ${data.institutions.length} ${data.institutions.length === 1 ? "bank" : "banks"}` : src.kind === "demo" ? (zh ? "演示家庭 · 模拟数据" : "Demo household · synthetic data") : src.kind === "plaid" ? (src.env === "sandbox" ? "Plaid Sandbox" : "Plaid") + (data.institutions.some((i) => i.synthetic) ? " · demo data" : "") : `${data.counts.transactions} rows`;
   const askEndpoint = src.kind === "account" ? "/api/me/ask" : "/api/ask";
   const askBody = source ? { ...sourceBody(source), currency: data?.currency } : null;
-  const signUp = (reason?: string, reasonZh?: string) => setAuthOpen({ mode: "signup", reason, reasonZh });
+  const signUp = (reason?: string, reasonZh?: string) => { track("signup_started"); setAuthOpen({ mode: "signup", reason, reasonZh }); };
   const hiddenNow = src.kind === "account" ? data.prefs?.hidden ?? [] : hidden;
   const safeSettings = safeSettingsOf(data, safeLocal);
   const safe = safeOf(data, safeSettings);
@@ -504,9 +526,9 @@ export default function App() {
         currency={data.currency} onSearch={() => setPalette(true)}
         onInstitution={(instId) => { setAccountsGroup("institution"); setFocusInstitution(instId); setOpenAccount(null); setTab("money/accounts"); }}
         institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "plaid" || src.kind === "account" ? "add" : "switch"}
-        onAction={() => { if (src.kind === "account") { openLink(); return; } setData(null); setSource(null); setTab("home"); }}
+        onAction={() => { if (src.kind === "account") { linkBank(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
-        cta={!member && accountsOn ? <Button size="sm" className="rounded-full dark:bg-emerald-400 dark:text-[#0a2540] dark:hover:bg-emerald-300" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{src.kind === "plaid" ? (zh ? "保存到账户" : "Save to an account") : (zh ? "免费创建账户" : "Create a free account")}</span></Button> : null}>
+        cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{src.kind === "plaid" ? (zh ? "保存到账户" : "Save to an account") : (zh ? "免费创建账户" : "Create a free account")}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
           {banner && !next && <Notice tone="good" action={<Button size="sm" variant="ghost" onClick={() => setBanner(null)}>Dismiss</Button>}>{banner}</Notice>}
@@ -551,7 +573,15 @@ export default function App() {
             </div>
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}
-          {tab === "settings" && <Settings d={data} member={member} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={() => { setMember(null); setData(null); setSource(null); setTab("home"); }}
+          {tab === "settings" && <Settings d={data} member={member} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={(unconfirmed) => {
+              // Deleting means deleting: nothing about the account or its money stays in this browser either.
+              // Only the interface language and the light/dark choice are kept.
+              try { for (const k of Object.keys(localStorage)) if ((k.startsWith("plainsight.") || k.startsWith("plainsight-")) && k !== "plainsight.lang" && k !== "plainsight.theme") localStorage.removeItem(k); sessionStorage.clear(); } catch { /* ignore */ }
+              setMember(null); setData(null); setSource(null); setTab("home");
+              setBanner(unconfirmed.length
+                ? (zh ? `账户和所有记录已删除。Plaid 没有确认断开 ${unconfirmed.join("、")}；这个连接会自行失效，也可以在 my.plaid.com 撤销。` : `Your account and every record are deleted. Plaid didn't confirm disconnecting ${unconfirmed.join(", ")}; that link expires on its own, and you can also revoke it at my.plaid.com.`)
+                : (zh ? "账户、所有记录和银行连接都已删除。" : "Your account, every record and every bank link are deleted."));
+            }}
             onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/cushion")} onPlanner={() => setTab("plan/debt")}
             memory={memory} onForgetMemory={removeMemory} onEditMemory={editMemory} />}
           </PageFade>
@@ -561,15 +591,14 @@ export default function App() {
           selfEmployed={safeSettings.tax ? safeSettings.tax.self_employed : null}
           onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
           onDetails={() => { setReveal(null); setTab("plan/cushion"); }}
-          onSignUp={member ? undefined : () => signUp("Link your bank and this number becomes yours, with bills, taxes and a cushion already set aside. It keeps itself up to date.", "连接你的银行，这个数字就变成你自己的：账单、税和安全垫都已留好，之后自动更新。")} />
-        {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
+          onSignUp={member ? undefined : () => { pendingLink.current = true; track("link_intent", { signed_in: false, from: "reveal" }); signUp("Link your bank and this number becomes yours, with bills, taxes and a cushion already set aside. It keeps itself up to date.", "连接你的银行，这个数字就变成你自己的：账单、税和安全垫都已留好，之后自动更新。"); }} />
+        {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}
           onAsk={askAbout}
           onSearchTransactions={(q) => showTransactions({ query: q })}
           onAccount={openAccountId} />
         <footer className={cn("mt-12 border-t pt-6 text-xs text-muted-foreground", tab === "ask" && "hidden")}>{zh ? "Plainsight 只读取数据，不构成理财或税务建议，也永远不会动你的钱。" : "Plainsight is a read-only money overview, not financial or tax advice. It never moves money."}</footer>
       </AppShell>
-      <DesignToggle />
       {next && <Toaster position="bottom-center" theme={document.documentElement.classList.contains("dark") ? "dark" : "light"} mobileOffset={{ bottom: 92 }} offset={{ bottom: 24 }} gap={8} />}
     </TooltipProvider>
   );

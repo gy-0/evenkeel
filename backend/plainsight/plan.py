@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .advisor import _matches, _month
-from .money import CATEGORY_NAMES, NEUTRAL, counts_as_flow, is_card_payment, is_income, merchant_key, next_charge, pretty_merchant, recurring
+from .money import CATEGORY_NAMES, NEUTRAL, counts_as_flow, is_card_payment, is_income, merchant_key, next_charge, paired_days, pretty_merchant, recurring, PAIRED_SHIFT_DAYS
 
 
 def paychecks(txns: list[dict], as_of: date) -> list[dict]:
@@ -151,7 +151,9 @@ def deposit_patterns(
         dates = [date.fromisoformat(t["date"]) for t in rows]
         gaps = [(b - a).days for a, b in zip(dates, dates[1:])]
         med = statistics.median(gaps) if gaps else 0
-        found = next((c for c in DEPOSIT_CADENCES if c[1][0] <= med <= c[1][1]), None)
+        # Pay on two fixed days of the month (the 15th and the last day) is told apart from a fortnight first, as for bills.
+        pair = paired_days(dates)
+        found = ("twice a month", (13, 17), None, 4) if pair else next((c for c in DEPOSIT_CADENCES if c[1][0] <= med <= c[1][1]), None)
         amounts = [t["amount_cents"] for t in rows]
         recent_amounts = amounts[-4:]
         typical = int(statistics.median(recent_amounts))
@@ -180,8 +182,9 @@ def deposit_patterns(
             stale = (as_of - last).days > med + grace
         nxt = None
         if steady and not stale:
-            r = {"interval_days": interval_days, "interval_months": interval_months, "day_of_month": dom}
-            candidate = next_charge(r, last)
+            r = {"interval_days": interval_days, "interval_months": interval_months, "day_of_month": dom,
+                 **({"days_of_month": list(pair)} if pair else {})}
+            candidate = next_charge(r, last + timedelta(days=PAIRED_SHIFT_DAYS) if pair else last)
             while candidate < as_of:
                 candidate = next_charge(r, candidate)
             nxt = candidate.isoformat()
@@ -269,7 +272,7 @@ def goals(o: dict, txns: list[dict], goal_list: list[dict]) -> list[dict]:
             continue
         spent = -sum(t["amount_cents"] for t in txns if start.isoformat() <= t["date"] <= as_of.isoformat() and t["amount_cents"] < 0 and counts_as_flow(t)
                      and (cat or sub) and _matches(t, cat, sub))
-        pace = int(spent / day * days_in) if day else spent
+        pace = spent * days_in // day if day else spent   # integer cents: float division lost a cent on some days
         out.append({**g, "spent_cents": spent, "pace_cents": pace, "left_cents": cents - spent,
                     "status": "over" if spent > cents else "at_risk" if pace > cents else "on_track",
                     "label": str(g.get("label") or CATEGORY_NAMES.get(cat or "", "Spending"))[:60]})

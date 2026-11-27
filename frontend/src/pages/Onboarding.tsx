@@ -23,7 +23,7 @@ export default function Onboarding({ member, canLink, busy, error, onDismiss, on
        [Wallet, "See what's safe to spend", "Bills, taxes and a cushion are set aside first. What's left is yours to spend."],
        [BellRing, "Get a heads-up before money runs short", "Before a bill your cash can't cover, when a price goes up, when money comes in."]];
   return (
-    <div className="min-h-dvh bg-[#f6f9fc]">
+    <div className="min-h-dvh bg-muted/50">
       <header className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5">
         <Brand />
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onSignOut}>{zh ? "退出" : "Sign out"}</Button>
@@ -42,7 +42,7 @@ export default function Onboarding({ member, canLink, busy, error, onDismiss, on
           {steps.map(([Icon, t, b], i) => (
             <motion.li key={String(t)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.1, duration: 0.5, ease }}
               className="flex gap-4 rounded-2xl border bg-card p-5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-positive">
                 <Icon className="size-5" />
               </span>
               <div>

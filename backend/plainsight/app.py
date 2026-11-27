@@ -21,13 +21,14 @@ from pydantic import BaseModel, Field
 
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 
 from .config import env
-from . import ai, alerts, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
+from . import ai, alerts, clock, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
-app = FastAPI(title="Plainsight", docs_url="/api/docs", openapi_url="/api/openapi.json")
+# The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
+# are disabled, and /api/docs and /api/openapi.json answer only when PLAINSIGHT_API_DOCS=1 (see api_docs below).
+app = FastAPI(title="Plainsight", docs_url=None, redoc_url=None, openapi_url=None)
 _HERE = Path(__file__).resolve()
 STATIC = Path(env("STATIC") or next(
     (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[2] / "public", _HERE.parents[1] / "public") if (p / "index.html").exists()),
@@ -41,10 +42,17 @@ app.include_router(_jobs.router)
 app.include_router(_billing.router)
 
 _WEBHOOK_PATHS = frozenset({"/api/stripe/webhook", "/api/dodo/webhook", "/api/plaid/webhook"})
+# Responses that carry one person's money: a browser, proxy or CDN must never keep a copy.
+_PRIVATE_PATHS = ("/api/me/", "/api/overview", "/api/ask")
+
+
+def _private(path: str) -> bool:
+    return path == "/api/me" or path.startswith(_PRIVATE_PATHS)
 
 
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
+    clock.set_client_date(request.headers.get("x-client-date"))   # "today" is the visitor's calendar day, not the server's
     # Block cross-site state changes carrying a session cookie (protects cookie-auth mutations like logout/prefs/billing).
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path not in _WEBHOOK_PATHS:
         if request.cookies.get(_auth.SESSION_COOKIE) or request.url.path == "/api/auth/logout":
@@ -60,7 +68,28 @@ async def security_middleware(request: Request, call_next):
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if _private(request.url.path):
+        resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+def _api_docs_on() -> bool:
+    return env("API_DOCS") == "1"
+
+
+@app.get("/api/openapi.json", include_in_schema=False)
+def openapi_schema():
+    if not _api_docs_on():
+        return error(404, "not_found", "Not found.")
+    return JSONResponse(app.openapi())
+
+
+@app.get("/api/docs", include_in_schema=False)
+def api_docs():
+    if not _api_docs_on():
+        return error(404, "not_found", "Not found.")
+    from fastapi.openapi.docs import get_swagger_ui_html
+    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Plainsight API")
 
 
 class AnalyzeRequest(BaseModel):
@@ -177,7 +206,7 @@ def demo_snapshot(persona_id: str, response: Response):
     """The small, live snapshot behind the landing-page hero: enough to be truthful without shipping a whole overview."""
     if persona_id not in synthetic.PERSONAS:
         return error(404, "not_found", "Unknown demo household.")
-    key = (persona_id, date.today().isoformat())
+    key = (persona_id, clock.today().isoformat())
     hit = _DEMO_SNAPSHOTS.get(key)
     if hit is None:
         h = households.build(persona_id)
@@ -285,7 +314,7 @@ def demo_ask_examples(persona_id: str, response: Response, lang: str = "en"):
     if persona_id not in synthetic.PERSONAS:
         return error(404, "not_found", "Unknown demo household.")
     lang = "zh" if lang.startswith("zh") else "en"
-    key = (persona_id, lang, date.today().isoformat())
+    key = (persona_id, lang, clock.today().isoformat())
     hit = _DEMO_EXAMPLES.get(key)
     if hit is None:
         h = households.build(persona_id)
@@ -317,9 +346,13 @@ def demo_ask_examples(persona_id: str, response: Response, lang: str = "en"):
 
 
 @app.post("/api/analyze")
-def analyze(req: AnalyzeRequest):
+def analyze(req: AnalyzeRequest, request: Request):
+    # The model (inflow labels, reworded explanations) is metered here exactly as in Ask; past the budget, or with
+    # no key, the same request runs on rules and templates and never fails.
+    use_llm = ai.enabled() and llm_allowed(client_ip(request))
     try:
-        return service.run(req.source, req.persona_id, req.csv_text, req.settings, req.overrides, linked=req.transactions, linked_currency=req.currency)
+        return service.run(req.source, req.persona_id, req.csv_text, req.settings, req.overrides, linked=req.transactions, linked_currency=req.currency,
+                           use_llm=use_llm)
     except csvimport.CsvError as exc:
         return error(422, "csv_invalid", str(exc), exc.details, zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
     except engine.InsufficientHistory as exc:
@@ -362,10 +395,27 @@ def plaid_status():
     return {"enabled": plaid.enabled(), "env": plaid.env(), "sandbox_banks": list(plaid.SANDBOX_BANKS)}
 
 
+# A real bank is linked to an account and nowhere else (owner decision, 2026-11-28). The browser used to be handed a
+# sealed connection it could present again later, which made that blob a bearer token for someone's transactions:
+# anything able to read the page's storage could replay it. Now no route gives a visitor a connection, and no route
+# reads bank data from one. Banks linked the old way are moved into an account by POST /api/me/connect {sealed}, or
+# disconnected with /api/plaid/remove.
+ACCOUNT_REQUIRED = ("Create an account first. Your bank link is kept sealed with your account, never in the browser.",
+                    {"message_zh": "先创建账户。银行连接会加密保存在你的账户里，不留在浏览器。"})
+
+
+def account_required() -> JSONResponse:
+    return error(401, "account_required", ACCOUNT_REQUIRED[0], zh=ACCOUNT_REQUIRED[1])
+
+
 @app.post("/api/plaid/link_token")
 def plaid_link_token(request: Request):
-    if not connect_allowed(client_ip(request)):
+    if not _auth.current_user(request):
+        return account_required()
+    ip = client_ip(request)
+    if not connect_allowed(ip):
         return error(429, "rate_limited", "Too many bank link attempts from here in the last hour. Try again later.")
+    _connects.setdefault(ip, []).append(time.time())   # every Link session opened counts toward the hourly cap
     try:
         return {"link_token": plaid.link_token(f"plainsight-{uuid.uuid4().hex[:12]}")}
     except plaid.PlaidError as exc:
@@ -378,26 +428,13 @@ _connects: dict[str, list[float]] = {}
 
 
 def connect_allowed(ip: str) -> bool:
-    """Best-effort hourly cap on new Plaid Items per client and per server instance. Only created Items count."""
+    """Best-effort hourly cap on Plaid Link sessions per client and per server instance."""
     now = time.time()
     for k in list(_connects):
         _connects[k] = [t for t in _connects[k] if now - t < 3600]
         if not _connects[k]:
             del _connects[k]
     return len(_connects.get(ip, [])) < CONNECT_LIMIT_PER_IP and sum(map(len, _connects.values())) < CONNECT_LIMIT_TOTAL
-
-
-def reserve_connect(ip: str) -> float:
-    """Claim a slot before talking to Plaid so overlapping links can't outrun the cap."""
-    stamp = time.time()
-    _connects.setdefault(ip, []).append(stamp)
-    return stamp
-
-
-def release_connect(ip: str, stamp: float) -> None:
-    """Give the slot back when no Item was created."""
-    if stamp in _connects.get(ip, []):
-        _connects[ip].remove(stamp)
 
 
 def client_ip(request: Request) -> str:
@@ -407,43 +444,8 @@ def client_ip(request: Request) -> str:
 
 @app.post("/api/plaid/connect")
 def plaid_connect(req: TokenRequest, request: Request):
-    """Exchange a Link public token, or (Sandbox only) create one for a test bank without opening Link."""
-    ip = client_ip(request)
-    if not connect_allowed(ip):
-        return error(429, "rate_limited", "Too many banks linked from here in the last hour. Try again later or disconnect some first.")
-    slot = reserve_connect(ip)
-    created = False
-    try:
-        public_token = req.public_token
-        if not public_token:
-            if plaid.env() != "sandbox" or not any(b["id"] == req.institution_id for b in plaid.SANDBOX_BANKS):
-                return error(400, "bad_request", "Pick one of the Sandbox test banks.")
-            public_token = plaid.sandbox_public_token(req.institution_id)
-        synthetic = not req.public_token
-        access, item_id = plaid.exchange(public_token)
-        created = True
-        inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
-        linked = []
-        for sealed in req.existing:
-            try:
-                linked.append(vault.unseal(sealed).get("inst"))
-            except vault.SealError:
-                pass
-        if inst_id and inst_id in linked:
-            try:
-                plaid.remove(access)
-            except plaid.PlaidError:
-                pass
-            name = plaid.institution(inst_id)["name"]
-            return error(409, "already_linked", f"{name} is already linked. Plainsight keeps one connection per bank so nothing is counted twice.")
-        plaid.transactions(access, wait_seconds=30, settle_new=True)
-        inst = plaid.institution(inst_id)
-        return {"connection": vault.seal({"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "w": inst.get("url"), "s": synthetic}), "institution": inst["name"]}
-    except plaid.PlaidError as exc:
-        return plaid_error(exc)
-    finally:
-        if not created:
-            release_connect(ip, slot)
+    """Retired: this used to hand the browser a sealed bank connection. Members link through /api/me/connect."""
+    return account_required()
 
 
 @app.post("/api/plaid/remove")
@@ -529,26 +531,13 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                 cat, sub = money.categorize(t.description, t.amount_cents)
                 rows.append({"id": t.id, "account_id": "csv", "date": t.date.isoformat(), "name": t.description, "merchant": None,
                              "amount_cents": t.amount_cents, "category": cat, "subcategory": sub, "pending": False})
-            o = money.overview([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, date.today(),
+            o = money.overview([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, clock.today(),
                                settings=req.safe_settings())
             o["source"] = {"kind": "csv", "balance_known": bal is not None, "notes": notes[:5]}
         else:
-            if not req.connections:
-                return error(400, "bad_request", "No bank connected yet.")
-            def fetch(sealed: str):
-                """One bank's data, or the error that bank alone hit; a broken bank never hides the others."""
-                try:
-                    conn = vault.unseal(sealed)
-                except vault.SealError as exc:
-                    return None, exc
-                try:
-                    return conn, (plaid.accounts(conn["a"]), plaid.transactions(conn["a"]), plaid.recurring(conn["a"]))
-                except plaid.PlaidError as exc:
-                    return conn, exc
-
-            with ThreadPoolExecutor(max_workers=len(req.connections)) as pool:
-                fetched = list(pool.map(fetch, req.connections))
-            o = plaid_overview(fetched, settings=req.safe_settings())
+            # Bank data is read for a signed-in member only (/api/me/overview): a connection presented by a browser
+            # is never accepted here, however validly it is sealed.
+            return account_required()
         if req.source == "demo":
             o["smoothing_rows"] = None
         if req.hidden:
@@ -599,7 +588,7 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
         insts.append({**base, "accounts": len(a)})
     if edit:
         edit(rows)
-    o = money.overview(accounts, rows, insts, money.primary_currency(accounts), as_of or date.today(), streams, settings=settings)
+    o = money.overview(accounts, rows, insts, money.primary_currency(accounts), as_of or clock.today(), streams, settings=settings)
     o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
     return o
 
@@ -618,7 +607,7 @@ def get_evals():
 
 @app.get("/api/sample.csv")
 def sample():
-    text = csvimport.sample_csv(synthetic.generate("maya", date.today()))
+    text = csvimport.sample_csv(synthetic.generate("maya", clock.today()))
     return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=plainsight-sample.csv"})
 
 
@@ -631,9 +620,15 @@ async def unhandled(request: Request, exc: Exception):
 if STATIC.exists():
     app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
+    # The pages the web app itself knows. Any other address gets the app shell too (it draws the "no page here"
+    # screen), but with a 404, so a mistyped link, a crawler or an uptime check is told the truth.
+    PAGES = frozenset({"", "zh", "privacy", "terms", "zh/privacy", "zh/terms"})
+
     @app.get("/{path:path}")
     def spa(path: str):
         target = STATIC / path
         if path and target.is_file() and STATIC in target.resolve().parents:
             return FileResponse(target)
-        return FileResponse(STATIC / "index.html")
+        if path.startswith("api/"):
+            return error(404, "not_found", "Not found.")
+        return FileResponse(STATIC / "index.html", status_code=200 if path.strip("/") in PAGES else 404)

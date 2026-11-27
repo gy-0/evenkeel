@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from . import clock
 from . import classify, csvimport, engine, explain, synthetic
 from .models import LABEL_NAMES, LABELS, Txn
 
@@ -37,7 +38,8 @@ def settings_from(raw: dict | None, persona: synthetic.Persona | None, inferred_
 
 
 def run(source: str, persona_id: str | None, csv_text: str | None, settings: dict | None, overrides: dict | None, today: date | None = None,
-        linked: list[dict] | None = None, linked_currency: str | None = None) -> dict:
+        linked: list[dict] | None = None, linked_currency: str | None = None, use_llm: bool = True) -> dict:
+    """`use_llm=False` keeps the whole run on rules and templates: no model labels an inflow or rewords an explanation."""
     persona = None
     notes: list[str] = []
     meta: dict = {}
@@ -45,7 +47,7 @@ def run(source: str, persona_id: str | None, csv_text: str | None, settings: dic
         persona = synthetic.PERSONAS.get(persona_id or "")
         if not persona:
             raise ValueError("Unknown demo persona")
-        as_of = today or date.today()
+        as_of = today or clock.today()
         txns = synthetic.generate(persona.id, as_of)
     elif source == "csv":
         txns, notes, meta = csvimport.parse(csv_text or "")
@@ -55,24 +57,24 @@ def run(source: str, persona_id: str | None, csv_text: str | None, settings: dic
                     None if r.get("balance_cents") is None else int(r["balance_cents"])) for r in (linked or [])]
         if not txns:
             raise ValueError("No checking-account transactions to analyze yet.")
-        as_of = today or date.today()
+        as_of = today or clock.today()
         meta = {"currency": linked_currency or "USD"}
     else:
         raise ValueError("source must be 'demo', 'csv' or 'linked'")
 
     s = settings_from(settings, persona, "CA" if meta.get("currency") == "CAD" else None)
-    rows = classify.classify_all(txns, overrides)
+    rows = classify.classify_all(txns, overrides, use_ai=use_llm)
     result = engine.analyze(rows, s, as_of)
     if source in ("csv", "linked") and txns:
         last = max(t.date for t in txns)
-        age = ((today or date.today()) - last).days
+        age = ((today or clock.today()) - last).days
         if age > 21:
             result["warnings"].insert(0, {"code": "stale", "message": f"This file ends on {last:%b %-d, %Y}, {age} days ago, so every date and number here is as of then. Export through today for a current paycheck."})
     currency = persona.currency if persona else ("CAD" if s.country == "CA" else "USD")
     result["explanations"] = {
-        "paycheck": explain.paycheck(result, currency),
-        "runway": explain.runway(result, currency),
-        "backtest": explain.backtest(result, currency),
+        "paycheck": explain.paycheck(result, currency, use_ai=use_llm),
+        "runway": explain.runway(result, currency, use_ai=use_llm),
+        "backtest": explain.backtest(result, currency, use_ai=use_llm),
     }
     result["source"] = {"kind": source, "persona": persona.__dict__ if persona else None, "currency": currency, "parse_notes": notes[:5], "import": meta or None}
     result["warnings"] = [{"code": "import_note", "message": n} for n in notes[:5]] + result["warnings"]

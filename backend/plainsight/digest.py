@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from .money import counts_as_flow, is_income
+
 
 def _m(cents: int, cur: str) -> str:
     sym = "$" if cur == "USD" else "C$" if cur == "CAD" else f"{cur} "
@@ -24,8 +26,13 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
     today = date.fromisoformat(o["as_of"])
     week_end = week_start + timedelta(days=7)
 
-    spent = sum(-t["amount_cents"] for t in o["transactions"] if week_start.isoformat() <= t["date"] < week_end.isoformat() and t["amount_cents"] < 0)
-    income = sum(t["amount_cents"] for t in o["transactions"] if week_start.isoformat() <= t["date"] < week_end.isoformat() and t["amount_cents"] > 0 and t.get("income", True))
+    # The week's money in and out, by the one definition every other screen uses: transfers, card payoffs and pending
+    # rows are neither (counts_as_flow), income is what is_income says it is, and a refund takes away from spending.
+    # Only the overview's own currency is added up; another currency is never summed in unconverted.
+    week = [t for t in o["transactions"] if week_start.isoformat() <= t["date"] < week_end.isoformat()
+            and (t.get("currency") or cur) == cur and counts_as_flow(t)]
+    income = sum(t["amount_cents"] for t in week if is_income(t))
+    spent = -sum(t["amount_cents"] for t in week if not is_income(t))
     bills = [u for u in o["upcoming"] if today.isoformat() <= u["next_date"] <= (today + timedelta(days=7)).isoformat()]
     bills_total = sum(b["amount_cents"] for b in bills)
 

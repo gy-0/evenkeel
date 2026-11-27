@@ -77,9 +77,9 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
             )}
             <List rows={subs} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} trimKeys={trimKeys} onToggleTrim={toggleTrim} empty={L("No subscriptions found.", "没有找到订阅。")} />
             {trimmed.length > 0 && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0a2540] px-5 py-4 text-white shadow-raise" role="status" aria-live="polite">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-ink px-5 py-4 text-white shadow-raise" role="status" aria-live="polite">
                 <div>
-                  <p className="text-xs font-medium text-emerald-300">
+                  <p className="text-xs font-medium text-white/60">
                     {zh ? `如果取消 · ${trimmed.length} 项订阅` : `What-if savings · ${trimmed.length} ${trimmed.length === 1 ? "subscription" : "subscriptions"}`}
                   </p>
                   <p className="mt-1 flex items-baseline gap-2.5">
@@ -89,7 +89,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {trimmed[0]?.merchant_info?.manage_url && (
-                    <Button asChild size="sm" className="rounded-full bg-emerald-400 text-[#0a2540] hover:bg-emerald-300">
+                    <Button asChild size="sm" className="rounded-full bg-white text-[oklch(0.2_0.006_70)] hover:bg-white/90">
                       <a href={trimmed[0].merchant_info.manage_url} target="_blank" rel="noopener noreferrer">
                         {zh ? `打开 ${merchantName(trimmed[0].merchant, zh)}` : `Open ${merchantName(trimmed[0].merchant, zh)}`} <ArrowUpRight />
                       </a>
@@ -156,16 +156,14 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
               onClick={() => has && setPicked(d.iso)}
               title={has ? `${day(d.iso, false)}: ${money(d.total, cur, true)}` : day(d.iso, false)}
               className={cn(
-                "flex h-10 flex-col items-center justify-center rounded-lg border text-xs transition-colors",
+                "flex h-10 flex-col items-center justify-center rounded-[10px] border text-xs transition-colors",
                 !has && "border-transparent bg-muted/35 text-muted-foreground/50",
-                has && !active && (heavy
-                  ? "border-amber-300/70 bg-amber-50/70 font-semibold text-amber-900 hover:bg-amber-100/70 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200"
-                  : "border-emerald-300/60 bg-emerald-50/60 font-medium text-emerald-900 hover:bg-emerald-100/70 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-200"),
-                active && "border-foreground bg-foreground font-semibold text-background dark:border-emerald-400 dark:bg-emerald-400 dark:text-[#061523]",
+                has && !active && cn("border-transparent bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.06)] hover:bg-muted", heavy ? "font-semibold" : "font-medium"),
+                active && "border-foreground bg-foreground font-semibold text-background",
               )}
             >
               <span className="tnum leading-none">{d.dayNum}</span>
-              {has && <span className={cn("mt-1 size-1 rounded-full", active ? "bg-background dark:bg-[#061523]" : heavy ? "bg-amber-500" : "bg-emerald-500")} />}
+              {has && <span className={cn("mt-1 size-1 rounded-full", active ? "bg-background" : heavy ? "bg-foreground" : "bg-foreground/40")} />}
             </button>
           );
         })}
@@ -214,7 +212,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
           const rk = key(r);
           const trimmed = !!trimKeys?.includes(rk);
           return (
-          <li key={rk} className={cn("flex items-center gap-2.5 py-3 transition-colors hover:bg-muted/30 sm:gap-3", next ? "px-4" : "px-2", trimmed && "bg-emerald-50/40 dark:bg-emerald-400/[0.06]")}>
+          <li key={rk} className={cn("flex items-center gap-2.5 py-3 transition-colors hover:bg-muted/30 sm:gap-3", next ? "px-4" : "px-2", trimmed && "bg-muted/60")}>
             {onToggleTrim && (
               <button
                 type="button"
@@ -223,9 +221,9 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
                 aria-label={zh ? `模拟取消 ${merchantName(r.merchant, zh)}` : `Simulate cancelling ${merchantName(r.merchant, zh)}`}
                 onClick={() => onToggleTrim(rk)}
                 className={cn(
-                  "flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors",
+                  "relative flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors before:absolute before:-inset-2.5 before:content-['']",
                   trimmed
-                    ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-400 dark:text-[#061523]"
+                    ? "border-foreground bg-foreground text-background"
                     : "border-input bg-background hover:border-foreground/40",
                 )}
               >
@@ -239,7 +237,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
                 <span className={cn("flex items-center gap-2 truncate text-sm font-medium", trimmed && "line-through opacity-60")}>
                   {merchantName(r.merchant, zh)}
                   {r.price_change && !ignored && (
-                    <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-amber-50 text-[11px] text-amber-700 dark:bg-amber-400/10 dark:text-amber-300"><TrendingUp className="size-3" />{zh ? `原价 ${money(r.price_change.from_cents, cur, true)}` : `Up from ${money(r.price_change.from_cents, cur, true)}`}</Badge>
+                    <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-muted text-[11px] text-warning"><TrendingUp className="size-3" />{zh ? `原价 ${money(r.price_change.from_cents, cur, true)}` : `Up from ${money(r.price_change.from_cents, cur, true)}`}</Badge>
                   )}
                 </span>
                 <span className="block truncate text-xs capitalize text-muted-foreground">
@@ -325,9 +323,9 @@ function RecurringSheet({ r, d, zh, ignored, onClose, onToggle }: { r: Recurring
               </section>
 
               {r.price_change && (
-                <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-400/20 dark:bg-amber-400/10">
-                  <p className="flex items-center gap-2 text-sm font-medium text-amber-900 dark:text-amber-100"><TrendingUp className="size-4" />{L("Price rise", "涨价了")}</p>
-                  <p className="mt-2 text-sm leading-relaxed text-amber-900/85 dark:text-amber-100/85">
+                <section className="rounded-2xl bg-muted p-4">
+                  <p className="flex items-center gap-2 text-sm font-medium"><TrendingUp className="size-4 text-warning" />{L("Price rise", "涨价了")}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-foreground/80">
                     {zh
                       ? `${day(r.price_change.date, false)}从 ${money(r.price_change.from_cents, cur, true)} 涨到 ${money(r.price_change.to_cents, cur, true)}${rise > 0 ? `，涨了 ${rise}%` : ""}。`
                       : `${money(r.price_change.from_cents, cur, true)} → ${money(r.price_change.to_cents, cur, true)} on ${day(r.price_change.date, false)}${rise > 0 ? `, up ${rise}%` : ""}.`}

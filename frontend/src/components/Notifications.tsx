@@ -27,7 +27,7 @@ export default function NotificationBell() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="relative" aria-label={zh ? (unread ? `${unread} 条新提醒` : "提醒") : unread ? `${unread} new alerts` : "Alerts"}>
           <Bell />
-          {unread > 0 && <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-semibold text-white">{unread}</span>}
+          {unread > 0 && <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-negative text-[10px] font-semibold text-white">{unread}</span>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 p-0">

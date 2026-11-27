@@ -33,7 +33,12 @@ test("pricing only promises the planned Free and Plus differences", async ({ pag
   await page.goto("/");
   await expect(page.locator("#pricing")).toContainText("10 Ask answers a month");
   await expect(page.locator("#pricing")).toContainText("Unlimited Ask");
-  await expect(page.locator("#pricing")).toContainText("14-day free trial. Nothing is charged before it ends.");
+  // Billing isn't configured here, so the page must say Plus isn't on sale, and must not promise a trial,
+  // an email summary (not built) or a button that sells it.
+  await expect(page.locator("#pricing")).toContainText("Plus isn't on sale yet. Everything in Free works today.");
+  await expect(page.locator("#pricing")).toContainText("Coming soon");
+  await expect(page.locator("#pricing")).not.toContainText(/free trial|email summary/i);
+  await expect(page.locator("#pricing").getByRole("button", { name: "Get Plus" })).toHaveCount(0);
   await expect(page.locator("#pricing")).not.toContainText("Share with a partner");
   await expect(page.locator("#product")).not.toContainText("Plus");
 
@@ -94,7 +99,10 @@ test("the FAQ opens with the bank-safety answer visible", async ({ page }) => {
 test("every footer link resolves to a real destination", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "GitHub" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "API reference" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "API reference" })).toHaveCount(0);   // a consumer product has no API page
+  await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy");
+  await expect(page.getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");
+  await expect(page.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "mailto:support@gaoyuan.work");
   const bottom = await page.evaluate(() => {
     window.scrollTo(0, document.body.scrollHeight);
     return window.scrollY;
@@ -204,13 +212,19 @@ test("net worth header: the number, its change over a stated range, and scrubbin
   await expect(fig).toBeVisible();
   const today = await fig.getAttribute("data-value");
   await expect(header.getByText("past 3 months")).toBeVisible();
-  await header.getByRole("button", { name: "1Y" }).click();
-  await expect(header.getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true");
-  await expect(header.getByText("past year")).toBeVisible();
-  const box = (await header.locator(".recharts-surface").first().boundingBox())!;
+  await header.getByRole("button", { name: "Change the period" }).click();
+  await page.getByRole("menuitem", { name: "past year" }).click();
+  await expect(header.getByRole("button", { name: "Change the period" })).toContainText("past year");
+  // The trend opens into the full chart, where a day can be scrubbed.
+  await page.getByTestId("networth-spark").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true");
+  const big = sheet.getByTestId("networth-figure");
+  expect(await big.getAttribute("data-value")).toBe(today);
+  const box = (await sheet.locator(".recharts-surface").first().boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2);
-  await expect.poll(() => fig.getAttribute("data-value")).not.toBe(today);   // the number becomes that day's value
-  await expect(header.getByText("past year")).toHaveCount(0);                // and the period line becomes the date
+  await expect.poll(() => big.getAttribute("data-value")).not.toBe(today);   // the number becomes that day's value
+  await expect(sheet.getByText("past year")).toHaveCount(0);                 // and the period line becomes the date
 });
 
 test("account names stay untruncated on a phone", async ({ page }) => {
@@ -407,15 +421,19 @@ test("goal caps, month spending bars and upcoming bills work interactively", asy
   const quickCap = page.getByText("Quick caps from your spending").locator("..").getByRole("button").first();
   await expect(quickCap).toBeVisible();
   await quickCap.click();
-  await expect(page.getByText("This month, against the caps you set.")).toBeVisible();
+  // The cap is now tracked: what's spent against it, and a way to remove it.
+  await expect(page.getByRole("button", { name: /^Remove .+ goal$/ })).toHaveCount(1);
+  await expect(page.getByText(/\$[\d,]+ of \$[\d,]+/).first()).toBeVisible();
 
   // A spending category under Money → Months jumps straight to Transactions filtered to it
   await page.goto("/?demo=maya&tab=money&view=months");
   await page.getByLabel("This month's spending").getByRole("button", { name: /Food & drink/ }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+  // Clearing sits with the filters themselves.
+  const clear = page.getByRole("group", { name: /Quick transaction filters/ }).getByRole("button", { name: "Clear", exact: true });
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(clear).toHaveCount(0);
 
   // An upcoming bill on Today opens its detail sheet directly
   await nav(page, "Today").click();
@@ -481,7 +499,11 @@ test("Plan ranks every money move; Today shows only the first", async ({ page })
   await expect(panel).toContainText("Your next best money moves");
   await expect(panel).toContainText("Put idle checking cash to work");
   await expect(panel).toContainText("Potential yearly impact");
+  // A move opens in place with what it's worth, then leads to where it's done.
   await panel.getByRole("button", { name: /Put idle checking cash to work/ }).click();
+  const move = page.getByRole("dialog");
+  await expect(move).toContainText("Worth about");
+  await move.getByRole("button", { name: "Take me there" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Debt & idle cash" })).toBeVisible();
 });
 
@@ -595,8 +617,10 @@ test("Ask sends real data and promises no aliases anywhere", async ({ page }) =>
 test("Today's safe-to-spend sets bills and a cushion aside first", async ({ page }) => {
   await page.goto("/?demo=maya");
   const hero = page.getByTestId("safe-hero");
-  await expect(hero).toContainText(/set aside: bills[  ]\$[\d,]+/i);
-  await expect(hero).toContainText(/cushion[  ]\$[\d,]+/);
+  // The cash is shown split: what's safe, and what is set aside first.
+  await expect(hero).toContainText(/Your \$[\d,]+ of cash, split/);
+  await expect(hero).toContainText(/Bills\s*\$[\d,]+/);
+  await expect(hero).toContainText(/Cushion\s*\$[\d,]+/);
 });
 
 test("the Chinese home is Chinese all the way down", async ({ page }) => {
@@ -604,7 +628,8 @@ test("the Chinese home is Chinese all the way down", async ({ page }) => {
   await page.goto("/?demo=maya");
   await expect(page.getByRole("heading", { level: 1, name: /能放心花/ })).toBeVisible();
   await expect(page.getByText("需要你处理")).toBeVisible();
-  await expect(page.getByText(/已留好：账单/)).toBeVisible();  // zh pairs use a full-width space-free join
+  await expect(page.getByTestId("safe-hero")).toContainText(/账单\s*\$[\d,]+/);
+  await expect(page.getByTestId("safe-hero")).toContainText(/安全垫\s*\$[\d,]+/);
   await expect(page.locator("main")).not.toContainText(/Needs you|Before you buy|Safe to spend|set aside|Quick caps|The next two weeks/);
 });
 
