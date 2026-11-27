@@ -153,6 +153,12 @@ def parse_period(q: str) -> tuple[str, int]:
         n = int(m.group(1)) * {"day": 1, "week": 7, "month": 30}[m.group(2)]
         return ("last_30" if n <= 45 else "last_90"), days
     m = re.search(r"(?:过去|最近)\s*(\d{1,3})\s*(天|周|个?月)", s)
+    if not m:
+        zm = re.search(r"(?:过去|最近)\s*([一两二三四五六七八九十])\s*(天|周|个?月)", s)
+        if zm:
+            zn = {"一": 1, "两": 2, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}[zm.group(1)]
+            n = zn * {"天": 1, "周": 7, "月": 30, "个月": 30}[zm.group(2)]
+            return ("last_30" if n <= 45 else "last_90"), days
     if m:
         n = int(m.group(1)) * {"天": 1, "周": 7, "月": 30, "个月": 30}[m.group(2)]
         return ("last_30" if n <= 45 else "last_90"), days
