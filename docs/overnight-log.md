@@ -2,6 +2,12 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 89 — Chinese numeral periods: 过去三个月， 最近两周 parse as real windows
+
+**Why.** 过去三个月 — a natural way to ask for a quarter — parsed to nothing and answered with this month. Chinese numerals in relative periods now resolve.
+
+**Verified.** Backend 466 passed (semantic eval 228 → 234 lines), E2E 108 passed. Deployed.
+
 ## Batch 88 — "How much did I spend in October" stops answering about this month
 
 **Why.** A named month parsed to nothing: the question fell back to this_month and the user got November's partial figures under October's name — the wrong window wearing the right month's name.
