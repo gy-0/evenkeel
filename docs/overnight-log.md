@@ -2,6 +2,22 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 73 — Seven more natural questions reach their deterministic answer
+
+**Why.** A wider miss-hunt battery: each miss was a real user losing the deterministic answer to the model's mood. "When does stripe pay me" — the freelancer's most natural income question — fell to spending. "Am I saving enough" fell to help. "Is it ok if I buy coffee every day" — a habit question, the heart of the product — fell to spending.
+
+**What changed.** Merchant income-timing is now a deterministic route (when does X pay me / X什么时候到账); saving-enough joins the health intent; everyday-habit questions join afford. The evals are honest about household data: a stripe-timing question only routes when stripe exists in that household's history.
+
+**Verified.** Backend 358 passed (semantic eval 105 → 126 lines), E2E 108 passed. Deployed.
+
+## Batch 72 — "What does my credit card cost me" reaches the interest answer
+
+**Why.** The most natural way to ask what a card costs carried no interest keyword, so the rules sent it to spending — a grocery breakdown in answer to a question about debt.
+
+**What changed.** The interest route hears cost/costing beside a card; fifteen semantic evals pin it in both languages across all three households.
+
+**Verified.** Backend 341 passed, E2E 108 passed. Deployed.
+
 ## Batch 71 — The weekly digest renders now, waiting only on the provider key
 
 **Why.** The pricing page promises Plus members a daily or weekly email summary, and the promise has been undeliverable: no provider key exists. What can be built without one is everything except the send button.
