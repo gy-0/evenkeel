@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
-import { Lightbulb } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronDown, Lightbulb } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { day, money, month, pretty } from "@/format";
 import { cn } from "@/lib/utils";
@@ -7,12 +8,16 @@ import { getAppLang } from "@/i18n";
 import { zhMeterMark, zhWidget } from "@/widget-zh";
 
 /** The fixed visual templates Ask can answer with. The server fills the numbers; the model only picks which to show. */
-export type Card =
-  | { id: string; type: "bars"; title: string; note?: string; rows: { label: string; cents: number; highlight?: boolean; muted?: boolean; mark_cents?: number | null; logo?: string | null }[] }
+type Zh = { title_zh?: string; note_zh?: string };
+export type TxnRow = { id: string; date: string; label: string; statement: string; category: string; category_zh?: string; account: string; cents: number; logo?: string | null };
+export type Card = (
+  | { id: string; type: "bars"; title: string; note?: string; rows: { label: string; label_zh?: string; cents: number; highlight?: boolean; muted?: boolean; mark_cents?: number | null; logo?: string | null }[] }
   | { id: string; type: "meter"; title: string; before: number; after: number | null; max: number; marks: number[]; unit: string }
   | { id: string; type: "split"; title: string; total: number; note?: string; parts: { label: string; cents: number }[] }
   | { id: string; type: "timeline"; title: string; rows: { date: string; label: string; cents: number; logo?: string | null }[] }
-  | { id: string; type: "trend"; title: string; rows: { label: string; cents: number; partial?: boolean }[] };
+  | { id: string; type: "trend"; title: string; rows: { label: string; cents: number; partial?: boolean }[] }
+  | { id: string; type: "txns"; title: string; rows: TxnRow[]; count: number }
+) & Zh;
 
 const ease = [0.25, 1, 0.5, 1] as const;
 const grow = (i: number, live: boolean) => ({ initial: live ? { scaleX: 0 } : false, animate: { scaleX: 1 }, transition: { delay: live ? 0.15 + i * 0.07 : 0, duration: 0.7, ease } });
@@ -25,13 +30,14 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
     <div className={cn("mt-4 grid gap-3", cards.length > 1 && "sm:grid-cols-2")}>
       {cards.map((c, i) => (
         <motion.section key={c.id} initial={live ? { opacity: 0, y: 10 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: live ? 0.35 + i * 0.12 : 0, duration: 0.45, ease }}
-          className={cn("answer-card rounded-xl border bg-card p-4 shadow-[0_1px_2px_rgba(10,37,64,0.04)]", cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1 && "sm:col-span-2")}>
-          <h4 className="mb-3 text-xs font-semibold text-muted-foreground">{t(c.title)}</h4>
-          {c.type === "bars" && <Bars c={c} cur={cur} live={live} t={t} />}
+          className={cn("answer-card rounded-xl border bg-card p-4 shadow-[0_1px_2px_rgba(10,37,64,0.04)]", ((cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1) || cards.some((x) => x.type === "txns")) && "sm:col-span-2")}>
+          <h4 className="mb-3 text-xs font-semibold text-muted-foreground">{zh && c.title_zh ? c.title_zh : t(c.title)}</h4>
+          {c.type === "bars" && <Bars c={c} cur={cur} live={live} t={t} zh={zh} />}
           {c.type === "meter" && <Meter c={c} live={live} zh={zh} />}
           {c.type === "split" && <Split c={c} cur={cur} live={live} t={t} />}
           {c.type === "timeline" && <Timeline c={c} cur={cur} />}
           {c.type === "trend" && <Trend c={c} cur={cur} live={live} />}
+          {c.type === "txns" && <Txns c={c} cur={cur} zh={zh} />}
         </motion.section>
       ))}
     </div>
@@ -47,7 +53,7 @@ export function Tip({ text }: { text: string }) {
   );
 }
 
-function Bars({ c, cur, live, t }: { c: Extract<Card, { type: "bars" }>; cur: string; live: boolean; t: (x: string) => string }) {
+function Bars({ c, cur, live, t, zh }: { c: Extract<Card, { type: "bars" }>; cur: string; live: boolean; t: (x: string) => string; zh: boolean }) {
   const max = Math.max(...c.rows.map((r) => Math.max(Math.abs(r.cents), r.mark_cents ?? 0)), 1);
   return (
     <div className="space-y-2.5">
@@ -55,7 +61,7 @@ function Bars({ c, cur, live, t }: { c: Extract<Card, { type: "bars" }>; cur: st
         <div key={r.label + i}>
           <div className="mb-1 flex items-center justify-between gap-3 text-[13px]">
             <span className={cn("flex min-w-0 items-center gap-2 truncate", r.highlight ? "font-medium" : "text-muted-foreground")}>
-              {r.logo !== undefined && <MerchantLogo name={r.label} logo={r.logo} size="sm" className="size-5" />}{pretty(t(r.label))}
+              {r.logo !== undefined && <MerchantLogo name={r.label} logo={r.logo} size="sm" className="size-5" />}{zh && r.label_zh ? r.label_zh : pretty(t(r.label))}
             </span>
             <span className={cn("tnum shrink-0", r.highlight ? "font-semibold" : "text-muted-foreground")}>{money(r.cents, cur, true)}</span>
           </div>
@@ -66,7 +72,77 @@ function Bars({ c, cur, live, t }: { c: Extract<Card, { type: "bars" }>; cur: st
           </div>
         </div>
       ))}
-      {c.note && <p className="pt-1 text-[11px] text-muted-foreground">{t(c.note)}</p>}
+      {c.note && <p className="pt-1 text-[11px] text-muted-foreground">{zh && c.note_zh ? c.note_zh : t(c.note)}</p>}
+    </div>
+  );
+}
+
+/** Every transaction behind a spending total: sort it, filter it by category, open a row for the statement line. */
+function Txns({ c, cur, zh }: { c: Extract<Card, { type: "txns" }>; cur: string; zh: boolean }) {
+  const [sort, setSort] = useState<"amount" | "date">("amount");
+  const [cat, setCat] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const catName = (r: TxnRow) => (zh && r.category_zh ? r.category_zh : r.category);
+  const cats = useMemo(() => {
+    const by = new Map<string, number>();
+    for (const r of c.rows) by.set(catName(r), (by.get(catName(r)) ?? 0) - r.cents);
+    return [...by.entries()].sort((a, b) => b[1] - a[1]);
+  }, [c.rows, zh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => {
+    const f = cat ? c.rows.filter((r) => catName(r) === cat) : c.rows;
+    return [...f].sort((a, b) => (sort === "amount" ? a.cents - b.cents : b.date.localeCompare(a.date)));
+  }, [c.rows, cat, sort, zh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = all ? rows : rows.slice(0, 8);
+  const total = -rows.reduce((s, r) => s + r.cents, 0);
+  const chip = (on: boolean) => cn("shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors", on ? "border-[#0a2540] bg-[#0a2540] text-white dark:border-white dark:bg-white dark:text-[#0a2540]" : "text-muted-foreground hover:text-foreground");
+  return (
+    <div data-testid="txns-card">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label={zh ? "按类别筛选" : "Filter by category"}>
+          <button type="button" className={chip(cat === null)} aria-pressed={cat === null} onClick={() => setCat(null)}>{zh ? "全部" : "All"} · {c.rows.length}</button>
+          {cats.map(([name]) => (
+            <button key={name} type="button" className={chip(cat === name)} aria-pressed={cat === name} onClick={() => { setCat(cat === name ? null : name); setOpen(null); }}>{name}</button>
+          ))}
+        </div>
+        <div className="flex shrink-0 gap-1 text-xs" role="group" aria-label={zh ? "排序" : "Sort"}>
+          {(["amount", "date"] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}
+              className={cn("rounded-md px-2 py-1", sort === k ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
+              {k === "amount" ? (zh ? "按金额" : "Largest") : (zh ? "按日期" : "Newest")}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ul className="divide-y">
+        {shown.map((r) => (
+          <li key={r.id}>
+            <button type="button" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}
+              className="flex w-full items-center gap-3 py-2 text-left text-[13px] hover:bg-muted/40">
+              <MerchantLogo name={r.label} logo={r.logo ?? null} size="sm" className="size-6 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{pretty(r.label)}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{day(r.date, false)} · {catName(r)}</span>
+              </span>
+              <span className={cn("tnum shrink-0 whitespace-nowrap", r.cents > 0 ? "text-emerald-600" : "")}>{r.cents > 0 ? "+" : ""}{money(Math.abs(r.cents), cur, true)}</span>
+              <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open === r.id && "rotate-180")} />
+            </button>
+            {open === r.id && (
+              <dl className="mb-2 ml-9 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-muted/40 px-3 py-2 text-[12px]">
+                <dt className="text-muted-foreground">{zh ? "流水原文" : "Statement"}</dt><dd className="break-all">{r.statement}</dd>
+                <dt className="text-muted-foreground">{zh ? "账户" : "Account"}</dt><dd>{r.account}</dd>
+                <dt className="text-muted-foreground">{zh ? "日期" : "Date"}</dt><dd>{day(r.date)}</dd>
+                <dt className="text-muted-foreground">{zh ? "类别" : "Category"}</dt><dd>{catName(r)}</dd>
+                {r.cents > 0 && <><dt className="text-muted-foreground">{zh ? "说明" : "Note"}</dt><dd>{zh ? "退款，已从总额里扣掉" : "A refund, netted against the total"}</dd></>}
+              </dl>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+        <span>{cat ? `${cat} · ` : ""}{zh ? `${rows.length} 笔，合计 ` : `${rows.length} transactions, `}<b className="tnum font-medium text-foreground">{money(total, cur, true)}</b>{c.count > c.rows.length ? (zh ? `（只显示最大的 ${c.rows.length} 笔）` : ` (largest ${c.rows.length} shown)`) : ""}</span>
+        {rows.length > 8 && <button type="button" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400" onClick={() => setAll(!all)}>{all ? (zh ? "收起" : "Show fewer") : (zh ? `显示全部 ${rows.length} 笔` : `Show all ${rows.length}`)}</button>}
+      </div>
     </div>
   );
 }

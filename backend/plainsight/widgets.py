@@ -85,6 +85,11 @@ def build(intent: str, res: dict, o: dict, txns: list[dict], ctx: dict | None = 
 
     if intent == "spending":
         cat, sub = ctx.get("category"), ctx.get("subcategory")
+        rows_in = ctx.get("rows")
+        if rows_in is not None and not (cat or sub) and rows_in:
+            out.append(_period_categories(o, rows_in, ctx))
+        if rows_in:
+            out.append(_transactions(rows_in, ctx))
         if cat or sub:
             rows = []
             for k in range(5, -1, -1):
@@ -93,7 +98,7 @@ def build(intent: str, res: dict, o: dict, txns: list[dict], ctx: dict | None = 
                          and counts_as_flow(t) and _matches(t, cat, sub))
                 rows.append({"label": s.isoformat()[:7], "cents": v, "partial": k == 0})
             out.append({"type": "trend", "title": "The same spending, month by month", "rows": rows})
-        else:
+        elif rows_in is None:
             out.append(_categories(o))
     if intent == "top_categories":
         out.append(_categories(o))
@@ -120,3 +125,41 @@ def _categories(o: dict) -> dict:
     return bars("This month by category, against a usual month",
                 [{"label": c["name"], "cents": c["cents"], "mark_cents": c["prior_avg_cents"] or None} for c in cats],
                 note="The tick marks a usual full month")
+
+
+def _label(ctx: dict) -> tuple[str, str]:
+    """'October 2026' / '2026年10月' for a whole month, else the period as the answer named it."""
+    start, end, when = ctx.get("start"), ctx.get("end"), ctx.get("when") or ""
+    if start and end and start.day == 1 and start.month == end.month and start.year == end.year:
+        return start.strftime("%B %Y"), f"{start.year}年{start.month}月"
+    if start and end and start == end:
+        return start.strftime("%b %-d"), f"{start.month}月{start.day}日"
+    if start and end:
+        return f"{start.strftime('%b %-d')} – {end.strftime('%b %-d')}", f"{start.month}月{start.day}日–{end.month}月{end.day}日"
+    return when, when
+
+
+def _period_categories(o: dict, rows: list[dict], ctx: dict) -> dict:
+    """Spending in the asked-for window by category (refunds net), each against a usual full month."""
+    from .ask import ZH_CATEGORIES
+    by: dict[str, dict] = {}
+    for t in rows:
+        c = by.setdefault(t["category"], {"name": t.get("category_name") or t["category"], "cents": 0})
+        c["cents"] -= t["amount_cents"]
+    usual = {c["id"]: c.get("prior_avg_cents") for c in o["spending"]["categories"]}
+    cats = sorted((v | {"id": k} for k, v in by.items() if v["cents"] > 0), key=lambda c: -c["cents"])[:6]
+    en, zh = _label(ctx)
+    return {**bars(f"{en} by category", [{"label": c["name"], "label_zh": ZH_CATEGORIES.get(c["id"], c["name"]), "cents": c["cents"],
+                                          "mark_cents": usual.get(c["id"]) or None} for c in cats], note="The tick marks a usual full month"),
+            "title_zh": f"{zh}按类别", "note_zh": "刻度线是平常一整个月的水平"}
+
+
+def _transactions(rows: list[dict], ctx: dict) -> dict:
+    """Every transaction behind the total, for the person to sort, filter and open."""
+    from .ask import ZH_CATEGORIES
+    en, zh = _label(ctx)
+    items = [{"id": t["id"], "date": t["date"], "label": t.get("merchant") or t["name"], "statement": t["name"],
+              "category": t.get("category_name") or t["category"], "category_zh": ZH_CATEGORIES.get(t["category"], t.get("category_name") or t["category"]),
+              "account": t.get("account_name") or "", "cents": t["amount_cents"], "logo": t.get("logo")}
+             for t in sorted(rows, key=lambda t: t["amount_cents"])[:200]]
+    return {"type": "txns", "title": f"Every transaction, {en}", "title_zh": f"{zh}的每一笔", "rows": items, "count": len(rows)}

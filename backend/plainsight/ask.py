@@ -565,10 +565,12 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
 
 def _respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hidden_set: set[str]) -> dict:
     """One calculation's answer, with the cards that illustrate it."""
+    if q.intent == "top_categories" and (q.month or q.period != "this_month"):
+        q.intent = "spending"  # "where did my money go in October" is about October, not the running month
     res = _calc(question, q, router, o, txns, hidden_set)
     ctx = res.pop("_ctx", {})
     if q.intent == "spending":
-        ctx = {"category": q.category, "subcategory": q.subcategory}
+        ctx = {**ctx, "category": q.category, "subcategory": q.subcategory}
     res["widgets"] = widgets.build(q.intent, res, o, txns, ctx)
     return res
 
@@ -812,6 +814,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             else:
                 when = (f"in {date(start.year, start.month, 1).strftime('%B %Y')}") if q.month else PERIOD_NAMES[q.period]
         res["headline"] = m(total)
+        # what the answer cards need: the same window and the same transactions the total was added from
+        res["_ctx"] = {"start": start, "end": end, "rows": rows, "zh": zh, "when": when}
 
         def usual_comparison() -> tuple[str, str] | None:
             """The monthly average for the same category over recent full months — the 'against your usual' half of the story."""

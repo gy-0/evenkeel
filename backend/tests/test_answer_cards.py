@@ -1,0 +1,88 @@
+"""'Where did my money go in October?' — the cards must show October, list every transaction behind the total, and
+never pull in an unrelated chart from another tool call (a live bug: a 'kept each month' trend and this month's
+categories under an October answer)."""
+import json
+from datetime import date
+
+import pytest
+
+from plainsight import ai, ask, households, money
+
+AS_OF = date(2026, 11, 26)
+
+
+@pytest.fixture(scope="module")
+def maya():
+    h = households.build("maya", AS_OF)
+    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+
+
+@pytest.fixture(autouse=True)
+def no_llm(monkeypatch):
+    monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+
+def _cards(r):
+    return {w["type"]: w for w in r["widgets"]}
+
+
+@pytest.mark.parametrize("q", ["10月份钱花哪了", "How much did I spend in October?", "where did my money go in october"])
+def test_october_cards_are_october_and_add_up(maya, q):
+    r = ask.answer(q, maya, use_llm=False)
+    cards = _cards(r)
+    assert set(cards) == {"bars", "txns"}, r["widgets"]
+    cats, txns = cards["bars"], cards["txns"]
+    assert cats["title"] == "October 2026 by category" and cats["title_zh"] == "2026年10月按类别"
+    assert txns["title_zh"] == "2026年10月的每一笔"
+    assert all(t["date"].startswith("2026-10") for t in txns["rows"])
+    total = int(round(float(r["headline"].replace("$", "").replace(",", "")) * 100))
+    assert txns["count"] == len(txns["rows"])
+    assert -sum(t["cents"] for t in txns["rows"]) == total     # the list adds up to the answer's total, to the cent
+    oct_by_cat = {}
+    for t in txns["rows"]:
+        oct_by_cat[t["category"]] = oct_by_cat.get(t["category"], 0) - t["cents"]
+    for c in cats["rows"]:
+        assert c["cents"] == oct_by_cat[c["label"]]          # the category card is October's, not this month's
+        assert c["label_zh"] and c["label_zh"] != c["label"]
+
+
+def test_transaction_rows_carry_what_the_list_needs(maya):
+    r = ask.answer("How much did I spend in October?", maya, use_llm=False)
+    row = _cards(r)["txns"]["rows"][0]
+    assert set(row) >= {"id", "date", "label", "statement", "category", "category_zh", "account", "cents", "logo"}
+    assert row["cents"] == min(t["cents"] for t in _cards(r)["txns"]["rows"])   # largest first
+
+
+def test_the_agent_keeps_spending_cards_over_an_unrelated_chart(maya, monkeypatch):
+    seen = []
+
+    def chat(messages, tools=None, **kw):
+        seen.append(messages)
+        if len(seen) == 1:
+            return {"content": "", "tool_calls": [
+                {"id": "a", "type": "function", "function": {"name": "spending", "arguments": json.dumps({"period": "this_month", "month": 10})}},
+                {"id": "b", "type": "function", "function": {"name": "cash_flow", "arguments": "{}"}}]}
+        tool_texts = [m["content"] for m in messages if m.get("role") == "tool"]
+        trend = next(c["id"] for t in tool_texts for c in json.loads(t).get("cards", []) if "trend" in c["id"])
+        return {"content": json.dumps({"headline": "October", "answer": "Rent was the biggest line in October.", "cards": [trend], "tip": "", "followups": []})}
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", chat)
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
+    r = ask.answer("10月份钱花哪了", maya)
+    types = [w["type"] for w in r["widgets"]]
+    assert "txns" in types and "trend" not in types
+    assert all(t["date"].startswith("2026-10") for t in next(w for w in r["widgets"] if w["type"] == "txns")["rows"])
+
+
+def test_the_spending_tool_takes_a_named_month(maya, monkeypatch):
+    def chat(messages, tools=None, **kw):
+        if not any(m.get("role") == "tool" for m in messages):
+            return {"content": "", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "spending", "arguments": json.dumps({"period": "this_month", "month": 9})}}]}
+        return {"content": json.dumps({"headline": "September", "answer": "Here is September.", "cards": [], "tip": "", "followups": []})}
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", chat)
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
+    r = ask.answer("What did I spend in September?", maya)
+    rows = next(w for w in r["widgets"] if w["type"] == "txns")["rows"]
+    assert rows and all(t["date"].startswith("2026-09") for t in rows)

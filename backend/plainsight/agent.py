@@ -25,6 +25,7 @@ TOOLS = [
     {"type": "function", "function": {"name": "spending", "description": "Total spent in a period, optionally only in one category, groceries/restaurants, or at one merchant. Lists the transactions.",
         "parameters": {"type": "object", "properties": {
             "period": {"type": "string", "enum": PERIOD_ENUM},
+            "month": {"type": "integer", "minimum": 1, "maximum": 12, "description": "A named calendar month (1-12), e.g. 10 for 'in October' / '10月'; the most recent one that isn't in the future. Overrides period."},
             "category": {"type": "string", "enum": CATEGORY_ENUM, "description": "Plaid primary category"},
             "subcategory": {"type": "string", "enum": list(SUB_NAMES), "description": "Groceries or restaurants within food"},
             "merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}},
@@ -225,6 +226,8 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
             q.merchant = m
         if q.subcategory:
             q.category = "FOOD_AND_DRINK"
+        if isinstance(args.get("month"), int) and 1 <= args["month"] <= 12:
+            q.month = args["month"]
     elif name == "safe_to_spend":
         q = Query("afford")
     elif name == "can_afford":
@@ -489,6 +492,11 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             cards = {w["id"]: w for _, _, r, _ in calls for w in r.get("widgets", [])}
             chosen = [cards[c] for c in reply["cards"] if c in cards] if not stray else []
             res["widgets"] = chosen or list(res.get("widgets", []))[:3]
+            # "where did the money go" answers show their own breakdown and every transaction behind it, whatever else
+            # the model looked at on the way: it picks cards by title, and once picked a savings trend under an October question
+            spend = next((r for _, _, r, _ in calls if any(w.get("type") == "txns" for w in r.get("widgets", []))), None)
+            if spend is not None and not stray:
+                res["widgets"] = list(spend["widgets"])[:3]
             res["tip"] = reply["tip"] if not stray else ""
             res["router"] = "llm"
             proposed = next((r["goal"] for _, _, r, _ in calls if r.get("goal")), None)
