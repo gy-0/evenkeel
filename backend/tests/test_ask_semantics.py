@@ -275,6 +275,24 @@ CASHFLOW_QS = [
     ("上个月收入怎么样？", "zh", "income"),
 ]
 
+INTEREST_QS = [
+    ("How much interest am I paying?", "en"),
+    ("What does my credit card cost me?", "en"),
+    ("How much is my credit card costing me?", "en"),
+    ("我的利息多少？", "zh"),
+    ("信用卡一年要花多少利息？", "zh"),
+]
+
+
+@pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
+@pytest.mark.parametrize("question,lang", INTEREST_QS)
+def test_interest_questions_route_to_interest(homes, pid, question, lang):
+    """The natural way to ask what a card costs must reach the interest answer, not a spending report."""
+    o = homes[pid]
+    r = ask.answer(question, o, use_llm=False)
+    assert r["intent"] == "interest", (pid, question, r["intent"])
+    assert ask.chinese(r["answer"]) == (lang == "zh")
+
 
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
 @pytest.mark.parametrize("question,lang", BILL_QS)
