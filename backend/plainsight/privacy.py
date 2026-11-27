@@ -54,7 +54,11 @@ class Redactor:
                 add(t.get("name"), "Merchant", c)
         self.forward = names
         self.forward_ci = {k.lower(): v for k, v in names.items()}
-        self.back = {v: k for k, v in names.items()}
+        # an alias restores to the full name it was first given, never to a short token that shares it
+        # ('Bank D' → 'American Express', not 'Express')
+        self.back = {}
+        for k, v in names.items():
+            self.back.setdefault(v, k)
         ordered = sorted(names, key=len, reverse=True)
         # full names match case-insensitively (people type 'chase' lowercase); the short token aliases they
         # generate stay case-sensitive, or everyday words like 'express' would garble sentences

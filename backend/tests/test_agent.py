@@ -274,3 +274,19 @@ def test_private_mode_roundtrip_restores_names():
     o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     r = privacy.Redactor(o, o["transactions"])
     assert r.reveal(r.hide("netflix")) == "Netflix"
+
+
+def test_private_mode_restores_the_full_bank_name_not_a_short_token():
+    """'American Express' gains short-token aliases ('American', 'Express'); the model's alias must still come back
+    as the full name. Live, a reply read 'Blue Cash Preferred at Express'."""
+    from plainsight import privacy, households, money
+    from datetime import date
+    h = households.build("maya", date(2026, 11, 22))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    r = privacy.Redactor(o, o["transactions"])
+    names = [i["name"] for i in o["institutions"] if " " in i["name"]]
+    assert "American Express" in names
+    for full in names:
+        alias = r.hide(full)
+        assert full not in alias
+        assert r.reveal(f"Blue Cash Preferred at {alias}") == f"Blue Cash Preferred at {full}"
