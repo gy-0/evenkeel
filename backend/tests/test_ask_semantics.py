@@ -602,6 +602,18 @@ def test_rules_answers_never_carry_unknown_figures(homes, pid):
     asof = ask.date.fromisoformat(o["as_of"])
     for w in (7, 14, 30, 31):
         known.add(m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= (asof + ask.timedelta(days=w)).isoformat())))
+    # the usual-comparison in spending answers: category averages over the recent full months, integer division
+    fulls = [f for f in o.get("cash_flow", []) if not f.get("partial")][-3:]
+    if fulls:
+        fstart = fulls[0]["month"] + "-01"
+        mstart = asof2.replace(day=1).isoformat()
+        csum = _dd(int)
+        for t in o["transactions"]:
+            if t["amount_cents"] < 0 and fstart <= t["date"] < mstart:
+                for key in (t.get("category"), t.get("subcategory") or ""):
+                    csum[key] += -t["amount_cents"]
+        for v in csum.values():
+            known.add(m(v // len(fulls)))
     # small round numbers in prose ($25%, percentages handled separately) are not inventions; figures under $20 are cop-outs
     import re as _re
     for q in INVENTION_PROBE:

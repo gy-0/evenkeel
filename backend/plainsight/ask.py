@@ -781,11 +781,43 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             what = q.merchant.title() if q.merchant else SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES.get(q.category, "") if q.category else "everything")
             when = (f"in {date(start.year, start.month, 1).strftime('%B %Y')}") if q.month else PERIOD_NAMES[q.period]
         res["headline"] = m(total)
+
+        def usual_comparison() -> tuple[str, str] | None:
+            """The monthly average for the same category over recent full months — the 'against your usual' half of the story."""
+            if q.merchant or not (q.category or q.subcategory):
+                return None
+            fulls = [f for f in o.get("cash_flow", []) if not f.get("partial")][-3:]
+            if not fulls:
+                return None
+            fstart = date.fromisoformat(fulls[0]["month"] + "-01")
+            fend = as_of
+            past = [t for t in txns if t["amount_cents"] < 0 and fstart <= date.fromisoformat(t["date"]) < date(as_of.year, as_of.month, 1)]
+            past = [t for t in past if (not q.category or t.get("category") == q.category)
+                    and (not q.subcategory or (t.get("subcategory") or "").startswith(q.subcategory))]
+            if not past:
+                return None
+            avg = -sum(t["amount_cents"] for t in past) // len(fulls)
+            if q.period != "this_month" or q.month:
+                return None  # comparison only means something for the running month
+            ratio = total / avg if avg else 0
+            if ratio >= 1.15:
+                en, zhl = f"That's above your usual {m(avg)} a month.", f"高于你平常每月的 {m(avg)}。"
+            elif ratio <= 0.85:
+                en, zhl = f"That's below your usual {m(avg)} a month.", f"低于你平常每月的 {m(avg)}。"
+            else:
+                en, zhl = f"About your usual {m(avg)} a month.", f"和你平常每月的 {m(avg)} 差不多。"
+            return en, zhl
+
+        comp = usual_comparison()
         if zh:
             res["answer"] = f"{when}（{zh_day(start)}到{zh_day(end)}），你在{what}上花了 {m(total)}，共 {len(rows)} 笔交易。"
+            if comp:
+                res["answer"] += comp[1]
             res["facts"] = [{"label": "花费", "value": m(total)}, {"label": "交易数", "value": str(len(rows))}, {"label": "时间范围", "value": f"{zh_day(start)} – {zh_day(end)}"}]
         else:
             res["answer"] = f"You spent {m(total)} on {what} {when} ({_day(start)} to {_day(end)}), across {len(rows)} transaction{'s' if len(rows) != 1 else ''}."
+            if comp:
+                res["answer"] += " " + comp[0]
             res["facts"] = [{"label": "Spent", "value": m(total)}, {"label": "Transactions", "value": str(len(rows))}, {"label": "Period", "value": f"{_day(start)} – {_day(end)}"}]
         if refunds:
             res["facts"].append({"label": "已扣除退款" if zh else "Refunds netted", "value": m(refunds)})
