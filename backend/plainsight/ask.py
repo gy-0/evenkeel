@@ -258,7 +258,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "health"
     elif re.search(r"cancel|退订|取消|stop paying (for|to)|stop (my )?subscription", s) and merchant:
         intent = "cancel"
-    elif re.search(r"subscri|订阅|续费|会员|(go|went|gone|going) up|price (rise|increase|hike)|more expensive|raised? the price|涨价|加价", s):
+    elif re.search(r"subscri|订阅|续费|会员|price (rise|increase|hike)|more expensive|raised? the price|涨价|加价", s) \
+            or (re.search(r"(go|went|gone|going) up", s) and not re.search(r"spen[dt]|spending|花|支出|消费", s)):
         intent = "subscriptions"
     elif merchant and re.search(r"when (does|do|is|will).*(charge|charge me|come out|renew|hit|bill)|when is the .{0,24}(payment|due)|charge date|renewal date|什么时候(扣|续|扣费)|何时(扣|续)", s):
         intent = "bills"
