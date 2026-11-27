@@ -221,7 +221,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
             or re.search(r"(do i have|is there) enough( money)? (for|to)|is \$?[0-9,]+ too much (for|to)|too much (for|to spend on)", s) \
             or SAFE_QUESTION.search(s):
         intent = "afford"
-    elif re.search(r"run out of money|going broke|go broke|money.{0,10}run out|钱会?花光|花光钱|破产|钱不够花|钱够不够用|够不够用|还能撑多久|撑多久|撑得过|gonna be okay|going to be okay|make it to (payday|next paycheck)", s):
+    elif re.search(r"run out of money|going broke|go broke|money.{0,10}run out|钱会?花光|花光钱|破产|钱不够花|钱够不够用|够不够用|还能撑多久|撑多久|撑得过|gonna be okay|going to be okay|make it to (payday|next paycheck)|paycheck away from|one paycheck", s):
         intent = "health"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够", s):
         intent = "health"
@@ -229,7 +229,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "cancel"
     elif re.search(r"subscri|订阅|续费|会员|(go|went|gone|going) up|price (rise|increase|hike)|more expensive|raised? the price|涨价|加价", s):
         intent = "subscriptions"
-    elif merchant and re.search(r"when (does|do|is|will).*(charge|charge me|come out|renew|hit|bill)|charge date|renewal date|什么时候(扣|续|扣费)|何时(扣|续)", s):
+    elif merchant and re.search(r"when (does|do|is|will).*(charge|charge me|come out|renew|hit|bill)|when is the .{0,24}(payment|due)|charge date|renewal date|什么时候(扣|续|扣费)|何时(扣|续)", s):
         intent = "bills"
     elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)|(要|该|得|需要)(付|交)|到期|没付|未付|还要交|什么时候(扣|扣款|扣费)", s) and not re.search(r"spen[dt]", s):
         intent = "bills"
