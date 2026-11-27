@@ -176,7 +176,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         </div>
       )}
       {turns.length > 0 && (
-        <ol ref={thread} className={cn("ask-thread relative mt-4 flex flex-col gap-5 overflow-y-auto px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]", slim && "max-sm:mt-2 max-sm:px-0", fill ? "min-h-0 flex-1" : "max-h-[min(72vh,760px)]")}>
+        <ol ref={thread} className={cn("ask-thread relative mt-4 flex flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-2 sm:px-6 [mask-image:linear-gradient(to_bottom,transparent,black_20px)]", slim && "max-sm:mt-2 max-sm:px-0", fill ? "min-h-0 flex-1" : "max-h-[min(72vh,760px)]")}>
           <AnimatePresence initial={false}>
             {turns.map((t, i) => {
               const latest = i === turns.length - 1;

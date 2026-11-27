@@ -1,6 +1,8 @@
 """HTTP API and static frontend. Stateless: nothing a user uploads is stored."""
 from __future__ import annotations
 
+import base64
+import binascii
 from collections import OrderedDict
 import logging
 import os
@@ -12,7 +14,7 @@ from urllib.parse import urlparse
 from fastapi import Query, FastAPI, Request
 
 from . import memory as memory_module
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 import httpx
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -124,6 +126,42 @@ def logo(domain: str):
         "Content-Security-Policy": "default-src 'none'; sandbox",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+BANK_ID = re.compile(r"ins_\d{1,12}")
+_BANK_LOGOS: OrderedDict[str, tuple[bytes, str] | str | None] = OrderedDict()
+
+
+@app.get("/api/bank-logo/{institution_id}")
+def bank_logo(institution_id: str):
+    """A linked bank's logo, from Plaid's institution record (a 152px PNG) when Plaid has one, else the bank's site icon.
+
+    Works for banks linked before Plaid's logo was kept, because it only needs the institution id."""
+    if not BANK_ID.fullmatch(institution_id) or not plaid.enabled():
+        return Response(status_code=404)
+    if institution_id not in _BANK_LOGOS:
+        inst = plaid.institution(institution_id)
+        hit: tuple[bytes, str] | str | None = None
+        if inst.get("logo"):
+            try:
+                png = base64.b64decode(inst["logo"], validate=True)
+                if png.startswith(b"\x89PNG") and len(png) < 200_000:
+                    hit = (png, "image/png")
+            except (ValueError, binascii.Error):
+                hit = None
+        if hit is None:
+            domain = logos.domain_from_url(inst.get("url")) or logos.bank_domain(inst.get("name") or "")
+            hit = f"/api/logo/{domain}" if domain else None
+        _BANK_LOGOS[institution_id] = hit
+        if len(_BANK_LOGOS) > 500:
+            _BANK_LOGOS.popitem(last=False)
+    hit = _BANK_LOGOS[institution_id]
+    cache = {"Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"}
+    if isinstance(hit, tuple):
+        return Response(hit[0], media_type=hit[1], headers={**cache, "Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff"})
+    if isinstance(hit, str):
+        return RedirectResponse(hit, status_code=302, headers=cache)
+    return Response(status_code=404, headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/api/personas")
@@ -544,7 +582,8 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
         if conn and conn.get("inst") and not isinstance(res, Exception):
             seen_inst.add(conn["inst"])
         base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None, "website": conn.get("w") if conn else None,
-                "synthetic": bool(conn and conn.get("s")), "connection_index": idx}
+                "synthetic": bool(conn and conn.get("s")), "connection_index": idx,
+                **({"logo": f"/api/bank-logo/{conn['inst']}"} if conn and BANK_ID.fullmatch(str(conn.get("inst") or "")) else {})}
         if isinstance(res, Exception):
             code = getattr(res, "code", "connection_invalid")
             insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})

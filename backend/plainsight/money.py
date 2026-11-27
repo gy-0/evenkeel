@@ -89,6 +89,20 @@ def pretty_merchant(s: str) -> str:
     return t
 
 
+def complete_merchant(merchant: str | None, statement: str | None) -> str | None:
+    """Plaid's merchant name, unless it is a cut-off piece of a word on the statement line ("Anthr" for "ANTHROPIC PTE
+    LTD"); then the whole word from the statement, made readable."""
+    if not merchant or not statement:
+        return merchant
+    m = merchant.strip()
+    if not re.fullmatch(r"[A-Za-z][A-Za-z .&'-]*", m):
+        return merchant
+    hit = re.search(rf"(?<![A-Za-z]){re.escape(m)}[A-Za-z]+", statement, flags=re.I)
+    if not hit:
+        return merchant
+    return pretty_merchant(hit.group(0))
+
+
 def merchant_key(name: str) -> str:
     s = re.sub(r"[^a-z ]", " ", name.lower())
     # payment rails and noise are not the merchant: "zelle payment to riverside properties rent" is riverside — and rent
@@ -1064,7 +1078,7 @@ def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict
         primary = pfc.get("primary") or categorize(t.get("name", ""), amt)[0]
         rows.append({
             "id": t["transaction_id"], "account_id": t["account_id"], "date": t.get("date"), "name": t.get("name") or "",
-            "merchant": t.get("merchant_name"), "amount_cents": amt, "category": primary,
+            "merchant": complete_merchant(t.get("merchant_name"), t.get("name")), "amount_cents": amt, "category": primary,
             "subcategory": pfc.get("detailed"), "pending": bool(t.get("pending")),
             "logo": t.get("logo_url") or logos.url(logos.domain_from_url(t.get("website") or next((c.get("website") for c in t.get("counterparties") or [] if c.get("website")), None))),
         })

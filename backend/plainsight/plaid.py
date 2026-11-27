@@ -115,7 +115,8 @@ def institution(institution_id: str | None) -> dict:
         return {"name": "Your bank", "color": None}
     try:
         d = call("/institutions/get_by_id", {"institution_id": institution_id, "country_codes": ["US", "CA"], "options": {"include_optional_metadata": True}})["institution"]
-        return {"name": d.get("name") or "Your bank", "color": d.get("primary_color"), "url": d.get("url")}
+        # Plaid's own logo (a base64 PNG, when it has one) beats guessing the bank's favicon from its website
+        return {"name": d.get("name") or "Your bank", "color": d.get("primary_color"), "url": d.get("url"), "logo": d.get("logo")}
     except PlaidError:
         return {"name": next((b["name"] for b in SANDBOX_BANKS if b["id"] == institution_id), "Your bank"), "color": None}
 

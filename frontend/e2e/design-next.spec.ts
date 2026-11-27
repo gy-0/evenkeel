@@ -28,6 +28,28 @@ test.describe("phone", () => {
     await expect(page.locator("footer")).toBeHidden();
   });
 
+  test("Ask on a phone: the page never scrolls, the conversation does, the composer sits above the tab bar", async ({ page }) => {
+    await page.goto("/?demo=maya&tab=ask");
+    for (const q of ["How am I doing financially?", "What am I paying for subscriptions?"]) {
+      await page.getByRole("textbox").first().fill(q);
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".ask-a").last()).toBeVisible();
+      await expect(page.locator(".ask .ai-orb.is-thinking")).toHaveCount(0);
+    }
+    const doc = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, vh: innerHeight }));
+    expect(doc.h).toBeLessThanOrEqual(doc.vh);                                   // nothing to drag the whole screen with
+    const thread = page.locator(".ask-thread");
+    expect(await thread.evaluate((t) => getComputedStyle(t).overscrollBehaviorY)).toBe("contain");
+    const tall = await thread.evaluate((t) => t.scrollHeight > t.clientHeight);
+    if (tall) {
+      // the newest answer glides into view first; once that settles the conversation scrolls back to the top
+      await expect.poll(async () => { await thread.evaluate((t) => { t.scrollTop = 0; }); return thread.evaluate((t) => t.scrollTop); }).toBe(0);
+    }
+    const composer = (await page.locator(".ask form").boundingBox())!;
+    const tabbar = (await page.getByRole("navigation", { name: "Sections" }).boundingBox())!;
+    expect(composer.y + composer.height).toBeLessThanOrEqual(tabbar.y);
+  });
+
   test("transactions: one row of search and filters, a live summary, rows start high", async ({ page }) => {
     await page.goto("/?demo=maya&tab=money&view=transactions&design=next");
     await expect(page.getByTestId("txn-summary")).toBeVisible();
