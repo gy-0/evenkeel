@@ -12,11 +12,19 @@ The product direction is decided and shipped. Read `docs/product-spec.md` first:
 - **Chinese:** in-app pages, the ⌘K palette and backend-generated brief sentences have ZH; `e2e/i18n.spec.ts` guards it.
 - **Privacy:** the AI vendor is not named in the UI (owner decision); a service-provider list is shown instead.
 - **Live:** production runs branch `claude/great-meitner-aeeip6` (deployed with the Vercel connector). Fast-forward `main` to it before new work.
-- **Tests:** backend 323, frontend 108.
+- **Tests:** backend 427, frontend 108.
 
-## Overnight update (2026-11-27, morning) — 25 shipped batches
+## Overnight update (2026-11-27, morning) — 36+ shipped batches
 
-Read `docs/overnight-log.md` for the full batch-by-batch narrative (batches 42–69). The short version:
+### The highlight the owner should try first
+
+In Chinese, in the demo: type **记一下我三月要生孩子**, then ask **这周能花 $200 吃晚饭吗**. The answer remembers,
+weighs, and judges honestly — "可以，但算奢侈……三月要生孩子，我会把它当成一次庆祝，而不是新常态" — with every
+number traceable to the household's real transactions. Or ask **存款还能撑多久** for the newly deterministic
+runway answer. The semantic eval doubled overnight (90 → 195 lines): the Chinese and English long tails of how
+people actually ask now route deterministically instead of depending on the model's mood.
+
+Read `docs/overnight-log.md` for the full batch-by-batch narrative (batches 42–82). The short version:
 
 - **Thin-data honesty (42):** first-time bank links no longer pretend. `assumed_monthly_bills`, `profile_prudence`, irregular-unknown income, provisional suppression of idle-cash moves; the safe number shows its estimate honestly in the UI.
 - **Ask memory (43, 47, 49):** "remember that…" in EN/ZH, always a proposal never a silent save, visible-editable-deletable, never input to math, aliased in private mode. On the landing demo. Semantic evals pin the guardrails; compound sentences store only the fact clause.
