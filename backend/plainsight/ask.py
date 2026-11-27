@@ -971,6 +971,30 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
     if q.intent == "bills":
         horizon = as_of + timedelta(days=q.days)
         due = [u for u in o["upcoming"] if date.fromisoformat(u["next_date"]) <= horizon and f'{u["account_id"]}|{u["merchant"]}' not in hidden_set]
+        # a question naming a merchant — "when does rent come out" — is about that charge first
+        hit = next((u for u in due if q.merchant and q.merchant in merchant_key(u["merchant"]).split()), None) if q.merchant else None
+        if not hit and q.category:
+            # a category-word question — 房租什么时候到期 — matches the charge in that category
+            hit = next((u for u in due if u.get("category") == q.category
+                        or any(w in merchant_key(u["merchant"]).split() for w in ("rent",) if q.category == "RENT_AND_UTILITIES")), None)
+        if hit:
+            zh = chinese(question)
+            hd = date.fromisoformat(hit["next_date"])
+            res["headline"] = zh_day(hd) if zh else _day(hd)
+            rest = [u for u in due if u is not hit]
+            name = pretty_merchant(hit["merchant"])
+            if zh:
+                res["answer"] = f"{name} 下次扣款是{zh_day(hd)}，{m(hit['amount_cents'])}。"
+                if rest:
+                    res["answer"] += f"另外到{zh_day(horizon)}前还有 {len(rest)} 笔，共 {m(sum(u['amount_cents'] for u in rest))}。"
+            else:
+                res["answer"] = f"{name} next charges {_day(hd)}, {m(hit['amount_cents'])}."
+                if rest:
+                    res["answer"] += f" {len(rest)} other payment{'s' if len(rest) != 1 else ''} follow by {_day(horizon)}, {m(sum(u['amount_cents'] for u in rest))} together."
+            res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"], "variable": u.get("variable")} for u in [hit] + rest]
+            res["facts"] = [{"label": pretty_merchant(hit["merchant"])[:24], "value": m(hit["amount_cents"])}]
+            res["method"] = ["Each next date is the last charge plus the usual gap, from your recurring-payment history."]
+            return res
         total = sum(u["amount_cents"] for u in due)
         res["headline"] = m(total)
         zh = chinese(question)
