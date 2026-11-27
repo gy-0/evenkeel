@@ -212,3 +212,17 @@ test("transactions (next): clearing filters sits in the chip row, not on a line 
   await expect(chips.getByRole("button", { name: "Clear" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
 });
+
+test("data check in Settings: coverage of websites and logos, worked out in the browser, copyable", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  let calls = 0;
+  page.on("request", (r) => { if (r.url().includes("/api/") && r.url().includes("check")) calls += 1; });
+  await page.goto("/?demo=maya&tab=settings");
+  const card = page.getByTestId("data-check");
+  await expect(card.getByText("With website")).toBeVisible();
+  await card.getByRole("button", { name: "Copy report" }).click();
+  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain("Plainsight data check");
+  expect(calls).toBe(0);
+});

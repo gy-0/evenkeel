@@ -1,3 +1,4 @@
+import DataCheck from "@/components/DataCheck";
 import { useEffect, useState } from "react";
 import { Bell, Check, Compass, CreditCard, Fingerprint, Globe, HandCoins, LogOut, Moon, ShieldCheck, Sparkles, Sun, Trash2, Wand2, X } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview } from "@/api";
@@ -169,6 +170,8 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
           </CardContent>
         </Card>
       )}
+
+      <DataCheck d={d} zh={zh} />
     </div>
   );
 }
