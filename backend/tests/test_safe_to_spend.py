@@ -99,7 +99,10 @@ def test_maya_irregular_freelancer_30_days_tax_and_a_thicker_cushion(homes):
     assert base > 0 and s["tax_cents"] == base * 25 // 100
     # The Jan 15 estimated payment is covered by the set-aside, never counted twice as a bill.
     assert all(b["kind"] != "tax" for b in s["bills"])
-    assert s["bills_cents"] == sum(u["amount_cents"] for u in o["upcoming"] if u["kind"] != "tax" and u["next_date"] <= s["until"])
+    # bills = recurring bills by then + the card payments her habit predicts before then (cards are paid from cash)
+    cards = sum(b["cents"] for b in s["bills"] if b["kind"] == "card_payment")
+    assert cards > 0
+    assert s["bills_cents"] == sum(u["amount_cents"] for u in o["upcoming"] if u["kind"] != "tax" and u["next_date"] <= s["until"]) + cards
 
 
 def test_diego_next_paycheck_sets_the_horizon_and_later_bills_still_count(homes):
@@ -249,13 +252,34 @@ def test_purchase_verdict_follows_the_safe_number(homes, pid):
     assert advisor.purchase(o, txns, s["cash_cents"] + 100)["verdict"] == "no"
 
 
-def test_alert_when_nothing_is_safe_to_spend(homes):
-    assert not [a for a in alerts.compute(homes["maya"]) if a["kind"] == "safe_short"]
+def test_a_cushion_cash_cant_fill_means_zero_not_negative(homes):
+    """The owner's case: a little cash, a cushion target it can't fill. Safe is 0 and the cushion shows how far it got;
+    it used to be a negative number that read like a debt."""
     o = build("priya", cushion_months=6)
     s = o["cash"]["safe"]
-    assert s["cents"] < 0
+    assert s["cents"] == 0 and not s["shortfall"]
+    assert 0 < s["cushion_cents"] < s["cushion_target_cents"]
+    assert s["cash_cents"] - s["bills_cents"] - s["tax_cents"] - s["cushion_cents"] == s["cents"]   # still adds up
+    assert not [a for a in alerts.compute(o) if a["kind"] == "safe_short"]                          # no alarm for a cushion
+
+
+def test_alert_when_bills_before_payday_are_more_than_cash():
+    accts = [{"id": "c", "name": "Chequing", "type": "depository", "subtype": "checking", "balance_cents": 10000, "currency": "CAD"}]
+    tx = []
+    for k in range(6):
+        pay = AS_OF - timedelta(days=30 * k + 20)
+        tx.append({"id": f"p{k}", "account_id": "c", "date": pay.isoformat(), "name": "PAYROLL ACME", "amount_cents": 300000, "category": "INCOME", "pending": False})
+        rent = AS_OF - timedelta(days=30 * k + 25)
+        tx.append({"id": f"r{k}", "account_id": "c", "date": rent.isoformat(), "name": "RENT E-TRANSFER LANDLORD", "amount_cents": -160000, "category": "RENT_AND_UTILITIES", "pending": False})
+    o = money.overview(accts, tx, [], "CAD", AS_OF)
+    s = o["cash"]["safe"]
+    assert s["shortfall"] and s["cents"] == 10000 - s["bills_cents"] - s["tax_cents"] < 0 and s["cushion_cents"] == 0
     alert = next(a for a in alerts.compute(o) if a["kind"] == "safe_short")
-    assert fmt(-s["cents"], "CAD") in alert["body"] and fmt(-s["cents"], "CAD") in alert["body_zh"] and alert["title_zh"]
+    assert fmt(-s["cents"], "CAD") in alert["title"] and fmt(-s["cents"], "CAD") in alert["body_zh"] and "cushion" not in alert["body"]
+
+
+def test_no_alert_for_a_household_that_is_fine(homes):
+    assert not [a for a in alerts.compute(homes["maya"]) if a["kind"] == "safe_short"]
 
 
 # --- API plumbing --------------------------------------------------------------------------------------------------
@@ -387,3 +411,44 @@ def test_hidden_setting_hides_assumed_bills_too():
     s_hidden = money.apply_safe(o2, home_txns(o2), hidden={key})
     assert all(b["merchant"] != rent["merchant"] for b in s_hidden["bills"])
     assert s_hidden["bills_cents"] == before - sum(b["cents"] for b in money.apply_safe(thin("maya", 30), home_txns(thin("maya", 30)))["bills"] if b["merchant"] == rent["merchant"])
+
+
+# --- Card payments are cash going out ---------------------------------------------------------------------------
+
+def _card(balance=310000):
+    return {"id": "visa", "name": "Scotia Visa", "group": "credit", "balance_cents": balance}
+
+
+def _pay(days_ago, cents, name="PAYMENT THANK YOU"):
+    return {"id": f"p{days_ago}", "account_id": "visa", "date": (AS_OF - timedelta(days=days_ago)).isoformat(), "name": name,
+            "amount_cents": cents, "category": "LOAN_PAYMENTS", "on_credit": True}
+
+
+def test_a_monthly_card_payment_lands_a_month_after_the_last():
+    rows = money.card_payments_due([_card()], [_pay(60, 50000), _pay(30, 60000), _pay(2, 55000)], AS_OF, AS_OF + timedelta(days=30))
+    assert rows == [{"merchant": "Scotia Visa payment", "cents": 55000, "date": "2026-12-24", "account_id": "visa",
+                     "logo": None, "kind": "card_payment", "card": "Scotia Visa"}]
+
+
+def test_a_card_payment_after_the_next_income_waits():
+    assert money.card_payments_due([_card()], [_pay(2, 55000)], AS_OF, AS_OF + timedelta(days=10)) == []
+
+
+def test_never_more_than_the_card_owes_and_nothing_for_a_paid_off_card():
+    assert money.card_payments_due([_card(20000)], [_pay(28, 55000)], AS_OF, AS_OF + timedelta(days=30))[0]["cents"] == 20000
+    assert money.card_payments_due([_card(0)], [_pay(28, 55000)], AS_OF, AS_OF + timedelta(days=30)) == []
+    assert money.card_payments_due([_card()], [], AS_OF, AS_OF + timedelta(days=30)) == []          # no habit, no guess
+
+
+def test_a_card_paid_every_week_keeps_its_pace():
+    pays = [_pay(d, 10000) for d in range(4, 92, 7)]                     # 13 weekly payments of $100
+    rows = money.card_payments_due([_card()], pays, AS_OF, AS_OF + timedelta(days=15))
+    monthly = 13 * 10000 * 30 // 92
+    assert rows[0]["cents"] == monthly * 15 // 30
+
+
+def test_card_payments_count_in_safe_to_spend_and_add_up():
+    s = build("maya")["cash"]["safe"]
+    cards = [b for b in s["bills"] if b["kind"] == "card_payment"]
+    assert cards and all(b["date"] <= s["until"] for b in cards)
+    assert s["cents"] == s["cash_cents"] - s["bills_cents"] - s["tax_cents"] - s["cushion_cents"]

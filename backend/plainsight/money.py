@@ -4,6 +4,7 @@ Inputs are normalized accounts and transactions (amount_cents > 0 is money in). 
 """
 from __future__ import annotations
 
+import calendar
 import re
 import statistics
 from collections import defaultdict
@@ -748,7 +749,8 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
                   tax: dict | None = None, cushion_months: float | None = None, irregular_unknown: bool = False) -> dict:
     """How much is safe to spend until money next comes in. Integer cents throughout.
 
-        cents = cash − bills − tax − cushion
+        cents = cash − bills − tax − cushion   (the cushion only holds back what's left: cents is 0 when cash can't fill
+                                                it, and negative only for a real shortfall before the next income)
 
     - until: the earliest predicted steady income (the same paychecks the 30-day forecast counts) after today and
       within 45 days; when none can be predicted, today + 30 days ("30d").
@@ -821,6 +823,12 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
                         assumed_rows.append(r)
                     bill_rows.append(row)
             d = next_charge(r, d)
+    # Card payments. Paying a card moves money between your own accounts, so it is never spending, but it does take
+    # cash: a card paid every month will be paid again before long. Each card's habit (from the payments credited to it
+    # over the last ~3 months) predicts the next one; it counts when it lands by `until`, capped at what the card owes.
+    for card_row in card_payments_due(accounts or [], posted, as_of, until):
+        by_day[date.fromisoformat(card_row["date"])] += card_row["cents"]
+        bill_rows.append(card_row)
     bills_by_until = sum(v for d, v in by_day.items() if d <= until)
     later = 0
     if kind == "income":
@@ -859,7 +867,12 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
     cushion = max(0, essentials_cents) * int(months * 2) // 2
 
     bills = bills_by_until + later
-    cents = available_cents - bills - tax_cents - cushion
+    # The cushion is a target, not a debt: it holds back only what's left after bills and tax, so a person with little
+    # cash sees "nothing safe to spend yet" (0) instead of a frightening negative. A negative number means a real
+    # shortfall: bills and tax before the next income are more than the cash there is.
+    before_cushion = available_cents - bills - tax_cents
+    cushion_held = min(cushion, max(0, before_cushion))
+    cents = before_cushion - cushion_held
 
     # How much history this rests on.
     first = min((date.fromisoformat(t["date"]) for t in posted), default=None)
@@ -894,7 +907,9 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
         "tax_rate_pct": tax["rate_pct"],
         "self_employed": self_employed,
         "self_employed_source": "user" if tax["self_employed"] is not None else ("detected" if detected else "default"),
-        "cushion_cents": cushion,
+        "cushion_cents": cushion_held,
+        "cushion_target_cents": cushion,
+        "shortfall": before_cushion < 0,
         "cushion_months": months,
         "cushion_source": "user" if chosen is not None else "auto",
         "irregular_unknown": irregular_unknown and not irregular,
@@ -908,6 +923,51 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
         "settings": {"tax": {"self_employed": tax["self_employed"], "rate_pct": tax["rate_pct"]}, "cushion_months": chosen,
                      "hidden": sorted(hidden)},
     }
+
+
+CARD_CREDIT = re.compile(r"payment|pymt|paiement|thank you|merci", re.I)
+
+
+def card_payments_due(accounts: list[dict], txns: list[dict], as_of: date, until: date) -> list[dict]:
+    """The card payments expected from today through `until`, one row per card, from each card's own payment habit.
+
+    Payments are the credits on the card account itself (so a card paid from an unlinked account still counts). A card
+    paid once or twice a month is expected again a month after its last payment; a card paid more often is expected to
+    keep its pace (its monthly total, pro rata). Never more than the card owes; nothing for a card with no balance."""
+    out = []
+    since = as_of - timedelta(days=92)
+    for a in accounts:
+        if a.get("group") != "credit" or a.get("balance_cents", 0) <= 0:
+            continue
+        pays = sorted((t for t in txns if t["account_id"] == a["id"] and t["amount_cents"] > 0
+                       and since < date.fromisoformat(t["date"]) <= as_of
+                       and (is_card_payment(t) or t["category"] in NEUTRAL or CARD_CREDIT.search(t.get("name") or ""))),
+                      key=lambda t: t["date"])
+        if not pays:
+            continue
+        if len(pays) <= 6:
+            last = date.fromisoformat(pays[-1]["date"])
+            nxt = _add_month(last)
+            while nxt <= as_of:
+                nxt = _add_month(nxt)
+            if nxt > until:
+                continue
+            cents = int(statistics.median(t["amount_cents"] for t in pays[-3:]))
+            when = nxt
+        else:
+            monthly = sum(t["amount_cents"] for t in pays) * 30 // 92
+            cents = monthly * max(1, (until - as_of).days) // 30
+            when = until
+        cents = min(cents, a["balance_cents"])
+        if cents > 0:
+            out.append({"merchant": f'{a["name"]} payment', "cents": cents, "date": when.isoformat(), "account_id": a["id"],
+                        "logo": None, "kind": "card_payment", "card": a["name"]})
+    return out
+
+
+def _add_month(d: date) -> date:
+    y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
 
 
 def _profile_essentials(o: dict, txns: list[dict]) -> int:

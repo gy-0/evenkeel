@@ -15,12 +15,15 @@ const ease = [0.25, 1, 0.5, 1] as const;
 /** "Blue Bottle Cafe Payroll Dir Dep" → "Blue Bottle Cafe": who pays, without the bank's routing words. */
 export const payer = (label: string) => pretty(label).replace(/\s+(payroll|dir(ect)?\s*dep(osit)?|ach|ppd|deposit|direct|pay)\b.*$/i, "").trim() || pretty(label);
 
+/** The cushion is a target: when cash can't fill it, it holds what's left and safe to spend is 0, never negative. */
+export const cushionShort = (s: SafeToSpend) => (s.cushion_target_cents ?? s.cushion_cents) > s.cushion_cents;
+
 /** "set aside: bills $2,668 · taxes $7,300 · cushion $6,970" — the tax part only when there is one. */
 export function setAsideParts(s: SafeToSpend, cur: string, zh: boolean): string[] {
   return [
     `${zh ? "账单" : "bills"} ${money(s.bills_cents, cur)}`.replace(" ", "\u00a0"),
     ...(s.tax_cents > 0 ? [`${zh ? "税" : "taxes"} ${money(s.tax_cents, cur)}`.replace(" ", "\u00a0")] : []),
-    ...(s.cushion_cents > 0 ? [`${zh ? "安全垫" : "cushion"} ${money(s.cushion_cents, cur)}`.replace(" ", "\u00a0")] : []),
+    ...(s.cushion_cents > 0 ? [`${zh ? "安全垫" : "cushion"} ${money(s.cushion_cents, cur)}${cushionShort(s) ? (zh ? `（目标 ${money(s.cushion_target_cents!, cur)}）` : ` of ${money(s.cushion_target_cents!, cur)}`) : ""}`] : []),
   ];
 }
 
@@ -49,12 +52,22 @@ export function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; 
         <span data-testid="safe-figure"><Odometer value={(over ? "−" : "") + money(Math.abs(s.cents), cur)} /></span>
       </motion.button>
       {over ? (
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-foreground/80">
-          {s.cash_cents - s.bills_cents - s.tax_cents >= 0
-            ? (zh ? <>到{when}，已经比能放心花的多花了 {money(-s.cents, cur)}，这部分会用到安全垫。</> : <>You're {money(-s.cents, cur)} past safe until {when}. It's coming out of your cushion.</>)
-            : (zh ? <>到{when}要付的账单和税，比现在的现金多 {money(-(s.cash_cents - s.bills_cents - s.tax_cents), cur)}。看看下面两周什么时候有钱进来。</>
-              : <>Bills and taxes before {when} are {money(-(s.cash_cents - s.bills_cents - s.tax_cents), cur)} more than your cash. The two weeks below show when money comes in.</>)}
+        // a real shortfall: the cushion never makes this negative, only bills and tax the cash can't cover
+        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-foreground/80" data-testid="safe-shortfall">
+          {zh ? <>到{when}要付的账单{s.tax_cents > 0 ? "和税" : ""}，比现在的现金多 {money(-s.cents, cur)}。先付必需的，下面两周能看到什么时候有钱进来。</>
+            : <>Bills{s.tax_cents > 0 ? " and tax" : ""} due before {when} are {money(-s.cents, cur)} more than your cash. Pay the essentials first; the two weeks below show when money comes in.</>}
         </p>
+      ) : s.cents === 0 && cushionShort(s) ? (
+        <div className="mt-3 max-w-xl" data-testid="safe-cushion-building">
+          <p className="text-[15px] leading-relaxed text-foreground/80">
+            {zh ? <>付完账单{s.tax_cents > 0 ? "和税" : ""}后剩下的 {money(s.cushion_cents, cur)} 都留作安全垫，目标是 {money(s.cushion_target_cents!, cur)}。攒够之前，先只花必需的。</>
+              : <>After bills{s.tax_cents > 0 ? " and tax" : ""}, the {money(s.cushion_cents, cur)} left goes toward your {money(s.cushion_target_cents!, cur)} cushion. Until it's full, stick to essentials.</>}
+          </p>
+          <div className="mt-2.5 h-2 max-w-sm overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={zh ? "安全垫进度" : "Cushion progress"}
+            aria-valuemin={0} aria-valuemax={s.cushion_target_cents!} aria-valuenow={s.cushion_cents}>
+            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, (s.cushion_cents / Math.max(1, s.cushion_target_cents!)) * 100)}%` }} />
+          </div>
+        </div>
       ) : (
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
           {showPerDay(s) && <>{zh ? "每天约 " : "About "}<b className="tnum font-medium text-foreground">{money(s.per_day_cents, cur)}</b>{zh ? "" : " a day"}<span className="px-1.5">·</span></>}
@@ -85,7 +98,8 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
       action: onBills ? { label: zh ? "看账单" : "See bills", on: onBills } : undefined },
     ...(s.self_employed || s.tax_cents > 0 ? [{ key: "tax", label: zh ? `留给税（${s.tax_rate_pct}%）` : `Taxes set aside (${s.tax_rate_pct}%)`,
       hint: zh ? "按你自己交税的收入估算，已扣除本季已预缴的部分" : "On income you pay your own taxes on, less what you've already paid this quarter", cents: -s.tax_cents }] : []),
-    { key: "cushion", label: zh ? `安全垫（${s.cushion_months} 个月必需开支）` : `Cushion (${s.cushion_months} ${s.cushion_months === 1 ? "month" : "months"} of essentials)`,
+    { key: "cushion", label: (zh ? `安全垫（${s.cushion_months} 个月必需开支）` : `Cushion (${s.cushion_months} ${s.cushion_months === 1 ? "month" : "months"} of essentials)`)
+        + (cushionShort(s) ? (zh ? `，目标 ${money(s.cushion_target_cents!, cur)}，还在攒` : `, filling toward ${money(s.cushion_target_cents!, cur)}`) : ""),
       hint: s.irregular
         ? (zh ? "收入不太稳定，所以多留了一些" : "Your income varies, so a little more is kept aside")
         : s.cushion_months === 1.5 && s.cushion_source === "auto"

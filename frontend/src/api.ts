@@ -207,7 +207,12 @@ export type SafeToSpend = {
   tax_rate_pct: number;
   self_employed: boolean;
   self_employed_source: "user" | "detected" | "default";
+  /** What the cushion actually holds back: the target, or less when cash after bills and tax can't fill it. */
   cushion_cents: number; cushion_months: number; cushion_source: "user" | "auto";
+  /** The cushion the user is aiming for (months × essentials); safe is 0 until it is full. */
+  cushion_target_cents?: number;
+  /** True when bills and tax before the next income are more than the cash: the only way safe goes negative. */
+  shortfall?: boolean;
   essentials_cents: number;           // one month of essentials, tax left out
   irregular: boolean;
   history_days: number;

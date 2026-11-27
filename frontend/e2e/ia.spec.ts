@@ -119,18 +119,19 @@ test("no Paycheck anywhere in the four destinations", async ({ page }) => {
   }
 });
 
-test("over the safe line, Today stays calm; an estimate says so", async ({ page }) => {
+test("short before payday, Today stays calm; an estimate says so", async ({ page }) => {
+  // Since the cushion became a target, safe only goes negative for a real shortfall: bills before payday > cash.
   await page.route("**/api/overview", async (route) => {
     const res = await route.fetch();
     const o = await res.json();
     const s = o.cash.safe;
-    s.cushion_cents = s.cash_cents - s.bills_cents - s.tax_cents + 18_000;  // $180 past safe
+    s.bills_cents = s.cash_cents - s.tax_cents + 18_000; s.cushion_cents = 0; s.shortfall = true;   // $180 short
     s.cents = -18_000; s.per_day_cents = 0; s.provisional = true; s.provisional_reason = "Based on 41 days of history; it firms up after 60.";
     await route.fulfill({ response: res, json: o });
   });
   await page.goto("/?demo=maya");
   const hero = page.getByTestId("safe-hero");
-  await expect(hero).toContainText(/You're \$180 past safe until .+\. It's coming out of your cushion\./);
+  await expect(hero).toContainText(/due before .+ are \$180 more than your cash\. Pay the essentials first/);
   await expect(hero.getByText("estimate", { exact: true })).toBeVisible();
   await expect(hero).toContainText("Based on 41 days of history");
   expect(await hero.evaluate((el) => !!el.querySelector(".text-destructive, [class*='text-red'], [class*='text-rose']"))).toBe(false);

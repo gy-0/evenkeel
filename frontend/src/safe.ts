@@ -41,7 +41,9 @@ export function safeOf(d: Overview, settings: SafeSettings = {}): SafeToSpend {
   const months = settings.cushion_months ?? baseMonths;
   const essentials = d.review?.profile.essentials_cents ?? (baseMonths ? Math.round((d.cash.cushion_cents ?? 0) / baseMonths) : 0);
   const cushion = months === baseMonths ? d.cash.cushion_cents ?? 0 : Math.round(Math.max(0, essentials) * months);
-  const cents = cash - bills - cushion;
+  // the cushion is a target: it holds back only what's left after bills, so safe is 0 (not negative) until it fills
+  const held = Math.min(cushion, Math.max(0, cash - bills));
+  const cents = cash - bills - held;
   const days = 30;
   const income = d.forecast?.days.flatMap((x) => x.events.filter((e) => e.kind === "income").map((e) => ({ merchant: e.label, cents: e.cents, date: x.date })))[0] ?? null;
   const oldest = d.transactions.reduce((min, t) => (t.date < min ? t.date : min), d.as_of);
@@ -52,7 +54,7 @@ export function safeOf(d: Overview, settings: SafeSettings = {}): SafeToSpend {
     cash_cents: cash, bills_cents: bills, bills_after_income_cents: 0, bills: [],
     tax_cents: 0, tax_estimate_cents: 0, tax_held_cents: 0, tax_rate_pct: settings.tax?.rate_pct ?? DEFAULT_TAX_RATE,
     self_employed: false, self_employed_source: "default",
-    cushion_cents: cushion, cushion_months: months, cushion_source: settings.cushion_months !== undefined ? "user" : "auto",
+    cushion_cents: held, cushion_target_cents: cushion, shortfall: cash - bills < 0, cushion_months: months, cushion_source: settings.cushion_months !== undefined ? "user" : "auto",
     essentials_cents: Math.max(0, essentials), irregular: d.income.irregular, history_days: history,
     provisional: history < 60,
     provisional_reason: history < 60 ? `Based on ${history} days of history; it firms up after 60.` : null,

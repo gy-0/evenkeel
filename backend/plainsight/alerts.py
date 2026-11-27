@@ -42,12 +42,13 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
     safe = o["cash"].get("safe")
     if safe and safe["cents"] < 0:
         until = date.fromisoformat(safe["until"])
-        held_en = "bills due by then" + (", tax set aside" if safe["self_employed"] else "") + " and your safety cushion"
-        held_zh = "这期间的账单" + ("、预留税款" if safe["self_employed"] else "") + "和安全垫"
-        out.append({"kind": "safe_short", "title": f"Nothing is safe to spend until {until:%b} {until.day}",
-                    "body": f"After {held_en}, you're {m(-safe['cents'])} short. Planned essentials are fine; hold off on extras.",
-                    "title_zh": f"{zd(until)}前没有能放心花的钱",
-                    "body_zh": f"扣掉{held_zh}后，还差 {m(-safe['cents'])}。必要开支照常，额外消费先缓一缓。",
+        # A negative safe number is a real shortfall now: the cushion never pushes it below zero.
+        held_en = "The bills" + (" and tax set aside" if safe["self_employed"] else "")
+        held_zh = "这期间的账单" + ("和预留税款" if safe["self_employed"] else "")
+        out.append({"kind": "safe_short", "title": f"{m(-safe['cents'])} short before {until:%b} {until.day}",
+                    "body": f"{held_en} due before then come to {m(-safe['cents'])} more than your cash. Pay the essentials first and hold off on extras.",
+                    "title_zh": f"{zd(until)}前还差 {m(-safe['cents'])}",
+                    "body_zh": f"{held_zh}比你手上的现金多 {m(-safe['cents'])}。先付必需的，其他消费先缓一缓。",
                     "dedupe": f"safe:{safe['until']}"})
 
     # Large bills due tomorrow.

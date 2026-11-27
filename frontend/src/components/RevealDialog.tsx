@@ -40,7 +40,8 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
     ["cash", zh ? "现金" : "Cash", safe.cash_cents],
     ["bills", zh ? `${when}前的账单` : `Bills before ${when}`, -safe.bills_cents],
     ...(safe.tax_cents > 0 || safe.self_employed ? [["tax", zh ? "留给税" : "Taxes", -safe.tax_cents] as [string, string, number]] : []),
-    ["cushion", zh ? `安全垫（${safe.cushion_months} 个月）` : `Cushion (${safe.cushion_months} mo)`, -safe.cushion_cents],
+    ["cushion", (zh ? `安全垫（${safe.cushion_months} 个月）` : `Cushion (${safe.cushion_months} mo)`)
+      + ((safe.cushion_target_cents ?? safe.cushion_cents) > safe.cushion_cents ? (zh ? ` · 目标 ${money(safe.cushion_target_cents!, cur)}` : ` · of ${money(safe.cushion_target_cents!, cur)}`) : ""), -safe.cushion_cents],
   ];
   // The figure tells the same story as the rows: it starts at the cash and steps down as each set-aside lands,
   // settling exactly on the safe number. Reduced motion and re-computation (the tax answer) skip the theatre.
