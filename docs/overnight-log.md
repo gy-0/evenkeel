@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 82 — The English long tail joins: temptation, survival, where the paycheck goes
+
+**Why.** Same hunt, other language: desire phrasings (thinking of getting / eyeing / tempted to book) are purchase judgments; survival phrasings (will I make it to payday / am I gonna be okay) are the question underneath every other question; both were falling to help or worse.
+
+**What changed.** They route now, pinned across every household.
+
+**Verified.** Backend 427 passed (semantic eval 177 → 195 lines — doubled since midnight), E2E 108 passed. Deployed.
+
 ## Batch 81 — The Chinese long tail: how people actually ask
 
 **Why.** Round ten aimed at real Chinese sentences, not textbook ones, and eight misses fell out — every one a real question a real user would type. 我想买个包两千块合适吗 unheard; 这个月底能换个手机吗 misrouted to spending; 下周要交什么钱 and 还有什么没付的 falling to help; 我钱够不够用 and 存款还能撑多久 — the sufficiency and runway questions the product exists for — both unheard.
