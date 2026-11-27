@@ -200,7 +200,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "health"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够", s):
         intent = "health"
-    elif re.search(r"cancel|退订|取消", s) and merchant:
+    elif re.search(r"cancel|退订|取消|stop paying (for|to)|stop (my )?subscription", s) and merchant:
         intent = "cancel"
     elif re.search(r"subscri|订阅|续费|会员|(go|went|gone|going) up|price (rise|increase|hike)|more expensive|raised? the price|涨价|加价", s):
         intent = "subscriptions"
