@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 79 — "When does rent come out" answers with the date, not a list of everything
+
+**Why.** A merchant-named bill question routed correctly to bills but answered with every bill: the user asks when rent comes out and learns that nine payments total $2,594 — the right database, the wrong answer.
+
+**What changed.** The named charge leads: Riverside Properties Rent, next charges Dec 1, $1,850, with the rest honestly summed after. Chinese category questions (房租什么时候到期) reach the same focused answer through the charge's category, and the merchant's name is its pretty form rather than the raw Plaid string.
+
+**Verified.** Backend 388 passed, E2E 108 passed. Deployed.
+
 ## Batch 78 — The payment rail is not the merchant; ruin anxiety reaches the health report
 
 **Why.** Miss-hunt round seven, two finds. "ZELLE PAYMENT TO RIVERSIDE PROPERTIES RENT" reduced to "zelle to riverside" — the rail ate the first word of the merchant key, so "when does rent come out" never matched the rent. And "will I run out of money" / 钱会花光吗 — the most anxious question the product exists for — fell to help.
