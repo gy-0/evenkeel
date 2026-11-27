@@ -883,6 +883,24 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         sf = safe_for(o, txns, hidden_set)
         res["items"] = [{"merchant": b["merchant"], "logo": b.get("logo"), "date": b["date"], "amount_cents": b["cents"]} for b in sf["bills"][:8]]
         if q.amount_cents is None:
+            # amountless but category-shaped — 'can I afford coffee' — weighs a typical purchase in that category
+            if q.category or q.subcategory:
+                typical = [t for t in txns if t["amount_cents"] < 0
+                           and (not q.category or t.get("category") == q.category)
+                           and (not q.subcategory or (t.get("subcategory") or "").startswith(q.subcategory))]
+                if typical:
+                    amounts = sorted(-t["amount_cents"] for t in typical[-60:])
+                    median = amounts[len(amounts) // 2]
+                    a = advisor.purchase(o, txns, median, q.category, q.subcategory, None, safe=sf)
+                    if zh:
+                        a = localize_purchase_zh(a, q, cur)
+                        what_zh = ZH_SUB_NAMES.get(q.subcategory or "") or ZH_CATEGORIES.get(q.category or "") or "这类"
+                        a["answer"] = f"按你这类消费典型的一笔 {m(median)} 算：" + a["answer"]
+                    else:
+                        a["answer"] = f"For a typical {fmt(median, cur)} purchase like this: " + a["answer"]
+                    res.update({k: a[k] for k in ("verdict", "headline", "answer", "facts")})
+                    res["_ctx"] = {"purchase": a["data"], "safe": sf}
+                    return res
             res.update(safe_answer(sf, cur, zh, question))
             res["_ctx"] = {"safe": sf}
             return res
