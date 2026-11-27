@@ -299,6 +299,33 @@ WORTH_QS = [
     ("do I have enough for a $500 gift", "en", "afford"),
 ]
 
+# Consolidated firewall: natural phrasings harvested from the overnight miss-hunt sweeps.
+# Each one routed wrong once; each is pinned so it can never route wrong again.
+FIREWALL_QS = [
+    ("spending compared to usual", "en", "spending"),
+    ("costco spending", "en", "spending"),
+    ("我在costco花了多少", "zh", "spending"),
+    ("groceries spending last month", "en", "spending"),
+    ("what did I buy yesterday", "en", "spending"),
+    ("上周五花了多少", "zh", "spending"),
+    ("income this week", "en", "income"),
+    ("worst month income", "en", "income"),
+    ("subscriptions cost per year", "en", "subscriptions"),
+    ("订阅一年多少钱", "zh", "subscriptions"),
+    ("which subscription should I cancel", "en", "subscriptions"),
+    ("该取消哪个订阅", "zh", "subscriptions"),
+    ("next few bills", "en", "bills"),
+    ("接下来的账单", "zh", "bills"),
+    ("车贷什么时候扣", "zh", "bills"),
+    ("minimum payment due", "en", "bills"),
+    ("am I spending too much on food", "en", "spending"),
+    ("吃饭花太多了吗", "zh", "spending"),
+    ("交通费多少", "zh", "spending"),
+    ("医药费多少", "zh", "spending"),
+    ("水电费多少", "zh", "spending"),
+    ("油钱花了多少", "zh", "spending"),
+]
+
 LEFT_QS = [
     ("how much left to spend", "en", "afford"),
     ("how much do I have left", "en", "afford"),
@@ -398,7 +425,7 @@ EDGE_QS = [
 
 
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
-@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS + WORTH_QS + EDGE_QS + ZH_LONGTAIL_QS + EN_LONGTAIL_QS + AMOUNT_QS + BOUNDARY_QS + SUB_QS + NAMED_MONTH_QS + PERIOD_QS + MISSING_MERCHANT_QS + SEASONAL_QS + CASH_POSSESSION_QS + HIJACK_QS + MERCHANT_INCOME_QS + DAY_QS + ANXIETY_QS + CARD_BALANCE_QS + LEFT_QS)
+@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS + WORTH_QS + EDGE_QS + ZH_LONGTAIL_QS + EN_LONGTAIL_QS + AMOUNT_QS + BOUNDARY_QS + SUB_QS + NAMED_MONTH_QS + PERIOD_QS + MISSING_MERCHANT_QS + SEASONAL_QS + CASH_POSSESSION_QS + HIJACK_QS + MERCHANT_INCOME_QS + DAY_QS + ANXIETY_QS + CARD_BALANCE_QS + LEFT_QS + FIREWALL_QS)
 def test_timing_and_habit_questions_route_right(homes, pid, question, lang, intent):
     """Income-timing and habit questions must reach their deterministic answer, not fall to the model.
     A merchant-timed question only routes when the merchant exists in that household's history."""
