@@ -251,3 +251,26 @@ def test_total_json_garbage_empties_for_rules_fallback():
     r = _parse_reply('{"headline": "x", "answer": "too short"}')
     # short or broken content never serves raw braces
     assert not r["answer"].startswith("{")
+
+
+def test_private_mode_aliases_lowercase_brand_names():
+    """People type brand names lowercase; private mode must still never leak them to the model."""
+    from plainsight import privacy, households, money
+    from datetime import date
+    h = households.build("maya", date(2026, 11, 22))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    r = privacy.Redactor(o, o["transactions"])
+    hidden = r.hide("did netflix charge my chase card")
+    assert "netflix" not in hidden.lower()
+    assert "chase" not in hidden.lower()
+    # ordinary words derived from multi-word names stay ungarbled
+    assert "express" in r.hide("express yourself clearly")
+
+
+def test_private_mode_roundtrip_restores_names():
+    from plainsight import privacy, households, money
+    from datetime import date
+    h = households.build("maya", date(2026, 11, 22))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    r = privacy.Redactor(o, o["transactions"])
+    assert r.reveal(r.hide("netflix")) == "Netflix"
