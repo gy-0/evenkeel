@@ -12,11 +12,11 @@ The product direction is decided and shipped. Read `docs/product-spec.md` first:
 - **Chinese:** in-app pages, the ⌘K palette and backend-generated brief sentences have ZH; `e2e/i18n.spec.ts` guards it.
 - **Privacy:** the AI vendor is not named in the UI (owner decision); a service-provider list is shown instead.
 - **Live:** production runs branch `claude/great-meitner-aeeip6` (deployed with the Vercel connector). Fast-forward `main` to it before new work.
-- **Tests:** backend 322, frontend 103.
+- **Tests:** backend 323, frontend 108.
 
-## Overnight update (2026-11-27, morning) — eleven shipped batches
+## Overnight update (2026-11-27, morning) — 25 shipped batches
 
-Read `docs/overnight-log.md` for the full batch-by-batch narrative (batches 42–57). The short version:
+Read `docs/overnight-log.md` for the full batch-by-batch narrative (batches 42–69). The short version:
 
 - **Thin-data honesty (42):** first-time bank links no longer pretend. `assumed_monthly_bills`, `profile_prudence`, irregular-unknown income, provisional suppression of idle-cash moves; the safe number shows its estimate honestly in the UI.
 - **Ask memory (43, 47, 49):** "remember that…" in EN/ZH, always a proposal never a silent save, visible-editable-deletable, never input to math, aliased in private mode. On the landing demo. Semantic evals pin the guardrails; compound sentences store only the fact clause.
