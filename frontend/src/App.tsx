@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
 import AppShell, { route, type Dest, type MoneyView, type PlanView, type Tab } from "./components/AppShell";
@@ -16,18 +16,26 @@ import { fetchMe, signOut } from "./auth";
 import { applyTheme } from "./theme";
 import type { GoalSpec, Member, MemoryFact, SafeSettings } from "./api";
 import { DEFAULT_TAX_RATE, localSafeSettings, safeOf, safeSettingsOf, saveLocalSafeSettings } from "./safe";
-// Pages beyond the first screen load on demand, so the landing page and Overview arrive first.
-const Home = lazy(() => import("./pages/Home"));
-const Money = lazy(() => import("./pages/Money"));
-const Plan = lazy(() => import("./pages/Plan"));
-const AskPage = lazy(() => import("./pages/AskPage"));
-const Accounts = lazy(() => import("./pages/Accounts"));
-const Activity = lazy(() => import("./pages/Activity"));
-const Bills = lazy(() => import("./pages/Bills"));
-const Review = lazy(() => import("./pages/Review"));
-const Planner = lazy(() => import("./pages/Planner"));
-const Privacy = lazy(() => import("./pages/Privacy"));
-const Settings = lazy(() => import("./pages/Settings"));
+// Pages beyond the first screen load on demand, so the landing page and Overview arrive first. Once the app is
+// showing, the rest are fetched in the background, so switching to any page never waits on the network.
+const PAGES = {
+  home: () => import("./pages/Home"), money: () => import("./pages/Money"), plan: () => import("./pages/Plan"),
+  ask: () => import("./pages/AskPage"), accounts: () => import("./pages/Accounts"), activity: () => import("./pages/Activity"),
+  bills: () => import("./pages/Bills"), review: () => import("./pages/Review"), planner: () => import("./pages/Planner"),
+  privacy: () => import("./pages/Privacy"), settings: () => import("./pages/Settings"),
+};
+const preloadPages = () => Object.values(PAGES).reduce((p, load) => p.then(() => load().then(() => undefined, () => undefined)), Promise.resolve());
+const Home = lazy(PAGES.home);
+const Money = lazy(PAGES.money);
+const Plan = lazy(PAGES.plan);
+const AskPage = lazy(PAGES.ask);
+const Accounts = lazy(PAGES.accounts);
+const Activity = lazy(PAGES.activity);
+const Bills = lazy(PAGES.bills);
+const Review = lazy(PAGES.review);
+const Planner = lazy(PAGES.planner);
+const Privacy = lazy(PAGES.privacy);
+const Settings = lazy(PAGES.settings);
 import DesignToggle from "@/components/DesignToggle";
 import { cn } from "@/lib/utils";
 import CommandPalette from "./components/CommandPalette";
@@ -93,6 +101,9 @@ export default function App() {
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setDest] = useState<Dest>("home");
+  // The nav highlights the destination at once; the page itself switches in a transition, so the old page stays
+  // on screen (instead of a spinner) until the new one is ready.
+  const [navTab, setNavTab] = useState<Dest>("home");
   const [moneyView, setMoneyView] = useState<MoneyView>("accounts");
   const [planView, setPlanView] = useState<PlanView>("cushion");
   const [askOpened, setAskOpened] = useState(false);
@@ -114,9 +125,12 @@ export default function App() {
   const setTab = useCallback((t: Tab | string) => {
     const r = route(t);
     if (!r) return;
-    if (r.money) setMoneyView(r.money);
-    if (r.plan) setPlanView(r.plan);
-    setDest(r.dest);
+    setNavTab(r.dest);
+    startTransition(() => {
+      if (r.money) setMoneyView(r.money);
+      if (r.plan) setPlanView(r.plan);
+      setDest(r.dest);
+    });
   }, []);
   const [accountsOn, setAccountsOn] = useState(false);
   const [authOpen, setAuthOpen] = useState<null | { mode: "signup" | "signin"; reason?: string; reasonZh?: string }>(null);
@@ -132,6 +146,13 @@ export default function App() {
     return !!q.get("demo") || savedConnections().length > 0 || member;
   });
   useEffect(() => { applyTheme(!!data); }, [data]);
+  const hasData = !!data;
+  useEffect(() => {
+    if (!hasData) return;
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 800));
+    const id = idle(() => { void preloadPages(); });
+    return () => (window.cancelIdleCallback ?? window.clearTimeout)(id);
+  }, [hasData]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); } };
     window.addEventListener("keydown", onKey);
@@ -460,7 +481,7 @@ export default function App() {
   };
   return (
     <TooltipProvider>
-      <AppShell tab={tab} onTab={(t) => navigate(t === "money" ? `money/${moneyView}` : t === "plan" ? `plan/${planView}` : t)}
+      <AppShell tab={navTab} onTab={(t) => navigate(t === "money" ? `money/${moneyView}` : t === "plan" ? `plan/${planView}` : t)}
         currency={data.currency} onSearch={() => setPalette(true)}
         onInstitution={(instId) => { setAccountsGroup("institution"); setFocusInstitution(instId); setOpenAccount(null); setTab("money/accounts"); }}
         institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "plaid" || src.kind === "account" ? "add" : "switch"}

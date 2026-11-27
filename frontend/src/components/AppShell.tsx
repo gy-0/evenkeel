@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { ArrowLeftRight, BookOpenText, CreditCard, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Umbrella, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
@@ -244,16 +244,19 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
 /** Sections inside Money and Plan: a segmented control (short labels on a phone) that also serves as the page title. */
 export function SubNav<T extends string>({ label, items, value, onChange }: { label: string; items: Item<T>[]; value: T; onChange: (v: T) => void }) {
   const zh = useAppLang()[0] === "zh";
+  // Highlight the tapped section at once; the section itself follows a moment later in a transition.
+  const [picked, setPicked] = useState(value);
+  useEffect(() => setPicked(value), [value]);
   return (
     <nav aria-label={label} className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
       <ul className="inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
         {items.map((it) => {
-          const on = it.id === value;
+          const on = it.id === picked;
           const full = zh ? it.zh : it.label, short = (zh ? it.shortZh : it.short) ?? full;
           return (
             <li key={it.id} className="relative">
               {on && <motion.span layoutId={`subnav-${label}`} className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-              <button onClick={() => onChange(it.id)} aria-current={on ? "page" : undefined}
+              <button onClick={() => { setPicked(it.id); onChange(it.id); }} aria-current={on ? "page" : undefined}
                 className={cn("relative flex h-8 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span>
               </button>
