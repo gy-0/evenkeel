@@ -2,6 +2,12 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 91 — Seasonal windows, bare merchants, and the most basic Chinese money question
+
+**Why.** Three correctness fixes in the question router: "last christmas" answered with this month instead of December; bare merchant questions ("costco spending") answered with everything instead of the honest missing-merchant note; and 我有多少钱 — the plainest possible money question — routed to the help menu as if the product didn't understand its own first question.
+
+**Verified.** Backend 478 passed (semantic eval 238 → 242 lines), E2E 108 passed. Deployed.
+
 ## Batch 90 — Lowercase merchant names: "did I spend at costco" stops answering with everything
 
 **Why.** Real users type merchant names lowercase. The missing-merchant probe only matched capitalized names, so "costco" fell silent and the answer quoted total spending on everything — the honest-sounding wrong answer, the most dangerous kind.
