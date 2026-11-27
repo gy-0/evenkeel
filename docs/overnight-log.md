@@ -2,6 +2,10 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## 收尾 (2026-11-27 12:58) — Shift closed on the owner's word
+
+**State at handover.** Backend 584 passed / E2E 108 passed, all green; production healthy; GitHub `gy-0/evenkeel` fully synced at `5aa5dc5` — zero unpushed commits, zero uncommitted files. 60+ batches shipped overnight, every one deployed to production. HANDOFF.md carries the owner's first-look list; the approval queue (Dodo keys, email provider, privacy contact, Vercel-GitHub link, model residency) is unchanged and waiting on the owner. The monthly-brief deep-dive and alerts-email preparation remain the next priorities when work resumes. UI surfaces were frozen the moment the owner started verifying with his own eyes.
+
 ## Batch 98 — Private mode: brand names stop leaking in lowercase and short forms
 
 **Why.** Private mode's promise — the model sees aliases, never the names in your financial life — had two holes. Institution short forms leaked ("Ally" passed through when only "Ally Bank" was aliased). And case-sensitive matching leaked everything lowercase: people type "netflix" and "chase" lowercase, and those sailed to the model unaliased.
