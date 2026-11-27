@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { useAppLang } from "@/i18n";
 
 /** Create an account or sign in, with a passkey. One dialog, two modes. */
-export default function AccountDialog({ open, onOpenChange, mode: initial = "signup", reason, onDone }: {
-  open: boolean; onOpenChange: (o: boolean) => void; mode?: "signup" | "signin"; reason?: string; onDone: (m: Member, created: boolean) => void;
+export default function AccountDialog({ open, onOpenChange, mode: initial = "signup", reason, reasonZh, onDone }: {
+  open: boolean; onOpenChange: (o: boolean) => void; mode?: "signup" | "signin"; reason?: string; reasonZh?: string; onDone: (m: Member, created: boolean) => void;
 }) {
   const zh = useAppLang()[0] === "zh";
   const L = (en: string, cn: string) => (zh ? cn : en);
@@ -37,7 +37,7 @@ export default function AccountDialog({ open, onOpenChange, mode: initial = "sig
           <span className="ai-orb mb-2 size-10" aria-hidden="true" />
           <DialogTitle className="font-display text-3xl font-normal tracking-[-0.01em]">{mode === "signup" ? L("Keep your money in one place", "把你的钱放在一处看清") : L("Welcome back", "欢迎回来")}</DialogTitle>
           <DialogDescription>
-            {reason ?? (mode === "signup"
+            {(zh && reasonZh ? reasonZh : reason) ?? (mode === "signup"
               ? L("Your banks stay linked and sync on their own, on every device. No password: your face, fingerprint or device PIN is the key.", "银行保持连接，在每台设备上自动同步。不用密码：你的面容、指纹或设备密码就是钥匙。")
               : L("Use the passkey you created for Plainsight.", "用你为 Plainsight 创建的通行密钥登录。"))}
           </DialogDescription>

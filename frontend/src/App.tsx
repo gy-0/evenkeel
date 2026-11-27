@@ -117,7 +117,7 @@ export default function App() {
     setDest(r.dest);
   }, []);
   const [accountsOn, setAccountsOn] = useState(false);
-  const [authOpen, setAuthOpen] = useState<null | { mode: "signup" | "signin"; reason?: string }>(null);
+  const [authOpen, setAuthOpen] = useState<null | { mode: "signup" | "signin"; reason?: string; reasonZh?: string }>(null);
   const [reveal, setReveal] = useState<string | null>(null);
   const loadSeq = useRef(0);
   const booted = useRef(false);
@@ -427,7 +427,7 @@ export default function App() {
           linked={saved.length} onResume={() => load({ kind: "plaid", connections: saved }, "Refreshing your accounts…")}
           onLink={() => openLink()} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => load({ kind: "csv", csv_text: t }, "Reading your file…")}
           member={member} accountsOn={accountsOn} onSignIn={() => setAuthOpen({ mode: "signin" })} onSignUp={() => setAuthOpen({ mode: "signup" })} onSignOut={doSignOut} />
-        {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} onDone={(m) => onMember(m)} />}
+        {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
       </TooltipProvider>
     );
   }
@@ -437,7 +437,7 @@ export default function App() {
   const sourceNote = src.kind === "account" ? `${data.member?.plan === "plus" ? "Plus" : "Free plan"} · ${data.institutions.length} ${data.institutions.length === 1 ? "bank" : "banks"}` : src.kind === "demo" ? (zh ? "演示家庭 · 模拟数据" : "Demo household · synthetic data") : src.kind === "plaid" ? (src.env === "sandbox" ? "Plaid Sandbox" : "Plaid") + (data.institutions.some((i) => i.synthetic) ? " · demo data" : "") : `${data.counts.transactions} rows`;
   const askEndpoint = src.kind === "account" ? "/api/me/ask" : "/api/ask";
   const askBody = source ? sourceBody(source) : null;
-  const signUp = (reason?: string) => setAuthOpen({ mode: "signup", reason });
+  const signUp = (reason?: string, reasonZh?: string) => setAuthOpen({ mode: "signup", reason, reasonZh });
   const hiddenNow = src.kind === "account" ? data.prefs?.hidden ?? [] : hidden;
   const safeSettings = safeSettingsOf(data, safeLocal);
   const safe = safeOf(data, safeSettings);
@@ -493,7 +493,7 @@ export default function App() {
               onShowTransactions={(id) => showTransactions({ account: id })} />}
             transactions={<Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory} initialKind={activityKind as never}
               onEdit={src.kind === "account" ? (edit) => savePrefs({ edit }) : undefined} onRule={src.kind === "account" ? (rule) => savePrefs({ rule }) : undefined}
-              onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined)}
+              onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined, accountsOn ? "创建免费账户，给交易改名、重新分类、加备注。你的银行数据会跟过来。" : undefined)}
               onAsk={askAbout} />}
             bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
             months={<Review d={data} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
@@ -517,8 +517,8 @@ export default function App() {
           selfEmployed={safeSettings.tax ? safeSettings.tax.self_employed : null}
           onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
           onDetails={() => { setReveal(null); setTab("plan/cushion"); }}
-          onSignUp={member ? undefined : () => signUp("Your account keeps your banks linked and syncing on their own — and remembering what you correct.")} />
-        {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} onDone={(m) => onMember(m)} />}
+          onSignUp={member ? undefined : () => signUp("Link your bank and this same number is yours — bills, taxes and cushion already set aside, syncing on its own from then on.", "连接你的银行，同一个数字就是你的了——账单、税和安全垫都已留好，之后自动同步。")} />
+        {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}
           onAsk={askAbout}
           onSearchTransactions={(q) => showTransactions({ query: q })}
