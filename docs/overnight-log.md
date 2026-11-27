@@ -2,6 +2,12 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 92 — Spending answers carry the comparison; payer income answers carry the payer
+
+**Why.** Two meaning fixes. "You spent $406 on groceries" was a number without meaning — now it closes with the comparison: "below your usual $526 a month", honest arithmetic over recent full months, both languages. And "uber earnings" used to answer with total income — every deposit wearing Uber's name. Payer income questions now filter: "Uber paid you $474.63 in November so far, across 2 deposits."
+
+**Verified.** Backend 487 passed (semantic eval 246 → 249 lines), E2E 108 passed. Deployed.
+
 ## Batch 91 — Seasonal windows, bare merchants, and the most basic Chinese money question
 
 **Why.** Three correctness fixes in the question router: "last christmas" answered with this month instead of December; bare merchant questions ("costco spending") answered with everything instead of the honest missing-merchant note; and 我有多少钱 — the plainest possible money question — routed to the help menu as if the product didn't understand its own first question.
