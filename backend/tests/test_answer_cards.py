@@ -86,3 +86,35 @@ def test_the_spending_tool_takes_a_named_month(maya, monkeypatch):
     r = ask.answer("What did I spend in September?", maya)
     rows = next(w for w in r["widgets"] if w["type"] == "txns")["rows"]
     assert rows and all(t["date"].startswith("2026-09") for t in rows)
+
+
+def test_the_model_may_quote_any_real_charge_in_the_window(maya, monkeypatch):
+    """Live bug: a specific Chinese answer naming a smaller October charge was thrown away by the number guard,
+    because the model only saw the top 8 transactions. Every transaction in the window is now in what it sees."""
+    r = ask.answer("How much did I spend in October?", maya, use_llm=False)
+    rows = next(w for w in r["widgets"] if w["type"] == "txns")["rows"]
+    small = rows[10]                                   # not among the 8 largest
+    amount = f"${-small['cents'] / 100:,.2f}"
+
+    def chat(messages, tools=None, **kw):
+        if not any(m.get("role") == "tool" for m in messages):
+            return {"content": "", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "spending", "arguments": json.dumps({"period": "last_month"})}}]}
+        return {"content": json.dumps({"headline": "October", "answer": f"Among the smaller ones, {small['label']} took {amount} on {small['date']}.",
+                                       "cards": [], "tip": "", "followups": []})}
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", chat)
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
+    out = ask.answer("10月份钱花哪了", maya)
+    assert out["checked"] is True and amount in out["answer"]
+
+
+def test_a_sum_the_model_made_up_is_still_rejected(maya, monkeypatch):
+    def chat(messages, tools=None, **kw):
+        if not any(m.get("role") == "tool" for m in messages):
+            return {"content": "", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "spending", "arguments": json.dumps({"period": "last_month"})}}]}
+        return {"content": json.dumps({"headline": "October", "answer": "Groceries came to $1,234.56 in October.", "cards": [], "tip": "", "followups": []})}
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat", chat)
+    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
+    out = ask.answer("10月份钱花哪了", maya)
+    assert "1,234.56" not in out["answer"]

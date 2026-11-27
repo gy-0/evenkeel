@@ -110,7 +110,17 @@ def _brief(res: dict) -> dict:
         out["verdict"] = res["verdict"]
     if res.get("items"):
         out["items"] = [{"name": i["merchant"], "amount": fmt(i["amount_cents"], cur), **({"date": i["date"]} if i.get("date") else {})} for i in res["items"][:12]]
-    if res.get("transactions"):
+    # A spending answer's card carries every transaction in the window; the model sees the same list, so it can name
+    # any real charge (the guard only accepts numbers a tool produced, and the top-8 list left smaller ones out).
+    card = next((w for w in res.get("widgets", []) if w.get("type") == "txns"), None)
+    if card:
+        out["transactions"] = [{
+            "name": t["label"], **({"statement": t["statement"]} if t["statement"] != t["label"] else {}), "date": t["date"],
+            "account": t["account"], "category": t["category"],
+            "amount": (f"+{fmt(t['cents'], cur)}" if t["cents"] > 0 else fmt(-t["cents"], cur)),
+            "direction": "inflow" if t["cents"] > 0 else "outflow",
+        } for t in card["rows"][:80]]
+    elif res.get("transactions"):
         out["transactions"] = [{
             "name": t.get("merchant") or t["name"],
             **({"statement": t["name"]} if t.get("merchant") and t["name"] != t.get("merchant") else {}),
