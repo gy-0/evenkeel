@@ -12,9 +12,9 @@ The product direction is decided and shipped. Read `docs/product-spec.md` first:
 - **Chinese:** in-app pages, the ⌘K palette and backend-generated brief sentences have ZH; `e2e/i18n.spec.ts` guards it.
 - **Privacy:** the AI vendor is not named in the UI (owner decision); a service-provider list is shown instead.
 - **Live:** production runs branch `claude/great-meitner-aeeip6` (deployed with the Vercel connector). Fast-forward `main` to it before new work.
-- **Tests:** backend 451, frontend 108.
+- **Tests:** backend 478, frontend 108.
 
-## Overnight update (2026-11-27, morning) — 36+ shipped batches
+## Overnight update (2026-11-27, morning) — 47 shipped batches (42–91)
 
 ### The highlight the owner should try first
 
