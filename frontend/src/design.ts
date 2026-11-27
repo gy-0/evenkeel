@@ -11,8 +11,15 @@ type Design = "next" | "classic";
 
 /** The preview restyles the whole app through CSS variables (see `html.design-next` in index.css). */
 function mark(d: Design) {
-  try { document.documentElement.classList.toggle("design-next", d === "next"); } catch { /* ignore */ }
+  try {
+    document.documentElement.classList.toggle("design-next", d === "next");
+    // Preview of the accent colour: ?accent=iris|ocean|sunset picks one and remembers it.
+    const q = new URLSearchParams(window.location.search).get("accent");
+    if (q && ACCENTS.includes(q)) localStorage.setItem("plainsight.accent", q);
+    document.documentElement.dataset.accent = localStorage.getItem("plainsight.accent") || "iris";
+  } catch { /* ignore */ }
 }
+export const ACCENTS = ["iris", "ocean", "sunset"];
 
 function read(): Design {
   const d = readStored();

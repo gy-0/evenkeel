@@ -41,7 +41,7 @@ export default function CreditHealthNext({ d, zh, onAsk }: { d: Overview; zh: bo
       {c.utilization !== null && (
         <BlurFade>
           <section aria-label={L("Card limits used", "信用卡额度使用率")}
-            className="relative overflow-hidden rounded-[24px] bg-[oklch(0.19_0.006_70)] px-6 pb-7 pt-7 text-white shadow-[0_1px_2px_rgba(0,0,0,0.2),0_24px_48px_-24px_rgba(0,0,0,0.5)] ring-1 ring-black/5 sm:px-10 sm:pt-9 dark:bg-[oklch(0.22_0.005_70)] dark:ring-white/[0.07]">
+            className="relative overflow-hidden rounded-[24px] bg-[linear-gradient(160deg,var(--acc-deep),color-mix(in_oklch,var(--acc-deep)_78%,black))] px-6 pb-7 pt-7 text-white shadow-[0_1px_2px_rgba(0,0,0,0.2),0_24px_48px_-24px_rgba(0,0,0,0.5)] ring-1 ring-black/5 sm:px-10 sm:pt-9 dark:ring-white/[0.07]">
             {/* a single, faint top light, like a lamp over paper */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
             <div aria-hidden="true" className="pointer-events-none absolute -top-32 left-1/2 h-64 w-[120%] -translate-x-1/2 rounded-[100%] bg-white/[0.06] blur-2xl" />

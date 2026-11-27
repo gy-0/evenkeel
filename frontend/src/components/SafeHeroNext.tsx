@@ -18,7 +18,7 @@ export default function SafeHeroNext({ s, cur, zh, onOpen }: { s: SafeToSpend; c
   const over = s.cents < 0;
   const note = provisionalNote(s, zh);
   const parts = [
-    { key: "safe", label: zh ? "能放心花" : "Safe to spend", cents: Math.max(0, s.cents), color: "bg-foreground", dot: "bg-foreground" },
+    { key: "safe", label: zh ? "能放心花" : "Safe to spend", cents: Math.max(0, s.cents), color: "bg-[var(--acc)]", dot: "bg-[var(--acc)]" },
     { key: "bills", label: zh ? "账单" : "Bills", cents: s.bills_cents, color: "bg-foreground/45", dot: "bg-foreground/45" },
     ...(s.tax_cents > 0 ? [{ key: "tax", label: zh ? "税" : "Taxes", cents: s.tax_cents, color: "bg-foreground/25", dot: "bg-foreground/25" }] : []),
     ...(s.cushion_cents > 0 ? [{ key: "cushion", label: zh ? "安全垫" : "Cushion", cents: s.cushion_cents, color: "bg-foreground/12", dot: "bg-foreground/15" }] : []),

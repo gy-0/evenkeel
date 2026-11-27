@@ -111,11 +111,13 @@ test("bills (next): the list is a card and rows still open the bill", async ({ p
   await expect(list.locator("li").first()).toBeVisible();
 });
 
-test("ink and paper (next): the preview restyles the app through one class; the current design is untouched", async ({ page }) => {
-  await page.goto("/?demo=maya&design=next");
+test("preview palette: warm paper, a friendly accent for actions (three to choose from); the current design is untouched", async ({ page }) => {
+  await page.goto("/?demo=maya&design=next&accent=ocean");
   await expect(page.locator("html")).toHaveClass(/design-next/);
-  const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim());
-  expect(primary).toMatch(/^oklch\((0\.2|20%) /);                       // near-black ink, not a brand green
+  await expect(page.locator("html")).toHaveAttribute("data-accent", "ocean");
+  const [primary, acc] = await page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.getPropertyValue("--primary").trim(), s.getPropertyValue("--acc").trim()]; });
+  expect(primary).toBe(acc);
+  expect(acc).toMatch(/^oklch\(/);
   await page.goto("/?demo=maya&design=classic");
   await expect(page.locator("html")).not.toHaveClass(/design-next/);
 });
@@ -178,14 +180,16 @@ test.describe("phone, transaction details", () => {
   });
 });
 
-test("accounts (next): charts and the asset bar use ink, not brand green", async ({ page }) => {
+test("accounts (next): charts and the asset bar use the accent, not brand green", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money/accounts&design=next");
   await expect(page.getByTestId("networth-figure")).toBeVisible();
   const ink = await page.evaluate(() => getComputedStyle(document.body).color);
   const greens = await page.locator("main [stroke], main stop").evaluateAll((els) => els.filter((e) => /#10b981/i.test(e.getAttribute("stroke") ?? e.getAttribute("stop-color") ?? "")).length);
   expect(greens).toBe(0);
   const cashBar = await page.locator('[title^="Cash "]').first().evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(cashBar).toBe(ink);
+  const acc = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--acc)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
+  expect(cashBar).toBe(acc);
+  expect(ink).not.toBe(acc);
 });
 
 test("needs you (next): items show the merchant and the figure that matters, not tinted icons", async ({ page }) => {
@@ -225,4 +229,14 @@ test("data check in Settings: coverage of websites and logos, worked out in the 
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain("Plainsight data check");
   expect(calls).toBe(0);
+});
+
+test("moves (next): a move grows into its own card with what to do next, and shrinks back", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=plan/moves&design=next");
+  await page.getByRole("button", { name: /Pay down Direct Loan/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Worth about")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Take me there/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });

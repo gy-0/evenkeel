@@ -11,6 +11,8 @@ import { Card } from "@/components/ui/card";
 import { day, money, pretty } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
+import { TextShimmer } from "@/components/fx/TextShimmer";
 
 export type AskAnswer = {
   question: string; intent: string; router: "rules" | "llm"; currency: string; as_of: string;
@@ -281,6 +283,7 @@ function steps(q: string): string[] {
 function Thinking({ question }: { question: string }) {
   const list = steps(question);
   const [n, setN] = useState(0);
+  const next = useNext();
   useEffect(() => {
     const t = window.setInterval(() => setN((x) => Math.min(x + 1, list.length - 1)), 1300);
     return () => window.clearInterval(t);
@@ -293,7 +296,7 @@ function Thinking({ question }: { question: string }) {
           {i < n
             ? <span className="flex size-4 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-700 dark:text-emerald-300">✓</span>
             : <span className="ai-orb is-thinking size-4" />}
-          <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>
+          {i === n && next ? <TextShimmer className="font-medium">{label}</TextShimmer> : <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>}
         </motion.p>
       ))}
     </div>

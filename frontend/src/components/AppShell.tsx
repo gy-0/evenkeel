@@ -205,8 +205,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               className={cn("relative flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors", next ? "gap-1" : "gap-1 py-2.5 active:scale-95",
                 on ? cn("text-foreground", !next && "before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500") : "text-muted-foreground")}>
               <span className={cn("relative grid place-items-center", next && "h-8 w-16")}>
-                {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute inset-0 rounded-full bg-foreground/[0.08]" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />}
-                <Icon className={cn("relative size-5", next && on && "text-foreground")} strokeWidth={on ? 2.2 : 1.8} />
+                {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute inset-0 rounded-full bg-[var(--acc-soft)]" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />}
+                <Icon className={cn("relative size-5", next && on && "text-[var(--acc-ink)]")} strokeWidth={on ? 2.2 : 1.8} />
               </span>
               <span className="relative max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
             </button>

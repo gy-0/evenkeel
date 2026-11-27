@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * line for where the month's pace lands; suggestions as tiles; asking for a goal uses Ask's rainbow.
  * Every figure comes from the server's goal progress.
  */
-const TONE = { over: "var(--negative)", at_risk: "var(--warning)", on_track: "var(--foreground)" } as const;
+const TONE = { over: "var(--negative)", at_risk: "var(--warning)", on_track: "var(--acc)" } as const;
 
 export default function GoalsNext({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: {
   goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string;
@@ -30,7 +30,7 @@ export default function GoalsNext({ goals, suggestions = [], cur, onAdd, onRemov
         <BlurFade>
           <section className="relative overflow-hidden rounded-3xl bg-card p-6 [box-shadow:var(--shadow-card)]">
             <div className="relative">
-              <span className="grid size-10 place-items-center rounded-[12px] bg-foreground text-background"><Target className="size-5" strokeWidth={1.75} /></span>
+              <span className="grid size-10 place-items-center rounded-[12px] bg-[var(--acc-soft)] text-[var(--acc-ink)]"><Target className="size-5" strokeWidth={1.75} /></span>
               <h2 className="mt-4 text-lg font-semibold">{zh ? "给容易超支的类别设个上限" : "Put a cap on what runs away"}</h2>
               <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
                 {zh ? "直接问就能设，比如“外出吃饭每月不超过 $300”。进度每天更新。" : "Just ask, e.g. “keep eating out under $300 a month”. Progress updates every day."}
