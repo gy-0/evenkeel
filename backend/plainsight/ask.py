@@ -1235,7 +1235,23 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             return res
         mon = date.fromisoformat(target["month"] + "-01")
         label = (f"{mon.year}年{mon.month}月" + ("至今" if target["partial"] else "")) if zh else mon.strftime("%B %Y") + (" so far" if target["partial"] else "")
-        if q.intent == "income":
+        if q.intent == "income" and q.merchant:
+            # a payer-focused income question — 'uber earnings' — answers about that payer, not all income
+            start2, end2 = window(q.period, as_of)
+            inflows = [t for t in txns if t["amount_cents"] > 0 and start2 <= date.fromisoformat(t["date"]) <= end2
+                       and q.merchant in merchant_key(t.get("merchant") or t["name"])]
+            total_in = sum(t["amount_cents"] for t in inflows)
+            name = pretty_merchant(q.merchant) if "pretty_merchant" in dir() else q.merchant.title()
+            res["headline"] = m(total_in)
+            if zh:
+                res["answer"] = (f"{label}，{name} 给你进账 {m(total_in)}，共 {len(inflows)} 笔。" if inflows else
+                                 f"{label}没有找到 {name} 的进账——要么没跑车，要么流水里它用了别的名字。")
+                res["facts"] = [{"label": f"{name} 进账", "value": m(total_in)}, {"label": "笔数", "value": str(len(inflows))}]
+            else:
+                res["answer"] = (f"{name} paid you {m(total_in)} in {label}, across {len(inflows)} deposit{'s' if len(inflows) != 1 else ''}." if inflows else
+                                 f"I don't see any deposits from {name} in {label} — either none landed, or your bank records it under another name.")
+                res["facts"] = [{"label": f"{name} deposits", "value": m(total_in)}, {"label": "Count", "value": str(len(inflows))}]
+        elif q.intent == "income":
             res["headline"] = m(target["income_cents"])
             if zh:
                 res["answer"] = f"{label}，你有 {m(target['income_cents'])} 入账。过去一年月均收入是 {m(o['income']['monthly_avg_cents'])}。"
