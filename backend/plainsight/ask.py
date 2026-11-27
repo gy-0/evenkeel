@@ -31,7 +31,7 @@ CATEGORY_WORDS: tuple[tuple[str, str, str | None], ...] = (
     (r"\bgas\b|fuel|transport|uber|lyft|transit|parking|commut|交通|打车|油费|停车|通勤", "TRANSPORTATION", None),
     (r"travel|flight|hotel|airbnb|vacation|trip|旅行|旅游|机票|酒店", "TRAVEL", None),
     (r"entertainment|streaming|movies|music|games|娱乐|电影|游戏", "ENTERTAINMENT", None),
-    (r"health|medical|doctor|pharmacy|dental|医疗|看病|买药|医保", "MEDICAL", None),
+    (r"health|medical|doctor|pharmacy|dental|医疗|看病|买药|医保|医药|药费", "MEDICAL", None),
     (r"insurance|software|services|daycare|tuition|education", "GENERAL_SERVICES", None),
     (r"loan|car payment|mortgage", "LOAN_PAYMENTS", None),
     (r"\bfees?\b|overdraft", "BANK_FEES", None),
@@ -215,7 +215,7 @@ def match_account(q: str, txns: list[dict]) -> str | None:
 
 # "What's left after tax / what can I spend": answered by the one safe-to-spend number, never by cash minus bills.
 SAFE_QUESTION = re.compile(r"after (the )?tax|tax(es)?\b.{0,30}\b(left|remain)|(left|remain\w*)\b.{0,30}\btax|free to spend|spendable|"
-                           r"how much (can|could) i (safely )?spend|税后|交完税|扣完税|交税.{0,8}剩|扣税.{0,8}剩|还剩多少|剩多少钱|放心花|能花多少|可以花多少", re.I)
+                           r"how much (can|could) i (safely )?spend|how much.{0,16}(left|remaining)|what('s| is) left|税后|交完税|扣完税|交税.{0,8}剩|扣税.{0,8}剩|还剩多少|剩多少钱|放心花|能花多少|可以花多少", re.I)
 
 
 MONTH_WORDS = {"january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6, "july": 7, "august": 8,
