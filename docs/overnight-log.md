@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 97 — The connect click answers where it was clicked
+
+**Why.** "Connect your bank" opens Plaid, but the token roundtrip takes seconds — and the "Opening Plaid…" spinner sat below the hero buttons, out of sight. For those seconds the product looked dead at the exact moment a visitor decided to trust it.
+
+**What changed.** The busy state now lives inside the clicked button: spinner + label inline, hero and nav CTA both.
+
+**Verified.** Production serves the new build; Backend 582, E2E 108. Deployed.
+
 ## Batch 96 — JSON armor: a user never sees raw model output again
 
 **Why.** Caught in production: "should I lease or buy a car" once answered with the model's raw JSON — `{"headline": "Buy, don't lease"…` — because an unescaped apostrophe broke the reply parse and the fallback served the raw body. The machine showing through the answer is the one failure mode a consumer finance product may never ship.
