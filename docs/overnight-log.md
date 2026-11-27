@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 87 — The deficit question answers with the monthly average, not one partial month
+
+**Why.** "How much do I lose each month" used to answer with the current partial month — where income has not landed yet, so every household looks like it is bleeding. A deficit question is about the average.
+
+**What changed.** The headline is now the mean over recent full months (+$144.90/月 for Maya — honest good news instead of a panic artifact), with the month's detail honestly after. The non-deficit cash_flow answer is untouched.
+
+**Verified.** Backend 451 passed, E2E 108 passed. Deployed.
+
 ## Batch 86 — Every intent now has semantic eval coverage
 
 **Why.** readonly and subscriptions were the last two intents with no eval at all — silent regressions could have shipped unseen.
