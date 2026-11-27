@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 83 — Deficit phrasings, loan timing, stop-paying
+
+**Why.** The twelfth and thirteenth rounds: "how much do I lose each month" and 每月亏多少 — the deficit question — fell to help; 车贷什么时候扣 (when does the car payment come out) fell to help; "stop paying for chatgpt" hit spending instead of the cancel answer.
+
+**What changed.** Deficit phrasings join cash_flow in both languages; deduction-timing joins bills; stop-paying joins cancel — and now answers "ChatGPT Plus costs you $20 a month, $240 a year. Cancel it and every cent stays with you."
+
+**Verified.** Backend 427 passed, E2E 108 passed. Deployed.
+
 ## Batch 82 — The English long tail joins: temptation, survival, where the paycheck goes
 
 **Why.** Same hunt, other language: desire phrasings (thinking of getting / eyeing / tempted to book) are purchase judgments; survival phrasings (will I make it to payday / am I gonna be okay) are the question underneath every other question; both were falling to help or worse.
