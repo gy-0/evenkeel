@@ -61,3 +61,50 @@ def test_linked_banks_point_at_the_logo_endpoint():
     conn = {"i": "item-1", "inst": "ins_48", "n": "Scotiabank", "c": None, "w": "https://www.scotiabank.com", "s": False}
     o = app_module.plaid_overview([(conn, ({"accounts": [], "item": {}}, ([], True), []))])
     assert o["institutions"][0]["logo"] == "/api/bank-logo/ins_48"
+
+
+def _plaid_acct(**over):
+    a = {"account_id": "td", "name": "TD Chequing", "type": "depository", "subtype": "checking",
+         "balances": {"current": 172.40, "available": 472.40, "limit": 300.0, "iso_currency_code": "CAD"}}
+    a.update(over)
+    return a
+
+
+def test_a_chequing_overdraft_is_not_a_credit_limit():
+    """The owner's TD chequing has a $300 overdraft: it was shown as a $300 'credit limit' with his $172 positive
+    balance as a percentage of it."""
+    accts, _ = money.from_plaid({"accounts": [_plaid_acct()]}, [])
+    assert accts[0]["limit_cents"] is None and accts[0]["overdraft_cents"] == 30000
+    card, _ = money.from_plaid({"accounts": [{"account_id": "v", "name": "Visa", "type": "credit", "subtype": "credit card",
+                                               "balances": {"current": 3100.0, "limit": 3500.0, "iso_currency_code": "CAD"}}]}, [])
+    assert card[0]["limit_cents"] == 350000 and "overdraft_cents" not in card[0]
+
+
+def test_an_overdraft_counted_as_available_is_not_spendable_cash():
+    from datetime import date
+    accts, _ = money.from_plaid({"accounts": [_plaid_acct()]}, [])
+    for a in accts:
+        a["institution_id"] = "td"
+    o = money.overview(accts, [], [{"id": "td", "name": "TD"}], "CAD", date(2026, 11, 27))
+    assert o["cash"]["available_cents"] == 17240           # not 47,240: the $300 overdraft is borrowing
+    assert o["cash"]["safe"]["cash_cents"] == 17240
+
+
+def test_a_pending_payment_still_lowers_spendable_cash():
+    from datetime import date
+    accts, _ = money.from_plaid({"accounts": [_plaid_acct(balances={"current": 500.0, "available": 420.0, "iso_currency_code": "CAD"})]}, [])
+    for a in accts:
+        a["institution_id"] = "td"
+    o = money.overview(accts, [], [{"id": "td", "name": "TD"}], "CAD", date(2026, 11, 27))
+    assert o["cash"]["available_cents"] == 42000
+
+
+def test_merchant_logo_prefers_plaids_own_then_a_counterpartys():
+    base = {"transaction_id": "t", "account_id": "a1", "date": "2026-11-20", "name": "X", "amount": 5.0}
+    acct = {"accounts": [{"account_id": "a1", "name": "Card", "type": "credit", "balances": {"current": 1, "iso_currency_code": "CAD"}}]}
+    _, rows = money.from_plaid(acct, [{**base, "logo_url": "https://plaid-merchant-logos/a.png",
+                                       "counterparties": [{"type": "merchant", "logo_url": "https://plaid-merchant-logos/b.png"}]}])
+    assert rows[0]["logo"] == "https://plaid-merchant-logos/a.png"
+    _, rows = money.from_plaid(acct, [{**base, "counterparties": [{"type": "financial_institution", "logo_url": "https://bank.png"},
+                                                                  {"type": "merchant", "logo_url": "https://plaid-merchant-logos/b.png"}]}])
+    assert rows[0]["logo"] == "https://plaid-merchant-logos/b.png"

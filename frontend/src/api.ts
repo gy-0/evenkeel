@@ -86,6 +86,8 @@ export type SmoothingRow = { id: string; date: string; description: string; amou
 export type Account = {
   id: string; name: string; mask: string | null; type: string; subtype: string | null; group: "cash" | "credit" | "investments" | "loans" | "other";
   balance_cents: number; available_cents: number | null; limit_cents: number | null; currency: string; reserved?: boolean;
+  /** A chequing or savings account's overdraft line (Plaid's `limit` on a depository account): borrowing, never cash. */
+  overdraft_cents?: number | null;
   institution_id?: string; apr?: number; apy?: number;
 };
 export type Txn = {

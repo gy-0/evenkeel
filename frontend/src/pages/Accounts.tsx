@@ -213,12 +213,16 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions }: {
   const change = a.balance_cents - first;
   const config = { value: { label: zh ? "余额" : "Balance", color: debt ? "#f59e0b" : "#10b981" } } satisfies ChartConfig;
   const txns = d.transactions.filter((t) => t.account_id === a.id).slice(0, 12);
-  const used = a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
+  // "Credit used" only means something on a credit card; a chequing account's overdraft line is not a credit limit.
+  const used = a.group === "credit" && a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
+  const od = a.overdraft_cents ?? null;
   const L = (en: string, cn: string) => (zh ? cn : en);
   const info: [string, string][] = [
     [L("Institution", "机构"), institution?.name ?? "—"], [L("Type", "类型"), kind(a, zh)], [L("Account", "账号"), a.mask ? `•• ${a.mask}` : "—"], [L("Currency", "币种"), a.currency],
-    ...(a.available_cents !== null ? [[L("Available", "可用"), money(a.available_cents, a.currency, true)] as [string, string]] : []),
-    ...(a.limit_cents ? [[L("Credit limit", "信用额度"), money(a.limit_cents, a.currency)] as [string, string]] : []),
+    // when the bank counts the overdraft line as "available", show the account's own money, and the overdraft apart
+    ...(a.available_cents !== null ? [[L("Available", "可用"), money(od ? Math.min(a.available_cents, a.balance_cents) : a.available_cents, a.currency, true)] as [string, string]] : []),
+    ...(od ? [[L("Overdraft protection", "透支保护"), L(`Up to ${money(od, a.currency)} · borrowed, not counted as cash`, `最多 ${money(od, a.currency)} · 这是借来的钱，不算现金`)] as [string, string]] : []),
+    ...(a.group === "credit" && a.limit_cents ? [[L("Credit limit", "信用额度"), money(a.limit_cents, a.currency)] as [string, string]] : []),
     ...(a.apr ? [[L("APR", "年利率"), `${a.apr.toFixed(2)}%`] as [string, string], [L("Rough yearly cost", "一年利息约"), money(Math.abs(a.balance_cents) * a.apr / 100, a.currency)] as [string, string]] : []),
     ...(a.apy ? [[L("APY", "年化收益率"), `${a.apy.toFixed(2)}%`] as [string, string], [L("Rough yearly yield", "一年收益约"), money(Math.max(0, a.balance_cents) * a.apy / 100, a.currency)] as [string, string]] : []),
   ];

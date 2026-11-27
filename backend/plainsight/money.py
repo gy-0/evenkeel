@@ -563,7 +563,10 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     for a in all_accts.values():
         a["reserved"] = a["group"] == "cash" and is_reserved(a)
     cash = sum(a["balance_cents"] for a in accts.values() if a["group"] == "cash")
-    available = sum((a["available_cents"] if a.get("available_cents") is not None else a["balance_cents"]) for a in accts.values() if a["group"] == "cash" and not a["reserved"])
+    # Spendable cash: the lower of what the bank calls available and the balance itself. Available is lower when a
+    # payment is still pending; it is higher when the bank counts an overdraft line as available, and that is borrowing.
+    available = sum((min(a["available_cents"], a["balance_cents"]) if a.get("available_cents") is not None else a["balance_cents"])
+                    for a in accts.values() if a["group"] == "cash" and not a["reserved"])
     reserved = sum(a["balance_cents"] for a in accts.values() if a["reserved"])
 
     # Daily balances for every account, replayed back from today's balances; net worth is their daily sum.
@@ -1065,10 +1068,14 @@ def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict
     for a in acct_resp.get("accounts", []):
         b = a.get("balances", {})
         cents = lambda v: None if v is None else int(round(v * 100))  # noqa: E731
+        # Plaid's `limit` means a credit limit only on credit accounts; on a chequing or savings account it is the
+        # overdraft limit — money the bank would lend, never cash and never a "credit used" ratio.
+        depository = a.get("type") == "depository"
         accounts.append({
             "id": a["account_id"], "name": a.get("name") or a.get("official_name") or "Account", "mask": a.get("mask"),
             "type": a.get("type"), "subtype": a.get("subtype"), "balance_cents": cents(b.get("current")) or 0,
-            "available_cents": cents(b.get("available")), "limit_cents": cents(b.get("limit")),
+            "available_cents": cents(b.get("available")), "limit_cents": None if depository else cents(b.get("limit")),
+            **({"overdraft_cents": cents(b.get("limit"))} if depository and b.get("limit") else {}),
             "currency": b.get("iso_currency_code") or "USD",
         })
     rows = []
@@ -1080,6 +1087,8 @@ def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict
             "id": t["transaction_id"], "account_id": t["account_id"], "date": t.get("date"), "name": t.get("name") or "",
             "merchant": complete_merchant(t.get("merchant_name"), t.get("name")), "amount_cents": amt, "category": primary,
             "subcategory": pfc.get("detailed"), "pending": bool(t.get("pending")),
-            "logo": t.get("logo_url") or logos.url(logos.domain_from_url(t.get("website") or next((c.get("website") for c in t.get("counterparties") or [] if c.get("website")), None))),
+            # Plaid's own logos first (the transaction's, then a counterparty's), then the merchant's site icon
+            "logo": t.get("logo_url") or next((c.get("logo_url") for c in t.get("counterparties") or [] if c.get("logo_url") and c.get("type") != "financial_institution"), None)
+                    or logos.url(logos.domain_from_url(t.get("website") or next((c.get("website") for c in t.get("counterparties") or [] if c.get("website")), None))),
         })
     return accounts, rows
