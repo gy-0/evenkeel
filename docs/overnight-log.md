@@ -2,7 +2,11 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
-> Ops note: `vercel deploy` must always run from the repo root — running it inside `frontend/` deploys to a separate orphan "frontend" project. Production was unaffected during the one near-miss; the alias stayed correct.
+## Batch 94 — Anxiety routing and the card-balance fix
+
+**Why.** "Credit card balance" answered with $43,365 in available cash — the exact opposite of what was asked, in the most confident voice. Card balance questions now answer with the debt across cards. Plus: overdraft anxiety routes to health, "will I make rent" to afford (while "will I make it to payday" correctly stays health), and conceptual interest questions ("explain compound interest") reach the LLM instead of triggering your debt numbers.
+
+**Verified.** Backend 505 passed (semantic eval 259 → 262 lines), E2E 108 passed. Deployed.
 
 ## Batch 93 — Amountless afford weighs a typical purchase; day questions get day windows
 
