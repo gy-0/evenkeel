@@ -12,11 +12,10 @@ import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<string, typeof AlertTriangle> = { low_balance: AlertTriangle, bill_tomorrow: CalendarClock, price_up: TrendingUp, spend_pace: TrendingUp, unusual: BellRing, income: ArrowDownLeft };
-// Icons sit in the text colour with no tinted tile; only a real warning gets a colour of its own.
 const TONE: Record<string, string> = {
-  low_balance: "text-rose-700 dark:text-rose-300", unusual: "text-amber-700 dark:text-amber-300",
-  price_up: "text-amber-700 dark:text-amber-300", spend_pace: "text-amber-700 dark:text-amber-300", income: "text-foreground",
-  bill_tomorrow: "text-foreground",
+  low_balance: "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300", unusual: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
+  price_up: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300", spend_pace: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300", income: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  bill_tomorrow: "bg-sky-50 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
 };
 const DISMISSED = "plainsight.dismissed-attention.v1";
 
@@ -51,7 +50,7 @@ export function NeedsYou({ items, max = 3, memberDismissed, onSyncDismissed }: {
             const Icon = a.icon ?? ICON[a.kind] ?? Flag;
             const body = (
               <>
-                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", a.tone ?? TONE[a.kind] ?? "text-muted-foreground")}><Icon className="size-4" /></span>
+                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", a.tone ?? TONE[a.kind] ?? "bg-muted text-muted-foreground")}><Icon className="size-4" /></span>
                 <span className="min-w-0 flex-1 self-center">
                   <span className="block text-sm font-medium leading-snug">{a.title}</span>
                   <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{a.body}</span>

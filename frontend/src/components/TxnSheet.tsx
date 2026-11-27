@@ -91,7 +91,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
             <div className="space-y-6 px-6 py-6">
               {/* The subscription, and the one link that manages it */}
               {rec && (
-                <section className="rounded-2xl border bg-muted/40 p-4">
+                <section className="rounded-2xl border bg-gradient-to-b from-sky-50/70 to-transparent p-4 dark:from-sky-400/10">
                   <p className="text-xs font-medium text-muted-foreground">{rec.kind === "subscription" ? L("Subscription", "订阅") : L("Recurring bill", "固定账单")}</p>
                   <div className="mt-2 flex items-baseline justify-between gap-3">
                     <p className="text-sm">{L("Next charge", "下次扣款")} <b>{day(rec.next_date, false)}</b>{rec.variable ? L(" (about)", "（大约）") : ""}</p>
@@ -210,7 +210,7 @@ function IncomeSection({ t, zh, L, onEdit, onSignUp }: {
             : L("Your bank filed this as income, so it counts toward income, tax set-aside and deposit rhythms. Is that right?",
                 "银行把这笔钱记为收入，所以它会计入收入、预留税款和进账规律。对吗？"))
           : (corrected
-            ? L("You marked this as not income: a refund, a transfer or money passing through. It's left out of every income figure.", "你标记了这不是收入：退款、转账或经手的钱。所有收入数字都不含它。")
+            ? L("You marked this as not income — a refund, a transfer or money passed through. It's out of every income figure.", "你标记了这不是收入——退款、转账或经手的钱。所有收入数字都不含它。")
             : L("This isn't counted as income. If it's money you earned, say so and your income figures will count it.",
                 "这笔钱没有计入收入。如果这是你挣的，说一声，收入数字就会算上它。"))}
       </p>

@@ -62,7 +62,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
     <div className="space-y-10">
       <PageHeader
         title={zh ? "月度简报" : "Monthly brief"}
-        description={zh ? "每一块钱都算得清清楚楚：这个月怎么变的、哪些钱在悄悄流失、以及最值得做的事。" : "Every dollar accounted for: what moved, what's quietly leaking and what's worth doing."}
+        description={zh ? "每一块钱都算得清清楚楚：这个月怎么变的、哪些钱在悄悄流失、以及最值得做的事。" : "Every dollar accounted for — what moved, what's quietly leaking, and what's worth acting on."}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" className="rounded-full" onClick={() => setShareOpen(true)}>

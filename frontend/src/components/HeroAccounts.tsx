@@ -64,10 +64,10 @@ export default function HeroSafeCard({ c, className }: { c: Copy["card"]; classN
   const pct = (cents: number) => `${(cents / x.cashCents) * 100}%`;
   return (
     <div ref={host} className={cn("relative w-full", className)} aria-label={`${c.label}: ${dollars(r.safeCents)}`}>
-      <div className="overflow-hidden rounded-2xl border border-[#e3e8ee] bg-white shadow-raise">
+      <div className="overflow-hidden rounded-[22px] border border-white/80 bg-white/[0.92] shadow-float backdrop-blur-xl">
         <div className="px-6 pb-5 pt-5 sm:px-7">
           <div className="flex items-center justify-between text-xs text-[#5b6b82]">
-            <span>{c.today}</span>
+            <span className="flex items-center gap-2"><span className="relative flex size-2"><span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/60 motion-reduce:hidden" /><span className="relative size-2 rounded-full bg-emerald-500" /></span>{c.today}</span>
             <span className="rounded-full bg-[#f1f4f8] px-2 py-0.5 font-medium">{c.example}</span>
           </div>
           <p className="mt-4 text-sm text-[#425466]">{c.label}</p>

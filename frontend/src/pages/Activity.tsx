@@ -229,8 +229,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-400/20 dark:bg-emerald-400/5">
           <p className="min-w-0 flex-1 text-sm text-foreground/90">
             {zh
-              ? `${unreviewed.length} 笔进账还没确认。银行按自己的理解记账：退款、报销被记成收入会让能放心花的钱和预留税款失真。`
-              : `${unreviewed.length} deposit${unreviewed.length !== 1 ? "s are" : " is"} waiting for your answer. The bank files them as it sees fit: a refund or a rebate counted as income inflates your safe-to-spend and tax set-aside.`}
+              ? `${unreviewed.length} 笔进账还没确认。银行按自己的理解记账——退款、报销被记成收入会让能放心花的钱和预留税款失真。`
+              : `${unreviewed.length} deposit${unreviewed.length !== 1 ? "s are" : " is"} waiting for your answer. The bank files them as it sees fit — a refund or a rebate counted as income inflates your safe-to-spend and tax set-aside.`}
           </p>
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">{zh ? "逐笔打开可纠正" : "Open any one to correct it"}</span>

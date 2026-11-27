@@ -48,7 +48,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   const needs: NeedItem[] = [
     ...attentionItems(d.attention ?? [], zh, onCta),
     ...(move ? [{
-      key: `move:${move.id}`, kind: "move", icon: Sparkles, tone: "text-foreground",
+      key: `move:${move.id}`, kind: "move", icon: Sparkles, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
       title: zh ? move.title_zh : move.title,
       body: zh ? `最值得做的一件事，一年约 ${money(move.yearly_cents, cur)}。` : `Your best money move, worth about ${money(move.yearly_cents, cur)} a year.`,
       onOpen: () => openMove(move, { onTab, onRecurring, onCategory }),
@@ -96,8 +96,8 @@ function MonthCard({ d, zh, onOpen }: { d: Overview; zh: boolean; onOpen: () => 
   return (
     <div className="relative">
       <button type="button" onClick={onOpen} data-testid="month-card"
-        className="group flex w-full items-center gap-3 rounded-2xl border bg-card px-4 py-3.5 pr-12 text-left transition-colors hover:bg-muted/40">
-        <span className="flex size-9 shrink-0 items-center justify-center text-foreground"><BookOpenText className="size-4" /></span>
+        className="group flex w-full items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-50/60 px-4 py-3.5 pr-12 text-left transition-colors hover:bg-emerald-50 dark:bg-emerald-400/10">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 dark:bg-white/10 dark:text-emerald-300"><BookOpenText className="size-4" /></span>
         <span className="min-w-0 flex-1 text-sm font-medium">{zh ? `你的${month(last, true)}回顾` : `Your ${new Date(Date.UTC(y, m - 2, 1)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })} in review`}</span>
         <ArrowRight className="size-4 text-emerald-700 transition-transform group-hover:translate-x-0.5 dark:text-emerald-300" />
       </button>

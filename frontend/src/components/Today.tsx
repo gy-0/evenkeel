@@ -37,6 +37,7 @@ export function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; 
     <section aria-label={zh ? "能放心花" : "Safe to spend"} data-testid="safe-hero">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="flex items-center gap-2 text-[15px] font-medium text-foreground/80 sm:text-base">
+          <span className={cn("size-2 rounded-full", over ? "bg-amber-400" : "bg-emerald-500")} aria-hidden="true" />
           {safeHeading(s, zh)}
         </h1>
         {s.provisional && <span className="whitespace-nowrap rounded-full border border-amber-300/60 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-400/10 dark:text-amber-200" title={note ?? undefined}>{zh ? "估算" : "estimate"}</span>}
@@ -217,8 +218,8 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
       {emptyRibbon && (
         <p className="mt-2 text-xs text-muted-foreground">
           {zh
-            ? "还没有看出固定的账单和收入节奏。记录攒够后，这里会出现未来两周的进出。"
-            : "No bill or income rhythm is visible yet. As history builds, the next two weeks fill in here."}
+            ? "还没有看出固定的账单和收入节奏——记录攒够后，这里会出现未来两周的进出。"
+            : "No bill or income rhythm is visible yet — as history builds, the next two weeks fill in here."}
         </p>
       )}
     </section>
