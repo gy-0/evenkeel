@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 84 — Chinese numerals and the k suffix: amounts people actually type
+
+**Why.** 能花两千块吗 — a perfectly natural question — parsed to no amount at all: Chinese numerals (两千块, 三百刀) were invisible, as was the k suffix (costs 3k). The afford answer could only shrug.
+
+**What changed.** Both parse now; the verdict for 能花两千块买个包吗 answers with the real judgment — thirteen months of usual leftover, irregular income, the expensive card first.
+
+**Verified.** Backend 433 passed (semantic eval 195 → 201 lines), E2E 108 passed. Deployed.
+
 ## Batch 83 — Deficit phrasings, loan timing, stop-paying
 
 **Why.** The twelfth and thirteenth rounds: "how much do I lose each month" and 每月亏多少 — the deficit question — fell to help; 车贷什么时候扣 (when does the car payment come out) fell to help; "stop paying for chatgpt" hit spending instead of the cancel answer.
