@@ -91,7 +91,8 @@ def pretty_merchant(s: str) -> str:
 
 def merchant_key(name: str) -> str:
     s = re.sub(r"[^a-z ]", " ", name.lower())
-    s = re.sub(r"\b(inc|llc|ltd|pmt|payment|autopay|subscription|purchase|pos|debit|pre auth|online)\b", " ", s)
+    # payment rails and noise are not the merchant: "zelle payment to riverside properties rent" is riverside — and rent
+    s = re.sub(r"\b(inc|llc|ltd|pmt|payment|autopay|subscription|purchase|pos|debit|pre auth|online|zelle|venmo|paypal|ach|eft|transfer|to|from)\b", " ", s)
     return " ".join(s.split()[:3]) or name.lower()
 
 
