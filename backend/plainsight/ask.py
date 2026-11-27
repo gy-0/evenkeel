@@ -1130,6 +1130,20 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                             [{"label": f"{y['name']} at {y['rate']}%", "value": "+" + m(y["yearly_cents"]) + "/yr"} for y in yields])
         return res
 
+    if q.intent == "cash" and re.search(r"credit card|信用卡", question.lower()):
+        # a card balance is owed money, not cash — the answer is the debt across cards
+        cards = [a for a in o.get("accounts", []) if a.get("type") == "credit"]
+        owed = sum(max(0, -a.get("balance_cents", 0) if a.get("balance_cents", 0) < 0 else a.get("balance_cents", 0)) for a in cards)
+        zh = chinese(question)
+        res["headline"] = m(owed)
+        if zh:
+            res["answer"] = f"你的信用卡一共欠 {m(owed)}。" + ("" if not cards else "分别是：" + "、".join(f"{a['name']} {m(abs(a.get('balance_cents', 0)))}" for a in cards if a.get("balance_cents")) + "。")
+            res["facts"] = [{"label": a["name"], "value": m(abs(a.get("balance_cents", 0)))} for a in cards if a.get("balance_cents")]
+        else:
+            res["answer"] = f"You owe {m(owed)} across your cards." + ("" if not cards else " " + ", ".join(f"{a['name']}: {m(abs(a.get('balance_cents', 0)))}" for a in cards if a.get("balance_cents")) + ".")
+            res["facts"] = [{"label": a["name"], "value": m(abs(a.get("balance_cents", 0)))} for a in cards if a.get("balance_cents")]
+        return res
+
     if q.intent == "cash":
         c = o["cash"]
         sf = safe_for(o, txns, hidden_set)
