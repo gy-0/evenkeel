@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Brain, Check, ChevronDown, RotateCcw, Sparkles, Target, Lock } from "lucide-react";
-/** Private Ask is on unless the person turned it off in Settings. */
-export const privateAsk = () => { try { return localStorage.getItem("plainsight.private-ask") !== "0"; } catch { return true; } };
+import { ArrowUp, Brain, Check, ChevronDown, RotateCcw, Sparkles, Target } from "lucide-react";
 import { postJson, type ApiError, type GoalSpec, type MemoryFact } from "@/api";
 import MerchantLogo from "@/components/MerchantLogo";
 import MemoryPanel, { MemoryChip } from "@/components/MemoryPanel";
@@ -119,7 +117,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
     setTurns((ts) => [...ts.slice(-19), { id, question: text, state: "loading" }]);
     try {
       const history = turns.filter((t) => t.state === "done" && t.res).slice(-6).map((t) => ({ question: t.question, answer: t.res!.answer }));
-      const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history, private: privateAsk(), memory });
+      const res = await postJson<AskAnswer>(endpoint, { ...body, question: text, hidden, history, memory });
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "done", res } : t)));
     } catch (e) {
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, state: "error", err: e as ApiError } : t)));
@@ -145,7 +143,6 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
             <h2 className="font-semibold leading-tight">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
             <p className="flex items-center gap-x-1.5 text-xs text-muted-foreground">
               <span className="hidden min-[400px]:inline">{zh ? "你的私人财务规划师，每个数字都由程序核对。" : "Your planner. Every number checked."}</span>
-              {privateAsk() && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-1.5 py-px text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" title={zh ? "AI 只看到化名，看不到你的商家、账户和银行名称" : "The AI sees aliases, never your merchant, account or bank names"}><Lock className="size-3" />{zh ? "私密" : "Private"}</span>}
             </p>
           </div>
         </div>

@@ -59,10 +59,10 @@ const en = {
     connect: "Get this every day", demo: "See it in a demo",
   },
   trust: {
-    h: "Private by design.",
+    h: "Built to be trusted.",
     items: [
       ["Read-only", "We connect through Plaid with transactions access only. Nothing can move money."],
-      ["Private Ask", "A third-party AI model only sees aliases and computed figures. Never your names, account numbers or bank logins."],
+      ["Specific answers", "Ask sees your real accounts and transactions, so it names the merchant and the charge. Never your account numbers or bank logins."],
       ["Never sold", "No ads and no selling your data. Plus subscriptions are the whole business."],
       ["Delete anytime", "One tap disconnects every bank at Plaid and erases every record."],
     ] as [string, string][],
@@ -86,7 +86,7 @@ const en = {
     items: [
       ["Is it safe to connect my bank?", "Plainsight connects through Plaid, a bank-connection network used by finance apps across the US and Canada. Your bank login goes to Plaid, never to us, and the access is read-only: nothing can move money. Disconnect a bank or delete your account and the access ends."],
       ["How is “safe to spend” worked out?", "Cash in checking and savings, minus bills due before your next income, minus tax set aside if you pay your own, minus a cushion for essentials. The cushion grows when your income is uneven. Tap the number in the app to see every line."],
-      ["What does the AI see?", "With Private Ask, which is on by default, a third-party AI model sees your question and the computed figures it needs, with every merchant, account and bank name swapped for an alias like “Merchant C”. Never account numbers or logins. Plainsight does all the arithmetic itself and checks every reply against it."],
+      ["What does the AI see?", "A third-party AI model writes Ask's replies. It sees your question and the accounts, merchants and transactions it needs to answer well, so it can tell you exactly where the money went. It never sees account numbers or bank logins, and Plainsight does the arithmetic and checks every figure in the reply."],
       ["Which banks work?", "Thousands of banks, card issuers, brokerages and lenders in the US and Canada, from Chase and Bank of America to TD, Wealthsimple and local credit unions."],
       ["How do I cancel?", "In the app, under Settings. No phone call, no email. Deleting your account erases everything."],
     ] as [string, string][],
@@ -144,10 +144,10 @@ const zh: typeof en = {
     connect: "每天帮我算", demo: "在演示里看看",
   },
   trust: {
-    h: "隐私，是设计出来的。",
+    h: "值得托付，是设计出来的。",
     items: [
       ["只读", "通过 Plaid 连接，只开通交易数据权限。任何人都动不了你的钱。"],
-      ["私密提问", "第三方 AI 模型只看到化名和算好的数字，看不到你的名字、账号和银行登录信息。"],
+      ["回答具体", "Ask 看得到你真实的账户和交易，所以能说出是哪家商家、哪一笔。账号和银行登录信息从不发出。"],
       ["从不出售", "没有广告，也不卖你的数据。我们只靠 Plus 订阅赚钱。"],
       ["随时删除", "一键断开所有银行连接，所有记录全部清除。"],
     ],
@@ -170,7 +170,7 @@ const zh: typeof en = {
     items: [
       ["连接银行安全吗？", "Plainsight 通过 Plaid 连接，这是美国和加拿大许多理财 App 使用的银行连接网络。你的银行登录信息只交给 Plaid，不经过我们；权限是只读的，任何人都无法动你的钱。断开银行或删除账户，权限立即终止。"],
       ["“能放心花”是怎么算的？", "支票和储蓄账户里的现金，减去下次进账前要付的账单，减去要留的税（如果你自己交税），再减去必要开支的安全垫。收入越不稳定，安全垫留得越厚。在 App 里点一下这个数字，就能看到每一行。"],
-      ["AI 能看到什么？", "私密提问默认开启：第三方 AI 模型只拿到你的问题和回答所需的计算结果，所有商家、账户和银行名称都换成“商家 C”这样的化名，账号和登录信息一概看不到。所有计算由 Plainsight 完成，AI 的回答还会和计算结果逐一核对。"],
+      ["AI 能看到什么？", "Ask 的回答由第三方 AI 模型撰写。它能看到你的问题，以及回答所需的账户、商家和交易明细，所以能告诉你钱具体花在了哪里。账号和银行登录信息从不发出；所有计算由 Plainsight 完成，回答里的每个数字都会核对"],
       ["支持哪些银行？", "美国和加拿大的数千家银行、信用卡、券商和贷款机构，从 Chase、美国银行到 TD、Wealthsimple，以及本地信用社。"],
       ["怎么取消？", "在 App 的设置里就能取消，不用打电话，也不用发邮件。删除账户会清除所有数据。"],
     ],

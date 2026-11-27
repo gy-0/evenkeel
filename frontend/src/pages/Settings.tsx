@@ -92,7 +92,6 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
         </CardContent>
       </Card>
 
-      <PrivateAskCard zh={zh} />
 
       <Card>
         <CardHeader>
@@ -175,31 +174,6 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
 }
 
 
-/** Private Ask: on by default. The AI gets aliases instead of names; turning it off sends real names for sharper wording. */
-function PrivateAskCard({ zh }: { zh: boolean }) {
-  const [on, setOn] = useState(() => { try { return localStorage.getItem("plainsight.private-ask") !== "0"; } catch { return true; } });
-  const flip = () => { const next = !on; setOn(next); try { localStorage.setItem("plainsight.private-ask", next ? "1" : "0"); } catch { /* ignore */ } };
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-emerald-600" />{zh ? "私密 Ask" : "Private Ask"}</CardTitle>
-        <CardDescription>
-          {zh
-            ? "Ask 的回答由第三方 AI 模型撰写。开启后，它只看到“商家 C”“账户 B”这样的化名，看不到你的商家、账户和银行名称，也从不接触账号或银行登录信息。真实名称由 Plainsight 在自己的服务器上换回。回答需要的数字（比如金额和日期）都是代码算好再发过去的，AI 从不做计算。"
-            : "A third-party AI model writes Ask's replies. When this is on, it sees aliases like “Merchant C” and “Account B” instead of your merchant, account and bank names, and never sees account numbers or bank logins. Plainsight puts the real names back on its own server. The figures it needs, such as amounts and dates, are computed by code and still sent; the AI never does the arithmetic."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <button type="button" role="switch" aria-checked={on} onClick={flip} className="flex items-center gap-3 text-sm">
-          <span className={on ? "relative h-6 w-11 rounded-full bg-emerald-500 transition-colors" : "relative h-6 w-11 rounded-full bg-muted transition-colors"}>
-            <span className={on ? "absolute left-[22px] top-0.5 size-5 rounded-full bg-white shadow transition-all" : "absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-all"} />
-          </span>
-          {on ? (zh ? "已开启：名称只留在 Plainsight" : "On: names stay with Plainsight") : (zh ? "已关闭：AI 会看到真实名称" : "Off: the AI sees real names")}
-        </button>
-      </CardContent>
-    </Card>
-  );
-}
 
 /** The memory data-management row. Memory is only what the member asked Plainsight to keep — it is never input to any figure — and this card is where they audit it: every fact visible, editable, deletable, with the honest note of what it is for. */
 function MemoryCard({ zh, memory, onForgetMemory, onEditMemory, signedIn }: {

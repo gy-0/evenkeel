@@ -562,18 +562,25 @@ test("app supports in-app Chinese language toggle and opt-in FX reference view",
 
 test("the landing page sells Plainsight without naming competitors", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Private by design." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Built to be trusted." })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/ask ChatGPT|Grok|Perplexity|OpenAI/);
 });
 
-test("Ask is private by default and Settings can turn it off", async ({ page }) => {
+test("Ask sends real data and promises no aliases anywhere", async ({ page }) => {
+  // Owner decision (2026-11-27): no private mode. The AI sees the real names it needs, and nothing claims otherwise.
+  let body: Record<string, unknown> = {};
+  await page.route("**/api/ask", async (route) => { body = route.request().postDataJSON(); await route.continue(); });
   await page.goto("/?demo=maya&tab=ask");
-  await expect(page.locator(".ask").getByText("Private", { exact: true })).toBeVisible();
+  await expect(page.locator(".ask").getByText("Private", { exact: true })).toHaveCount(0);
+  await page.getByRole("textbox").first().fill("What did I spend at Netflix?");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => body.question).toBe("What did I spend at Netflix?");
+  expect(body).not.toHaveProperty("private");
   await page.goto("/?demo=maya&tab=settings");
-  const toggle = page.getByRole("switch");
-  await expect(toggle).toHaveAttribute("aria-checked", "true");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("switch", { name: /private/i })).toHaveCount(0);
+  await page.goto("/?demo=maya&tab=privacy");
+  await expect(page.getByText(/accounts, merchants and transactions it needs/)).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/alias/i);
 });
 
 test("Today's safe-to-spend sets bills and a cushion aside first", async ({ page }) => {

@@ -429,7 +429,6 @@ def overview(req: OverviewRequest):
 
 class AskRequest(OverviewRequest):
     question: str = Field(min_length=1, max_length=300)
-    private: bool = True
     hidden: list[str] = Field(default_factory=list, max_length=200)
     history: list[dict] = Field(default_factory=list, max_length=12)
     memory: list[dict] = Field(default_factory=list, max_length=50)   # visitors keep their memory on this device
@@ -460,7 +459,7 @@ def ask_question(req: AskRequest, request: Request):
     if isinstance(o, JSONResponse):
         return o
     use_llm = ai.enabled() and llm_allowed(client_ip(request))
-    return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm, private=req.private, memory=memory_module.clean_list(req.memory))
+    return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm, memory=memory_module.clean_list(req.memory))
 
 
 def build_overview(req: OverviewRequest) -> dict | JSONResponse:

@@ -5,8 +5,7 @@ Design rules that keep this honest:
   Nothing is inferred and stored silently: no covert collection.
 - A fact is one short line of text. It is context for the planner's judgement, never input to a calculation:
   every number in an answer still comes from a deterministic tool.
-- In private mode the same aliasing that covers merchant and account names covers memory text before it
-  reaches the model.
+- Facts reach the model as written, beside the user's real financial data, so they can shape its judgement.
 """
 from __future__ import annotations
 

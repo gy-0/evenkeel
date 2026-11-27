@@ -25,14 +25,14 @@ function points(zh: boolean, isAccount: boolean): Point[] {
     { icon: Eye, title: "通过 Plaid 只读访问", body: "Plainsight 只向 Plaid 读取余额和交易记录。它看不到你的银行密码，也动不了你的钱。" },
     { icon: Database, title: "不读完整账号和卡号", body: "只读取账户名称、Plaid 显示的卡号后四位、余额和交易记录。" },
     { icon: KeyRound, title: "银行连接全程加密", body: sealed },
-    { icon: Sparkles, title: "Ask 的 AI 能看到什么", body: "Ask 的回答由第三方 AI 模型撰写。开启“私密 Ask”（默认开启）时，它只看到“商家 C”这样的化名和回答所需的、已经算好的数字，从不接触账号或银行登录信息，也从不替你做计算。真实名称由 Plainsight 在自己的服务器上换回。" },
+    { icon: Sparkles, title: "Ask 的 AI 能看到什么", body: "Ask 的回答由第三方 AI 模型撰写。为了回答得具体，它会看到你的问题，以及回答所需的账户、商家和交易明细；从不接触账号或银行登录信息。回答里的数字由 Plainsight 的代码计算并逐一核对。" },
     { icon: Ban, title: "不出售，不用于广告", body: "你的数据不会被出售、不会分享给别人做营销，也不会用来训练模型。" },
     { icon: Link2Off, title: "显示商家图标，但不追踪你", body: "图标来自 Plaid，或由 Plainsight 的服务器按网站名获取并缓存。你的浏览器从不直接访问图标服务。" },
   ] : [
     { icon: Eye, title: "Read-only through Plaid", body: "Plainsight asks Plaid for balances and transactions only. It never sees your bank password and can't move money." },
     { icon: Database, title: "No account or card numbers", body: "Only account names, the last four digits Plaid shows, balances and transactions are read." },
     { icon: KeyRound, title: "Your connection stays sealed", body: sealed },
-    { icon: Sparkles, title: "What Ask's AI sees", body: "A third-party AI model writes Ask's replies. With Private Ask (on by default) it sees only aliases like “Merchant C” and the computed figures it needs — never account numbers or bank logins — and it never does the arithmetic. Plainsight swaps the real names back on its own server." },
+    { icon: Sparkles, title: "What Ask's AI sees", body: "A third-party AI model writes Ask's replies. To be specific, it sees your question and the accounts, merchants and transactions it needs to answer; never account numbers or bank logins. Plainsight's code computes and checks every figure in the reply." },
     { icon: Ban, title: "Never sold, never used for ads", body: "Your data isn't sold, shared for marketing or used to train models." },
     { icon: Link2Off, title: "Logos without tracking", body: "Logos come from Plaid or are fetched by Plainsight's server by website name and cached. Your browser never calls an icon service." },
   ];
@@ -43,12 +43,12 @@ function providers(zh: boolean): [string, string][] {
     ["Plaid", "连接你的银行，读取余额和交易记录。"],
     ["Vercel", "托管网站和服务器。"],
     ["数据库托管方（Postgres）", "保存会员账户、加密后的银行连接和你的设置。"],
-    ["AI 模型提供方", "为 Ask 撰写回答，只看到化名和算好的数字。"],
+    ["AI 模型提供方", "为 Ask 撰写回答，会看到回答所需的账户和交易明细。"],
   ] : [
     ["Plaid", "Connects your bank and reads balances and transactions."],
     ["Vercel", "Hosts the website and server."],
     ["Our database host (Postgres)", "Stores member accounts, sealed bank connections and your settings."],
-    ["An AI model provider", "Writes Ask's replies; sees aliases and computed figures only."],
+    ["An AI model provider", "Writes Ask's replies; sees the account and transaction details each answer needs."],
   ];
 }
 

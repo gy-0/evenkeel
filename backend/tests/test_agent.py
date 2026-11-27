@@ -214,26 +214,24 @@ def test_search_transactions_supports_account_and_inflow_filter_and_dedups(maya,
     assert "Already ran" in tool_msgs[1]
 
 
-def test_private_mode_hides_names_from_the_model_and_restores_them(maya, monkeypatch):
-    reply = {"headline": "Cancel one", "answer": "Merchant {alias} is your priciest subscription.", "cards": [], "tip": "", "followups": []}
+def test_the_model_sees_real_names_so_answers_can_be_specific(maya, monkeypatch):
+    """Owner decision (2026-11-27): no private mode. The model sees real merchant, account and bank names, so it can
+    say which merchant and which charge; amounts still come from tools."""
     seen = []
 
     def chat(messages, tools=None, **kw):
-        seen.append(json.dumps(messages))
+        seen.append(json.dumps(messages, ensure_ascii=False))
         if len(seen) == 1:
             return call("subscriptions")
-        tool_text = messages[-1]["content"]
-        alias = next(w for w in tool_text.split('"') if w.startswith("Merchant "))
-        return {"content": json.dumps({**reply, "answer": f"{alias} is your priciest subscription."})}
+        return {"content": json.dumps({"headline": "Adobe", "answer": "Adobe is your priciest subscription.", "cards": [], "tip": "", "followups": []})}
     monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
     monkeypatch.setattr(ai, "chat", chat)
     monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
-    r = ask.answer("which subscription costs the most?", maya, private=True)
+    r = ask.answer("which subscription costs the most?", maya)
     sent = " ".join(seen)
-    for name in ("Adobe", "Netflix", "Spotify", "Blue Cash Preferred", "Chase", "8821"):
-        assert name not in sent, name
-    assert r["private"] and "Merchant " not in r["answer"] and r["answer"].endswith("is your priciest subscription.")
-    assert any("Private mode" in m for m in r["method"])
+    assert "iCloud+" in sent and "ADOBE" in sent
+    assert "Merchant " not in sent
+    assert r["answer"] == "Adobe is your priciest subscription." and "private" not in r
 
 
 def test_malformed_json_reply_never_leaks_raw_json():
@@ -251,42 +249,3 @@ def test_total_json_garbage_empties_for_rules_fallback():
     r = _parse_reply('{"headline": "x", "answer": "too short"}')
     # short or broken content never serves raw braces
     assert not r["answer"].startswith("{")
-
-
-def test_private_mode_aliases_lowercase_brand_names():
-    """People type brand names lowercase; private mode must still never leak them to the model."""
-    from plainsight import privacy, households, money
-    from datetime import date
-    h = households.build("maya", date(2026, 11, 22))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-    r = privacy.Redactor(o, o["transactions"])
-    hidden = r.hide("did netflix charge my chase card")
-    assert "netflix" not in hidden.lower()
-    assert "chase" not in hidden.lower()
-    # ordinary words derived from multi-word names stay ungarbled
-    assert "express" in r.hide("express yourself clearly")
-
-
-def test_private_mode_roundtrip_restores_names():
-    from plainsight import privacy, households, money
-    from datetime import date
-    h = households.build("maya", date(2026, 11, 22))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-    r = privacy.Redactor(o, o["transactions"])
-    assert r.reveal(r.hide("netflix")) == "Netflix"
-
-
-def test_private_mode_restores_the_full_bank_name_not_a_short_token():
-    """'American Express' gains short-token aliases ('American', 'Express'); the model's alias must still come back
-    as the full name. Live, a reply read 'Blue Cash Preferred at Express'."""
-    from plainsight import privacy, households, money
-    from datetime import date
-    h = households.build("maya", date(2026, 11, 22))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-    r = privacy.Redactor(o, o["transactions"])
-    names = [i["name"] for i in o["institutions"] if " " in i["name"]]
-    assert "American Express" in names
-    for full in names:
-        alias = r.hide(full)
-        assert full not in alias
-        assert r.reveal(f"Blue Cash Preferred at {alias}") == f"Blue Cash Preferred at {full}"

@@ -4,6 +4,9 @@
 
 The product direction is decided and shipped. Read `docs/product-spec.md` first: it is the owner-approved spec (diagnosis, positioning, cut list, IA, launch plan) and section 11 lists the decisions.
 
+### Owner decision, 2026-11-27: no private mode
+Ask's AI sees real merchant, account and bank names, so answers can name the merchant and the charge. `privacy.py` (aliasing) is gone and nothing in the UI or on the landing page promises aliases any more. Account numbers and bank logins are still never sent (Plainsight does not hold them). The privacy page discloses this plainly.
+
 ### What changed today
 - **Positioning:** for everyone in the US and Canada. One honest number: "Safe to spend until money comes in next" (EN headline "Know what's safe to spend.", ZH "能花多少，一眼就知道。"). The "pay yourself a paycheck" metaphor is gone.
 - **One number:** `money.safe_to_spend` → `overview.cash.safe` (cash − bills before next predicted income − tax set aside for the self-employed − cushion of 1–2 months, user-adjustable). Home, Ask (rules and agent tool `safe_to_spend`), purchase check, forecast and alerts all read it; `cash.free_cents` mirrors it. No per-day figure when the next income can't be predicted.

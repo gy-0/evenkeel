@@ -96,7 +96,7 @@ Final reply format: only a JSON object, no code fence:
 Today is {today}. Amounts are in {currency}."""
 
 
-def _brief(res: dict, private: bool = False) -> dict:
+def _brief(res: dict) -> dict:
     """What the model sees from a tool: formatted text only, never raw cents."""
     cur = res.get("currency", "USD")
     out = {"answer": res.get("answer"), "facts": res.get("facts", [])}
@@ -111,7 +111,7 @@ def _brief(res: dict, private: bool = False) -> dict:
     if res.get("transactions"):
         out["transactions"] = [{
             "name": t.get("merchant") or t["name"],
-            **({"statement": t["name"]} if not private and t.get("merchant") and t["name"] != t.get("merchant") else {}),
+            **({"statement": t["name"]} if t.get("merchant") and t["name"] != t.get("merchant") else {}),
             "date": t["date"],
             "account": t.get("account_name") or "",
             "amount": (f"+{fmt(t['amount_cents'], cur)}" if t["amount_cents"] > 0 else fmt(-t["amount_cents"], cur)),
@@ -391,28 +391,24 @@ def _primary_query(question: str, txns: list[dict], calls: list[tuple[str, dict,
 
 
 def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: list[dict] | None = None, max_steps: int = 6,
-        private: bool = False, memory: list[str] | None = None) -> dict | None:
-    """Answer with the model and tools, or None to let the rules answer instead. With private on, the model sees
-    aliases instead of merchant, account and bank names (see privacy.py) and the reply is mapped back here.
+        memory: list[str] | None = None) -> dict | None:
+    """Answer with the model and tools, or None to let the rules answer instead. The model sees the real names in
+    the user's finances (merchants, accounts, banks) so its judgement is specific; it never sees account numbers or logins.
     `memory` is what the user asked Plainsight to remember: context for judgement, never input to a calculation."""
     if not ai.enabled():
         return None
-    from .privacy import Redactor
-    red = Redactor(o, txns) if private else None
-    hide = red.hide if red else (lambda x: x)
-    reveal = red.reveal if red else (lambda x: x)
     lang = language(question)
     memory_block = ""
     if memory:
-        lines = "\n".join(f"  - {hide(str(m)[:140])}" for m in memory[:20])
+        lines = "\n".join(f"  - {str(m)[:140]}" for m in memory[:20])
         memory_block = ("- Things the user asked you to remember (their words, visible and editable by them). Use them as context for your "
                         "judgement — plans, constraints, preferences — never as facts to invent numbers from. When one matters to the answer, "
                         "say it plainly (\"since you mentioned…\"); when none matter, don't mention them:\n" + lines + "\n")
     messages: list[dict] = [{"role": "system", "content": SYSTEM.format(today=o["as_of"], currency=o["currency"], persona=PERSONA, memory_block=memory_block) + f"\nThe user is writing in {lang}: write headline, answer and followups in {lang}."}]
     for h in (history or [])[-6:]:
         if h.get("question") and h.get("answer"):
-            messages += [{"role": "user", "content": hide(str(h["question"])[:300])}, {"role": "assistant", "content": hide(str(h["answer"])[:600])}]
-    messages.append({"role": "user", "content": hide(question)})
+            messages += [{"role": "user", "content": str(h["question"])[:300]}, {"role": "assistant", "content": str(h["answer"])[:600]}]
+    messages.append({"role": "user", "content": question})
     calls: list[tuple[str, dict, dict, Query | None]] = []
     seen_calls: set[tuple[str, str]] = set()
     retries = 1
@@ -435,9 +431,6 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             if not raw:
                 return None
             reply = _parse_reply(raw)
-            if red:  # back to real names, on our side, before anyone reads it
-                reply = {**reply, "headline": reveal(reply["headline"]), "answer": reveal(reply["answer"]), "tip": reveal(reply["tip"]),
-                         "followups": [reveal(f) for f in reply["followups"]]}
             text = " ".join([reply["headline"], reply["answer"], reply["tip"]])
             if _has_markup(raw) or _has_markup(text):
                 if retries > 0 and not is_last:
@@ -527,7 +520,7 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                     for w in res.get("widgets", []):
                         w["id"] = f"c{len(calls) + 1}_{w['id']}"
                     calls.append((fn.get("name", ""), clean_args, res, q))
-                    content = hide(json.dumps(_brief(res, private), ensure_ascii=False))
+                    content = json.dumps(_brief(res), ensure_ascii=False)
             except Exception as exc:  # a bad call is reported back to the model, not to the user
                 content = json.dumps({"error": str(exc)[:200]})
             messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": content})

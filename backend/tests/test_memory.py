@@ -88,16 +88,6 @@ def test_remember_tool_produces_confirmable_proposal():
     assert q is None                     # remembering never hijacks the intent of a money question
 
 
-def test_memory_is_aliased_in_private_mode():
-    from plainsight.privacy import Redactor
-    o = build("maya")
-    red = Redactor(o, o["transactions"])
-    hidden = red.hide("I shop at Whole Foods every week")
-    assert "Whole Foods" not in hidden or "Whole Foods" not in red.forward
-    # whatever the fact contains, reveal round-trips aliases back
-    assert red.reveal(red.hide("x")) == "x"
-
-
 
 def test_member_memory_roundtrip(client=None):
     """Members' memory persists in prefs; visitors keep theirs on the device. Tested through /api/me/prefs."""
@@ -137,7 +127,7 @@ def test_member_memory_roundtrip(client=None):
 
 
 def test_memory_reaches_the_model_prompt(maya=None):
-    """The user's facts are in the system prompt as context; in private mode they're aliased first."""
+    """The user's facts are in the system prompt as context, as they wrote them."""
     import json
     from datetime import date as _date
     from plainsight import agent, ai, households, money as money_mod
@@ -169,7 +159,7 @@ def test_memory_reaches_the_model_prompt(maya=None):
     assert r is not None and r.get("memory", {}).get("fact") == "I'm expecting a baby in March"
 
 
-def test_memory_is_aliased_in_private_mode_reaches_model():
+def test_memory_reaches_the_model_with_real_names():
     import json
     from datetime import date as _date
     from plainsight import agent, ai, households, money as money_mod
@@ -190,12 +180,11 @@ def test_memory_is_aliased_in_private_mode_reaches_model():
     ai.chat, ai.chat_json = chat, lambda *a, **k: None
     try:
         merchant = next((t.get("merchant") for t in o["transactions"] if t.get("merchant")), None)
-        agent.run("how much can I spend", o, o["transactions"], set(), private=True, memory=[f"I shop at {merchant} every week"] if merchant else [])
+        agent.run("how much can I spend", o, o["transactions"], set(), memory=[f"I shop at {merchant} every week"] if merchant else [])
     finally:
         ai.chat, ai.chat_json = orig_chat, orig_json
         os.environ.pop("PLAINSIGHT_LLM_API_KEY", None)
 
     if merchant:
         system = seen[0][0]["content"]
-        assert merchant not in system                        # the fact's merchant name never reaches the model
-        assert "Merchant" in system                          # but the aliased fact does
+        assert f"I shop at {merchant} every week" in system  # the fact reaches the model exactly as written

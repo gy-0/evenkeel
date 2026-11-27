@@ -423,7 +423,7 @@ def _txn_out(t: dict) -> dict:
 
 
 def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True,
-           private: bool = False, memory: list[dict] | None = None) -> dict:
+           memory: list[dict] | None = None) -> dict:
     """Answer one question from an overview dict (money.overview output).
 
     With a language model configured, the tool-calling agent answers; if it fails, the model only routes the
@@ -460,15 +460,11 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
     router = "rules"
     q = None
     if use_llm and ai.enabled():
-        res = agent.run(question, o, txns, set(hidden or []), history, private=private, memory=memories)
+        res = agent.run(question, o, txns, set(hidden or []), history, memory=memories)
         if res is not None:
-            if private:
-                res["private"] = True
-                res["method"] = list(res.get("method", [])) + ["Private mode: the AI saw aliases such as “Merchant C” and “Account B”, never your merchant, account or bank names; they were put back on our server."]
             return res
-        if not private:  # the routing fallback sends merchant names, so private mode skips it
-            q = parse_llm(question, txns)
-            router = "llm" if q else "rules"
+        q = parse_llm(question, txns)
+        router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
     res = _respond(question, q, router, o, txns, set(hidden or []))
     # Memory is context for judgement, never input to a calculation. In a rules answer nothing computes with it,

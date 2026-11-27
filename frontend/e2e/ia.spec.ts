@@ -66,13 +66,13 @@ test.describe("phone", () => {
     for (const h of heights) expect(h).toBeLessThan(16);
   });
 
-  test("the Private pill stays on one line in Chinese", async ({ page }) => {
+  test("the Chinese Ask header has no privacy-mode pill and stays tidy", async ({ page }) => {
     await zh(page);
     await page.goto("/?demo=maya&tab=ask");
-    const pill = page.locator(".ask").getByText("私密", { exact: true });
-    await expect(pill).toBeVisible();
-    expect((await pill.boundingBox())!.height).toBeLessThan(22);
+    await expect(page.locator(".ask").getByText("问问 Plainsight")).toBeVisible();
+    await expect(page.locator(".ask").getByText("私密", { exact: true })).toHaveCount(0);
   });
+
 });
 
 test("every old tab link redirects to its new home", async ({ page }) => {

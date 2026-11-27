@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { ArrowRight, ArrowUp, BookOpenText, Lock, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpenText, Sparkles, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
-import { privateAsk } from "@/Ask";
 import { NeedsYou, attentionItems, type NeedItem } from "@/components/Planning";
 import { DayRibbon, SafeBreakdown, SafeHero, useSheetSide } from "@/components/Today";
 import { openMove } from "@/components/ActionPlanCard";
@@ -117,7 +116,6 @@ function AskEntry({ zh, onAsk }: { zh: boolean; onAsk: (q: string) => void }) {
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="ai-orb size-5" aria-hidden="true" />
         <h2 className="text-[15px] font-medium">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
-        {privateAsk() && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-1.5 py-px text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"><Lock className="size-3" />{zh ? "私密" : "Private"}</span>}
       </div>
       <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); send(q); }}>
         <div className="relative flex items-center gap-2 rounded-2xl border bg-white py-2 pl-4 pr-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)] dark:bg-card">
