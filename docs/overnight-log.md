@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 70 — The signup pitch speaks the user's language, and promises what the button promised
+
+**Why.** Found by walking the conversion seam a real user walks: landing → demo → reveal → 连接我的银行. Two mismatches. Every signUp(reason) call carried English-only copy — a Chinese user tapping the Chinese button met an English pitch. And the reveal's second act — "link my bank and see my own number" — opened a dialog pitching "remembering what you correct", a feature the button never mentioned. A promise and its payoff must be the same sentence.
+
+**What changed.** The signup dialog now takes a bilingual reason pair and picks at render time; the reveal's pitch is aligned word for word with its button (zh: 连接你的银行，同一个数字就是你的了——账单、税和安全垫都已留好，之后自动同步).
+
+**Verified.** Real-path e2e: landing in Chinese → demo → link-my-bank → Chinese pitch visible, zero English leak. E2E 108 passed. Deployed.
+
 ## Batch 69 — Ask's widget cards speak Chinese; 'how am I doing' in Chinese routes deterministically
 
 **Why.** Two leaks in the Chinese experience, found by walking the product as the owner would — in Chinese, on a phone. The widget cards Ask answers with (the meter of months covered, the kept-each-month trend, the income split) carried server-built English titles, row labels and notes into a Chinese conversation. And the most natural way to ask "how am I doing" in Chinese — 我这个月财务怎么样 — fell through the rules to the language model, which sometimes answered brilliantly and sometimes declined with a generic fallback: the same question, two different products, depending on the model's mood.
