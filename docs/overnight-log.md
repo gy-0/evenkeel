@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 85 — "Transfer $1000" is answered with the honest boundary
+
+**Why.** A transfer request used to fall into cash_flow and receive a lecture about spending — the right numbers for a question nobody asked, and silence about the one thing that matters: Plainsight can never move money.
+
+**What changed.** The readonly intent answers directly in both languages — 我不动钱 / I never move money — and redirects to what the product can do: whether the transfer is affordable, and when it would be safe. The boundary is now a feature of the answer, not just of the system.
+
+**Verified.** Backend 433 passed, E2E 108 passed. Deployed.
+
 ## Batch 84 — Chinese numerals and the k suffix: amounts people actually type
 
 **Why.** 能花两千块吗 — a perfectly natural question — parsed to no amount at all: Chinese numerals (两千块, 三百刀) were invisible, as was the k suffix (costs 3k). The afford answer could only shrug.
