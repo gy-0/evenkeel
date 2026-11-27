@@ -296,7 +296,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "cash_flow"
     elif re.search(r"balance|how much (cash|money) (do i have|is there)|in (my )?(checking|bank)|cash|余额|现金|可用|还有多少钱|有多少钱", s):
         intent = "cash"
-    elif re.search(r"spen[dt]|cost|pay(ing)? for|paid for|how much (on|for|at)|花|消费|支出", s) or cat or merchant:
+    elif re.search(r"spen[dt]|cost|pay(ing)? for|paid for|how much (on|for|at)|what did i buy|花|消费|支出|买了什么", s) or cat or merchant:
         intent = "spending"
     else:
         intent = "help"
@@ -361,6 +361,33 @@ def parse_llm(q: str, txns: list[dict]) -> Query | None:
     # The amount must be one the user actually wrote: the model may read it, never invent it.
     amount = parse_amount(q) if data.get("amount") is not None else None
     return Query(data["intent"], cat, sub, merchant, period, days, amount)
+
+
+def day_offset(q: str, as_of: date) -> date | None:
+    """A single day the question names — yesterday, last friday, 昨天 — as a date."""
+    s = q.lower()
+    if re.search(r"\byesterday\b|昨天|昨日", s):
+        return as_of - timedelta(days=1)
+    if re.search(r"\btoday\b|今天", s):
+        return as_of
+    weekdays = {"monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6}
+    zh_days = {"周一": 0, "星期一": 0, "周二": 1, "星期二": 1, "周三": 2, "星期三": 2, "周四": 3, "星期四": 3,
+               "周五": 4, "星期五": 4, "周六": 5, "星期六": 5, "周日": 6, "星期日": 6, "周天": 6, "星期天": 6}
+    m = re.search(r"(?:last\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)", s)
+    if m:
+        wd = weekdays[m.group(1)]
+        delta = (as_of.weekday() - wd) % 7 or 7
+        return as_of - timedelta(days=delta)
+    z = re.search(r"(上?周[一二三四五六日天]|上?星期[一二三四五六日天])", q)
+    if z:
+        key = z.group(1)[-2:] if z.group(1)[-2:] in zh_days else z.group(1)[-1]
+        for k, wd in zh_days.items():
+            if z.group(1).endswith(k):
+                delta = (as_of.weekday() - wd) % 7 or 7
+                if z.group(1).startswith("上"):
+                    delta += 7
+                return as_of - timedelta(days=delta)
+    return None
 
 
 def month_window(month: int, as_of: date) -> tuple[date, date]:
@@ -757,7 +784,11 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         return res
 
     if q.intent == "spending":
-        start, end = month_window(q.month, as_of) if q.month else window(q.period, as_of)
+        day = day_offset(question, as_of)
+        if day:
+            start, end = day, day
+        else:
+            start, end = month_window(q.month, as_of) if q.month else window(q.period, as_of)
         oldest = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
         rows = []
         for t in txns:
@@ -776,10 +807,13 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         zh = chinese(question)
         if zh:
             what = q.merchant or ZH_SUB_NAMES.get(q.subcategory or "") or (ZH_CATEGORIES.get(q.category or "", "所有消费") if q.category else "所有消费")
-            when = f"{start.year}年{start.month}月" if q.month else ZH_PERIODS[q.period]
+            when = f"{start.month}月{start.day}日" if start == end else (f"{start.year}年{start.month}月" if q.month else ZH_PERIODS[q.period])
         else:
             what = q.merchant.title() if q.merchant else SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES.get(q.category, "") if q.category else "everything")
-            when = (f"in {date(start.year, start.month, 1).strftime('%B %Y')}") if q.month else PERIOD_NAMES[q.period]
+            if start == end:
+                when = f"on {_day(start)}"
+            else:
+                when = (f"in {date(start.year, start.month, 1).strftime('%B %Y')}") if q.month else PERIOD_NAMES[q.period]
         res["headline"] = m(total)
 
         def usual_comparison() -> tuple[str, str] | None:
@@ -810,12 +844,14 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
 
         comp = usual_comparison()
         if zh:
-            res["answer"] = f"{when}（{zh_day(start)}到{zh_day(end)}），你在{what}上花了 {m(total)}，共 {len(rows)} 笔交易。"
+            span = f"（{zh_day(start)}到{zh_day(end)}）" if start != end else ""
+            res["answer"] = f"{when}{span}，你在{what}上花了 {m(total)}，共 {len(rows)} 笔交易。"
             if comp:
                 res["answer"] += comp[1]
             res["facts"] = [{"label": "花费", "value": m(total)}, {"label": "交易数", "value": str(len(rows))}, {"label": "时间范围", "value": f"{zh_day(start)} – {zh_day(end)}"}]
         else:
-            res["answer"] = f"You spent {m(total)} on {what} {when} ({_day(start)} to {_day(end)}), across {len(rows)} transaction{'s' if len(rows) != 1 else ''}."
+            span = f" ({_day(start)} to {_day(end)})" if start != end else ""
+            res["answer"] = f"You spent {m(total)} on {what} {when}{span}, across {len(rows)} transaction{'s' if len(rows) != 1 else ''}."
             if comp:
                 res["answer"] += " " + comp[0]
             res["facts"] = [{"label": "Spent", "value": m(total)}, {"label": "Transactions", "value": str(len(rows))}, {"label": "Period", "value": f"{_day(start)} – {_day(end)}"}]
@@ -831,7 +867,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["method"].append(f"已连接账户的记录从{zh_day(oldest)}开始，更早的日期不包括在内。" if zh else f"Your linked history starts on {_day(oldest)}, so earlier days are not included.")
         res["transactions"] = [_txn_out(t) for t in sorted(rows, key=lambda t: t["amount_cents"])[:8]]
         if not rows:
-            res["answer"] = f"{when}没有找到{what}消费。" if zh else f"I found no spending on {what} {when}."
+            res["answer"] = (f"{when}没有找到任何消费。" if what == "所有消费" else f"{when}没有找到{what}的消费。") if zh else f"I found no spending on {what} {when}."
         if q.merchant_missing:
             res["headline"] = m(0)
             res["facts"] = []
