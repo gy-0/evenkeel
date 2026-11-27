@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 86 — Every intent now has semantic eval coverage
+
+**Why.** readonly and subscriptions were the last two intents with no eval at all — silent regressions could have shipped unseen.
+
+**What changed.** Nine more lines close the map: every way a question can route is guarded, in both languages, across all three households. The semantic eval stands at 219 lines, up from 90 at midnight.
+
+**Verified.** Backend 451 passed, E2E 108 passed. Deployed.
+
 ## Batch 85 — "Transfer $1000" is answered with the honest boundary
 
 **Why.** A transfer request used to fall into cash_flow and receive a lecture about spending — the right numbers for a question nobody asked, and silence about the one thing that matters: Plainsight can never move money.
