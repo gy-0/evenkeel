@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ArrowRight, ArrowUp, BookOpenText, Sparkles, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
+import { PullToRefresh } from "@/components/fx/PullToRefresh";
+import { useNext } from "@/design";
 import { NeedsYou, attentionItems, type NeedItem } from "@/components/Planning";
 import { DayRibbon, SafeBreakdown, SafeHero, useSheetSide } from "@/components/Today";
 import { openMove } from "@/components/ActionPlanCard";
@@ -26,11 +28,12 @@ const ASK_EXAMPLES = ["Can I afford a $1,199 iPhone right now?", "What bills are
  * Today: one number (what's safe to spend before money comes in next), the next two weeks, at most three
  * things that want a decision, and a way to ask. Everything else lives in Money and Plan.
  */
-export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecurring, onMoneyIn, onSyncDismissed }: {
-  d: Overview; safe: SafeToSpend; onTab: (t: Tab) => void; hidden: string[]; onAsk: (q: string) => void;
+export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecurring, onMoneyIn, onSyncDismissed, onRefresh }: {
+  d: Overview; safe: SafeToSpend; onTab: (t: Tab) => void; hidden: string[]; onAsk: (q: string) => void; onRefresh?: () => Promise<unknown>;
   onCategory?: (catName: string) => void; onRecurring?: (key: string) => void; onMoneyIn?: () => void; onSyncDismissed?: (keys: string[]) => void;
 }) {
   const [lang] = useAppLang();
+  const next = useNext();
   const zh = lang === "zh";
   const cur = d.currency;
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
@@ -55,7 +58,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
     }] : []),
   ];
 
-  return (
+  const body = (
     <div className="space-y-10">
       <p className="kicker">{today()}<span className="px-1.5">·</span>{greeting(zh)}{name ? (zh ? `，${name}` : `, ${name}`) : ""}</p>
 
@@ -84,6 +87,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
         onPlan={() => { setSheet(false); onTab("plan/cushion"); }} onBills={() => { setSheet(false); onTab("money/bills"); }} />}
     </div>
   );
+  return next && onRefresh ? <PullToRefresh onRefresh={onRefresh} label={zh ? "正在刷新" : "Refreshing"}>{body}</PullToRefresh> : body;
 }
 
 /** On the first three days of a month: last month, reviewed, one tap away. Dismissed until next month. */

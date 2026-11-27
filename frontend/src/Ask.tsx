@@ -341,6 +341,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
 }
 
 function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res: AskAnswer; latest: boolean; onCollapse?: () => void; onGoal?: (g: GoalSpec) => void; onMemory?: (text: string) => void; zh?: boolean; member?: boolean }) {
+  const next = useNext();
   const cur = res.currency;
   const moneyHeadline = !!res.headline && /^[−+-]?C?\$[\d,]/.test(res.headline);
   const [all, setAll] = useState(false);
@@ -409,7 +410,23 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
       )}
       {rows.length > 4 && <Button variant="link" size="sm" className="show-all h-auto px-0" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</Button>}
       <div className="mt-3 flex items-start justify-between gap-3">
-        {res.method.length > 0 && (
+        {res.method.length > 0 && (next ? <Disclosure label={zh ? "怎么算出来的" : "How this was worked out"}>{<>
+            {res.widgets?.length ? (
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+                {res.facts.map((f) => <div key={f.label} className="contents"><dt className="text-muted-foreground">{f.label}</dt><dd className="tnum font-medium">{f.value}</dd></div>)}
+              </dl>
+            ) : null}
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">{res.method.map((m) => <li key={m}>{m}</li>)}</ul>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {res.router === "llm"
+                ? res.tools?.length
+                  ? res.checked === false
+                    ? "The wording mentioned a number the calculations didn't produce, so their own words are shown instead."
+                    : "Every number in this answer was calculated from your accounts and checked before it was shown."
+                  : "Plainsight AI read your question and picked the calculation; it saw no balances or amounts."
+                : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app."}
+            </p>
+</>}</Disclosure> : (
           <details className="ask-method group text-sm">
             <summary className="cursor-pointer list-none font-medium text-accent-foreground marker:hidden">
               <span className="inline-flex items-center gap-1">How this was worked out <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></span>
@@ -430,9 +447,29 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
                 : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app."}
             </p>
           </details>
-        )}
+        ))}
         {onCollapse && <Button variant="ghost" size="xs" onClick={onCollapse}>Collapse</Button>}
       </div>
+    </div>
+  );
+}
+
+/** A disclosure that opens and closes with a smooth height animation (preview), after Motion Primitives' Disclosure. */
+function Disclosure({ label, children }: { label: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ask-method text-sm">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex items-center gap-1 font-medium text-[var(--acc-ink)]">
+        {label}<ChevronDown className={cn("size-3.5 transition-transform duration-200", open && "rotate-180")} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            transition={{ height: { type: "spring", bounce: 0, duration: 0.35 }, opacity: { duration: 0.2 } }} className="overflow-hidden">
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -89,10 +89,16 @@ export default function NeedsYouNext({ items, max = 3, memberDismissed, onSyncDi
                 <motion.li key={a.key} data-need={a.kind} layout
                   initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.05, duration: 0.3, ease: [0.23, 1, 0.32, 1] } }}
                   exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] } }}
-                  className="group relative border-b border-border last:border-b-0">
+                  className="group relative overflow-hidden border-b border-border last:border-b-0">
+                  {/* swipe left to dismiss, as in Mail: the row slides over a "Dismiss" backing */}
+                  <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end bg-[var(--negative)] px-5 text-sm font-medium text-white">{zh ? "忽略" : "Dismiss"}</div>
+                  <motion.div drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.7, right: 0 }} dragSnapToOrigin
+                    onDragEnd={(_, info) => { if (info.offset.x < -96 || info.velocity.x < -600) dismiss(a.key); }}
+                    className="relative bg-card" data-swipe-row>
                   {a.onOpen
                     ? <button type="button" onClick={a.onOpen} className="press flex w-full items-start gap-3.5 px-5 py-4 pr-12 text-left transition-colors hover:bg-muted/40">{body}</button>
                     : <div className="flex items-start gap-3.5 px-5 py-4 pr-12">{body}</div>}
+                  </motion.div>
                   <button type="button" onClick={() => dismiss(a.key)} aria-label={zh ? `忽略：${a.title}` : `Dismiss ${a.title}`}
                     className="absolute right-3 top-3.5 grid size-7 place-items-center rounded-full text-muted-foreground/50 transition-colors hover:bg-muted hover:text-foreground">
                     <X className="size-3.5" />

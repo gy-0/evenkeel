@@ -240,3 +240,50 @@ test("moves (next): a move grows into its own card with what to do next, and shr
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test.describe("phone, gestures (next)", () => {
+  test.use(IPHONE);
+
+  test("swiping a needs-you row to the left dismisses it", async ({ page }) => {
+    await page.goto("/?demo=maya&design=next");
+    const row = page.locator('[data-need="price_up"] [data-swipe-row]');
+    await row.scrollIntoViewIfNeeded();
+    const b = (await row.boundingBox())!;
+    await page.mouse.move(b.x + b.width - 40, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width - 260, b.y + b.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect(page.locator('[data-need="price_up"]')).toHaveCount(0);
+  });
+
+  test("pulling down at the top of Today refreshes the data", async ({ page }) => {
+    await page.goto("/?demo=maya&design=next");
+    await expect(page.getByTestId("safe-hero")).toBeVisible();
+    const before = { n: 0 };
+    page.on("request", (r) => { if (r.url().includes("/api/overview") || r.url().includes("/api/demo")) before.n += 1; });
+    await page.evaluate(() => {
+      const t = (y: number) => new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: y });
+      window.dispatchEvent(new TouchEvent("touchstart", { touches: [t(120)] }));
+      for (const y of [160, 220, 280, 340]) window.dispatchEvent(new TouchEvent("touchmove", { touches: [t(y)] }));
+      window.dispatchEvent(new TouchEvent("touchend", { touches: [] }));
+    });
+    await expect.poll(() => before.n).toBeGreaterThan(0);
+  });
+});
+
+test("setting a goal (next) celebrates with a short burst of confetti", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=plan/goals&design=next");
+  await page.getByRole("button", { name: /Food & drink/ }).click();
+  await expect(page.locator("body > canvas")).toHaveCount(1);
+});
+
+test("Ask (next): how an answer was worked out opens smoothly and shows plain steps, never function names", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=ask&design=next");
+  await page.getByRole("textbox").first().fill("What bills are coming up?");
+  await page.keyboard.press("Enter");
+  const toggle = page.getByRole("button", { name: "How this was worked out" }).last();
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".ask-method").last()).not.toContainText("(");   // no call syntax like name(args)
+});

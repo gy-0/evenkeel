@@ -40,6 +40,7 @@ import DesignToggle from "@/components/DesignToggle";
 import { PageFade } from "@/components/fx/PageFade";
 import { Toaster } from "sonner";
 import { notify } from "./notify";
+import { celebrate } from "@/components/fx/celebrate";
 import { catName, money } from "./format";
 import { useNext } from "./design";
 import { cn } from "@/lib/utils";
@@ -344,6 +345,7 @@ export default function App() {
     if (source) load(source, null);
   };
   const addGoal = (g: GoalSpec) => {
+    if (next) void celebrate();
     notify(zh ? "上限已设好" : "Cap set", { description: zh ? `${catName(g.label, zh)}，每月 ${money(g.cents, data?.currency ?? "USD")}` : `${catName(g.label, zh)}, ${money(g.cents, data?.currency ?? "USD")} a month` });
     if (source?.kind === "account") { savePrefs({ goals: [...(data?.prefs?.goals ?? []), { ...g, id: crypto.randomUUID() }] }); return; }
     localStorage.setItem(GOALS, JSON.stringify([...localGoals(), { ...g, id: crypto.randomUUID() }]));
@@ -526,7 +528,7 @@ export default function App() {
           {(error || banner || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           <PageFade k={`${tab}/${tab === "money" ? moneyView : tab === "plan" ? planView : ""}`}>
-          {tab === "home" && <Home d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout}
+          {tab === "home" && <Home d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} onRefresh={source ? () => load(source, null) : undefined}
             onSyncDismissed={src.kind === "account" ? (keys) => savePrefs({ dismissed_attention: keys }) : undefined}
             onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })} onMoneyIn={() => showTransactions({ kind: "income" })} />}
           {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}
