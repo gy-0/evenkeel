@@ -218,8 +218,8 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
       {emptyRibbon && (
         <p className="mt-2 text-xs text-muted-foreground">
           {zh
-            ? "还没有看出固定的账单和收入节奏——记录攒够后，这里会出现未来两周的进出。"
-            : "No bill or income rhythm is visible yet — as history builds, the next two weeks fill in here."}
+            ? "还没有看出固定的账单和收入节奏。记录攒够后，这里会出现未来两周的进出。"
+            : "No bill or income rhythm is visible yet. As history builds, the next two weeks fill in here."}
         </p>
       )}
     </section>

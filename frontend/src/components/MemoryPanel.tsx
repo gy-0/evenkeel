@@ -56,8 +56,8 @@ export default function MemoryPanel({ memory, onAdd, onRemove, onEdit, open, onC
             {memory.length === 0 ? (
               <p className="py-2 text-sm text-muted-foreground">
                 {zh
-                  ? "还没有。在对话里说「记住……」，或者在下面加一条——比如你搬家、生娃、涨薪的计划。我只记你让我记的事，绝不自己推测。"
-                  : "Nothing yet. Say “remember that…” in a conversation, or add one below — a move, a baby on the way, a new job. I only ever remember what you ask me to, never anything I infer."}
+                  ? "还没有。在对话里说「记住……」，或者在下面加一条，比如搬家、生娃、涨薪的计划。我只记你让我记的事。"
+                  : "Nothing yet. Say “remember that…” in a conversation, or add one below, like a move, a baby on the way or a new job. I only remember what you ask me to."}
               </p>
             ) : (
               <ul className="space-y-1.5">
@@ -98,7 +98,7 @@ export default function MemoryPanel({ memory, onAdd, onRemove, onEdit, open, onC
             <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
               {zh
                 ? "它只作为回答时的参考，不参与任何金额计算；金额永远来自你的账户数据。"
-                : "Memories guide the judgement, never the math — every number still comes from your accounts."}
+                : "Memories shape the advice, not the math. Every number still comes from your accounts."}
             </p>
           </div>
         </motion.div>

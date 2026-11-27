@@ -14,8 +14,8 @@ test("settings memory card lists, edits and deletes a memory", async ({ page }) 
   await page.waitForTimeout(1500);
   await expect(page.getByText("I'm expecting a baby in March")).toBeVisible({ timeout: 10_000 });
 
-  // the card tells the honest rule: never input to any figure
-  await expect(page.getByText(/never input to any figure/i)).toBeVisible();
+  // the card tells the honest rule: memories never change a figure
+  await expect(page.getByText(/they never change a figure/i)).toBeVisible();
 
   // edit it
   await page.getByRole("button", { name: /Edit/ }).first().click();

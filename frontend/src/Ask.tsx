@@ -170,7 +170,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 py-4 text-center">
           <span className="ai-orb size-10 sm:size-14" aria-hidden="true" />
           <p className="mt-4 font-display text-[24px] leading-tight tracking-[-0.01em] sm:text-[36px]">{zh ? "关于你的钱，想知道什么？" : "What would you like to know?"}</p>
-          <p className="mt-2 hidden max-w-sm text-sm sm:block text-muted-foreground">{zh ? "能不能买、够不够用、钱去了哪。答案里的每个数字都由程序算出。" : "Whether you can afford it, whether it's enough, where it went. Every number in the answer is computed, not guessed."}</p>
+          <p className="mt-2 hidden max-w-sm text-sm sm:block text-muted-foreground">{zh ? "能不能买、够不够用、钱去了哪。答案里的每个数字都由程序算出。" : "Whether you can afford it, whether it's enough, where it went. Every number in the answer comes from your own accounts."}</p>
         </div>
       )}
       {turns.length > 0 && (

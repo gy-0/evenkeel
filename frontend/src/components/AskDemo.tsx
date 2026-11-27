@@ -15,7 +15,7 @@ export const HERO_TURNS: DemoTurn[] = [
   {
     q: "Should I spend $200 on dinner this week?",
     steps: ["Reading 6 accounts at 5 banks", "Comparing with your meals out", "Checking bills due this week"],
-    headline: "Yes — but it's a splurge", tone: "note",
+    headline: "Yes, but it's a splurge", tone: "note",
     answer: "It's 5.0× your typical meal out of $39.88, and takes eating out to $200 this month against your usual $146.91. It uses 5% of the $4,227.30 you usually have left each month.",
     facts: [["Typical meal out", "$39.88"], ["Eating out, this month", "$0 → $200"], ["Share of leftover", "5%"]],
   },
@@ -29,8 +29,8 @@ export const HERO_TURNS: DemoTurn[] = [
   {
     q: "Remember that I'm expecting a baby in March",
     steps: ["Hearing what you asked it to keep", "Nothing is stored before you confirm"],
-    headline: "I'll remember — once you confirm", tone: "good",
-    answer: "“I'm expecting a baby in March” — confirm and I'll remember it and take it into account in later answers. You can see, edit or delete it anytime under “Things Plainsight remembers”.",
+    headline: "I'll remember it once you confirm", tone: "good",
+    answer: "“I'm expecting a baby in March.” Confirm and I'll remember it and take it into account in later answers. You can see, edit or delete it anytime under “Things Plainsight remembers”.",
     facts: [],
   },
   {
@@ -61,7 +61,7 @@ export const ZH_TURNS: DemoTurn[] = [
     q: "记住我三月份要生宝宝",
     steps: ["听到你想让它记住的事", "你确认之前，什么都不会存"],
     headline: "确认后，我会记住", tone: "good",
-    answer: "我三月份要生宝宝——确认后我会记住它，之后的回答会考虑进去。随时可以在「记得的事」里改或删。",
+    answer: "我三月份要生宝宝。确认后我会记住它，之后的回答会考虑进去。随时可以在「记得的事」里改或删。",
     facts: [],
   },
   {

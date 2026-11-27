@@ -367,7 +367,7 @@ export default function App() {
       // Signing up from inside a demo: the demo stays the show, but silence would read as "nothing happened".
       // Say what is now true — the account exists — and what the next real step is.
       setBanner(zh ? `${m.name}，账户已创建。连接你自己的银行后，这里就是你的钱了；demo 先看个大概。`
-                   : `${m.name}, your account is ready. Link your own bank and this becomes your money — the demo stays for browsing until then.`);
+                   : `${m.name}, your account is ready. Link your own bank and this becomes your money. Until then, the demo stays here to browse.`);
       setBusy(null);
       return;
     }
@@ -517,7 +517,7 @@ export default function App() {
           selfEmployed={safeSettings.tax ? safeSettings.tax.self_employed : null}
           onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
           onDetails={() => { setReveal(null); setTab("plan/cushion"); }}
-          onSignUp={member ? undefined : () => signUp("Link your bank and this same number is yours — bills, taxes and cushion already set aside, syncing on its own from then on.", "连接你的银行，同一个数字就是你的了——账单、税和安全垫都已留好，之后自动同步。")} />
+          onSignUp={member ? undefined : () => signUp("Link your bank and this number becomes yours, with bills, taxes and a cushion already set aside. It keeps itself up to date.", "连接你的银行，这个数字就变成你自己的：账单、税和安全垫都已留好，之后自动更新。")} />
         {authOpen && <AccountDialog open onOpenChange={(o) => !o && setAuthOpen(null)} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}
           onAsk={askAbout}
