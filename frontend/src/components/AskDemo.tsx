@@ -107,6 +107,16 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState(0);
   const [visible, setVisible] = useState(true);
+  // Auto-playing animation must be pausable (WCAG 2.2.2); reduced-motion users start paused on a finished answer.
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setPaused(true);
+      setPhase("hold");
+      setShown(words.length);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const root = useRef<HTMLDivElement>(null);
   const t = turns[i];
   const words = cjk(t.answer) ? Array.from(t.answer) : t.answer.split(/(?<=\s)/);
@@ -121,7 +131,7 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || paused) return;
     let id = 0;
     if (phase === "typing") {
       if (typed < t.q.length) id = window.setTimeout(() => setTyped((n) => n + 1), cjk(t.q) ? 70 : 32 + Math.random() * 30);
@@ -136,7 +146,7 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
       id = window.setTimeout(() => { setI((n) => (n + 1) % turns.length); setTyped(0); setPhase("typing"); }, 5200);
     }
     return () => window.clearTimeout(id);
-  }, [phase, typed, step, shown, visible, t, words.length, turns.length]);
+  }, [phase, typed, step, shown, visible, paused, t, words.length, turns.length]);
 
   const asked = phase !== "typing";
   return (
@@ -220,10 +230,17 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
           </div>
         </div>
       </div>
-      <div className="mt-3 flex justify-center gap-2" role="group" aria-label={zh ? "示例问题" : "Example questions"}>
+      <div className="mt-3 flex items-center justify-center gap-3" role="group" aria-label={zh ? "示例问题" : "Example questions"}>
+        <button type="button" onClick={() => setPaused((v) => !v)} aria-pressed={paused}
+          aria-label={paused ? (zh ? "播放演示" : "Play the demo") : (zh ? "暂停演示" : "Pause the demo")}
+          className="flex size-6 items-center justify-center rounded-full text-white/45 transition-colors hover:text-white/80 focus-visible:outline-2 focus-visible:outline-emerald-400">
+          {paused
+            ? <svg viewBox="0 0 10 10" className="size-2.5 fill-current" aria-hidden="true"><path d="M1.5 0.8l7 4.2-7 4.2z" /></svg>
+            : <svg viewBox="0 0 10 10" className="size-2.5 fill-current" aria-hidden="true"><path d="M1 0.8h2.6v8.4H1zM6.4 0.8H9v8.4H6.4z" /></svg>}
+        </button>
         {turns.map((turn, k) => (
           <button key={k} type="button" aria-pressed={k === i} aria-label={turn.q}
-            onClick={() => { setI(k); setTyped(0); setStep(0); setShown(0); setPhase("typing"); }}
+            onClick={() => { setI(k); setTyped(0); setStep(0); setShown(0); setPhase("typing"); setPaused(false); }}
             className="flex h-5 items-center px-0.5 focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-emerald-400">
             <span className={cn("h-1.5 rounded-full transition-[width,background-color] duration-300", k === i ? "w-6 bg-emerald-400" : "w-1.5 bg-white/30 hover:bg-white/55")} />
           </button>
