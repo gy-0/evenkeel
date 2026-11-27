@@ -299,6 +299,12 @@ def test_chinese_fallbacks_cover_the_core_money_intents(maya):
     top = ask.answer("这个月钱都花在哪里了？", maya, use_llm=False)
     assert "本月至今" in top["answer"] or "本月还没有" in top["answer"]
 
+    # the most natural way to ask "how am I doing" in Chinese must not fall through to a fallback
+    for q in ("我这个月财务怎么样？", "我的财务状况如何？", "我现在的财务状况怎么样？"):
+        h = ask.answer(q, maya, use_llm=False)
+        assert h["intent"] == "health", q
+        assert "I can answer" not in h["answer"]
+
     income = ask.answer("上个月收入怎么样？", maya, use_llm=False)
     assert "入账" in income["answer"] and any(f["label"] == "月均收入" for f in income["facts"])
 

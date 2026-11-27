@@ -195,7 +195,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     if re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? to (buy|spend)|worth (it|buying)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|值得买|建议吗|适合买|要不要买|值不值得买|负担得起|能承受", s) \
             or SAFE_QUESTION.search(s):
         intent = "afford"
-    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务状况|财务健康|应急", s):
+    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|emergency fund|savings rate|财务|财务健康|应急|理财状况", s):
         intent = "health"
     elif re.search(r"cancel|退订|取消", s) and merchant:
         intent = "cancel"
