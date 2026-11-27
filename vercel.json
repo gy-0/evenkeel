@@ -2,7 +2,7 @@
   "buildCommand": "cd frontend && npm ci && npm run build && rm -rf ../public && cp -r dist ../public && rm -rf node_modules",
   "functions": {
     "app.py": {
-      "excludeFiles": "{docs/**,frontend/**,backend/tests/**,scripts/**,.github/**,.claude/**,README.md,HANDOFF.md,AGENTS.md,CLAUDE.md,start.sh}"
+      "excludeFiles": "{docs/**,frontend/src/**,frontend/e2e/**,frontend/public/**,frontend/scripts/**,frontend/node_modules/**,frontend/test-results/**,backend/tests/**,scripts/**,.github/**,.claude/**,README.md,HANDOFF.md,AGENTS.md,CLAUDE.md,start.sh}"
     }
   },
   "crons": [
