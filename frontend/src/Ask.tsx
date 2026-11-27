@@ -136,7 +136,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   const slim = !!page;
 
   return (
-    <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", fill && "flex h-full flex-col overflow-hidden", slim && "max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none max-sm:ring-0", className)} aria-label="Ask about your money">
+    <Card ref={root} className={cn("ask relative gap-0 overflow-visible p-0", fill && "flex h-full flex-col overflow-hidden", slim && "max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none max-sm:ring-0 max-sm:overflow-visible", className)} aria-label="Ask about your money">
       <span className={cn("ask-aurora", busy && "on")} aria-hidden="true" />
       <div className={cn("relative flex items-start justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-6", slim && "max-sm:px-0 max-sm:pt-1")}>
         <div className="flex items-center gap-3">
