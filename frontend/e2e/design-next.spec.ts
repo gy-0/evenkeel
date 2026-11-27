@@ -7,7 +7,7 @@ test.describe("phone", () => {
   test.use(IPHONE);
 
   test("net worth: the number is on the first screen, above the chart", async ({ page }) => {
-    await page.goto("/?demo=maya&tab=money&view=accounts&design=next");
+    await page.goto("/?demo=maya&tab=money&view=accounts");
     const fig = page.getByTestId("networth-figure");
     await expect(fig).toBeVisible();
     const f = (await fig.boundingBox())!;
@@ -40,7 +40,7 @@ test.describe("phone", () => {
 
 test("desktop: scrubbing the chart turns the number into that day's value and back", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/?demo=maya&tab=money&view=accounts&design=next");
+  await page.goto("/?demo=maya&tab=money&view=accounts");
   const fig = page.getByTestId("networth-figure");
   await expect(fig).toBeVisible();
   const today = await fig.getAttribute("data-value");
@@ -51,13 +51,23 @@ test("desktop: scrubbing the chart turns the number into that day's value and ba
   await expect.poll(() => fig.getAttribute("data-value")).toBe(today);
 });
 
-test("the preview switch flips the proposal under review: a compact trend band under the number", async ({ page }) => {
+test("proposal under review: the trend sits beside the number, and opens into the full chart", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money&view=accounts&design=next");
-  const chart = page.getByRole("region", { name: "Net worth" }).locator("[data-slot=chart]").first();
-  await expect(chart).toBeVisible();
-  const compact = (await chart.boundingBox())!.height;
-  await page.getByRole("button", { name: "Current" }).click();
-  await expect.poll(async () => (await chart.boundingBox())!.height).toBeGreaterThan(compact + 40);
-  await page.getByRole("button", { name: "New" }).click();
-  await expect.poll(async () => (await chart.boundingBox())!.height).toBe(compact);
+  const fig = page.getByTestId("networth-figure");
+  const spark = page.getByTestId("networth-spark");
+  await expect(spark).toBeVisible();
+  const f = (await fig.boundingBox())!, sp = (await spark.boundingBox())!;
+  expect(sp.x).toBeGreaterThan(f.x + f.width);                                 // beside the number, not under it
+  expect(Math.abs((sp.y + sp.height / 2) - (f.y + f.height / 2))).toBeLessThan(60);
+  await expect(page.getByRole("region", { name: "Net worth" }).locator(".recharts-surface")).toHaveCount(0); // no large chart on the page
+  await page.getByRole("button", { name: "Change the period" }).click();
+  await page.getByRole("menuitem", { name: "past year" }).click();
+  await expect(page.getByRole("button", { name: "Change the period" })).toContainText("past year");
+  await spark.click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.locator(".recharts-surface")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Current" }).click();                 // the switch shows today's design again
+  await expect(page.getByTestId("networth-spark")).toHaveCount(0);
 });
