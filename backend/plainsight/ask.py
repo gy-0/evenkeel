@@ -304,6 +304,10 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         nm = named_month(q)
         if nm and not re.search(r"this month|这个月|本月", s):
             query.month = nm
+        elif re.search(r"(last\s+)?christmas|holiday season|圣诞", s):
+            query.month = 12
+        elif re.search(r"thanksgiving|感恩", s):
+            query.month = 11
     if intent == "deposit_pattern":
         if re.search(r"government|benefit|gst|hst|cra|irs|政府|补贴|退税", s):
             query.deposit_text = "government"
