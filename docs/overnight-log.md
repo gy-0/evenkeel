@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 67 — The demo's motion is pausable
+
+**Why.** The AskDemo runs forever — exactly the auto-playing animation WCAG 2.2.2 says must be pausable. Vestibular-sensitive users had no way to stop being read a story they didn't ask for.
+
+**What changed.** A pause control beside the example dots; reduced-motion users start paused on a finished answer.
+
+**Verified.** E2E 108 passed. Deployed to production.
+
 ## Batch 66 — The share card stops dressing a negative month in green
 
 **Why.** The shareable money snapshot rendered its hero figure in accent green no matter what — including "−8%", where green reads as applause for a month in the red. The growth surface was undermining the honesty the rest of the product trades on.
