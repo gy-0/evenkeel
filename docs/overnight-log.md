@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 71 — The weekly digest renders now, waiting only on the provider key
+
+**Why.** The pricing page promises Plus members a daily or weekly email summary, and the promise has been undeliverable: no provider key exists. What can be built without one is everything except the send button.
+
+**What changed.** digest.py renders a member's week — the safe-to-spend figure, money in and out, the coming week's bills — as subject, plaintext and html, bilingual. It is pure and deterministic: nothing written by a model, and tests pin that every number traces to the overview and every merchant row is a real upcoming bill. When the email key lands, the remainder is a transport, not a feature.
+
+**Verified.** Backend 326 passed (three new digest tests). Deployed.
+
 ## Batch 70 — The signup pitch speaks the user's language, and promises what the button promised
 
 **Why.** Found by walking the conversion seam a real user walks: landing → demo → reveal → 连接我的银行. Two mismatches. Every signUp(reason) call carried English-only copy — a Chinese user tapping the Chinese button met an English pitch. And the reveal's second act — "link my bank and see my own number" — opened a dialog pitching "remembering what you correct", a feature the button never mentioned. A promise and its payoff must be the same sentence.
