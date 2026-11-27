@@ -299,6 +299,11 @@ WORTH_QS = [
     ("do I have enough for a $500 gift", "en", "afford"),
 ]
 
+AMOUNT_QS = [
+    ("能花两千块买个包吗", "zh", "afford"),
+    ("can I afford something that costs 3k", "en", "afford"),
+]
+
 EN_LONGTAIL_QS = [
     ("thinking of getting a new couch", "en", "afford"),
     ("eyeing a $2000 watch", "en", "afford"),
@@ -328,7 +333,7 @@ EDGE_QS = [
 
 
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
-@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS + WORTH_QS + EDGE_QS + ZH_LONGTAIL_QS + EN_LONGTAIL_QS)
+@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS + WORTH_QS + EDGE_QS + ZH_LONGTAIL_QS + EN_LONGTAIL_QS + AMOUNT_QS)
 def test_timing_and_habit_questions_route_right(homes, pid, question, lang, intent):
     """Income-timing and habit questions must reach their deterministic answer, not fall to the model.
     A merchant-timed question only routes when the merchant exists in that household's history."""

@@ -88,7 +88,32 @@ class Query:
 AMOUNT = re.compile(r"(?:\$|c\$|usd|cad)\s*(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars|bucks|usd|cad)\b|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:美元|美金|加元|澳元|元|块|刀)|\b(\d[\d,]*(?:\.\d{1,2})?)\b", re.I)
 
 
+ZH_NUM = {"零": 0, "一": 1, "两": 2, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+ZH_UNIT = {"十": 10, "百": 100, "千": 1000, "万": 10000}
+
+
+def zh_amount(q: str) -> int | None:
+    """Chinese numerals before a money word: 两千块 → 2000, 三百刀 → 300. Small amounts only — nobody types 一万二千五 casually."""
+    m = re.search(r"([零一二两三四五六七八九])([十百千])(?:[零一二两三四五六七八九])?\s*(?:美元|美金|加元|澳元|元|块|刀)", q)
+    if not m:
+        m2 = re.search(r"([零一二两三四五六七八九])(万)\s*(?:美元|美金|加元|澳元|元|块|刀)?", q)
+        if m2 and re.search(r"(?:美元|美金|加元|澳元|元|块|刀|afford|买|花)", q):
+            return ZH_NUM[m2.group(1)] * 10000 * 100
+        return None
+    total = ZH_NUM[m.group(1)] * ZH_UNIT[m.group(2)]
+    tail = re.match(r"[十百千]?([零一二两三四五六七八九])", q[m.end(2):])
+    if tail and m.group(2) in ("十", "百"):
+        total += ZH_NUM[tail.group(1)]
+    return total * 100
+
+
 def parse_amount(q: str) -> int | None:
+    km = re.search(r"\b(\d+(?:\.\d+)?)k\b", q.lower())
+    if km and re.search(r"afford|spend|cost|buy|worth|买|花", q):
+        return round(float(km.group(1)) * 1000 * 100)
+    za = zh_amount(q)
+    if za:
+        return za
     for m in AMOUNT.finditer(q):
         raw = m.group(1) or m.group(2) or m.group(3) or m.group(4)
         tail = q[m.end():m.end() + 6].lower()
