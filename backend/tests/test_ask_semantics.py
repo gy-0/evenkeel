@@ -301,6 +301,10 @@ WORTH_QS = [
 
 # Consolidated firewall: natural phrasings harvested from the overnight miss-hunt sweeps.
 # Each one routed wrong once; each is pinned so it can never route wrong again.
+CJK_AMOUNT_QS = [
+    ("周末能花100吗", "zh", "afford"),
+]
+
 FIREWALL_QS = [
     ("spending compared to usual", "en", "spending"),
     ("costco spending", "en", "spending"),
@@ -425,7 +429,7 @@ EDGE_QS = [
 
 
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
-@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS + WORTH_QS + EDGE_QS + ZH_LONGTAIL_QS + EN_LONGTAIL_QS + AMOUNT_QS + BOUNDARY_QS + SUB_QS + NAMED_MONTH_QS + PERIOD_QS + MISSING_MERCHANT_QS + SEASONAL_QS + CASH_POSSESSION_QS + HIJACK_QS + MERCHANT_INCOME_QS + DAY_QS + ANXIETY_QS + CARD_BALANCE_QS + LEFT_QS + FIREWALL_QS)
+@pytest.mark.parametrize("question,lang,intent", TIMING_QS + HABIT_QS + FLOW_QS + WORTH_QS + EDGE_QS + ZH_LONGTAIL_QS + EN_LONGTAIL_QS + AMOUNT_QS + BOUNDARY_QS + SUB_QS + NAMED_MONTH_QS + PERIOD_QS + MISSING_MERCHANT_QS + SEASONAL_QS + CASH_POSSESSION_QS + HIJACK_QS + MERCHANT_INCOME_QS + DAY_QS + ANXIETY_QS + CARD_BALANCE_QS + LEFT_QS + FIREWALL_QS + CJK_AMOUNT_QS)
 def test_timing_and_habit_questions_route_right(homes, pid, question, lang, intent):
     """Income-timing and habit questions must reach their deterministic answer, not fall to the model.
     A merchant-timed question only routes when the merchant exists in that household's history."""
