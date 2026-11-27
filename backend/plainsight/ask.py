@@ -55,7 +55,7 @@ def zh_day(d: date) -> str:
     return f"{d.month}月{d.day}日"
 STOP = set("the and for from with this that what how much many did does have has your you are was were can could would will "
            "spend spent spending pay paid paying cost costs month months year week weeks last next days day money my on at in to of "
-           "afford buy bill bills total about over under left".split())
+           "afford buy bill bills total about over under left big biggest large largest purchase purchases expense expenses transaction transactions".split())
 
 SUGGESTIONS = [
     "How much did I spend on groceries this month?",
