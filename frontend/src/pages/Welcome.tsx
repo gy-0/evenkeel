@@ -73,7 +73,7 @@ export default function Welcome(p: {
             {p.accountsOn && (p.member
               ? <Button variant="ghost" size="sm" className="text-[#425466]" onClick={p.onSignOut}>{c.nav.signOut}</Button>
               : <Button variant="ghost" size="sm" className="text-[#425466]" onClick={p.onSignIn}>{c.nav.signIn}</Button>)}
-            <Button size="sm" className="hidden h-8 rounded-full px-4 sm:inline-flex" disabled={!!p.busy || !canLink} onClick={p.onLink}>{c.nav.connect} <HoverArrow /></Button>
+            <Button size="sm" className="hidden h-8 rounded-full px-4 sm:inline-flex" disabled={!!p.busy || !canLink} onClick={p.onLink}>{p.busy ? <Loader2 className="size-3.5 animate-spin" /> : null}{c.nav.connect} {!p.busy && <HoverArrow />}</Button>
           </div>
         </div>
       </header>
@@ -91,7 +91,7 @@ export default function Welcome(p: {
               <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-[#425466] sm:text-[19px]">{c.hero.sub1}</p>
               <p className="mt-2 max-w-[34rem] text-[17px] leading-relaxed text-[#0a2540] sm:text-[19px]">{c.hero.sub2}</p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                {canLink && <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>{c.hero.connect} <HoverArrow /></Button>}
+                {canLink && <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>{p.busy ? <><Loader2 className="size-4 animate-spin" />{p.busy}</> : <>{c.hero.connect} <HoverArrow /></>}</Button>}
                 <Button size="lg" variant={canLink ? "outline" : "default"} className={cn("h-11 rounded-full px-6 text-[15px]", canLink && "bg-white/70 backdrop-blur")} disabled={!!p.busy} onClick={() => demo()}>
                   {pendingDemo === "maya" ? <>{c.hero.opening} <Loader2 className="size-4 animate-spin" /></> : <>{c.hero.demo} <HoverArrow /></>}
                 </Button>
