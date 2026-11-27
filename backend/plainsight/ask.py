@@ -1196,8 +1196,12 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         total = sum(u["amount_cents"] for u in due)
         res["headline"] = m(total)
         zh = chinese(question)
-        res["answer"] = (f"到{zh_day(horizon)}前，预计有 {len(due)} 笔定期付款，共 {m(total)}。" if zh else
-                         f"{len(due)} recurring payment{'s' if len(due) != 1 else ''} totalling {m(total)} {'are' if len(due) != 1 else 'is'} expected by {_day(horizon)}.")
+        if not due:
+            res["answer"] = (f"到{zh_day(horizon)}前没有发现要付的账单。等流水里出现重复扣款，我会提前列在这里。" if zh else
+                             f"No bills expected by {_day(horizon)}. When repeating charges show up in your activity, they will be listed here ahead of time.")
+        else:
+            res["answer"] = (f"到{zh_day(horizon)}前，预计有 {len(due)} 笔定期付款，共 {m(total)}。" if zh else
+                             f"{len(due)} recurring payment{'s' if len(due) != 1 else ''} totalling {m(total)} {'are' if len(due) != 1 else 'is'} expected by {_day(horizon)}.")
         res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"], "variable": u.get("variable")} for u in due]
         res["facts"] = ([{"label": "付款笔数", "value": str(len(due))}, {"label": "合计", "value": m(total)}] if zh else
                         [{"label": "Payments", "value": str(len(due))}, {"label": "Total", "value": m(total)}])
@@ -1255,8 +1259,12 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         total = sum(r["monthly_cents"] for r in subs)
         zh = chinese(question)
         res["headline"] = f"{m(total)}/月" if zh else f"{m(total)}/mo"
-        res["answer"] = (f"你有 {len(subs)} 项订阅，每月 {m(total)}，一年约 {m(total * 12)}。" if zh else
-                         f"You have {len(subs)} subscription{'s' if len(subs) != 1 else ''} costing {m(total)} a month, about {m(total * 12)} a year.")
+        if not subs:
+            res["answer"] = ("还没有发现任何订阅。等流水里出现重复扣款，我会在这里列出来。" if zh else
+                             "No subscriptions detected yet. When a repeating charge shows up in your activity, it will be listed here.")
+        else:
+            res["answer"] = (f"你有 {len(subs)} 项订阅，每月 {m(total)}，一年约 {m(total * 12)}。" if zh else
+                             f"You have {len(subs)} subscription{'s' if len(subs) != 1 else ''} costing {m(total)} a month, about {m(total * 12)} a year.")
         res["items"] = [{"merchant": r["merchant"], "logo": r.get("logo"), "date": r["next_date"], "amount_cents": r["monthly_cents"], "price_change": r.get("price_change")} for r in subs]
         res["facts"] = ([{"label": "每月", "value": m(total)}, {"label": "每年", "value": m(total * 12)}] if zh else
                         [{"label": "Per month", "value": m(total)}, {"label": "Per year", "value": m(total * 12)}])
