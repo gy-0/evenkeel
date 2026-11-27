@@ -56,3 +56,8 @@ export function useNext(): boolean {
 
 // Apply the preview's look before the first paint, not only once a component asks.
 if (typeof window !== "undefined") current ??= read();
+
+/** A theme colour as a concrete value, for SVG attributes and chart libraries that can't read CSS variables. */
+export function themeColor(name: string, fallback: string): string {
+  try { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback; } catch { return fallback; }
+}

@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { day, money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useNext } from "@/design";
+import { themeColor, useNext } from "@/design";
 
 export const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "All"] as const;
 export type Range = (typeof RANGES)[number];
@@ -50,7 +50,9 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   const up = change >= 0;
   const pct = first !== 0 ? Math.abs(change / first) : 0;
   const tone = up ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
-  const stroke = up ? "#10b981" : "#e11d48";
+  const next = useNext();
+  // In the preview the line is ink; only a fall keeps its red.
+  const stroke = up ? (next ? themeColor("--foreground", "#10b981") : "#10b981") : "#e11d48";
   const config = { cents: { label, color: stroke } } satisfies ChartConfig;
   const fmt = { style: "currency", currency, maximumFractionDigits: 0 } as const;
   const lo = Math.min(...points.map((p) => p.cents)), hi = Math.max(...points.map((p) => p.cents));

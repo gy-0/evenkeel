@@ -177,3 +177,13 @@ test.describe("phone, transaction details", () => {
     await expect(drawer.getByText("Trader Joe's").first()).toBeVisible();
   });
 });
+
+test("accounts (next): charts and the asset bar use ink, not brand green", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=money/accounts&design=next");
+  await expect(page.getByTestId("networth-figure")).toBeVisible();
+  const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+  const greens = await page.locator("main [stroke], main stop").evaluateAll((els) => els.filter((e) => /#10b981/i.test(e.getAttribute("stroke") ?? e.getAttribute("stop-color") ?? "")).length);
+  expect(greens).toBe(0);
+  const cashBar = await page.locator('[title^="Cash "]').first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(cashBar).toBe(ink);
+});
