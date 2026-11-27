@@ -34,14 +34,17 @@ export type AskAnswer = {
 
 type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
 
-const EXAMPLES = [
-  "Should I spend $200 on dinner this week?",
-  "Can I afford a $1,199 iPhone right now?",
-  "How am I doing financially?",
-  "What am I paying for subscriptions?",
-  "How can I save more each month?",
-  "What bills are due in the next 2 weeks?",
-];
+const examplesFor = (cur: string) => {
+  const d = cur === "CAD" ? "C$" : "$";
+  return [
+    `Should I spend ${d}200 on dinner this week?`,
+    `Can I afford a ${d}1,199 iPhone right now?`,
+    "How am I doing financially?",
+    "What am I paying for subscriptions?",
+    "How can I save more each month?",
+    "What bills are due in the next 2 weeks?",
+  ];
+};
 const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Types an example question out, holds it, erases it, then moves to the next one. */
@@ -80,7 +83,8 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
-  const examples = zh ? ASK_EXAMPLES_ZH : EXAMPLES;
+  const cur = (body as { currency?: string }).currency ?? "USD";
+  const examples = zh ? ASK_EXAMPLES_ZH.map((x) => (cur === "CAD" ? x.replace("$200", "C$200").replace("$1,199", "C$1,199") : x)) : examplesFor(cur);
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());

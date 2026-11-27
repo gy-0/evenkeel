@@ -436,7 +436,7 @@ export default function App() {
   const sourceLabel = src.kind === "account" ? (member?.name ?? "Your account") : src.kind === "demo" ? (zh ? src.persona?.name_zh : undefined) ?? src.persona?.name ?? (zh ? "演示家庭" : "Demo household") : src.kind === "plaid" ? `${data.institutions.length} linked ${data.institutions.length === 1 ? "bank" : "banks"}` : "Imported CSV";
   const sourceNote = src.kind === "account" ? `${data.member?.plan === "plus" ? "Plus" : "Free plan"} · ${data.institutions.length} ${data.institutions.length === 1 ? "bank" : "banks"}` : src.kind === "demo" ? (zh ? "演示家庭 · 模拟数据" : "Demo household · synthetic data") : src.kind === "plaid" ? (src.env === "sandbox" ? "Plaid Sandbox" : "Plaid") + (data.institutions.some((i) => i.synthetic) ? " · demo data" : "") : `${data.counts.transactions} rows`;
   const askEndpoint = src.kind === "account" ? "/api/me/ask" : "/api/ask";
-  const askBody = source ? sourceBody(source) : null;
+  const askBody = source ? { ...sourceBody(source), currency: data?.currency } : null;
   const signUp = (reason?: string, reasonZh?: string) => setAuthOpen({ mode: "signup", reason, reasonZh });
   const hiddenNow = src.kind === "account" ? data.prefs?.hidden ?? [] : hidden;
   const safeSettings = safeSettingsOf(data, safeLocal);
