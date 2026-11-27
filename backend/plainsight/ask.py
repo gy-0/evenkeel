@@ -292,7 +292,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "cash"
     elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus|结余|存下|现金流|剩下", s):
         intent = "cash_flow"
-    elif re.search(r"balance|how much (cash|money) (do i have|is there)|in (my )?(checking|bank)|cash|余额|现金|可用|还有多少钱", s):
+    elif re.search(r"balance|how much (cash|money) (do i have|is there)|in (my )?(checking|bank)|cash|余额|现金|可用|还有多少钱|有多少钱", s):
         intent = "cash"
     elif re.search(r"spen[dt]|cost|pay(ing)? for|paid for|how much (on|for|at)|花|消费|支出", s) or cat or merchant:
         intent = "spending"
