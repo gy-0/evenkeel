@@ -206,7 +206,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "subscriptions"
     elif merchant and re.search(r"when (does|do|is|will).*(charge|charge me|come out|renew|hit|bill)|charge date|renewal date|什么时候(扣|续|扣费)|何时(扣|续)", s):
         intent = "bills"
-    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)|(要|该|得|需要)(付|交)|到期|没付|未付|还要交", s) and not re.search(r"spen[dt]", s):
+    elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)|(要|该|得|需要)(付|交)|到期|没付|未付|还要交|什么时候(扣|扣款|扣费)", s) and not re.search(r"spen[dt]", s):
         intent = "bills"
     elif re.search(r"owe.*(before|by|until|this month|next)|what do i owe", s):
         intent = "bills"
@@ -226,7 +226,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "deposit_pattern"
     elif re.search(r"when (do|does|is|will).*(paid|paycheck|payday|salary)|next (paycheck|payday)|什么时候.{0,6}(发工资|发薪|到账|到)|工资什么时候|下次(发工资|发薪)|发工资|钱什么时候到", s):
         intent = "payday"
-    elif re.search(r"spend(ing)? (more|less) than (i )?(earn|make)|花的比(挣|赚)|入不敷出|月光", s):
+    elif re.search(r"spend(ing)? (more|less) than (i )?(earn|make)|花的比(挣|赚)|入不敷出|月光|(monthly |each month )?deficit|lose .* (each|a|per) month|losing money|(how much (do|am) i )?los(e|ing)( money)? (each|a|per|every) month|每月(亏|亏多少|赤字)|(一个|每)月亏", s):
         intent = "cash_flow"
     elif re.search(r"\b(income|earn|earned|earnings|make|made|paid me|got paid|get paid|salary|revenue|paychecks?|pay ?days?|came in|comes in|coming in|brought in|deposits?)\b|(money|cash|anything).{0,12}(came|come|coming) in|收入|工资|赚|到账|进账", s):
         intent = "income"
