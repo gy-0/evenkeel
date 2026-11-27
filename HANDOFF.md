@@ -20,9 +20,15 @@ The product direction is decided and shipped. Read `docs/product-spec.md` first:
 
 In Chinese, in the demo: type **记一下我三月要生孩子**, then ask **这周能花 $200 吃晚饭吗**. The answer remembers,
 weighs, and judges honestly — "可以，但算奢侈……三月要生孩子，我会把它当成一次庆祝，而不是新常态" — with every
-number traceable to the household's real transactions. Or ask **存款还能撑多久** for the newly deterministic
-runway answer. The semantic eval doubled overnight (90 → 195 lines): the Chinese and English long tails of how
-people actually ask now route deterministically instead of depending on the model's mood.
+number traceable to the household's real transactions. Then try the overnight routing harvest: **how much did I
+spend in October** (the true month, not this one), **what did I buy yesterday** (the day, not the month),
+**biggest purchase this month** (ranked, not "no spending at biggest"), **credit card balance** (the debt, not the
+cash), **能花100吗** (the amount parses next to Chinese characters). The semantic eval tripled overnight
+(90 → 291 lines), with a CI firewall pinning every phrasing that ever routed wrong.
+
+Two red-line catches from the last hours: "credit card balance" used to answer with available cash — the exact
+opposite of what was asked, in the most confident voice — and a malformed model reply once leaked raw JSON to a
+user. Both are fixed, pinned in tests, and verified in production.
 
 Read `docs/overnight-log.md` for the full batch-by-batch narrative (batches 42–86). The short version:
 
