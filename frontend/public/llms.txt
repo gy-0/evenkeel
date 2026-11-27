@@ -1,0 +1,24 @@
+# Plainsight
+
+> Plainsight is a read-only personal finance app for people in the US and Canada. It puts every bank account in one place and answers one question every day: how much is safe to spend until money comes in next. Its AI planner, Ask, answers money questions in plain language, and every number in an answer is calculated by code from the person's own accounts, never made up by the model.
+
+Plainsight only reads data (bank connections through Plaid, transactions only). It never moves money and never sees bank logins. It is available in English and Simplified Chinese. Plainsight 是一个只读的个人理财应用：把所有银行账户放在一起，告诉你在下一笔钱进来之前能放心花多少；Ask 回答里的每个数字都由程序根据你的账户算出。
+
+## What it does
+
+- Safe to spend: cash, minus bills due before the next predicted income (including card payments), minus tax set aside for the self-employed, minus a cushion of one to two months of essentials.
+- Accounts and net worth across banks, cards, investments and loans.
+- Transactions with merchant logos and websites, bills and subscriptions found from repeating charges, price-rise alerts.
+- Plan: the cushion and taxes, monthly spending caps, debt payoff order, idle-cash suggestions, a credit check-up from linked accounts (card utilization, interest paid, late fees).
+- Ask: questions such as "Can I afford a $1,200 trip in March?" or "What are my subscriptions?", answered from the person's real data.
+
+## Links
+
+- [Home and live demo](https://plainsight.gaoyuan.work/): try it with a fictional household, no sign-up
+- [Demo: safe to spend](https://plainsight.gaoyuan.work/?demo=maya)
+- [Privacy and data](https://plainsight.gaoyuan.work/?tab=privacy): what is stored, what is shared with service providers, how to disconnect
+
+## Notes for agents
+
+- A person's own financial data is private and only visible to them after they sign in; there is nothing about any user to index.
+- Plainsight is not financial or tax advice.
