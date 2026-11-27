@@ -566,7 +566,7 @@ test("app supports in-app Chinese language toggle and opt-in FX reference view",
   await expect(page.locator("aside")).toContainText("规划");
   await page.locator("aside").getByRole("button", { name: /^今天/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /能放心花$/ })).toBeVisible();
-  await expect(page.getByText("问问 Plainsight")).toBeVisible();
+  await expect(page.getByText("Ask Plainsight").first()).toBeVisible();
 });
 
 test("the landing page sells Plainsight without naming competitors", async ({ page }) => {

@@ -115,7 +115,7 @@ function AskEntry({ zh, onAsk }: { zh: boolean; onAsk: (q: string) => void }) {
     <section aria-label={zh ? "从今天提问" : "Ask from Today"} className="hidden lg:block">
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="ai-orb size-5" aria-hidden="true" />
-        <h2 className="text-[15px] font-medium">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
+        <h2 className="text-[15px] font-medium">Ask Plainsight</h2>
       </div>
       <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); send(q); }}>
         <div className="relative flex items-center gap-2 rounded-2xl border bg-white py-2 pl-4 pr-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)] dark:bg-card">

@@ -22,7 +22,7 @@ export const DESTS: Item<"home" | "money" | "plan" | "ask">[] = [
   { id: "home", label: "Today", zh: "今天", icon: Sun },
   { id: "money", label: "Money", zh: "钱", icon: Wallet },
   { id: "plan", label: "Plan", zh: "规划", icon: Compass },
-  { id: "ask", label: "Ask", zh: "问问", icon: Sparkles },
+  { id: "ask", label: "Ask", zh: "Ask", icon: Sparkles },
 ];
 export const MONEY_VIEWS: Item<MoneyView>[] = [
   { id: "accounts", label: "Accounts", zh: "账户", icon: Landmark },
@@ -49,7 +49,7 @@ export const NAV: { id: Tab; label: string; icon: LucideIcon }[] = (() => {
     { id: "home" as Tab, label: zh ? "今天" : "Today", icon: Sun },
     ...MONEY_VIEWS.map((v) => ({ id: `money/${v.id}` as Tab, label: zh ? v.zh : v.label, icon: v.icon })),
     ...PLAN_VIEWS.map((v) => ({ id: `plan/${v.id}` as Tab, label: zh ? v.zh : v.label, icon: v.icon })),
-    { id: "ask" as Tab, label: zh ? "问问" : "Ask", icon: Sparkles },
+    { id: "ask" as Tab, label: "Ask", icon: Sparkles },
     ...ME.map((v) => ({ id: v.id as Tab, label: zh ? v.zh : v.label, icon: v.icon })),
   ];
 })();
@@ -194,10 +194,10 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                 {render("home", zh ? d("home").zh : d("home").label, d("home").icon, () => onTab("home"), tab === "home")}
                 {render("money", zh ? d("money").zh : d("money").label, d("money").icon, () => onTab("money"), tab === "money")}
               </div>
-              <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? "问问 Plainsight" : "Ask Plainsight"} aria-current={tab === "ask" ? "page" : undefined}
+              <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? "Ask Plainsight" : "Ask Plainsight"} aria-current={tab === "ask" ? "page" : undefined}
                 className="relative flex w-16 shrink-0 flex-col items-center gap-1 py-2.5 transition-transform active:scale-95">
                 <span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" />
-                <span className={cn("whitespace-nowrap text-[11px] font-medium", tab === "ask" ? "text-foreground" : "text-muted-foreground")}>{zh ? "问问" : "Ask"}</span>
+                <span className={cn("whitespace-nowrap text-[11px] font-medium", tab === "ask" ? "text-foreground" : "text-muted-foreground")}>Ask</span>
               </button>
               <div className="flex min-w-0 flex-1">
                 {render("plan", zh ? d("plan").zh : d("plan").label, d("plan").icon, () => onTab("plan"), tab === "plan")}

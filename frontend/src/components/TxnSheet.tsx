@@ -156,7 +156,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                 <div className="grid grid-cols-2 gap-2">
                   <Action icon={SquarePen} label={L("Rename or re-file", "改名或重新分类")} onClick={() => (onEdit ? setEditing((v) => !v) : (onClose(), onSignUp(zh ? "创建免费账户，改过的名字和分类就永久生效，还会跨设备同步。" : "Create a free account and renamed merchants and re-filed categories stick — on every device.")))} />
                   <Action icon={Search} label={L("All from here", "这家的全部交易")} onClick={() => { onClose(); onSearch(t.merchant || pretty(t.name)); }} />
-                  {onAsk && <Action icon={Sparkles} label={L("Ask about it", "问问 Ask")} onClick={() => { onClose(); onAsk(zh ? `我在 ${shown} 的花费正常吗？` : `Is my spending at ${pretty(name)} normal?`); }} />}
+                  {onAsk && <Action icon={Sparkles} label={L("Ask about it", "用 Ask 问问")} onClick={() => { onClose(); onAsk(zh ? `我在 ${shown} 的花费正常吗？` : `Is my spending at ${pretty(name)} normal?`); }} />}
                   <Action icon={Flag} label={flagged ? L("Recognized it", "认出来了") : L("Don't recognize it", "不认识这笔")} active={flagged}
                     onClick={() => (onEdit ? onEdit({ id: t.id, note: flagged ? "" : `Unrecognized · ${new Date().toISOString().slice(0, 10)}` }).then(onClose) : (onClose(), onSignUp()))} />
                 </div>

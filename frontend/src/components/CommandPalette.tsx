@@ -29,7 +29,7 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
         {text && (
           <CommandGroup heading={L("Actions", "操作")} forceMount>
             <CommandItem value={`ask ${text}`} forceMount onSelect={() => run(() => onAsk(text))}>
-              <Sparkles className="text-emerald-500" />{L("Ask Plainsight:", "问问 Plainsight：")} <span className="truncate font-medium">“{text}”</span>
+              <Sparkles className="text-emerald-500" />{L("Ask Plainsight:", "Ask Plainsight：")} <span className="truncate font-medium">“{text}”</span>
             </CommandItem>
             <CommandItem value={`search transactions ${text}`} forceMount onSelect={() => run(() => onSearchTransactions(text))}>
               <Search />{L("Search transactions for", "搜索交易：")} <span className="truncate font-medium">“{text}”</span>

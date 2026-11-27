@@ -18,7 +18,7 @@ test.describe("desktop", () => {
     const names = async () => (await sections(page).locator("button[data-dest]").allInnerTexts()).map((t) => t.trim());
     expect(await names()).toEqual(["Today", "Money", "Plan", "Ask"]);
     await page.locator("aside").getByRole("button", { name: "切换到中文" }).click();
-    expect(await names()).toEqual(["今天", "钱", "规划", "问问"]);
+    expect(await names()).toEqual(["今天", "钱", "规划", "Ask"]);
   });
 
   test("Settings and Privacy live under the me menu", async ({ page }) => {
@@ -33,13 +33,13 @@ test.describe("desktop", () => {
 test.describe("phone", () => {
   test.use(IPHONE);
 
-  test("bottom nav: Today, Money, Ask orb, Plan, Me — and no English \"Ask\" in Chinese", async ({ page }) => {
+  test("bottom nav: Today, Money, Ask orb, Plan, Me — Ask keeps its name in Chinese (owner decision)", async ({ page }) => {
     await page.goto("/?demo=maya");
     await expect(sections(page).getByRole("button")).toHaveText(["Today", "Money", "Ask", "Plan", "Me"]);
     await page.getByRole("button", { name: "切换到中文" }).click();
-    await expect(sections(page).getByRole("button")).toHaveText(["今天", "钱", "问问", "规划", "我"]);
-    await expect(sections(page)).not.toContainText("Ask");
-    await sections(page).getByRole("button", { name: "问问 Plainsight" }).click();
+    await expect(sections(page).getByRole("button")).toHaveText(["今天", "钱", "Ask", "规划", "我"]);
+    await expect(sections(page)).not.toContainText("问问");
+    await sections(page).getByRole("button", { name: "Ask Plainsight" }).click();
     await expect(page).toHaveURL(/tab=ask/);
     await expect(page.getByText("关于你的钱，想知道什么？")).toBeVisible();
   });
@@ -69,7 +69,7 @@ test.describe("phone", () => {
   test("the Chinese Ask header has no privacy-mode pill and stays tidy", async ({ page }) => {
     await zh(page);
     await page.goto("/?demo=maya&tab=ask");
-    await expect(page.locator(".ask").getByText("问问 Plainsight")).toBeVisible();
+    await expect(page.locator(".ask").getByText("Ask Plainsight")).toBeVisible();
     await expect(page.locator(".ask").getByText("私密", { exact: true })).toHaveCount(0);
   });
 

@@ -142,7 +142,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         <div className="flex items-center gap-3">
           <span className={cn("ai-orb size-9 shrink-0", slim && "max-sm:size-7", busy && "is-thinking")} aria-hidden="true" />
           <div>
-            <h2 className="font-semibold leading-tight">{zh ? "问问 Plainsight" : "Ask Plainsight"}</h2>
+            <h2 className="font-semibold leading-tight">Ask Plainsight</h2>
             <p className="flex items-center gap-x-1.5 text-xs text-muted-foreground">
               <span className="hidden min-[400px]:inline">{zh ? "你的私人财务规划师，每个数字都由程序核对。" : "Your planner. Every number checked."}</span>
             </p>

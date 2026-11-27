@@ -40,7 +40,7 @@ export const APP_NAV_ZH: Record<string, { label: string; mobile?: string }> = {
   home: { label: "今天" },
   money: { label: "钱" },
   plan: { label: "规划" },
-  ask: { label: "问问" },
+  ask: { label: "Ask" },
   me: { label: "我" },
   privacy: { label: "隐私与数据" },
   settings: { label: "设置" },

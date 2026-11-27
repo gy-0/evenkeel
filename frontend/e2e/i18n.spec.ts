@@ -76,7 +76,7 @@ test("the ⌘K palette reads in Chinese", async ({ page }) => {
   await expect(dialog.getByPlaceholder("提个问题、找账户或搜索交易…")).toBeVisible();
   expect(await englishRuns(page, "[role=dialog]")).toEqual([]);
   await dialog.getByPlaceholder("提个问题、找账户或搜索交易…").fill("Netflix");
-  await expect(dialog.getByText("问问 Plainsight：")).toBeVisible();
+  await expect(dialog.getByText("Ask Plainsight：")).toBeVisible();
   expect(await englishRuns(page, "[role=dialog]")).toEqual([]);
 });
 

@@ -155,7 +155,7 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
         <span className={cn("ask-aurora", phase === "thinking" && "on")} aria-hidden="true" />
         <div className="relative flex items-center gap-2.5 border-b border-[#e3e8ee]/70 px-5 py-3.5">
           <span className={cn("ai-orb size-6", phase === "thinking" && "is-thinking")} aria-hidden="true" />
-          <p className="text-sm font-semibold">{zh ? "问问 Plainsight" : "Ask Plainsight"}</p>
+          <p className="text-sm font-semibold">Ask Plainsight</p>
           <span className="ml-auto rounded-full bg-[#f1f4f8] px-2 py-0.5 text-[11px] font-medium text-[#5b6b82]">{zh ? "演示 · Maya" : "Demo · Maya"}</span>
         </div>
 
