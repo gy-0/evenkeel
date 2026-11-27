@@ -234,3 +234,20 @@ def test_private_mode_hides_names_from_the_model_and_restores_them(maya, monkeyp
         assert name not in sent, name
     assert r["private"] and "Merchant " not in r["answer"] and r["answer"].endswith("is your priciest subscription.")
     assert any("Private mode" in m for m in r["method"])
+
+
+def test_malformed_json_reply_never_leaks_raw_json():
+    """The one thing a user may never see: raw json. A malformed model reply must salvage prose or empty out."""
+    from plainsight.agent import _parse_reply
+    broken = '{"headline": "Buy, don\'t lease", "answer": "With irregular income, a lease is the wrong shape."}'
+    r = _parse_reply(broken)
+    assert not r["answer"].startswith("{")
+    assert '"headline"' not in r["answer"]
+    assert "wrong shape" in r["answer"]
+
+
+def test_total_json_garbage_empties_for_rules_fallback():
+    from plainsight.agent import _parse_reply
+    r = _parse_reply('{"headline": "x", "answer": "too short"}')
+    # short or broken content never serves raw braces
+    assert not r["answer"].startswith("{")

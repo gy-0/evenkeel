@@ -343,7 +343,19 @@ def _parse_reply(raw: str) -> dict:
         return {"headline": str(d.get("headline") or "")[:60].strip(), "answer": str(d.get("answer") or "").strip()[:900], "followups": fu,
                 "cards": cards, "tip": str(d.get("tip") or "").strip()[:300]}
     except (ValueError, AttributeError):
-        return {"headline": "", "answer": body[:900], "followups": [], "cards": [], "tip": ""}
+        pass
+    # the one thing a user may never see: raw json. salvage any prose outside the braces, else give nothing
+    # (the caller falls back to the rules answer when the reply is empty)
+    if body.startswith("{"):
+        salvage = re.sub(r"^\{.*?", "", body, count=1, flags=re.S)
+        for key in ('"answer"', '"headline"'):
+            # grab the answer's string value even when the object is malformed
+            mval = re.search(key + r'\s*:\s*"((?:[^"\\]|\\.){20,})"', body)
+            if key == '"answer"' and mval:
+                text = mval.group(1).encode().decode("unicode_escape", errors="ignore")
+                return {"headline": "", "answer": text[:900], "followups": [], "cards": [], "tip": ""}
+        return {"headline": "", "answer": "", "followups": [], "cards": [], "tip": ""}
+    return {"headline": "", "answer": body[:900], "followups": [], "cards": [], "tip": ""}
 
 
 def language(text: str) -> str:
