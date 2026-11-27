@@ -52,6 +52,7 @@ TOOLS = [
             "kind": {"type": "string", "enum": ["all", "income", "government", "refund", "reimbursement", "other"]}}}}},
     {"type": "function", "function": {"name": "cancel_saving", "description": "What cancelling one subscription saves a month and a year, the next charge date, any recent price rise and where to manage it. Use for 'what if I cancel X' or 'should I cancel X' questions.",
         "parameters": {"type": "object", "properties": {"merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}}, "required": ["merchant"]}}},
+    {"type": "function", "function": {"name": "credit_health", "description": "A credit check-up from linked accounts: each card's utilization and how much to pay down to get under 30% or 10%, card interest paid this year, late and bounced-payment fees in 12 months, overdrafts. Use for 'credit score', 'build/improve my credit', 'utilization', '信用分', '征信'. It has no credit score: say so if asked for the number.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "net_worth", "description": "Net worth, assets, debts and the change since last month.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "cash", "description": "Cash in the accounts (before bills, tax or cushion), money set aside, bills due in 30 days, and the safe-to-spend number.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "spending_breakdown", "description": "This month's spending by category against the usual month.", "parameters": {"type": "object", "properties": {}}}},
@@ -257,6 +258,8 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         q = Query("health")
     elif name == "upcoming_bills":
         q = Query("bills", days=max(1, min(90, int(args.get("days") or 30))))
+    elif name == "credit_health":
+        q = Query("credit")
     elif name in ("subscriptions", "net_worth", "cash"):
         q = Query(name)
     elif name == "interest_cost":

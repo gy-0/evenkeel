@@ -696,6 +696,8 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     apply_safe(result, home_txns, hidden=settings.get("hidden"), tax=settings.get("tax"), cushion_months=settings.get("cushion_months"))
     result["forecast"] = forecast(result, home_txns)
     result["review"] = build_review(result, home_txns)
+    from .credit import health as credit_health  # imported late: credit formats with explain, which imports money
+    result["credit"] = credit_health(result, home_txns)
     return result
 
 

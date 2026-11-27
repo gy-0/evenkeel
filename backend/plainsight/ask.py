@@ -17,7 +17,7 @@ from . import advisor, ai, plan, widgets
 from .explain import money as fmt
 from .money import CATEGORY_NAMES, counts_as_flow, is_income, merchant_key, pretty_merchant, safe_for
 
-INTENTS = ("spending", "afford", "health", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
+INTENTS = ("spending", "afford", "health", "credit", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
 PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
 
@@ -267,6 +267,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "bills"
     elif re.search(r"owe.*(before|by|until|this month|next)|what do i owe", s):
         intent = "bills"
+    elif re.search(r"credit (score|rating|report|history|health|utili[sz]ation)|\butili[sz]ation\b|(build|improve|raise|boost|fix|hurt|hurting|affect(ing)?)\b.{0,12}\bcredit\b|信用分|信用评分|征信|信用记录|信用(健康|状况)|(额度|信用卡).{0,6}(使用率|用了多少)|使用率|建立信用|养信用|提高信用", s):
+        intent = "credit"
     elif re.search(r"\binterest\b|\bapr\b|\bapy\b|利息|利率|(credit card|卡).{0,24}(cost|costing|charge|charging)|cost.{0,16}(interest|卡息)", s) \
             and not re.search(r"compound interest|复利|what is (interest|apr|apy)|什么是(利息|利率)|explain interest", s):
         intent = "interest"
@@ -503,6 +505,8 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
             return ["未来两周有什么账单？", "这个月外出吃饭花了多少？"]
         if q.intent == "net_worth":
             return ["现在还有多少现金？", "上个月收入怎么样？"]
+        if q.intent == "credit":
+            return ["我的信用卡利息一年要花多少？", "我的净资产是多少？"]
         if q.intent in ("income", "cash_flow"):
             return ["这个月钱都花在哪里了？", "未来两周有什么账单？"]
         if q.intent == "cancel":
@@ -550,6 +554,8 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
         return ["Where is my money going this month?", "How much did I make last month?"]
     if q.intent == "net_worth":
         return ["How much cash do I have?", "Did I save money last month?"]
+    if q.intent == "credit":
+        return ["What does my credit card interest cost me?", "What's my net worth?"]
     if q.intent == "payday":
         return ["How much did I make last month?", "What bills are due in the next 2 weeks?"]
     if q.intent == "deposit_pattern":
@@ -957,6 +963,32 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             h = localize_health_zh(h)
         res.update({k: h[k] for k in ("headline", "answer", "facts", "method")})
         res["_ctx"] = {"profile": h["profile"]}
+        return res
+
+    if q.intent == "credit":
+        c = o.get("credit") or {}
+        zh = chinese(question)
+        top = (c.get("factors") or [None])[0]
+        u = c.get("utilization")
+        res["headline"] = (f"{round(u * 100)}% of card limits used" if not zh else f"信用卡额度用了 {round(u * 100)}%") if u is not None else \
+            ((top["title_zh"] if zh else top["title"]) if top else ("Credit check-up" if not zh else "信用体检"))
+        acts = [a["text_zh" if zh else "text"] for a in c.get("actions", [])]
+        lines = [f["title_zh"] + "：" + f["detail_zh"] if zh else f["title"] + ": " + f["detail"][0].lower() + f["detail"][1:]
+                 for f in c.get("factors", []) if f["status"] != "good"]
+        good = [f["title_zh" if zh else "title"] for f in c.get("factors", []) if f["status"] == "good"]
+        if zh:
+            res["answer"] = ("".join(x.rstrip("。") + "。" for x in lines) if lines else "从你连接的账户看，影响信用分的几项都不错。") + \
+                (("做得好的：" + "；".join(good) + "。") if good and lines else "") + ("下一步：" + acts[0] if acts else "")
+        else:
+            res["answer"] = (" ".join(x if x.endswith(".") else x + "." for x in lines) if lines else "From your linked accounts, the things that move a credit score look good.") + \
+                ((" Going well: " + "; ".join(g[0].lower() + g[1:] for g in good) + ".") if good and lines else "") + (" Next: " + acts[0] if acts else "")
+        res["facts"] = [{"label": "额度使用率" if zh else "Card limits used", "value": f"{round(u * 100)}%"}] if u is not None else []
+        if c.get("interest_ytd_cents"):
+            res["facts"].append({"label": "今年的信用卡利息" if zh else "Card interest this year", "value": m(c["interest_ytd_cents"])})
+        res["facts"].append({"label": "一年内滞纳金和退票" if zh else "Late or bounced fees, 12 months", "value": str(c.get("late_fees_12m", 0) + c.get("nsf_fees_12m", 0))})
+        res["method"] = [c.get("note_zh" if zh else "note", ""),
+                         "额度使用率 = 卡上欠款 ÷ 信用额度；低于 30% 不错，低于 10% 最好。" if zh else "Utilization is each card's balance divided by its limit; under 30% is fine, under 10% is best."]
+        res["_ctx"] = {"credit": c}
         return res
 
     if q.intent == "net_worth":

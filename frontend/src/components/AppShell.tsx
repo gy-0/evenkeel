@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { createContext, useContext, useState } from "react";
-import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Umbrella, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CreditCard, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Umbrella, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { getAppLang, useAppLang } from "@/i18n";
@@ -13,7 +13,7 @@ import { Brand } from "./Brand";
 /** Four places to go, as the product spec has it, plus the two that live under "me". */
 export type Dest = "home" | "money" | "plan" | "ask" | "settings" | "privacy";
 export type MoneyView = "accounts" | "transactions" | "bills" | "months";
-export type PlanView = "cushion" | "goals" | "debt" | "whatif" | "moves";
+export type PlanView = "cushion" | "credit" | "goals" | "debt" | "whatif" | "moves";
 /** Anywhere the app can jump to: a destination, or a section inside Money or Plan. */
 export type Tab = Dest | `money/${MoneyView}` | `plan/${PlanView}`;
 
@@ -32,6 +32,7 @@ export const MONEY_VIEWS: Item<MoneyView>[] = [
 ];
 export const PLAN_VIEWS: Item<PlanView>[] = [
   { id: "cushion", label: "Cushion & taxes", zh: "安全垫与税", icon: Umbrella, short: "Cushion" },
+  { id: "credit", label: "Credit", zh: "信用", icon: CreditCard },
   { id: "goals", label: "Goals", zh: "目标", icon: Goal },
   { id: "debt", label: "Debt & idle cash", zh: "还债与闲钱", icon: Landmark, short: "Debt", shortZh: "还债" },
   { id: "whatif", label: "What if…", zh: "假如…", icon: Compass },
@@ -57,7 +58,7 @@ export const NAV: { id: Tab; label: string; icon: LucideIcon }[] = (() => {
 /** Old tab ids (bookmarks, alerts, the palette) mapped onto the four destinations. */
 const LEGACY: Record<string, Tab> = {
   overview: "home", review: "money/months", planner: "plan/debt", recurring: "money/bills", accounts: "money/accounts",
-  activity: "money/transactions", smoothing: "plan/cushion", paycheck: "plan/cushion", money: "money/accounts", plan: "plan/cushion",
+  activity: "money/transactions", smoothing: "plan/cushion", paycheck: "plan/cushion", money: "money/accounts", plan: "plan/cushion", credit: "plan/credit",
 };
 export function route(t: string | null | undefined): { dest: Dest; money?: MoneyView; plan?: PlanView } | null {
   if (!t) return null;

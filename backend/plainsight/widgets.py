@@ -105,6 +105,11 @@ def build(intent: str, res: dict, o: dict, txns: list[dict], ctx: dict | None = 
 
     if intent == "subscriptions" and res.get("items"):
         out.append(bars("Each subscription, per month", [{"label": i["merchant"], "cents": i["amount_cents"], "logo": i.get("logo")} for i in res["items"][:8]]))
+    if intent == "credit" and (ctx.get("credit") or {}).get("cards"):
+        rows = [{"label": r["name"], "cents": r["balance_cents"], "mark_cents": int(0.3 * r["limit_cents"]) if r["limit_cents"] else None,
+                 "highlight": r["status"] == "high"} for r in ctx["credit"]["cards"]]
+        out.append({**bars("Each card's balance, against 30% of its limit", rows, "The tick marks 30% of the limit"),
+                    "title_zh": "每张卡的欠款，对照额度的 30%", "note_zh": "刻度线是额度的 30%"})
     if intent == "net_worth":
         nw = o["net_worth"]
         out.append(bars("What you own and owe", [{"label": "Assets", "cents": nw["assets_cents"]}, {"label": "Owed", "cents": nw["liabilities_cents"], "muted": True},

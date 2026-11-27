@@ -3,6 +3,7 @@ import { Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GoalSpec, Overview, SafeSettings, SafeToSpend } from "@/api";
 import ActionPlanCard from "@/components/ActionPlanCard";
+import CreditHealth from "@/components/CreditHealth";
 import { PLAN_VIEWS, PageHeader, PageHeaderOverride, SubNav, type PlanView, type Tab } from "@/components/AppShell";
 import { LifeSandbox } from "@/pages/Planner";
 import { GoalsCard } from "@/components/Planning";
@@ -46,6 +47,12 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
             description={zh ? "先留出该留的，剩下的才算能放心花。这里的改动会马上反映到“今天”的数字上。" : "Set aside what has to be, and what's left is safe to spend. Changes here update the number on Today."} />
           <CushionTaxes d={d} safe={safe} settings={settings} onSettings={onSettings} zh={zh} />
+        </>
+      )}
+      {view === "credit" && (
+        <>
+          <PageHeader kicker={kicker} title={zh ? item.zh : item.label} />
+          <CreditHealth d={d} zh={zh} onAsk={onAsk} />
         </>
       )}
       {view === "goals" && (

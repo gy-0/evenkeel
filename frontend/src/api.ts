@@ -130,6 +130,7 @@ export type Overview = {
   goals?: Goal[];
   attention?: Attention[];
   review?: ReviewData;
+  credit?: CreditHealth;
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
   prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[];
     tax?: TaxSetting | null; cushion_months?: number | null; memory?: MemoryFact[] };
@@ -231,3 +232,14 @@ export async function postJson<T>(url: string, body: unknown, method = "POST"): 
 
 /** What the person told Plainsight about taxes and the cushion; sent as optional overview and Ask request fields. */
 export type SafeSettings = { tax?: { self_employed: boolean; rate_pct: number }; cushion_months?: number };
+
+/** A credit check-up from linked accounts (backend credit.py): no score, nothing guessed. */
+export type CreditFactor = { id: string; status: "good" | "watch" | "act"; title: string; title_zh: string; detail: string; detail_zh: string };
+export type CreditHealth = {
+  cards: { id: string; name: string; mask?: string | null; balance_cents: number; limit_cents: number | null; utilization: number | null;
+    pay_to_fair_cents: number | null; pay_to_good_cents: number | null; status: "good" | "fair" | "high" | null }[];
+  total_balance_cents: number; total_limit_cents: number; utilization: number | null;
+  interest_ytd_cents: number; late_fees_12m: number; nsf_fees_12m: number;
+  factors: CreditFactor[]; actions: { card: string; cents: number; text: string; text_zh: string }[];
+  note: string; note_zh: string;
+};
