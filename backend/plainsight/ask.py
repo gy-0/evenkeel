@@ -249,10 +249,10 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     if re.search(r"\b(transfer|send|wire|move|pay) (money|\$)|转账|转钱|汇款|打钱|付款给", s):
         intent = "readonly"
     elif re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? (to|if i) (buy|spend)|worth (it|buying|upgrading|getting|replacing)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|能换|值得买|付得起|付不起|splurge|treat myself|guilt-free|放纵|犒劳|奖励自己|想买|想换个|想换台|合适吗|适合买吗|thinking of (getting|buying)|eyeing|tempted to (buy|get|book)|建议吗|适合买|要不要买|值不值得买|负担得起|能承受|能出去吃|出去吃顿|能去.{0,4}(吃|玩)|可以出去吃", s) \
-            or re.search(r"(do i have|is there) enough( money)? (for|to)|is \$?[0-9,]+ too much (for|to)|too much (for|to spend on)", s) \
+            or re.search(r"(do i have|is there) enough( money)? (for|to)|is \$?[0-9,]+ too much (for|to)|too much (for|to spend on)|will i make (?!it to|it$)", s) \
             or SAFE_QUESTION.search(s):
         intent = "afford"
-    elif re.search(r"run out of money|going broke|go broke|money.{0,10}run out|钱会?花光|花光钱|破产|钱不够花|钱够不够用|够不够用|还能撑多久|撑多久|撑得过|gonna be okay|going to be okay|make it to (payday|next paycheck)|paycheck away from|one paycheck", s):
+    elif re.search(r"run out of money|going broke|go broke|money.{0,10}run out|钱会?花光|花光钱|破产|钱不够花|钱够不够用|够不够用|还能撑多久|撑多久|撑得过|gonna be okay|going to be okay|make it to (payday|next paycheck)|paycheck away from|one paycheck|overdraft|透支", s):
         intent = "health"
     elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够", s):
         intent = "health"
