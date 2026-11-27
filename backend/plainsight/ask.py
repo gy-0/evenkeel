@@ -214,7 +214,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "spending"
     elif re.search(r"where.*(money|it) go|biggest|top (categor|spend)|most on|breakdown|钱都去哪|钱都花在哪|花在哪里|花在哪儿|花在.*最多|最大.*开支|主要花", s):
         intent = "top_categories"
-    elif re.search(r"(government|tax|gst|hst|cra|irs).*(reimburse|refund|benefit|payment|deposit)|reimburse|deposit pattern|next payment from the government|when.*(receive|get).*(reimbursement|refund|benefit)|政府.*(退税|报销|补贴|到账)|下一笔.*(退税|报销|补贴)", s):
+    elif re.search(r"(government|tax|gst|hst|cra|irs).*(reimburse|refund|benefit|payment|deposit)|when (does|do|will) the (cra|irs).{0,20}(pay|send)|reimburse|deposit pattern|next payment from the government|when.*(receive|get).*(reimbursement|refund|benefit)|政府.*(退税|报销|补贴|到账)|下一笔.*(退税|报销|补贴)", s):
         intent = "deposit_pattern"
     elif merchant and re.search(r"when (does|do|will).*(pay|pay me|land|arrive|come in|deposit)|when.*(money|income).*(arrive|land|come)|什么时候到账|啥时候到账|多久到账", s):
         intent = "deposit_pattern"
