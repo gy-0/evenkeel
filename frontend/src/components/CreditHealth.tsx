@@ -3,6 +3,8 @@ import type { CreditHealth as Credit, Overview } from "@/api";
 import { Button } from "@/components/ui/button";
 import { money } from "@/format";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
+import CreditHealthNext from "./CreditHealthNext";
 
 const pct = (u: number) => `${Math.round(u * 100)}%`;
 /** A pay-down worth suggesting: at least $5 and 1% of the limit (the server's rule for "what to do next"). */
@@ -24,7 +26,11 @@ function UtilBar({ u, big }: { u: number; big?: boolean }) {
  * Credit: what linked accounts can honestly say about the things that move a score. The numbers and every line of
  * advice come from the server's credit check-up; nothing here is a score, and the page says what it can't see.
  */
-export default function CreditHealth({ d, zh, onAsk }: { d: Overview; zh: boolean; onAsk: (q: string) => void }) {
+export default function CreditHealth(props: { d: Overview; zh: boolean; onAsk: (q: string) => void }) {
+  return useNext() ? <CreditHealthNext {...props} /> : <CreditHealthClassic {...props} />;
+}
+
+function CreditHealthClassic({ d, zh, onAsk }: { d: Overview; zh: boolean; onAsk: (q: string) => void }) {
   const c: Credit | undefined = d.credit;
   const cur = d.currency;
   if (!c) return null;

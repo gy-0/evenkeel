@@ -1,0 +1,87 @@
+import { expect, test } from "@playwright/test";
+
+// Round 2 of the redesign, behind ?design=next until the owner approves it: richer credit check-up, the cash split
+// under "safe to spend", carded transactions, a sliding tab pill, a top bar that gets out of the way, page fades.
+const IPHONE = { viewport: { width: 390, height: 664 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
+
+test("every page's code is fetched in the background once the app shows, so switching never waits", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  await expect(page.getByTestId("safe-hero")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name).filter((n) => /\/assets\/(Plan|Activity|AskPage|Settings)-/.test(n)).length), { timeout: 15000 }).toBe(4);
+});
+
+test("credit (next): a gauge, a tile per factor and each card drawn as a card, from the same check-up", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=plan/credit&design=classic");
+  const classic = (await page.getByTestId("credit-utilization").textContent())!;
+  await page.goto("/?demo=maya&tab=plan/credit&design=next");
+  const credit = page.getByTestId("credit-health");
+  await expect(credit).toHaveAttribute("data-design", "next");
+  await expect(page.getByTestId("credit-utilization")).toHaveText(classic);
+  await expect(credit.getByText("Excellent")).toBeVisible();
+  await expect(credit.locator("li[data-status]")).toHaveCount(3);
+  await expect(credit.getByText("On track").first()).toBeVisible();
+  await expect(credit.getByText("Blue Cash Preferred")).toBeVisible();
+  await expect(credit.getByRole("button", { name: "Ask about my credit" })).toBeVisible();
+});
+
+test("credit (next) in Chinese", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
+  await page.goto("/?demo=maya&tab=plan/credit&design=next");
+  const credit = page.getByTestId("credit-health");
+  await expect(credit.getByText("体检结果")).toBeVisible();
+  await expect(credit.getByText("保持得好").first()).toBeVisible();
+  await expect(credit.getByText("逐张信用卡")).toBeVisible();
+});
+
+test("safe to spend (next): the same number, with cash split into safe, bills, taxes and cushion", async ({ page }) => {
+  await page.goto("/?demo=maya&design=classic");
+  const figure = await page.getByTestId("safe-hero").getByRole("button").first().getAttribute("aria-label");
+  await page.goto("/?demo=maya&design=next");
+  const hero = page.getByTestId("safe-hero");
+  await expect(hero).toHaveAttribute("data-design", "next");
+  await expect(hero.getByRole("button").first()).toHaveAttribute("aria-label", figure!);
+  for (const label of ["Safe to spend", "Bills", "Taxes", "Cushion"]) await expect(hero.getByText(label, { exact: true })).toBeVisible();
+  await expect(hero.getByText(/Your \$[\d,]+ of cash, split/)).toBeVisible();
+});
+
+test.describe("phone", () => {
+  test.use(IPHONE);
+
+  test("the top bar slides away while scrolling down and comes back on the way up", async ({ page }) => {
+    await page.goto("/?demo=maya&tab=money/transactions&design=next");
+    await expect(page.getByTestId("txn-summary")).toBeVisible();
+    const bar = page.locator("header.sticky");
+    const scroll = (y: number) => page.evaluate((to) => new Promise<void>((done) => { window.scrollTo(0, to); requestAnimationFrame(() => requestAnimationFrame(() => done())); }), y);
+    for (const y of [200, 500, 900]) await scroll(y);
+    await expect(bar).toHaveAttribute("data-hidden", "true");
+    expect((await bar.boundingBox())!.y).toBeLessThan(0);   // slid up out of view
+    for (const y of [700, 500]) await scroll(y);
+    await expect(bar).not.toHaveAttribute("data-hidden", "true");
+  });
+
+  test("the current design keeps the top bar in place", async ({ page }) => {
+    await page.goto("/?demo=maya&tab=money/transactions&design=classic");
+    await expect(page.getByTestId("txn-summary")).toBeVisible();
+    for (const y of [200, 500, 900]) await page.evaluate((to) => window.scrollTo(0, to), y);
+    await page.waitForTimeout(300);
+    await expect(page.locator("header.sticky")).not.toHaveAttribute("data-hidden", "true");
+  });
+
+  test("the tab bar's pill follows the current page", async ({ page }) => {
+    await page.goto("/?demo=maya&design=next");
+    const tabs = page.getByRole("navigation", { name: "Sections" });
+    await tabs.getByRole("button", { name: "Money" }).click();
+    await expect(tabs.getByRole("button", { name: "Money" })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("button", { name: "Money" }).locator("span[aria-hidden]")).toHaveCount(1);
+    await expect(tabs.getByRole("button", { name: "Today" }).locator("span[aria-hidden]")).toHaveCount(0);
+  });
+
+  test("transactions (next): days are cards and the totals fit on a phone", async ({ page }) => {
+    await page.goto("/?demo=maya&tab=money/transactions&design=next");
+    const summary = page.getByTestId("txn-summary");
+    for (const k of ["Spent", "In", "Net"]) await expect(summary.getByText(k, { exact: true })).toBeVisible();
+    const overflow = await summary.locator("b").evaluateAll((els) => els.some((e) => e.scrollWidth > e.clientWidth + 1));
+    expect(overflow).toBe(false);
+    await expect(page.locator("ul.rounded-2xl").first()).toBeVisible();
+  });
+});

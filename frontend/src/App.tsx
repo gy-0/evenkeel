@@ -37,6 +37,7 @@ const Planner = lazy(PAGES.planner);
 const Privacy = lazy(PAGES.privacy);
 const Settings = lazy(PAGES.settings);
 import DesignToggle from "@/components/DesignToggle";
+import { PageFade } from "@/components/fx/PageFade";
 import { cn } from "@/lib/utils";
 import CommandPalette from "./components/CommandPalette";
 
@@ -508,6 +509,7 @@ export default function App() {
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
           {(error || banner || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
+          <PageFade k={`${tab}/${tab === "money" ? moneyView : tab === "plan" ? planView : ""}`}>
           {tab === "home" && <Home d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout}
             onSyncDismissed={src.kind === "account" ? (keys) => savePrefs({ dismissed_attention: keys }) : undefined}
             onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })} onMoneyIn={() => showTransactions({ kind: "income" })} />}
@@ -534,6 +536,7 @@ export default function App() {
           {tab === "settings" && <Settings d={data} member={member} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={() => { setMember(null); setData(null); setSource(null); setTab("home"); }}
             onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/cushion")} onPlanner={() => setTab("plan/debt")}
             memory={memory} onForgetMemory={removeMemory} onEditMemory={editMemory} />}
+          </PageFade>
           </Suspense>
         </div>
         <RevealDialog d={data} safe={safe} bank={reveal ?? ""} open={!!reveal} onClose={() => setReveal(null)}

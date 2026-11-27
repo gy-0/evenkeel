@@ -9,6 +9,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { day, money, pretty } from "@/format";
 import { provisionalNote, safeHeading, showPerDay } from "@/safe";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
+import SafeHeroNext from "./SafeHeroNext";
 
 const ease = [0.25, 1, 0.5, 1] as const;
 
@@ -31,7 +33,11 @@ export function setAsideParts(s: SafeToSpend, cur: string, zh: boolean): string[
  * The one number: what's safe to spend before money comes in next, with bills, taxes and a cushion already
  * set aside. Calm when it's negative, honest when it's an estimate, and one tap from how it's worked out.
  */
-export function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; zh: boolean; onOpen: () => void }) {
+export function SafeHero(props: { s: SafeToSpend; cur: string; zh: boolean; onOpen: () => void }) {
+  return useNext() ? <SafeHeroNext {...props} /> : <SafeHeroClassic {...props} />;
+}
+
+function SafeHeroClassic({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; zh: boolean; onOpen: () => void }) {
   const when = day(s.until, false);
   const over = s.cents < 0;
   const note = provisionalNote(s, zh);

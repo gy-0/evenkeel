@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useNext } from "@/design";
 import { Brand } from "./Brand";
 
 /** Four places to go, as the product spec has it, plus the two that live under "me". */
@@ -81,6 +82,23 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   const ActionIcon = actionKind === "switch" ? ArrowLeftRight : Plus;
   const inMe = tab === "settings" || tab === "privacy";
   const initial = (sourceLabel.trim()[0] ?? "P").toUpperCase();
+  const next = useNext();
+  // Preview: on a phone the top bar slides away while scrolling down and comes back on the way up (never on Ask,
+  // which is laid out between the two bars).
+  const [barHidden, setBarHidden] = useState(false);
+  useEffect(() => {
+    if (!next || tab === "ask") { setBarHidden(false); return; }
+    let last = window.scrollY, raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY, dy = y - last;
+        if (Math.abs(dy) > 6) { setBarHidden(dy > 0 && y > 64); last = y; }
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
+  }, [next, tab]);
   return (
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar: an ink column (the app's dark tokens, scoped) that frames a white page. */}
@@ -159,7 +177,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl lg:hidden">
+      <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl transition-transform duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
         <button onClick={() => onTab("home")} aria-label={zh ? "Plainsight 今天" : "Plainsight today"}><Brand /></button>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="xs" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="px-2 text-xs text-muted-foreground">
@@ -183,9 +201,11 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         {(() => {
           const render = (id: Dest, label: string, Icon: LucideIcon, onClick: () => void, on: boolean) => (
             <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}
-              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors", on ? "text-foreground before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500" : "text-muted-foreground")}>
-              <Icon className="size-5" strokeWidth={on ? 2.2 : 1.8} />
-              <span className="max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
+              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors active:scale-95",
+                on ? cn("text-foreground", !next && "before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-emerald-500") : "text-muted-foreground")}>
+              {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute top-1.5 h-8 w-14 rounded-full bg-emerald-500/12 dark:bg-emerald-400/15" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
+              <Icon className={cn("relative size-5", next && on && "text-emerald-700 dark:text-emerald-300")} strokeWidth={on ? 2.2 : 1.8} />
+              <span className="relative max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
             </button>
           );
           const d = (id: "home" | "money" | "plan") => DESTS.find((n) => n.id === id)!;

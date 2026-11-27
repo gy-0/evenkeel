@@ -13,6 +13,7 @@ import TxnSheet from "@/components/TxnSheet";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { merchantName } from "@/lib/zh";
+import { useNext } from "@/design";
 
 const ALL = "__all";
 type KindFilter = "all" | "spending" | "income" | "large" | "transfers";
@@ -83,6 +84,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   onEdit?: (edit: { id: string; category?: string; merchant?: string; note?: string; income?: boolean | null }) => Promise<void>;
   onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: (reason?: string) => void; onAsk?: (q: string) => void;
 }) {
+  const next = useNext();
   const cur = d.currency;
   const zh = useAppLang()[0] === "zh";
   const L = (en: string, cn: string) => (zh ? cn : en);
@@ -277,14 +279,27 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       )}
 
       {rows.length > 0 && (
+        next ? (
+        <div className="mb-5 grid grid-cols-3 gap-2" aria-live="polite" data-testid="txn-summary">
+          {[[L("Spent", "支出"), money(stats.spent, netCur), "text-foreground", "bg-rose-500", money(stats.spent, netCur, true)], [L("In", "收入"), `+${money(stats.earned, netCur)}`, "text-emerald-700 dark:text-emerald-400", "bg-emerald-500", `+${money(stats.earned, netCur, true)}`],
+            [L("Net", "净额"), `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}`, "text-foreground", "bg-sky-500", `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur, true)}`]].map(([k, v, tone, dot, exact]) => (
+            <div key={k} className="rounded-2xl bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(10,37,64,0.05),0_8px_20px_-14px_rgba(10,37,64,0.2)] ring-1 ring-border">
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={cn("size-1.5 rounded-full", dot)} />{k}</span>
+              <b className={cn("tnum mt-1 block truncate text-[15px] font-semibold sm:text-base", tone)} title={exact}><span className="sm:hidden">{v}</span><span className="hidden sm:inline">{exact}</span></b>
+            </div>
+          ))}
+          <span className="col-span-3 px-1 text-xs text-muted-foreground">{zh ? `${rows.length.toLocaleString()} 笔` : `${rows.length.toLocaleString()} transactions`}</span>
+        </div>
+        ) : (
         <div className="mb-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl bg-muted/60 px-4 py-2.5 text-sm" aria-live="polite" data-testid="txn-summary">
           <span className="text-muted-foreground">{L("Spent", "支出")} <b className="tnum font-semibold text-foreground">{money(stats.spent, netCur, true)}</b></span>
           <span className="text-muted-foreground">{L("In", "收入")} <b className="tnum font-semibold text-emerald-700 dark:text-emerald-400">+{money(stats.earned, netCur, true)}</b></span>
           <span className="text-muted-foreground">{L("Net", "净额")} <b className="tnum font-semibold text-foreground">{stats.net >= 0 ? "+" : "−"}{money(Math.abs(stats.net), netCur, true)}</b></span>
           <span className="ml-auto text-xs text-muted-foreground">{zh ? `${rows.length.toLocaleString()} 笔` : `${rows.length.toLocaleString()} transactions`}</span>
         </div>
+        )
       )}
-      <div className="border-y">
+      <div className={next ? "space-y-5" : "border-y"}>
         {groups.length === 0 && (
           <div className="p-10 text-center text-sm text-muted-foreground">
             <p>{L("No transactions match.", "没有符合条件的交易。")}</p>
@@ -295,24 +310,27 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
           const dayCur = ts.every((t) => (t.currency || cur) === (ts[0].currency || cur)) ? ts[0].currency || cur : null;
           const dayTotal = dayCur ? ts.reduce((sum, t) => sum + t.amount_cents, 0) : null;
           return (
-            <section key={date} className="border-t first:border-t-0">
-              <h3 className="sticky top-14 z-10 flex items-baseline justify-between border-b bg-background/95 py-2 text-xs font-medium text-muted-foreground backdrop-blur lg:top-0">
+            <section key={date} className={next ? undefined : "border-t first:border-t-0"}>
+              <h3 className={next
+                ? "sticky top-14 z-10 -mx-1 flex items-baseline justify-between bg-background/90 px-2 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-[top] duration-300 lg:top-0 [body:has(header[data-hidden])_&]:top-0"
+                : "sticky top-14 z-10 flex items-baseline justify-between border-b bg-background/95 py-2 text-xs font-medium text-muted-foreground backdrop-blur lg:top-0"}>
                 <span className="font-semibold text-foreground">{dayLabel(date)}</span>
                 {dayTotal !== null && dayCur && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
               </h3>
-              <ul className="divide-y divide-border/70">
+              <ul className={next ? "divide-y divide-border/60 overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_rgba(10,37,64,0.05),0_10px_24px_-16px_rgba(10,37,64,0.22)] ring-1 ring-border" : "divide-y divide-border/70"}>
                 {ts.map((t) => {
                   const neutral = isNeutral(t);
                   return (
                     <li key={t.id} className="transition-colors hover:bg-muted/40">
                       <button type="button" onClick={() => setEditing(t)} aria-label={zh ? `打开 ${merchantName(t.merchant || t.name, zh)} 的交易详情` : `Open transaction details for ${pretty(t.merchant || t.name)}`}
-                        className="flex w-full items-center gap-3 px-1 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        className={cn("flex w-full items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", next ? "px-4 active:bg-muted/60" : "px-1")}>
                         <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{merchantName(t.merchant || t.name, zh)}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
                           <span className="block truncate text-xs text-muted-foreground">{catName(t.category_name, zh)} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
-                        <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-400", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                        <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-emerald-700 dark:text-emerald-400", neutral && "text-muted-foreground",
+                          next && "font-semibold", next && t.amount_cents > 0 && !neutral && "rounded-md bg-emerald-500/10 px-1.5 py-0.5")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
                       </button>
                     </li>
                   );
@@ -321,7 +339,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
             </section>
           );
         })}
-        {rows.length > limit && <div className="border-t p-3 text-center"><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>{L("Show more", "显示更多")}</Button></div>}
+        {rows.length > limit && <div className={next ? "p-1 text-center" : "border-t p-3 text-center"}><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>{L("Show more", "显示更多")}</Button></div>}
       </div>
       <TxnSheet t={editing} d={d} onClose={() => setEditing(null)} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} onAsk={onAsk}
         onSearch={(text) => { setQ(text); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
