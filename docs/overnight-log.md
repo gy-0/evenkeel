@@ -2,6 +2,14 @@
 
 This log is written for the owner: what changed, why, and where to look. Newest batches first.
 
+## Batch 90 — Lowercase merchant names: "did I spend at costco" stops answering with everything
+
+**Why.** Real users type merchant names lowercase. The missing-merchant probe only matched capitalized names, so "costco" fell silent and the answer quoted total spending on everything — the honest-sounding wrong answer, the most dangerous kind.
+
+**What changed.** Lowercase names resolve: never-been merchants answer honestly with "I don't see any spending at costco — either you haven't been there, or your bank records it under a different name."
+
+**Verified.** Backend 469 passed (semantic eval 234 → 236 lines), E2E 108 passed. Deployed.
+
 ## Batch 89 — Chinese numeral periods: 过去三个月， 最近两周 parse as real windows
 
 **Why.** 过去三个月 — a natural way to ask for a quarter — parsed to nothing and answered with this month. Chinese numerals in relative periods now resolve.
