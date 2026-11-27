@@ -699,6 +699,16 @@ def overview(accounts: list[dict], txns: list[dict], institutions: list[dict], c
     result["review"] = build_review(result, home_txns)
     from .credit import health as credit_health  # imported late: credit formats with explain, which imports money
     result["credit"] = credit_health(result, home_txns)
+    # Each merchant's website and manage link, worked out once here (a table lookup), so opening a transaction shows
+    # them at once instead of waiting on a second request. Only merchants with something to show are listed.
+    sites: dict[str, dict] = {}
+    for t in result["transactions"]:
+        k = t.get("merchant") or t.get("name") or ""
+        if k and k not in sites:
+            mi = merchant_info(k, t.get("logo"))
+            if mi.get("domain"):
+                sites[k] = {f: mi[f] for f in ("domain", "website", "name", "manage_url", "manage_label", "phone", "tip") if mi.get(f)}
+    result["merchant_sites"] = sites
     return result
 
 

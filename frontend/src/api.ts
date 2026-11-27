@@ -131,6 +131,8 @@ export type Overview = {
   attention?: Attention[];
   review?: ReviewData;
   credit?: CreditHealth;
+  /** Each merchant's website and manage link, keyed by merchant name, so a transaction opens with them at once. */
+  merchant_sites?: Record<string, { domain: string; website: string; name?: string; manage_url?: string; manage_label?: string; phone?: string; tip?: string }>;
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
   prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[];
     tax?: TaxSetting | null; cushion_months?: number | null; memory?: MemoryFact[] };

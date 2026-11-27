@@ -43,10 +43,17 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
   const shown = zh ? merchantName(name, zh) : pretty(name);
   const [info, setInfo] = useState<MerchantInfo | null>(null);
   const [editing, setEditing] = useState(false);
+  // What the overview already knows about this merchant shows at once; the request only fills in anything missing.
+  const instant = useMemo<MerchantInfo | null>(() => {
+    const k = t ? t.merchant || t.name : "";
+    const site = k ? d.merchant_sites?.[k] : undefined;
+    return site ? { manage_url: null, manage_label: null, phone: null, tip: null, ...site,
+      search_url: `https://www.google.com/search?q=${encodeURIComponent(`how to cancel ${k.trim().slice(0, 60)} subscription`)}` } : null;
+  }, [t, d]);
   useEffect(() => {
     setInfo(null); setEditing(false);
-    if (t) merchantInfo(t.merchant || t.name, t.logo).then(setInfo).catch(() => {});
-  }, [t]);
+    if (t && !instant) merchantInfo(t.merchant || t.name, t.logo).then(setInfo).catch(() => {});
+  }, [t, instant]);
 
   const history = useMemo(() => {
     if (!t) return null;
@@ -61,6 +68,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
   }, [t, d]);
   // On a phone in the preview, the details come up from the bottom as a drawer you can drag away.
   const BS = useBottomSheet(useSheetSide() === "bottom");
+  const shownInfo = info ?? instant;
   const rec = t ? d.recurring.find((r) => key(r.merchant) === key(t.merchant || t.name) && r.account_id === t.account_id) : undefined;
   const acct = t ? d.accounts.find((a) => a.id === t.account_id) : undefined;
   const bank = acct?.institution_id ? d.institutions.find((i) => i.id === acct.institution_id) : undefined;
@@ -101,20 +109,20 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                     <p className="figure shrink-0 whitespace-nowrap text-2xl">{money(rec.monthly_cents * 12, cur)}<span className="ml-1 font-sans text-xs text-muted-foreground">{L("a year", "/年")}</span></p>
                   </div>
                   {rec.price_change && <p className="mt-1.5 flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-300"><TrendingUp className="size-3.5" />{zh ? `从 ${money(rec.price_change.from_cents, cur, true)} 涨到了 ${money(rec.price_change.to_cents, cur, true)}` : `Went up from ${money(rec.price_change.from_cents, cur, true)} to ${money(rec.price_change.to_cents, cur, true)}`}</p>}
-                  {info?.manage_url
-                    ? <Button asChild className="mt-3 w-full rounded-full"><a href={info.manage_url} target="_blank" rel="noopener noreferrer">{zh ? `在 ${info.name ?? shown} ${manageLabel(info.manage_label, zh, { en: "Manage", zh: "管理" })}` : `${info.manage_label ?? "Manage"} at ${info.name ?? pretty(name)}`} <ArrowUpRight /></a></Button>
-                    : info && <Button asChild variant="outline" className="mt-3 w-full rounded-full"><a href={info.search_url} target="_blank" rel="noopener noreferrer"><Search />{zh ? `怎么取消 ${shown}` : `How to cancel ${pretty(name)}`}</a></Button>}
-                  {tipText(info?.tip, zh) && <p className="mt-2 text-xs text-muted-foreground">{tipText(info?.tip, zh)}</p>}
+                  {shownInfo?.manage_url
+                    ? <Button asChild className="mt-3 w-full rounded-full"><a href={shownInfo.manage_url} target="_blank" rel="noopener noreferrer">{zh ? `在 ${shownInfo.name ?? shown} ${manageLabel(shownInfo.manage_label, zh, { en: "Manage", zh: "管理" })}` : `${shownInfo.manage_label ?? "Manage"} at ${shownInfo.name ?? pretty(name)}`} <ArrowUpRight /></a></Button>
+                    : shownInfo && <Button asChild variant="outline" className="mt-3 w-full rounded-full"><a href={shownInfo.search_url} target="_blank" rel="noopener noreferrer"><Search />{zh ? `怎么取消 ${shown}` : `How to cancel ${pretty(name)}`}</a></Button>}
+                  {tipText(shownInfo?.tip, zh) && <p className="mt-2 text-xs text-muted-foreground">{tipText(shownInfo?.tip, zh)}</p>}
                 </section>
               )}
 
               {/* Who they are and how to reach them */}
-              {info && (info.website || info.phone || (!rec && info.manage_url)) && (
+              {shownInfo && (shownInfo.website || shownInfo.phone || (!rec && shownInfo.manage_url)) && (
                 <section className="space-y-1">
                   <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Merchant", "商家")}</p>
-                  {!rec && info.manage_url && <Row icon={ArrowUpRight} href={info.manage_url} label={manageLabel(info.manage_label, zh, { en: "Manage account", zh: "管理账户" })} />}
-                  {info.website && <Row icon={Globe} href={info.website} label={info.website.replace("https://", "")} />}
-                  {info.phone && <Row icon={Phone} href={`tel:${info.phone.replace(/[^\d+]/g, "")}`} label={`${info.phone} · ${L("customer service", "客服")}`} />}
+                  {!rec && shownInfo.manage_url && <Row icon={ArrowUpRight} href={shownInfo.manage_url} label={manageLabel(shownInfo.manage_label, zh, { en: "Manage account", zh: "管理账户" })} />}
+                  {shownInfo.website && <Row icon={Globe} href={shownInfo.website} label={shownInfo.website.replace("https://", "")} />}
+                  {shownInfo.phone && <Row icon={Phone} href={`tel:${shownInfo.phone.replace(/[^\d+]/g, "")}`} label={`${shownInfo.phone} · ${L("customer service", "客服")}`} />}
                 </section>
               )}
 
