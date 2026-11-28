@@ -322,3 +322,7 @@ browser opening a demo link got a Chinese landing page and an English app.
 language. `copy.initialLang` is deleted; the landing page reads and saves through `getAppLang` / `setAppLang`.
 `rememberLinkLang()` (main.tsx) saves a `?lang=` at start, so the choice holds after the app tidies the address bar.
 **Guard.** `e2e/language.spec.ts`: a Chinese browser gets Chinese, `?lang=` wins either way and survives navigation.
+**Amended (owner, 2026-11-28).** After a side-by-side recording at full and half speed, the owner chose one curve:
+`EASE_OUT_QUINT` and `EASE_OUT_STRONG` are gone, every animation and every CSS transition uses `EASE_OUT` /
+`var(--ease-out)`, and the unused `--ease-spring` (same value) and `--ease-in-out` are deleted. The build also
+rejects a hand-written `cubic-bezier` in index.css outside the token.

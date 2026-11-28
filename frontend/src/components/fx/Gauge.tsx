@@ -2,7 +2,7 @@
  * A half-circle gauge from 0 to 100%, with coloured zones and the value drawn on top; the arc and its knob sweep
  * into place together. Idea from Magic UI's animated circular progress bar (MIT), redrawn as a half circle.
  */
-import { EASE_OUT_QUINT } from "@/lib/motion";
+import { EASE_OUT } from "@/lib/motion";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { useEffect } from "react";
 
@@ -19,7 +19,7 @@ export function Gauge({ value, zones, track = "rgba(255,255,255,0.12)", marks = 
   const p = useMotionValue(reduce ? v : 0);
   useEffect(() => {
     if (reduce) { p.set(v); return; }
-    const a = animate(p, v, { duration: 1.2, ease: EASE_OUT_QUINT, delay: 0.15 });
+    const a = animate(p, v, { duration: 1.2, ease: EASE_OUT, delay: 0.15 });
     return () => a.stop();
   }, [v, reduce, p]);
   const offset = useTransform(p, (f) => LEN * (1 - Math.max(f, 0.012)));

@@ -1,4 +1,4 @@
-import { EASE_OUT_STRONG } from "@/lib/motion";
+import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, YAxis } from "recharts";
@@ -265,7 +265,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
               <div>
                 <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={range} initial={{ opacity: 0, filter: "blur(2px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} exit={{ opacity: 0, filter: "blur(2px)" }}
-                  transition={{ duration: 0.18, ease: EASE_OUT_STRONG }}>
+                  transition={{ duration: 0.18, ease: EASE_OUT }}>
                 <ChartContainer config={config} className="aspect-auto h-20 w-full">
                   <AreaChart data={pts} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
                     <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>

@@ -116,6 +116,11 @@ rule("i18n", "use const { zh, L } = useLang()",
       .replace(/var\(--[\w-]+,\s*[^)]*\)/g, "").replace(/themeColor\("[^"]+",\s*"[^"]+"\)/g, "")
       .matchAll(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![\w-])|rgba?\([\d\s.,%]+\)/g)].map((m) => `writes the colour ${m[0]} by hand`));
 }
+// ADR-021 in CSS: one easing curve, --ease-out. A transition names it; only its definition (and the Ask shimmer's
+// linear sweep) writes a cubic-bezier.
+rule("ADR-021", "use var(--ease-out)",
+  (rel, src) => rel !== "index.css" ? [] : src.replace(/\/\*[\s\S]*?\*\//g, "").split("\n")
+    .filter((l) => /cubic-bezier\(/.test(l) && !/^\s*--ease-out:/.test(l) && !/ask-shimmer/.test(l)).map((l) => `writes an easing curve by hand: ${l.trim().slice(0, 60)}`));
 // State map: every key this app keeps in the browser is listed, with its owner, in docs/architecture/state.md.
 {
   const map = readFileSync(new URL("../../docs/architecture/state.md", import.meta.url), "utf8");

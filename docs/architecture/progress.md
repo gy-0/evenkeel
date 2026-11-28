@@ -1,7 +1,7 @@
 # Architecture work: progress and task pool
 
 **Status (2026-11-28): converged.** Every governance area has been audited (see "Done" and "Looked at and left alone");
-what remains needs the owner ("Waiting for the owner"). 33 batches, 27 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
+what remains needs the owner ("Waiting for the owner"). 34 batches, 27 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
 
 Goal: lower entropy without changing behaviour. Each batch is one commit: baseline tests, migrate every caller,
 delete what it replaces, add a guard so it can't come back. Decisions are in `decisions.md`; the map is `map.md`.
@@ -113,6 +113,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   (`npx playwright test -c scripts/qa`), so the suite only holds tests. Owner-reported bug fixed: the tab bar gave Ask
   a fixed 64 px and split the rest between two pairs, so on wide screens the middle three bunched; now each tab is a
   fifth, pinned by an e2e at four widths.
+- **Batch 34 · one easing curve (owner).** `EASE_OUT` everywhere, in Motion and CSS (ADR-021, amended). Owner kept the
+  landing snapshot as it is (it may use the model for the paycheck demo; recorded, not changed).
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -158,7 +160,6 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   path; model and webhook failures are logged and fall back. Nothing to unify.
 
 ## Waiting for the owner
-- **Three easing curves or one (visual).** Animations use `EASE_OUT` (index.css's `--ease-out`) and two near
-  neighbours, `EASE_OUT_QUINT` (safe-to-spend card, page fade, rings) and `EASE_OUT_STRONG` (needs-you rows, account
-  sheet). Folding them into one makes motion consistent but changes how those screens feel; a before/after recording
-  can be made first. It is then one edit in `frontend/src/lib/motion.ts`.
+- **Is the product too black and white? (design direction, raised by the owner 2026-11-28).** The one visual system is
+  ink on warm paper. Options with previews are in the conversation; nothing changes until one is chosen. The dark-mode
+  browser bar colour (`theme.ts`, still the old navy) waits on the same answer.

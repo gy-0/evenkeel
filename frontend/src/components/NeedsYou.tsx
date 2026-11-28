@@ -1,4 +1,4 @@
-import { EASE_OUT_STRONG } from "@/lib/motion";
+import { EASE_OUT } from "@/lib/motion";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownLeft, CalendarClock, ChevronRight, Landmark, ShoppingBag, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
@@ -95,8 +95,8 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
               );
               return (
                 <motion.li key={a.key} data-need={a.kind} layout
-                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.05, duration: 0.3, ease: EASE_OUT_STRONG } }}
-                  exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: EASE_OUT_STRONG } }}
+                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.05, duration: 0.3, ease: EASE_OUT } }}
+                  exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: EASE_OUT } }}
                   className="group relative overflow-hidden border-b border-border last:border-b-0">
                   {/* swipe left to dismiss, as in Mail: the row slides over a "Dismiss" backing */}
                   <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end bg-[var(--negative)] px-5 text-sm font-medium text-white">{zh ? "忽略" : "Dismiss"}</div>
