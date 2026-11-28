@@ -2,7 +2,7 @@ import { BRAND } from "@/brand";
 import { CircleAlert, X } from "lucide-react";
 import type { ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { goPlus } from "@/plus";
 
 /** Chinese for the messages the app itself writes when there's no answer from the server. */
@@ -12,7 +12,7 @@ const GENERIC_ZH: Record<string, string> = {
 };
 
 export default function ErrorBanner({ error, onDismiss, onRetry }: { error: ApiError; onDismiss: () => void; onRetry?: () => void }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const message = zh ? error.message_zh ?? GENERIC_ZH[error.message] ?? error.message : error.message;
   const details = zh && error.details_zh ? error.details_zh : error.details;
   return (

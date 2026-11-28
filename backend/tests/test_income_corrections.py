@@ -70,19 +70,11 @@ def test_self_employment_subcategories_never_in_tax_base():
     assert not is_income(fake[1])   # refunds never count as income at all
 
 
-def test_member_income_correction_roundtrip(tmp_path, monkeypatch):
+def test_member_income_correction_roundtrip(client, monkeypatch):
     """A member marks a deposit not-income; the next overview counts it out of income and shows the override."""
-    monkeypatch.setenv("PLAINSIGHT_DATABASE_URL", f"sqlite:///{tmp_path}/inc.db")
-    monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "test-seal")
-    monkeypatch.setenv("PLAID_ENV", "sandbox")
-    monkeypatch.setenv("PLAID_CLIENT_ID", "x")
-    monkeypatch.setenv("PLAID_SECRET", "y")
-    from fastapi.testclient import TestClient
     from plainsight import plaid
-    from plainsight import app as app_module
-    from tests.test_me import fake_plaid, sign_in
+    from tests.fakes import fake_plaid, sign_in
 
-    client = TestClient(app_module.app, base_url="https://testserver")
     fake_plaid(monkeypatch)
     sign_in(client)
     # the sandbox fixture has no positive income rows; inject one through the plaid mock instead

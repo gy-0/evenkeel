@@ -13,7 +13,7 @@ import AnswerCards, { Tip, type Card as AnswerCard } from "@/components/AnswerCa
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { day, money, pretty, symbol } from "@/format";
-import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
+import { ASK_EXAMPLES_ZH, useAppLang, useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { TextShimmer } from "@/components/fx/TextShimmer";
 
@@ -284,7 +284,7 @@ function steps(q: string, zh = false): string[] {
 }
 
 function Thinking({ question }: { question: string }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const list = steps(question, zh);
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -321,7 +321,7 @@ function Streamed({ text, live }: { text: string; live: boolean }) {
 }
 
 function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: GoalSpec) => void; currency: string }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const [done, setDone] = useState(false);
   const monthly = money(goal.cents, currency);
   return (

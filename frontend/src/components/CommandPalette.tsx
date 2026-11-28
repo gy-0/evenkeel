@@ -6,7 +6,7 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import MerchantLogo from "./MerchantLogo";
 import { NAV, type Tab } from "./AppShell";
 import { money } from "@/format";
-import { APP_NAV_ZH, ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
+import { APP_NAV_ZH, ASK_EXAMPLES_ZH, useLang } from "@/i18n";
 
 const TRY_EN = ["Can I afford $400 this week?", "What am I paying for subscriptions?", "Where does most of my money go?"];
 
@@ -15,8 +15,7 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
   open: boolean; onOpenChange: (o: boolean) => void; d: Overview; onTab: (t: Tab) => void;
   onAsk: (q: string) => void; onSearchTransactions: (q: string) => void; onAccount: (id: string) => void;
 }) {
-  const zh = useAppLang()[0] === "zh";
-  const L = (en: string, cn: string) => (zh ? cn : en);
+  const { zh, L } = useLang();
   const [q, setQ] = useState("");
   const inst = Object.fromEntries(d.institutions.map((i) => [i.id, i]));
   const run = (fn: () => void) => { onOpenChange(false); setQ(""); fn(); };

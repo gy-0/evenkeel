@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { catName, day, money } from "@/format";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { cadenceName, manageLabel, merchantName, tipText } from "@/lib/zh";
 
@@ -23,8 +23,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
   d: Overview; hidden: string[]; onToggle: (k: string) => void; initialOpenKey?: string | null; onCloseOpen?: () => void;
 }) {
   const cur = d.currency;
-  const zh = useAppLang()[0] === "zh";
-  const L = (en: string, cn: string) => (zh ? cn : en);
+  const { zh, L } = useLang();
   const shown = d.recurring.filter((r) => !hidden.includes(key(r)));
   const ignored = d.recurring.filter((r) => hidden.includes(key(r)));
   const bills = shown.filter((r) => r.kind !== "subscription");

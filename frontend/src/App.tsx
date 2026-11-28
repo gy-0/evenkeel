@@ -8,7 +8,7 @@ import { Button } from "./components/ui/button";
 import { TooltipProvider } from "./components/ui/tooltip";
 import Welcome from "./pages/Welcome";
 import AccountDialog from "./components/AccountDialog";
-import { useAppLang } from "./i18n";
+import { useLang } from "./i18n";
 import AppSkeleton from "./components/AppSkeleton";
 import Onboarding from "./pages/Onboarding";
 import NotificationBell from "./components/Notifications";
@@ -134,7 +134,7 @@ export default function App() {
   const memberRef = useRef<Member | null>(null);
   const setMember = useCallback((m: Member | null) => { memberRef.current = m; setMemberState(m); }, []);
   const pendingLink = useRef(false);
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   // One-off messages arrive as a toast instead of a banner above the page.
   useEffect(() => { if (banner) { notify(banner); setBanner(null); } }, [banner]);
   /** Go anywhere: a destination, a section inside Money or Plan, or an old tab id from a bookmark or the palette. */

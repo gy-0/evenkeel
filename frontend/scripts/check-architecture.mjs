@@ -99,6 +99,9 @@ rule("network", "call the server through api.ts (getJson / postJson)",
       .matchAll(/\.(-?[a-zA-Z_][\w-]*)(?![\w\\])/g)].map((m) => m[1]))]
       .filter((c) => !new RegExp(`(?<![\\w-])${c}(?![\\w-])`).test(code)).map((c) => `styles .${c}, which no component uses`));
 }
+// One way for a component to know its language: useLang() from i18n.ts.
+rule("i18n", "use const { zh, L } = useLang()",
+  (rel, src) => rel !== "i18n.ts" && /useAppLang\(\)\[0\] === "zh"/.test(src) ? ["works out the language by hand"] : []);
 // State map: every key this app keeps in the browser is listed, with its owner, in docs/architecture/state.md.
 {
   const map = readFileSync(new URL("../../docs/architecture/state.md", import.meta.url), "utf8");

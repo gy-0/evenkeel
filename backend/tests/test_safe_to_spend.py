@@ -26,12 +26,6 @@ def homes() -> dict:
     return {pid: build(pid) for pid in HOUSEHOLDS}
 
 
-@pytest.fixture(autouse=True)
-def no_llm(monkeypatch):
-    monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
-    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-
-
 def home_txns(o: dict) -> list[dict]:
     ids = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
     return [t for t in o["transactions"] if t["account_id"] in ids]

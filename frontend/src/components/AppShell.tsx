@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { ArrowLeftRight, BookOpenText, CreditCard, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Umbrella, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
-import { getAppLang, useAppLang } from "@/i18n";
+import { getAppLang, useAppLang, useLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -270,7 +270,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
 
 /** Sections inside Money and Plan: a segmented control (short labels on a phone) that also serves as the page title. */
 export function SubNav<T extends string>({ label, items, value, onChange }: { label: string; items: Item<T>[]; value: T; onChange: (v: T) => void }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   // Highlight the tapped section at once; the section itself follows a moment later in a transition.
   const [picked, setPicked] = useState(value);
   useEffect(() => setPicked(value), [value]);

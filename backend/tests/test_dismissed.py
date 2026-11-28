@@ -7,7 +7,7 @@ def test_dismissed_attention_roundtrips_through_prefs(monkeypatch, tmp_path):
     monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "t")
     from fastapi.testclient import TestClient
     from plainsight import app as app_module
-    from tests.test_me import fake_plaid, sign_in
+    from tests.fakes import fake_plaid, sign_in
 
     client = TestClient(app_module.app, base_url="https://testserver")
     fake_plaid(monkeypatch)

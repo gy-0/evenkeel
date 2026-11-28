@@ -6,7 +6,7 @@ import type { ApiError, Member } from "@/api";
 import { Brand } from "@/components/Brand";
 import ErrorBanner from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 
 
 /** A new member's first screen: one clear thing to do (link the first bank), what happens after, and why it's safe. */
@@ -14,7 +14,7 @@ export default function Onboarding({ member, canLink, busy, error, onDismiss, on
   member: Member; canLink: boolean; busy: string | null; error: ApiError | null;
   onDismiss: () => void; onLink: () => void; onDemo: () => void; onSignOut: () => void;
 }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const name = member.name && member.name !== DEFAULT_MEMBER_NAME ? member.name : null;
   const steps = zh
     ? [[Landmark, "连接一家银行", "通过 Plaid 在银行自己的登录页授权。只读，不能动你的钱。"],

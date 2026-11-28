@@ -12,7 +12,7 @@ import Goals from "@/components/Goals";
 import { setAsideParts } from "@/components/Today";
 import { Odometer } from "@/components/motion";
 import { day, money } from "@/format";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { DEFAULT_TAX_RATE, safeHeading } from "@/safe";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,7 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
   onGoal: (g: GoalSpec) => void; onRemoveGoal: (i: number) => void; onAsk: (q: string) => void; onTab: (t: Tab) => void;
   onRecurring?: (key: string) => void; onCategory?: (catName: string) => void; planner: React.ReactNode;
 }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const kicker = zh ? "规划" : "Plan";
   const item = PLAN_VIEWS.find((v) => v.id === view)!;
   const suggestions = useMemo(() => suggestGoals(d), [d]);

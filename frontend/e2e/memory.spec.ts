@@ -1,17 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { freshVisitor } from "./fresh";
 
 // The memory behind "Plainsight remembers you": facts come only from the user, are visible and editable,
 // and travel with every question. Runs against the normal demo backend on 8765; whether the model is
 // configured or not, "remember that…" is intercepted by rules, so these tests are deterministic.
-const BASE = "http://localhost:8765";
 
-test.beforeEach(async ({ page }) => {
-  await page.context().clearCookies();
-  await page.addInitScript(() => { try { localStorage.clear(); } catch { /* ignore */ } });
-});
+freshVisitor();
 
 async function goToAsk(page: import("@playwright/test").Page, path = "/?demo=maya") {
-  await page.goto(BASE + path);
+  await page.goto(path);
   await page.getByRole("button", { name: /^Ask$|^问问$/ }).first().click();
   await expect(page.getByLabel(/^(Your question|你的问题)$/)).toBeVisible({ timeout: 15_000 });
 }

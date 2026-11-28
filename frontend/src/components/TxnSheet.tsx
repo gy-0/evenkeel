@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 import { useSheetSide } from "@/components/Today";
 import { CATEGORY_LABELS, catName, day, money, month, pretty } from "@/format";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { cadenceName, manageLabel, merchantName, tipText } from "@/lib/zh";
 
@@ -38,8 +38,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
   onEdit?: (e: Edit) => Promise<void>; onRule?: (r: Rule) => Promise<void>;
 }) {
   const cur = d.currency;
-  const zh = useAppLang()[0] === "zh";
-  const L = (en: string, cn: string) => (zh ? cn : en);
+  const { zh, L } = useLang();
   const name = t ? t.merchant || pretty(t.name) : "";
   const shown = zh ? merchantName(name, zh) : pretty(name);
   const [info, setInfo] = useState<MerchantInfo | null>(null);

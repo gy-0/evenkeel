@@ -349,19 +349,29 @@ def _tax_payments(txns: list[dict], as_of: date) -> list[dict]:
     return out
 
 
+def day_gaps(rows: list[dict]) -> tuple[list[date], list[int], float]:
+    """For rows sorted by date: their dates, the days between each pair, and the median of those days (0 for one row)."""
+    dates = [date.fromisoformat(t["date"]) for t in rows]
+    gaps = [(b - a).days for a, b in zip(dates, dates[1:])]
+    return dates, gaps, statistics.median(gaps) if gaps else 0
+
+
+def _series_key(t: dict) -> str:
+    """Charges belong to one recurring series when they share an account and a merchant."""
+    return t["account_id"] + "|" + merchant_key(t.get("merchant") or t["name"])
+
+
 def recurring(txns: list[dict], as_of: date) -> list[dict]:
     by: dict[str, list[dict]] = defaultdict(list)
     for t in txns:
         if t["amount_cents"] < 0 and counts_as_flow(t) and t["category"] != "GOVERNMENT_AND_NON_PROFIT":
-            by[t["account_id"] + "|" + merchant_key(t.get("merchant") or t["name"])].append(t)
+            by[_series_key(t)].append(t)
     out = []
     for key, rows in by.items():
         rows.sort(key=lambda t: t["date"])
         if len(rows) < 2:
             continue
-        dates = [date.fromisoformat(t["date"]) for t in rows]
-        gaps = [(b - a).days for a, b in zip(dates, dates[1:])]
-        med = statistics.median(gaps)
+        dates, gaps, med = day_gaps(rows)
         # Twice a month (the 1st and 15th, the 15th and the last day) is checked before the day-gap cadences: its
         # gaps look like "every 2 weeks", but it follows the calendar and is 24 charges a year, never 26.
         pair = paired_days(dates)
@@ -464,7 +474,7 @@ def assumed_monthly_bills(txns: list[dict], as_of: date, recurring_items: list[d
         sub = t.get("subcategory") or ""
         fixed = sub in ASSUMED_MONTHLY or (t["category"] == "LOAN_PAYMENTS" and bool(ASSUMED_LOAN.search(t["name"])))
         if fixed and -t["amount_cents"] >= 2000:
-            by[t["account_id"] + "|" + merchant_key(t.get("merchant") or t["name"])].append(t)
+            by[_series_key(t)].append(t)
     out = []
     for key, rows in by.items():
         rows.sort(key=lambda t: t["date"])

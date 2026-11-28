@@ -5,7 +5,7 @@ import { useState } from "react";
 import MerchantLogo from "./MerchantLogo";
 import type { Attention } from "@/api";
 import { money } from "@/format";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export type NeedItem = { key: string; kind: string; title: string; body: string; onOpen?: () => void; data?: Attention; cents?: number; unit?: "year" };
@@ -26,7 +26,7 @@ const GLYPH: Record<string, typeof ShoppingBag> = { spend_pace: ShoppingBag, low
 export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismissed, cur = "USD" }: {
   items: NeedItem[]; max?: number; memberDismissed?: string[]; onSyncDismissed?: (keys: string[]) => void; cur?: string;
 }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const [localGone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
   const gone = memberDismissed ? Array.from(new Set([...memberDismissed, ...localGone])) : localGone;
   const shown = items.filter((a) => !gone.includes(a.key)).slice(0, max);

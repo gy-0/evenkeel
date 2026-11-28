@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { catName, day, money, pretty } from "@/format";
 import TxnSheet from "@/components/TxnSheet";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { merchantName } from "@/lib/zh";
 
@@ -84,8 +84,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: (reason?: string) => void; onAsk?: (q: string) => void;
 }) {
   const cur = d.currency;
-  const zh = useAppLang()[0] === "zh";
-  const L = (en: string, cn: string) => (zh ? cn : en);
+  const { zh, L } = useLang();
   const [editing, setEditing] = useState<Txn | null>(null);
   const [q, setQ] = useState(initialQuery ?? "");
   const [cat, setCat] = useState(initialCategory ?? ALL);

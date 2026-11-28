@@ -27,12 +27,6 @@ def homes() -> dict:
     return out
 
 
-@pytest.fixture(autouse=True)
-def no_llm(monkeypatch):
-    monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
-    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-
-
 # (question, language, what it asks for): "safe" = the safe-to-spend number; "safe_tax" = the same, and it must say
 # what tax was set aside (or that none was); "purchase" = a verdict weighed against the safe number.
 EVALS = [

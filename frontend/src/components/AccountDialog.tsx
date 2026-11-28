@@ -6,14 +6,13 @@ import { signIn, signUp } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 
 /** Create an account or sign in, with a passkey. One dialog, two modes. */
 export default function AccountDialog({ open, onOpenChange, mode: initial = "signup", reason, reasonZh, onDone }: {
   open: boolean; onOpenChange: (o: boolean) => void; mode?: "signup" | "signin"; reason?: string; reasonZh?: string; onDone: (m: Member, created: boolean) => void;
 }) {
-  const zh = useAppLang()[0] === "zh";
-  const L = (en: string, cn: string) => (zh ? cn : en);
+  const { zh, L } = useLang();
   const [mode, setMode] = useState(initial);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);

@@ -6,6 +6,7 @@ from datetime import date
 
 import pytest
 
+from tests.fakes import call, script
 from plainsight import ai, ask, households
 from plainsight import overview
 
@@ -16,12 +17,6 @@ AS_OF = date(2026, 11, 26)
 def maya():
     h = households.build("maya", AS_OF)
     return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-
-
-@pytest.fixture(autouse=True)
-def no_llm(monkeypatch):
-    monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
-    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
 
 
 def _cards(r):
@@ -97,26 +92,16 @@ def test_the_model_may_quote_any_real_charge_in_the_window(maya, monkeypatch):
     small = rows[10]                                   # not among the 8 largest
     amount = f"${-small['cents'] / 100:,.2f}"
 
-    def chat(messages, tools=None, **kw):
-        if not any(m.get("role") == "tool" for m in messages):
-            return {"content": "", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "spending", "arguments": json.dumps({"period": "last_month"})}}]}
-        return {"content": json.dumps({"headline": "October", "answer": f"Among the smaller ones, {small['label']} took {amount} on {small['date']}.",
+    final = {"content": json.dumps({"headline": "October", "answer": f"Among the smaller ones, {small['label']} took {amount} on {small['date']}.",
                                        "cards": [], "tip": "", "followups": []})}
-    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
-    monkeypatch.setattr(ai, "chat", chat)
-    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
+    script(monkeypatch, [call("spending", period="last_month")] + [final] * 3)   # one tool call, then the answer
     out = ask.answer("10月份钱花哪了", maya)
     assert out["checked"] is True and amount in out["answer"]
 
 
 def test_a_sum_the_model_made_up_is_still_rejected(maya, monkeypatch):
-    def chat(messages, tools=None, **kw):
-        if not any(m.get("role") == "tool" for m in messages):
-            return {"content": "", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "spending", "arguments": json.dumps({"period": "last_month"})}}]}
-        return {"content": json.dumps({"headline": "October", "answer": "Groceries came to $1,234.56 in October.", "cards": [], "tip": "", "followups": []})}
-    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
-    monkeypatch.setattr(ai, "chat", chat)
-    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
+    final = {"content": json.dumps({"headline": "October", "answer": "Groceries came to $1,234.56 in October.", "cards": [], "tip": "", "followups": []})}
+    script(monkeypatch, [call("spending", period="last_month")] + [final] * 3)   # one tool call, then the answer
     out = ask.answer("10月份钱花哪了", maya)
     assert "1,234.56" not in out["answer"]
 

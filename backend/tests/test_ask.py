@@ -8,12 +8,6 @@ from plainsight import overview
 from plainsight import rules
 
 
-@pytest.fixture(autouse=True)
-def no_llm(monkeypatch):
-    monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
-    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-
-
 @pytest.mark.parametrize("q,intent", [
     ("How much did I spend on groceries this month?", "spending"),
     ("Can I afford $400 this week?", "afford"),

@@ -5,7 +5,7 @@ import type { Overview } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Button } from "@/components/ui/button";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /** Where people write about their data, and where they can ask for the full list of named service providers. */
@@ -57,7 +57,7 @@ function providers(zh: boolean): [string, string][] {
 export default function Privacy({ d, onDisconnect, onDisconnectOne, onForget, onSettings }: {
   d: Overview; onDisconnect: () => void; onDisconnectOne: (index: number, name: string) => void; onForget: () => void; onSettings?: () => void;
 }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const [confirm, setConfirm] = useState(false);
   const [confirmOne, setConfirmOne] = useState<number | null>(null);
   const isAccount = d.source.kind === "account";

@@ -54,3 +54,9 @@ export const ASK_EXAMPLES_ZH = [
   "我每月怎么才能多存点钱？",
   "未来两周有哪些账单要付？",
 ];
+
+/** The app's language as a component uses it: whether it is Chinese, and L(en, zh) to pick the string to show. */
+export function useLang(): { zh: boolean; L: (en: string, zh: string) => string } {
+  const zh = useAppLang()[0] === "zh";
+  return { zh, L: (en, cn) => (zh ? cn : en) };
+}

@@ -4,7 +4,7 @@ import { Bell } from "lucide-react";
 import { getJson, postJson, type Notification } from "@/api";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 
 const ago = (t: number, zh: boolean) => {
   const s = Date.now() / 1000 - t;
@@ -14,7 +14,7 @@ const ago = (t: number, zh: boolean) => {
 
 /** The bell: every alert Plainsight raised for a member, newest first. Opening it marks them read. */
 export default function NotificationBell() {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const [items, setItems] = useState<Notification[]>([]);
   useEffect(() => {
     const load = () => getJson<{ items: Notification[] }>("/api/me/notifications").then((r) => setItems(r.items)).catch(() => {});

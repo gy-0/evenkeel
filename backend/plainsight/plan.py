@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .advisor import in_category, month_bounds
-from .money import CATEGORY_NAMES, NEUTRAL, card_payments_due, counts_as_flow, is_card_payment, is_income, merchant_key, next_charge, paired_days, pretty_merchant, recurring, PAIRED_SHIFT_DAYS
+from .money import CATEGORY_NAMES, NEUTRAL, card_payments_due, day_gaps, counts_as_flow, is_card_payment, is_income, merchant_key, next_charge, paired_days, pretty_merchant, recurring, PAIRED_SHIFT_DAYS
 
 
 def paychecks(txns: list[dict], as_of: date) -> list[dict]:
@@ -148,9 +148,7 @@ def deposit_patterns(
         rows.sort(key=lambda t: (t["date"], t["id"]))
         if len(rows) < 2:
             continue
-        dates = [date.fromisoformat(t["date"]) for t in rows]
-        gaps = [(b - a).days for a, b in zip(dates, dates[1:])]
-        med = statistics.median(gaps) if gaps else 0
+        dates, gaps, med = day_gaps(rows)
         # Pay on two fixed days of the month (the 15th and the last day) is told apart from a fortnight first, as for bills.
         pair = paired_days(dates)
         found = ("twice a month", (13, 17), None, 4) if pair else next((c for c in DEPOSIT_CADENCES if c[1][0] <= med <= c[1][1]), None)

@@ -3,7 +3,7 @@ import type { Goal, GoalSpec } from "@/api";
 import { BlurFade } from "@/components/fx/BlurFade";
 import { Ring } from "@/components/fx/Ring";
 import { catName, money } from "@/format";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,7 +16,7 @@ const TONE = { over: "var(--negative)", at_risk: "var(--warning)", on_track: "va
 export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: {
   goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string;
 }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const askButton = (
     <span className="ask-glow inline-flex rounded-full">
       <button type="button" onClick={onAsk} className="inline-flex h-10 items-center gap-2 rounded-full bg-background px-4 text-sm font-medium transition-transform active:scale-[0.98]">

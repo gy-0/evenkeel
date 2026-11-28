@@ -7,7 +7,7 @@ import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { day, money, symbol } from "@/format";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { themeColor } from "@/theme";
 
@@ -33,7 +33,7 @@ function rangeStart(range: Range, asOf: string): string | null {
 export default function BalanceHeader({ label, cents, series, currency, asOf, id, after }: {
   label: string; cents: number; series: { date: string; cents: number }[]; currency: string; asOf: string; id: string; after?: React.ReactNode;
 }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const [open, setOpen] = useState(false);
   const [range, setRange] = useState<Range>("3M");
   const [scrub, setScrub] = useState<number | null>(null);

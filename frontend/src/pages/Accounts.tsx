@@ -18,7 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { catName, day, money } from "@/format";
 import { cn } from "@/lib/utils";
 import BalanceHeader from "@/components/BalanceHeader";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { merchantName, subtypeZh } from "@/lib/zh";
 import { themeColor } from "@/theme";
 
@@ -39,7 +39,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
   const cur = d.currency;
   const [by, setBy] = useState<"type" | "institution">(initialGroup);
   const [fxTarget, setFxTarget] = useState<string | null>(null);
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const [open, setOpen] = useState<Account | null>(() => d.accounts.find((a) => a.id === initialOpen) ?? null);
   useEffect(() => {
     if (initialOpen) setOpen(d.accounts.find((a) => a.id === initialOpen) ?? null);

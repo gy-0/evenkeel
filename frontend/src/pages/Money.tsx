@@ -3,7 +3,7 @@ import type { Overview } from "@/api";
 import { MONEY_VIEWS, PageHeaderOverride, SubNav, type MoneyView } from "@/components/AppShell";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { catName, money, month } from "@/format";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,7 +14,7 @@ export default function Money({ d, view, onView, accounts, transactions, bills, 
   d: Overview; view: MoneyView; onView: (v: MoneyView) => void; onCategory?: (catName: string) => void;
   accounts: React.ReactNode; transactions: React.ReactNode; bills: React.ReactNode; months: React.ReactNode;
 }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const item = MONEY_VIEWS.find((v) => v.id === view)!;
   const description: Partial<Record<MoneyView, string>> = zh
     ? { accounts: `${d.institutions.length} 家机构的 ${d.accounts.length} 个账户`, bills: "从按固定节奏重复的扣款里找出的账单和订阅。" }
@@ -37,7 +37,7 @@ export default function Money({ d, view, onView, accounts, transactions, bills, 
 /** This month so far, category by category, against a usual month. Each row opens its transactions. */
 function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: string) => void }) {
   const cur = d.currency;
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const all = d.spending.categories;
   const rest = all.slice(5);
   const cats = rest.length > 1 ? [...all.slice(0, 5), { id: "_rest", name: "Everything else", cents: rest.reduce((s, c) => s + c.cents, 0), prior_avg_cents: rest.reduce((s, c) => s + c.prior_avg_cents, 0) }] : all;

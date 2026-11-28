@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import MerchantLogo from "./MerchantLogo";
 import { Odometer } from "./motion";
 import { day, money } from "@/format";
-import { useAppLang } from "@/i18n";
+import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { showPerDay } from "@/safe";
 
@@ -24,7 +24,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
   /** Shown only in the demo: the honest next step after the number lands. */
   onSignUp?: () => void;
 }) {
-  const zh = useAppLang()[0] === "zh";
+  const { zh } = useLang();
   const cur = d.currency;
   const demo = d.source.kind === "demo";
   const inst = demo ? null : d.institutions.find((i) => i.name === bank);

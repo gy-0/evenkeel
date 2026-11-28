@@ -1,7 +1,7 @@
 # Architecture work: progress and task pool
 
 **Status (2026-11-28): converged.** Every governance area has been audited (see "Done" and "Looked at and left alone");
-what remains needs the owner ("Waiting for the owner"). 30 batches, 24 ADRs, every rule guarded by a test or the build.
+what remains needs the owner ("Waiting for the owner"). 31 batches, 24 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
 
 Goal: lower entropy without changing behaviour. Each batch is one commit: baseline tests, migrate every caller,
 delete what it replaces, add a guard so it can't come back. Decisions are in `decisions.md`; the map is `map.md`.
@@ -96,6 +96,12 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   memory tests stop patching the model by hand, and Stripe's signed request is one helper. The fake model now records
   a copy of each request (what was actually sent); one test read the first request for results that only the last
   one carries, and now reads the last.
+- **Batch 31 · the strict sweep.** Scans at 4 lines / 100 characters over every directory, tests included: the
+  language idiom (`useAppLang()[0] === "zh"` plus a hand-made `L`) in 19 components becomes `useLang()`; the
+  recurring-series key and the median day gap get one helper each in `money`; the members' test client,
+  `sign_in` and `fake_plaid` move from `test_me.py` to `conftest.py` / `fakes.py` (no more test files importing
+  another's fixtures); `no_llm` becomes one autouse fixture; two answer-card tests use the shared fake model; e2e
+  specs share `freshVisitor()` and drop a second copy of the base URL. Two repeats remain, both explained in audit.md.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
