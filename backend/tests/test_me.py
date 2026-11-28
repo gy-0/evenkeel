@@ -157,3 +157,15 @@ def test_a_failed_recurring_call_keeps_the_bills_the_bank_already_told_us_about(
     assert calls["n"] == 2
     assert [r["merchant"] for r in o["recurring"]] == ["Netflix"]      # not wiped by one failed call
     assert not o["institutions"][0].get("stale")                        # balances and transactions did refresh
+
+
+def test_plus_interest_roundtrips_through_prefs(client, monkeypatch):
+    fake_plaid(monkeypatch)
+    sign_in(client)
+    o = client.post("/api/me/prefs", json={"plus_interest": True}).json()
+    assert o["prefs"]["plus_interest"] is True
+    # it survives a fresh overview: the launch list is durable, not session state
+    o = client.get("/api/me/overview").json()
+    assert o["prefs"]["plus_interest"] is True
+    o = client.post("/api/me/prefs", json={"plus_interest": False}).json()
+    assert o["prefs"]["plus_interest"] is False

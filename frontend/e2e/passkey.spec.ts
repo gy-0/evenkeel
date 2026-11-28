@@ -1,19 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { virtualAuthenticator } from "./fresh";
 
 /** Passkey e2e through the CDP virtual authenticator: the real backend, a real credential ceremony.
  *  What it cannot test is bank linking (the sandbox Plaid API is unreachable from e2e); member data
  *  flows are covered at the network edge in confirmall.spec.ts and in pytest. */
-async function virtualAuthenticator(page: import("@playwright/test").Page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true,
-      isUserVerified: true, automaticPresenceSimulation: true, isUserConsenting: true,
-    },
-  });
-}
-
 test("a visitor creates an account with a passkey and hears about it", async ({ page }) => {
   await virtualAuthenticator(page);
   await page.goto("http://localhost:8765/?demo=maya");

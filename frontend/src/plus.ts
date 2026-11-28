@@ -17,10 +17,28 @@ export async function goPlus(interval: "year" | "month" = "year", onSignUp?: () 
   } catch (e) {
     const err = e as ApiError;
     if (err.code === "signed_out" && onSignUp) { onSignUp(); return; }
-    notify(err.code === "billing_unavailable"
-      ? (zh ? "Plus 还没有开始销售。" : "Plus isn't on sale yet.")
-      : err.code === "signed_out" ? (zh ? "请先创建账户，再开通 Plus。" : "Create an account first, then get Plus.")
-      : (zh ? err.message_zh ?? "暂时打不开付款页面，请稍后再试。" : err.message || "The checkout page didn't open. Try again in a moment."),
-    { description: err.code === "billing_unavailable" ? (zh ? "免费版的功能现在都能用；开放后我们会在这里告诉你。" : "Everything in Free works today. We'll say so here when it opens.") : undefined });
+    if (err.code === "billing_unavailable") {
+      // A member who just tried to pay is the single highest-intent signal this product can collect.
+      // The dead end becomes the launch list: one tap, and their account is flagged to hear the moment Plus opens.
+      notify(zh ? "Plus 还没有开始销售。" : "Plus isn't on sale yet.", {
+        description: zh ? "免费版的功能现在都能用。" : "Everything in Free works today.",
+        undo: { label: zh ? "开售时通知我" : "Tell me when it opens", run: capturePlusInterest },
+      });
+      return;
+    }
+    notify(err.code === "signed_out" ? (zh ? "请先创建账户，再开通 Plus。" : "Create an account first, then get Plus.")
+      : (zh ? err.message_zh ?? "暂时打不开付款页面，请稍后再试。" : err.message || "The checkout page didn't open. Try again in a moment."));
+  }
+}
+
+/** One tap on the paywall dead end flags the member's account: they want to hear the moment Plus opens. */
+async function capturePlusInterest(): Promise<void> {
+  const zh = getAppLang() === "zh";
+  try {
+    await postJson("/api/me/prefs", { plus_interest: true });
+    notify(zh ? "记下了。" : "Noted.", { description: zh ? "Plus 开售那天你会第一个知道。" : "You'll be the first to know when Plus opens." });
+  } catch {
+    // not signed in, or the write failed: nothing is promised that can't be kept
+    notify(zh ? "创建账户后才能记住你。" : "Create an account so we can remember you.");
   }
 }

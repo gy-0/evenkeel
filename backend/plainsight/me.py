@@ -136,7 +136,9 @@ def build(u: dict) -> dict:
                   "card_profile": settings["card_profile"],
                   "dismissed_attention": prefs.get("dismissed_attention", []),
                   # What the member asked Plainsight to remember: visible, editable, deletable. Never inferred.
-                  "memory": clean_list(prefs.get("memory"))}
+                  "memory": clean_list(prefs.get("memory")),
+                  # Whether this member asked to hear when Plus opens. The launch list lives in the same store.
+                  "plus_interest": bool(prefs.get("plus_interest"))}
     if o["prefs"]["hidden"]:
         home_ids = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
         home_txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
@@ -312,6 +314,8 @@ class Prefs(BaseModel):
     card_profile: dict | None = None
     memory_add: str | None = Field(default=None, max_length=140)   # one fact to remember
     memory_remove: str | None = Field(default=None, max_length=40)  # its id
+    # "Tell me when Plus is on sale": the demand signal for a member who hit the paywall. True sets it, false clears.
+    plus_interest: bool | None = None
 
 
 @router.post("/api/me/prefs")
@@ -381,6 +385,11 @@ def my_prefs(req: Prefs, request: Request):
             p.pop("card_profile", None)
         else:
             p["card_profile"] = prof
+    if req.plus_interest is not None:
+        if req.plus_interest:
+            p["plus_interest"] = {"at": time.time()}
+        else:
+            p.pop("plus_interest", None)
     if req.memory_add or req.memory_remove:
         items = clean_list(p.get("memory"))
         if req.memory_remove:

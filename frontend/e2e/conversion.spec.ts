@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { virtualAuthenticator } from "./fresh";
 
 /** The demo's reveal moment is the conversion moment: the number lands, the next step is right there.
  *  A member never sees it — they're already converted. */
@@ -51,14 +52,3 @@ test("connecting a bank narrates the wait instead of showing a bare spinner", as
   await expect(page.getByText(/Transactions are arriving/)).toBeVisible({ timeout: 8_000 });
   await expect(page.getByText(/bills, subscriptions/)).toBeVisible({ timeout: 12_000 });
 });
-
-async function virtualAuthenticator(page: import("@playwright/test").Page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true,
-      isUserVerified: true, automaticPresenceSimulation: true, isUserConsenting: true,
-    },
-  });
-}
