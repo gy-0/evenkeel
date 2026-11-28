@@ -101,7 +101,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   recurring-series key and the median day gap get one helper each in `money`; the members' test client,
   `sign_in` and `fake_plaid` move from `test_me.py` to `conftest.py` / `fakes.py` (no more test files importing
   another's fixtures); `no_llm` becomes one autouse fixture; two answer-card tests use the shared fake model; e2e
-  specs share `freshVisitor()` and drop a second copy of the base URL. Two repeats remain, both explained in audit.md.
+  specs share `freshVisitor()` and drop a second copy of the base URL. The last two repeats followed: the payment
+  webhooks share `billing._verified_event`, the test clients `conftest.use_member_db`. The 4-line scan is now 0.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |

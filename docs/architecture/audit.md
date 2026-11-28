@@ -8,7 +8,7 @@ what is waiting for a product or business decision (progress.md, "Waiting for th
 | Scan | Threshold | Result | Standing check |
 |---|---|---|---|
 | Repeated code blocks (normalised lines) | 6 lines / 200 chars | 0 | `test_no_block_is_copied` (all five directories) |
-| Repeated code blocks | 4 lines / 100 chars | 2, both deliberate: the two payment webhooks' signature preamble (Owner: one provider), and `test_hardening`'s client, which differs from the shared one on purpose (no Plaid, its own model budget) | (below the standing threshold) |
+| Repeated code blocks | 4 lines / 100 chars | 0 (the payment webhooks share `_verified_event`; the test clients share `use_member_db`) | (below the standing threshold) |
 | Files nothing imports (frontend) | any | 0 | `check-architecture.mjs` ADR-014 |
 | Exports nothing names (frontend) | any | 0 | `check-architecture.mjs` ADR-014 |
 | Functions nothing calls (backend, tests counted as callers) | any | 0 | ruff F (imports, locals) + this scan |

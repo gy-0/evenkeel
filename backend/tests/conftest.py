@@ -14,6 +14,12 @@ def maya():
     return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
 
+def use_member_db(tmp_path, monkeypatch):
+    """Point the app at a fresh SQLite member database with a test sealing key."""
+    monkeypatch.setenv("PLAINSIGHT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
+    monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "test-seal")
+
+
 @pytest.fixture(autouse=True)
 def no_llm(monkeypatch):
     """No test reaches a real model: the keys are cleared, and a test that wants the agent scripts it (tests/fakes.py)."""
@@ -24,8 +30,7 @@ def no_llm(monkeypatch):
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     """The app with a fresh member database and Plaid in sandbox: sign in with tests.fakes.sign_in."""
-    monkeypatch.setenv("PLAINSIGHT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
-    monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "test-seal")
+    use_member_db(tmp_path, monkeypatch)
     monkeypatch.setenv("PLAID_ENV", "sandbox")
     monkeypatch.setenv("PLAID_CLIENT_ID", "x")
     monkeypatch.setenv("PLAID_SECRET", "y")

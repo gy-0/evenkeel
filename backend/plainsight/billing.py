@@ -143,8 +143,12 @@ def _period_end(sub: dict) -> float | None:
 
 
 
-def _event(payload: bytes) -> dict | JSONResponse:
-    """A verified webhook's JSON object, or the 400 to answer with."""
+async def _verified_event(request: Request, secret_setting: str, signed) -> dict | JSONResponse:
+    """A provider's webhook as a JSON object, once `signed(body, secret)` accepts its signature; else the 400 to answer."""
+    payload = await request.body()
+    secret = config.get(secret_setting, "")
+    if not secret or not signed(payload, secret):
+        return error(400, "unverified", "Signature didn't verify.")
     try:
         event = json.loads(payload)
     except ValueError:
@@ -160,11 +164,8 @@ def _member(user_id: str | None, customer: str | None) -> dict | None:
 
 @router.post("/api/stripe/webhook")
 async def webhook(request: Request):
-    payload = await request.body()
-    secret = config.get("STRIPE_WEBHOOK_SECRET", "")
-    if not secret or not verify(payload, request.headers.get("stripe-signature", ""), secret):
-        return error(400, "unverified", "Signature didn't verify.")
-    event = _event(payload)
+    event = await _verified_event(request, "STRIPE_WEBHOOK_SECRET",
+                                  lambda body, secret: verify(body, request.headers.get("stripe-signature", ""), secret))
     if isinstance(event, JSONResponse):
         return event
     obj = event.get("data", {}).get("object", {})
@@ -205,11 +206,7 @@ def _iso(ts: str | None) -> float | None:
 
 @router.post("/api/dodo/webhook")
 async def dodo_webhook(request: Request):
-    payload = await request.body()
-    secret = config.get("DODO_PAYMENTS_WEBHOOK_KEY", "")
-    if not secret or not verify_standard(payload, request.headers, secret):
-        return error(400, "unverified", "Signature didn't verify.")
-    event = _event(payload)
+    event = await _verified_event(request, "DODO_PAYMENTS_WEBHOOK_KEY", lambda body, secret: verify_standard(body, request.headers, secret))
     if isinstance(event, JSONResponse):
         return event
     kind, d = event.get("type", ""), event.get("data", {}) or {}

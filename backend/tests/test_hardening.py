@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import insert
 
+from tests.conftest import use_member_db
 from tests.fakes import call, script
 from plainsight import agent, ai, ask, households, memory, store
 from plainsight import overview
@@ -16,10 +17,7 @@ from plainsight import overview
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("PLAINSIGHT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
-    monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "test-seal")
-    monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
-    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    use_member_db(tmp_path, monkeypatch)   # model keys are already cleared by conftest's no_llm
     from plainsight import app as app_module
     from plainsight.limits import HourlyLimit
     monkeypatch.setattr(app_module, "LLM_LIMIT", HourlyLimit(per_key=30, total=600))
