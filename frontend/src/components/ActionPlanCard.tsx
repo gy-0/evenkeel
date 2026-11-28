@@ -1,4 +1,5 @@
 import { ArrowRight, X } from "lucide-react";
+import { track } from "@/analytics";
 import type { MoneyAction, Overview } from "@/api";
 import type { Tab } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
@@ -50,7 +51,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
 
       <ol className="divide-y border-t">
         {items.map((a, i) => (
-          <li key={a.id}>
+          <li key={a.id} onClickCapture={() => track("move_opened", { kind: a.kind, yearly: Math.round(a.yearly_cents / 100) })}>
             <MorphingDialog>
               <MorphingDialogTrigger className="group flex w-full items-start gap-4 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.025] sm:px-7" label={zh ? a.title_zh : a.title}>
                 <span className="tnum mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold text-foreground">{i + 1}</span>

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { track } from "@/analytics";
 import { ArrowUpRight, BadgeCheck, ChevronDown, Plane, Sparkles } from "lucide-react";
 import type { CardPick, Overview } from "@/api";
 import type { CardProfile } from "@/cards";
@@ -98,7 +99,9 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
 }) {
   const [showAll, setShowAll] = useState(false);
   const picks = d.card_picks;
-  if (!picks || !picks.cards.length) return null;
+  const hasPicks = !!(picks && picks.cards.length);
+  useEffect(() => { if (hasPicks) track("card_picks_viewed", { country: picks?.country ?? null }); }, [hasPicks]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!hasPicks) return null;
   const cur = d.currency;
   const L = (en: string, cn_: string) => (zh ? cn_ : en);
   const best = picks.cards[0];

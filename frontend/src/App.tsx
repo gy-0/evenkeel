@@ -482,7 +482,7 @@ export default function App() {
       <TooltipProvider>
         <Welcome personas={personas} plaid={plaid} busy={busy} error={error} onDismiss={() => setError(null)} onDemo={startDemo}
           linked={member ? 0 : saved.length} onResume={() => setAuthOpen({ mode: "signup", reason: LINK_REASON, reasonZh: LINK_REASON_ZH })} onForget={() => disconnect(true)}
-          onLink={linkBank} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => load({ kind: "csv", csv_text: t }, "Reading your file…")}
+          onLink={linkBank} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => { track("csv_imported"); load({ kind: "csv", csv_text: t }, "Reading your file…"); }}
           member={member} accountsOn={accountsOn} onSignIn={() => setAuthOpen({ mode: "signin" })} onSignUp={() => setAuthOpen({ mode: "signup" })} onSignOut={doSignOut} />
         {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
       </TooltipProvider>

@@ -1,5 +1,6 @@
 import { BRAND } from "@/brand";
-import { useMemo, useState } from "react";
+import { track } from "@/analytics";
+import { useMemo, useRef, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 import { RotateCcw } from "lucide-react";
 import type { DebtItem, Overview } from "@/api";
@@ -360,7 +361,9 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
   const [trimFlexPct, setTrimFlexPct] = useState(0);
 
   type Scenario = { incomePct?: number; fixedDelta?: number; oneTime?: number; gapMonths?: number; trimFlexPct?: number };
-  const apply = (v: Scenario) => { setIncomePct(v.incomePct ?? 0); setFixedDelta(v.fixedDelta ?? 0); setOneTime(v.oneTime ?? 0); setGapMonths(v.gapMonths ?? 0); setTrimFlexPct(v.trimFlexPct ?? 0); };
+  const trackedRef = useRef(false);
+  const noteUse = () => { if (!trackedRef.current) { trackedRef.current = true; track("whatif_used"); } };
+  const apply = (v: Scenario) => { noteUse(); setIncomePct(v.incomePct ?? 0); setFixedDelta(v.fixedDelta ?? 0); setOneTime(v.oneTime ?? 0); setGapMonths(v.gapMonths ?? 0); setTrimFlexPct(v.trimFlexPct ?? 0); };
   const reset = () => apply({});
   // A preset reads as selected for as long as the sliders still say exactly what it set.
   const isOn = (v: Scenario) => incomePct === (v.incomePct ?? 0) && fixedDelta === (v.fixedDelta ?? 0) && oneTime === (v.oneTime ?? 0) && gapMonths === (v.gapMonths ?? 0) && trimFlexPct === (v.trimFlexPct ?? 0);
@@ -434,15 +437,15 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
           <p className="tnum mt-1 text-[13px] text-muted-foreground">{zh ? `起点：月均入 ${money(baseInc, cur)} · 月均出 ${money(baseSpend, cur)}` : `Baseline: ${money(baseInc, cur)}/mo in · ${money(baseSpend, cur)}/mo out`}</p>
           <div className="mt-6 space-y-7">
             <SliderRow label={zh ? "月收入变化" : "Monthly income shift"} value={`${incomePct >= 0 ? "+" : "−"}${Math.abs(incomePct)}%`}
-              min={-50} max={50} step={5} current={incomePct} onChange={setIncomePct} />
+              min={-50} max={50} step={5} current={incomePct} onChange={(n) => { noteUse(); setIncomePct(n); }} />
             <SliderRow label={zh ? "固定月开支变化（房租/车贷）" : "Monthly fixed cost change"} value={`${fixedDelta >= 0 ? "+" : "−"}${money(Math.abs(fixedDelta) * 100, cur)}${zh ? "/月" : "/mo"}`}
-              min={-1000} max={2500} step={100} current={fixedDelta} onChange={setFixedDelta} />
+              min={-1000} max={2500} step={100} current={fixedDelta} onChange={(n) => { noteUse(); setFixedDelta(n); }} />
             <SliderRow label={zh ? "一次性开销 / 首付" : "One-time cost / down payment"} value={money(oneTime * 100, cur)}
-              min={0} max={40000} step={1000} current={oneTime} onChange={setOneTime} />
+              min={0} max={40000} step={1000} current={oneTime} onChange={(n) => { noteUse(); setOneTime(n); }} />
             <SliderRow label={zh ? "无收入休假月数" : "Unpaid gap / sabbatical"} value={`${gapMonths} ${zh ? "个月" : "mo"}`}
-              min={0} max={6} step={1} current={gapMonths} onChange={setGapMonths} />
+              min={0} max={6} step={1} current={gapMonths} onChange={(n) => { noteUse(); setGapMonths(n); }} />
             <SliderRow label={zh ? "削减弹性消费" : "Trim flexible spending"} value={`−${trimFlexPct}%`}
-              min={0} max={40} step={5} current={trimFlexPct} onChange={setTrimFlexPct} />
+              min={0} max={40} step={5} current={trimFlexPct} onChange={(n) => { noteUse(); setTrimFlexPct(n); }} />
           </div>
         </div>
 
