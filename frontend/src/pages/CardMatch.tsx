@@ -1,0 +1,256 @@
+import { useState } from "react";
+import { motion } from "motion/react";
+import { ArrowLeft, ArrowUpRight, Plane } from "lucide-react";
+import { postJson, type CardPick } from "@/api";
+import { BRAND } from "@/brand";
+import { Brand } from "@/components/Brand";
+import MerchantLogo from "@/components/MerchantLogo";
+import { Button } from "@/components/ui/button";
+import { money } from "@/format";
+import { cn } from "@/lib/utils";
+
+/** The public card matcher: a visitor types in what they spend, the catalogue's own engine answers.
+ *  Nothing is stored and no account is needed — the honest estimate is the invitation, and the
+ *  exact answer lives behind connecting a bank. Every figure comes back from the server in integer cents. */
+
+type MatchResult = {
+  country: "us" | "ca";
+  foregone_annual_cents: number;
+  cards: CardPick[];
+  best_year1: string | null;
+  best_ongoing: string | null;
+  best_no_fee: string | null;
+  monthly_buckets: Record<string, number>;
+};
+
+const BUCKETS: { key: string; en: string; zh: string; hint_en: string; hint_zh: string }[] = [
+  { key: "groceries", en: "Groceries", zh: "食品杂货", hint_en: "supermarkets", hint_zh: "超市买菜" },
+  { key: "dining", en: "Dining out", zh: "外出吃饭", hint_en: "restaurants, coffee", hint_zh: "餐厅、咖啡" },
+  { key: "gas", en: "Gas & fuel", zh: "加油", hint_en: "filling up", hint_zh: "加油" },
+  { key: "travel", en: "Travel", zh: "旅行", hint_en: "flights, hotels", hint_zh: "机票、酒店" },
+  { key: "rent", en: "Rent", zh: "房租", hint_en: "if you pay it by card", hint_zh: "如果刷卡付房租" },
+  { key: "other", en: "Everything else", zh: "其他消费", hint_en: "shopping, bills, the rest", hint_zh: "购物、账单等其余花销" },
+];
+
+const TIERS = [
+  { key: "", en: "Not sure", zh: "不确定" },
+  { key: "excellent", en: "Excellent (740+)", zh: "极好（740+）" },
+  { key: "good", en: "Good (670–739)", zh: "良好（670–739）" },
+  { key: "fair", en: "Fair (580–669)", zh: "一般（580–669）" },
+  { key: "limited", en: "Limited history", zh: "记录较短" },
+];
+
+const fmtDollars = (n: number) => n.toLocaleString("en-US");
+
+function BucketField({ label, hint, value, onChange, zh }: { label: string; hint: string; value: number; onChange: (n: number) => void; zh: boolean }) {
+  return (
+    <label className="block">
+      <span className="flex items-baseline justify-between text-sm">
+        <span className="font-medium">{label}</span>
+        <span className="text-xs text-muted-foreground">{hint}</span>
+      </span>
+      <div className="mt-1.5 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
+        <span className="text-muted-foreground/70">$</span>
+        <input aria-label={label} type="text" inputMode="numeric" autoComplete="off" value={value ? fmtDollars(value) : ""} placeholder="0"
+          onChange={(e) => onChange(Number(e.target.value.replace(/[^0-9]/g, "").slice(0, 6) || 0))}
+          className="tnum h-11 w-full bg-transparent px-1.5 text-base outline-none" />
+        <span className="shrink-0 text-xs text-muted-foreground/70">{zh ? "/月" : "/mo"}</span>
+      </div>
+    </label>
+  );
+}
+
+export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
+  const zh = lang === "zh";
+  const [country, setCountry] = useState<"us" | "ca">("us");
+  const [tier, setTier] = useState("");
+  const [spend, setSpend] = useState<Record<string, number>>({ groceries: 500, dining: 200, other: 1200 });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [out, setOut] = useState<MatchResult | null>(null);
+  const cur = country === "us" ? "USD" : "CAD";
+  const total = Object.values(spend).reduce((a, b) => a + b, 0);
+
+  const run = async () => {
+    setBusy(true); setErr("");
+    try {
+      const buckets = Object.fromEntries(Object.entries(spend).filter(([, v]) => v > 0));
+      const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer: false });
+      setOut(res);
+    } catch (e) {
+      setErr(zh ? "暂时算不出来，请稍后再试。" : "The matcher couldn't answer just now. Try again in a moment.");
+    } finally { setBusy(false); }
+  };
+
+  const best = out?.cards.find((c) => c.id === out.best_year1) ?? out?.cards[0];
+  const home = zh ? "/zh" : "/";
+
+  return (
+    <div className={cn("min-h-dvh bg-background text-foreground", zh && "lang-zh")}>
+      <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-5 sm:px-8">
+          <a href={home} aria-label={BRAND}><Brand /></a>
+          <div className="flex items-center gap-4 text-sm">
+            <a href={zh ? "/cards" : "/zh/cards"} className="text-muted-foreground hover:text-foreground">{zh ? "EN" : "中文"}</a>
+            <a href={home} className="flex items-center gap-1 text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{zh ? "回到主页" : "Home"}</a>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl px-5 pb-24 sm:px-8">
+        <section className="pt-12 sm:pt-16">
+          <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="kicker">
+            {zh ? "免费工具 · 不用注册" : "Free tool · no account needed"}
+          </motion.p>
+          <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
+            className="mt-3 max-w-3xl font-display text-[40px] leading-[1.02] tracking-[-0.015em] sm:text-[56px]">
+            {zh ? "你的消费，配哪张信用卡？" : "Which credit card fits your spending?"}
+          </motion.h1>
+          <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
+            className="mt-4 max-w-xl text-[17px] leading-relaxed text-muted-foreground">
+            {zh
+              ? "填上你每月大概的消费，我们用真实卡片的全部规则——返现比例、年度上限、年费、开卡奖励——算出每张卡每年能为你带回多少钱。"
+              : "Type in your rough monthly spending. We run the full rules of every real card — reward rates, annual caps, fees, welcome offers — and show what each one would pay you back in a year."}
+          </motion.p>
+        </section>
+
+        <section className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.1fr]">
+          <div className="surface h-fit p-5 sm:p-7">
+            <div className="flex gap-2" role="group" aria-label={zh ? "市场" : "Market"}>
+              {(["us", "ca"] as const).map((c) => (
+                <button key={c} type="button" onClick={() => { setCountry(c); setOut(null); }}
+                  className={cn("h-9 rounded-full px-4 text-sm font-medium transition-colors",
+                    country === c ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
+                  {c === "us" ? (zh ? "美国" : "United States") : (zh ? "加拿大" : "Canada")}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              {BUCKETS.map((b) => (
+                <BucketField key={b.key} label={zh ? b.zh : b.en} hint={zh ? b.hint_zh : b.hint_en} zh={zh}
+                  value={spend[b.key] || 0} onChange={(n) => setSpend({ ...spend, [b.key]: n })} />
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              {zh ? `每月合计约 $${fmtDollars(total)}` : `About $${fmtDollars(total)} a month`}
+            </p>
+
+            <div className="mt-5">
+              <p className="text-sm font-medium">{zh ? "你的信用状况" : "Your credit"}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {TIERS.map((t) => (
+                  <button key={t.key} type="button" onClick={() => setTier(t.key)}
+                    className={cn("h-8 rounded-full px-3 text-xs font-medium transition-colors",
+                      tier === t.key ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
+                    {zh ? t.zh : t.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Button className="mt-6 h-12 w-full rounded-full text-[15px]" disabled={busy || total <= 0} onClick={run} data-testid="match-run">
+              {busy ? (zh ? "正在计算…" : "Running the numbers…") : (zh ? "算出我的卡" : "Match my cards")}
+            </Button>
+            {err && <p className="mt-3 text-sm text-[var(--warning)]">{err}</p>}
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+              {zh
+                ? `这是估算：数字基于你填的消费。连接银行后，${BRAND} 按你的真实交易精确计算——而且会盯着你的消费变化，随时更新。`
+                : `This is an estimate on what you typed. Connect your bank and ${BRAND} computes the exact answer from your real transactions — and keeps it current as your spending moves.`}
+            </p>
+          </div>
+
+          <div>
+            {out && best ? (
+              <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} data-testid="match-results">
+                <div className="rounded-2xl border bg-card p-5 sm:p-6">
+                  <p className="text-sm text-muted-foreground">{zh ? "按你的消费，第一年最划算" : "On your spending, the best first year"}</p>
+                  <div className="mt-3 flex items-start gap-3.5">
+                    <MerchantLogo name={best.issuer} logo={best.logo} size="lg" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-lg font-medium leading-tight">{best.name}</p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        {best.issuer}{best.annual_fee_cents ? ` · ${zh ? "年费" : "fee"} ${money(best.annual_fee_cents, cur)}` : ` · ${zh ? "免年费" : "no annual fee"}`}
+                        {best.fx_fee_pct === 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle"><Plane className="size-3" />{zh ? "无外币手续费" : "no FX fee"}</span>}
+                      </p>
+                      <p className="mt-1 text-[13px] text-muted-foreground">{zh ? best.reason_zh : best.reason_en}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="figure text-[34px] leading-none">{money(best.value_year1_cents, cur)}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{zh ? "第一年净值" : "first-year net value"}</p>
+                    </div>
+                  </div>
+                  {out.foregone_annual_cents > 100 && (
+                    <p className="mt-4 rounded-xl bg-muted/60 px-4 py-3 text-sm leading-relaxed" data-testid="match-foregone">
+                      {zh
+                        ? `继续用普通的 1% 卡，你每年少拿约 ${money(out.foregone_annual_cents, cur)}。`
+                        : `Staying on a plain 1% card costs you about ${money(out.foregone_annual_cents, cur)} a year.`}
+                    </p>
+                  )}
+                </div>
+
+                <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card">
+                  {out.cards.slice(1, 6).map((c) => (
+                    <li key={c.id} className={cn("flex items-center gap-3.5 px-4 py-3.5 sm:px-5", (c.ineligible?.length ?? 0) > 0 && "opacity-55")}>
+                      <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-medium">{c.name}
+                          {c.id === out.best_no_fee && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "最佳免年费" : "best no-fee"}</span>}
+                          {c.ineligible?.includes("income") && <span className="ml-2 text-[11px] text-[var(--warning)]">{zh ? "收入要求未达" : "income requirement"}</span>}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{zh ? c.reason_zh : c.reason_en}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="tnum text-[15px] font-medium">{money(c.value_year1_cents, cur)}</p>
+                        <p className="text-[11px] text-muted-foreground">{zh ? `之后每年 ${money(c.value_annual_cents, cur)}` : `then ${money(c.value_annual_cents, cur)}/yr`}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-6 rounded-2xl border bg-foreground p-5 text-background sm:p-6" data-testid="match-cta">
+                  <p className="font-display text-xl leading-snug">
+                    {zh ? "这是估算。你的真实数字呢？" : "That's the estimate. What's your real number?"}
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed opacity-80">
+                    {zh
+                      ? `连接银行后，${BRAND} 用你真实的交易算这笔账——精确到每一类消费，还会把账单、税和安全垫一起算好。只读，随时删除。`
+                      : `Connect your bank and ${BRAND} does this math on your real transactions — exact to each spending category, with your bills, taxes and cushion worked out too. Read-only, deletable anytime.`}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <a href={home} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
+                      {zh ? "免费开始" : "Start free"}<ArrowUpRight className="size-4" />
+                    </a>
+                  </div>
+                </div>
+
+                <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
+                  {zh
+                    ? "数字按卡片公开条款计算：返现比例、年度上限、年费和当前的开卡奖励。开卡奖励按你填的消费速度判断能否拿到。我们不收银行的推荐费——排名只看哪张卡对你最划算。"
+                    : "Figures follow each card's published terms: reward rates, annual caps, fees and the current welcome offer, with the bonus counted only when your typed-in pace reaches it. We take no placement fees from banks — the ranking is only about what pays you most."}
+                </p>
+              </motion.div>
+            ) : (
+              <div className="flex h-full min-h-40 items-center justify-center rounded-2xl border border-dashed text-center">
+                <p className="max-w-xs px-6 text-sm leading-relaxed text-muted-foreground">
+                  {zh ? "填好左边的消费，这里会出现每张卡每年能为你带回多少钱。" : "Fill in your spending on the left and each card's yearly payback appears here."}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground sm:px-8">
+          <Brand />
+          <div className="flex gap-5">
+            <a href={home} className="hover:text-foreground">{zh ? "主页" : "Home"}</a>
+            <a href={zh ? "/zh/privacy" : "/privacy"} className="hover:text-foreground">{zh ? "隐私" : "Privacy"}</a>
+            <a href={zh ? "/zh/terms" : "/terms"} className="hover:text-foreground">{zh ? "条款" : "Terms"}</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

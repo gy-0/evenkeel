@@ -379,6 +379,41 @@ class AskRequest(OverviewRequest):
 
 # The language model costs money per call, so it is metered: per visitor and per server instance, per hour.
 # Past either limit, Ask keeps working on rules alone; the API key itself never leaves the server.
+# The public card matcher: a visitor types in their spending, the catalogue answers. Rate-limited like Ask —
+# no model involved, but each call is real arithmetic over the full catalogue.
+CARD_MATCH_LIMIT = HourlyLimit(per_key=60, total=1200)
+
+
+class CardMatchRequest(BaseModel):
+    country: str = Field(pattern="^(us|ca)$")
+    # Monthly spending in whole dollars per bucket, as the visitor typed it. Capped so a junk payload stays cheap.
+    buckets: dict[str, float] = Field(default_factory=dict, max_length=12)
+    credit_tier: str | None = Field(default=None, pattern="^(excellent|good|fair|limited)$")
+    newcomer: bool = False
+    annual_income_dollars: float | None = Field(default=None, ge=0, le=10_000_000)
+
+
+@app.post("/api/cards/match")
+def cards_match(req: CardMatchRequest, request: Request):
+    if not CARD_MATCH_LIMIT.allow(client_ip(request)):
+        return error(429, "rate_limited", "Too many lookups for now — try again in a little while.")
+    monthly: dict[str, int] = {}
+    for name, dollars in req.buckets.items():
+        if name in cards.BUCKET_NAMES and isinstance(dollars, (int, float)) and 0 < dollars <= 100_000:
+            monthly[name] = int(round(float(dollars) * 100))
+    if not monthly or not sum(monthly.values()):
+        return error(422, "no_spending", "Tell the matcher at least one month's real spending.", zh={"message_zh": "至少填一项每月的真实消费。"})
+    profile = cards.clean_profile({"credit_tier": req.credit_tier, "newcomer": req.newcomer or None})
+    income_cents = int(round(req.annual_income_dollars / 12 * 100)) if req.annual_income_dollars else 0
+    out = cards.recommend_for_buckets(req.country, monthly, 0, clock.today(), profile,
+                                      monthly_income_cents=income_cents, has_card=True)
+    if out is None:
+        return error(422, "no_catalogue", "No card catalogue for that market yet.")
+    # What the visitor declared is an estimate: months_observed is 0 and the rows say so.
+    out["declared"] = True
+    return out
+
+
 LLM_LIMIT = HourlyLimit(per_key=30, total=600)
 
 
@@ -474,7 +509,7 @@ if STATIC.exists():
 
     # The pages the web app itself knows. Any other address gets the app shell too (it draws the "no page here"
     # screen), but with a 404, so a mistyped link, a crawler or an uptime check is told the truth.
-    PAGES = frozenset({"", "zh", "privacy", "terms", "zh/privacy", "zh/terms"})
+    PAGES = frozenset({"", "zh", "privacy", "terms", "zh/privacy", "zh/terms", "cards", "zh/cards"})
 
     @app.get("/{path:path}")
     def spa(path: str):

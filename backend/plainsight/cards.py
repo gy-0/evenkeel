@@ -290,12 +290,23 @@ def recommend(o: dict, txns: list[dict], profile: dict | None = None) -> dict | 
     are marked rather than hidden — the numbers stay honest either way."""
     cur = o["currency"]
     country = {"USD": "us", "CAD": "ca"}.get(cur)
-    catalogue = cards_for(country) if country else []
-    if not catalogue or not txns:
+    if not country or not txns:
         return None
     as_of = date.fromisoformat(o["as_of"])
     monthly, months_seen = spend_buckets(txns, as_of)
     if not sum(monthly.values()):
+        return None
+    return recommend_for_buckets(country, monthly, months_seen, as_of, profile,
+                                 monthly_income_cents=o.get("income", {}).get("monthly_avg_cents") or 0,
+                                 has_card=bool(o.get("credit", {}).get("cards")))
+
+
+def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: int, as_of: date, profile: dict | None = None,
+                          monthly_income_cents: int = 0, has_card: bool = True) -> dict | None:
+    """The recommendation maths without transactions: the same engine the overview uses, on buckets given directly.
+    The public card matcher feeds it what a visitor types in; the overview feeds it what the bank showed."""
+    catalogue = cards_for(country)
+    if not catalogue:
         return None
 
     profile = clean_profile(profile)
@@ -303,9 +314,7 @@ def recommend(o: dict, txns: list[dict], profile: dict | None = None) -> dict | 
     user_tier = (profile or {}).get("credit_tier")
     newcomer = bool((profile or {}).get("newcomer"))
     # Someone with no card linked is probably early in their file; with no declared tier, prefer accessible cards.
-    has_card = bool(o.get("credit", {}).get("cards"))
-    monthly_income = o.get("income", {}).get("monthly_avg_cents") or 0
-    annual_income = monthly_income * 12
+    annual_income = monthly_income_cents * 12
 
     rows = []
     for card in catalogue:

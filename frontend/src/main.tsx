@@ -8,12 +8,16 @@ rememberLinkLang();
 
 const Legal = lazy(() => import("./pages/Legal"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const CardMatch = lazy(() => import("./pages/CardMatch"));
 
-/** The few public addresses outside the app: the two legal pages, and an honest 404 for everything unknown. */
+/** The few public addresses outside the app: the two legal pages, the card matcher anyone can use
+ *  without an account, and an honest 404 for everything unknown. */
 function Root() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   const legal = /^(\/zh)?\/(privacy|terms)$/.exec(path);
   if (legal) return <Suspense fallback={null}><Legal kind={legal[2] as "privacy" | "terms"} lang={legal[1] ? "zh" : "en"} /></Suspense>;
+  const cards = /^(\/zh)?\/cards$/.exec(path);
+  if (cards) return <Suspense fallback={null}><CardMatch lang={cards[1] ? "zh" : "en"} /></Suspense>;
   if (path === "/" || path === "/zh") return <App />;
   return <Suspense fallback={null}><NotFound /></Suspense>;
 }
