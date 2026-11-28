@@ -34,7 +34,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
 def test_bank_logo_comes_from_plaid_when_it_has_one(monkeypatch):
-    app_module._BANK_LOGOS.clear()
+    plaid._LOGOS.clear()
     monkeypatch.setattr(plaid, "enabled", lambda: True)
     monkeypatch.setattr(plaid, "institution", lambda i: {"name": "Scotiabank", "url": "https://www.scotiabank.com", "logo": base64.b64encode(PNG).decode()})
     r = client.get("/api/bank-logo/ins_48")
@@ -43,7 +43,7 @@ def test_bank_logo_comes_from_plaid_when_it_has_one(monkeypatch):
 
 
 def test_bank_logo_falls_back_to_the_site_icon(monkeypatch):
-    app_module._BANK_LOGOS.clear()
+    plaid._LOGOS.clear()
     monkeypatch.setattr(plaid, "enabled", lambda: True)
     monkeypatch.setattr(plaid, "institution", lambda i: {"name": "Scotiabank", "url": "https://www.scotiabank.com", "logo": None})
     r = client.get("/api/bank-logo/ins_48", follow_redirects=False)

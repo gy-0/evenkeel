@@ -125,8 +125,8 @@ def test_llm_use_is_metered_per_visitor(monkeypatch):
     from fastapi.testclient import TestClient
     from plainsight import app as app_module
     script(monkeypatch, [{"content": "I can help with your spending and bills."}] * 100)
-    monkeypatch.setattr(app_module, "LLM_PER_IP_HOUR", 2)
-    app_module._llm_calls.clear()
+    from plainsight.limits import HourlyLimit
+    monkeypatch.setattr(app_module, "LLM_LIMIT", HourlyLimit(per_key=2, total=600))
     c = TestClient(app_module.app)
     body = {"source": "demo", "persona_id": "maya", "question": "hello"}
     routers = [c.post("/api/ask", json=body).json()["router"] for _ in range(4)]

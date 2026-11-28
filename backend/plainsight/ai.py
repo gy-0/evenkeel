@@ -35,41 +35,38 @@ def model() -> str:
     return config.get("PLAINSIGHT_LLM_MODEL", "deepseek-chat")
 
 
-def _chat(system: str, user: str, max_tokens: int = 800, as_json: bool = False) -> str | None:
+def _complete(body: dict, timeout: float) -> dict | None:
+    """The assistant message for one request to the OpenAI-compatible chat API, or None on any failure (network,
+    auth, rate limit, odd payload): every caller falls back to rules or templates, so a failure is logged, not raised."""
     base = config.get("PLAINSIGHT_LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
-    body: dict = {
-        "model": model(),
-        "max_tokens": max_tokens,
-        "temperature": 0,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-    }
-    if as_json:
-        body["response_format"] = {"type": "json_object"}
     try:
-        r = httpx.post(f"{base}/chat/completions", json=body, headers={"Authorization": f"Bearer {_key()}"}, timeout=TIMEOUT_S)
+        r = httpx.post(f"{base}/chat/completions", json={"model": model(), **body},
+                       headers={"Authorization": f"Bearer {_key()}"}, timeout=timeout)
         r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"]
-    except Exception as exc:  # network, auth, rate limit, odd payload: fall back silently
+        return r.json()["choices"][0]["message"]
+    except Exception as exc:  # noqa: BLE001
         log.warning("llm call failed: %s", exc)
         return None
+
+
+def _chat(system: str, user: str, max_tokens: int = 800, as_json: bool = False) -> str | None:
+    body: dict = {"max_tokens": max_tokens, "temperature": 0,
+                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if as_json:
+        body["response_format"] = {"type": "json_object"}
+    msg = _complete(body, TIMEOUT_S)
+    return msg.get("content") if msg else None
 
 
 def chat(messages: list[dict], tools: list[dict] | None = None, max_tokens: int = 700, timeout: float = 25) -> dict | None:
     """One assistant message (content and/or tool_calls) from an OpenAI-compatible chat API, or None on any failure."""
     if not enabled():
         return None
-    base = config.get("PLAINSIGHT_LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
-    body: dict = {"model": model(), "max_tokens": max_tokens, "temperature": 0.2, "messages": messages}
+    body: dict = {"max_tokens": max_tokens, "temperature": 0.2, "messages": messages}
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
-    try:
-        r = httpx.post(f"{base}/chat/completions", json=body, headers={"Authorization": f"Bearer {_key()}"}, timeout=timeout)
-        r.raise_for_status()
-        return r.json()["choices"][0]["message"]
-    except Exception as exc:  # network, auth, rate limit, odd payload: the caller falls back to rules
-        log.warning("llm chat failed: %s", exc)
-        return None
+    return _complete(body, timeout)
 
 
 def chat_json(system: str, user: str, max_tokens: int = 400) -> dict | None:

@@ -23,8 +23,8 @@ def test_logo_endpoint_only_calls_the_icon_services(monkeypatch):
         calls.append(url)
         return R()
 
-    monkeypatch.setattr(app_module.httpx, "get", fake_get)
-    app_module._LOGOS.clear()
+    monkeypatch.setattr(logos.httpx, "get", fake_get)
+    logos._ICONS.clear()
     c = TestClient(app_module.app)
     for bad in ("localhost", "a..b.com", "-x.com", "evil.com:8080"):
         assert c.get(f"/api/logo/{bad}").status_code == 404
@@ -47,8 +47,8 @@ def test_logo_rejects_svg_and_sets_security_headers(monkeypatch):
         headers = {"content-type": "image/svg+xml"}
         content = b"<svg onload=alert(1)></svg>"
 
-    monkeypatch.setattr(app_module.httpx, "get", lambda url, **kw: Svg())
-    app_module._LOGOS.clear()
+    monkeypatch.setattr(logos.httpx, "get", lambda url, **kw: Svg())
+    logos._ICONS.clear()
     c = TestClient(app_module.app)
     assert c.get("/api/logo/evilsvg.example").status_code == 404
 
@@ -57,7 +57,7 @@ def test_logo_rejects_svg_and_sets_security_headers(monkeypatch):
         headers = {"content-type": "image/png; charset=binary"}
         content = b"\x89PNG safe"
 
-    monkeypatch.setattr(app_module.httpx, "get", lambda url, **kw: Png())
+    monkeypatch.setattr(logos.httpx, "get", lambda url, **kw: Png())
     r = c.get("/api/logo/safe.example")
     assert r.status_code == 200
     assert r.headers["x-content-type-options"] == "nosniff"

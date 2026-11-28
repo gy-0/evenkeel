@@ -1,8 +1,11 @@
 """Minimal read-only Plaid client (Sandbox by default). Only the endpoints Plainsight needs."""
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import re
+from collections import OrderedDict
 from datetime import timedelta
 
 import time
@@ -10,7 +13,7 @@ import time
 import httpx
 from . import config
 from .brand import BRAND
-from . import households
+from . import households, logos
 
 ENVS = {"sandbox": "https://sandbox.plaid.com", "production": "https://production.plaid.com"}
 SANDBOX_BANKS = (
@@ -124,6 +127,30 @@ def institution(institution_id: str | None) -> dict:
     except PlaidError:
         return {"name": next((b["name"] for b in SANDBOX_BANKS if b["id"] == institution_id), "Your bank"), "color": None}
 
+
+
+_LOGOS: OrderedDict[str, tuple[bytes, str] | str | None] = OrderedDict()   # institution id -> logo, per instance
+
+
+def logo(institution_id: str) -> tuple[bytes, str] | str | None:
+    """A bank's logo: Plaid's own PNG as (bytes, "image/png") when it has one, else the domain of the bank's site
+    (for logos.icon), else None. Needs only the institution id, so it works for banks linked before logos were kept."""
+    if institution_id not in _LOGOS:
+        inst = institution(institution_id)
+        hit: tuple[bytes, str] | str | None = None
+        if inst.get("logo"):
+            try:
+                png = base64.b64decode(inst["logo"], validate=True)
+                if png.startswith(b"\x89PNG") and len(png) < logos.MAX_IMAGE_BYTES:
+                    hit = (png, "image/png")
+            except (ValueError, binascii.Error):
+                hit = None
+        if hit is None:
+            hit = logos.domain_from_url(inst.get("url")) or logos.bank_domain(inst.get("name") or "")
+        _LOGOS[institution_id] = hit
+        if len(_LOGOS) > 500:
+            _LOGOS.popitem(last=False)
+    return _LOGOS[institution_id]
 
 def accounts(access_token: str) -> dict:
     return call("/accounts/get", {"access_token": access_token})

@@ -8,6 +8,9 @@ Plaid's own `logo_url` always wins when a bank connection provides one.
 from __future__ import annotations
 
 import re
+from collections import OrderedDict
+
+import httpx
 
 # (pattern on the lowercased transaction/merchant name, website domain)
 MERCHANTS: tuple[tuple[str, str], ...] = (
@@ -175,3 +178,40 @@ def domain_from_url(website: str | None) -> str | None:
 
 def url(domain: str | None) -> str | None:
     return f"/api/logo/{domain}" if domain else None
+
+
+# Only these two icon services are ever contacted, so any well-formed domain is safe to look up.
+ICON_SOURCES = (
+    "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://{d}&size=128",
+    "https://icons.duckduckgo.com/ip3/{d}.ico",
+)
+# Raster types only: an SVG can carry script.
+SAFE_IMAGE_TYPES = frozenset({
+    "image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif",
+    "image/x-icon", "image/vnd.microsoft.icon", "image/bmp", "image/avif",
+})
+MAX_IMAGE_BYTES = 200_000
+_ICONS: OrderedDict[str, tuple[bytes, str]] = OrderedDict()   # the most recent icons this instance fetched
+_ICONS_MAX = 512
+
+
+def icon(domain: str) -> tuple[bytes, str] | None:
+    """A site's icon as (bytes, content type), fetched once per instance and kept; None when no service has a safe one."""
+    if not valid_domain(domain):
+        return None
+    hit = _ICONS.get(domain)
+    if hit:
+        _ICONS.move_to_end(domain)
+        return hit
+    for src in ICON_SOURCES:
+        try:
+            r = httpx.get(src.format(d=domain), timeout=5, follow_redirects=True)
+        except httpx.HTTPError:
+            continue
+        kind = r.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if r.status_code == 200 and kind in SAFE_IMAGE_TYPES and 0 < len(r.content) < MAX_IMAGE_BYTES:
+            _ICONS[domain] = hit = (r.content, kind)
+            if len(_ICONS) > _ICONS_MAX:
+                _ICONS.popitem(last=False)
+            return hit
+    return None

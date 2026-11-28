@@ -20,7 +20,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     from plainsight import app as app_module
-    monkeypatch.setattr(app_module, "_llm_calls", {})
+    from plainsight.limits import HourlyLimit
+    monkeypatch.setattr(app_module, "LLM_LIMIT", HourlyLimit(per_key=30, total=600))
     return TestClient(app_module.app, base_url="https://testserver")
 
 
@@ -80,12 +81,12 @@ def test_analyze_uses_the_model_only_within_the_ask_budget(client, monkeypatch):
     from plainsight import app as app_module
     used = fake_model(monkeypatch)
     monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
-    monkeypatch.setattr(app_module, "LLM_PER_IP_HOUR", 1)
+    monkeypatch.setattr(app_module.LLM_LIMIT, "per_key", 1)
     body = {"source": "demo", "persona_id": "maya"}
 
     first = client.post("/api/analyze", json=body)
     assert first.status_code == 200 and used["rewrite"] > 0          # inside the budget the model may be asked
-    assert sum(map(len, app_module._llm_calls.values())) == 1        # and the request is counted like an Ask
+    assert app_module.LLM_LIMIT.count() == 1        # and the request is counted like an Ask
 
     spent = dict(used)
     second = client.post("/api/analyze", json=body)                   # the budget now says no
@@ -100,7 +101,7 @@ def test_analyze_without_a_key_runs_on_rules_and_spends_no_budget(client, monkey
     used = fake_model(monkeypatch)
     r = client.post("/api/analyze", json={"source": "demo", "persona_id": "maya"})
     assert r.status_code == 200 and r.json()["paycheck"]["amount_cents"] > 0
-    assert used == {"classify": 0, "rewrite": 0} and app_module._llm_calls == {}
+    assert used == {"classify": 0, "rewrite": 0} and app_module.LLM_LIMIT.count() == 0
 
 
 # --- A2: nothing that looks like a secret is ever stored or proposed as a memory -----------------------------------

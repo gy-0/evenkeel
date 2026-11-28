@@ -1,10 +1,7 @@
 """HTTP API and static frontend. Stateless: nothing a user uploads is stored."""
 from __future__ import annotations
 
-import base64
-import binascii
 from datetime import timedelta
-from collections import OrderedDict
 import logging
 import re
 from pathlib import Path
@@ -14,12 +11,11 @@ from fastapi.openapi.docs import get_swagger_ui_html
 
 from . import memory as memory_module
 from .brand import BRAND
+from .limits import HourlyLimit
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
-import httpx
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-import time
 import uuid
 
 from . import ai, alerts, config, clock, plan, ask, csvimport, logos, engine, evals, households, merchants, money, plaid, service, synthetic, vault
@@ -109,84 +105,32 @@ def health():
     return {"ok": True, "ai": ai.enabled(), "plaid": plaid.enabled(), "plaid_env": plaid.env()}
 
 
-_LOGOS: OrderedDict[str, tuple[bytes, str]] = OrderedDict()
-_LOGO_MAX_CACHE = 512
-_SAFE_IMAGE_TYPES = frozenset({
-    "image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif",
-    "image/x-icon", "image/vnd.microsoft.icon", "image/bmp", "image/avif",
-})
-LOGO_SOURCES = (
-    "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://{d}&size=128",
-    "https://icons.duckduckgo.com/ip3/{d}.ico",
-)
+# An image served from here: kept a week by browsers and a month by the CDN, never run as a page.
+IMAGE_HEADERS = {"Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400",
+                 "Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff"}
+NO_IMAGE = {"Cache-Control": "public, max-age=3600"}   # a miss is remembered for an hour
 
 
 @app.get("/api/logo/{domain}")
 def logo(domain: str):
-    """A merchant's or bank's icon, fetched here so the browser never calls an icon service itself.
-
-    Only the two fixed icon services are ever contacted, so any well-formed domain is safe to accept.
-    """
+    """A merchant's or bank's icon, fetched here so the browser never calls an icon service itself."""
     if not logos.valid_domain(domain):
         return Response(status_code=404)
-    hit = _LOGOS.get(domain)
-    if hit:
-        _LOGOS.move_to_end(domain)
-    else:
-        for src in LOGO_SOURCES:
-            try:
-                r = httpx.get(src.format(d=domain), timeout=5, follow_redirects=True)
-            except httpx.HTTPError:
-                continue
-            kind = r.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-            if r.status_code == 200 and kind in _SAFE_IMAGE_TYPES and 0 < len(r.content) < 200_000:
-                hit = (r.content, kind)
-                break
-        if not hit:
-            return Response(status_code=404, headers={"Cache-Control": "public, max-age=3600"})
-        _LOGOS[domain] = hit
-        if len(_LOGOS) > _LOGO_MAX_CACHE:
-            _LOGOS.popitem(last=False)
-    return Response(hit[0], media_type=hit[1], headers={
-        "Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
-        "X-Content-Type-Options": "nosniff",
-    })
-
-
-_BANK_LOGOS: OrderedDict[str, tuple[bytes, str] | str | None] = OrderedDict()
+    hit = logos.icon(domain)
+    return Response(hit[0], media_type=hit[1], headers=IMAGE_HEADERS) if hit else Response(status_code=404, headers=NO_IMAGE)
 
 
 @app.get("/api/bank-logo/{institution_id}")
 def bank_logo(institution_id: str):
-    """A linked bank's logo, from Plaid's institution record (a 152px PNG) when Plaid has one, else the bank's site icon.
-
-    Works for banks linked before Plaid's logo was kept, because it only needs the institution id."""
+    """A linked bank's logo: Plaid's own when it has one, else a redirect to the bank site's icon."""
     if not plaid.BANK_ID.fullmatch(institution_id) or not plaid.enabled():
         return Response(status_code=404)
-    if institution_id not in _BANK_LOGOS:
-        inst = plaid.institution(institution_id)
-        hit: tuple[bytes, str] | str | None = None
-        if inst.get("logo"):
-            try:
-                png = base64.b64decode(inst["logo"], validate=True)
-                if png.startswith(b"\x89PNG") and len(png) < 200_000:
-                    hit = (png, "image/png")
-            except (ValueError, binascii.Error):
-                hit = None
-        if hit is None:
-            domain = logos.domain_from_url(inst.get("url")) or logos.bank_domain(inst.get("name") or "")
-            hit = f"/api/logo/{domain}" if domain else None
-        _BANK_LOGOS[institution_id] = hit
-        if len(_BANK_LOGOS) > 500:
-            _BANK_LOGOS.popitem(last=False)
-    hit = _BANK_LOGOS[institution_id]
-    cache = {"Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400"}
+    hit = plaid.logo(institution_id)
     if isinstance(hit, tuple):
-        return Response(hit[0], media_type=hit[1], headers={**cache, "Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff"})
+        return Response(hit[0], media_type=hit[1], headers=IMAGE_HEADERS)
     if isinstance(hit, str):
-        return RedirectResponse(hit, status_code=302, headers=cache)
-    return Response(status_code=404, headers={"Cache-Control": "public, max-age=3600"})
+        return RedirectResponse(logos.url(hit), status_code=302, headers={"Cache-Control": IMAGE_HEADERS["Cache-Control"]})
+    return Response(status_code=404, headers=NO_IMAGE)
 
 
 @app.get("/api/personas")
@@ -345,7 +289,7 @@ def demo_ask_examples(persona_id: str, response: Response, lang: str = "en"):
 def analyze(req: AnalyzeRequest, request: Request):
     # The model (inflow labels, reworded explanations) is metered here exactly as in Ask; past the budget, or with
     # no key, the same request runs on rules and templates and never fails.
-    use_llm = ai.enabled() and llm_allowed(client_ip(request))
+    use_llm = ai.enabled() and LLM_LIMIT.allow(client_ip(request))
     try:
         return service.run(req.source, req.persona_id, req.csv_text, req.settings, req.overrides, linked=req.transactions, linked_currency=req.currency,
                            use_llm=use_llm)
@@ -408,29 +352,15 @@ def account_required() -> JSONResponse:
 def plaid_link_token(request: Request):
     if not _auth.current_user(request):
         return account_required()
-    ip = client_ip(request)
-    if not connect_allowed(ip):
+    if not CONNECT_LIMIT.allow(client_ip(request)):   # every Link session opened counts toward the hourly cap
         return error(429, "rate_limited", "Too many bank link attempts from here in the last hour. Try again later.")
-    _connects.setdefault(ip, []).append(time.time())   # every Link session opened counts toward the hourly cap
     try:
         return {"link_token": plaid.link_token(f"plainsight-{uuid.uuid4().hex[:12]}")}
     except plaid.PlaidError as exc:
         return plaid_error(exc)
 
 
-CONNECT_LIMIT_PER_IP = 20
-CONNECT_LIMIT_TOTAL = 300
-_connects: dict[str, list[float]] = {}
-
-
-def connect_allowed(ip: str) -> bool:
-    """Best-effort hourly cap on Plaid Link sessions per client and per server instance."""
-    now = time.time()
-    for k in list(_connects):
-        _connects[k] = [t for t in _connects[k] if now - t < 3600]
-        if not _connects[k]:
-            del _connects[k]
-    return len(_connects.get(ip, [])) < CONNECT_LIMIT_PER_IP and sum(map(len, _connects.values())) < CONNECT_LIMIT_TOTAL
+CONNECT_LIMIT = HourlyLimit(per_key=20, total=300)   # Plaid Link sessions per client and per server instance
 
 
 def client_ip(request: Request) -> str:
@@ -472,21 +402,7 @@ class AskRequest(OverviewRequest):
 
 # The language model costs money per call, so it is metered: per visitor and per server instance, per hour.
 # Past either limit, Ask keeps working on rules alone; the API key itself never leaves the server.
-LLM_PER_IP_HOUR = 30
-LLM_PER_INSTANCE_HOUR = 600
-_llm_calls: dict[str, list[float]] = {}
-
-
-def llm_allowed(ip: str) -> bool:
-    now = time.time()
-    for k in list(_llm_calls):
-        _llm_calls[k] = [t for t in _llm_calls[k] if now - t < 3600]
-        if not _llm_calls[k]:
-            del _llm_calls[k]
-    if len(_llm_calls.get(ip, [])) >= LLM_PER_IP_HOUR or sum(map(len, _llm_calls.values())) >= LLM_PER_INSTANCE_HOUR:
-        return False
-    _llm_calls.setdefault(ip, []).append(now)
-    return True
+LLM_LIMIT = HourlyLimit(per_key=30, total=600)
 
 
 @app.post("/api/ask")
@@ -494,7 +410,7 @@ def ask_question(req: AskRequest, request: Request):
     o = build_overview(req)
     if isinstance(o, JSONResponse):
         return o
-    use_llm = ai.enabled() and llm_allowed(client_ip(request))
+    use_llm = ai.enabled() and LLM_LIMIT.allow(client_ip(request))
     return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm, memory=memory_module.clean_list(req.memory))
 
 
