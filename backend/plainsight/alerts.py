@@ -141,6 +141,9 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
             weeks.append(sum(-t["amount_cents"] for t in txns if s.isoformat() <= t["date"] < e.isoformat()))
         usual = int(statistics.median(weeks)) if any(weeks) else 0
         delta = "" if not usual else f", {round(abs(spent - usual) / usual * 100)}% {'more' if spent > usual else 'less'} than a usual week ({m(usual)})"
-        out.append({"kind": "weekly", "title": "Your week in money", "body": f"You spent {m(spent)} last week{delta}. {len([u for u in upcoming if u['next_date'] <= (today + timedelta(days=7)).isoformat()])} bills are due this week.",
+        zh_delta = "" if not usual else f"，比平常一周（{m(usual)}）{'多' if spent > usual else '少'} {round(abs(spent - usual) / usual * 100)}%"
+        bills_n = len([u for u in upcoming if u["next_date"] <= (today + timedelta(days=7)).isoformat()])
+        out.append({"kind": "weekly", "title": "Your week in money", "body": f"You spent {m(spent)} last week{delta}. {bills_n} bills are due this week.",
+                    "title_zh": "你的一周财务", "body_zh": f"上周支出 {m(spent)}{zh_delta}。本周有 {bills_n} 笔账单到期。",
                     "dedupe": f"weekly:{today.isoformat()}"})
     return out
