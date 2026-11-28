@@ -133,7 +133,7 @@ export default function App() {
   const pendingLink = useRef(false);
   const zh = useAppLang()[0] === "zh";
   // One-off messages arrive as a toast instead of a banner above the page.
-  useEffect(() => { if (banner && notify(banner)) setBanner(null); }, [banner]);
+  useEffect(() => { if (banner) { notify(banner); setBanner(null); } }, [banner]);
   /** Go anywhere: a destination, a section inside Money or Plan, or an old tab id from a bookmark or the palette. */
   const setTab = useCallback((t: Tab | string) => {
     const r = route(t);
@@ -564,7 +564,7 @@ export default function App() {
             {zh ? "Plaid 还在拉取这家银行的历史记录。余额是最新的；账单和消费会随着交易到达逐步补齐。" : "Plaid is still pulling this bank's history. Balances are current; bills and spending fill in as transactions arrive."}</Notice>}
         </div>
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
-          {(error || banner || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate || i.stale) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
+          {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate || i.stale) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           <PageFade k={`${tab}/${tab === "money" ? moneyView : tab === "plan" ? planView : ""}`}>
           {tab === "home" && <Home d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} onRefresh={source ? () => load(source, null) : undefined}

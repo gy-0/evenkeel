@@ -40,10 +40,6 @@ const CAT_ZH: Record<string, string> = {
 /** A category's display name in the app's language. */
 export const catName = (name: string, zh: boolean) => (zh ? CAT_ZH[name] ?? name : name);
 
-export function scheduleName(s: string): string {
-  return s === "monthly" ? "on the 1st" : "on the 1st and 15th";
-}
-
 export function pretty(s: string): string {
   if (/usataxpymt|eftps/i.test(s)) return "IRS estimated tax";
   if (/autopay payment|payment thank you/i.test(s)) return "Card payment";

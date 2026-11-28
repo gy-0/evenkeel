@@ -25,7 +25,7 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
   ];
   const total = Math.max(1, parts.reduce((t, p) => t + p.cents, 0), s.cash_cents);
   return (
-    <section aria-label={zh ? "能放心花" : "Safe to spend"} data-testid="safe-hero" data-design="next"
+    <section aria-label={zh ? "能放心花" : "Safe to spend"} data-testid="safe-hero"
       className="surface relative overflow-hidden p-5 sm:p-7">
       <div className="relative">
         <div className="flex flex-wrap items-center gap-2">

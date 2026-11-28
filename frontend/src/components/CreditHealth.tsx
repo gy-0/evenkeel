@@ -37,7 +37,7 @@ export default function CreditHealth({ d, zh, onAsk }: { d: Overview; zh: boolea
   const L = (en: string, cn_: string) => (zh ? cn_ : en);
   const good = c.factors.filter((f) => f.status === "good").length;
   return (
-    <div className="max-w-4xl space-y-8" data-testid="credit-health" data-design="next">
+    <div className="max-w-4xl space-y-8" data-testid="credit-health">
       {c.utilization !== null && (
         <BlurFade>
           <section aria-label={L("Card limits used", "信用卡额度使用率")}

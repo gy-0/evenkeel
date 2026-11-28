@@ -15,7 +15,7 @@ test("credit (next): a gauge, a tile per factor and each card drawn as a card, f
   const classic = (await page.getByTestId("credit-utilization").textContent())!;
   await page.goto("/?demo=maya&tab=plan/credit&design=next");
   const credit = page.getByTestId("credit-health");
-  await expect(credit).toHaveAttribute("data-design", "next");
+  await expect(credit).toBeVisible();
   await expect(page.getByTestId("credit-utilization")).toHaveText(classic);
   await expect(credit.getByText("Excellent")).toBeVisible();
   await expect(credit.locator("li[data-status]")).toHaveCount(3);
@@ -38,7 +38,7 @@ test("safe to spend (next): the same number, with cash split into safe, bills, t
   const figure = await page.getByTestId("safe-hero").getByRole("button").first().getAttribute("aria-label");
   await page.goto("/?demo=maya&design=next");
   const hero = page.getByTestId("safe-hero");
-  await expect(hero).toHaveAttribute("data-design", "next");
+  await expect(hero).toBeVisible();
   await expect(hero.getByRole("button").first()).toHaveAttribute("aria-label", figure!);
   for (const label of ["Safe to spend", "Bills", "Taxes", "Cushion"]) await expect(hero.getByText(label, { exact: true })).toBeVisible();
   await expect(hero.getByText(/Your \$[\d,]+ of cash, split/)).toBeVisible();
@@ -212,7 +212,7 @@ test("needs you (next): items show the merchant and the figure that matters, not
     await route.fulfill({ response: res, json: o });
   });
   await page.goto("/?demo=maya&design=next");
-  const needs = page.locator('section[aria-label="Needs you"][data-design="next"]');
+  const needs = page.locator('section[aria-label="Needs you"]');
   await expect(needs).toBeVisible();
   const price = needs.locator('[data-need="price_up"]');
   await expect(price.getByText("+$30")).toBeVisible();

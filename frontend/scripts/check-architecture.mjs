@@ -18,7 +18,7 @@ rule("ADR-001", "one implementation per concept; replace the old one instead of 
   (rel, src) => [...src.matchAll(/\b(?:function|const)\s+([A-Z]\w*(?:Classic|Legacy|Old))\b/g)].map((m) => `component ${m[1]} is a parallel implementation`));
 // ADR-001: the design is not switchable; no design flag may come back.
 rule("ADR-001", "one design for everyone; no design flags",
-  (rel, src) => /\buseNext\b|\?design=|plainsight\.design\b/.test(src) && !rel.endsWith(".css") ? ["design flag"] : []);
+  (rel, src) => /\buseNext\b|\?design=|plainsight\.design\b|design-next|data-design=/.test(src) && !rel.endsWith(".css") ? ["design flag"] : []);
 
 // ADR-013: format.ts turns cents into text; the currency-symbol rule and the minus sign live there.
 rule("ADR-013", "format money with money() / compact() / symbol() from format.ts",
@@ -26,6 +26,27 @@ rule("ADR-013", "format money with money() / compact() / symbol() from format.ts
     ...(/["'`]C\$/.test(src) ? ["writes the C$ symbol by hand"] : []),
     ...(/style:\s*["']currency["']/.test(src) ? ["formats currency with Intl instead of money()"] : []),
   ]);
+
+// ADR-014: deletion over accumulation; every source file is reached by imports from main.tsx, so dead files can't pile up.
+{
+  const resolve = (from, spec) => {
+    const base = spec.startsWith("@/") ? join(SRC, spec.slice(2)) : spec.startsWith(".") ? join(from, "..", spec) : null;
+    if (!base) return null;
+    return [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")].find((c) => files.includes(c)) ?? null;
+  };
+  const seen = new Set(), todo = [join(SRC, "main.tsx")];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    for (const m of readFileSync(f, "utf8").matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
+      const r = resolve(f, m[1]);
+      if (r) todo.push(r);
+    }
+  }
+  for (const f of files) if (/\.tsx?$/.test(f) && !seen.has(f) && !f.endsWith(".d.ts"))
+    problems.push(`${relative(SRC, f)}: nothing imports it (from main.tsx)\n    rule ADR-014: delete code that nothing uses`);
+}
 
 if (problems.length) { console.error(`Architecture check failed (${problems.length}):\n` + problems.join("\n")); process.exit(1); }
 console.log(`Architecture check passed (${files.length} files).`);

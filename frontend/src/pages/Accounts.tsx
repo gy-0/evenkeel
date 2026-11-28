@@ -174,7 +174,7 @@ function Sparkline({ points, up }: { points: number[]; up: boolean }) {
   const path = points.map((v, i) => `${i ? "L" : "M"}${((i / (points.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="hidden h-7 w-24 sm:block" aria-hidden="true">
-      <path d={path} fill="none" stroke={up ? (document.documentElement.classList.contains("design-next") ? themeColor("--foreground", "#10b981") : "#10b981") : "#94a3b8"} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={path} fill="none" stroke={up ? themeColor("--foreground", "#10b981") : "#94a3b8"} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
@@ -217,7 +217,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
   const pts = seriesOf(d, a, days);
   const first = pts[0]?.value ?? a.balance_cents;
   const change = a.balance_cents - first;
-  const config = { value: { label: zh ? "余额" : "Balance", color: debt ? "#f59e0b" : (document.documentElement.classList.contains("design-next") ? themeColor("--foreground", "#10b981") : "#10b981") } } satisfies ChartConfig;
+  const config = { value: { label: zh ? "余额" : "Balance", color: debt ? "#f59e0b" : themeColor("--foreground", "#10b981") } } satisfies ChartConfig;
   const txns = d.transactions.filter((t) => t.account_id === a.id).slice(0, 12);
   // "Credit used" only means something on a credit card; a chequing account's overdraft line is not a credit limit.
   const used = a.group === "credit" && a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;

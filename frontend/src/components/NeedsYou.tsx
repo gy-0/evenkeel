@@ -2,10 +2,17 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownLeft, CalendarClock, ChevronRight, Landmark, ShoppingBag, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import MerchantLogo from "./MerchantLogo";
-import type { NeedItem } from "./Planning";
+import type { Attention } from "@/api";
 import { money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+
+export type NeedItem = { key: string; kind: string; title: string; body: string; onOpen?: () => void; data?: Attention; cents?: number; unit?: "year" };
+
+/** Turns the backend's alerts into "needs you" rows, in the app's language. Items with a cta open wherever `open` sends them. */
+export const attentionItems = (items: Attention[], zh: boolean, open?: (cta: string) => void): NeedItem[] =>
+  items.map((a) => ({ key: a.dedupe, kind: a.kind, title: zh ? a.title_zh ?? a.title : a.title, body: zh ? a.body_zh ?? a.body : a.body,
+    onOpen: a.cta && open ? () => open(a.cta!) : undefined, data: a }));
 
 const DISMISSED = "plainsight.dismissed-attention.v1";
 const GLYPH: Record<string, typeof ShoppingBag> = { spend_pace: ShoppingBag, low_balance: TriangleAlert, safe_short: TriangleAlert, bill_tomorrow: CalendarClock, income: ArrowDownLeft, income_review: ArrowDownLeft, move: Landmark };
@@ -31,7 +38,7 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
   const m = (c: number) => money(c, cur);
 
   return (
-    <section aria-label={zh ? "需要你处理" : "Needs you"} data-design="next">
+    <section aria-label={zh ? "需要你处理" : "Needs you"}>
       <div className="mb-3 flex items-baseline gap-2">
         <h2 className="text-[15px] font-semibold">{zh ? "需要你处理" : "Needs you"}</h2>
         {shown.length > 0 && <span className="tnum text-[13px] text-muted-foreground">{shown.length}</span>}

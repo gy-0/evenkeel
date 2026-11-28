@@ -155,3 +155,14 @@ became `money(x)`. Visible changes: "C$" instead of "CA$" in two places; negativ
 `money()` now read "−$5" like the rest of the app; answer-card bars read "$1k" where they read "$1.0k".
 **Guard.** `frontend/scripts/check-architecture.mjs`: outside format.ts no hand-written `"C$"` and no
 `style: "currency"`. `e2e/money-text.spec.ts`: a CAD household shows no "CA$", animated digits included.
+
+## ADR-014 · Nothing unused stays (2026-11-28)
+**Context.** With one design, code for the other stayed behind where batch 1's codemod couldn't see it: two
+`classList.contains("design-next")` branches in Accounts, `notify()` checking the same always-present class and an
+inline-banner fallback that could never run, and `data-design="next"` markers on four components. Separately,
+nothing imported `fx/BorderBeam`, six shadcn primitives (alert, avatar, progress, scroll-area, separator, skeleton),
+`ForecastCard`, `useThemeTick` or `scheduleName`; `Planning.tsx` held only the "needs you" item type.
+**Decision.** Delete what nothing uses; a shadcn primitive is re-added with its CLI when a screen needs it.
+`NeedItem` and `attentionItems` move into `NeedsYou.tsx`, their one consumer, and `Planning.tsx` is deleted.
+**Guard.** `check-architecture.mjs`: every `.ts`/`.tsx` file must be reached by imports from `main.tsx` (ADR-014), and
+the design-flag rule now also rejects `design-next` and `data-design=` in code (ADR-001).

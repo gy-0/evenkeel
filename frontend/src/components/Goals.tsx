@@ -25,7 +25,7 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
     </span>
   );
   return (
-    <div className={cn("space-y-5", className)} data-design="next">
+    <div className={cn("space-y-5", className)}>
       {goals.length === 0 && (
         <BlurFade>
           <section className="relative overflow-hidden rounded-3xl bg-card p-6 [box-shadow:var(--shadow-card)]">
