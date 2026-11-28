@@ -50,7 +50,7 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   const pct = first !== 0 ? Math.abs(change / first) : 0;
   const tone = up ? "text-positive" : "text-negative";
   // In the preview the line is ink; only a fall keeps its red.
-  const stroke = up ? (themeColor("--foreground", "#10b981")) : themeColor("--negative", "#e11d48");
+  const stroke = up ? (themeColor("--chart-1", "#10b981")) : themeColor("--negative", "#e11d48");
   const config = { cents: { label, color: stroke } } satisfies ChartConfig;
   // the digits animate; the symbol and the minus come from format.ts, so C$ and − read as on every other screen
   const fmt = { maximumFractionDigits: 0, signDisplay: "never" } as const;

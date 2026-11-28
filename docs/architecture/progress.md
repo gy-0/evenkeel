@@ -1,7 +1,7 @@
 # Architecture work: progress and task pool
 
 **Status (2026-11-28): converged.** Every governance area has been audited (see "Done" and "Looked at and left alone");
-what remains needs the owner ("Waiting for the owner"). 34 batches, 27 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
+what remains needs the owner ("Waiting for the owner"). 35 batches, 28 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
 
 Goal: lower entropy without changing behaviour. Each batch is one commit: baseline tests, migrate every caller,
 delete what it replaces, add a guard so it can't come back. Decisions are in `decisions.md`; the map is `map.md`.
@@ -115,6 +115,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   fifth, pinned by an e2e at four widths.
 - **Batch 34 · one easing curve (owner).** `EASE_OUT` everywhere, in Motion and CSS (ADR-021, amended). Owner kept the
   landing snapshot as it is (it may use the model for the paycheck demo; recorded, not changed).
+- **Batch 35 · data in colour (owner, ADR-028).** Ink for actions, a calm multi-hue palette for data; the phone browser
+  bar matches the paper in both modes.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -160,6 +162,3 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   path; model and webhook failures are logged and fall back. Nothing to unify.
 
 ## Waiting for the owner
-- **Is the product too black and white? (design direction, raised by the owner 2026-11-28).** The one visual system is
-  ink on warm paper. Options with previews are in the conversation; nothing changes until one is chosen. The dark-mode
-  browser bar colour (`theme.ts`, still the old navy) waits on the same answer.

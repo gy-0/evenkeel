@@ -12,13 +12,17 @@ export function isDark(t: Theme = getTheme()): boolean {
 }
 
 let currentInApp = false;
+/** The phone browser's bar colour: index.css's --background, as the hex a <meta name="theme-color"> needs
+ *  (oklch(0.982 0.002 80) and oklch(0.155 0.004 70)). Change both together. */
+const BROWSER_BAR = { light: "#faf9f8", dark: "#0d0c0a" } as const;
+
 let mqBound = false;
 
 /** The app follows the chosen theme; the marketing pages are designed light and stay light. */
 export function applyTheme(inApp: boolean) {
   currentInApp = inApp;
   document.documentElement.classList.toggle("dark", inApp && isDark());
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", inApp && isDark() ? "#0b1526" : "#ffffff");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", inApp && isDark() ? BROWSER_BAR.dark : BROWSER_BAR.light);
   if (!mqBound && typeof matchMedia !== "undefined") {
     mqBound = true;
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {

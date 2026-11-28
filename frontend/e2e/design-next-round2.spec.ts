@@ -186,16 +186,18 @@ test.describe("phone, transaction details", () => {
   });
 });
 
-test("accounts: charts and the asset bar are drawn in ink, not brand green", async ({ page }) => {
+test("accounts: charts and the asset bar use the data palette, never brand green", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money/accounts&design=next");
   await expect(page.getByTestId("networth-figure")).toBeVisible();
   const ink = await page.evaluate(() => getComputedStyle(document.body).color);
   const greens = await page.locator("main [stroke], main stop").evaluateAll((els) => els.filter((e) => /#10b981/i.test(e.getAttribute("stroke") ?? e.getAttribute("stop-color") ?? "")).length);
   expect(greens).toBe(0);
   const cashBar = await page.locator('[title^="Cash "]').first().evaluate((e) => getComputedStyle(e).backgroundColor);
-  const acc = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--acc)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
-  expect(cashBar).toBe(acc);
-  expect(acc).toBe(ink);                                       // the emphasis tone is ink itself
+  const token = (name: string) => page.evaluate((n) => { const el = document.createElement("i"); el.style.background = `var(${n})`; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }, name);
+  expect(cashBar).toBe(await token("--chart-1"));              // data is drawn in the data palette (ADR-028)
+  const hue = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(c); return m ? Number(m[3]) : NaN; };
+  expect(Math.abs(hue(cashBar) - 160)).toBeGreaterThan(40);    // and green stays "money in" only
+  expect(await token("--acc")).toBe(ink);                      // the emphasis tone for actions is still ink
 });
 
 test("needs you (next): items show the merchant and the figure that matters, not tinted icons", async ({ page }) => {
@@ -321,4 +323,18 @@ test("the tab bar spaces its five tabs evenly at every width", async ({ page }) 
     const gaps = centres.slice(1).map((x, i) => x - centres[i]);
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(2);   // equal, give or take rounding
   }
+});
+
+test("data is drawn in the data palette: each part of the safe-to-spend split has its own colour", async ({ page }) => {
+  // Owner decision (2026-11-28): ink carries actions; charts, splits and groups use the calm --chart-1..5 palette.
+  await page.goto("/?demo=maya");
+  const bar = page.getByTestId("safe-hero").locator("div.flex.h-2 > span");
+  await expect(bar.first()).toBeVisible();
+  const colours = await bar.evaluateAll((spans) => spans.map((s) => getComputedStyle(s).backgroundColor));
+  expect(colours.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(colours).size).toBe(colours.length);                      // every part distinct
+  const chroma = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+)/.exec(c); return m ? Number(m[2]) : NaN; };
+  for (const c of colours) expect(chroma(c)).toBeGreaterThan(0.05);         // a colour, not a grey
+  const primary = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--primary)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
+  expect(chroma(primary)).toBeLessThan(0.02);                               // actions stay ink
 });

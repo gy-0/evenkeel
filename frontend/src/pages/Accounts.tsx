@@ -176,7 +176,7 @@ function Sparkline({ points, up }: { points: number[]; up: boolean }) {
   const path = points.map((v, i) => `${i ? "L" : "M"}${((i / (points.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="hidden h-7 w-24 sm:block" aria-hidden="true">
-      <path d={path} fill="none" stroke={up ? themeColor("--foreground", "#10b981") : themeColor("--muted-foreground", "#94a3b8")} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={path} fill="none" stroke={up ? themeColor("--chart-1", "#10b981") : themeColor("--muted-foreground", "#94a3b8")} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }

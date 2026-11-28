@@ -10,7 +10,7 @@ Live at https://plainsight.gaoyuan.work. Read `HANDOFF.md` ("Start here") before
 - **Never set or change `PLAINSIGHT_SEAL_KEY` or `PLAID_SECRET` in production.** Saved bank connections are sealed with them; changing either breaks every user's connection.
 - **No competitor names on public pages** (ChatGPT, Grok, Perplexity, OpenAI, Copilot Money…). Sell what Plainsight does; never compare.
 - **No covert data collection.** Personalisation must be visible and editable by the user.
-- **One visual system: ink on warm paper** (owner decision, 2026-11-28). Warm neutral paper, near-black ink for actions and the selected state, green only for money in, red and amber only as small signals, Ask's rainbow orb as the one colourful object. No themes or accent colours to choose from, no gradient or coloured hero slabs, no tinted icon tiles. Dark mode is the same system reversed. The tokens live in `frontend/src/index.css` (`:root`, and `.dark` for what differs in dark mode).
+- **One visual system: ink on warm paper** (owner decision, 2026-11-28). Warm neutral paper, near-black ink for actions and the selected state, green only for money in, red and amber only as small signals, Ask's rainbow orb as the one colourful *object*. Data is drawn in colour (owner, 2026-11-28): charts, split bars, asset groups and category bars use the calm data palette `--chart-1..5`; actions and text stay ink. No themes or accent colours to choose from, no gradient or coloured hero slabs, no tinted icon tiles. Dark mode is the same system reversed. The tokens live in `frontend/src/index.css` (`:root`, and `.dark` for what differs in dark mode).
 - **A real bank needs an account.** No route hands the browser a bank connection or reads bank data from one; members link through `/api/me/connect`. The demo and CSV import need no account.
 - **"Today" is the visitor's calendar day.** The browser sends `X-Client-Date`; `backend/plainsight/clock.py` uses it when it is within a day of the server's date. Never call `date.today()` for a user-facing date.
 - **The product's name and contact live in `frontend/src/brand.ts`** (a rename is under way: see `docs/naming.md`). Contact: support@gaoyuan.work.
@@ -21,7 +21,7 @@ Live at https://plainsight.gaoyuan.work. Read `HANDOFF.md` ("Start here") before
 1. Branch from `main` (or the branch named in `HANDOFF.md`); one workstream per branch or worktree.
 2. Tests must stay green:
    - `cd backend && ruff check && python3 -m pytest -q` (722 tests; ruff runs the pyflakes rules in `backend/ruff.toml`)
-   - `cd frontend && npx tsc -b && npm run build && npx playwright test --trace off` (170 tests; needs the build)
+   - `cd frontend && npx tsc -b && npm run build && npx playwright test --trace off` (171 tests; needs the build)
 3. Add a test with every behaviour change. Never skip or delete a test to get green.
 4. Commit, push, then deploy that pushed commit to production. Deploys are git revisions, so roll back by redeploying an older SHA. See "Deploy" in `HANDOFF.md`.
 5. Check the live site (`/api/health` should show `ai: true` and `plaid_env: production`).
