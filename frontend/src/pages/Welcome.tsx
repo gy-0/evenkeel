@@ -67,6 +67,7 @@ export default function Welcome(p: {
           <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex">
             <a href="#product" className="hover:text-foreground">{c.nav.how}</a>
             <a href="#calculator" className="hover:text-foreground">{c.nav.calc}</a>
+            <a href={lang === "zh" ? "/zh/cards" : "/cards"} className="hover:text-foreground">{c.nav.cards}</a>
             <a href="#security" className="hover:text-foreground">{c.nav.security}</a>
             <a href="#pricing" className="hover:text-foreground">{c.nav.pricing}</a>
             <a href="#faq" className="hover:text-foreground">{c.nav.faq}</a>
@@ -258,7 +259,7 @@ export default function Welcome(p: {
             <p className="mt-3 max-w-xs text-muted-foreground">{c.footer.blurb}</p>
           </div>
           <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.product}</p><a href="#product" className="block hover:text-foreground">{c.nav.how}</a><a href="#pricing" className="block hover:text-foreground">{c.nav.pricing}</a><a href="#faq" className="block hover:text-foreground">{c.nav.faq}</a></div>
-          <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.explore}</p><button type="button" onClick={toTop} className="block hover:text-foreground">{c.footer.demo}</button><a href="#calculator" className="block hover:text-foreground">{c.nav.calc}</a></div>
+          <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.explore}</p><button type="button" onClick={toTop} className="block hover:text-foreground">{c.footer.demo}</button><a href="#calculator" className="block hover:text-foreground">{c.nav.calc}</a><a href={lang === "zh" ? "/zh/cards" : "/cards"} className="block hover:text-foreground">{c.nav.cards}</a></div>
           <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.legal}</p><a href={zh ? "/zh/privacy" : "/privacy"} className="block hover:text-foreground">{c.footer.privacy}</a><a href={zh ? "/zh/terms" : "/terms"} className="block hover:text-foreground">{c.footer.terms}</a><a href={`mailto:${SUPPORT_EMAIL}`} className="block hover:text-foreground">{c.footer.contact}</a></div>
         </div>
       </footer>

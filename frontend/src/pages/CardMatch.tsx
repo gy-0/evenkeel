@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowUpRight, Plane } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Plane, Share2 } from "lucide-react";
 import { postJson, type CardPick } from "@/api";
 import { BRAND } from "@/brand";
 import { Brand } from "@/components/Brand";
@@ -60,16 +60,41 @@ function BucketField({ label, hint, value, onChange, zh }: { label: string; hint
   );
 }
 
+/** The whole question lives in the URL (?c=us&g=500&d=200&o=1200&t=good) so a shared link re-asks it. */
+function readUrl(): { country: "us" | "ca"; tier: string; spend: Record<string, number>; asked: boolean } {
+  const q = new URLSearchParams(window.location.search);
+  const spend: Record<string, number> = { groceries: 500, dining: 200, other: 1200 };
+  let asked = false;
+  const keys: Record<string, string> = { g: "groceries", d: "dining", f: "gas", v: "travel", r: "rent", o: "other" };
+  for (const [short, bucket] of Object.entries(keys)) {
+    const v = Number(q.get(short));
+    if (v > 0 && v < 100000) { spend[bucket] = Math.round(v); asked = true; }
+  }
+  const tier = TIERS.some((t) => t.key === q.get("t")) ? (q.get("t") ?? "") : "";
+  return { country: q.get("c") === "ca" ? "ca" : "us", tier, spend, asked };
+}
+
 export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
   const zh = lang === "zh";
-  const [country, setCountry] = useState<"us" | "ca">("us");
-  const [tier, setTier] = useState("");
-  const [spend, setSpend] = useState<Record<string, number>>({ groceries: 500, dining: 200, other: 1200 });
+  const initial = useMemo(readUrl, []);
+  const [country, setCountry] = useState<"us" | "ca">(initial.country);
+  const [tier, setTier] = useState(initial.tier);
+  const [spend, setSpend] = useState<Record<string, number>>(initial.spend);
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [out, setOut] = useState<MatchResult | null>(null);
   const cur = country === "us" ? "USD" : "CAD";
   const total = Object.values(spend).reduce((a, b) => a + b, 0);
+
+  const writeUrl = () => {
+    const keys: Record<string, string> = { groceries: "g", dining: "d", gas: "f", travel: "v", rent: "r", other: "o" };
+    const q = new URLSearchParams();
+    q.set("c", country);
+    if (tier) q.set("t", tier);
+    for (const [bucket, short] of Object.entries(keys)) if (spend[bucket] > 0) q.set(short, String(spend[bucket]));
+    window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
+  };
 
   const run = async () => {
     setBusy(true); setErr("");
@@ -77,9 +102,23 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
       const buckets = Object.fromEntries(Object.entries(spend).filter(([, v]) => v > 0));
       const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer: false });
       setOut(res);
+      writeUrl();
     } catch (e) {
       setErr(zh ? "暂时算不出来，请稍后再试。" : "The matcher couldn't answer just now. Try again in a moment.");
     } finally { setBusy(false); }
+  };
+
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (initial.asked && !autoRan.current) { autoRan.current = true; void run(); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard is a courtesy; the url in the bar already carries the question */ }
   };
 
   const best = out?.cards.find((c) => c.id === out.best_year1) ?? out?.cards[0];
@@ -224,6 +263,10 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                     <a href={home} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
                       {zh ? "免费开始" : "Start free"}<ArrowUpRight className="size-4" />
                     </a>
+                    <button type="button" onClick={share} data-testid="match-share"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-full border border-background/30 px-5 text-sm opacity-90 transition-opacity hover:opacity-100">
+                      <Share2 className="size-4" />{copied ? (zh ? "链接已复制" : "Link copied") : (zh ? "分享这个结果" : "Share this answer")}
+                    </button>
                   </div>
                 </div>
 

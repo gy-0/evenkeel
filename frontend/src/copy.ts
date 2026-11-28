@@ -2,7 +2,7 @@
 export type Lang = "en" | "zh";
 
 const en = {
-  nav: { how: "How it works", calc: "Calculator", security: "Privacy", pricing: "Pricing", faq: "FAQ", signIn: "Sign in", signOut: "Sign out", connect: "Connect a bank", other: "中文" },
+  nav: { how: "How it works", calc: "Calculator", security: "Privacy", pricing: "Pricing", faq: "FAQ", signIn: "Sign in", signOut: "Sign out", connect: "Connect a bank", other: "中文", cards: "Card matcher" },
   hero: {
     h: "Know what's safe to spend.",
     sub1: "Every bank in one place, and one honest number: what you can spend before money comes in next.",
@@ -88,7 +88,7 @@ const en = {
 };
 
 const zh: typeof en = {
-  nav: { how: "怎么用", calc: "计算器", security: "隐私", pricing: "价格", faq: "常见问题", signIn: "登录", signOut: "退出", connect: "连接银行", other: "EN" },
+  nav: { how: "怎么用", calc: "计算器", security: "隐私", pricing: "价格", faq: "常见问题", signIn: "登录", signOut: "退出", connect: "连接银行", other: "EN", cards: "信用卡匹配" },
   hero: {
     h: "能花多少，一眼就知道。",
     sub1: "所有银行放在一处，只给你一个诚实的数字：下一笔钱进来之前，你能放心花多少。",
