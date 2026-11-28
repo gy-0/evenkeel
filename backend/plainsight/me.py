@@ -145,7 +145,8 @@ def build(u: dict) -> dict:
 
 
 def _month() -> str:
-    return date.today().isoformat()[:7]
+    """The month an Ask counts against: the server's, so the visitor's date can't reopen a used-up allowance."""
+    return clock.server_today().isoformat()[:7]
 
 
 def _asks_used(user_id: str) -> int:

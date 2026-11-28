@@ -131,3 +131,18 @@ def test_money_is_formatted_in_one_place():
                     and isinstance(node.value.right, ast.Constant) and node.value.right.value == 100):
                 stray.append(f"{p.name}:{node.lineno}")
     assert not stray, f"hand-formatted money at {stray}; use explain.money"
+
+
+def test_today_comes_from_the_clock():
+    """"Today" is the visitor's calendar day (clock.today) or, for accounting, the server's (clock.server_today).
+    Nothing else reads the system date, so no screen can quietly show the server's UTC day."""
+    readers = {"date": {"today"}, "datetime": {"now", "today", "utcnow"}}
+    found = []
+    for path in sorted(PKG.glob("*.py")):
+        if path.name == "clock.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
+                    and node.func.attr in readers.get(node.func.value.id, ())):
+                found.append(f"{path.name}:{node.lineno}")
+    assert not found, f"read the date through clock.today() or clock.server_today(): {found}"

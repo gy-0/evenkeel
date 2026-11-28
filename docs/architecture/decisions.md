@@ -98,3 +98,14 @@ annotations correctly. No style rules: they would churn every file for no change
 **Done.** All 35 fixed. Unused locals were read before deleting; none hid a missing step. One test kept its check
 as an assertion (`inc_txn` asserted the fixture has an income row; now `assert any(...)`).
 **Guard.** CI step "Lint backend" (`ruff check` in backend/).
+
+## ADR-009 · Today comes from the clock (2026-11-28)
+**Context.** AGENTS.md says "today" is the visitor's calendar day (`clock.today()`), but nothing enforced it. Two
+modules read the system date directly: `overview.build` fell back to `date.today()` when there were no transactions
+(a user-facing date, so the visitor's should win), and `me._month` used it for the month an Ask counts against.
+**Decision.** Two named readings of the date, both in clock.py: `clock.today()` for anything a person sees, and
+`clock.server_today()` for accounting that a visitor's date must not move. The Ask allowance stays on the server's
+month on purpose: with the visitor's date, someone could reopen a used-up month on the last evening of it.
+**Done.** overview's fallback uses `clock.today()`; `me._month` uses `clock.server_today()` (same value as before).
+**Guard.** `test_architecture.py::test_today_comes_from_the_clock`: no `date.today()` or `datetime.now/today/utcnow`
+outside clock.py.

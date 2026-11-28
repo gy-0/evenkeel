@@ -28,7 +28,14 @@ def set_client_date(header: str | None) -> None:
 
 
 def today() -> date:
+    """The visitor's calendar day: use this for anything a person sees."""
     return _client_date.get() or date.today()
 
 
-__all__ = ["set_client_date", "today", "timedelta"]
+def server_today() -> date:
+    """The server's (UTC) day, whoever is asking: for accounting that a visitor's date must not move, such as the
+    month an Ask counts against. Nothing a person reads as "today" uses it."""
+    return date.today()
+
+
+__all__ = ["server_today", "set_client_date", "today", "timedelta"]

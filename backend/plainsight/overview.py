@@ -7,7 +7,7 @@ import statistics
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import logos
+from . import clock, logos
 from .credit import health as credit_health
 from .explain import money as fmt
 from .merchants import info as merchant_info
@@ -26,7 +26,7 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
 
     `settings` carries the user's own choices for the safe-to-spend number: {"hidden": [bill keys], "tax": {...},
     "cushion_months": float}. Anything missing is worked out from the data (see `safe_to_spend`)."""
-    as_of = as_of or max((date.fromisoformat(t["date"]) for t in txns), default=date.today())
+    as_of = as_of or max((date.fromisoformat(t["date"]) for t in txns), default=clock.today())
     all_accts = {a["id"]: {**a, "group": group_of(a), "currency": a.get("currency") or currency} for a in accounts}
     for t in txns:
         t["category_name"] = CATEGORY_NAMES.get(t["category"], "Other")
