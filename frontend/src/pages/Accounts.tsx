@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import BalanceHeader from "@/components/BalanceHeader";
 import { useAppLang } from "@/i18n";
 import { merchantName, subtypeZh } from "@/lib/zh";
-import { themeColor } from "@/design";
+import { themeColor } from "@/theme";
 
 const GROUPS = [
   { id: "cash", name: "Cash", zh: "现金", color: "var(--grp-cash, #10b981)" }, { id: "investments", name: "Investments", zh: "投资", color: "var(--grp-inv, #0ea5a8)" },

@@ -69,6 +69,14 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   byte-identical on 18 questions; guard on advisor's facts. The sweep also found two Chinese category tables that
   ADR-003 should have removed: `alerts.CAT_ZH` (unused since batch 3) and `review.CATEGORY_ZH` (an identical copy);
   both gone, and the ADR-003 test now fails on any backend module but money.py spelling a category's Chinese.
+- **Batch 26 · leftovers.** A backend check now fails on module-level constants nothing reads (ruff can't see them);
+  it found `logos.DOMAINS`, an allow-list an older logo route used. `design.ts` (named for the old design switch)
+  held only `themeColor`, which moves to `theme.ts`.
+- **Batch 27 · frontend edges.** `api.analyze()` (the paycheck engine's endpoint, which no screen calls since the
+  paycheck views were retired) and the seven types only it used are deleted (−65 lines). The map's frontend table now
+  names every module and corrects "pages fetch nothing" (a panel may load its own small data through api.ts).
+  Guards: an export nothing names fails the build; `fetch` outside api.ts / auth.ts / analytics.ts fails the build;
+  a top-level or lib/ module missing from the map fails the build.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -106,6 +114,13 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 - **Landing calculator (`FreeTools.safeToSpend`).** It recomputes safe to spend in the browser on numbers the visitor
   types; it is a public demo of the formula and `landing.spec.ts` pins it to the backend's definition.
 
+- **Generating api.ts from the backend.** The ideal single source for the wire contract, but the routes return plain
+  dicts, not response models, so OpenAPI can't describe them yet. Until then the contract is held by contract tests on
+  the values that drift (category and cadence names, brand, the stored default name, every card's Chinese) and by the
+  e2e suite reading real responses. Adding response models is a large change worth its own plan.
+- **Logging and observability.** One logger per module, no prints, one handler that logs unhandled errors with the
+  path; model and webhook failures are logged and fall back. Nothing to unify.
+
 ## Waiting for the owner
 - **Merge to `main` and deploy the batches.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except
   that Ask's Chinese answers now use the screens' category names, and non-USD/CAD amounts read "EUR 12"). `main` has not moved, so it is a fast-forward.
@@ -121,3 +136,7 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   neighbours, `EASE_OUT_QUINT` (safe-to-spend card, page fade, rings) and `EASE_OUT_STRONG` (needs-you rows, account
   sheet). Folding them into one makes motion consistent but changes how those screens feel; a before/after recording
   can be made first. It is then one edit in `frontend/src/lib/motion.ts`.
+- **Retire `/api/analyze` (the paycheck engine's endpoint)?** No screen calls it since the paycheck views were retired
+  (`ia.spec.ts` asserts "no Paycheck anywhere"); the landing page reads the engine through `/api/demo_snapshot`.
+  It is still public and unauthenticated (rate-limited for model use, ADR-017). Removing it would also let
+  `service.run`'s explanation path and its tests go. It is an API removal, so it waits for you.

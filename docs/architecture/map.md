@@ -19,14 +19,20 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | Members and HTTP | `auth` · `billing` · `me` · `jobs` · `app` | passkeys, Plus billing, member routes, webhooks and cron, and `app` (the HTTP entry; nothing imports it) |
 
 ## Frontend (`frontend/src/`)
+`check-architecture.mjs` fails if a top-level module or a `lib/` module exists that this table doesn't name.
+
 | Part | Owns |
 |---|---|
-| `App.tsx` | the session: which source is loaded, the overview data, navigation; pages receive `d: Overview` and callbacks |
-| `api.ts` | the wire contract (types for every response) and the fetch helpers |
-| `pages/` | one file per destination section; no data fetching of their own beyond what `App` hands them |
-| `components/` | product components; `components/ui/` shadcn primitives; `components/fx/` motion primitives (adapted from MIT libraries, credited in each file) |
-| `format.ts` · `i18n.ts` · `copy.ts` | money and date formatting, category names in Chinese (matched to the backend by a test), language, landing copy |
-| `index.css` | the one design (ink and paper), its tokens and component styling |
+| `main.tsx` · `App.tsx` | the entry; the session: which source is loaded, the overview data, navigation. Pages get `d: Overview` and callbacks |
+| `Ask.tsx` | Ask: the conversation, answer cards, memory chips |
+| `api.ts` | the wire contract (types for every response) and the request helpers; with `auth.ts` (passkeys) and `analytics.ts` (its own endpoint), the only code that calls `fetch` |
+| `pages/` · `components/` | one file per destination section; product components, `components/ui/` shadcn primitives, `components/fx/` motion primitives (adapted from MIT libraries, credited in each file). The overview comes from `App`; a panel may load its own small data (settings, notifications, a merchant's details) through `api.ts` |
+| `format.ts` · `lib/zh.ts` | money (`symbol`, `money`, `compact`) and dates as text; category names in Chinese (matched to the backend by a test); Chinese for data values such as cadences and account types (cadences matched to the backend by a test) |
+| `i18n.ts` · `copy.ts` | the interface language; the landing page's copy |
+| `brand.ts` | the product's name, site and contact, and the stored default member name (ADR-016) |
+| `theme.ts` · `index.css` · `lib/motion.ts` | light, dark or system and concrete theme colours; the one design (ink and paper) and its tokens; the named easing curves |
+| `safe.ts` · `plus.ts` · `notify.ts` | a visitor's own tax and cushion settings; the way to Plus checkout; one-off confirmations (Sonner) |
+| `lib/utils.ts` | `cn()`, the class-name joiner shadcn components use |
 
 Enforced: `frontend/scripts/check-architecture.mjs` (in `npm run build`) and `backend/tests/test_architecture.py`.
 Decisions: `decisions.md`. Work in progress and the task pool: `progress.md`.

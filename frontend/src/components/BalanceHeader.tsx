@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { day, money, symbol } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { themeColor } from "@/design";
+import { themeColor } from "@/theme";
 
 export const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "All"] as const;
 export type Range = (typeof RANGES)[number];

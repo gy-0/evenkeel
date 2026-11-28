@@ -70,6 +70,25 @@ rule("ADR-016", "use BRAND / SITE / SUPPORT_EMAIL from brand.ts",
 rule("ADR-021", "use EASE_OUT (or its neighbours) from lib/motion.ts",
   (rel, src) => rel === "lib/motion.ts" || !/\.tsx?$/.test(rel) ? []
     : [...src.matchAll(/\[\s*0?\.\d+\s*,\s*[\d.]+\s*,\s*0?\.\d+\s*,\s*[\d.]+\s*\]/g)].map((m) => `hand-written easing curve ${m[0]}`));
+// ADR-014, one level down: an export nothing else names is dead (shadcn primitives in ui/ keep their full API).
+{
+  const all = files.filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(f, "utf8")).join("\n");
+  rule("ADR-014", "delete code that nothing uses",
+    (rel, src) => rel.startsWith("components/ui/") || !/\.tsx?$/.test(rel) ? []
+      : [...src.matchAll(/^export (?:async )?(?:function|const|let|class|type|interface|enum) ([A-Za-z_]\w*)/gm)]
+        .filter((m) => (all.match(new RegExp(`\\b${m[1]}\\b`, "g")) || []).length === 1).map((m) => `exports ${m[1]}, which nothing uses`));
+}
+// The network is reached through api.ts (and auth.ts for passkeys, analytics.ts for its own endpoint), so every
+// request carries the visitor's date and errors have one shape.
+rule("network", "call the server through api.ts (getJson / postJson)",
+  (rel, src) => ["api.ts", "auth.ts", "analytics.ts"].includes(rel) || !/\.tsx?$/.test(rel) ? []
+    : /(?<![\w.])fetch\(/.test(src) ? ["calls fetch() directly"] : []);
+// The map names every top-level module and every lib/ module (docs/architecture/map.md), as it does on the backend.
+{
+  const map = readFileSync(new URL("../../docs/architecture/map.md", import.meta.url), "utf8").split("## Frontend")[1] ?? "";
+  rule("map", "name the module in docs/architecture/map.md (what it owns)",
+    (rel) => /^(lib\/)?[\w-]+\.tsx?$/.test(rel) && !rel.endsWith(".d.ts") && !map.includes("`" + rel + "`") ? ["is not on the architecture map"] : []);
+}
 // State map: every key this app keeps in the browser is listed, with its owner, in docs/architecture/state.md.
 {
   const map = readFileSync(new URL("../../docs/architecture/state.md", import.meta.url), "utf8");
