@@ -86,7 +86,7 @@ def health(o: dict, txns: list[dict]) -> dict:
         {"label": f"Average monthly income ({p['months']} mo)", "value": m(p["income_cents"])},
         {"label": "Average monthly spending", "value": m(p["spending_cents"])},
         {"label": "Of which essentials", "value": m(p["essentials_cents"])},
-        {"label": "Left over per month", "value": ("−" if p["surplus_cents"] < 0 else "") + m(abs(p["surplus_cents"]))},
+        {"label": "Left over per month", "value": m(p["surplus_cents"])},
     ]
     if p["savings_rate"] is not None:
         facts.append({"label": "Savings rate", "value": f"{p['savings_rate']}%"})
@@ -151,7 +151,7 @@ def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None
 
     facts = [{"label": "You asked about", "value": m(amount)},
              {"label": f"Safe to spend until {until}", "value": m(safe_cents)},
-             {"label": "Usually left over per month", "value": ("−" if p["surplus_cents"] < 0 else "") + m(abs(p["surplus_cents"]))}]
+             {"label": "Usually left over per month", "value": m(p["surplus_cents"])}]
     reasons: list[str] = []
 
     cushion_after = round((cash - amount) / p["essentials_cents"], 1) if p["essentials_cents"] > 0 else None

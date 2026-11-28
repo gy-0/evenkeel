@@ -225,3 +225,12 @@ What old browsers still need stays: on sign-in their saved connections move into
 `account_required` for stale pages.
 **Guard.** `check-architecture.mjs` (state-map rule) fails on a browser storage key state.md doesn't list;
 `test_architecture.py::test_every_table_is_on_the_state_map` does the same for database tables.
+
+## ADR-020 · One minus sign across the stack (2026-11-28)
+**Context.** After ADR-013 every screen printed negative money with the typographic "−", but the backend's
+`explain.money` printed "-", so Ask's answers, alerts and the digest read "-$50" beside a screen reading "−$50", and
+two places in `advisor` added "−" by hand around `m(abs(x))` to get the screen's look.
+**Decision.** `explain.money` prints "−", like `format.money`. Ask's number guard (`explain.NUM`) reads digits only,
+so it is unaffected, and nothing parses the sign back out of text. Signed figures that also show "+" keep writing
+their sign explicitly.
+**Guard.** `tests/test_explain.py` pins "−C$50"; ADR-007's guard keeps formatting in explain.py.

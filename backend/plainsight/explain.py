@@ -16,7 +16,7 @@ NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 def money(cents: int, currency: str = "USD", places: str = "auto") -> str:
     """The one money formatter. places: "auto" shows cents only when there are some ($1,234.50, $12), "cents" always
     shows them ($12.00), "whole" rounds to dollars ($1,235). Ask's number guard reads these forms (agent.NUM)."""
-    sign = "-" if cents < 0 else ""
+    sign = "−" if cents < 0 else ""   # the typographic minus, as every screen shows it
     cents = abs(cents)
     prefix = "C$" if currency == "CAD" else "$" if currency in ("USD", "") else f"{currency} "
     if places == "whole":

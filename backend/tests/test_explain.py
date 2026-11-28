@@ -9,7 +9,7 @@ def test_money_places():
     assert explain.money(120000) == "$1,200"                       # auto: no cents when there are none
     assert explain.money(120000, places="cents") == "$1,200.00"
     assert explain.money(123450, places="whole") == "$1,235"        # half up
-    assert explain.money(-5000, "CAD") == "-C$50"
+    assert explain.money(-5000, "CAD") == "−C$50"           # the typographic minus, as on every screen
     assert explain.money(1200, "EUR") == "EUR 12"
 
 

@@ -57,6 +57,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   timeout; failures fall back to rules/templates or a clear error), frontend data access (all through api.ts).
 - **Batch 21 · state map (ADR-019).** `state.md` maps tables, caches, limits and browser keys to owners; the dead
   browser-held `"plaid"` source is removed. Guards on both sides.
+- **Batch 22 · one minus sign across the stack (ADR-020).** The backend prints "−" like the screens; `advisor`'s two
+  hand-built signs become `m(x)`. Closes the pool's "cross-stack money formatting" item.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
