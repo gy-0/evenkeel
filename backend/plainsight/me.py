@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, or_, select, update
 
 from . import clock
-from . import ai, alerts, ask, enrich, money, plaid, store, vault
+from . import ai, alerts, ask, cards, enrich, money, plaid, store, vault
 from .auth import current_user, public_user
 from . import overview
 from . import safe
@@ -117,7 +117,8 @@ def build(u: dict) -> dict:
     freshness = {r["institution"]["id"]: {"synced_at": r.get("synced_at"),
                                           **({"stale": {"code": str(r.get("error") or "item_error").split(":")[0]}} if r["status"] == "error" else {})}
                  for r in rows}
-    settings = {"hidden": prefs.get("hidden", []), "tax": safe.clean_tax(prefs.get("tax")), "cushion_months": safe.clean_cushion_months(prefs.get("cushion_months"))}
+    settings = {"hidden": prefs.get("hidden", []), "tax": safe.clean_tax(prefs.get("tax")), "cushion_months": safe.clean_cushion_months(prefs.get("cushion_months")),
+                "card_profile": cards.clean_profile(prefs.get("card_profile"))}
     o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings, limit_key=u["id"]) if fetched else \
         overview.build([], [], [], "USD", clock.today(), settings=settings)
     for i in o.get("institutions", []):
@@ -132,6 +133,7 @@ def build(u: dict) -> dict:
     o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", []),
                   # The member's own safe-to-spend settings; None means "worked out from the data" (see cash.safe).
                   "tax": settings["tax"], "cushion_months": settings["cushion_months"],
+                  "card_profile": settings["card_profile"],
                   "dismissed_attention": prefs.get("dismissed_attention", []),
                   # What the member asked Plainsight to remember: visible, editable, deletable. Never inferred.
                   "memory": clean_list(prefs.get("memory"))}
@@ -306,6 +308,8 @@ class Prefs(BaseModel):
     # Safe-to-spend settings. Sending null resets to "work it out from my data".
     tax: dict | None = None             # {"self_employed": true | false | null, "rate_pct": 0-60}
     cushion_months: float | None = Field(default=None, ge=0, le=6)
+    # The member's own answers about their credit standing, for card recommendations.
+    card_profile: dict | None = None
     memory_add: str | None = Field(default=None, max_length=140)   # one fact to remember
     memory_remove: str | None = Field(default=None, max_length=40)  # its id
 
@@ -371,6 +375,12 @@ def my_prefs(req: Prefs, request: Request):
             p.pop("cushion_months", None)
         else:
             p["cushion_months"] = months
+    if "card_profile" in req.model_fields_set:
+        prof = cards.clean_profile(req.card_profile)
+        if prof is None:
+            p.pop("card_profile", None)
+        else:
+            p["card_profile"] = prof
     if req.memory_add or req.memory_remove:
         items = clean_list(p.get("memory"))
         if req.memory_remove:

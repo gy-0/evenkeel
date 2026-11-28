@@ -10,7 +10,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | Layer | Modules | Owns |
 |---|---|---|
 | Foundation | `brand` · `config` · `errors` · `clock` · `limits` · `models` · `logos` · `memory` · `ai` · `store` · `vault` · `webpush` | the product's name and site, settings, the one error-response shape, hourly caps, "today", shared types, logo lookup, remembered facts, the LLM client, persistence, token sealing, push |
-| Primitives | `money` · `merchants` · `classify` · `explain` · `engine` · `credit` | categories (with `CATEGORY_NAMES_ZH`), accounts, recurring bills, Plaid conversion; merchant sites; money and date text; the paycheck engine; the credit check-up |
+| Primitives | `money` · `merchants` · `classify` · `explain` · `engine` · `credit` · `cards` | categories (with `CATEGORY_NAMES_ZH`), accounts, recurring bills, Plaid conversion; merchant sites; money and date text; the paycheck engine; the credit check-up; the card catalogue and its valuation on real spending |
 | Sources | `plaid` · `csvimport` · `synthetic` · `households` · `enrich` | turning a bank feed, a CSV or a demo household into accounts and transactions (demo households are categorised by `money`); looking up clean display names and site icons for unrecognised outflow merchants |
 | Analyses | `advisor` · `plan` · `review` · `alerts` · `digest` · `service` · `evals` · `widgets` | spending profile and purchase judgement, paychecks and the 30-day forecast, monthly review and moves, alerts, the weekly email, the demo/CSV paycheck pipeline and its evals, answer cards |
 | Safe to spend | `safe` | **the** definition of safe to spend (AGENTS.md); everything reads it, nothing recomputes it |
@@ -31,7 +31,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `i18n.ts` · `copy.ts` | the interface language; the landing page's copy |
 | `brand.ts` | the product's name, site and contact, and the stored default member name (ADR-016) |
 | `theme.ts` · `index.css` · `lib/motion.ts` | light, dark or system and concrete theme colours; the one design (ink and paper) and its tokens; the named easing curves |
-| `safe.ts` · `plus.ts` · `notify.ts` | a visitor's own tax and cushion settings; the way to Plus checkout; one-off confirmations (Sonner) |
+| `safe.ts` · `plus.ts` · `notify.ts` · `cards.ts` | a visitor's own tax and cushion settings; the way to Plus checkout; one-off confirmations (Sonner); the visitor's declared credit profile for card picks |
 | `lib/utils.ts` | `cn()`, the class-name joiner shadcn components use |
 
 Enforced: `frontend/scripts/check-architecture.mjs` (in `npm run build`) and `backend/tests/test_architecture.py`.

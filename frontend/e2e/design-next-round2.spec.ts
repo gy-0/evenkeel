@@ -17,7 +17,7 @@ test("credit (next): a gauge, a tile per factor and each card drawn as a card, f
   const credit = page.getByTestId("credit-health");
   await expect(credit).toBeVisible();
   await expect(page.getByTestId("credit-utilization")).toHaveText(classic);
-  await expect(credit.getByText("Excellent")).toBeVisible();
+  await expect(credit.getByText(/^Excellent\./)).toBeVisible();
   await expect(credit.locator("li[data-status]")).toHaveCount(3);
   await expect(credit.getByText("On track").first()).toBeVisible();
   await expect(credit.getByText("Blue Cash Preferred")).toBeVisible();

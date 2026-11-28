@@ -17,6 +17,7 @@ import { fetchMe, signOut } from "./auth";
 import { applyTheme } from "./theme";
 import type { GoalSpec, Member, MemoryFact, SafeSettings } from "./api";
 import { DEFAULT_TAX_RATE, localSafeSettings, safeOf, safeSettingsOf, saveLocalSafeSettings } from "./safe";
+import { cardProfileOf, localCardProfile, saveLocalCardProfile, type CardProfile } from "./cards";
 // Pages beyond the first screen load on demand, so the landing page and Overview arrive first. Once the app is
 // showing, the rest are fetched in the background, so switching to any page never waits on the network.
 const PAGES = {
@@ -53,9 +54,10 @@ const STORE = "plainsight.connections.v1";
 const LINK_REASON = "Create your account first. Your bank link is kept sealed with your account, never in this browser.";
 const LINK_REASON_ZH = "先创建账户。银行连接会加密保存在你的账户里，不留在这个浏览器。";
 function sourceBody(src: Source): Record<string, unknown> {
-  // Taxes and the cushion ride along as optional fields; a backend that doesn't know them yet ignores them.
-  const goals = localGoals(), safe = localSafeSettings();
-  const extra = { goals, ...(safe.tax ? { tax: safe.tax } : {}), ...(safe.cushion_months !== undefined ? { cushion_months: safe.cushion_months } : {}) };
+  // Taxes, the cushion and the card profile ride along as optional fields; a backend that doesn't know them yet ignores them.
+  const goals = localGoals(), safe = localSafeSettings(), profile = localCardProfile();
+  const extra = { goals, ...(safe.tax ? { tax: safe.tax } : {}), ...(safe.cushion_months !== undefined ? { cushion_months: safe.cushion_months } : {}),
+    ...((profile.credit_tier || profile.newcomer) ? { card_profile: profile } : {}) };
   return src.kind === "demo" ? { source: "demo", persona_id: src.persona_id, ...extra }
     : src.kind === "csv" ? { source: "csv", csv_text: src.csv_text, ...extra } : {};
 }
@@ -118,6 +120,7 @@ export default function App() {
   const [planView, setPlanView] = useState<PlanView>("cushion");
   const [askOpened, setAskOpened] = useState(false);
   const [safeLocal, setSafeLocal] = useState<SafeSettings>(localSafeSettings);
+  const [profileTick, setProfileTick] = useState(0);  // bump after a card-profile save so the screen re-reads it
   const [hidden, setHidden] = useState<string[]>(hiddenRecurring);
   const [activityAccount, setActivityAccount] = useState<string | null>(null);
   const [activityQuery, setActivityQuery] = useState<string | null>(null);
@@ -352,6 +355,15 @@ export default function App() {
     else if (source) await load(source, null);
   };
 
+  // Their own answers about their credit standing: the same storage split as taxes and the cushion.
+  const updateCardProfile = async (patch: CardProfile) => {
+    const next = { ...cardProfileOf(data), ...patch };
+    saveLocalCardProfile(next);
+    setProfileTick((n) => n + 1);
+    if (source?.kind === "account") await savePrefs({ card_profile: next.credit_tier || next.newcomer ? next : null });
+    else if (source) await load(source, null);
+  };
+
   const addGoalRaw = (g: GoalSpec) => {
     if (source?.kind === "account") { savePrefs({ goals: [...(data?.prefs?.goals ?? []), { ...g, id: crypto.randomUUID() }] }); return; }
     localStorage.setItem(GOALS, JSON.stringify([...localGoals(), { ...g, id: crypto.randomUUID() }]));
@@ -565,6 +577,7 @@ export default function App() {
               onCategory={(cat) => showTransactions({ category: cat })} onSearchTxn={(q) => showTransactions({ query: q })} />} />}
           {tab === "plan" && <Plan d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
             onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
+            cardProfile={cardProfileOf(data)} profileKey={profileTick} onCardProfile={updateCardProfile}
             planner={<Planner d={data} onAsk={askAbout} />} />}
           {askOpened && askBody && (
             <div hidden={tab !== "ask"}>

@@ -75,11 +75,15 @@ export type Overview = {
   attention?: Attention[];
   review?: ReviewData;
   credit?: CreditHealth;
+  /** Card recommendations valued on this household's real spending (backend cards.py); every figure computed by code. */
+  card_picks?: CardPicks | null;
   /** Each merchant's website and manage link, keyed by merchant name, so a transaction opens with them at once. */
   merchant_sites?: Record<string, { domain: string; website: string; name?: string; manage_url?: string; manage_label?: string; phone?: string; tip?: string }>;
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
   prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[];
-    tax?: TaxSetting | null; cushion_months?: number | null; memory?: MemoryFact[] };
+    tax?: TaxSetting | null; cushion_months?: number | null; memory?: MemoryFact[];
+    /** The member's own answers about their credit standing (credit tier, newcomer), for card recommendations. */
+    card_profile?: { credit_tier?: "excellent" | "good" | "fair" | "limited"; newcomer?: boolean } | null };
 };
 
 /** One fact the user asked Plainsight to remember. Visible and editable; never inferred, never input to a calculation. */
@@ -185,6 +189,29 @@ export async function postJson<T>(url: string, body: unknown, method = "POST"): 
 
 /** What the person told Plainsight about taxes and the cushion; sent as optional overview and Ask request fields. */
 export type SafeSettings = { tax?: { self_employed: boolean; rate_pct: number }; cushion_months?: number };
+
+/** One card's value on the household's real spending: rewards minus fees, in integer cents. */
+export type CardPick = {
+  id: string; name: string; issuer: string; network: string;
+  annual_fee_cents: number; fx_fee_pct: number; reward_kind: "cash" | "points" | "hybrid"; credit_tier: string;
+  min_income_cents: number | null;
+  rewards_annual_cents: number; fee_cents: number; value_annual_cents: number;
+  welcome_bonus_cents: number; value_year1_cents: number; fee_waived_year1: boolean;
+  welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string } | null;
+  buckets: Record<string, { spend_annual_cents: number; rate_pct: number; reward_annual_cents: number }>;
+  reason_en: string; reason_zh: string;
+  notes: string; newcomer_notes: string; exclusions: string;
+  /** Why this card is unlikely for this household: "income" below the card's requirement, "credit" file too thin. */
+  ineligible?: string[];
+  logo?: string | null; website?: string | null;
+};
+export type CardPicks = {
+  country: "us" | "ca"; months_observed: number; thin_history: boolean; profiled?: boolean; show_newcomer?: boolean;
+  monthly_buckets: Record<string, number>;
+  cards: CardPick[];
+  best_year1: string | null; best_ongoing: string | null; best_no_fee: string | null;
+  newcomer_picks: CardPick[];
+};
 
 /** A credit check-up from linked accounts (backend credit.py): no score, nothing guessed. */
 export type CreditFactor = { id: string; status: "good" | "watch" | "act"; title: string; title_zh: string; detail: string; detail_zh: string };

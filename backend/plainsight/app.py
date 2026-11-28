@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 import uuid
 
-from . import ai, alerts, config, clock, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, synthetic, vault
+from . import ai, alerts, cards, config, clock, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
@@ -285,9 +285,12 @@ class OverviewRequest(BaseModel):
     # Safe-to-spend settings: {"self_employed": true | false | null (detect), "rate_pct": 0-60} and a cushion of 0-6 months.
     tax: dict | None = None
     cushion_months: float | None = Field(default=None, ge=0, le=6)
+    # The visitor's own answers about their credit standing, for card recommendations.
+    card_profile: dict | None = None
 
     def safe_settings(self) -> dict:
-        return {"hidden": list(self.hidden), "tax": safe.clean_tax(self.tax), "cushion_months": safe.clean_cushion_months(self.cushion_months)}
+        return {"hidden": list(self.hidden), "tax": safe.clean_tax(self.tax), "cushion_months": safe.clean_cushion_months(self.cushion_months),
+                "card_profile": cards.clean_profile(self.card_profile)}
 
 
 class TokenRequest(BaseModel):

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Compass, Landmark, Umbrella } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GoalSpec, Overview, SafeSettings, SafeToSpend } from "@/api";
+import type { CardProfile } from "@/cards";
 import ActionPlanCard from "@/components/ActionPlanCard";
 import CreditHealth from "@/components/CreditHealth";
 import { PLAN_VIEWS, PageHeader, PageHeaderOverride, SubNav, type PlanView, type Tab } from "@/components/AppShell";
@@ -32,10 +33,11 @@ function suggestGoals(d: Overview): GoalSpec[] {
 }
 
 /** Plan: what to keep aside (cushion and taxes), what to aim for (goals), and what to do next (debt, idle cash, every move). */
-export default function Plan({ d, safe, settings, onSettings, view, onView, onGoal, onRemoveGoal, onAsk, onTab, onRecurring, onCategory, planner }: {
+export default function Plan({ d, safe, settings, onSettings, view, onView, onGoal, onRemoveGoal, onAsk, onTab, onRecurring, onCategory, cardProfile, profileKey, onCardProfile, planner }: {
   d: Overview; safe: SafeToSpend; settings: SafeSettings; onSettings: (s: SafeSettings) => Promise<void> | void; view: PlanView; onView: (v: PlanView) => void;
   onGoal: (g: GoalSpec) => void; onRemoveGoal: (i: number) => void; onAsk: (q: string) => void; onTab: (t: Tab) => void;
   onRecurring?: (key: string) => void; onCategory?: (catName: string) => void; planner: React.ReactNode;
+  cardProfile?: CardProfile; profileKey?: number; onCardProfile?: (p: CardProfile) => Promise<void> | void;
 }) {
   const { zh } = useLang();
   const kicker = zh ? "规划" : "Plan";
@@ -54,7 +56,7 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
       {view === "credit" && (
         <>
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label} />
-          <CreditHealth d={d} zh={zh} onAsk={onAsk} />
+          <CreditHealth d={d} zh={zh} onAsk={onAsk} cardProfile={cardProfile} profileKey={profileKey} onCardProfile={onCardProfile} />
         </>
       )}
       {view === "goals" && (

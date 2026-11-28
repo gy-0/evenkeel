@@ -72,6 +72,7 @@ RULES: tuple[tuple[str, str, str], ...] = (
     (r"chevron|shell|gas|autozone|trimet|presto|uber trip|lyft|parking", "TRANSPORTATION", "TRANSPORTATION_GAS"),
     (r"airbnb|airlines|air canada|delta|united|hotel|expedia", "TRAVEL", "TRAVEL_FLIGHTS"),
     (r"amazon|target|books|indigo|canadian tire|sport chek|best buy|ikea", "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES"),
+    (r"interest charge|interest purchase", "BANK_FEES", "BANK_FEES_INTEREST_CHARGE"),
     (r"fee|overdraft", "BANK_FEES", "BANK_FEES_OTHER_BANK_FEES"),
 )
 

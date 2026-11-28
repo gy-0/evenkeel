@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from . import clock, logos
+from .cards import recommend as card_recommendations
 from .credit import health as credit_health
 from .explain import day, money as fmt
 from .merchants import info as merchant_info
@@ -189,6 +190,7 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     result["forecast"] = forecast(result, home_txns)
     result["review"] = build_review(result, home_txns)
     result["credit"] = credit_health(result, home_txns)
+    result["card_picks"] = card_recommendations(result, home_txns, profile=settings.get("card_profile"))
     # Each merchant's website and manage link, worked out once here (a table lookup), so opening a transaction shows
     # them at once instead of waiting on a second request. Only merchants with something to show are listed.
     sites: dict[str, dict] = {}

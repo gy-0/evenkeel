@@ -12,7 +12,7 @@ storage key exists that this page doesn't list.
 | `ps_passkeys` | a member's passkeys | `auth` | `auth` |
 | `ps_sessions` | signed-in sessions (the `ps_session` cookie) | `auth` | `auth` |
 | `ps_items` | linked banks: the sealed Plaid token (`vault`), sync cursor, status | `me` (link, sync), `jobs` (a Plaid webhook marks an error) | `me`, `jobs` |
-| `ps_prefs` | a member's own settings: hidden bills, edits, rules, goals, tax and cushion, memory, dismissed alerts | `store.set_prefs` (called by `me`) | `store.get_prefs` |
+| `ps_prefs` | a member's own settings: hidden bills, edits, rules, goals, tax and cushion, memory, dismissed alerts, card profile | `store.set_prefs` (called by `me`) | `store.get_prefs` |
 | `ps_notifications` | alerts already raised, so each is sent once | `jobs` | `jobs` |
 | `ps_push` | web-push subscriptions | `jobs` | `jobs` |
 | `ps_usage` | Asks used per member per month (the Plus allowance) | `me` | `me` |
@@ -48,6 +48,7 @@ storage key exists that this page doesn't list.
 | `plainsight.dismissed-attention.v1` | dismissed "needs you" items | `components/NeedsYou.tsx` |
 | `plainsight.month-card.v1` | the month card already seen | `pages/Home.tsx` |
 | `plainsight.safe-settings.v1` | a visitor's tax and cushion settings (members: `ps_prefs`) | `safe.ts` |
+| `plainsight.card-profile.v1` | a visitor's own answers about their credit standing (members: `ps_prefs`) | `cards.ts` |
 | `plainsight.aid` | the anonymous analytics id | `analytics.ts` |
 | `plainsight-link-token` (sessionStorage) | a Plaid Link token across a bank's OAuth redirect | `App.tsx` |
 | `plainsight-web` | not stored: the analytics event source name | `analytics.ts` |
