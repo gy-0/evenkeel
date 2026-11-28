@@ -18,7 +18,7 @@ from .money import counts_as_flow, is_income
 MONTHS = 24
 
 
-def _observed(o: dict, txns: list[dict]) -> dict:
+def observed(o: dict, txns: list[dict]) -> dict:
     """The household's monthly rhythm in integer cents, from the same review profile the planner's sandbox reads,
     so Ask's what-if and the What-if page always tell one story. Falls back to raw transaction averaging when
     the profile is missing."""
@@ -84,7 +84,7 @@ def simulate_debt(balance_cents: int, apr: float, base_payment: int, extra: int)
 def scenario(o: dict, txns: list[dict], kind: str, amount_cents: int = 0, label: str = "") -> dict:
     """One what-if answered in numbers: baseline and scenario lines, the difference, the honest facts."""
     cur = o["currency"]
-    base = _observed(o, txns)
+    base = observed(o, txns)
     out: dict = {"kind": kind, "label": label, "currency": cur,
                  "monthly_income_cents": base["income"], "monthly_spend_cents": base["spend"], "monthly_net_cents": base["net"]}
 

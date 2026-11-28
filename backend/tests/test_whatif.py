@@ -1,7 +1,7 @@
 """The 24-month what-if engine: every projection is simple integer arithmetic on the observed rhythm."""
 from datetime import date
 
-from plainsight import households, overview, whatif
+from plainsight import households, overview
 from plainsight.whatif import project, scenario, simulate_debt, words
 
 
@@ -75,9 +75,7 @@ def test_words_never_invent_a_number():
             headline, answer = words(s, zh)
             assert headline and answer
             # every figure in the words is one the scenario computed
-            for figure in (abs(s["diff_24mo_cents"]), abs(s["diff_12mo_cents"]), abs(s["low_scenario_cents"])):
-                formatted = f"${figure / 100:,.2f}".rstrip("0").rstrip(".")
-                # at least one of the scenario's own figures appears
+            # at least one of the scenario's own figures appears
             assert any(f"${n / 100:,.0f}" in answer + headline or f"${n / 100:,.2f}" in answer + headline
                        for n in [abs(s["diff_24mo_cents"]), abs(s["diff_12mo_cents"]), abs(s["low_scenario_cents"])])
 

@@ -235,7 +235,6 @@ def test_what_if_tool_projects_debt_payoff(monkeypatch):
                                 {"content": "placeholder"}])
     r = ask.answer("what if I pay an extra $200 a month on my credit card?", diego)
     assert r["tools"][0]["name"] == "what_if"
-    tool_msg = json.loads(seen[1][-1]["content"]) if seen[1][-1]["content"].strip().startswith("{") else seen[1][-1]["content"]
     # the model sees the projection's key figures as text, never raw cent fields
     assert "amount_cents" not in seen[1][-1]["content"]
 
@@ -244,7 +243,6 @@ def test_what_if_tool_carries_a_projection_widget(maya, monkeypatch):
     script(monkeypatch, [call("what_if", kind="purchase", amount_dollars=1199),
                          {"content": "placeholder"}])
     r = ask.answer("what if I buy a $1,199 iPhone outright?", maya)
-    cards = [w for w in r.get("widgets", []) if w["type"] == "projection"] or r.get("cards", [])
     widget = next((w for w in r.get("widgets", []) if w.get("type") == "projection"), None)
     assert widget is not None
     assert len(widget["baseline"]) == 24 and len(widget["scenario"]) == 24

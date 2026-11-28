@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import advisor, ai, plan, widgets
+from . import advisor, ai, plan, whatif, widgets
 from . import explain
 from .brand import BRAND
 from .explain import day, money as fmt
@@ -244,6 +244,11 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     amount = parse_amount(q)
     if re.search(r"\b(transfer|send|wire|move|pay) (money|\$)|转账|转钱|汇款|打钱|付款给", s):
         intent = "readonly"
+    elif re.search(r"what (if|would happen if)|what happens if|假如|如果.*(会怎么样|会怎样)", s) \
+            and re.search(r"\$?[\d,]|lose my (job|income)|lost my job|quit|laid off|失业|裁员|辞职|spend less|save more|少花|多存|pay.{0,20}(extra|more|faster|off)|多还|raise|涨薪|加薪", s):
+        # a hypothetical about the future with a number or a named shock: the 24-month engine answers it
+        # deterministically, whether or not the model is in the loop
+        intent = "what_if"
     elif re.search(r"(which|what|best).{0,20}(credit )?card|credit card.{0,20}(recommend|best|worth|should i (get|apply))|apply for.{0,12}card|rewards card|cash ?back card|travel card|信用卡.{0,10}(推荐|哪张|哪个|划算|值得|申请|办理)|推荐.{0,6}信用卡|办卡|返现卡|买菜.{0,4}卡|加油.{0,4}卡", s) \
             and not re.search(r"(pay (off|down|my|the|it)|paying (off|down|my|the)|minimum payment|my (balance|debt)|carry a balance|\bapr\b|\bapy\b|cost me|costs? (of|on)|what.{0,8}cost|还款|还清|欠款|利息|利率)", s):
         intent = "card_match"
@@ -511,7 +516,8 @@ def respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hid
     ctx = res.pop("_ctx", {})
     if q.intent == "spending":
         ctx = {**ctx, "category": q.category, "subcategory": q.subcategory}
-    res["widgets"] = widgets.build(q.intent, res, o, txns, ctx)
+    built = widgets.build(q.intent, res, o, txns, ctx)
+    res["widgets"] = res.get("widgets") or built   # some calculations (what_if) build their own
     return res
 
 
@@ -697,6 +703,56 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["answer"] = f"{BRAND}'s access to your banks is read-only — moving, sending or paying money is something it can never do. What I can do is tell you whether you can afford the transfer, and when it would be safe."
         res["method"] = ["Read-only access is absolute: no capability to move money exists anywhere in the product."]
         res["followups"] = ["我能放心花多少？"] if zh else ["How much can I safely spend?"]
+        return res
+
+    if q.intent == "what_if":
+        zh = chinese(question)
+        s = question.lower()
+        amount = q.amount_cents or 0
+        kind, signed = None, amount
+        if re.search(r"lose my (job|income)|lost my job|laid off|失业|裁员|辞职|quit my job", s):
+            kind, signed = "income_change", 0   # the shock is the whole income: resolved below
+        elif re.search(r"pay.{0,24}(extra|more|faster|off|down)|多还|提前还|加快还", s):
+            kind = "debt_paydown"
+        elif re.search(r"spend.{0,24}less|spending less|save more|cut back|cut.{0,16}(spending|expense)|少花|少点花|多存|多攒|削减", s):
+            kind = "save_more"
+        elif re.search(r"raise|income|earn more|加薪|涨薪|收入", s):
+            kind = "income_change"
+        else:
+            kind = "purchase" if amount else ""
+        if kind == "income_change" and not signed:
+            # losing the job: the negative of the whole monthly income, worked out by the engine
+            base = whatif.observed(o, txns)
+            signed = -base["income"]
+        if not kind:
+            res["headline"] = "说个数字我就能算" if zh else "Give it a number and I can run it"
+            res["answer"] = ("“如果”类的问题需要一个金额：比如“如果我每月多还 $200”或“如果我失业了”。"
+                             if zh else
+                             "A what-if needs a number: try " "what if I pay an extra $200 a month" " or " "what if I lose my job" ".")
+            res["suggestions"] = ["如果我失业了会怎么样", "如果我每月少花 $300"] if zh else ["What if I lose my job?", "What if I spend $300 less a month?"]
+            return res
+        sc = whatif.scenario(o, txns, kind, signed)
+        if sc.get("error"):
+            res["headline"] = "没有可算的债" if zh else "No debt to run it against"
+            res["answer"] = ("你名下的卡没有未还余额，所以“多还钱”没有对象。换个问题试试，比如“如果我每月少花 $200”。"
+                             if zh else
+                             "There is no carried card balance to pay down faster, so that what-if has nothing to work on. Try " "what if I spend $200 less a month" " instead.")
+            return res
+        headline, answer = whatif.words(sc, zh)
+        res["headline"] = headline
+        res["answer"] = answer
+        res["facts"] = [f"monthly net {fmt(sc['monthly_net_cents'], cur)}",
+                        f"24-month difference {fmt(sc.get('diff_24mo_cents', 0), cur)}"]
+        res["method"] = [
+            "Both lines start from your real monthly rhythm — income and spending observed from your transactions, not assumptions.",
+            "The baseline repeats that rhythm for 24 months; the scenario changes exactly one thing. Nothing is modelled by the AI: every figure is integer arithmetic.",
+        ]
+        if kind == "debt_paydown":
+            res["method"].append("Card interest accrues before each payment, at the APR on file; minimums are the greater of $25 or 3% of the balance.")
+        res["widgets"] = [{"id": "projection", "type": "projection",
+                           "title": "Two years, with and without the change", "title_zh": "两年：改变与不改变",
+                           "baseline": sc["baseline"], "scenario": sc["scenario"]}]
+        res["suggestions"] = ["如果我失业了会怎么样", "如果我每月多还 $200"] if zh else ["What if I lose my job?", "What if I pay an extra $200 a month?"]
         return res
 
     if q.intent == "spending":
