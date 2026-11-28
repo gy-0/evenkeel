@@ -27,14 +27,14 @@ function points(zh: boolean, isAccount: boolean): Point[] {
     { icon: Eye, title: "通过 Plaid 只读访问", body: `${BRAND} 只向 Plaid 读取余额和交易记录。它看不到你的银行密码，也动不了你的钱。` },
     { icon: Database, title: "不读完整账号和卡号", body: "只读取账户名称、Plaid 显示的卡号后四位、余额和交易记录。" },
     { icon: KeyRound, title: "银行连接全程加密", body: sealed },
-    { icon: "ask", title: "AI 能看到什么", body: `Ask 的回答由第三方 AI 模型撰写。为了回答得具体，它会看到你的问题，以及回答所需的账户、商家和交易明细；从不接触账号或银行登录信息。回答里的数字由 ${BRAND} 的代码计算并逐一核对。遇到无法识别的商家描述时，AI 也会帮忙识别商家名称和网站图标——只发送清理后的商家名称，从不发送金额、日期或人名。` },
+    { icon: "ask", title: "AI 能看到什么", body: `Ask 的回答由第三方 AI 模型撰写。为了回答得具体，它会看到你的问题，以及回答所需的账户、商家和交易明细；从不接触账号或银行登录信息。回答里的数字由 ${BRAND} 的代码计算并逐一核对。遇到无法识别的消费商家时，AI 也会按账单上的商家描述识别名称和网站图标——从不发送金额、日期、收入或个人转账。` },
     { icon: Ban, title: "不出售，不用于广告", body: "你的数据不会被出售、不会分享给别人做营销，也不会用来训练模型。" },
     { icon: Link2Off, title: "显示商家图标，但不追踪你", body: `图标来自 Plaid，或由 ${BRAND} 的服务器按网站名获取并缓存。你的浏览器从不直接访问图标服务。` },
   ] : [
     { icon: Eye, title: "Read-only through Plaid", body: `${BRAND} asks Plaid for balances and transactions only. It never sees your bank password and can't move money.` },
     { icon: Database, title: "No account or card numbers", body: "Only account names, the last four digits Plaid shows, balances and transactions are read." },
     { icon: KeyRound, title: "Your connection stays sealed", body: sealed },
-    { icon: "ask", title: "What the AI sees", body: `A third-party AI model writes Ask's replies. To be specific, it sees your question and the accounts, merchants and transactions it needs to answer; never account numbers or bank logins. ${BRAND}'s code computes and checks every figure in the reply. Unrecognised merchant names are also looked up by the AI so transactions can show a readable name and icon — only the cleaned merchant name is sent, never amounts, dates or people.` },
+    { icon: "ask", title: "What the AI sees", body: `A third-party AI model writes Ask's replies. To be specific, it sees your question and the accounts, merchants and transactions it needs to answer; never account numbers or bank logins. ${BRAND}'s code computes and checks every figure in the reply. Unrecognised merchant descriptions on spending rows are also looked up by the AI so transactions can show a readable name and icon — never amounts, dates, income or person-to-person transfers.` },
     { icon: Ban, title: "Never sold, never used for ads", body: "Your data isn't sold, shared for marketing or used to train models." },
     { icon: Link2Off, title: "Logos without tracking", body: `Logos come from Plaid or are fetched by ${BRAND}'s server by website name and cached. Your browser never calls an icon service.` },
   ];

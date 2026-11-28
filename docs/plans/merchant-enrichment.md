@@ -7,8 +7,9 @@ gets a readable name and its site icon, from one model lookup per descriptor, ca
 - New module `backend/plainsight/enrich.py`; add it to the backend layer map and `docs/architecture/map.md`.
 - Candidates: outflows only, no `logo`, no `logos.merchant_domain` hit, category not in `NEUTRAL`, not a card payment,
   no P2P words (`classify.P2P_WORDS`). Never income, never person-to-person.
-- What is sent: a cleaned key only (letters, payment noise stripped, like `money.merchant_key`), never amounts, dates,
-  card or reference numbers. At most 40 keys per call, one `ai.chat_json` call, short timeout.
+- What is sent: the raw statement descriptor (lowercased & whitespace-collapsed for caching; owner decision 2026-11-29:
+  do not strip brand tokens like T&T, A&W, H Mart, 99 Ranch, 7-Eleven), never amounts, dates, income or P2P. At most 40
+  keys per call, one `ai.chat_json` call, short timeout.
 - Model reply `{key: {name, domain|null}}`; keep `name` only if it shares a word with the key, `domain` only if
   `logos.valid_domain`. Cache misses too (negative cache), so each key is asked once.
 - Cache: a global table `ps_merchant_names` (key, name, domain, checked_at) plus a bounded in-memory map; list both in

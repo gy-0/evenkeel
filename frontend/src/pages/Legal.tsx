@@ -30,7 +30,7 @@ const PRIVACY: Record<"en" | "zh", Doc> = {
       { h: "Ask and the AI model", p: [
         "A third-party AI model writes Ask's replies. To answer specifically, it is sent your question and the accounts, merchants and transactions needed for that answer. It is never sent account numbers or bank sign-in details.",
         `Every amount in a reply is computed by ${BRAND}'s own code and checked before you see it.`,
-        "When a transaction's statement line has an unrecognised merchant name, only the cleaned merchant name (never amounts, dates or people) is sent to the AI model to find a readable name and website icon, and the result is cached.",
+        "When a spending transaction's statement line has an unrecognised merchant, its statement description (never amounts, dates, income or person-to-person transfers) is sent to the AI model to find a readable name and website icon, and the result is cached.",
       ] },
       { h: "Who helps us run the service", p: [
         "A small number of service providers help run the product:",
@@ -73,7 +73,7 @@ const PRIVACY: Record<"en" | "zh", Doc> = {
       { h: "Ask 和 AI 模型", p: [
         "Ask 的回答由第三方 AI 模型撰写。为了回答得具体，它会收到你的问题，以及回答所需的账户、商家和交易明细。账号和银行登录信息从不发出。",
         `回答里的每个金额都由 ${BRAND} 自己的程序算出，并在你看到之前核对过。`,
-        "遇到账单上无法识别的商家名称时，只会把清理后的商家名（从不含金额、日期或人名）发给 AI 模型查找标准名称和网站图标，并缓存结果。",
+        "遇到账单上无法识别的消费商家时，会把该笔交易的商家描述（从不含金额、日期、收入或个人转账）发给 AI 模型查找标准名称和网站图标，并缓存结果。",
       ] },
       { h: "谁在帮我们运行服务", p: [
         "有少数几家服务商帮我们运行产品：",

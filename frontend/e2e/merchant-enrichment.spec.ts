@@ -55,9 +55,9 @@ test("a CSV row shows its enriched display name and logo, while keeping the raw 
 
 test("the privacy page explains AI lookup for unrecognised merchant names in EN and ZH", async ({ page }) => {
   await page.goto("/?demo=maya&tab=privacy");
-  await expect(page.getByText(/Unrecognised merchant names are also looked up by the AI/)).toBeVisible();
+  await expect(page.getByText(/Unrecognised merchant descriptions on spending rows are also looked up by the AI/)).toBeVisible();
 
   await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
   await page.goto("/?demo=maya&tab=privacy");
-  await expect(page.getByText(/遇到无法识别的商家描述时，AI 也会帮忙识别商家名称和网站图标/)).toBeVisible();
+  await expect(page.getByText(/遇到无法识别的消费商家时，AI 也会按账单上的商家描述识别名称和网站图标/)).toBeVisible();
 });

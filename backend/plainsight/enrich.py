@@ -1,9 +1,9 @@
 """Merchant enrichment: clean display names and site icons for statement lines without one.
 
-Mostly CSV imports, plus Plaid rows that arrive without a merchant name or logo. Only a cleaned, letters-only
-descriptor key is ever sent to the model — never amounts, dates, card or reference numbers, never income, and never
-person-to-person transfers. Each unique key is looked up at most once (misses are cached too) in `ps_merchant_names`
-and in a bounded in-memory map.
+Mostly CSV imports, plus Plaid rows that arrive without a merchant name or logo. The transaction's statement
+descriptor is sent as-is (lowercased and whitespace-collapsed for caching) so brands like T&T, A&W, H Mart and
+99 Ranch stay intact — never amounts, dates, income, or person-to-person transfers. Each unique key is looked up at
+most once (misses are cached too) in `ps_merchant_names` and in a bounded in-memory map.
 
 Applying enrichment never modifies `t["merchant"]`: recurring-bill keys (`money._series_key`), hidden bills and
 member edits key on `merchant or name`, so changing `merchant` would un-hide bills. The clean name is written to the
@@ -28,11 +28,6 @@ _CACHE_MAX = 2048
 _CACHE: OrderedDict[str, tuple[str | None, str | None]] = OrderedDict()
 ENRICH_LIMIT = limits.HourlyLimit(per_key=20, total=200)
 
-_RAIL_NOISE = re.compile(
-    r"\b(inc|llc|ltd|pte|corp|co|pmt|pymt|payment|autopay|subscription|purchase|pos|debit|credit|"
-    r"pre|auth|online|mobile|web|ach|eft|ppd|ccd|sq|tst|sp|pp|chk|crd|card|visa|mastercard|amex|"
-    r"transfer|to|from)\b"
-)
 _SKIP_KEYS = frozenset({
     "check", "cheque", "atm", "withdrawal", "cash", "deposit", "fee", "interest", "misc", "other",
     "store", "shop", "payment", "purchase",
@@ -41,7 +36,7 @@ _STOP_WORDS = frozenset({"the", "and", "of", "for", "inc", "llc", "ltd", "co", "
 _PROCESSOR_DOMAINS = frozenset({"stripe.com", "square.com", "squareup.com", "toasttab.com", "paypal.com", "venmo.com", "clover.com"})
 
 _SYSTEM = (
-    "You identify merchants from cleaned bank-statement descriptors. "
+    "You identify merchants from raw bank-statement descriptors. "
     'Return one JSON object mapping each input key verbatim to {"name": string|null, "domain": string|null}. '
     "Only name clearly identifiable businesses; use null when unsure or when it looks like a person or generic text. "
     'The name must keep at least one word from the key. Domain must be the merchant\'s own main website hostname '
@@ -50,13 +45,11 @@ _SYSTEM = (
 
 
 def clean_key(text: str) -> str:
-    """Letters-only, payment-noise-stripped lookup key: never contains digits, amounts, dates or reference numbers."""
-    s = (text or "").lower().replace("'", "").replace("\u2019", "")
-    s = re.sub(r"[^a-z]+", " ", s)
-    s = _RAIL_NOISE.sub(" ", s)
-    words = [w for w in s.split() if len(w) >= 2]
-    key = " ".join(words[:4])[:60].strip()
-    return "" if len(key) < 3 or key in _SKIP_KEYS else key
+    """Whitespace-collapsed, lowercased descriptor key (keeps T&T, A&W, H Mart, 99 Ranch intact)."""
+    key = re.sub(r"\s+", " ", (text or "").strip().lower())[:120]
+    if len(key) < 2 or key in _SKIP_KEYS or not any(c.isalpha() for c in key):
+        return ""
+    return key
 
 
 def _is_candidate(t: dict) -> bool:
@@ -78,10 +71,14 @@ def _is_candidate(t: dict) -> bool:
     return True
 
 
+def _tokens(text: str) -> set[str]:
+    low = text.lower().replace("'", "").replace("\u2019", "")
+    return {w for w in re.findall(r"[a-z0-9]+(?:&[a-z0-9]+)+|[a-z0-9]{2,}", low)
+            if w not in _STOP_WORDS and any(c.isalpha() for c in w)}
+
+
 def _shares_word(key: str, name: str) -> bool:
-    kw = set(re.findall(r"[a-z]{2,}", key)) - _STOP_WORDS
-    nw = set(re.findall(r"[a-z]{2,}", name.lower().replace("'", "").replace("\u2019", ""))) - _STOP_WORDS
-    return bool(kw & nw)
+    return bool(_tokens(key) & _tokens(name))
 
 
 def _clean_entry(key: str, entry: object) -> tuple[str | None, str | None]:
