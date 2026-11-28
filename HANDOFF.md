@@ -3,8 +3,8 @@
 ## Start here (2026-11-28, night): latest state
 Read this section, then `AGENTS.md`, then `docs/architecture/progress.md`.
 
-**Where things are.** `main` = `c5ecc80`, pushed. Production runs `a2c17be` (the last code change; `c5ecc80` only
-adds a plan document). `/api/health` shows `ai: true`, `plaid_env: production`. Branches `arch/entropy` and
+**Where things are.** `main` is pushed. Production runs `a2c17be`, the last code change (the commits after it only
+add the plan and this handoff). `/api/health` shows `ai: true`, `plaid_env: production`. Branches `arch/entropy` and
 `claude/great-meitner-aeeip6` point at the same commit. Tests: backend 722 (+4 skipped), frontend e2e 172, ruff
 and `frontend/scripts/check-architecture.mjs` clean.
 
