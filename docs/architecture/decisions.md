@@ -192,3 +192,36 @@ attribute → expression, JSX text → `{BRAND}`); the backend was edited by han
 JSX text outside brand.ts; `test_architecture.py::test_the_name_is_written_once` does the same for backend string
 constants (docstrings and `DEFAULT_NAME` allowed). Contract tests keep `brand.py` = `brand.ts` and
 `auth.DEFAULT_NAME` = `DEFAULT_MEMBER_NAME`.
+
+## ADR-017 · One hourly cap (2026-11-28)
+**Context.** `app.py` held two copies of a sliding-hour limiter (Plaid Link sessions, model calls): the same pruning
+loop over a `dict[str, list[float]]`, one checking and recording in one call, the other checking here and recording
+two lines later at its call site. Tests reached into the dicts (`_llm_calls.clear()`, `LLM_PER_IP_HOUR`).
+**Decision.** `limits.HourlyLimit(per_key, total)` with `allow(key)` (check and count in one step), `count()` and
+`clear()`. It lives in Foundation; `app.py` keeps two instances, `CONNECT_LIMIT` and `LLM_LIMIT`, with their numbers.
+Behaviour is unchanged (refused uses still aren't counted). Durable quotas (a member's monthly Asks) stay in the database.
+**Guard.** `test_architecture.py::test_hourly_caps_have_one_implementation`; `tests/test_limits.py` pins the caps.
+
+## ADR-018 · Icons are fetched by the module that knows them (2026-11-28)
+**Context.** `app.py`, the HTTP entry, fetched merchant icons from two icon services, filtered unsafe image types,
+decoded Plaid's base64 bank logos and kept two LRU caches, while `logos.py` only knew names and domains. The image
+security headers were written out twice. Tests patched `app.httpx` and cleared `app._LOGOS`.
+**Decision.** `logos.icon(domain)` owns the icon services, the safe-type list and its cache; `plaid.logo(id)` owns the
+bank-logo lookup (Plaid's PNG, else the bank site's domain) and its cache, since only plaid can ask Plaid and logos
+sits below it. The two routes validate, call one function and answer with `IMAGE_HEADERS` / `NO_IMAGE`.
+**Done.** Responses are unchanged; tests now patch `logos.httpx` and clear `logos._ICONS` / `plaid._LOGOS`.
+In the same pass `ai.py`'s two copies of the chat-API request (`_chat`, `chat`) became one `_complete(body, timeout)`.
+
+## ADR-019 · State has a map, and the browser holds no bank (2026-11-28)
+**Context.** No document said where state lives. Building one showed a leftover: the frontend still modelled a
+`"plaid"` source (bank connections held by the browser), with request, label, disconnect and privacy branches for it,
+though the server stopped accepting that source when accounts became required (2026-11-28) and always reports linked
+banks as `"account"`. `me.plaid_overview` still labelled its result `"plaid"` before `me.build` overwrote it.
+**Decision.** `docs/architecture/state.md` lists every table (what it holds, who writes and reads it), every
+per-instance cache and limit, the request-scoped clock, and every browser storage key with its owner. The `"plaid"`
+source is removed from the frontend types and branches; the server labels linked banks `"account"` from the start.
+What old browsers still need stays: on sign-in their saved connections move into the account (`/api/me/connect`),
+"forget" revokes them at Plaid (`/api/plaid/remove`), and the retired `/api/plaid/connect` keeps answering
+`account_required` for stale pages.
+**Guard.** `check-architecture.mjs` (state-map rule) fails on a browser storage key state.md doesn't list;
+`test_architecture.py::test_every_table_is_on_the_state_map` does the same for database tables.

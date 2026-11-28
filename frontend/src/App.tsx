@@ -46,7 +46,9 @@ import { cn } from "@/lib/utils";
 import CommandPalette from "./components/CommandPalette";
 import { reportErrors, track } from "./analytics";
 
-type Source = { kind: "demo"; persona_id: string } | { kind: "plaid"; connections: string[] } | { kind: "csv"; csv_text: string } | { kind: "account" };
+type Source = { kind: "demo"; persona_id: string } | { kind: "csv"; csv_text: string } | { kind: "account" };
+// Banks linked before accounts existed were kept here as sealed connections. Nothing writes it any more; on sign-in
+// they move into the account (/api/me/connect), and "forget" revokes them at Plaid (/api/plaid/remove).
 const STORE = "plainsight.connections.v1";
 const LINK_REASON = "Create your account first. Your bank link is kept sealed with your account, never in this browser.";
 const LINK_REASON_ZH = "先创建账户。银行连接会加密保存在你的账户里，不留在这个浏览器。";
@@ -54,7 +56,7 @@ function sourceBody(src: Source): Record<string, unknown> {
   // Taxes and the cushion ride along as optional fields; a backend that doesn't know them yet ignores them.
   const goals = localGoals(), safe = localSafeSettings();
   const extra = { goals, ...(safe.tax ? { tax: safe.tax } : {}), ...(safe.cushion_months !== undefined ? { cushion_months: safe.cushion_months } : {}) };
-  return src.kind === "demo" ? { source: "demo", persona_id: src.persona_id, ...extra } : src.kind === "plaid" ? { source: "plaid", connections: src.connections, ...extra }
+  return src.kind === "demo" ? { source: "demo", persona_id: src.persona_id, ...extra }
     : src.kind === "csv" ? { source: "csv", csv_text: src.csv_text, ...extra } : {};
 }
 const GOALS = "plainsight.goals.v1";
@@ -303,7 +305,7 @@ export default function App() {
   };
 
   const disconnect = async (all: boolean) => {
-    const conns = source?.kind === "plaid" ? source.connections : savedConnections();
+    const conns = savedConnections();
     setBusy(all ? "Disconnecting and deleting…" : null);
     const failed: string[] = [];
     for (const c of conns) {
@@ -450,24 +452,6 @@ export default function App() {
       setBusy(null);
       return;
     }
-    if (source?.kind !== "plaid") return;
-    const target = source.connections[index];
-    if (!target) return;
-    setBusy(`Disconnecting ${name}…`);
-    setError(null);
-    let failed = false;
-    try { await postJson("/api/plaid/remove", { connection: target }); } catch { failed = true; }
-    const rest = source.connections.filter((_, i) => i !== index);
-    if (rest.length) localStorage.setItem(STORE, JSON.stringify(rest)); else localStorage.removeItem(STORE);
-    if (rest.length) {
-      await load({ kind: "plaid", connections: rest }, null);
-    } else {
-      setBusy(null);
-      setData(null);
-      setSource(null);
-      setTab("home");
-    }
-    if (failed) setError({ code: "plaid_remove", message: `${name} was removed here, but Plaid didn't confirm the disconnect. It will expire on its own; you can also revoke it at my.plaid.com.`, details: [] });
   };
 
   if (!data && booting) return <AppSkeleton />;
@@ -496,8 +480,8 @@ export default function App() {
   }
 
   const src = data.source;
-  const sourceLabel = src.kind === "account" ? (member?.name ?? "Your account") : src.kind === "demo" ? (zh ? src.persona?.name_zh : undefined) ?? src.persona?.name ?? (zh ? "演示家庭" : "Demo household") : src.kind === "plaid" ? `${data.institutions.length} linked ${data.institutions.length === 1 ? "bank" : "banks"}` : "Imported CSV";
-  const sourceNote = src.kind === "account" ? `${data.member?.plan === "plus" ? "Plus" : "Free plan"} · ${data.institutions.length} ${data.institutions.length === 1 ? "bank" : "banks"}` : src.kind === "demo" ? (zh ? "演示家庭 · 模拟数据" : "Demo household · synthetic data") : src.kind === "plaid" ? (src.env === "sandbox" ? "Plaid Sandbox" : "Plaid") + (data.institutions.some((i) => i.synthetic) ? " · demo data" : "") : `${data.counts.transactions} rows`;
+  const sourceLabel = src.kind === "account" ? (member?.name ?? "Your account") : src.kind === "demo" ? (zh ? src.persona?.name_zh : undefined) ?? src.persona?.name ?? (zh ? "演示家庭" : "Demo household") : "Imported CSV";
+  const sourceNote = src.kind === "account" ? `${data.member?.plan === "plus" ? "Plus" : "Free plan"} · ${data.institutions.length} ${data.institutions.length === 1 ? "bank" : "banks"}` : src.kind === "demo" ? (zh ? "演示家庭 · 模拟数据" : "Demo household · synthetic data") : `${data.counts.transactions} rows`;
   const askEndpoint = src.kind === "account" ? "/api/me/ask" : "/api/ask";
   const askBody = source ? { ...sourceBody(source), currency: data?.currency } : null;
   const signUp = (reason?: string, reasonZh?: string) => { track("signup_started"); setAuthOpen({ mode: "signup", reason, reasonZh }); };
@@ -524,10 +508,10 @@ export default function App() {
       <AppShell tab={navTab} onTab={(t) => navigate(t === "money" ? `money/${moneyView}` : t === "plan" ? `plan/${planView}` : t)}
         currency={data.currency} onSearch={() => setPalette(true)}
         onInstitution={(instId) => { setAccountsGroup("institution"); setFocusInstitution(instId); setOpenAccount(null); setTab("money/accounts"); }}
-        institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "plaid" || src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "plaid" || src.kind === "account" ? "add" : "switch"}
+        institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "account" ? "add" : "switch"}
         onAction={() => { if (src.kind === "account") { linkBank(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
-        cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{src.kind === "plaid" ? (zh ? "保存到账户" : "Save to an account") : (zh ? "免费创建账户" : "Create a free account")}</span></Button> : null}>
+        cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{zh ? "免费创建账户" : "Create a free account"}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
           

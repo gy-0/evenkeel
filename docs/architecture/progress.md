@@ -50,6 +50,13 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 - **Batch 17 · the name is written once (ADR-016).** 90 frontend and 17 backend hand-written "Plainsight"s now read
   `BRAND`; domain and support address from brand.ts; the stored default member name pinned on both sides. A rename is
   now brand.ts + brand.py + static assets. Guards on both sides; backend 716.
+- **Batches 18–20 · infrastructure (ADR-017, ADR-018).** One hourly cap (`limits.HourlyLimit`) replaces two copies in
+  app.py; icon fetching and its caches move from the HTTP entry to `logos.icon` and `plaid.logo`; `ai.py`'s two copies
+  of the chat request become one `_complete`. Audited and found single-sourced already: logging (one logger per module,
+  no prints), auth (every route resolves the member through `auth.current_user`), outbound HTTP (every call has a
+  timeout; failures fall back to rules/templates or a clear error), frontend data access (all through api.ts).
+- **Batch 21 · state map (ADR-019).** `state.md` maps tables, caches, limits and browser keys to owners; the dead
+  browser-held `"plaid"` source is removed. Guards on both sides.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -71,6 +78,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 15 | Dead code | ~~8 files and 3 exports nothing imports; leftover design-flag checks~~ | ~~Delete; reachability guard~~ | done (batch 15) |
 | 16 | Imports | ~~21 in-function imports left from the cycle days; 2 dead functions~~ | ~~Hoist; ruff PLC0415~~ | done (batch 16) |
 | 17 | Brand | ~~Name hand-written in 24 frontend files and 15 backend modules~~ | ~~`BRAND` from brand.ts / brand.py~~ | done (batch 17) |
+| 18 | Infrastructure | ~~Two rate limiters; icon fetching in the HTTP entry; two chat-request copies~~ | ~~`HourlyLimit`, `logos.icon`/`plaid.logo`, `ai._complete`~~ | done (batches 18–20) |
+| 19 | State | ~~No state-ownership map; dead browser-held bank source~~ | ~~state.md + guards; remove `"plaid"` source~~ | done (batch 21) |
 
 ## Looked at and left alone
 - **`html.design-next` in index.css (38 selectors).** The class is always on, so the name is historical. Dropping the

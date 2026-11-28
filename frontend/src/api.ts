@@ -134,7 +134,7 @@ export type Overview = {
   smoothing_rows: SmoothingRow[] | null;
   other_currencies?: string[];
   smoothing_currency?: string;
-  source: { kind: "demo" | "plaid" | "csv" | "account"; persona?: Persona; env?: string; syncing?: boolean; balance_known?: boolean; notes?: string[]; missing?: string[] };
+  source: { kind: "demo" | "csv" | "account"; persona?: Persona; env?: string; syncing?: boolean; balance_known?: boolean; notes?: string[]; missing?: string[] };
   forecast?: Forecast;
   goals?: Goal[];
   attention?: Attention[];

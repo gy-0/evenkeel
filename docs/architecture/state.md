@@ -1,0 +1,51 @@
+# State ownership
+
+Where each piece of state lives, who may write it, and how long it lasts. Money is never state: every figure is
+recomputed from the bank data on each request (`overview.build`), so nothing below caches a balance or a total.
+`backend/tests/test_architecture.py` and `frontend/scripts/check-architecture.mjs` fail when a table or a browser
+storage key exists that this page doesn't list.
+
+## Database (`store.py`, Postgres on Neon; SQLite in tests)
+| Table | Holds | Written by | Read by |
+|---|---|---|---|
+| `ps_users` | a member: name, plan, billing ids | `auth` (sign-up), `billing` (plan changes), `store.delete_user` | `auth`, `billing`, `jobs` |
+| `ps_passkeys` | a member's passkeys | `auth` | `auth` |
+| `ps_sessions` | signed-in sessions (the `ps_session` cookie) | `auth` | `auth` |
+| `ps_items` | linked banks: the sealed Plaid token (`vault`), sync cursor, status | `me` (link, sync), `jobs` (a Plaid webhook marks an error) | `me`, `jobs` |
+| `ps_prefs` | a member's own settings: hidden bills, edits, rules, goals, tax and cushion, memory, dismissed alerts | `store.set_prefs` (called by `me`) | `store.get_prefs` |
+| `ps_notifications` | alerts already raised, so each is sent once | `jobs` | `jobs` |
+| `ps_push` | web-push subscriptions | `jobs` | `jobs` |
+| `ps_usage` | Asks used per member per month (the Plus allowance) | `me` | `me` |
+
+## Server memory (per serverless instance; lost on a cold start, never shared)
+| What | Owner | Bound |
+|---|---|---|
+| merchant and bank icons | `logos._ICONS`, `plaid._LOGOS` | 512 / 500 entries, least recent dropped |
+| landing snapshot and example answers | `app._DEMO_SNAPSHOTS`, `app._DEMO_EXAMPLES` | one day's entries |
+| hourly caps on bank links and model calls | `app.CONNECT_LIMIT`, `app.LLM_LIMIT` (`limits.HourlyLimit`) | one hour |
+| passkey challenges already used (replay guard) | `auth._USED_CHALLENGES` | until expiry |
+| the database engine, the eval run | `store._engine`, `evals.run` (`lru_cache`) | process |
+
+## Request scope
+| What | Owner |
+|---|---|
+| the visitor's calendar day (`X-Client-Date`) | `clock` (a `ContextVar`, set by `app`'s middleware) |
+
+## Browser (`localStorage` unless noted)
+"Delete my data" in Settings removes every key below except the language and the theme.
+
+| Key | Holds | Owner |
+|---|---|---|
+| `plainsight.lang` | interface language | `i18n.ts` (also read by `copy.ts`, written by `Welcome.tsx`) |
+| `plainsight.theme` | light, dark or system | `theme.ts` |
+| `plainsight.member` | "this browser has signed in before", so the app asks for the session first | `App.tsx` |
+| `plainsight.connections.v1` | which demo or CSV source was open | `App.tsx` |
+| `plainsight.goals.v1` | a visitor's goals (members keep them in `ps_prefs`) | `App.tsx` |
+| `plainsight.memory.v1` | a visitor's remembered facts (members: `ps_prefs`) | `App.tsx` |
+| `plainsight.hidden-recurring.v1` | a visitor's hidden bills (members: `ps_prefs`) | `App.tsx` |
+| `plainsight.dismissed-attention.v1` | dismissed "needs you" items | `components/NeedsYou.tsx` |
+| `plainsight.month-card.v1` | the month card already seen | `pages/Home.tsx` |
+| `plainsight.safe-settings.v1` | a visitor's tax and cushion settings (members: `ps_prefs`) | `safe.ts` |
+| `plainsight.aid` | the anonymous analytics id | `analytics.ts` |
+| `plainsight-link-token` (sessionStorage) | a Plaid Link token across a bank's OAuth redirect | `App.tsx` |
+| `plainsight-web` | not stored: the analytics event source name | `analytics.ts` |

@@ -242,3 +242,16 @@ def test_brand_matches_the_frontend():
     from plainsight import brand
     ts = (PKG.parent.parent / "frontend" / "src" / "brand.ts").read_text()
     assert f'export const BRAND = "{brand.BRAND}";' in ts and f'export const SITE = "{brand.SITE}";' in ts
+
+
+def test_hourly_caps_have_one_implementation():
+    """ADR-017: limits.HourlyLimit is the one in-memory rate limit; no module keeps its own list of timestamps per key."""
+    found = [p.name for p in PKG.glob("*.py") if p.name != "limits.py" and "dict[str, list[float]]" in p.read_text()]
+    assert not found, f"use limits.HourlyLimit: {found}"
+
+
+def test_every_table_is_on_the_state_map():
+    """docs/architecture/state.md names each table with what it holds and who writes it."""
+    state = (PKG.parent.parent / "docs" / "architecture" / "state.md").read_text()
+    tables = re.findall(r'Table\("(ps_\w+)"', (PKG / "store.py").read_text())
+    assert tables and not [t for t in tables if f"`{t}`" not in state], "add the table to docs/architecture/state.md"

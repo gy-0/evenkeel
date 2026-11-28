@@ -120,7 +120,7 @@ def build(u: dict) -> dict:
         overview.build([], [], [], "USD", clock.today(), settings=settings)
     for i in o.get("institutions", []):
         i.update(freshness.get(i["id"], {}))
-    o["source"] = {**o.get("source", {"kind": "plaid"}), "kind": "account", "env": plaid.env(),
+    o["source"] = {**o.get("source", {}), "kind": "account", "env": plaid.env(),
                    "stale": [i["name"] for i in o.get("institutions", []) if i.get("stale")]}
     o["corrections"] = True  # members can confirm and correct income; attention items may ask them to
     o["member"] = {**public_user(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
@@ -193,7 +193,7 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
     if edit:
         edit(rows)
     o = overview.build(accounts, rows, insts, money.primary_currency(accounts), as_of or clock.today(), streams, settings=settings)
-    o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
+    o["source"] = {"kind": "account", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
     return o
 
 

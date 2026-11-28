@@ -66,5 +66,13 @@ rule("ADR-016", "use BRAND / SITE / SUPPORT_EMAIL from brand.ts",
     return hits;
   });
 
+// State map: every key this app keeps in the browser is listed, with its owner, in docs/architecture/state.md.
+{
+  const map = readFileSync(new URL("../../docs/architecture/state.md", import.meta.url), "utf8");
+  rule("state-map", "list the key, what it holds and its owner in docs/architecture/state.md",
+    (rel, src) => [...new Set([...src.matchAll(/["'`](plainsight[.-][a-z0-9.-]+)["'`]/g)].map((m) => m[1]))]
+      .filter((k) => !map.includes("`" + k + "`")).map((k) => `stores "${k}", which the state map doesn't list`));
+}
+
 if (problems.length) { console.error(`Architecture check failed (${problems.length}):\n` + problems.join("\n")); process.exit(1); }
 console.log(`Architecture check passed (${files.length} files).`);

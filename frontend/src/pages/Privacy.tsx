@@ -61,7 +61,6 @@ export default function Privacy({ d, onDisconnect, onDisconnectOne, onForget, on
   const [confirm, setConfirm] = useState(false);
   const [confirmOne, setConfirmOne] = useState<number | null>(null);
   const isAccount = d.source.kind === "account";
-  const linked = d.source.kind === "plaid" || isAccount;
   const n = d.institutions.length;
   const mail = <a className="-my-3 inline-block py-3 font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
   return (
@@ -71,10 +70,10 @@ export default function Privacy({ d, onDisconnect, onDisconnectOne, onForget, on
 
         <section>
           <SectionHead
-            title={linked ? (zh ? "已连接的银行" : "Linked banks") : (zh ? "当前会话" : "This session")}
-            description={linked ? (zh ? "断开连接会同时撤销 Plaid 的访问权限，而不只是删掉这里的链接。" : "Disconnecting removes Plaid's access too, not just the link here.") : undefined}
+            title={isAccount ? (zh ? "已连接的银行" : "Linked banks") : (zh ? "当前会话" : "This session")}
+            description={isAccount ? (zh ? "断开连接会同时撤销 Plaid 的访问权限，而不只是删掉这里的链接。" : "Disconnecting removes Plaid's access too, not just the link here.") : undefined}
           />
-          {linked ? (
+          {isAccount ? (
             <ul className="surface divide-y divide-border overflow-hidden">
               {d.institutions.map((inst, i) => {
                 const idx = inst.connection_index ?? i;
@@ -157,7 +156,7 @@ export default function Privacy({ d, onDisconnect, onDisconnectOne, onForget, on
           </p>
         </section>
 
-        {linked && !isAccount && (
+        {isAccount && !isAccount && (
           <section aria-label={zh ? "断开并删除" : "Disconnect and delete"} className="surface overflow-hidden">
             <div className={cn("flex flex-col gap-3 px-5 py-4", !confirm && "sm:flex-row sm:items-center sm:justify-between sm:gap-8")}>
               <div className="min-w-0">
