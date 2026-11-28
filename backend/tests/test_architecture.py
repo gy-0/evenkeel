@@ -116,3 +116,18 @@ def test_settings_are_read_in_one_place():
                     and isinstance(node.func.value, ast.Name) and node.func.value.id == "config"
                     and node.args and isinstance(node.args[0], ast.Constant)):
                 assert node.args[0].value in SETTINGS, f"{p.name}: {node.args[0].value} is not in config.SETTINGS"
+
+
+def test_money_is_formatted_in_one_place():
+    """ADR-007: explain.money is the one money formatter (it also defines what Ask's number guard reads). No other
+    module formats cents as a display amount by hand (an f-string of cents / 100 with a thousands separator)."""
+    stray = []
+    for p in PKG.glob("*.py"):
+        if p.stem == "explain":
+            continue
+        for node in ast.walk(ast.parse(p.read_text())):
+            if (isinstance(node, ast.FormattedValue) and node.format_spec is not None and "," in ast.unparse(node.format_spec)
+                    and isinstance(node.value, ast.BinOp) and isinstance(node.value.op, ast.Div)
+                    and isinstance(node.value.right, ast.Constant) and node.value.right.value == 100):
+                stray.append(f"{p.name}:{node.lineno}")
+    assert not stray, f"hand-formatted money at {stray}; use explain.money"

@@ -75,3 +75,14 @@ saved connection is affected).
 imports deleted; README points at the list instead of copying part of it.
 **Guard.** `test_architecture.py`: no `os.environ`/`os.getenv` outside config.py, and every `config.get("…")`
 literal is in SETTINGS. `test_api.py` covers the contract (listed names only, typos raise, old names ignored).
+
+## ADR-007 · One money formatter (2026-11-28)
+**Context.** Three formatters turned cents into text: `explain.money` (cents only when there are some),
+`money._m` (whole dollars, sign dropped, imported privately by overview) and `digest._m` (always two places, its own
+currency rule and minus sign). Currencies other than USD/CAD printed as "$" in one and as their code in another.
+**Decision.** `explain.money(cents, currency, places="auto"|"cents"|"whole")` is the formatter. Precision is a
+parameter, not a separate implementation. The default output is unchanged, because Ask's number guard reads it.
+**Done.** `money._m` deleted (overview's insights use `places="whole"`, rounding half up); the digest formats through
+it with `places="cents"` (its minus sign is now the same "-" as everywhere else; the email isn't sent yet);
+non-USD/CAD amounts read "EUR 12" instead of "$12".
+**Guard.** `test_architecture.py`: no module other than explain.py formats `cents / 100` with a thousands separator.

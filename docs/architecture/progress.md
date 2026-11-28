@@ -22,6 +22,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 - **Batch 6 · one list of settings (ADR-006).** `config.SETTINGS` (31 names, each described) and `config.get` are the
   only way to read the environment; the unused `EVENKEEL_*` fallback removed after checking production names.
   Guard: no environment reads outside config.py, every name read is listed.
+- **Batch 7 · one money formatter (ADR-007).** `explain.money(cents, currency, places)` with `places` = auto, cents or
+  whole; `money._m` deleted, `digest._m` delegates, the overview's whole-dollar text uses `places="whole"`. Guard: no
+  hand-written `f"{x / 100:,…}"` outside explain.py. Backend 705, frontend 166.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -32,8 +35,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 4 | HTTP | ~~Cycle app ↔ jobs ↔ me (`me` imports `app`) | Move what `me` borrows from `app` into the service layer~~ | done (batch 4: moved to its only caller) |
 | 5 | API | ~~Five error-response helpers (`app.error`, four `_err`) | One `errors.error()`; every route uses it~~ | done (batch 5) |
 | 6 | Config | ~~`os.environ` read in six modules beside `config.env` | Every setting read through `config`; guard forbids `os.environ` elsewhere~~ | done (batch 6) |
-| 7 | Formatting | Three money formatters (`explain.money`, `digest._m`, `money._m`) | One formatter | todo |
-| 8 | Guards | (partly done: cycles, money layering, safe-to-spend home, parallel variants, design flags) Nothing stops cycles or stray env reads from returning | Architecture tests: acyclic import graph (incl. late imports), env/config rule, no flag API | todo |
+| 7 | Formatting | ~~Three money formatters (`explain.money`, `digest._m`, `money._m`) | One formatter~~ | done (batch 7) |
+| 8 | Guards | ~~Nothing stops cycles or stray env reads from returning~~ | ~~Architecture tests for every rule above~~ | done (batches 1–7: 10 backend checks, 1 frontend script) |
 
 ## Waiting for the owner
 - **Merge to `main` and deploy batches 1–4.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except

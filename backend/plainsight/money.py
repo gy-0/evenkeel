@@ -731,10 +731,6 @@ def _d(iso: str) -> str:
     return f"{d.strftime('%b')} {d.day}"
 
 
-def _m(cents: int, currency: str) -> str:
-    return ("C$" if currency == "CAD" else "$") + f"{abs(cents) / 100:,.0f}"
-
-
 def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict]]:
     accounts = []
     for a in acct_resp.get("accounts", []):

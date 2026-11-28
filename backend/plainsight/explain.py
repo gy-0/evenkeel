@@ -13,12 +13,16 @@ from . import ai
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
-def money(cents: int, currency: str = "USD") -> str:
+def money(cents: int, currency: str = "USD", places: str = "auto") -> str:
+    """The one money formatter. places: "auto" shows cents only when there are some ($1,234.50, $12), "cents" always
+    shows them ($12.00), "whole" rounds to dollars ($1,235). Ask's number guard reads these forms (agent.NUM)."""
     sign = "-" if cents < 0 else ""
     cents = abs(cents)
+    prefix = "C$" if currency == "CAD" else "$" if currency in ("USD", "") else f"{currency} "
+    if places == "whole":
+        return f"{sign}{prefix}{(cents + 50) // 100:,}"
     whole, frac = divmod(cents, 100)
-    prefix = "C$" if currency == "CAD" else "$"
-    return f"{sign}{prefix}{whole:,}" + (f".{frac:02d}" if frac else "")
+    return f"{sign}{prefix}{whole:,}" + (f".{frac:02d}" if frac or places == "cents" else "")
 
 
 def nice_date(iso: str) -> str:

@@ -11,11 +11,11 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from .money import counts_as_flow, is_income
+from .explain import money as fmt
 
 
 def _m(cents: int, cur: str) -> str:
-    sym = "$" if cur == "USD" else "C$" if cur == "CAD" else f"{cur} "
-    return f"{sym}{abs(cents) / 100:,.2f}" if cents >= 0 else f"−{sym}{abs(cents) / 100:,.2f}"
+    return fmt(cents, cur, places="cents")
 
 
 def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
