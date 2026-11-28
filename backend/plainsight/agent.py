@@ -57,6 +57,7 @@ TOOLS = [
     {"type": "function", "function": {"name": "cancel_saving", "description": "What cancelling one subscription saves a month and a year, the next charge date, any recent price rise and where to manage it. Use for 'what if I cancel X' or 'should I cancel X' questions.",
         "parameters": {"type": "object", "properties": {"merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}}, "required": ["merchant"]}}},
     {"type": "function", "function": {"name": "credit_health", "description": "A credit check-up from linked accounts: each card's utilization and how much to pay down to get under 30% or 10%, card interest paid this year, late and bounced-payment fees in 12 months, overdrafts. Use for 'credit score', 'build/improve my credit', 'utilization', '信用分', '征信'. It has no credit score: say so if asked for the number.", "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "card_match", "description": "Which credit cards would earn more on this household's real spending, valued in dollars by code: the best card overall, the best for one kind of spending (groceries, dining, gas, travel), first-year and ongoing values after fees, welcome bonuses the household can actually reach, and what staying on a plain 1% card costs them a year. Use for 'which credit card', 'best card for groceries / gas / travel', '应该办什么信用卡', '买菜用什么卡', '返现最多的卡'. Never name a card it did not return.", "parameters": {"type": "object", "properties": {"bucket": {"type": "string", "enum": ["groceries", "dining", "gas", "transit", "travel", "streaming", "shopping", "drugstore"]}}}}},
     {"type": "function", "function": {"name": "net_worth", "description": "Net worth, assets, debts and the change since last month.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "cash", "description": "Cash in the accounts (before bills, tax or cushion), money set aside, bills due in 30 days, and the safe-to-spend number.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "spending_breakdown", "description": "This month's spending by category against the usual month.", "parameters": {"type": "object", "properties": {}}}},
@@ -245,6 +246,53 @@ def _accounts(o: dict) -> dict:
             "method": ["Listed every linked account with today's balance, and each institution's total (debts count as negative)."], "suggestions": []}
 
 
+def _card_match(o: dict, bucket: str | None) -> dict:
+    """The card recommendations, trimmed to what an answer needs. Every number is the card engine's; the model only reads."""
+    cur = o["currency"]
+    picks = o.get("card_picks") or {}
+    rows = picks.get("cards") or []
+    interest = (o.get("credit") or {}).get("interest_ytd_cents") or 0
+
+    def slim(c: dict) -> dict:
+        out = {"name": c["name"], "issuer": c["issuer"],
+               "annual_fee": fmt(c["annual_fee_cents"], cur),
+               "first_year_value": fmt(c["value_year1_cents"], cur),
+               "ongoing_value_per_year": fmt(c["value_annual_cents"], cur)}
+        if c.get("welcome") and c.get("welcome_bonus_cents"):
+            out["welcome_bonus"] = fmt(c["welcome_bonus_cents"], cur)
+            out["welcome_note"] = "within reach at the household's pace"
+        elif c.get("welcome"):
+            out["welcome_note"] = "the welcome bonus is out of reach at the household's pace, so it is not counted"
+        if c.get("ineligible"):
+            out["likely_ineligible"] = c["ineligible"]
+        if bucket and bucket in (c.get("buckets") or {}):
+            b = c["buckets"][bucket]
+            out[f"{bucket}_rate"] = f"{b['rate_pct']:g}%"
+            out[f"{bucket}_reward_per_year"] = fmt(b["reward_annual_cents"], cur)
+        return out
+
+    facts = []
+    if interest:
+        facts.append({"label": "the honest first answer", "value": f"{fmt(interest, cur)} of card interest paid this year — clearing the balance beats any rewards card"})
+    if picks.get("foregone_annual_cents"):
+        facts.append({"label": "what a plain 1% card leaves on the table", "value": fmt(picks["foregone_annual_cents"], cur) + " per year"})
+    items = []
+    if rows:
+        if bucket:
+            ranked = sorted(rows, key=lambda c: -((c.get("buckets") or {}).get(bucket, {}).get("reward_annual_cents", 0)))
+            items = [slim(c) for c in ranked[:3] if (c.get("buckets") or {}).get(bucket)]
+        if not items:
+            items = [slim(c) for c in rows[:3]]
+    newcomer = picks.get("newcomer_picks") or []
+    res = {"question": "card_match", "intent": "card_match", "currency": cur, "as_of": o["as_of"], "headline": None,
+           "answer": "", "facts": facts, "items": items, "transactions": [],
+           "suggestions": [],
+           "method": ["Card values come from the card engine's arithmetic on the household's real spending; no affiliate relationship touches the ordering. Approval and exact terms are the issuer's."]}
+    if newcomer and picks.get("show_newcomer") and not bucket:
+        res["newcomer_starting_points"] = [{"name": c["name"], "note": c.get("newcomer_notes", "")} for c in newcomer]
+    return res
+
+
 def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], hidden: set[str]) -> tuple[dict, Query | None]:
     q: Query | None = None
     if name == "spending":
@@ -307,6 +355,8 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         ), None
     elif name == "accounts":
         return _accounts(o), None
+    elif name == "card_match":
+        return _card_match(o, args.get("bucket")), None
     elif name == "set_goal":
         return _goal(o, txns, args), None
     elif name == "remember":

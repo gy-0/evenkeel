@@ -63,6 +63,13 @@ function CardRow({ c, cur, zh, highlight }: { c: CardPick; cur: string; zh: bool
               : `welcome bonus ≈ ${money(c.welcome_bonus_cents, cur)} (spend ${money(c.welcome.spend_cents, cur)} in ${c.welcome.months} mo — your pace reaches it)`}
           </p>
         )}
+        {c.points_at_cash_floor && (
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            {zh
+              ? "你的消费几乎没有旅行类——这里的积分按现金保底价值计算；真拿去换机票酒店会更多。"
+              : "Your spending barely touches travel — points are counted at their cash floor here; they're worth more redeemed for trips."}
+          </p>
+        )}
         {c.welcome && !c.welcome_bonus_cents && c.welcome.bonus_cents > 0 && (
           <p className="mt-1 text-[12px] text-muted-foreground">
             {zh

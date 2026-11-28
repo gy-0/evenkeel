@@ -40,3 +40,40 @@ def test_digest_never_invents_a_bill():
     rows = re.findall(r"<td style='padding:8px 0;color:#425466'>([^<]+)</td>", d["html"])
     for r in rows:
         assert r in names, r
+
+
+def test_digest_names_the_card_opportunity_when_it_is_real_money():
+    o = _overview()
+    o["card_picks"] = {
+        "country": "us", "foregone_annual_cents": 42000, "months_observed": 6,
+        "best_ongoing": "citi-double-cash",
+        "cards": [{"id": "citi-double-cash", "name": "Citi Double Cash® Card", "value_annual_cents": 50000}],
+    }
+    d = digest.render_digest(o, date(2026, 11, 19))
+    assert "$420.00" in d["text"] and "Citi Double Cash" in d["text"]
+    d_zh = digest.render_digest(o, date(2026, 11, 19), lang="zh")
+    assert "多拿回约" in d_zh["text"]
+
+
+def test_digest_interest_household_hears_the_honest_answer_instead():
+    o = _overview()
+    o["credit"] = {"interest_ytd_cents": 15000, "cards": []}
+    o["card_picks"] = {
+        "country": "us", "foregone_annual_cents": 42000, "months_observed": 6,
+        "best_ongoing": "citi-double-cash",
+        "cards": [{"id": "citi-double-cash", "name": "Citi Double Cash® Card", "value_annual_cents": 50000}],
+    }
+    d = digest.render_digest(o, date(2026, 11, 19))
+    assert "clearing that beats" in d["text"]
+    assert "more a year" not in d["text"]
+
+
+def test_digest_small_gaps_are_not_nagged_about():
+    o = _overview()
+    o["card_picks"] = {
+        "country": "us", "foregone_annual_cents": 1800, "months_observed": 6,
+        "best_ongoing": "citi-double-cash",
+        "cards": [{"id": "citi-double-cash", "name": "Citi Double Cash® Card", "value_annual_cents": 5000}],
+    }
+    d = digest.render_digest(o, date(2026, 11, 19))
+    assert "1% card" not in d["text"]

@@ -46,6 +46,7 @@ const examplesFor = (cur: string) => {
     "What am I paying for subscriptions?",
     "How can I save more each month?",
     "What bills are due in the next 2 weeks?",
+    "Which credit card is best for my spending?",
   ];
 };
 const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

@@ -197,6 +197,8 @@ export type CardPick = {
   min_income_cents: number | null;
   rewards_annual_cents: number; fee_cents: number; value_annual_cents: number;
   welcome_bonus_cents: number; value_year1_cents: number; fee_waived_year1: boolean;
+  /** Points counted at their cash floor because the household never spends on travel. */
+  points_at_cash_floor?: boolean;
   /** True when the household's monthly pace reaches the welcome bonus's spend requirement in time. */
   welcome_reachable?: boolean;
   welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string } | null;

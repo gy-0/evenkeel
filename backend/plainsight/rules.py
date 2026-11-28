@@ -22,7 +22,7 @@ from .explain import day, money as fmt
 from .money import CATEGORY_NAMES, CATEGORY_NAMES_ZH, SUB_NAMES, SUB_NAMES_ZH, counts_as_flow, is_income, merchant_key, pretty_merchant
 from .safe import safe_for
 
-INTENTS = ("spending", "afford", "health", "credit", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
+INTENTS = ("spending", "afford", "health", "credit", "card_match", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
 PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
 
@@ -244,6 +244,9 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
     amount = parse_amount(q)
     if re.search(r"\b(transfer|send|wire|move|pay) (money|\$)|转账|转钱|汇款|打钱|付款给", s):
         intent = "readonly"
+    elif re.search(r"(which|what|best).{0,20}(credit )?card|credit card.{0,20}(recommend|best|worth|should i (get|apply))|apply for.{0,12}card|rewards card|cash ?back card|travel card|信用卡.{0,10}(推荐|哪张|哪个|划算|值得|申请|办理)|推荐.{0,6}信用卡|办卡|返现卡|买菜.{0,4}卡|加油.{0,4}卡", s) \
+            and not re.search(r"(pay (off|down|my|the|it)|paying (off|down|my|the)|minimum payment|my (balance|debt)|carry a balance|\bapr\b|\bapy\b|cost me|costs? (of|on)|what.{0,8}cost|还款|还清|欠款|利息|利率)", s):
+        intent = "card_match"
     elif re.search(r"afford|can i (buy|spend|pay|get)|should i (buy|spend|get|go)|is it ok(ay)? (to|if i) (buy|spend)|worth (it|buying|upgrading|getting|replacing)|safe to spend|买得起|能不能买|能买|该不该买|可以买|能花|能不能花|能换|值得买|付得起|付不起|splurge|treat myself|guilt-free|放纵|犒劳|奖励自己|想买|想换个|想换台|合适吗|适合买吗|thinking of (getting|buying)|eyeing|tempted to (buy|get|book)|建议吗|适合买|要不要买|值不值得买|负担得起|能承受|能出去吃|出去吃顿|能去.{0,4}(吃|玩)|可以出去吃", s) \
             or re.search(r"(do i have|is there) enough( money)? (for|to)|is \$?[0-9,]+ too much (for|to)|too much (for|to spend on)|will i make (?!it to|it$)", s) \
             or SAFE_QUESTION.search(s):
@@ -894,6 +897,50 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["method"] = [c.get("note_zh" if zh else "note", ""),
                          "额度使用率 = 卡上欠款 ÷ 信用额度；低于 30% 不错，低于 10% 最好。" if zh else "Utilization is each card's balance divided by its limit; under 30% is fine, under 10% is best."]
         res["_ctx"] = {"credit": c}
+        return res
+
+    if q.intent == "card_match":
+        zh = chinese(question)
+        picks = o.get("card_picks") or {}
+        rows = picks.get("cards") or []
+        interest = (o.get("credit") or {}).get("interest_ytd_cents") or 0
+        if not rows:
+            res["headline"] = "还没有足够的数据" if zh else "Not enough history yet"
+            res["answer"] = ("连上银行、攒几个月消费记录后，我才能按你的真实消费算哪张卡最划算。" if zh else
+                             "Once a few months of spending are linked, I can value cards on what you actually buy.")
+            res["method"] = ["卡片价值完全由程序按真实消费计算，排序不受任何商业关系影响。" if zh else
+                             "Card values are computed on real spending; nothing commercial touches the ordering."]
+            return res
+        best = next((c for c in rows if c["id"] == picks.get("best_ongoing")), rows[0])
+        first_year_best = rows[0]
+        foregone = picks.get("foregone_annual_cents") or 0
+        res["headline"] = best["name"] if len(best["name"]) <= 30 else best["issuer"]
+        parts = []
+        if interest:
+            parts.append((f"先说实话：你今年付了 {m(interest)} 信用卡利息，还清欠款比任何返现卡都重要。") if zh else
+                         (f"The honest part first: you paid {m(interest)} of card interest this year, and clearing that beats any rewards card."))
+        if zh:
+            parts.append(f"按你最近 {picks.get('months_observed', 0)} 个月的真实消费，{best['name']} 长期最划算：扣除年费后每年约 {m(best['value_annual_cents'])}"
+                         + (f"，第一年算上开卡奖励约 {m(first_year_best['value_year1_cents'])}（{first_year_best['name']}）" if first_year_best["id"] != best["id"] else f"，第一年算上开卡奖励约 {m(best['value_year1_cents'])}")
+                         + "。")
+            if foregone >= 2500:
+                parts.append(f"如果只用普通的 1% 卡，你每年少拿约 {m(foregone)}。")
+        else:
+            parts.append(f"On your last {picks.get('months_observed', 0)} months of real spending, the {best['name']} earns most over time: about {m(best['value_annual_cents'])} a year after its fee"
+                         + (f", and the {first_year_best['name']} leads the first year at {m(first_year_best['value_year1_cents'])} with its welcome bonus" if first_year_best["id"] != best["id"] else f", about {m(best['value_year1_cents'])} in year one with the welcome bonus")
+                         + ".")
+            if foregone >= 2500:
+                parts.append(f"Staying on a plain 1% card leaves about {m(foregone)} a year on the table.")
+        res["answer"] = "".join(p for p in parts) if zh else " ".join(parts)
+        res["facts"] = [
+            {"label": "长期每年价值" if zh else "Best ongoing value", "value": m(best["value_annual_cents"])},
+            {"label": "第一年价值最高" if zh else "Best first year", "value": f"{first_year_best['name'][:26]} · {m(first_year_best['value_year1_cents'])}"},
+        ]
+        if foregone >= 2500:
+            res["facts"].append({"label": "普通 1% 卡每年少拿" if zh else "A 1% card leaves behind", "value": m(foregone) + ("/年" if zh else "/yr")})
+        res["method"] = [("每张卡都按你的真实消费逐类计算返现，扣除年费；积分按保守现金价值。排序不受任何商业关系影响——我们没有 affiliate 链接。批卡和条款以发卡行为准。" if zh else
+                          "Every card is valued bucket by bucket on your real spending, fees deducted, points at conservative cash values. Nothing commercial touches the ordering — there are no affiliate links. Approval and exact terms are the issuer's.")]
+        res["_ctx"] = {"card_picks": picks}
         return res
 
     if q.intent == "net_worth":

@@ -202,3 +202,4 @@ def test_declared_newcomer_sees_newcomer_lane():
     o = {"currency": "USD", "as_of": "2026-11-29", "income": {"monthly_avg_cents": 500000}, "credit": {"cards": [{"id": "x"}]}}
     out = cards.recommend(o, _three_months(), profile={"newcomer": True, "credit_tier": "limited"})
     assert out["show_newcomer"] is True
+

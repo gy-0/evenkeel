@@ -153,6 +153,11 @@ def spend_buckets(txns: list[dict], as_of: date) -> tuple[dict[str, int], int]:
 
 def value_card(card: dict, monthly: dict[str, int]) -> dict:
     """One card's arithmetic on a household's monthly buckets: yearly and first-year value in cents."""
+    # A points card valued above its cash floor assumes the points are actually used for travel. A household
+    # that never spends on travel has no business collecting them at that rate: value at the cash floor instead.
+    scale = 1.0
+    if card.get("reward_kind") == "points" and card.get("point_value_cents", 0) > 1 and not monthly.get("travel"):
+        scale = 1.0 / card["point_value_cents"]
     by_bucket: dict[str, dict] = {}
     yearly_rewards = 0.0
     for b in BUCKETS:
@@ -174,7 +179,7 @@ def value_card(card: dict, monthly: dict[str, int]) -> dict:
             reward = spend_yr * rate / 100.0
         yearly_rewards += reward
         by_bucket[b] = {"spend_annual_cents": spend_yr, "rate_pct": round(rate, 2), "reward_annual_cents": int(round(reward))}
-    rewards_cents = int(round(yearly_rewards))
+    rewards_cents = int(round(yearly_rewards * scale))
     fee = card["annual_fee_cents"]
     yearly = rewards_cents - fee
 
@@ -183,7 +188,7 @@ def value_card(card: dict, monthly: dict[str, int]) -> dict:
     bonus = 0
     reachable = bool(w) and monthly_purchases * w["months"] >= w["spend_cents"]
     if w and reachable:
-        bonus = w["bonus_cents"]
+        bonus = int(round(w["bonus_cents"] * scale))
     fee_year1 = 0 if (w and w.get("fee_waived_year1")) else fee
     mult = card.get("year1_multiplier", 1.0)
     year1_rewards = int(round(rewards_cents * mult))
@@ -196,6 +201,7 @@ def value_card(card: dict, monthly: dict[str, int]) -> dict:
         "welcome_reachable": reachable,
         "value_year1_cents": year1,
         "buckets": by_bucket,
+        "points_at_cash_floor": scale < 1.0,
     }
 
 

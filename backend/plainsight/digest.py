@@ -50,6 +50,23 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
             f"Last week: {_m(income, cur)} in, {_m(spent, cur)} out.",
             f"{len(bills)} bills due in the next 7 days, {_m(bills_total, cur)} together.",
         ]
+
+    # The card observation: when their spending would clearly earn more on another card, say so with the number.
+    # Under ~$25 a year it is noise, not a nudge.
+    card_line = ""
+    picks = o.get("card_picks") or {}
+    foregone = picks.get("foregone_annual_cents") or 0
+    if foregone >= 2500 and picks.get("cards"):
+        top = next((c for c in picks["cards"] if c["id"] == picks.get("best_ongoing")), picks["cards"][0])
+        interest = (o.get("credit") or {}).get("interest_ytd_cents") or 0
+        if interest:
+            card_line = ("你今年付了信用卡利息——先还清欠款，比换任何返现卡都划算。" if zh else
+                         "You paid card interest this year — clearing that beats switching to any rewards card.")
+        else:
+            card_line = (f"按你的消费，{top['name']} 每年能比普通的 1% 卡多拿回约 {_m(foregone, cur)}。" if zh else
+                         f"On your spending, the {top['name']} would earn about {_m(foregone, cur)} more a year than a plain 1% card.")
+    if card_line:
+        lines.append(card_line)
     text = "\n".join(lines)
     rows = "".join(f"<tr><td style='padding:8px 0;color:#425466'>{b['merchant'][:30]}</td><td style='text-align:right;font-variant-numeric:tabular-nums'>{_m(b['amount_cents'], cur)}</td><td style='text-align:right;color:#8896a8;padding-left:16px'>{b['next_date'][5:]}</td></tr>" for b in bills[:6])
     html = f"""<!doctype html><html><body style='margin:0;background:#f7fafc;font-family:-apple-system,Georgia,serif'>
@@ -60,6 +77,7 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
 <p style='font-size:15px;line-height:1.7'>{lines[1]}</p>
 <p style='font-size:15px;line-height:1.7'>{lines[2]}</p>
 <table style='width:100%;border-collapse:collapse;font-size:14px;margin:12px 0 24px'>{rows}</table>
+{f"<p style='font-size:15px;line-height:1.7;border-left:3px solid #2b2b28;padding-left:12px'>{card_line}</p>" if card_line else ""}
 <p style='font-size:12px;color:#8896a8;border-top:1px solid #e3eaf2;padding-top:16px'>{"数字由你的真实交易算出，未经过任何模型。退订或删除数据在应用内设置。" if zh else "Every figure is computed from your real transactions — nothing here was written by a model. Unsubscribe or erase everything in Settings."}</p>
 </div></body></html>"""
     return {"subject": subject, "text": text, "html": html}

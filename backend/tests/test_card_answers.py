@@ -1,0 +1,54 @@
+"""Card questions answered end to end on the real catalogue: the rules path must name actual cards
+with engine-computed numbers, in both languages, and must keep purchase questions purchase questions."""
+from datetime import date
+
+from plainsight import households, overview
+from plainsight.rules import parse_rules, respond
+
+
+def _overview(persona: str = "maya"):
+    h = households.build(persona, date(2026, 11, 22))
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"]), h["transactions"]
+
+
+def test_rules_answer_names_best_cards_with_real_numbers():
+    o, txns = _overview()
+    q = parse_rules("Which credit card is best for my spending?", txns)
+    assert q.intent == "card_match"
+    res = respond("Which credit card is best for my spending?", q, "rules", o, txns, set())
+    picks = o["card_picks"]
+    best = next(c for c in picks["cards"] if c["id"] == picks["best_ongoing"])
+    assert best["name"][:20] in res["answer"] or best["name"][:20] in res["headline"]
+    # every money figure comes from the engine: no invented numbers
+    assert f"${best['value_annual_cents'] / 100:,.2f}" in res["answer"]
+
+
+def test_rules_card_answer_speaks_chinese():
+    o, txns = _overview()
+    q = parse_rules("按我的消费，办哪张信用卡最划算？", txns)
+    assert q.intent == "card_match"
+    res = respond("按我的消费，办哪张信用卡最划算？", q, "rules", o, txns, set())
+    assert "真实消费" in res["answer"] and "每年" in res["answer"]
+
+
+def test_buying_questions_stay_purchase_questions():
+    assert parse_rules("can I afford a $200 dinner this week?", []).intent == "afford"
+    assert parse_rules("我可以出去吃顿好的吗？", []).intent == "afford"
+
+
+def test_interest_household_hears_the_honest_first_answer():
+    o, txns = _overview("diego")
+    q = parse_rules("which credit card should I get?", txns)
+    assert q.intent == "card_match"
+    res = respond("which credit card should I get?", q, "rules", o, txns, set())
+    assert "interest" in res["answer"].lower()
+
+
+def test_catalogue_cards_have_domains_logos_and_no_duplicate_ids():
+    from plainsight import cards as mod
+    ids = [c["id"] for c in mod.CARDS]
+    assert len(ids) == len(set(ids))
+    for c in mod.CARDS:
+        assert c.get("domain"), f"{c['id']} missing logo domain"
+        assert c["annual_fee_cents"] >= 0
+        assert c["country"] in ("us", "ca")

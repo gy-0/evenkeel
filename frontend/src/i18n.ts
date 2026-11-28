@@ -63,6 +63,7 @@ export const ASK_EXAMPLES_ZH = [
   "我每个月订阅花了多少钱？",
   "我每月怎么才能多存点钱？",
   "未来两周有哪些账单要付？",
+  "按我的消费，办哪张信用卡最划算？",
 ];
 
 /** The app's language as a component uses it: whether it is Chinese, and L(en, zh) to pick the string to show. */
