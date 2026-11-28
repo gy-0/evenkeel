@@ -7,7 +7,7 @@ import statistics
 from collections import defaultdict
 from datetime import date, timedelta
 
-from .explain import money as fmt
+from .explain import day, money as fmt
 from .money import CATEGORY_NAMES_ZH, counts_as_flow, is_income, merchant_key
 
 CAT_ZH = {"Food & drink": "餐饮", "Shopping": "购物", "Entertainment": "娱乐", "Travel": "旅行", "Transportation": "交通", "Health": "医疗健康",
@@ -15,8 +15,6 @@ CAT_ZH = {"Food & drink": "餐饮", "Shopping": "购物", "Entertainment": "娱�
           "Loan payments": "贷款还款", "Bank fees": "银行费用", "Taxes & government": "税费", "Other": "其他"}
 
 
-def zd(d: date) -> str:
-    return f"{d.month}月{d.day}日"
 
 
 def compute(o: dict, today: date | None = None) -> list[dict]:
@@ -33,9 +31,9 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
     cash = o["cash"]["available_cents"]
     if soon and due > cash:
         out.append({"kind": "low_balance", "title": "Not enough cash for bills due soon",
-                    "body": f"{len(soon)} bills totalling {m(due)} are due by {(today + timedelta(days=3)):%b %-d}, and you have {m(cash)} available.",
+                    "body": f"{len(soon)} bills totalling {m(due)} are due by {day(today + timedelta(days=3))}, and you have {m(cash)} available.",
                     "title_zh": "现金不够付马上到期的账单",
-                    "body_zh": f"{zd(today + timedelta(days=3))}前有 {len(soon)} 笔账单共 {m(due)} 要付，账上可用 {m(cash)}。",
+                    "body_zh": f"{day(today + timedelta(days=3), zh=True)}前有 {len(soon)} 笔账单共 {m(due)} 要付，账上可用 {m(cash)}。",
                     "dedupe": f"low:{today.isoformat()}"})
 
     # Nothing safe to spend: the same number as Home and Ask (cash − bills before the next income − tax − cushion).
@@ -45,9 +43,9 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
         # A negative safe number is a real shortfall now: the cushion never pushes it below zero.
         held_en = "The bills" + (" and tax set aside" if safe["self_employed"] else "")
         held_zh = "这期间的账单" + ("和预留税款" if safe["self_employed"] else "")
-        out.append({"kind": "safe_short", "title": f"{m(-safe['cents'])} short before {until:%b} {until.day}",
+        out.append({"kind": "safe_short", "title": f"{m(-safe['cents'])} short before {day(until)}",
                     "body": f"{held_en} due before then come to {m(-safe['cents'])} more than your cash. Pay the essentials first and hold off on extras.",
-                    "title_zh": f"{zd(until)}前还差 {m(-safe['cents'])}",
+                    "title_zh": f"{day(until, zh=True)}前还差 {m(-safe['cents'])}",
                     "body_zh": f"{held_zh}比你手上的现金多 {m(-safe['cents'])}。先付必需的，其他消费先缓一缓。",
                     "dedupe": f"safe:{safe['until']}"})
 
@@ -107,9 +105,9 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
         if (typical and amt >= 10_000 and amt > typical * 3) or (not others and amt >= 50_000):
             name = t.get("merchant") or t["name"]
             out.append({"kind": "unusual", "title": f"Unusual charge: {name[:40]}",
-                        "body": f"{m(amt)} on {date.fromisoformat(t['date']):%b %-d}" + (f", about {round(amt / typical)}× what it usually costs." if typical else ", the first charge from them."),
+                        "body": f"{m(amt)} on {day(t['date'])}" + (f", about {round(amt / typical)}× what it usually costs." if typical else ", the first charge from them."),
                         "title_zh": f"异常扣款：{name[:40]}",
-                        "body_zh": f"{zd(date.fromisoformat(t['date']))} 扣了 {m(amt)}" + (f"，大约是平时的 {round(amt / typical)} 倍。" if typical else "，这是第一次来自这个商家的扣款。"),
+                        "body_zh": f"{day(date.fromisoformat(t['date']), zh=True)} 扣了 {m(amt)}" + (f"，大约是平时的 {round(amt / typical)} 倍。" if typical else "，这是第一次来自这个商家的扣款。"),
                         "dedupe": f"unusual:{t['id']}", "merchant": name, "logo": t.get("logo"), "cents": amt})
 
     # Paycheck (or client payment) landed.

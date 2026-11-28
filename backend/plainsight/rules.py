@@ -15,7 +15,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from . import advisor, ai, plan, widgets
-from .explain import money as fmt
+from . import explain
+from .explain import day, money as fmt
 from .money import CATEGORY_NAMES, CATEGORY_NAMES_ZH, counts_as_flow, is_income, merchant_key, pretty_merchant
 from .safe import safe_for
 
@@ -48,8 +49,6 @@ ZH_SUGGESTIONS = ["这个月外出吃饭花了多少？", "未来两周有什么
 def chinese(text: str) -> bool:
     return bool(re.search(r"[\u4e00-\u9fff]", text))
 
-def zh_day(d: date) -> str:
-    return f"{d.month}月{d.day}日"
 STOP = set("the and for from with this that what how much many did does have has your you are was were can could would will "
            "spend spent spending pay paid paying cost costs month months year week weeks last next days day money my on at in to of "
            "afford buy bill bills total about over under left big biggest large largest purchase purchases expense expenses transaction transactions average weekly monthly overall daily yearly annual recurring typical".split())
@@ -411,9 +410,6 @@ def window(period: str, as_of: date) -> tuple[date, date]:
     return as_of.replace(day=1), as_of
 
 
-def _day(d: date | str) -> str:
-    d = date.fromisoformat(d) if isinstance(d, str) else d
-    return f"{d.strftime('%b')} {d.day}"
 
 
 def _txn_out(t: dict) -> dict:
@@ -550,7 +546,7 @@ def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
     d = dict(a["data"])
     amount, typical, usual_month, this_month = d["amount"], d.get("typical"), d.get("usual_month"), d.get("this_month")
     surplus, safe = d["surplus"], d["safe"]
-    until = zh_day(date.fromisoformat(d["until"]))
+    until = day(date.fromisoformat(d["until"]), zh=True)
     held = f"{until}前要付的账单 {m(d['due'])}" + (f"和预留的税款 {m(d['tax'])}" if d.get("tax") else "")
     what = _zh_purchase_what(q)
     headlines = {"yes": "可以买", "comfortable": "可以轻松承担", "splurge": "可以，但有点奢侈", "big": "可以，但金额不小",
@@ -603,7 +599,7 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
     irregular_default = sf.get("cushion_source") == "auto" and sf.get("irregular")
     if zh:
         lead = "" if ni else "目前没有能确定的固定收入，所以按 30 天算。"
-        when = f"到{zh_day(until)}（{ni['merchant']} 预计到账约 {m(ni['cents'])}）之前" if ni else f"到{zh_day(until)}前"
+        when = f"到{day(until, zh=True)}（{ni['merchant']} 预计到账约 {m(ni['cents'])}）之前" if ni else f"到{day(until, zh=True)}前"
         daily = f"，每天大约 {m(per_day)}" if per_day > 0 and sf["days"] > 1 else ""
         bills_zh = f"这期间到期的账单 {m(bills)}" if not later else f"要留给账单的 {m(bills)}（含发薪后下一笔收入不够付的部分）"
         parts = (f"现金 {m(cash)}，减去{bills_zh}" + (f"、预留税款 {m(tax)}（按 {rate}% 估算）" if se else "")
@@ -623,22 +619,22 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
             answer += "目前没有预留税款：你没有设置“我自己交税”，也没发现预缴税记录；如果你自己报税，可以在设置里打开。"
         if sf.get("provisional"):
             answer += f"这是暂定数字：{sf['provisional_reason_zh']}"
-        facts = [{"label": "可用现金", "value": m(cash)}, {"label": f"{zh_day(until)}前到期的账单" if not later else "要留给账单", "value": m(bills)}]
+        facts = [{"label": "可用现金", "value": m(cash)}, {"label": f"{day(until, zh=True)}前到期的账单" if not later else "要留给账单", "value": m(bills)}]
         if se:
             facts.append({"label": f"预留税款（按 {rate}% 估算）", "value": m(tax)})
         facts += [{"label": f"安全垫（{months:g} 个月必要开支）", "value": m(cushion) if cushion >= sf.get("cushion_target_cents", cushion) else f"{m(cushion)} / {m(sf['cushion_target_cents'])}"},
-                  {"label": f"{zh_day(until)}前能放心花", "value": m(cents)}]
+                  {"label": f"{day(until, zh=True)}前能放心花", "value": m(cents)}]
         if per_day > 0 and sf["days"] > 1:
             facts.append({"label": "每天大约", "value": m(per_day)})
         method = ["能放心花 = 现金 − 下次进账前到期的账单 − 预留税款（仅自己交税的人）− 安全垫。首页、问答、提醒和买前检查都用这一个数字。",
-                  (f"下次进账：{ni['merchant']}，按它的固定节奏预计在{zh_day(until)}到账。" if ni else "没有能预测的固定收入，所以按未来 30 天计算。"),
+                  (f"下次进账：{ni['merchant']}，按它的固定节奏预计在{day(until, zh=True)}到账。" if ni else "没有能预测的固定收入，所以按未来 30 天计算。"),
                   "账单是这期间预计的定期付款，包括按你的还卡习惯预计的信用卡还款" + (f"；另外留了 {m(later)}，因为发薪后紧接着的账单，后面几笔收入不够付。" if later else "。"),
                   (f"税款是估算：上次预缴税之后收到的自雇收入 × {rate}%（工资已经代扣税，不计入），且不少于 30 天内要交的预缴税。" if se
                    else "没有预留税款：你没有被标记为自己交税。"),
                   f"安全垫是 {months:g} 个月的必要开支（住房、水电、贷款、保险、食品杂货、交通等，不含税款）"
                   + ("；你的收入不稳定，所以默认留 2 个月。" if irregular_default else "；这是你自己设的。" if sf.get("cushion_source") == "user" else "。")]
     else:
-        when = f"until {_day(until)}, when about {m(ni['cents'])} from {ni['merchant']} should arrive" if ni else f"until {_day(until)}"
+        when = f"until {day(until)}, when about {m(ni['cents'])} from {ni['merchant']} should arrive" if ni else f"until {day(until)}"
         daily = f"about {m(per_day)} a day" if per_day > 0 and sf["days"] > 1 else ""
         tail = " (with no steady income to count on, this covers 30 days)" if not ni else (f", {daily}" if daily else "")
         mo = f"{months:g} month" + ("" if months == 1 else "s")
@@ -660,16 +656,16 @@ def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
             answer += " No tax is set aside: you aren't marked as paying your own tax and no estimated-tax payments were found. If you do, turn it on in settings."
         if sf.get("provisional"):
             answer += f" Provisional: {sf['provisional_reason']}"
-        facts = [{"label": "Cash available", "value": m(cash)}, {"label": f"Bills due by {_day(until)}" if not later else "Kept for bills", "value": m(bills)}]
+        facts = [{"label": "Cash available", "value": m(cash)}, {"label": f"Bills due by {day(until)}" if not later else "Kept for bills", "value": m(bills)}]
         if se:
             facts.append({"label": f"Tax set aside ({rate}% estimate)", "value": m(tax)})
         facts += [{"label": f"Safety cushion ({mo} of essentials)", "value": m(cushion) if cushion >= sf.get("cushion_target_cents", cushion) else f"{m(cushion)} of {m(sf['cushion_target_cents'])}"},
-                  {"label": f"Safe to spend until {_day(until)}", "value": m(cents)}]
+                  {"label": f"Safe to spend until {day(until)}", "value": m(cents)}]
         if per_day > 0 and sf["days"] > 1:
             facts.append({"label": "About per day", "value": m(per_day)})
         method = ["Safe to spend = cash − bills due before your next income − tax set aside (only if you pay your own tax) − safety cushion. "
                   "Home, Ask, alerts and the purchase check all use this one number.",
-                  (f"Next income: {ni['merchant']} on {_day(until)}, predicted from its steady rhythm." if ni else "No steady income could be predicted, so this covers the next 30 days."),
+                  (f"Next income: {ni['merchant']} on {day(until)}, predicted from its steady rhythm." if ni else "No steady income could be predicted, so this covers the next 30 days."),
                   "Bills are the recurring payments expected by then, including card payments your habit predicts" + (f"; it also keeps {m(later)} for bills right after that payday that the next paychecks won't cover." if later else "."),
                   (f"Tax is an estimate: {rate}% of the self-employment income received since your last estimated-tax payment (wages are left out, their tax is withheld), "
                    "and never less than an estimated-tax payment due within 30 days." if se else "No tax is set aside: you're not marked as paying your own tax."),
@@ -736,9 +732,9 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         return res
 
     if q.intent == "spending":
-        day = day_offset(question, as_of)
-        if day:
-            start, end = day, day
+        on_day = day_offset(question, as_of)
+        if on_day:
+            start, end = on_day, on_day
         else:
             start, end = month_window(q.month, as_of) if q.month else window(q.period, as_of)
         oldest = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
@@ -759,13 +755,13 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         zh = chinese(question)
         if zh:
             what = q.merchant or ZH_SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES_ZH.get(q.category or "", "所有消费") if q.category else "所有消费")
-            when = f"{start.month}月{start.day}日" if start == end else (f"{start.year}年{start.month}月" if q.month else ZH_PERIODS[q.period])
+            when = day(start, zh=True) if start == end else (explain.month(start, zh=True) if q.month else ZH_PERIODS[q.period])
         else:
             what = q.merchant.title() if q.merchant else SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES.get(q.category, "") if q.category else "everything")
             if start == end:
-                when = f"on {_day(start)}"
+                when = f"on {day(start)}"
             else:
-                when = (f"in {date(start.year, start.month, 1).strftime('%B %Y')}") if q.month else PERIOD_NAMES[q.period]
+                when = f"in {explain.month(start)}" if q.month else PERIOD_NAMES[q.period]
         res["headline"] = m(total)
         # what the answer cards need: the same window and the same transactions the total was added from
         res["_ctx"] = {"start": start, "end": end, "rows": rows, "zh": zh, "when": when}
@@ -797,27 +793,27 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
 
         comp = usual_comparison()
         if zh:
-            span = f"（{zh_day(start)}到{zh_day(end)}）" if start != end else ""
+            span = f"（{day(start, zh=True)}到{day(end, zh=True)}）" if start != end else ""
             res["answer"] = f"{when}{span}，你在{what}上花了 {m(total)}，共 {len(rows)} 笔交易。"
             if comp:
                 res["answer"] += comp[1]
-            res["facts"] = [{"label": "花费", "value": m(total)}, {"label": "交易数", "value": str(len(rows))}, {"label": "时间范围", "value": f"{zh_day(start)} – {zh_day(end)}"}]
+            res["facts"] = [{"label": "花费", "value": m(total)}, {"label": "交易数", "value": str(len(rows))}, {"label": "时间范围", "value": f"{day(start, zh=True)} – {day(end, zh=True)}"}]
         else:
-            span = f" ({_day(start)} to {_day(end)})" if start != end else ""
+            span = f" ({day(start)} to {day(end)})" if start != end else ""
             res["answer"] = f"You spent {m(total)} on {what} {when}{span}, across {len(rows)} transaction{'s' if len(rows) != 1 else ''}."
             if comp:
                 res["answer"] += " " + comp[0]
-            res["facts"] = [{"label": "Spent", "value": m(total)}, {"label": "Transactions", "value": str(len(rows))}, {"label": "Period", "value": f"{_day(start)} – {_day(end)}"}]
+            res["facts"] = [{"label": "Spent", "value": m(total)}, {"label": "Transactions", "value": str(len(rows))}, {"label": "Period", "value": f"{day(start)} – {day(end)}"}]
         if refunds:
             res["facts"].append({"label": "已扣除退款" if zh else "Refunds netted", "value": m(refunds)})
         res["method"] = [
-            (f"汇总了{zh_day(start)}到{zh_day(end)}之间所有已入账的{cur}交易" + (f"，商家包含“{q.merchant}”。" if q.merchant else f"，类别为{what}。" if q.category else "。"))
+            (f"汇总了{day(start, zh=True)}到{day(end, zh=True)}之间所有已入账的{cur}交易" + (f"，商家包含“{q.merchant}”。" if q.merchant else f"，类别为{what}。" if q.category else "。"))
             if zh else
-            f"Added every posted {cur} transaction from {_day(start)} to {_day(end)}" + (f" whose merchant contains “{q.merchant}”." if q.merchant else f" in {what}." if q.category else "."),
+            f"Added every posted {cur} transaction from {day(start)} to {day(end)}" + (f" whose merchant contains “{q.merchant}”." if q.merchant else f" in {what}." if q.category else "."),
             "已排除你自己的账户间转账、信用卡还款和待入账交易；退款会减少总额。" if zh else "Left out transfers between your own accounts, credit card payoffs and pending charges; refunds reduce the total.",
         ]
         if oldest > start:
-            res["method"].append(f"已连接账户的记录从{zh_day(oldest)}开始，更早的日期不包括在内。" if zh else f"Your linked history starts on {_day(oldest)}, so earlier days are not included.")
+            res["method"].append(f"已连接账户的记录从{day(oldest, zh=True)}开始，更早的日期不包括在内。" if zh else f"Your linked history starts on {day(oldest)}, so earlier days are not included.")
         res["transactions"] = [_txn_out(t) for t in sorted(rows, key=lambda t: t["amount_cents"])[:8]]
         if not rows:
             res["answer"] = (f"{when}没有找到任何消费。" if what == "所有消费" else f"{when}没有找到{what}的消费。") if zh else f"I found no spending on {what} {when}."
@@ -835,10 +831,10 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         if q.biggest and rows:
             top = sorted(rows, key=lambda t: t["amount_cents"])[:3]
             if zh:
-                items = "；".join(f"{zh_day(date.fromisoformat(t['date']))} {pretty_merchant(t.get('merchant') or t['name'])} {m(-t['amount_cents'])}" for t in top)
+                items = "；".join(f"{day(date.fromisoformat(t['date']), zh=True)} {pretty_merchant(t.get('merchant') or t['name'])} {m(-t['amount_cents'])}" for t in top)
                 res["answer"] = f"{when}最大的几笔支出：{items}。{when}总共花了 {m(total)}。"
             else:
-                items = "; ".join(f"{pretty_merchant(t.get('merchant') or t['name'])} {m(-t['amount_cents'])} on {_day(date.fromisoformat(t['date']))}" for t in top)
+                items = "; ".join(f"{pretty_merchant(t.get('merchant') or t['name'])} {m(-t['amount_cents'])} on {day(date.fromisoformat(t['date']))}" for t in top)
                 res["answer"] = f"Your biggest purchases {when}: {items}. Altogether you spent {m(total)}."
         if re.search(r"than usual|than normal|compared|比平时|比平常|比以前", question.lower()) and q.period == "this_month" and rows and not q.merchant and not q.category:
             full = [f["spending_cents"] for f in o.get("cash_flow", []) if not f.get("partial") and f.get("spending_cents")]
@@ -965,13 +961,13 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             ])
             if zh:
                 cad_zh = {"weekly": "每周", "every 2 weeks": "每两周", "twice a month": "每月两次", "monthly": "每月"}
-                parts = [f"{pretty_merchant(p['merchant'])} {m(p['amount_cents'])}（{zh_day(date.fromisoformat(p['next_date']))}，{cad_zh.get(p['cadence'], p['cadence'])}）" for p in pays[:3]]
+                parts = [f"{pretty_merchant(p['merchant'])} {m(p['amount_cents'])}（{day(date.fromisoformat(p['next_date']), zh=True)}，{cad_zh.get(p['cadence'], p['cadence'])}）" for p in pays[:3]]
                 res["answer"] = "下一笔到账：" + "；".join(parts) + "。"
-                res["facts"] = [{"label": pretty_merchant(p["merchant"]), "value": f"{m(p['amount_cents'])} · {zh_day(date.fromisoformat(p['next_date']))}"} for p in pays[:4]]
+                res["facts"] = [{"label": pretty_merchant(p["merchant"]), "value": f"{m(p['amount_cents'])} · {day(date.fromisoformat(p['next_date']), zh=True)}"} for p in pays[:4]]
             else:
-                parts = [f"{m(p['amount_cents'])} from {pretty_merchant(p['merchant'])} on {_day(date.fromisoformat(p['next_date']))} ({p['cadence']})" for p in pays[:3]]
+                parts = [f"{m(p['amount_cents'])} from {pretty_merchant(p['merchant'])} on {day(date.fromisoformat(p['next_date']))} ({p['cadence']})" for p in pays[:3]]
                 res["answer"] = "Your next pay: " + "; ".join(parts) + "."
-                res["facts"] = [{"label": pretty_merchant(p["merchant"]), "value": f"{m(p['amount_cents'])} · {_day(date.fromisoformat(p['next_date']))}"} for p in pays[:4]]
+                res["facts"] = [{"label": pretty_merchant(p["merchant"]), "value": f"{m(p['amount_cents'])} · {day(date.fromisoformat(p['next_date']))}"} for p in pays[:4]]
         else:
             avg = o.get("income", {}).get("monthly_avg_cents", 0)
             res["headline"] = m(avg)
@@ -1001,11 +997,11 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["method"] = ([
             "只分析已入账的入账记录；自己的账户间转账、信用卡还款和待入账交易永远不会被当作可预测收入。",
             "下一笔日期只根据历史间隔估算，不按政府项目规则或付款方承诺计算，因此不保证到账。",
-            f"已连接账户的流水从{zh_day(oldest)}开始。",
+            f"已连接账户的流水从{day(oldest, zh=True)}开始。",
         ] if zh else [
             "Only posted money-in rows are analyzed; transfers between your own accounts, credit-card payoffs and pending rows never count as predictable deposits.",
             "The next date is inferred from past spacing, not from program rules or a payer promise, so it is an estimate rather than a guarantee.",
-            f"Your linked history starts on {_day(oldest)}.",
+            f"Your linked history starts on {day(oldest)}.",
         ])
         if q.account:
             res["method"].append((f"账户筛选：{q.account}。") if zh else f"Account filter: {q.account}.")
@@ -1027,7 +1023,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["transactions"] = first["transactions"][:6]
         res["facts"] = []
         for p in pats[:4]:
-            when = zh_day(date.fromisoformat(p["next_date"])) if zh and p["next_date"] else (_day(date.fromisoformat(p["next_date"])) if p["next_date"] else ("无可靠日期" if zh else "no reliable date"))
+            when = day(date.fromisoformat(p["next_date"]), zh=True) if zh and p["next_date"] else (day(date.fromisoformat(p["next_date"])) if p["next_date"] else ("无可靠日期" if zh else "no reliable date"))
             res["facts"].append({"label": p["source"], "value": f"{m(p['expected_cents'])} · {when}"})
         res["facts"].append({"label": "依据的入账次数" if zh else "Deposits behind this", "value": str(first["count"])})
         amount_line = ""
@@ -1041,21 +1037,21 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         if first["next_date"]:
             res["headline"] = m(first["expected_cents"])
             if zh:
-                res["answer"] = (f"根据自{zh_day(date.fromisoformat(first['first_date']))}以来的 {first['count']} 笔记录，{first['source']} 大约{cad_label(first['cadence'])}到账；"
-                                 f"上一笔是{zh_day(date.fromisoformat(first['last_date']))}的 {m(first['last_amount_cents'])}。{amount_line_zh}"
-                                 f"按这个节奏估算，下一笔约 {m(first['expected_cents'])} 可能在{zh_day(date.fromisoformat(first['next_date']))}到账。这只是基于历史节奏的估算，不保证到账。")
+                res["answer"] = (f"根据自{day(date.fromisoformat(first['first_date']), zh=True)}以来的 {first['count']} 笔记录，{first['source']} 大约{cad_label(first['cadence'])}到账；"
+                                 f"上一笔是{day(date.fromisoformat(first['last_date']), zh=True)}的 {m(first['last_amount_cents'])}。{amount_line_zh}"
+                                 f"按这个节奏估算，下一笔约 {m(first['expected_cents'])} 可能在{day(date.fromisoformat(first['next_date']), zh=True)}到账。这只是基于历史节奏的估算，不保证到账。")
             else:
                 cadence_en = {"weekly": "weekly", "every 2 weeks": "about every two weeks", "twice a month": "twice a month", "monthly": "once a month", "quarterly": "about once a quarter", "yearly": "about once a year"}.get(first["cadence"], first["cadence"])
-                res["answer"] = (f"Based on {first['count']} deposits since {_day(date.fromisoformat(first['first_date']))}, {first['source']} has arrived {cadence_en}. "
-                                 f"The latest was {m(first['last_amount_cents'])} on {_day(date.fromisoformat(first['last_date']))}.{amount_line} "
-                                 f"The pattern points to about {m(first['expected_cents'])} around {_day(date.fromisoformat(first['next_date']))}. That is a pattern-based estimate, not a guarantee or a program rule.")
+                res["answer"] = (f"Based on {first['count']} deposits since {day(date.fromisoformat(first['first_date']))}, {first['source']} has arrived {cadence_en}. "
+                                 f"The latest was {m(first['last_amount_cents'])} on {day(date.fromisoformat(first['last_date']))}.{amount_line} "
+                                 f"The pattern points to about {m(first['expected_cents'])} around {day(date.fromisoformat(first['next_date']))}. That is a pattern-based estimate, not a guarantee or a program rule.")
         else:
             res["headline"] = m(first["expected_cents"])
             if zh:
-                res["answer"] = (f"找到了 {first['count']} 笔来自 {first['source']} 的入账，最近一笔是{zh_day(date.fromisoformat(first['last_date']))}的 {m(first['last_amount_cents'])}。{amount_line_zh}"
+                res["answer"] = (f"找到了 {first['count']} 笔来自 {first['source']} 的入账，最近一笔是{day(date.fromisoformat(first['last_date']), zh=True)}的 {m(first['last_amount_cents'])}。{amount_line_zh}"
                                  "但这些入账间隔不稳定，所以我不想编一个确切日期；目前没有可靠节奏可以预测下一笔。")
             else:
-                res["answer"] = (f"I found {first['count']} deposits from {first['source']}, most recently {m(first['last_amount_cents'])} on {_day(date.fromisoformat(first['last_date']))}.{amount_line} "
+                res["answer"] = (f"I found {first['count']} deposits from {first['source']}, most recently {m(first['last_amount_cents'])} on {day(date.fromisoformat(first['last_date']))}.{amount_line} "
                                  "Their spacing is irregular, so there is no reliable next date to predict — I would rather say that than invent one.")
         return res
 
@@ -1129,16 +1125,16 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["headline"] = m(c["available_cents"])
         if chinese(question):
             res["answer"] = (f"你现在有 {m(c['available_cents'])} 可动用现金；未来30天预计还有 {m(c['due_30_cents'])} 账单。"
-                             f"扣掉{zh_day(until)}前的账单" + ("、预留税款" if sf["self_employed"] else "") + f"和安全垫后，能放心花的是 {m(sf['cents'])}。")
+                             f"扣掉{day(until, zh=True)}前的账单" + ("、预留税款" if sf["self_employed"] else "") + f"和安全垫后，能放心花的是 {m(sf['cents'])}。")
             res["facts"] = [{"label": "可用现金", "value": m(c["available_cents"])}, {"label": "已预留（CD、HSA、税务）", "value": m(c["reserved_cents"])},
-                            {"label": "未来30天账单", "value": m(c["due_30_cents"])}, {"label": f"{zh_day(until)}前能放心花", "value": m(sf["cents"])}]
+                            {"label": "未来30天账单", "value": m(c["due_30_cents"])}, {"label": f"{day(until, zh=True)}前能放心花", "value": m(sf["cents"])}]
             res["method"] = ["可用现金是主要币种下支票和储蓄账户的可花余额；预留账户单独列出。",
                              "能放心花 = 现金 − 下次进账前到期的账单 − 预留税款（仅自己交税的人）− 安全垫。"]
         else:
             res["answer"] = (f"You have {m(c['available_cents'])} in cash, with {m(c['due_30_cents'])} in bills expected over the next 30 days. "
-                             f"After the bills due by {_day(until)}" + (", tax set aside" if sf["self_employed"] else "") + f" and your safety cushion, {m(sf['cents'])} is safe to spend.")
+                             f"After the bills due by {day(until)}" + (", tax set aside" if sf["self_employed"] else "") + f" and your safety cushion, {m(sf['cents'])} is safe to spend.")
             res["facts"] = [{"label": "Available", "value": m(c["available_cents"])}, {"label": "Set aside (CDs, HSA, tax)", "value": m(c["reserved_cents"])},
-                            {"label": "Bills next 30 days", "value": m(c["due_30_cents"])}, {"label": f"Safe to spend until {_day(until)}", "value": m(sf["cents"])}]
+                            {"label": "Bills next 30 days", "value": m(c["due_30_cents"])}, {"label": f"Safe to spend until {day(until)}", "value": m(sf["cents"])}]
             res["method"] = ["Available is the spendable balance of checking and savings in the main currency; reserved accounts are shown separately.",
                              "Safe to spend = cash − bills due before your next income − tax set aside (only if you pay your own tax) − safety cushion."]
         return res
@@ -1155,17 +1151,17 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         if hit:
             zh = chinese(question)
             hd = date.fromisoformat(hit["next_date"])
-            res["headline"] = zh_day(hd) if zh else _day(hd)
+            res["headline"] = day(hd, zh=True) if zh else day(hd)
             rest = [u for u in due if u is not hit]
             name = pretty_merchant(hit["merchant"])
             if zh:
-                res["answer"] = f"{name} 下次扣款是{zh_day(hd)}，{m(hit['amount_cents'])}。"
+                res["answer"] = f"{name} 下次扣款是{day(hd, zh=True)}，{m(hit['amount_cents'])}。"
                 if rest:
-                    res["answer"] += f"另外到{zh_day(horizon)}前还有 {len(rest)} 笔，共 {m(sum(u['amount_cents'] for u in rest))}。"
+                    res["answer"] += f"另外到{day(horizon, zh=True)}前还有 {len(rest)} 笔，共 {m(sum(u['amount_cents'] for u in rest))}。"
             else:
-                res["answer"] = f"{name} next charges {_day(hd)}, {m(hit['amount_cents'])}."
+                res["answer"] = f"{name} next charges {day(hd)}, {m(hit['amount_cents'])}."
                 if rest:
-                    res["answer"] += f" {len(rest)} other payment{'s' if len(rest) != 1 else ''} follow by {_day(horizon)}, {m(sum(u['amount_cents'] for u in rest))} together."
+                    res["answer"] += f" {len(rest)} other payment{'s' if len(rest) != 1 else ''} follow by {day(horizon)}, {m(sum(u['amount_cents'] for u in rest))} together."
             res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"], "variable": u.get("variable")} for u in [hit] + rest]
             res["facts"] = [{"label": pretty_merchant(hit["merchant"])[:24], "value": m(hit["amount_cents"])}]
             res["method"] = ["Each next date is the last charge plus the usual gap, from your recurring-payment history."]
@@ -1174,11 +1170,11 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["headline"] = m(total)
         zh = chinese(question)
         if not due:
-            res["answer"] = (f"到{zh_day(horizon)}前没有发现要付的账单。等流水里出现重复扣款，我会提前列在这里。" if zh else
-                             f"No bills expected by {_day(horizon)}. When repeating charges show up in your activity, they will be listed here ahead of time.")
+            res["answer"] = (f"到{day(horizon, zh=True)}前没有发现要付的账单。等流水里出现重复扣款，我会提前列在这里。" if zh else
+                             f"No bills expected by {day(horizon)}. When repeating charges show up in your activity, they will be listed here ahead of time.")
         else:
-            res["answer"] = (f"到{zh_day(horizon)}前，预计有 {len(due)} 笔定期付款，共 {m(total)}。" if zh else
-                             f"{len(due)} recurring payment{'s' if len(due) != 1 else ''} totalling {m(total)} {'are' if len(due) != 1 else 'is'} expected by {_day(horizon)}.")
+            res["answer"] = (f"到{day(horizon, zh=True)}前，预计有 {len(due)} 笔定期付款，共 {m(total)}。" if zh else
+                             f"{len(due)} recurring payment{'s' if len(due) != 1 else ''} totalling {m(total)} {'are' if len(due) != 1 else 'is'} expected by {day(horizon)}.")
         res["items"] = [{"merchant": u["merchant"], "logo": u.get("logo"), "date": u["next_date"], "amount_cents": u["amount_cents"], "variable": u.get("variable")} for u in due]
         res["facts"] = ([{"label": "付款笔数", "value": str(len(due))}, {"label": "合计", "value": m(total)}] if zh else
                         [{"label": "Payments", "value": str(len(due))}, {"label": "Total", "value": m(total)}])
@@ -1209,25 +1205,25 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         if zh:
             res["answer"] = f"{hit['merchant']} 每月 {m(monthly)}，一年 {m(yearly)}。取消后这些钱全部留在你手里"
             if nxt:
-                res["answer"] += f"；下次扣款是{zh_day(nxt)}，在那之前取消就不会再扣"
+                res["answer"] += f"；下次扣款是{day(nxt, zh=True)}，在那之前取消就不会再扣"
             if pc:
                 res["answer"] += f"。它刚从 {m(pc['from_cents'])} 涨到 {m(pc['to_cents'])}"
             res["answer"] += f"。可以在 {domain} 管理或取消。" if domain else "。"
             res["facts"] = [{"label": "每月", "value": m(monthly)}, {"label": "每年", "value": m(yearly)}]
             if nxt:
-                res["facts"].append({"label": "下次扣款", "value": zh_day(nxt)})
+                res["facts"].append({"label": "下次扣款", "value": day(nxt, zh=True)})
             res["method"] = ["周期性扣款按稳定节奏和同一名称的重复扣款识别；年度金额是月金额乘以十二，取消后不再发生。"]
         else:
             pretty = hit["merchant"]
             res["answer"] = f"{pretty} costs you {m(monthly)} a month — {m(yearly)} a year. Cancel it and every cent of that stays with you"
             if nxt:
-                res["answer"] += f"; the next charge is {_day(nxt)}, so cancelling before then means it never lands"
+                res["answer"] += f"; the next charge is {day(nxt)}, so cancelling before then means it never lands"
             if pc:
                 res["answer"] += f". It also just went up from {m(pc['from_cents'])} to {m(pc['to_cents'])}"
             res["answer"] += f". You can manage or cancel it at {domain}." if domain else "."
             res["facts"] = [{"label": "Per month", "value": m(monthly)}, {"label": "Per year", "value": m(yearly)}]
             if nxt:
-                res["facts"].append({"label": "Next charge", "value": _day(nxt)})
+                res["facts"].append({"label": "Next charge", "value": day(nxt)})
             res["method"] = ["Recurring charges are repeating debits with a steady cadence under the same merchant name; the yearly figure is twelve times the monthly one, and cancelling stops every future one."]
         return res
 
@@ -1288,7 +1284,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["answer"] = "历史数据还不够，暂时无法回答。" if zh else "There isn't enough history yet to answer that."
             return res
         mon = date.fromisoformat(target["month"] + "-01")
-        label = (f"{mon.year}年{mon.month}月" + ("至今" if target["partial"] else "")) if zh else mon.strftime("%B %Y") + (" so far" if target["partial"] else "")
+        label = explain.month(mon, zh) + (("至今" if zh else " so far") if target["partial"] else "")
         if q.intent == "income" and q.merchant:
             # a payer-focused income question — 'uber earnings' — answers about that payer, not all income
             start2, end2 = window(q.period, as_of)
@@ -1341,7 +1337,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                 if deficit_q and avg_net is not None:
                     res["facts"].append({"label": "Monthly average", "value": ("+" if avg_net >= 0 else "−") + m(abs(avg_net))})
                     res["headline"] = ("+" if avg_net >= 0 else "−") + m(abs(avg_net)) + "/mo"
-        res["items"] = [{"merchant": ((lambda fm: f"{fm.year}年{fm.month}月")(date.fromisoformat(f["month"] + "-01")) if zh else date.fromisoformat(f["month"] + "-01").strftime("%b %Y")), "amount_cents": f["income_cents"] if q.intent == "income" else f["net_cents"]} for f in flows[-6:]]
+        res["items"] = [{"merchant": explain.month(f["month"], zh, short=True), "amount_cents": f["income_cents"] if q.intent == "income" else f["net_cents"]} for f in flows[-6:]]
         res["method"] = (["收入是标记为工资或存款的入账；你自己的账户间转账和退款不算收入。",
                           "支出不含转账和信用卡还款，所以还信用卡不会被重复计算。"] if zh else
                          ["Income is money in labelled as pay or deposits; transfers between your own accounts and refunds are not income.",

@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date
 
 from .advisor import _month, _matches
+from .explain import day, month
 from .money import CATEGORY_NAMES_ZH, counts_as_flow
 
 
@@ -136,11 +137,11 @@ def _label(ctx: dict) -> tuple[str, str]:
     """'October 2026' / '2026年10月' for a whole month, else the period as the answer named it."""
     start, end, when = ctx.get("start"), ctx.get("end"), ctx.get("when") or ""
     if start and end and start.day == 1 and start.month == end.month and start.year == end.year:
-        return start.strftime("%B %Y"), f"{start.year}年{start.month}月"
+        return month(start), month(start, zh=True)
     if start and end and start == end:
-        return start.strftime("%b %-d"), f"{start.month}月{start.day}日"
+        return day(start), day(start, zh=True)
     if start and end:
-        return f"{start.strftime('%b %-d')} – {end.strftime('%b %-d')}", f"{start.month}月{start.day}日–{end.month}月{end.day}日"
+        return f"{day(start)} – {day(end)}", f"{day(start, zh=True)}–{day(end, zh=True)}"
     return when, when
 
 

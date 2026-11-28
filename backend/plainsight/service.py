@@ -5,6 +5,7 @@ from datetime import date
 
 from . import clock
 from . import classify, csvimport, engine, explain, synthetic
+from .explain import day
 from .models import LABEL_NAMES, LABELS, Txn
 
 
@@ -69,7 +70,7 @@ def run(source: str, persona_id: str | None, csv_text: str | None, settings: dic
         last = max(t.date for t in txns)
         age = ((today or clock.today()) - last).days
         if age > 21:
-            result["warnings"].insert(0, {"code": "stale", "message": f"This file ends on {last:%b %-d, %Y}, {age} days ago, so every date and number here is as of then. Export through today for a current paycheck."})
+            result["warnings"].insert(0, {"code": "stale", "message": f"This file ends on {day(last, year=True)}, {age} days ago, so every date and number here is as of then. Export through today for a current paycheck."})
     currency = persona.currency if persona else ("CAD" if s.country == "CA" else "USD")
     result["explanations"] = {
         "paycheck": explain.paycheck(result, currency, use_ai=use_llm),

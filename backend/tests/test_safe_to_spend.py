@@ -5,12 +5,12 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from plainsight import explain
 from plainsight import advisor, alerts, ask, households, money
 from plainsight.app import app
 from plainsight.explain import money as fmt
 from plainsight import overview
 from plainsight import safe
-from plainsight import rules
 
 AS_OF = date(2026, 11, 26)
 HOUSEHOLDS = ("maya", "diego", "priya")
@@ -216,7 +216,7 @@ def test_home_forecast_purchase_and_rules_agree(homes, pid):
     s = o["cash"]["safe"]
     cur = o["currency"]
     m = lambda c: fmt(c, cur)  # noqa: E731
-    until_en, until_zh = rules._day(s["until"]), rules.zh_day(date.fromisoformat(s["until"]))
+    until_en, until_zh = explain.day(s["until"]), explain.day(date.fromisoformat(s["until"]), zh=True)
     assert o["forecast"]["safe_cents"] == s["cents"] and o["forecast"]["safe_until"] == s["until"]
     # The purchase check.
     a = advisor.purchase(o, home_txns(o), 30_000, safe=safe.safe_for(o, home_txns(o)))

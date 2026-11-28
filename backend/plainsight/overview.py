@@ -9,9 +9,9 @@ from datetime import date, timedelta
 
 from . import clock, logos
 from .credit import health as credit_health
-from .explain import money as fmt
+from .explain import day, money as fmt
 from .merchants import info as merchant_info
-from .money import (CATEGORY_NAMES, NEUTRAL, _d, _months_between, assumed_monthly_bills, counts_as_flow, daily_balances,
+from .money import (CATEGORY_NAMES, NEUTRAL, _months_between, assumed_monthly_bills, counts_as_flow, daily_balances,
                     from_plaid_streams, group_of, is_card_payment, is_income, is_liability, is_reserved, mean_cents,
                     merge_recurring, next_charge, pair_card_payments, paycheck_currency_for, recurring, smoothing_rows,
                     spendable_cents)
@@ -139,7 +139,7 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
         insights.append({"tone": "bad", "title": "Bills due soon exceed your cash", "body": f"{len(upcoming)} recurring payments due in the next 30 days add up to more than the cash available in your linked accounts."})
     for r in rec:
         if r["price_change"]:
-            insights.append({"tone": "warn", "title": f'{r["merchant"]} went up', "body": f'Charged {fmt(abs(r["price_change"]["to_cents"]), currency, places="whole")} on {_d(r["price_change"]["date"])}, up from {fmt(abs(r["price_change"]["from_cents"]), currency, places="whole")}.'})
+            insights.append({"tone": "warn", "title": f'{r["merchant"]} went up', "body": f'Charged {fmt(abs(r["price_change"]["to_cents"]), currency, places="whole")} on {day(r["price_change"]["date"])}, up from {fmt(abs(r["price_change"]["from_cents"]), currency, places="whole")}.'})
     high = []
     for c in categories[:8]:
         same_point = mean_cents(sum(mtd[c["id"]].get(m, 0) for m in prior), len(prior))

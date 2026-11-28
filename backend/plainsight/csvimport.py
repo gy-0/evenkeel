@@ -7,6 +7,7 @@ import io
 import re
 from datetime import date, datetime
 
+from .explain import day
 from .models import Txn
 
 MAX_BYTES = 2_000_000
@@ -227,7 +228,7 @@ def parse(text: str) -> tuple[list[Txn], list[str], dict]:
     if dups:
         d0 = dups[0]
         notes.append(f"{len(dups)} transaction{'s appear' if len(dups) != 1 else ' appears'} twice with the same date, description and amount (e.g. {d0[1]} on {d0[0].isoformat()}). Both copies are counted; remove one from the file if it is a duplicate export.")
-        notes_zh.append(f"有 {len(dups)} 笔交易出现了两次，日期、描述和金额都一样（比如 {d0[0].month}月{d0[0].day}日的 {d0[1]}）。两笔都算进去了；如果是重复导出，请从文件里删掉一笔。")
+        notes_zh.append(f"有 {len(dups)} 笔交易出现了两次，日期、描述和金额都一样（比如 {day(d0[0], zh=True)}的 {d0[1]}）。两笔都算进去了；如果是重复导出，请从文件里删掉一笔。")
     if ambiguous:
         notes.append(f"Dates like 03/04 could be March 4 or April 3; they were read as {'day/month' if any(f in DAY_FIRST for f in fmts) else 'month/day'}. Check the Income inbox dates.")
         notes_zh.append(f"像 03/04 这样的日期可能是 3 月 4 日，也可能是 4 月 3 日；这里按{'日/月' if any(f in DAY_FIRST for f in fmts) else '月/日'}读取。请核对一下收入里的日期。")

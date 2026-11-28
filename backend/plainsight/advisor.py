@@ -11,7 +11,7 @@ from __future__ import annotations
 import statistics
 from datetime import date, timedelta
 
-from .explain import money as fmt
+from .explain import day, money as fmt
 from .money import CATEGORY_NAMES, counts_as_flow, is_income
 
 ESSENTIAL = {"RENT_AND_UTILITIES", "LOAN_PAYMENTS", "MEDICAL", "GENERAL_SERVICES", "GOVERNMENT_AND_NON_PROFIT", "TRANSPORTATION", "BANK_FEES"}
@@ -112,9 +112,6 @@ def health(o: dict, txns: list[dict]) -> dict:
                        "The cushion is spendable cash divided by a month of essentials."]}
 
 
-def day(iso: str) -> str:
-    d = date.fromisoformat(iso)
-    return f"{d:%b} {d.day}"
 
 
 def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None, sub: str | None = None,

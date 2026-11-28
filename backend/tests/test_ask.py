@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 
+from plainsight import explain
 from plainsight import ai, ask, households
 from plainsight import overview
 from plainsight import rules
@@ -225,7 +226,7 @@ def test_afford_subtracts_bills_due_in_the_window(maya):
     facts = {f["label"]: f["value"] for f in r["facts"]}
     assert r["verdict"] in ("yes", "big", "comfortable", "splurge") and facts["You asked about"] == "$400"
     # The purchase is weighed against the one safe-to-spend number, quoted as is.
-    assert facts[f"Safe to spend until {rules._day(maya['cash']['safe']['until'])}"] == money_fmt(maya["cash"]["safe"]["cents"])
+    assert facts[f"Safe to spend until {explain.day(maya['cash']['safe']['until'])}"] == money_fmt(maya["cash"]["safe"]["cents"])
     big = ask.answer("Can I afford $1,000,000?", maya)
     assert big["verdict"] == "no"
 
@@ -250,7 +251,7 @@ def test_rules_route_common_chinese_questions(maya):
     assert ask.answer("上个月外出吃饭花了多少？", maya)["intent"] == "spending"
     r = ask.answer("这周花 200 刀吃顿晚饭，你建议吗？", maya)
     assert r["intent"] == "afford"
-    assert r["facts"][1]["label"] == rules.zh_day(date.fromisoformat(maya["cash"]["safe"]["until"])) + "前能放心花"
+    assert r["facts"][1]["label"] == explain.day(date.fromisoformat(maya["cash"]["safe"]["until"]), zh=True) + "前能放心花"
     assert ask.answer("我看上了 1,199 刀的 iPhone，现在适合买吗？", maya)["intent"] == "afford"
     r = ask.answer("我适合买1200美元的相机吗？", maya, use_llm=False)
     assert r["intent"] == "afford" and r["verdict"]

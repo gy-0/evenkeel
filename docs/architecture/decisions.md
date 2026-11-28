@@ -119,3 +119,14 @@ imports only low modules.
 (no primitive imports a source; demo households are built from primitives), and `service` moves to Analyses.
 **Guard.** `test_architecture.py::test_dependencies_point_down_the_map` parses the table and fails on any import from
 a module to a higher row; `test_every_module_is_on_the_map` reads the same table and forbids a module on two rows.
+
+## ADR-011 · One date formatter (2026-11-28)
+**Context.** "Nov 3" was defined four times (`advisor.day`, `money._d`, `rules._day`, `explain.nice_date` with the
+year) and "11月3日" twice (`rules.zh_day`, `alerts.zd`), plus inline `%b %-d` specs, `strftime("%B %Y")` and
+hand-written `f"{d.month}月{d.day}日"` in alerts, csvimport, rules, service and widgets: about 20 places.
+**Decision.** `explain.day(d, zh=False, year=False)` and `explain.month(d, zh=False, short=False)`, next to
+`explain.money`. Both take a `date` or an ISO string. Output is unchanged everywhere.
+**Done.** Six helper definitions deleted; every caller moved. One local variable in `rules._calc` named `day` was
+renamed `on_day` so it no longer hides the formatter (found by the tests, then checked for in every module).
+**Guard.** `test_architecture.py::test_dates_are_formatted_in_one_place`: outside explain.py, no `strftime`, no
+`%`-format spec in an f-string, no `f"{d.month}月{d.day}日"`. `tests/test_explain.py` pins the output.

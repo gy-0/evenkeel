@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from plainsight import explain
 from plainsight import agent, ai, ask, households
 from plainsight.explain import money as fmt
 from plainsight import overview
@@ -58,7 +59,7 @@ def test_rules_quote_the_safe_number(homes, pid, question, lang, kind):
     m = lambda c: fmt(c, o["currency"])  # noqa: E731
     r = ask.answer(question, o, use_llm=False)
     assert r["intent"] == "afford", question
-    until = rules.zh_day(date.fromisoformat(s["until"])) + "前能放心花" if lang == "zh" else f"Safe to spend until {rules._day(s['until'])}"
+    until = explain.day(date.fromisoformat(s["until"]), zh=True) + "前能放心花" if lang == "zh" else f"Safe to spend until {explain.day(s['until'])}"
     assert {"label": until, "value": m(s["cents"])} in r["facts"]
     assert rules.chinese(r["answer"]) == (lang == "zh")
     if kind in ("safe", "safe_tax"):
@@ -143,7 +144,7 @@ def test_safe_to_spend_tool_returns_every_part(homes, monkeypatch):
     o = homes["maya"]
     s = o["cash"]["safe"]
     m = lambda c: fmt(c, "USD")  # noqa: E731
-    seen = script(monkeypatch, [call("safe_to_spend"), {"content": json.dumps({"headline": m(s["cents"]), "answer": f"交完税后到{rules.zh_day(date.fromisoformat(s['until']))}前能放心花 {m(s['cents'])}，税款已留好 {m(s['tax_cents'])}。"})}])
+    seen = script(monkeypatch, [call("safe_to_spend"), {"content": json.dumps({"headline": m(s["cents"]), "answer": f"交完税后到{explain.day(date.fromisoformat(s['until']), zh=True)}前能放心花 {m(s['cents'])}，税款已留好 {m(s['tax_cents'])}。"})}])
     r = ask.answer("我下个月交完税还剩多少钱？", o)
     tool = seen[1][-1]["content"]
     for part in ("cash_cents", "bills_cents", "tax_cents", "cushion_cents", "cents"):

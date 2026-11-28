@@ -167,3 +167,26 @@ def test_today_comes_from_the_clock():
                     and node.func.attr in readers.get(node.func.value.id, ())):
                 found.append(f"{path.name}:{node.lineno}")
     assert not found, f"read the date through clock.today() or clock.server_today(): {found}"
+
+
+def test_dates_are_formatted_in_one_place():
+    """ADR-011: explain.day / explain.month turn a date into text ("Nov 3", "11月3日", "November 2026", "2026年11月").
+    No other module writes strftime patterns, f"{d:%b}" specs or f"{d.month}月{d.day}日" by hand."""
+    def zh_day(values):
+        return any(isinstance(a, ast.FormattedValue) and isinstance(a.value, ast.Attribute) and a.value.attr == "month"
+                   and isinstance(b, ast.Constant) and str(b.value).startswith("月")
+                   and isinstance(c, ast.FormattedValue) and isinstance(c.value, ast.Attribute) and c.value.attr == "day"
+                   for a, b, c in zip(values, values[1:], values[2:]))
+    found = []
+    for path in sorted(PKG.glob("*.py")):
+        if path.name == "explain.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            by_hand = (
+                (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "strftime")
+                or (isinstance(node, ast.FormattedValue) and node.format_spec is not None
+                    and any(isinstance(v, ast.Constant) and str(v.value).startswith("%") for v in node.format_spec.values))
+                or (isinstance(node, ast.JoinedStr) and zh_day(node.values)))
+            if by_hand:
+                found.append(f"{path.name}:{node.lineno}")
+    assert not found, f"format dates with explain.day / explain.month: {sorted(set(found))}"

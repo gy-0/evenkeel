@@ -36,6 +36,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 - **Batch 11 · the map is enforced (ADR-010).** The table had two imports pointing up it (households → money,
   evals → service); the table was wrong, not the code. Fixed, and a guard now parses the table and fails on any
   upward import. Backend 708.
+- **Batch 12 · one date formatter (ADR-011).** `explain.day` / `explain.month` replace six helpers and ~20 inline
+  formats. Guard: no hand-written date formats outside explain.py; `test_explain.py` pins money and date text.
+  Backend 712.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -48,8 +51,13 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 6 | Config | ~~`os.environ` read in six modules beside `config.env` | Every setting read through `config`; guard forbids `os.environ` elsewhere~~ | done (batch 6) |
 | 7 | Formatting | ~~Three money formatters (`explain.money`, `digest._m`, `money._m`) | One formatter~~ | done (batch 7) |
 | 8 | Guards | ~~Nothing stops cycles or stray env reads from returning~~ | ~~Architecture tests for every rule above~~ | done (batches 1–7: 10 backend checks, 1 frontend script) |
+| 9 | Lint | ~~Dead imports and locals after the moves~~ | ~~ruff (pyflakes rules) in CI~~ | done (batch 8) |
+| 10 | Clock | ~~Two modules read the system date directly~~ | ~~`clock.today` / `clock.server_today` only~~ | done (batch 9) |
+| 11 | Map | ~~Map's layers unenforced and wrong twice~~ | ~~Fix the table, guard upward imports~~ | done (batch 11) |
+| 12 | Formatting | ~~Six date helpers, ~20 inline formats~~ | ~~`explain.day` / `explain.month`~~ | done (batch 12) |
+| 13 | Interfaces | Seven underscored helpers imported across modules (`advisor._matches`, `_month`, `_essential`, `plan._deposit_label`, `auth._rp`, `money._months_between`, `rules._respond`) | Name them as the public functions they are; guard against importing `_names` across modules | todo |
 
 ## Waiting for the owner
-- **Merge to `main` and deploy batches 1–4.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except
-  that Ask's Chinese answers now use the screens' category names). `main` has not moved, so it is a fast-forward.
+- **Merge to `main` and deploy the batches.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except
+  that Ask's Chinese answers now use the screens' category names, and non-USD/CAD amounts read "EUR 12"). `main` has not moved, so it is a fast-forward.
   Another agent works on `main`; merging soon avoids conflicts with this many renamed files.

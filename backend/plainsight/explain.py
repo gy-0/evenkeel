@@ -25,9 +25,20 @@ def money(cents: int, currency: str = "USD", places: str = "auto") -> str:
     return f"{sign}{prefix}{whole:,}" + (f".{frac:02d}" if frac or places == "cents" else "")
 
 
-def nice_date(iso: str) -> str:
-    d = date.fromisoformat(iso)
-    return f"{d.strftime('%b')} {d.day}, {d.year}"
+def day(d: date | str, zh: bool = False, year: bool = False) -> str:
+    """A calendar day as people read it: "Nov 3" / "11月3日", or with the year "Nov 3, 2026" / "2026年11月3日"."""
+    d = date.fromisoformat(d) if isinstance(d, str) else d
+    if zh:
+        return (f"{d.year}年" if year else "") + f"{d.month}月{d.day}日"
+    return f"{d:%b} {d.day}" + (f", {d.year}" if year else "")
+
+
+def month(d: date | str, zh: bool = False, short: bool = False) -> str:
+    """A calendar month: "November 2026" (short: "Nov 2026") / "2026年11月". A str is "2026-11" or an ISO date."""
+    d = date.fromisoformat(d[:7] + "-01") if isinstance(d, str) else d
+    if zh:
+        return f"{d.year}年{d.month}月"
+    return f"{d:%b %Y}" if short else f"{d:%B %Y}"
 
 
 def allowed_numbers(facts: dict) -> set[str]:
@@ -73,7 +84,7 @@ def paycheck(result: dict, currency: str, use_ai: bool = True) -> dict:
         return _finish(text, facts, use_ai)
     text = f"Pay yourself {facts['paycheck']} on {when}, {facts['monthly']} a month. "
     if p["binding"]["kind"] == "lean_stretch":
-        facts["binding_date"] = nice_date(p["binding"]["date"])
+        facts["binding_date"] = day(p["binding"]["date"], year=True)
         text += f"That is the most you could have paid yourself on all {facts['paydays']} paydays of the last {facts['window_days']} days without your buffer running dry; the tightest point was the payday on {facts['binding_date']}."
     else:
         text += f"It is capped by your average: {facts['paydays']} paydays sharing {facts['after_tax_income']} of after-tax income, so the buffer does not shrink over time."
@@ -94,13 +105,13 @@ def runway(result: dict, currency: str, use_ai: bool = True) -> dict:
     facts["covered"] = str(ni["paychecks_covered"])
     text = f"After keeping {facts['reserve']} for taxes, your buffer is {facts['buffer']}. With no new income it covers {facts['covered']} more {'paycheck' if ni['paychecks_covered'] == 1 else 'paychecks'}"
     if ni["covered_through"]:
-        facts["through"] = nice_date(ni["covered_through"])
+        facts["through"] = day(ni["covered_through"], year=True)
         text += f", through {facts['through']}."
     else:
         text += "."
     facts["p25"] = money(co["monthly_income_cents"], currency)
     if co["first_short"]:
-        facts["short"] = nice_date(co["first_short"])
+        facts["short"] = day(co["first_short"], year=True)
         facts["weeks"] = str(co["weeks_warning"])
         text += f" If income only matches a slow month ({facts['p25']}), the first short paycheck is {facts['short']}, {facts['weeks']} {'week' if co['weeks_warning'] == 1 else 'weeks'} from now."
     else:

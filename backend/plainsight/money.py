@@ -721,9 +721,6 @@ def smoothing_rows(accounts: list[dict], txns: list[dict]) -> list[dict]:
     return out
 
 
-def _d(iso: str) -> str:
-    d = date.fromisoformat(iso)
-    return f"{d.strftime('%b')} {d.day}"
 
 
 def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict]]:
