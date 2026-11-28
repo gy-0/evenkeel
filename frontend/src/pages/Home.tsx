@@ -1,3 +1,4 @@
+import { BRAND, DEFAULT_MEMBER_NAME } from "@/brand";
 import { useState } from "react";
 import { ArrowRight, ArrowUp, BookOpenText, Sparkles, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
@@ -41,7 +42,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   const [sheet, setSheet] = useState(false);
   const side = useSheetSide();
   const who = (d.source.kind === "account" ? d.member?.name : (zh ? d.source.persona?.name_zh : undefined) ?? d.source.persona?.name)?.split(/[,，]/)[0]?.trim();
-  const name = who && who !== "Plainsight member" ? who : null;
+  const name = who && who !== DEFAULT_MEMBER_NAME ? who : null;
 
   const onCta = (cta: string) => {
     if (cta === "review_income") onMoneyIn?.();   // Activity filtered to money in: confirm each one in its sheet
@@ -118,7 +119,7 @@ function AskEntry({ zh, onAsk }: { zh: boolean; onAsk: (q: string) => void }) {
     <section aria-label={zh ? "从今天提问" : "Ask from Today"} className="hidden lg:block">
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="ai-orb size-5" aria-hidden="true" />
-        <h2 className="text-[15px] font-medium">Ask Plainsight</h2>
+        <h2 className="text-[15px] font-medium">Ask {BRAND}</h2>
       </div>
       <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); send(q); }}>
         <div className="relative flex items-center gap-2 rounded-2xl border bg-white py-2 pl-4 pr-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)] dark:bg-card">

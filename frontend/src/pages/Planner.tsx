@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 import { RotateCcw } from "lucide-react";
@@ -147,7 +148,7 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
             value={`${targetApy.toFixed(2)}%`}
             min={2.5} max={5.5} step={0.25} current={targetApy} onChange={setTargetApy}
             hint={idle?.uses_own_apy
-              ? (zh ? "默认取你已连接储蓄账户中最高的年化利率。Plainsight 仅作数学测算，不替你转账。" : "Defaults to the highest APY among your linked savings accounts. Plainsight is read-only and never moves money.")
+              ? (zh ? `默认取你已连接储蓄账户中最高的年化利率。${BRAND} 仅作数学测算，不替你转账。` : `Defaults to the highest APY among your linked savings accounts. ${BRAND} is read-only and never moves money.`)
               : (zh ? "4.25% 仅为常见高息储蓄参考基准，非具体理财推荐。" : "4.25% is an illustrative high-yield savings benchmark, not financial advice or a guaranteed rate.")} />
         </div>
 

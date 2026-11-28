@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
+from .brand import BRAND
 from .models import INCOME_LABELS, TAXABLE_LABELS, Classified
 
 MIN_HISTORY_DAYS = 84
@@ -324,7 +325,7 @@ def analyze(rows: list[Classified], s: Settings, as_of: date | None = None) -> d
 
     events = _income_events(rows, s)
     if not events:
-        raise InsufficientHistory("No income found in this account's history. Plainsight counts deposits from clients, platforms and payroll; refunds, transfers and reimbursements are not income. Use the account your client payments land in, or try a demo household to see how it works.")
+        raise InsufficientHistory(f"No income found in this account's history. {BRAND} counts deposits from clients, platforms and payroll; refunds, transfers and reimbursements are not income. Use the account your client payments land in, or try a demo household to see how it works.")
 
     sp = safe_paycheck(events, window_start, as_of, s)
     pay = sp["amount_cents"]

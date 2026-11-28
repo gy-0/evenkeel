@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
@@ -124,7 +125,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
             {zh ? "调整安全垫和税" : "Change the cushion or taxes"}
           </button>
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
-            {demo ? (zh ? "虚构家庭的模拟数据。计算是真的，人是虚构的。" : "Synthetic data for a fictional household. Calculations are real; the person is not.") : (zh ? "只读权限，Plainsight 永远不会动你的钱。" : "Read-only access. Plainsight never moves money.")}
+            {demo ? (zh ? "虚构家庭的模拟数据。计算是真的，人是虚构的。" : "Synthetic data for a fictional household. Calculations are real; the person is not.") : (zh ? `只读权限，${BRAND} 永远不会动你的钱。` : `Read-only access. ${BRAND} never moves money.`)}
           </p>
         </motion.div>
       </DialogContent>

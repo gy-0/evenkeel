@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, EyeOff, Loader2, Lock, ShieldCheck, Trash2, X } from "lucide-react";
 import { getJson, type ApiError, type Member, type Persona, type PlaidStatus } from "@/api";
-import { SUPPORT_EMAIL } from "@/brand";
+import { BRAND, SUPPORT_EMAIL } from "@/brand";
 import { Brand } from "@/components/Brand";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
@@ -64,7 +64,7 @@ export default function Welcome(p: {
     <div className={cn("min-h-dvh overflow-x-hidden bg-background text-foreground", zh && "lang-zh")}>
       <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-          <a href={zh ? "/zh" : "/"} aria-label="Plainsight"><Brand /></a>
+          <a href={zh ? "/zh" : "/"} aria-label={`${BRAND}`}><Brand /></a>
           <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex">
             <a href="#product" className="hover:text-foreground">{c.nav.how}</a>
             <a href="#calculator" className="hover:text-foreground">{c.nav.calc}</a>

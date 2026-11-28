@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, YAxis } from "recharts";
 import { ChevronRight, Globe } from "lucide-react";
@@ -72,7 +73,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
     <div>
       <PageHeader title={zh ? "账户" : "Accounts"} description={zh ? `${d.institutions.length} 家机构的 ${d.accounts.length} 个账户` : `${d.accounts.length} accounts at ${d.institutions.length} ${d.institutions.length === 1 ? "institution" : "institutions"}`}
         />
-      {synthetic.length > 0 && <div className="mb-4"><Notice>{zh ? `${synthetic.map((i) => i.name).join("、")}：Plaid 沙盒测试银行，里面是 Plainsight 生成的演示数据。` : `${synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test ${synthetic.length === 1 ? "bank" : "banks"} filled with Plainsight's synthetic demo data.`}</Notice></div>}
+      {synthetic.length > 0 && <div className="mb-4"><Notice>{zh ? `${synthetic.map((i) => i.name).join("、")}：Plaid 沙盒测试银行，里面是 ${BRAND} 生成的演示数据。` : `${synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test ${synthetic.length === 1 ? "bank" : "banks"} filled with ${BRAND}'s synthetic demo data.`}</Notice></div>}
 
       {/* A CSV without balances (or a bank that failed before any account loaded) has no net worth to show. */}
       {!unknown && <BalanceHeader id="networth" label={zh ? "净资产" : "Net worth"} cents={d.net_worth.net_cents} currency={cur} asOf={d.as_of}

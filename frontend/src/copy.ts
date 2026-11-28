@@ -40,9 +40,9 @@ const en = {
     ] as [string, string][],
   },
   ask: {
-    eyebrow: "Ask Plainsight", h: "Ask before you buy.",
+    eyebrow: `Ask ${BRAND}`, h: "Ask before you buy.",
     p1: "Can I afford it? Is it enough? Ask in your own words, in English or Chinese.",
-    p2: "Plainsight runs the numbers on your real transactions. The AI only explains them, and a reply with a number the calculations didn't produce never reaches you.",
+    p2: `${BRAND} runs the numbers on your real transactions. The AI only explains them, and a reply with a number the calculations didn't produce never reaches you.`,
     p3: "Tell it what no transaction shows, like a baby on the way, a move or a new job. It remembers only what you ask it to, and you can see and edit all of it.",
   },
   calc: {
@@ -70,7 +70,7 @@ const en = {
     cantH: "What we can't", cant: ["Your bank password", "Move, send or borrow money"], contact: "Questions about your data?",
   },
   pricing: {
-    h: "Simple pricing", p: "Start free. Upgrade when you want Plainsight to speak first.",
+    h: "Simple pricing", p: `Start free. Upgrade when you want ${BRAND} to speak first.`,
     free: { name: "Free", price: "$0", note: "forever", items: ["2 banks and 90 days of history", "Safe to spend, with taxes set aside", "Two-week calendar of what's coming", "Bills and subscriptions", "10 Ask answers a month"] },
     plus: {
       name: "Plus", price: "$7.99", note: "a month, or $79.99 a year",
@@ -83,9 +83,9 @@ const en = {
   faq: {
     h: "Questions, answered",
     items: [
-      ["Is it safe to connect my bank?", "Plainsight connects through Plaid, a bank-connection network used by finance apps across the US and Canada. Your bank login goes to Plaid, never to us, and the access is read-only: nothing can move money. Disconnect a bank or delete your account and the access ends."],
+      ["Is it safe to connect my bank?", `${BRAND} connects through Plaid, a bank-connection network used by finance apps across the US and Canada. Your bank login goes to Plaid, never to us, and the access is read-only: nothing can move money. Disconnect a bank or delete your account and the access ends.`],
       ["How is “safe to spend” worked out?", "Cash in checking and savings, minus bills due before your next income, minus tax set aside if you pay your own, minus a cushion for essentials. The cushion grows when your income is uneven. Tap the number in the app to see every line."],
-      ["What does the AI see?", "A third-party AI model writes Ask's replies. It sees your question and the accounts, merchants and transactions it needs to answer well, so it can tell you exactly where the money went. It never sees account numbers or bank logins, and Plainsight does the arithmetic and checks every figure in the reply."],
+      ["What does the AI see?", `A third-party AI model writes Ask's replies. It sees your question and the accounts, merchants and transactions it needs to answer well, so it can tell you exactly where the money went. It never sees account numbers or bank logins, and ${BRAND} does the arithmetic and checks every figure in the reply.`],
       ["Which banks work?", "Thousands of banks, card issuers, brokerages and lenders in the US and Canada, from Chase and Bank of America to TD, Wealthsimple and local credit unions."],
       ["How do I cancel?", "In the app, under Settings. No phone call, no email. Deleting your account erases everything."],
     ] as [string, string][],
@@ -125,9 +125,9 @@ const zh: typeof en = {
     ],
   },
   ask: {
-    eyebrow: "Ask Plainsight", h: "买之前，先问一句。",
+    eyebrow: `Ask ${BRAND}`, h: "买之前，先问一句。",
     p1: "买得起吗？钱够不够用？用你自己的话问，中文英文都行。",
-    p2: "数字都由 Plainsight 用你的真实交易算出，AI 只负责讲清楚。回答里出现没算过的数字，根本不会给你看到。",
+    p2: `数字都由 ${BRAND} 用你的真实交易算出，AI 只负责讲清楚。回答里出现没算过的数字，根本不会给你看到。`,
     p3: "交易看不出来的事，比如要生娃、要搬家、换了工作，你可以告诉它。它只记你让它记的，而且随时可见、可改、可删。",
   },
   calc: {
@@ -155,7 +155,7 @@ const zh: typeof en = {
     cantH: "我们做不到", cant: ["看到你的银行密码", "转账、付款或借钱"], contact: "对你的数据有疑问？",
   },
   pricing: {
-    h: "简单的价格", p: "免费开始。想让 Plainsight 主动提醒你时，再升级。",
+    h: "简单的价格", p: `免费开始。想让 ${BRAND} 主动提醒你时，再升级。`,
     free: { name: "免费版", price: "$0", note: "永久", items: ["2 家银行，90 天历史", "能放心花（已扣税）", "未来两周日历", "账单和订阅", "每月 10 次提问"] },
     plus: {
       name: "Plus", price: "$7.99", note: "每月，或每年 $79.99",
@@ -168,9 +168,9 @@ const zh: typeof en = {
   faq: {
     h: "常见问题",
     items: [
-      ["连接银行安全吗？", "Plainsight 通过 Plaid 连接，这是美国和加拿大许多理财 App 使用的银行连接网络。你的银行登录信息只交给 Plaid，不经过我们；权限是只读的，任何人都无法动你的钱。断开银行或删除账户，权限立即终止。"],
+      ["连接银行安全吗？", `${BRAND} 通过 Plaid 连接，这是美国和加拿大许多理财 App 使用的银行连接网络。你的银行登录信息只交给 Plaid，不经过我们；权限是只读的，任何人都无法动你的钱。断开银行或删除账户，权限立即终止。`],
       ["“能放心花”是怎么算的？", "支票和储蓄账户里的现金，减去下次进账前要付的账单，减去要留的税（如果你自己交税），再减去必要开支的安全垫。收入越不稳定，安全垫留得越厚。在 App 里点一下这个数字，就能看到每一行。"],
-      ["AI 能看到什么？", "Ask 的回答由第三方 AI 模型撰写。它能看到你的问题，以及回答所需的账户、商家和交易明细，所以能告诉你钱具体花在了哪里。账号和银行登录信息从不发出；所有计算由 Plainsight 完成，回答里的每个数字都会核对"],
+      ["AI 能看到什么？", `Ask 的回答由第三方 AI 模型撰写。它能看到你的问题，以及回答所需的账户、商家和交易明细，所以能告诉你钱具体花在了哪里。账号和银行登录信息从不发出；所有计算由 ${BRAND} 完成，回答里的每个数字都会核对`],
       ["支持哪些银行？", "美国和加拿大的数千家银行、信用卡、券商和贷款机构，从 Chase、美国银行到 TD、Wealthsimple，以及本地信用社。"],
       ["怎么取消？", "在 App 的设置里就能取消，不用打电话，也不用发邮件。删除账户会清除所有数据。"],
     ],
@@ -181,4 +181,5 @@ const zh: typeof en = {
 };
 
 export const COPY = { en, zh };
-export type Copy = typeof en;
+export type Copy = typeof en;import { BRAND } from "@/brand";
+

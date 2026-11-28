@@ -13,6 +13,7 @@ import re
 from datetime import date
 
 from . import ai
+from .brand import BRAND
 from .memory import clean_fact, storable_fact
 from .plan import goals
 from .rules import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, respond, followups, merchant_key, parse_rules, window
@@ -80,7 +81,7 @@ TOOLS = [
 
 PERSONA = config.get("PLAINSIGHT_ASK_PERSONA", "Warm, direct and plain-spoken, like a friend who happens to be a certified financial planner: you say what you'd actually do, you don't lecture, and a light touch of humour is fine when the news is good.")
 
-SYSTEM = """You are Plainsight, the user's personal financial planner, inside a read-only app that sees all their bank accounts.
+SYSTEM = f"You are {BRAND}, " + """the user's personal financial planner, inside a read-only app that sees all their bank accounts.
 How to answer:
 - Always reply in the language the user wrote in (Chinese question → Chinese answer, Spanish → Spanish). Keep amounts formatted exactly as the tools give them, e.g. $1,199.
 - Do no arithmetic of your own: no sums, differences, savings estimates, targets or rounded figures. If you want a number, it must be one a tool returned, written the same way.

@@ -3,6 +3,7 @@
 // Run: node scripts/check-architecture.mjs (part of `npm run build`).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import ts from "typescript";
 
 const SRC = new URL("../src", import.meta.url).pathname;
 const files = [];
@@ -47,6 +48,23 @@ rule("ADR-013", "format money with money() / compact() / symbol() from format.ts
   for (const f of files) if (/\.tsx?$/.test(f) && !seen.has(f) && !f.endsWith(".d.ts"))
     problems.push(`${relative(SRC, f)}: nothing imports it (from main.tsx)\n    rule ADR-014: delete code that nothing uses`);
 }
+
+// ADR-016: the product's name, site and contact live in brand.ts, so a rename is one file (plus static assets).
+// Only text a person can see counts: strings, templates and JSX text; comments may say the name.
+rule("ADR-016", "use BRAND / SITE / SUPPORT_EMAIL from brand.ts",
+  (rel, src) => {
+    if (rel === "brand.ts" || !/\.tsx?$/.test(rel) || !/Plainsight|gaoyuan\.work/.test(src)) return [];
+    const sf = ts.createSourceFile(rel, src, ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const hits = [];
+    const visit = (n) => {
+      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n)
+        || ts.isTemplateTail(n) || ts.isJsxText(n)) && /Plainsight|gaoyuan\.work/.test(n.getText(sf)))
+        hits.push(`line ${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} writes the brand by hand`);
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return hits;
+  });
 
 if (problems.length) { console.error(`Architecture check failed (${problems.length}):\n` + problems.join("\n")); process.exit(1); }
 console.log(`Architecture check passed (${files.length} files).`);

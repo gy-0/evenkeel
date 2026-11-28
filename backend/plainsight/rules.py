@@ -17,6 +17,7 @@ from datetime import date, timedelta
 
 from . import advisor, ai, plan, widgets
 from . import explain
+from .brand import BRAND
 from .explain import day, money as fmt
 from .money import CATEGORY_NAMES, CATEGORY_NAMES_ZH, counts_as_flow, is_income, merchant_key, pretty_merchant
 from .safe import safe_for
@@ -724,10 +725,10 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         zh = chinese(question)
         if zh:
             res["headline"] = "我不动钱"
-            res["answer"] = "Plainsight 对你的银行只有只读权限——永远不可能转账、付款或动任何钱。我能做的是告诉你转不转得起、什么时候转安全。"
+            res["answer"] = f"{BRAND} 对你的银行只有只读权限——永远不可能转账、付款或动任何钱。我能做的是告诉你转不转得起、什么时候转安全。"
         else:
             res["headline"] = "I never move money"
-            res["answer"] = "Plainsight's access to your banks is read-only — moving, sending or paying money is something it can never do. What I can do is tell you whether you can afford the transfer, and when it would be safe."
+            res["answer"] = f"{BRAND}'s access to your banks is read-only — moving, sending or paying money is something it can never do. What I can do is tell you whether you can afford the transfer, and when it would be safe."
         res["method"] = ["Read-only access is absolute: no capability to move money exists anywhere in the product."]
         res["followups"] = ["我能放心花多少？"] if zh else ["How much can I safely spend?"]
         return res

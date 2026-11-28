@@ -8,6 +8,8 @@ Sits above `agent` and `rules`; neither imports this module.
 """
 from __future__ import annotations
 
+from .brand import BRAND
+
 from . import agent, ai
 from . import memory as mem
 from .rules import respond, chinese, followups, parse_llm, parse_rules
@@ -41,8 +43,8 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
             answer_text = (f"这条已经在我的记忆里了。你可以在「记得的事」里看到和修改它：{fact}" if dup
                            else f"{fact}——确认后我会记住它，之后的回答会考虑进去。随时可以在「记得的事」里改或删。")
         else:
-            answer_text = ("That's already in my memory. You can see or change it under “Things Plainsight remembers”." if dup
-                           else f"“{fact}” — confirm and I'll remember it and take it into account in later answers. You can see, edit or delete it anytime under “Things Plainsight remembers”.")
+            answer_text = (f"That's already in my memory. You can see or change it under “Things {BRAND} remembers”." if dup
+                           else f"“{fact}” — confirm and I'll remember it and take it into account in later answers. You can see, edit or delete it anytime under “Things {BRAND} remembers”.")
         return {"question": question, "intent": "remember", "router": "rules", "currency": o["currency"], "as_of": o["as_of"],
                 "headline": ("已记住了" if zh else "Already remembered") if dup else ("确认后，我会记住" if zh else "I'll remember — once you confirm"),
                 "answer": answer_text,

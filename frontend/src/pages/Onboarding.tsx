@@ -1,3 +1,4 @@
+import { DEFAULT_MEMBER_NAME } from "@/brand";
 import { motion } from "motion/react";
 import { ArrowRight, BellRing, Landmark, Loader2, Lock, Wallet } from "lucide-react";
 import type { ApiError, Member } from "@/api";
@@ -14,7 +15,7 @@ export default function Onboarding({ member, canLink, busy, error, onDismiss, on
   onDismiss: () => void; onLink: () => void; onDemo: () => void; onSignOut: () => void;
 }) {
   const zh = useAppLang()[0] === "zh";
-  const name = member.name && member.name !== "Plainsight member" ? member.name : null;
+  const name = member.name && member.name !== DEFAULT_MEMBER_NAME ? member.name : null;
   const steps = zh
     ? [[Landmark, "连接一家银行", "通过 Plaid 在银行自己的登录页授权。只读，不能动你的钱。"],
        [Wallet, "看到能放心花多少", "账单、税和安全垫都先留好，剩下的才是能放心花的钱。"],

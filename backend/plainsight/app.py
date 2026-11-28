@@ -13,6 +13,7 @@ from fastapi import Query, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 
 from . import memory as memory_module
+from .brand import BRAND
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 import httpx
 from fastapi.staticfiles import StaticFiles
@@ -26,7 +27,7 @@ from . import ai, alerts, config, clock, plan, ask, csvimport, logos, engine, ev
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
 # are disabled, and /api/docs and /api/openapi.json answer only when PLAINSIGHT_API_DOCS=1 (see api_docs below).
-app = FastAPI(title="Plainsight", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title=BRAND, docs_url=None, redoc_url=None, openapi_url=None)
 _HERE = Path(__file__).resolve()
 STATIC = Path(config.get("PLAINSIGHT_STATIC") or next(
     (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[2] / "public", _HERE.parents[1] / "public") if (p / "index.html").exists()),
@@ -90,7 +91,7 @@ def openapi_schema():
 def api_docs():
     if not _api_docs_on():
         return error(404, "not_found", "Not found.")
-    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Plainsight API")
+    return get_swagger_ui_html(openapi_url="/api/openapi.json", title=f"{BRAND} API")
 
 
 class AnalyzeRequest(BaseModel):

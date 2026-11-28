@@ -9,6 +9,8 @@ Design rules that keep this honest:
 """
 from __future__ import annotations
 
+from .brand import BRAND
+
 import re
 
 MAX_FACTS = 50
@@ -60,8 +62,8 @@ def looks_secret(text: str) -> bool:
 
 
 # What the person is told when a fact is turned away, the same words wherever it happens.
-SECRET_REFUSAL = "That looks like a password or an account or ID number. Plainsight never remembers those. Say it without that part and I'll keep it."
-SECRET_REFUSAL_ZH = "这看起来像密码、账号或证件号码，Plainsight 不会记住这类信息。去掉这部分再说一遍，我就能记住。"
+SECRET_REFUSAL = f"That looks like a password or an account or ID number. {BRAND} never remembers those. Say it without that part and I'll keep it."
+SECRET_REFUSAL_ZH = f"这看起来像密码、账号或证件号码，{BRAND} 不会记住这类信息。去掉这部分再说一遍，我就能记住。"
 
 
 def storable_fact(text: object) -> str | None:

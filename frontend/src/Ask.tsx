@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { track } from "@/analytics";
 import { goPlus } from "@/plus";
 import { useEffect, useRef, useState } from "react";
@@ -146,7 +147,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         <div className="flex items-center gap-3">
           <span className={cn("ai-orb size-9 shrink-0", slim && "max-sm:size-7", busy && "is-thinking")} aria-hidden="true" />
           <div>
-            <h2 className="font-semibold leading-tight">Ask Plainsight</h2>
+            <h2 className="font-semibold leading-tight">Ask {BRAND}</h2>
             <p className="flex items-center gap-x-1.5 text-xs text-muted-foreground">
               <span className="hidden min-[400px]:inline">{zh ? "你的私人财务规划师，每个数字都由程序核对。" : "Your planner. Every number checked."}</span>
             </p>
@@ -155,7 +156,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         <div className="flex items-center">
           {onMemory && (
             <Button variant="ghost" size="sm" onClick={() => setMemoryOpen((v) => !v)} aria-expanded={memoryOpen}
-              className={cn(memoryOpen && "bg-accent")} title={zh ? "Plainsight 记得的事" : "Things Plainsight remembers"}>
+              className={cn(memoryOpen && "bg-accent")} title={zh ? `${BRAND} 记得的事` : `Things ${BRAND} remembers`}>
               <Brain /><span className="sr-only sm:not-sr-only">{zh ? "记得的事" : "Memory"}</span>
               {memory.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] font-semibold tabular-nums text-foreground">{memory.length}</span>}
             </Button>
@@ -425,7 +426,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
                   ? res.checked === false
                     ? (zh ? "措辞里出现了计算没有给出的数字，所以这里显示的是计算本身的原话。" : "The wording mentioned a number the calculations didn't produce, so their own words are shown instead.")
                     : (zh ? "这个回答里的每个数字都由你的账户算出，并在显示前核对过。" : "Every number in this answer was calculated from your accounts and checked before it was shown.")
-                  : (zh ? "Plainsight AI 读了你的问题并选了算法；它没有看到任何余额或金额。" : "Plainsight AI read your question and picked the calculation; it saw no balances or amounts.")
+                  : (zh ? `${BRAND} AI 读了你的问题并选了算法；它没有看到任何余额或金额。` : `${BRAND} AI read your question and picked the calculation; it saw no balances or amounts.`)
                 : (zh ? "你的问题由规则匹配，没有用到 AI。每个数字都来自和 App 其他地方相同的计算。" : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app.")}
             </p>
           </Disclosure>

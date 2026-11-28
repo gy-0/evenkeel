@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import DataCheck from "@/components/DataCheck";
 import { useEffect, useState } from "react";
 import { Bell, Check, ChevronRight, Compass, CreditCard, Fingerprint, HandCoins, LogOut, Pencil, ShieldCheck, X, type LucideIcon } from "lucide-react";
@@ -40,7 +41,7 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
   const plus = m?.plan === "plus";
   return (
     <div className="max-w-4xl">
-      <PageHeader title={zh ? "设置" : "Settings"} description={zh ? "你的账户、套餐、提醒，以及 Plainsight 的外观。" : "Your account, plan, alerts and how Plainsight looks."} />
+      <PageHeader title={zh ? "设置" : "Settings"} description={zh ? `你的账户、套餐、提醒，以及 ${BRAND} 的外观。` : `Your account, plan, alerts and how ${BRAND} looks.`} />
       <div className="space-y-8">
 
         <Group title={zh ? "账户" : "Account"}>
@@ -83,10 +84,10 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
           <Row
             title={zh ? "提醒" : "Alerts"}
             description={zh
-              ? `现金不够付的账单、明天要扣的大额账单、涨价、异常扣款、钱到账，以及每周一的回顾。${m ? "" : "提醒需要账户，这样你不在时 Plainsight 也能帮你看着银行。"}`
-              : <>Bills your cash can't cover, big bills tomorrow, price rises, unusual charges, money landing, and a Monday recap. {!m && "Alerts need an account, so Plainsight can check your banks while you're away."}</>}
+              ? `现金不够付的账单、明天要扣的大额账单、涨价、异常扣款、钱到账，以及每周一的回顾。${m ? "" : `提醒需要账户，这样你不在时 ${BRAND} 也能帮你看着银行。`}`
+              : <>Bills your cash can't cover, big bills tomorrow, price rises, unusual charges, money landing, and a Monday recap. {!m && `Alerts need an account, so ${BRAND} can check your banks while you're away.`}</>}
             note={push === "unsupported"
-              ? (zh ? "这个浏览器不能显示通知。在 iPhone 上，请先把 Plainsight 添加到主屏幕（分享 → 添加到主屏幕）。" : "This browser can't show notifications. On iPhone, add Plainsight to your Home Screen first (Share → Add to Home Screen).")
+              ? (zh ? `这个浏览器不能显示通知。在 iPhone 上，请先把 ${BRAND} 添加到主屏幕（分享 → 添加到主屏幕）。` : `This browser can't show notifications. On iPhone, add ${BRAND} to your Home Screen first (Share → Add to Home Screen).`)
               : undefined}
           >
             {push === "on" ? <Status tone="positive">{zh ? "这台设备已开启通知" : "Notifications are on for this device"}</Status>
@@ -114,7 +115,7 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
           <Group title={zh ? "工具与数据" : "Tools & data"}>
             {onPaycheck && <LinkRow icon={HandCoins} onClick={onPaycheck} title={zh ? "安全垫与税" : "Cushion & taxes"} description={zh ? "调整先留出多少，剩下的才算能放心花。" : "Change what is set aside before anything counts as safe to spend."} />}
             {onPlanner && <LinkRow icon={Compass} onClick={onPlanner} title={zh ? "规划" : "Plan"} description={zh ? "闲钱放哪里更值，先还哪笔债最省利息。" : "Where idle cash earns more, and which debt to pay first."} />}
-            {onPrivacy && <LinkRow icon={ShieldCheck} onClick={onPrivacy} title={zh ? "隐私与数据" : "Privacy & data"} description={zh ? "Plainsight 读取什么、保留什么，以及已连接的银行。" : "What Plainsight reads, what it keeps, and your linked banks."} />}
+            {onPrivacy && <LinkRow icon={ShieldCheck} onClick={onPrivacy} title={zh ? "隐私与数据" : "Privacy & data"} description={zh ? `${BRAND} 读取什么、保留什么，以及已连接的银行。` : `What ${BRAND} reads, what it keeps, and your linked banks.`} />}
           </Group>
         )}
 
@@ -224,7 +225,7 @@ function MemoryCard({ zh, memory, onForgetMemory, onEditMemory, signedIn }: {
   const items = memory ?? [];
   return (
     <Group
-      title={zh ? "Plainsight 记住的事" : "What Plainsight remembers"}
+      title={zh ? `${BRAND} 记住的事` : `What ${BRAND} remembers`}
       description={zh
         ? "这里只有你亲口让它记住的事，每一条都先经你确认才保存。这些事实帮助 Ask 更贴合你，但从不参与任何金额计算。"
         : "Only what you asked it to keep. Each one is saved after you confirm it. These facts help Ask fit you better; they never change a figure."}

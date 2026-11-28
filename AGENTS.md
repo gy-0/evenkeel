@@ -20,7 +20,7 @@ Live at https://plainsight.gaoyuan.work. Read `HANDOFF.md` ("Start here") before
 ## Work loop
 1. Branch from `main` (or the branch named in `HANDOFF.md`); one workstream per branch or worktree.
 2. Tests must stay green:
-   - `cd backend && ruff check && python3 -m pytest -q` (713 tests; ruff runs the pyflakes rules in `backend/ruff.toml`)
+   - `cd backend && ruff check && python3 -m pytest -q` (716 tests; ruff runs the pyflakes rules in `backend/ruff.toml`)
    - `cd frontend && npx tsc -b && npm run build && npx playwright test --trace off` (167 tests; needs the build)
 3. Add a test with every behaviour change. Never skip or delete a test to get green.
 4. Commit, push, then deploy that pushed commit to production. Deploys are git revisions, so roll back by redeploying an older SHA. See "Deploy" in `HANDOFF.md`.

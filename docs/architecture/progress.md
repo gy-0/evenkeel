@@ -47,6 +47,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   design-flag checks (Accounts, notify, `data-design`). Guard: every source file reachable from main.tsx.
 - **Batch 16 · imports at the top (ADR-015).** 21 in-function imports hoisted (one a duplicate, two with comments
   about cycles that no longer exist); `auth.b64` and `safe._profile_essentials` deleted. Guard: ruff PLC0415.
+- **Batch 17 · the name is written once (ADR-016).** 90 frontend and 17 backend hand-written "Plainsight"s now read
+  `BRAND`; domain and support address from brand.ts; the stored default member name pinned on both sides. A rename is
+  now brand.ts + brand.py + static assets. Guards on both sides; backend 716.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -67,6 +70,18 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 14 | Formatting | ~~Six frontend currency rules, Intl "CA$" in two places, mixed minus signs~~ | ~~`format.symbol` / `money` / `compact`~~ | done (batch 14) |
 | 15 | Dead code | ~~8 files and 3 exports nothing imports; leftover design-flag checks~~ | ~~Delete; reachability guard~~ | done (batch 15) |
 | 16 | Imports | ~~21 in-function imports left from the cycle days; 2 dead functions~~ | ~~Hoist; ruff PLC0415~~ | done (batch 16) |
+| 17 | Brand | ~~Name hand-written in 24 frontend files and 15 backend modules~~ | ~~`BRAND` from brand.ts / brand.py~~ | done (batch 17) |
+
+## Looked at and left alone
+- **`html.design-next` in index.css (38 selectors).** The class is always on, so the name is historical. Dropping the
+  prefix lowers every selector's specificity and could reorder the cascade; renaming it is churn with no reader gain.
+  The design-flag guard (ADR-001) keeps code from testing it.
+- **Splitting the long modules** (`rules.py` ~1,300 lines). Its parts already share one job (the rules engine) and
+  one layer; cutting it into files would move code without lowering coupling.
+- **`engine.add_months` vs `money.add_months`.** Same name, different meaning (first of the month vs a clamped day);
+  merging would join two concepts.
+- **Landing calculator (`FreeTools.safeToSpend`).** It recomputes safe to spend in the browser on numbers the visitor
+  types; it is a public demo of the formula and `landing.spec.ts` pins it to the backend's definition.
 
 ## Waiting for the owner
 - **Merge to `main` and deploy the batches.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except

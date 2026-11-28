@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Brain } from "lucide-react";
@@ -30,7 +31,7 @@ export const HERO_TURNS: DemoTurn[] = [
     q: "Remember that I'm expecting a baby in March",
     steps: ["Hearing what you asked it to keep", "Nothing is stored before you confirm"],
     headline: "I'll remember it once you confirm", tone: "good",
-    answer: "“I'm expecting a baby in March.” Confirm and I'll remember it and take it into account in later answers. You can see, edit or delete it anytime under “Things Plainsight remembers”.",
+    answer: `“I'm expecting a baby in March.” Confirm and I'll remember it and take it into account in later answers. You can see, edit or delete it anytime under “Things ${BRAND} remembers”.`,
     facts: [],
   },
   {
@@ -150,12 +151,12 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
 
   const asked = phase !== "typing";
   return (
-    <div ref={root} className={cn("relative w-full text-foreground", className)} aria-label="Ask Plainsight, playing example questions">
+    <div ref={root} className={cn("relative w-full text-foreground", className)} aria-label={`Ask ${BRAND}, playing example questions`}>
       <div className="relative flex h-[470px] flex-col overflow-hidden rounded-[24px] bg-card shadow-[0_0_0_1px_oklch(0.2_0.006_70/0.07),0_2px_4px_oklch(0.2_0.006_70/0.04),0_32px_64px_-24px_oklch(0.2_0.006_70/0.25)] sm:h-[410px]">
         <span className={cn("ask-aurora", phase === "thinking" && "on")} aria-hidden="true" />
         <div className="relative flex items-center gap-2.5 border-b border-border px-5 py-3.5">
           <span className={cn("ai-orb size-6", phase === "thinking" && "is-thinking")} aria-hidden="true" />
-          <p className="text-sm font-semibold">Ask Plainsight</p>
+          <p className="text-sm font-semibold">Ask {BRAND}</p>
           <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{zh ? "演示 · Maya" : "Demo · Maya"}</span>
         </div>
 

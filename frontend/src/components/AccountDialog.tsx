@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useState } from "react";
 import { Fingerprint, Loader2 } from "lucide-react";
 import type { ApiError, Member } from "@/api";
@@ -26,7 +27,7 @@ export default function AccountDialog({ open, onOpenChange, mode: initial = "sig
       const err = e as ApiError;
       setError(err.code === "unknown_passkey"
         ? L("That passkey isn't registered here. Create an account instead.", "这个通行密钥还没在这里注册过，请先创建账户。")
-        : (zh ? err.message_zh ?? (err.code === "network" ? "连不上 Plainsight。请检查网络后再试一次。" : err.message) : err.message) || L("Something went wrong. Try again.", "出了点问题，请再试一次。"));
+        : (zh ? err.message_zh ?? (err.code === "network" ? `连不上 ${BRAND}。请检查网络后再试一次。` : err.message) : err.message) || L("Something went wrong. Try again.", "出了点问题，请再试一次。"));
       if (err.code === "unknown_passkey") setMode("signup");
     } finally { setBusy(false); }
   };
@@ -39,7 +40,7 @@ export default function AccountDialog({ open, onOpenChange, mode: initial = "sig
           <DialogDescription>
             {(zh && reasonZh ? reasonZh : reason) ?? (mode === "signup"
               ? L("Your banks stay linked and sync on their own, on every device. No password: your face, fingerprint or device PIN is the key.", "银行保持连接，在每台设备上自动同步。不用密码：你的面容、指纹或设备密码就是钥匙。")
-              : L("Use the passkey you created for Plainsight.", "用你为 Plainsight 创建的通行密钥登录。"))}
+              : L(`Use the passkey you created for ${BRAND}.`, `用你为 ${BRAND} 创建的通行密钥登录。`))}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); go(); }}>
@@ -54,7 +55,7 @@ export default function AccountDialog({ open, onOpenChange, mode: initial = "sig
             {busy ? <Loader2 className="animate-spin" /> : <Fingerprint />}{mode === "signup" ? L("Create account with a passkey", "用通行密钥创建账户") : L("Sign in with a passkey", "用通行密钥登录")}
           </Button>
           <p className="text-center text-sm text-muted-foreground">
-            {mode === "signup" ? L("Already have an account? ", "已经有账户了？") : L("New to Plainsight? ", "第一次用 Plainsight？")}
+            {mode === "signup" ? L("Already have an account? ", "已经有账户了？") : L(`New to ${BRAND}? `, `第一次用 ${BRAND}？`)}
             <button type="button" className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(null); }}>
               {mode === "signup" ? L("Sign in", "登录") : L("Create an account", "创建账户")}
             </button>

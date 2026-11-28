@@ -1,3 +1,4 @@
+import { BRAND, SITE } from "@/brand";
 import { useState } from "react";
 import { Check, Download, Eye, EyeOff, Share2 } from "lucide-react";
 import type { MonthlyBrief, Overview } from "@/api";
@@ -63,7 +64,7 @@ function renderPng(params: {
   // Brand & Month header
   ctx.fillStyle = t.canvasAccent;
   ctx.font = "600 24px 'Instrument Sans', system-ui, sans-serif";
-  ctx.fillText(zh ? "Plainsight · 月度简报" : "Plainsight · Money brief", pad, 108);
+  ctx.fillText(zh ? `${BRAND} · 月度简报` : `${BRAND} · Money brief`, pad, 108);
   ctx.fillStyle = t.canvasMuted;
   ctx.textAlign = "right";
   ctx.fillText(month(brief.month, false), W - pad, 108);
@@ -151,11 +152,11 @@ function renderPng(params: {
   // Footer watermark
   ctx.fillStyle = t.canvasMuted;
   ctx.font = "500 22px 'Instrument Sans', system-ui, sans-serif";
-  ctx.fillText(hideAmounts ? (zh ? "隐私脱敏模式 · 仅展示比例与次数" : "Privacy-safe snapshot · balances hidden") : "plainsight.gaoyuan.work", pad, H - 72);
+  ctx.fillText(hideAmounts ? (zh ? "隐私脱敏模式 · 仅展示比例与次数" : "Privacy-safe snapshot · balances hidden") : new URL(SITE).host, pad, H - 72);
   ctx.textAlign = "right";
   ctx.fillStyle = t.canvasFg;
   ctx.font = "600 24px 'Instrument Sans', system-ui, sans-serif";
-  ctx.fillText("plainsight.gaoyuan.work", W - pad, H - 72);
+  ctx.fillText(new URL(SITE).host, W - pad, H - 72);
   return c.toDataURL("image/png");
 }
 
@@ -223,7 +224,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
         {/* Live Card Preview */}
         <div className={cn("relative overflow-hidden rounded-2xl p-6 shadow-float", t.bg)} aria-label={zh ? "分享卡预览" : "Share card preview"}>
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span className={t.accent}>{zh ? "Plainsight · 月度简报" : "Plainsight · Money brief"}</span>
+            <span className={t.accent}>{zh ? `${BRAND} · 月度简报` : `${BRAND} · Money brief`}</span>
             <span className={t.muted}>{month(brief.month, false)}</span>
           </div>
 
@@ -275,7 +276,7 @@ export default function ShareCardDialog({ open, onOpenChange, d, brief }: {
 
           <div className={cn("mt-5 flex items-center justify-between border-t border-current/10 pt-3 text-[10px]", t.muted)}>
             <span>{hideAmounts ? (zh ? "隐私脱敏模式" : "Privacy-safe · balances hidden") : (zh ? "数字由代码精确算到分" : "Verified integer-cent math")}</span>
-            <Badge variant="secondary" className={cn("h-5 border-0 text-[10px]", t.chip)}>plainsight.gaoyuan.work</Badge>
+            <Badge variant="secondary" className={cn("h-5 border-0 text-[10px]", t.chip)}>{new URL(SITE).host}</Badge>
           </div>
         </div>
 

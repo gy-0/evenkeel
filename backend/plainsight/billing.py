@@ -25,6 +25,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 
 from . import store
+from .brand import BRAND
 from .auth import relying_party, current_user
 from .errors import error
 from . import config
@@ -94,7 +95,7 @@ def checkout(req: Checkout, request: Request):
         "line_items[0][price_data][currency]": "usd",
         "line_items[0][price_data][unit_amount]": str(PRICES[interval]),
         "line_items[0][price_data][recurring][interval]": interval,
-        "line_items[0][price_data][product_data][name]": "Plainsight Plus",
+        "line_items[0][price_data][product_data][name]": f"{BRAND} Plus",
         "subscription_data[metadata][user_id]": u["id"],
     }
     if u.get("stripe_customer"):

@@ -209,3 +209,36 @@ def test_modules_use_each_others_public_names():
                   and node.attr.startswith("_") and not node.attr.startswith("__")):
                 found.append(f"{path.name}:{node.lineno} uses {node.value.id}.{node.attr}")
     assert not found, f"give these a public name in their module: {found}"
+
+
+def test_default_member_name_matches_the_frontend():
+    """The name stored for a member who gives none is a contract: the frontend shows "no name" when it sees it."""
+    from plainsight import auth
+    brand = (PKG.parent.parent / "frontend" / "src" / "brand.ts").read_text()
+    assert f'DEFAULT_MEMBER_NAME = "{auth.DEFAULT_NAME}"' in brand
+
+
+def test_the_name_is_written_once():
+    """ADR-016: user-visible text gets the product's name from brand.BRAND, so a rename is brand.py and brand.ts.
+    Docstrings and comments may say it; auth.DEFAULT_NAME is stored on accounts and keeps it on purpose."""
+    found = []
+    for path in sorted(PKG.glob("*.py")):
+        if path.name == "brand.py":
+            continue
+        tree = ast.parse(path.read_text())
+        docs = {id(n.body[0].value) for n in ast.walk(tree)
+                if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.body
+                and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+        kept = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "DEFAULT_NAME" for t in n.targets)}
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs | kept
+                    and ("Plainsight" in node.value or "gaoyuan.work" in node.value)):
+                found.append(f"{path.name}:{node.lineno}")
+    assert not found, f"use brand.BRAND / brand.SITE: {found}"
+
+
+def test_brand_matches_the_frontend():
+    from plainsight import brand
+    ts = (PKG.parent.parent / "frontend" / "src" / "brand.ts").read_text()
+    assert f'export const BRAND = "{brand.BRAND}";' in ts and f'export const SITE = "{brand.SITE}";' in ts

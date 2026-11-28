@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { motion } from "motion/react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ArrowLeftRight, BookOpenText, CreditCard, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Umbrella, Wallet, type LucideIcon } from "lucide-react";
@@ -104,7 +105,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       {/* Desktop sidebar: a paper column, a shade deeper than the page, with a hairline edge. */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-sidebar text-foreground lg:flex">
         <div className="flex h-16 items-center justify-between pl-5 pr-3">
-          <button onClick={() => onTab("home")} aria-label={zh ? "Plainsight 今天" : "Plainsight today"}><Brand /></button>
+          <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`}><Brand /></button>
           {bell}
         </div>
         {onSearch && (
@@ -179,7 +180,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
 
       {/* Mobile top bar */}
       <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl transition-transform duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
-        <button onClick={() => onTab("home")} aria-label={zh ? "Plainsight 今天" : "Plainsight today"}><Brand /></button>
+        <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`}><Brand /></button>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="xs" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="px-2 text-xs text-muted-foreground">
             {zh ? "EN" : "中文"}
@@ -221,7 +222,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                 {render("home", zh ? d("home").zh : d("home").label, d("home").icon, () => onTab("home"), tab === "home")}
                 {render("money", zh ? d("money").zh : d("money").label, d("money").icon, () => onTab("money"), tab === "money")}
               </div>
-              <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? "Ask Plainsight" : "Ask Plainsight"} aria-current={tab === "ask" ? "page" : undefined}
+              <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? `Ask ${BRAND}` : `Ask ${BRAND}`} aria-current={tab === "ask" ? "page" : undefined}
                 className={cn("relative flex w-16 shrink-0 flex-col items-center gap-1 transition-transform active:scale-95", "py-2")}>
                 {<span className="grid h-8 w-16 place-items-center"><span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" /></span>}
                 <span className={cn("whitespace-nowrap text-[11px] font-medium", tab === "ask" ? "text-foreground" : "text-muted-foreground")}>Ask</span>

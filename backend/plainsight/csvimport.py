@@ -8,6 +8,7 @@ import re
 from datetime import date, datetime
 
 from .explain import day
+from .brand import BRAND
 from .models import Txn
 
 MAX_BYTES = 2_000_000
@@ -133,10 +134,10 @@ def parse(text: str) -> tuple[list[Txn], list[str], dict]:
     if not rows:
         raise CsvError(
             "This doesn't look like a bank transaction export.",
-            ["Plainsight needs one row per transaction with a date, a description and an amount (or Debit and Credit columns).",
+            [f"{BRAND} needs one row per transaction with a date, a description and an amount (or Debit and Credit columns).",
              "Works with exports from Chase, Bank of America, Wells Fargo, TD, RBC, CIBC, Scotiabank, BMO and most others. The sample file shows the simplest layout."],
             "这看起来不像银行的交易记录导出文件。",
-            ["Plainsight 需要每行一笔交易，包含日期、描述和金额（或者分开的支出、收入两列）。",
+            [f"{BRAND} 需要每行一笔交易，包含日期、描述和金额（或者分开的支出、收入两列）。",
              "支持 Chase、Bank of America、Wells Fargo、TD、RBC、CIBC、Scotiabank、BMO 等大多数银行的导出文件。示例文件里是最简单的格式。"],
         )
     currency = None

@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { cn } from "@/lib/utils";
 
 /** Plainsight's mark: a sun rising over open ground. */
@@ -17,7 +18,7 @@ export function Brand({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight text-foreground", className)}>
       <BrandMark />
-      <span className="text-[15px]">Plainsight</span>
+      <span className="text-[15px]">{BRAND}</span>
     </span>
   );
 }

@@ -9,6 +9,7 @@ import time
 
 import httpx
 from . import config
+from .brand import BRAND
 from . import households
 
 ENVS = {"sandbox": "https://sandbox.plaid.com", "production": "https://production.plaid.com"}
@@ -62,7 +63,7 @@ def link_token(user_id: str) -> str:
     return call("/link/token/create", {
         **({"redirect_uri": redirect} if redirect else {}),
         **({"webhook": hook} if hook else {}),
-        "client_name": "Plainsight",
+        "client_name": BRAND,
         "language": "en",
         "country_codes": ["US", "CA"],
         "user": {"client_user_id": user_id},

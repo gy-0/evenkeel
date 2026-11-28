@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useMemo, useState } from "react";
 import { Check, ClipboardCopy, Stethoscope } from "lucide-react";
 import type { Overview } from "@/api";
@@ -36,7 +37,7 @@ export default function DataCheck({ d, zh }: { d: Overview; zh: boolean }) {
   }, [d]);
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
   const report = () => [
-    `Plainsight data check · ${d.as_of}`,
+    `${BRAND} data check · ${d.as_of}`,
     `${r.txns} transactions, ${r.merchants} merchants`,
     `with website: ${r.withSite} (${pct(r.withSite, r.merchants)}%) · with logo: ${r.withLogo} (${pct(r.withLogo, r.merchants)}%)`,
     `no merchant name from the bank: ${r.noMerchant} · filed as other: ${r.other}`,
@@ -53,8 +54,8 @@ export default function DataCheck({ d, zh }: { d: Overview; zh: boolean }) {
     <Card data-testid="data-check">
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Stethoscope className="size-4" />{L("Data check", "数据体检")}</CardTitle>
-        <CardDescription>{L("How well Plainsight understands your transactions. Worked out in this browser; nothing is sent anywhere unless you copy it.",
-          "Plainsight 对你的交易理解得怎么样。在这个浏览器里计算，除非你自己复制，否则不会发送到任何地方。")}</CardDescription>
+        <CardDescription>{L(`How well ${BRAND} understands your transactions. Worked out in this browser; nothing is sent anywhere unless you copy it.`,
+          `${BRAND} 对你的交易理解得怎么样。在这个浏览器里计算，除非你自己复制，否则不会发送到任何地方。`)}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useState } from "react";
 import { Search, Sparkles } from "lucide-react";
 import type { Overview } from "@/api";
@@ -21,7 +22,7 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
   const run = (fn: () => void) => { onOpenChange(false); setQ(""); fn(); };
   const text = q.trim();
   return (
-    <CommandDialog className="sm:max-w-xl" open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQ(""); }} title={L("Search Plainsight", "搜索 Plainsight")} description={L("Jump to a page or account, search transactions, or ask a question.", "跳到某个页面或账户，搜索交易，或者直接提问。")}>
+    <CommandDialog className="sm:max-w-xl" open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQ(""); }} title={L(`Search ${BRAND}`, `搜索 ${BRAND}`)} description={L("Jump to a page or account, search transactions, or ask a question.", "跳到某个页面或账户，搜索交易，或者直接提问。")}>
       <Command className="**:data-[slot=command-input-wrapper]:h-12">
       <CommandInput placeholder={L("Ask a question, find an account, search transactions…", "提个问题、找账户或搜索交易…")} value={q} onValueChange={setQ} />
       <CommandList>
@@ -29,7 +30,7 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
         {text && (
           <CommandGroup heading={L("Actions", "操作")} forceMount>
             <CommandItem value={`ask ${text}`} forceMount onSelect={() => run(() => onAsk(text))}>
-              <Sparkles className="text-muted-foreground" />{L("Ask Plainsight:", "Ask Plainsight：")} <span className="truncate font-medium">“{text}”</span>
+              <Sparkles className="text-muted-foreground" />{L(`Ask ${BRAND}:`, `Ask ${BRAND}：`)} <span className="truncate font-medium">“{text}”</span>
             </CommandItem>
             <CommandItem value={`search transactions ${text}`} forceMount onSelect={() => run(() => onSearchTransactions(text))}>
               <Search />{L("Search transactions for", "搜索交易：")} <span className="truncate font-medium">“{text}”</span>

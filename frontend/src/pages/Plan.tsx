@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { goPlus } from "@/plus";
 import { useEffect, useMemo, useState } from "react";
 import { Compass, Landmark, Umbrella } from "lucide-react";
@@ -151,7 +152,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
               {tile(Landmark, "bg-muted text-foreground/75")}
               <div>
               <h2 className="text-[17px] font-medium">{zh ? "我自己交税" : "I pay my own taxes"}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{zh ? "自由职业、1099 或个体经营：收入到账时没有预扣税，Plainsight 先替你把税留出来。" : "Freelance, 1099 or self-employed: no tax is withheld when you're paid, so Plainsight sets it aside first."}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{zh ? `自由职业、1099 或个体经营：收入到账时没有预扣税，${BRAND} 先替你把税留出来。` : `Freelance, 1099 or self-employed: no tax is withheld when you're paid, so ${BRAND} sets it aside first.`}</p>
               </div>
             </div>
             <button type="button" role="switch" aria-checked={selfEmployed} aria-label={zh ? "我自己交税" : "I pay my own taxes"} onClick={() => saveTax(!selfEmployed, Number(rate) || DEFAULT_TAX_RATE)}

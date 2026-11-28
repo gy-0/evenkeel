@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { CircleAlert, X } from "lucide-react";
 import type { ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { goPlus } from "@/plus";
 
 /** Chinese for the messages the app itself writes when there's no answer from the server. */
 const GENERIC_ZH: Record<string, string> = {
-  "Could not reach Plainsight. Check your connection and try again.": "连不上 Plainsight。请检查网络后再试一次。",
+  [`Could not reach ${BRAND}. Check your connection and try again.`]: `连不上 ${BRAND}。请检查网络后再试一次。`,
   "Something went wrong. Try again.": "出了点问题，请再试一次。",
 };
 

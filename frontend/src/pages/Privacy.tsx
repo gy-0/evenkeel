@@ -1,3 +1,4 @@
+import { BRAND, SUPPORT_EMAIL } from "@/brand";
 import { useState } from "react";
 import { Ban, ChevronRight, Database, Eye, KeyRound, Link2Off } from "lucide-react";
 import type { Overview } from "@/api";
@@ -8,7 +9,6 @@ import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /** Where people write about their data, and where they can ask for the full list of named service providers. */
-const PRIVACY_CONTACT = "support@gaoyuan.work";
 
 // One control size across the page: 40px on a phone, 36px with a pointer.
 const CTL = "h-10 rounded-full px-4 sm:h-9";
@@ -24,19 +24,19 @@ function points(zh: boolean, isAccount: boolean): Point[] {
       ? "银行连接是一段加密令牌。连接银行需要账户：令牌加密存在我们的服务器上，只和你的账户绑定，从不放在浏览器里。"
       : "The bank connection is an encrypted token. Linking a bank needs an account: the token is stored on our server, sealed and tied to your account, and never kept in the browser.");
   return zh ? [
-    { icon: Eye, title: "通过 Plaid 只读访问", body: "Plainsight 只向 Plaid 读取余额和交易记录。它看不到你的银行密码，也动不了你的钱。" },
+    { icon: Eye, title: "通过 Plaid 只读访问", body: `${BRAND} 只向 Plaid 读取余额和交易记录。它看不到你的银行密码，也动不了你的钱。` },
     { icon: Database, title: "不读完整账号和卡号", body: "只读取账户名称、Plaid 显示的卡号后四位、余额和交易记录。" },
     { icon: KeyRound, title: "银行连接全程加密", body: sealed },
-    { icon: "ask", title: "Ask 的 AI 能看到什么", body: "Ask 的回答由第三方 AI 模型撰写。为了回答得具体，它会看到你的问题，以及回答所需的账户、商家和交易明细；从不接触账号或银行登录信息。回答里的数字由 Plainsight 的代码计算并逐一核对。" },
+    { icon: "ask", title: "Ask 的 AI 能看到什么", body: `Ask 的回答由第三方 AI 模型撰写。为了回答得具体，它会看到你的问题，以及回答所需的账户、商家和交易明细；从不接触账号或银行登录信息。回答里的数字由 ${BRAND} 的代码计算并逐一核对。` },
     { icon: Ban, title: "不出售，不用于广告", body: "你的数据不会被出售、不会分享给别人做营销，也不会用来训练模型。" },
-    { icon: Link2Off, title: "显示商家图标，但不追踪你", body: "图标来自 Plaid，或由 Plainsight 的服务器按网站名获取并缓存。你的浏览器从不直接访问图标服务。" },
+    { icon: Link2Off, title: "显示商家图标，但不追踪你", body: `图标来自 Plaid，或由 ${BRAND} 的服务器按网站名获取并缓存。你的浏览器从不直接访问图标服务。` },
   ] : [
-    { icon: Eye, title: "Read-only through Plaid", body: "Plainsight asks Plaid for balances and transactions only. It never sees your bank password and can't move money." },
+    { icon: Eye, title: "Read-only through Plaid", body: `${BRAND} asks Plaid for balances and transactions only. It never sees your bank password and can't move money.` },
     { icon: Database, title: "No account or card numbers", body: "Only account names, the last four digits Plaid shows, balances and transactions are read." },
     { icon: KeyRound, title: "Your connection stays sealed", body: sealed },
-    { icon: "ask", title: "What Ask's AI sees", body: "A third-party AI model writes Ask's replies. To be specific, it sees your question and the accounts, merchants and transactions it needs to answer; never account numbers or bank logins. Plainsight's code computes and checks every figure in the reply." },
+    { icon: "ask", title: "What Ask's AI sees", body: `A third-party AI model writes Ask's replies. To be specific, it sees your question and the accounts, merchants and transactions it needs to answer; never account numbers or bank logins. ${BRAND}'s code computes and checks every figure in the reply.` },
     { icon: Ban, title: "Never sold, never used for ads", body: "Your data isn't sold, shared for marketing or used to train models." },
-    { icon: Link2Off, title: "Logos without tracking", body: "Logos come from Plaid or are fetched by Plainsight's server by website name and cached. Your browser never calls an icon service." },
+    { icon: Link2Off, title: "Logos without tracking", body: `Logos come from Plaid or are fetched by ${BRAND}'s server by website name and cached. Your browser never calls an icon service.` },
   ];
 }
 
@@ -63,10 +63,10 @@ export default function Privacy({ d, onDisconnect, onDisconnectOne, onForget, on
   const isAccount = d.source.kind === "account";
   const linked = d.source.kind === "plaid" || isAccount;
   const n = d.institutions.length;
-  const mail = <a className="-my-3 inline-block py-3 font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground" href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a>;
+  const mail = <a className="-my-3 inline-block py-3 font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
   return (
     <div className="max-w-4xl">
-      <PageHeader title={zh ? "隐私与数据" : "Privacy & data"} description={zh ? "Plainsight 读取什么、保留什么，以及怎么离开。" : "What Plainsight reads, what it keeps, and how to leave."} />
+      <PageHeader title={zh ? "隐私与数据" : "Privacy & data"} description={zh ? `${BRAND} 读取什么、保留什么，以及怎么离开。` : `What ${BRAND} reads, what it keeps, and how to leave.`} />
       <div className="space-y-8">
 
         <section>

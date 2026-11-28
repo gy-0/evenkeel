@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { getJson, postJson, type Notification } from "@/api";
@@ -33,7 +34,7 @@ export default function NotificationBell() {
       <DropdownMenuContent align="end" className="w-80 p-0">
         <DropdownMenuLabel className="px-4 py-3">{zh ? "提醒" : "Alerts"}</DropdownMenuLabel>
         <DropdownMenuSeparator className="m-0" />
-        {items.length === 0 ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">{zh ? "还没有提醒。Plainsight 每天都会帮你看一遍银行账户。" : "Nothing yet. Plainsight checks your banks every day."}</p> : (
+        {items.length === 0 ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">{zh ? `还没有提醒。${BRAND} 每天都会帮你看一遍银行账户。` : `Nothing yet. ${BRAND} checks your banks every day.`}</p> : (
           <ul className="max-h-96 divide-y overflow-y-auto">
             {items.map((n) => (
               <li key={n.id} className="px-4 py-3">

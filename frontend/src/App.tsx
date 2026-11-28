@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
@@ -178,7 +179,7 @@ export default function App() {
   const syncTries = useRef(0);
 
   useEffect(() => {
-    getJson<{ personas: Persona[] }>("/api/personas").then((r) => setPersonas(r.personas)).catch(() => setError({ code: "network", message: "Could not reach Plainsight. Refresh to try again.", details: [] }));
+    getJson<{ personas: Persona[] }>("/api/personas").then((r) => setPersonas(r.personas)).catch(() => setError({ code: "network", message: `Could not reach ${BRAND}. Refresh to try again.`, details: [] }));
     getJson<PlaidStatus>("/api/plaid/status").then(setPlaid).catch(() => setPlaid({ enabled: false, env: "sandbox", sandbox_banks: [] }));
   }, []);
 
@@ -557,8 +558,8 @@ export default function App() {
           })}
           {(data.other_currencies?.length ?? 0) > 0 && (tab === "home" || (tab === "money" && moneyView === "accounts")) && (
             <Notice>{zh
-              ? `${data.other_currencies!.join("、")} 的账户列在“账户”里，但不计入任何合计，因为 Plainsight 不做货币换算。`
-              : `Accounts in ${data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because Plainsight doesn't convert currencies.`}</Notice>
+              ? `${data.other_currencies!.join("、")} 的账户列在“账户”里，但不计入任何合计，因为 ${BRAND} 不做货币换算。`
+              : `Accounts in ${data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because ${BRAND} doesn't convert currencies.`}</Notice>
           )}
           {src.syncing && <Notice action={<Button size="sm" variant="outline" onClick={() => source && load(source)}>{zh ? "立即刷新" : "Refresh now"}</Button>}>
             {zh ? "Plaid 还在拉取这家银行的历史记录。余额是最新的；账单和消费会随着交易到达逐步补齐。" : "Plaid is still pulling this bank's history. Balances are current; bills and spending fill in as transactions arrive."}</Notice>}
@@ -614,7 +615,7 @@ export default function App() {
           onAsk={askAbout}
           onSearchTransactions={(q) => showTransactions({ query: q })}
           onAccount={openAccountId} />
-        <footer className={cn("mt-12 border-t pt-6 text-xs text-muted-foreground", tab === "ask" && "hidden")}>{zh ? "Plainsight 只读取数据，不构成理财或税务建议，也永远不会动你的钱。" : "Plainsight is a read-only money overview, not financial or tax advice. It never moves money."}</footer>
+        <footer className={cn("mt-12 border-t pt-6 text-xs text-muted-foreground", tab === "ask" && "hidden")}>{zh ? `${BRAND} 只读取数据，不构成理财或税务建议，也永远不会动你的钱。` : `${BRAND} is a read-only money overview, not financial or tax advice. It never moves money.`}</footer>
       </AppShell>
       {<Toaster position="bottom-center" theme={document.documentElement.classList.contains("dark") ? "dark" : "light"} mobileOffset={{ bottom: 92 }} offset={{ bottom: 24 }} gap={8} />}
     </TooltipProvider>

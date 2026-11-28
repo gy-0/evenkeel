@@ -60,7 +60,7 @@ export async function analyze(req: AnalyzeRequest): Promise<Analysis> {
   try {
     res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) });
   } catch {
-    throw { code: "network", message: "Could not reach Plainsight. Check your connection and try again.", details: [] } as ApiError;
+    throw { code: "network", message: `Could not reach ${BRAND}. Check your connection and try again.`, details: [] } as ApiError;
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) throw (body?.error ?? { code: "http_" + res.status, message: "Something went wrong. Try again.", details: [] }) as ApiError;
@@ -79,7 +79,7 @@ export async function getJson<T>(path: string): Promise<T> {
   try {
     res = await fetch(path, { headers: { "X-Client-Date": clientDate() } });
   } catch {
-    throw { code: "network", message: "Could not reach Plainsight. Check your connection and try again.", details: [] } as ApiError;
+    throw { code: "network", message: `Could not reach ${BRAND}. Check your connection and try again.`, details: [] } as ApiError;
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) {
@@ -241,7 +241,7 @@ export async function postJson<T>(url: string, body: unknown, method = "POST"): 
   try {
     res = await fetch(url, { method, headers: { "Content-Type": "application/json", "X-Client-Date": clientDate() }, body: method === "GET" ? undefined : JSON.stringify(body) });
   } catch {
-    throw { code: "network", message: "Could not reach Plainsight. Check your connection and try again.", details: [] } as ApiError;
+    throw { code: "network", message: `Could not reach ${BRAND}. Check your connection and try again.`, details: [] } as ApiError;
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) throw (data?.error ?? { code: "http_" + res.status, message: "Something went wrong. Try again.", details: [] }) as ApiError;
@@ -260,4 +260,5 @@ export type CreditHealth = {
   interest_ytd_cents: number; late_fees_12m: number; nsf_fees_12m: number;
   factors: CreditFactor[]; actions: { card: string; cents: number; text: string; text_zh: string }[];
   note: string; note_zh: string;
-};
+};import { BRAND } from "@/brand";
+

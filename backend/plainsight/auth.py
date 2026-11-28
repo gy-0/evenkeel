@@ -25,6 +25,7 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyC
 from . import store, vault
 from . import config
 from .errors import error
+from .brand import BRAND
 
 router = APIRouter()
 SESSION_COOKIE = "ps_session"
@@ -35,6 +36,10 @@ SESSION_DAYS = 60
 _HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$", re.I)
 _USED_CHALLENGES: dict[str, float] = {}
 
+
+# Saved as the name of a member who gives none. Stored on accounts, so it never follows a rename; the frontend
+# (brand.DEFAULT_MEMBER_NAME) reads it as "no name given". test_architecture checks the two agree.
+DEFAULT_NAME = "Plainsight member"
 
 def relying_party(request: Request) -> tuple[str, str]:
     """Relying-party id and expected origin, from the host the browser actually used."""
@@ -125,9 +130,9 @@ def register_options(req: RegisterStart, request: Request):
         return error(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
     rp_id, _ = relying_party(request)
     user_id = store.new_id()
-    name = req.name.strip() or "Plainsight member"
+    name = req.name.strip() or DEFAULT_NAME
     opts = generate_registration_options(
-        rp_id=rp_id, rp_name="Plainsight", user_id=user_id.encode(), user_name=name, user_display_name=name,
+        rp_id=rp_id, rp_name=BRAND, user_id=user_id.encode(), user_name=name, user_display_name=name,
         authenticator_selection=AuthenticatorSelectionCriteria(resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.PREFERRED))
     resp = JSONResponse(json.loads(options_to_json(opts)))
     _set_challenge(resp, request, opts.challenge, "register", {"u": user_id, "n": name})
@@ -188,7 +193,7 @@ async def login_verify(request: Request):
         return error(400, "bad_request", "Invalid passkey payload.")
     pk = store.one(select(store.passkeys).where(store.passkeys.c.id == str(body.get("id", ""))[:512]))
     if not pk:
-        return error(404, "unknown_passkey", "This passkey isn't registered with Plainsight. Create an account instead.")
+        return error(404, "unknown_passkey", f"This passkey isn't registered with {BRAND}. Create an account instead.")
     try:
         v = verify_authentication_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin,
                                            credential_public_key=pk["public_key"], credential_current_sign_count=pk["sign_count"])

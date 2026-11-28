@@ -176,3 +176,19 @@ top of webpush.py anyway. Two functions nothing called remained (`auth.b64`, `sa
 in-function import in `plainsight/` moves up; the two dead functions are deleted. Tests may still import inside a
 test (fixtures, settings patched before import).
 **Guard.** ruff rule PLC0415 for `plainsight/` (`backend/ruff.toml`), run in CI with the pyflakes rules.
+
+## ADR-016 · The name is written once (2026-11-28)
+**Context.** `brand.ts` said a rename is that file plus a few static assets, and `docs/naming.md` says a rename is
+coming. In fact "Plainsight" was written by hand in 90 places across 24 frontend files and 17 backend strings (Ask's
+system prompt and answers, errors, CSV notes, the Stripe product, Plaid Link's app name), and the share card and the
+privacy page hard-coded the domain and support address. Two screens compared a member's name with "Plainsight
+member": the default the server *stores* on accounts, which must not follow a rename.
+**Decision.** Frontend text uses `BRAND` / `SITE` / `SUPPORT_EMAIL` from `brand.ts`; backend text uses
+`brand.BRAND` / `brand.SITE` from a new `brand.py` (Foundation). The stored default name is a named constant on both
+sides (`brand.DEFAULT_MEMBER_NAME`, `auth.DEFAULT_NAME`), documented as fixed. Rendered text is unchanged.
+**Done.** A TypeScript-AST codemod rewrote the frontend (string → template, property key → computed key, JSX
+attribute → expression, JSX text → `{BRAND}`); the backend was edited by hand.
+**Guard.** `check-architecture.mjs` (ADR-016) parses every file and rejects the name or domain in strings, templates or
+JSX text outside brand.ts; `test_architecture.py::test_the_name_is_written_once` does the same for backend string
+constants (docstrings and `DEFAULT_NAME` allowed). Contract tests keep `brand.py` = `brand.ts` and
+`auth.DEFAULT_NAME` = `DEFAULT_MEMBER_NAME`.

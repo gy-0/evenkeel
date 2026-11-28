@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, CalendarDays, Check, EllipsisVertical, EyeOff, Phone, RotateCcw, Scissors, Search, TrendingUp, X } from "lucide-react";
 import type { Overview, Recurring } from "@/api";
@@ -57,7 +58,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
       </div>
       {upcoming.length > 0 && <BillCalendar asOf={d.as_of} upcoming={upcoming} cur={cur} zh={zh} onOpen={(r) => setOpenKey(key(r))} />}
       {d.recurring.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{L("No repeating payments found yet. Plainsight needs a few charges at a steady rhythm: three for monthly bills, two a year apart for yearly ones.", "还没找到重复扣款。Plainsight 需要看到几笔节奏稳定的扣款：月付账单要 3 笔，年付的要相隔一年的 2 笔。")}</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{L(`No repeating payments found yet. ${BRAND} needs a few charges at a steady rhythm: three for monthly bills, two a year apart for yearly ones.`, `还没找到重复扣款。${BRAND} 需要看到几笔节奏稳定的扣款：月付账单要 3 笔，年付的要相隔一年的 2 笔。`)}</CardContent></Card>
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
@@ -99,7 +100,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
                 </div>
               </div>
             )}
-            {subs.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{L("Plainsight can't cancel these for you, and never moves money. It shows what you pay and when.", "Plainsight 不能替你取消订阅，也从不动你的钱。它只告诉你付了什么、什么时候付。")}</p>}
+            {subs.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{L(`${BRAND} can't cancel these for you, and never moves money. It shows what you pay and when.`, `${BRAND} 不能替你取消订阅，也从不动你的钱。它只告诉你付了什么、什么时候付。`)}</p>}
           </TabsContent>
           <TabsContent value="ignored"><List rows={ignored} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} ignored empty={L("Nothing ignored.", "没有忽略的项目。")} /></TabsContent>
         </Tabs>
@@ -356,7 +357,7 @@ function RecurringSheet({ r, d, zh, ignored, onClose, onToggle }: { r: Recurring
               </section>
 
               <section>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Why Plainsight counts it", "为什么算作固定扣款")}</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">{L(`Why ${BRAND} counts it`, "为什么算作固定扣款")}</p>
                 <p className="text-sm leading-relaxed">
                   {zh
                     ? `一共出现过 ${r.count} 次，最近一次是${day(r.last_date, false)}。扣款节奏是“${cadenceName(r.cadence, zh)}”，所以下一次预计在${day(r.next_date, false)}。${r.variable ? "金额不固定，所以每月金额取最近三次扣款的平均值。" : "每月金额按这个节奏下最近一次扣款计算。"}`
