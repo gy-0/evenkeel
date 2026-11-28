@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import date, timedelta
 
 from cryptography.hazmat.primitives import serialization
@@ -67,23 +68,26 @@ def test_cron_and_webhook_need_proof(client, monkeypatch):  # noqa: F811
     assert r.status_code == 401
 
 
-def test_stripe_webhook_turns_on_plus_and_off_again(client, monkeypatch):  # noqa: F811
+
+def stripe_post(http, event: dict):
+    """A Stripe webhook signed with the test secret, as Stripe would send it."""
     import hashlib
     import hmac
-    import time as t
+    import time
+    body = json.dumps(event).encode()
+    ts = int(time.time())
+    sig = hmac.new(b"whsec_test", f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    return http.post("/api/stripe/webhook", content=body, headers={"stripe-signature": f"t={ts},v1={sig}"})
+
+def test_stripe_webhook_turns_on_plus_and_off_again(client, monkeypatch):  # noqa: F811
     monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
     uid = sign_in(client)
-
-    def post(event):
-        body = json.dumps(event).encode()
-        ts = int(t.time())
-        sig = hmac.new(b"whsec_test", f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
-        return client.post("/api/stripe/webhook", content=body, headers={"stripe-signature": f"t={ts},v1={sig}"})
+    post = lambda event: stripe_post(client, event)  # noqa: E731
     assert client.post("/api/stripe/webhook", content=b"{}", headers={"stripe-signature": "t=1,v1=bad"}).status_code == 400
     post({"type": "checkout.session.completed", "data": {"object": {"client_reference_id": uid, "customer": "cus_1"}}})
     assert client.get("/api/me").json()["user"]["plan"] == "plus"
     post({"type": "customer.subscription.updated", "data": {"object": {"customer": "cus_1", "status": "active", "metadata": {"user_id": uid},
-                                                                           "items": {"data": [{"current_period_end": t.time() + 30 * 86400}]}}}})
+                                                                           "items": {"data": [{"current_period_end": time.time() + 30 * 86400}]}}}})
     assert client.get("/api/me").json()["user"]["plan"] == "plus"
     post({"type": "customer.subscription.deleted", "data": {"object": {"customer": "cus_1", "status": "canceled"}}})
     assert client.get("/api/me").json()["user"]["plan"] == "free"
@@ -123,17 +127,9 @@ def test_dodo_is_preferred_when_configured(monkeypatch):
 
 
 def test_stripe_webhook_ignores_missing_customer_and_handles_missing_period_end(client, monkeypatch):  # noqa: F811
-    import hashlib
-    import hmac
-    import time as t
     monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
     uid = sign_in(client)
-
-    def post(event):
-        body = json.dumps(event).encode()
-        ts = int(t.time())
-        sig = hmac.new(b"whsec_test", f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
-        return client.post("/api/stripe/webhook", content=body, headers={"stripe-signature": f"t={ts},v1={sig}"})
+    post = lambda event: stripe_post(client, event)  # noqa: E731
 
     # Missing both metadata.user_id and customer must NEVER match a free user whose stripe_customer is NULL.
     assert post({"type": "customer.subscription.updated", "data": {"object": {"status": "active"}}}).status_code == 200

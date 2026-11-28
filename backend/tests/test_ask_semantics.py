@@ -8,8 +8,9 @@ from datetime import date, timedelta
 
 import pytest
 
+from tests.fakes import call, script
 from plainsight import explain
-from plainsight import agent, ai, ask, households
+from plainsight import agent, ask, households
 from plainsight.explain import money as fmt
 from plainsight import overview
 from plainsight import rules
@@ -116,23 +117,6 @@ def test_followups_are_answerable_in_the_same_language(homes):
 
 
 # --- the agent -----------------------------------------------------------------------------------------------------
-
-def script(monkeypatch, replies):
-    seen = []
-
-    def chat(messages, tools=None, **kw):
-        seen.append(messages)
-        return replies[len(seen) - 1]
-
-    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
-    monkeypatch.setattr(ai, "chat", chat)
-    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
-    return seen
-
-
-def call(name, **args):
-    return {"content": "", "tool_calls": [{"id": f"c-{name}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
-
 
 def test_system_prompt_defines_the_terms():
     assert "safe to spend" in agent.SYSTEM and "能放心花" in agent.SYSTEM and "Tax set aside" in agent.SYSTEM

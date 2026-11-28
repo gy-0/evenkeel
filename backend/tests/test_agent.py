@@ -1,34 +1,8 @@
 import json
-from datetime import date
-
-import pytest
-
-from plainsight import agent, ai, ask, households
-from plainsight import overview
 
 
-@pytest.fixture(scope="module")
-def maya():
-    h = households.build("maya", date(2026, 11, 22))
-    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-
-
-def script(monkeypatch, replies):
-    """A fake model that plays back replies and records what it was sent."""
-    seen = []
-
-    def chat(messages, tools=None, **kw):
-        seen.append(messages)
-        return replies[len(seen) - 1]
-
-    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
-    monkeypatch.setattr(ai, "chat", chat)
-    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)  # tests never reach a real model
-    return seen
-
-
-def call(name, **args):
-    return {"content": "", "tool_calls": [{"id": f"c-{name}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
+from tests.fakes import call, script
+from plainsight import agent, ai, ask
 
 
 def test_agent_answers_through_a_tool(maya, monkeypatch):
@@ -209,7 +183,7 @@ def test_search_transactions_supports_account_and_inflow_filter_and_dedups(maya,
     r = ask.answer("show deposits into my Chase account", maya)
     assert r["checked"] is True
     assert len(r["tools"]) == 1  # duplicate identical call was deduplicated
-    tool_msgs = [m["content"] for m in seen[0] if m["role"] == "tool"]
+    tool_msgs = [m["content"] for m in seen[-1] if m["role"] == "tool"]   # the last request carries both tool results
     first_tool = json.loads(tool_msgs[0])
     assert first_tool["transactions"] and all(t["direction"] == "inflow" and t["amount"].startswith("+") for t in first_tool["transactions"])
     assert "Already ran" in tool_msgs[1]

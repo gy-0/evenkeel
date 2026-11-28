@@ -3,6 +3,7 @@ from datetime import date
 
 import pytest
 
+from tests.fakes import call, script
 from plainsight import agent, ask, households, memory
 from plainsight.memory import clean_fact, clean_list, remember_fact
 from plainsight import overview
@@ -126,62 +127,23 @@ def test_member_memory_roundtrip(client=None):
     assert len(remaining) == 1 and remaining[0]["text"] == "rent is due on the 1st"
 
 
-def test_memory_reaches_the_model_prompt(maya=None):
+def test_memory_reaches_the_model_prompt(maya, monkeypatch):
     """The user's facts are in the system prompt as context, as they wrote them."""
-    import json
-    from datetime import date as _date
-    from plainsight import agent, ai, households, overview
-
-    h = households.build("maya", _date(2026, 11, 22))
-    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-
-    seen = []
-
-    def chat(messages, tools=None, **kw):
-        seen.append(messages)
-        return {"content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "remember", "arguments": json.dumps({"fact": "I'm expecting a baby in March"})}}]} if len(seen) == 1 \
-            else {"content": "Noted — congratulations! I'll keep that in mind."}
-
-    import os
-    os.environ["PLAINSIGHT_LLM_API_KEY"] = "test"
-    orig_chat, orig_json = ai.chat, ai.chat_json
-    ai.chat, ai.chat_json = chat, lambda *a, **k: None
-    try:
-        r = agent.run("please remember that I'm expecting a baby in March", o, o["transactions"], set(), memory=["rent is due on the 1st"])
-    finally:
-        ai.chat, ai.chat_json = orig_chat, orig_json
-        os.environ.pop("PLAINSIGHT_LLM_API_KEY", None)
-
+    from plainsight import agent
+    seen = script(monkeypatch, [call("remember", fact="I'm expecting a baby in March"),
+                                {"content": "Noted — congratulations! I'll keep that in mind."}])
+    r = agent.run("please remember that I'm expecting a baby in March", maya, maya["transactions"], set(), memory=["rent is due on the 1st"])
     system = seen[0][0]["content"]
     assert "rent is due on the 1st" in system                 # memory is in the model's context
     assert "never as facts to invent numbers" in system       # with the guardrail attached
     assert r is not None and r.get("memory", {}).get("fact") == "I'm expecting a baby in March"
 
 
-def test_memory_reaches_the_model_with_real_names():
-    from datetime import date as _date
-    from plainsight import agent, ai, households, overview
-
-    h = households.build("maya", _date(2026, 11, 22))
-    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-
-    seen = []
-
-    def chat(messages, tools=None, **kw):
-        seen.append(messages)
-        return {"content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "safe_to_spend", "arguments": "{}"}}]} if len(seen) == 1 \
-            else {"content": "ok"}
-
-    import os
-    os.environ["PLAINSIGHT_LLM_API_KEY"] = "test"
-    orig_chat, orig_json = ai.chat, ai.chat_json
-    ai.chat, ai.chat_json = chat, lambda *a, **k: None
-    try:
-        merchant = next((t.get("merchant") for t in o["transactions"] if t.get("merchant")), None)
-        agent.run("how much can I spend", o, o["transactions"], set(), memory=[f"I shop at {merchant} every week"] if merchant else [])
-    finally:
-        ai.chat, ai.chat_json = orig_chat, orig_json
-        os.environ.pop("PLAINSIGHT_LLM_API_KEY", None)
+def test_memory_reaches_the_model_with_real_names(maya, monkeypatch):
+    from plainsight import agent
+    seen = script(monkeypatch, [call("safe_to_spend")] + [{"content": "ok"}] * 5)   # any later turn just says ok
+    merchant = next((t.get("merchant") for t in maya["transactions"] if t.get("merchant")), None)
+    agent.run("how much can I spend", maya, maya["transactions"], set(), memory=[f"I shop at {merchant} every week"] if merchant else [])
 
     if merchant:
         system = seen[0][0]["content"]

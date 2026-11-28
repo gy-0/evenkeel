@@ -8,12 +8,6 @@ from plainsight import overview
 from plainsight import rules
 
 
-@pytest.fixture(scope="module")
-def maya():
-    h = households.build("maya", date(2026, 11, 22))
-    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-
-
 @pytest.fixture(autouse=True)
 def no_llm(monkeypatch):
     monkeypatch.delenv("PLAINSIGHT_LLM_API_KEY", raising=False)

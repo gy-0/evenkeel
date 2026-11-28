@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import insert
 
+from tests.fakes import call, script
 from plainsight import agent, ai, ask, households, memory, store
 from plainsight import overview
 
@@ -32,30 +33,6 @@ def sign_in(client, name="Test", plan="free"):
               insert(store.sessions).values(token_hash=hashlib.sha256(token.encode()).hexdigest(), user_id=uid, expires_at=time.time() + 3600))
     client.cookies.set("ps_session", token)
     return uid
-
-
-@pytest.fixture(scope="module")
-def maya():
-    h = households.build("maya", date(2026, 11, 22))
-    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-
-
-def script(monkeypatch, replies):
-    """A fake model that plays back replies and records what it was sent."""
-    seen = []
-
-    def chat(messages, tools=None, **kw):
-        seen.append(list(messages))
-        return replies[len(seen) - 1]
-
-    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
-    monkeypatch.setattr(ai, "chat", chat)
-    monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)  # tests never reach a real model
-    return seen
-
-
-def call(name, **args):
-    return {"content": "", "tool_calls": [{"id": f"c-{name}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
 
 
 # --- A1: /api/analyze spends the same model budget as Ask ---------------------------------------------------------

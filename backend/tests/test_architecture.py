@@ -299,9 +299,11 @@ def test_no_constant_is_left_unused():
 
 def test_no_block_is_copied():
     """Canonical implementation, enforced: no six meaningful lines (200+ characters, imports and comments aside) appear
-    twice anywhere in the backend or the frontend. A repeated block becomes a function both places call."""
+    twice anywhere in the backend, the frontend or their tests. A repeated block becomes a function both places
+    call (shared test fixtures live in tests/conftest.py and tests/fakes.py)."""
     root = PKG.parent.parent
-    files = [p for p in list(PKG.glob("*.py")) + list((root / "frontend" / "src").rglob("*.ts*")) if "components/ui/" not in p.as_posix()]
+    files = [p for p in list(PKG.glob("*.py")) + list((PKG.parent / "tests").glob("*.py")) + list((root / "frontend" / "src").rglob("*.ts*"))
+             + list((root / "frontend" / "e2e").glob("*.ts")) if "components/ui/" not in p.as_posix()]
     trivial = {"}", ")", "});", "};", "</div>", ")}", "</>", "]", "],", "},"}
     seen: dict[tuple, str] = {}
     copies = []
