@@ -309,3 +309,16 @@ test("Ask (next): how an answer was worked out opens smoothly and shows plain st
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".ask-method").last()).not.toContainText("(");   // no call syntax like name(args)
 });
+
+test("the tab bar spaces its five tabs evenly at every width", async ({ page }) => {
+  for (const width of [360, 390, 768, 1000]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/?demo=maya");
+    const nav = page.getByRole("navigation", { name: "Sections" }).last();
+    await expect(nav).toBeVisible();
+    const centres = await nav.evaluate((n) => [...n.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return r.left + r.width / 2; }));
+    expect(centres).toHaveLength(5);
+    const gaps = centres.slice(1).map((x, i) => x - centres[i]);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(2);   // equal, give or take rounding
+  }
+});

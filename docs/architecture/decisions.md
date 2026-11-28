@@ -313,3 +313,12 @@ Dodo customer id; renaming a production column is a migration of its own). `/api
 answers the same way. `service.run` keeps its demo path (landing snapshot, evals) and its CSV path (engine tests).
 **Kept.** The security property the Stripe test held, that an event naming neither a member nor a customer never
 matches a member who never paid, is now tested on Dodo's webhook.
+
+## ADR-027 · One rule for the language (owner, 2026-11-28)
+**Context.** The landing page chose its language by `?lang=`, the `/zh` path, the saved choice, then the browser's
+language (`copy.initialLang`); the app by `/zh` and the saved choice, else English (`i18n.getAppLang`). A Chinese
+browser opening a demo link got a Chinese landing page and an English app.
+**Decision.** `i18n.getAppLang` is the one rule, the landing page's order: `?lang=`, `/zh`, saved choice, browser
+language. `copy.initialLang` is deleted; the landing page reads and saves through `getAppLang` / `setAppLang`.
+`rememberLinkLang()` (main.tsx) saves a `?lang=` at start, so the choice holds after the app tidies the address bar.
+**Guard.** `e2e/language.spec.ts`: a Chinese browser gets Chinese, `?lang=` wins either way and survives navigation.

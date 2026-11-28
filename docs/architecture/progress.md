@@ -1,7 +1,7 @@
 # Architecture work: progress and task pool
 
 **Status (2026-11-28): converged.** Every governance area has been audited (see "Done" and "Looked at and left alone");
-what remains needs the owner ("Waiting for the owner"). 32 batches, 26 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
+what remains needs the owner ("Waiting for the owner"). 33 batches, 27 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
 
 Goal: lower entropy without changing behaviour. Each batch is one commit: baseline tests, migrate every caller,
 delete what it replaces, add a guard so it can't come back. Decisions are in `decisions.md`; the map is `map.md`.
@@ -108,6 +108,11 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   tokens, and the build now rejects a literal colour in UI code. Found on the way, recorded not changed: the landing
   snapshot runs the paycheck engine with the model allowed and outside the hourly model limit (it only shows the
   amount); the browser bar colour in dark mode is the old navy.
+- **Batch 33 · the rest of the owner's decisions.** Merged to `main` and deployed (5b0ca1c, live checked). One language
+  rule (ADR-027). The screenshot walk-through moves from `e2e/` to `scripts/qa/` with its own config
+  (`npx playwright test -c scripts/qa`), so the suite only holds tests. Owner-reported bug fixed: the tab bar gave Ask
+  a fixed 64 px and split the rest between two pairs, so on wide screens the middle three bunched; now each tab is a
+  fifth, pinned by an e2e at four widths.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -153,16 +158,6 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   path; model and webhook failures are logged and fall back. Nothing to unify.
 
 ## Waiting for the owner
-- **Merge to `main` and deploy the batches.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except
-  that Ask's Chinese answers now use the screens' category names, and non-USD/CAD amounts read "EUR 12"). `main` has not moved, so it is a fast-forward.
-  Another agent works on `main`; merging soon avoids conflicts with this many renamed files.
-- **Which language a first visit gets (product decision).** Two rules exist: the landing page follows `?lang=`, the
-  `/zh` path, a saved choice, then the browser's language (`copy.initialLang`); the app follows `/zh`, a saved choice,
-  else English (`i18n.getAppLang`), ignoring `?lang=` and the browser. One rule would remove a duplicate, but it
-  changes what someone sees: a Chinese-language browser opening a demo link would get Chinese. Which do you want?
-- **`frontend/e2e/tmp-fresh.spec.ts`.** A screenshot walk-through ("fresh eyes: full journey") committed with the
-  memory work: it asserts nothing, writes to `/tmp/plainsight-qa`, and runs in every e2e pass. It looks like a QA
-  tool rather than a test; AGENTS.md forbids deleting tests, so it stays until you say: keep, move to `scripts/`, or delete.
 - **Three easing curves or one (visual).** Animations use `EASE_OUT` (index.css's `--ease-out`) and two near
   neighbours, `EASE_OUT_QUINT` (safe-to-spend card, page fade, rings) and `EASE_OUT_STRONG` (needs-you rows, account
   sheet). Folding them into one makes motion consistent but changes how those screens feel; a before/after recording

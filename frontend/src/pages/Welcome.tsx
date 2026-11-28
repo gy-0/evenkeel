@@ -10,8 +10,8 @@ import { HoverArrow } from "@/components/motion";
 import AskDemo, { HERO_TURNS, ZH_TURNS } from "@/components/AskDemo";
 import HeroSafeCard from "@/components/HeroAccounts";
 import SafeCalculator from "@/components/FreeTools";
-import { COPY, initialLang, type Copy, type Lang } from "@/copy";
-import { setAppLang } from "@/i18n";
+import { COPY, type Copy, type Lang } from "@/copy";
+import { setAppLang, getAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const DEMO_IDS = ["maya", "diego", "priya"];
@@ -27,13 +27,12 @@ export default function Welcome(p: {
   onDismiss: () => void; onDemo: (id: string) => void; onLink: () => void; onSandbox: (id: string, name: string) => void; onCsv: (t: string) => void;
   member: Member | null; accountsOn: boolean; onSignIn: () => void; onSignUp: () => void; onSignOut: () => void;
 }) {
-  const [lang, setLang] = useState<Lang>(initialLang);
+  const [lang, setLang] = useState<Lang>(getAppLang);
   const c = COPY[lang];
   const zh = lang === "zh";
   useEffect(() => {
-    document.documentElement.lang = zh ? "zh-CN" : "en";
-    try { localStorage.setItem("plainsight.lang", lang); } catch { /* ignore */ }
-  }, [lang, zh]);
+    setAppLang(lang);   // the landing page and the app share one saved choice
+  }, [lang]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [pendingDemo, setPendingDemo] = useState<string | null>(null);

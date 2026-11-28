@@ -1,3 +1,5 @@
+// A screenshot walk through the whole product for a human to look at ("fresh eyes"). It asserts nothing, so it is a
+// QA tool, not a test: run it by hand with `npx playwright test -c scripts/qa`, then open /tmp/plainsight-qa/fresh.
 import { test } from "@playwright/test";
 
 const OUT = "/tmp/plainsight-qa/fresh";

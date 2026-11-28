@@ -4,14 +4,24 @@ import type { Lang } from "./copy";
 const KEY = "plainsight.lang";
 const listeners = new Set<(l: Lang) => void>();
 
+/** The one rule for which language to show (owner, 2026-11-28), on the landing page and in the app alike: a ?lang= in
+ *  the link, then the /zh path, then the choice this browser saved, then the browser's own language. */
 export function getAppLang(): Lang {
   if (typeof window === "undefined") return "en";
+  const q = new URLSearchParams(window.location.search).get("lang");
+  if (q === "zh" || q === "en") return q;
   if (window.location.pathname === "/zh" || window.location.pathname.startsWith("/zh/")) return "zh";
   try {
     const saved = localStorage.getItem(KEY);
     if (saved === "zh" || saved === "en") return saved;
   } catch { /* ignore */ }
-  return "en";
+  return navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
+/** A ?lang= in the link is the visitor's choice: keep it, so it still holds once the app tidies the address bar. */
+export function rememberLinkLang(): void {
+  const q = new URLSearchParams(window.location.search).get("lang");
+  if (q === "zh" || q === "en") { try { localStorage.setItem(KEY, q); } catch { /* ignore */ } }
 }
 
 export function setAppLang(next: Lang) {

@@ -218,16 +218,16 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           const d = (id: "home" | "money" | "plan") => DESTS.find((n) => n.id === id)!;
           return (
             <>
-              <div className="flex min-w-0 flex-1">
+              <div className="flex min-w-0 flex-[2]">   {/* two tabs: each of the five gets a fifth of the bar */}
                 {render("home", zh ? d("home").zh : d("home").label, d("home").icon, () => onTab("home"), tab === "home")}
                 {render("money", zh ? d("money").zh : d("money").label, d("money").icon, () => onTab("money"), tab === "money")}
               </div>
               <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? `Ask ${BRAND}` : `Ask ${BRAND}`} aria-current={tab === "ask" ? "page" : undefined}
-                className={cn("relative flex w-16 shrink-0 flex-col items-center gap-1 transition-transform active:scale-95", "py-2")}>
+                className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 transition-transform active:scale-95", "py-2")}>
                 {<span className="grid h-8 w-16 place-items-center"><span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" /></span>}
                 <span className={cn("whitespace-nowrap text-[11px] font-medium", tab === "ask" ? "text-foreground" : "text-muted-foreground")}>Ask</span>
               </button>
-              <div className="flex min-w-0 flex-1">
+              <div className="flex min-w-0 flex-[2]">   {/* two tabs: each of the five gets a fifth of the bar */}
                 {render("plan", zh ? d("plan").zh : d("plan").label, d("plan").icon, () => onTab("plan"), tab === "plan")}
                 {render("settings", zh ? "我" : "Me", CircleUserRound, () => setMe(true), inMe)}
               </div>

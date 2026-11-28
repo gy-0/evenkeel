@@ -1,14 +1,5 @@
-/** Landing-page copy in English and Simplified Chinese. Chinese is chosen by /zh, ?lang=zh, or a Chinese browser
- *  on first visit. Rules (AGENTS.md): sentence case, one idea per line, no competitor or AI-vendor names. */
+/** Landing-page copy in English and Simplified Chinese. Which one shows is i18n.getAppLang's rule. Rules (AGENTS.md): sentence case, one idea per line, no competitor or AI-vendor names. */
 export type Lang = "en" | "zh";
-
-export function initialLang(): Lang {
-  const q = new URLSearchParams(window.location.search).get("lang");
-  if (q === "zh" || q === "en") return q;
-  if (window.location.pathname.startsWith("/zh")) return "zh";
-  try { const saved = localStorage.getItem("plainsight.lang"); if (saved === "zh" || saved === "en") return saved; } catch { /* ignore */ }
-  return navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en";
-}
 
 const en = {
   nav: { how: "How it works", calc: "Calculator", security: "Privacy", pricing: "Pricing", faq: "FAQ", signIn: "Sign in", signOut: "Sign out", connect: "Connect a bank", other: "中文" },
