@@ -1,4 +1,8 @@
-# Backend lint: the pyflakes rules only (unused imports and variables, undefined names, f-strings with nothing in
-# them). CI runs `ruff check` from backend/; style and formatting are deliberately not checked.
+# Backend lint. CI runs `ruff check` from backend/; style and formatting are deliberately not checked.
+#   F        the pyflakes rules: unused imports and variables, undefined names, empty f-strings (ADR-008)
+#   PLC0415  imports sit at the top of a module, so its dependencies are all in one place (ADR-015)
 [lint]
-select = ["F"]
+select = ["F", "PLC0415"]
+
+[lint.per-file-ignores]
+"tests/*" = ["PLC0415"]   # tests import inside a test on purpose (fixtures, monkeypatched settings)

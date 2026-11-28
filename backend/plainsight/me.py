@@ -18,6 +18,9 @@ from .auth import current_user, public_user
 from . import overview
 from . import safe
 from .errors import error
+from .memory import SECRET_REFUSAL, SECRET_REFUSAL_ZH, clean_fact, clean_list, storable_fact
+from .plan import forecast as _forecast, goals as _goals
+from .review import build as _review
 
 router = APIRouter()
 
@@ -124,9 +127,6 @@ def build(u: dict) -> dict:
                    "asks_used": _asks_used(u["id"]), "banks": len(rows),
                    # As old as the oldest bank: "synced a minute ago" must be true of every balance on screen.
                    "synced_at": min((r.get("synced_at") or 0 for r in rows), default=None)}
-    from .plan import forecast as _forecast, goals as _goals
-    from .review import build as _review
-    from .memory import clean_list
     o["prefs"] = {"hidden": prefs.get("hidden", []), "edits": prefs.get("edits", {}), "rules": prefs.get("rules", []), "goals": prefs.get("goals", []),
                   # The member's own safe-to-spend settings; None means "worked out from the data" (see cash.safe).
                   "tax": settings["tax"], "cushion_months": settings["cushion_months"],
@@ -369,7 +369,6 @@ def my_prefs(req: Prefs, request: Request):
         else:
             p["cushion_months"] = months
     if req.memory_add or req.memory_remove:
-        from .memory import SECRET_REFUSAL, SECRET_REFUSAL_ZH, clean_fact, clean_list, storable_fact
         items = clean_list(p.get("memory"))
         if req.memory_remove:
             items = [m for m in items if m["id"] != req.memory_remove]

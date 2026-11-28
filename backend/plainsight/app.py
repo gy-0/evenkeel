@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import base64
 import binascii
+from datetime import timedelta
 from collections import OrderedDict
 import logging
 import re
 from pathlib import Path
 
 from fastapi import Query, FastAPI, Request
+from fastapi.openapi.docs import get_swagger_ui_html
 
 from . import memory as memory_module
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
@@ -19,7 +21,7 @@ from pydantic import BaseModel, Field
 import time
 import uuid
 
-from . import ai, alerts, config, clock, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
+from . import ai, alerts, config, clock, plan, ask, csvimport, logos, engine, evals, households, merchants, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
@@ -35,6 +37,7 @@ from . import auth as _auth, billing as _billing, jobs as _jobs, me as _me  # no
 from . import overview
 from . import safe
 from .errors import error
+from .review import build as build_review
 app.include_router(_auth.router)
 app.include_router(_me.router)
 app.include_router(_jobs.router)
@@ -87,7 +90,6 @@ def openapi_schema():
 def api_docs():
     if not _api_docs_on():
         return error(404, "not_found", "Not found.")
-    from fastapi.openapi.docs import get_swagger_ui_html
     return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Plainsight API")
 
 
@@ -508,7 +510,6 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
             except ValueError:
                 demo_days = 0
             if 7 <= demo_days <= 400:
-                from datetime import timedelta
                 cut = (h["as_of"] - timedelta(days=demo_days)).isoformat()
                 h["transactions"] = [t for t in h["transactions"] if t["date"] >= cut]
             o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings=req.safe_settings())
@@ -534,7 +535,6 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
         if req.source == "demo":
             o["smoothing_rows"] = None
         if req.hidden:
-            from .review import build as build_review
             home_ids = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
             home_txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
             hidden_set = set(req.hidden)
@@ -554,7 +554,6 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
 @app.get("/api/merchant")
 def merchant(name: str = Query(min_length=1, max_length=120), logo: str | None = Query(default=None, max_length=200)):
     """Website, subscription-management link, phone and tip for a merchant name."""
-    from . import merchants
     return merchants.info(name, logo)
 
 

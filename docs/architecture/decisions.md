@@ -166,3 +166,13 @@ nothing imported `fx/BorderBeam`, six shadcn primitives (alert, avatar, progress
 `NeedItem` and `attentionItems` move into `NeedsYou.tsx`, their one consumer, and `Planning.tsx` is deleted.
 **Guard.** `check-architecture.mjs`: every `.ts`/`.tsx` file must be reached by imports from `main.tsx` (ADR-014), and
 the design-flag rule now also rejects `design-next` and `data-design=` in code (ADR-001).
+
+## ADR-015 · Imports at the top (2026-11-28)
+**Context.** 21 imports sat inside functions. They were how cycles used to hide (ADR-002), and some still said so
+("late import: plan builds on this module") though the cycle was gone; one in safe.py re-imported a name the module
+already imported at the top. None deferred anything costly: `cryptography`, the one heavy package, is imported at the
+top of webpush.py anyway. Two functions nothing called remained (`auth.b64`, `safe._profile_essentials`).
+**Decision.** A module's dependencies are listed once, at its top. With no cycles left (ADR-003/004, guarded), every
+in-function import in `plainsight/` moves up; the two dead functions are deleted. Tests may still import inside a
+test (fixtures, settings patched before import).
+**Guard.** ruff rule PLC0415 for `plainsight/` (`backend/ruff.toml`), run in CI with the pyflakes rules.

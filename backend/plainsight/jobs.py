@@ -2,6 +2,7 @@
 a daily job catches everything else, and both raise alerts and send them as push notifications."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -10,6 +11,8 @@ import time
 from urllib.parse import urlparse
 
 from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, select, update
@@ -134,12 +137,6 @@ def _verify_plaid(request: Request, body: bytes) -> bool:
     if not token:
         return False
     try:
-        import base64
-
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.primitives.asymmetric import ec
-        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
-
         def d(s: str) -> bytes:
             return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
         h64, c64, s64 = token.split(".")

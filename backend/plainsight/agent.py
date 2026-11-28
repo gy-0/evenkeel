@@ -13,6 +13,8 @@ import re
 from datetime import date
 
 from . import ai
+from .memory import clean_fact, storable_fact
+from .plan import goals
 from .rules import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, respond, followups, merchant_key, parse_rules, window
 from .safe import safe_for
 from .explain import NUM, money as fmt
@@ -205,7 +207,6 @@ def _search(o: dict, txns: list[dict], text: str, period: str | None, account: s
 
 
 def _goal(o: dict, txns: list[dict], args: dict) -> dict:
-    from .plan import goals
     cur = o["currency"]
     sub = args.get("subcategory") if args.get("subcategory") in SUB_NAMES else None
     cat = "FOOD_AND_DRINK" if sub else (args.get("category") if args.get("category") in CATEGORY_NAMES else None)
@@ -307,7 +308,6 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
     elif name == "set_goal":
         return _goal(o, txns, args), None
     elif name == "remember":
-        from .memory import clean_fact, storable_fact
         fact = storable_fact(args.get("fact"))
         if not fact and not clean_fact(args.get("fact")):
             raise ValueError("A remembered fact is one short line, 4-140 characters")

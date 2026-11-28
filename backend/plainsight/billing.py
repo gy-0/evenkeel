@@ -17,6 +17,7 @@ import hashlib
 import hmac
 import json
 import time
+from datetime import datetime
 
 import httpx
 from fastapi import APIRouter, Request
@@ -183,7 +184,6 @@ def verify_standard(payload: bytes, headers, secret: str, tolerance: int = 300) 
 
 
 def _iso(ts: str | None) -> float | None:
-    from datetime import datetime
     try:
         return datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp() if ts else None
     except ValueError:

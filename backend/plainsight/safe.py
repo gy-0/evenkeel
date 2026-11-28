@@ -10,7 +10,7 @@ import re
 from collections import defaultdict
 from datetime import date, timedelta
 
-from .advisor import profile
+from .advisor import is_essential, profile
 from .money import card_payments_due, counts_as_flow, is_income, merchant_key, next_charge
 from .plan import deposit_label, paychecks
 
@@ -246,10 +246,6 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
     }
 
 
-def _profile_essentials(o: dict, txns: list[dict]) -> int:
-    return profile(o, txns)["essentials_ex_tax_cents"]
-
-
 def profile_prudence(o: dict, txns: list[dict]) -> tuple[int, bool, bool]:
     """The inputs safe_to_spend can't guess from averages alone: (essentials per month, irregular income, unknown).
 
@@ -269,7 +265,6 @@ def profile_prudence(o: dict, txns: list[dict]) -> tuple[int, bool, bool]:
     if posted:
         first = min(date.fromisoformat(t["date"]) for t in posted)
         span_days = max(1, (as_of - first).days + 1)
-        from .advisor import is_essential  # same definition of essentials as the profile
         ess_obs = -sum(t["amount_cents"] for t in posted if t["amount_cents"] < 0 and is_essential(t)
                        and t["category"] != "GOVERNMENT_AND_NON_PROFIT")
         projected = int(ess_obs * 30.44 / span_days * 0.85)
@@ -299,7 +294,6 @@ def profile_prudence(o: dict, txns: list[dict]) -> tuple[int, bool, bool]:
             if unknown:
                 # A confirmed steady paycheck rhythm is itself the evidence of steadiness; thin history or not,
                 # it answers the question whole-month variability couldn't.
-                from .plan import paychecks  # late import: plan builds on this module
                 if paychecks(posted, as_of):
                     unknown = False
     return max(0, essentials), irregular, unknown

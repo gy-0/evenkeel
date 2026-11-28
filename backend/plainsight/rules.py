@@ -10,6 +10,7 @@ Two steps, kept apart on purpose:
 """
 from __future__ import annotations
 
+import calendar
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -840,8 +841,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             full = [f["spending_cents"] for f in o.get("cash_flow", []) if not f.get("partial") and f.get("spending_cents")]
             if full:
                 usual = sum(full[-6:]) // min(len(full), 6)
-                import calendar as _cal
-                dim = _cal.monthrange(as_of.year, as_of.month)[1]
+                dim = calendar.monthrange(as_of.year, as_of.month)[1]
                 pace = round(usual * as_of.day / dim)
                 delta = total - pace
                 share = abs(delta) / usual if usual else 0

@@ -1,12 +1,15 @@
 """Minimal read-only Plaid client (Sandbox by default). Only the endpoints Plainsight needs."""
 from __future__ import annotations
 
+import json
 import re
+from datetime import timedelta
 
 import time
 
 import httpx
 from . import config
+from . import households
 
 ENVS = {"sandbox": "https://sandbox.plaid.com", "production": "https://production.plaid.com"}
 SANDBOX_BANKS = (
@@ -70,11 +73,6 @@ def link_token(user_id: str) -> str:
 
 def custom_user(persona_id: str = "maya") -> str:  # amounts are sent as USD so linked banks share one currency
     """A Sandbox custom user whose accounts and last 89 days of transactions come from a demo household."""
-    import json
-    from datetime import timedelta
-
-    from . import households
-
     h = households.build(persona_id)
     cutoff = (h["as_of"] - timedelta(days=89)).isoformat()
     accts = []

@@ -6,7 +6,6 @@ tokens in an HttpOnly cookie; the database keeps only their SHA-256.
 """
 from __future__ import annotations
 
-import base64
 import hashlib
 import json
 import re
@@ -214,10 +213,6 @@ def logout(request: Request):
     resp = JSONResponse({"ok": True})
     resp.delete_cookie(SESSION_COOKIE, path="/")
     return resp
-
-
-def b64(b: bytes) -> str:
-    return base64.urlsafe_b64encode(b).decode().rstrip("=")
 
 
 __all__ = ["router", "current_user", "public_user", "PublicKeyCredentialDescriptor"]

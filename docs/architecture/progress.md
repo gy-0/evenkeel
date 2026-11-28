@@ -45,6 +45,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   currency rule; "CA$" fixed in two places; `money()` prints "−" like every screen. Guard: build check + a CAD e2e.
 - **Batch 15 · nothing unused stays (ADR-014).** Deleted 8 unused files and 3 unused exports, folded the last
   design-flag checks (Accounts, notify, `data-design`). Guard: every source file reachable from main.tsx.
+- **Batch 16 · imports at the top (ADR-015).** 21 in-function imports hoisted (one a duplicate, two with comments
+  about cycles that no longer exist); `auth.b64` and `safe._profile_essentials` deleted. Guard: ruff PLC0415.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -62,8 +64,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 11 | Map | ~~Map's layers unenforced and wrong twice~~ | ~~Fix the table, guard upward imports~~ | done (batch 11) |
 | 12 | Formatting | ~~Six date helpers, ~20 inline formats~~ | ~~`explain.day` / `explain.month`~~ | done (batch 12) |
 | 13 | Interfaces | Seven underscored helpers imported across modules (`advisor._matches`, `_month`, `_essential`, `plan._deposit_label`, `auth._rp`, `money._months_between`, `rules._respond`) | Name them as the public functions they are; guard against importing `_names` across modules | done (batch 13) |
-| 15 | Dead code | ~~8 files and 3 exports nothing imports; leftover design-flag checks~~ | ~~Delete; reachability guard~~ | done (batch 15) |
 | 14 | Formatting | ~~Six frontend currency rules, Intl "CA$" in two places, mixed minus signs~~ | ~~`format.symbol` / `money` / `compact`~~ | done (batch 14) |
+| 15 | Dead code | ~~8 files and 3 exports nothing imports; leftover design-flag checks~~ | ~~Delete; reachability guard~~ | done (batch 15) |
+| 16 | Imports | ~~21 in-function imports left from the cycle days; 2 dead functions~~ | ~~Hoist; ruff PLC0415~~ | done (batch 16) |
 
 ## Waiting for the owner
 - **Merge to `main` and deploy the batches.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except
