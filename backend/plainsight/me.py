@@ -17,16 +17,13 @@ from . import ai, alerts, ask, money, plaid, store, vault
 from .auth import current_user, public_user
 from . import overview
 from . import safe
+from .errors import error
 
 router = APIRouter()
 
 FREE_BANKS = 2
 FREE_DAYS = 90
 FREE_ASKS = 10
-
-
-def _err(status: int, code: str, msg: str) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "message": msg, "details": []}}, status_code=status)
 
 
 def _user(request: Request) -> dict | None:
@@ -213,7 +210,7 @@ def me(request: Request):
 def my_overview(request: Request):
     u = _user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in to see your accounts.")
+        return error(401, "signed_out", "Sign in to see your accounts.")
     return build(u)
 
 
@@ -221,7 +218,7 @@ def my_overview(request: Request):
 def my_sync(request: Request):
     u = _user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in to see your accounts.")
+        return error(401, "signed_out", "Sign in to see your accounts.")
     for r in store.all_(select(store.items).where(store.items.c.user_id == u["id"])):
         sync_item(r)
     return build(u)
@@ -237,22 +234,22 @@ class Connect(BaseModel):
 def my_connect(req: Connect, request: Request):
     u = _user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in first.")
+        return error(401, "signed_out", "Sign in first.")
     existing = store.all_(select(store.items).where(store.items.c.user_id == u["id"]))
     if not is_plus(u) and len(existing) >= FREE_BANKS:
-        return _err(402, "plan_limit", f"The free plan links {FREE_BANKS} banks. Plus links as many as you have.")
+        return error(402, "plan_limit", f"The free plan links {FREE_BANKS} banks. Plus links as many as you have.")
     try:
         fresh_access: str | None = None
         if req.sealed:
             conn = vault.unseal(req.sealed)
             if not isinstance(conn, dict) or not all(isinstance(conn.get(k), str) and conn.get(k) for k in ("a", "i", "n")):
-                return _err(400, "connection_invalid", "This bank connection is no longer valid. Connect it again.")
+                return error(400, "connection_invalid", "This bank connection is no longer valid. Connect it again.")
         else:
             public_token = req.public_token
             synthetic = not public_token
             if not public_token:
                 if plaid.env() != "sandbox" or not any(b["id"] == req.institution_id for b in plaid.SANDBOX_BANKS):
-                    return _err(400, "bad_request", "Pick one of the Sandbox test banks.")
+                    return error(400, "bad_request", "Pick one of the Sandbox test banks.")
                 public_token = plaid.sandbox_public_token(req.institution_id)
             access, item_id = plaid.exchange(public_token)
             fresh_access = access
@@ -265,7 +262,7 @@ def my_connect(req: Connect, request: Request):
                     plaid.remove(fresh_access)
                 except plaid.PlaidError:
                     pass
-            return _err(409, "already_linked", f"{conn['n']} is already linked.")
+            return error(409, "already_linked", f"{conn['n']} is already linked.")
         row = {"id": store.new_id(), "user_id": u["id"], "plaid_item_id": conn["i"], "sealed": vault.seal(conn),
                "institution": {"id": conn["i"], "plaid_id": conn.get("inst"), "name": conn["n"], "color": conn.get("c"), "website": conn.get("w"), "synthetic": conn.get("s", False)},
                "status": "syncing", "created_at": time.time(), "transactions": {}}
@@ -275,16 +272,16 @@ def my_connect(req: Connect, request: Request):
         sync_item(row)
         return build(u)
     except vault.SealError as exc:
-        return _err(400, "connection_invalid", str(exc))
+        return error(400, "connection_invalid", str(exc))
     except plaid.PlaidError as exc:
-        return _err(exc.status, exc.code, str(exc))
+        return error(exc.status, exc.code, str(exc))
 
 
 @router.delete("/api/me/items/{item_id}")
 def my_remove(item_id: str, request: Request):
     u = _user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in first.")
+        return error(401, "signed_out", "Sign in first.")
     r = store.one(select(store.items).where(store.items.c.user_id == u["id"], or_(store.items.c.id == item_id, store.items.c.plaid_item_id == item_id)))
     if r:
         try:
@@ -313,7 +310,7 @@ class Prefs(BaseModel):
 def my_prefs(req: Prefs, request: Request):
     u = _user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in first.")
+        return error(401, "signed_out", "Sign in first.")
     p = store.get_prefs(u["id"])
     if req.hidden is not None:
         p["hidden"] = [str(h)[:200] for h in req.hidden]
@@ -379,8 +376,7 @@ def my_prefs(req: Prefs, request: Request):
             fact = storable_fact(req.memory_add)
             if fact is None and clean_fact(req.memory_add):
                 # A real line of text that looks like a password or an ID number: say so, and save nothing from this request.
-                return JSONResponse({"error": {"code": "memory_secret", "message": SECRET_REFUSAL, "message_zh": SECRET_REFUSAL_ZH, "details": []}},
-                                    status_code=422)
+                return error(422, "memory_secret", SECRET_REFUSAL, zh={"message_zh": SECRET_REFUSAL_ZH})
             if fact and fact.lower() not in {m["text"].lower() for m in items}:
                 items = (items + [{"id": store.new_id()[:12], "text": fact}])[-50:]
         p["memory"] = items
@@ -397,7 +393,7 @@ class MyAsk(BaseModel):
 def my_ask(req: MyAsk, request: Request):
     u = _user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in first.")
+        return error(401, "signed_out", "Sign in first.")
     o = build(u)
     used = _asks_used(u["id"])
     use_llm = ai.enabled() and (is_plus(u) or used < FREE_ASKS)
@@ -412,13 +408,12 @@ def my_ask(req: MyAsk, request: Request):
 def delete_me(request: Request):
     u = _user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in first.")
+        return error(401, "signed_out", "Sign in first.")
     # A paid plan is cancelled first, from Settings, while there is still an account to manage it from: deleting an
     # account must never leave a subscription that keeps charging with nowhere to stop it.
     if u.get("stripe_customer") and u.get("plan") == "plus" and (u.get("plan_until") or 0) > time.time():
-        return JSONResponse({"error": {"code": "subscription_active", "details": [],
-                                       "message": "Cancel Plus first (Settings, Manage plan), then delete your account. That way nothing keeps charging you.",
-                                       "message_zh": "请先取消 Plus（设置里的“管理套餐”），再删除账户，这样就不会继续扣费。"}}, status_code=409)
+        return error(409, "subscription_active", "Cancel Plus first (Settings, Manage plan), then delete your account. That way nothing keeps charging you.",
+                     zh={"message_zh": "请先取消 Plus（设置里的“管理套餐”），再删除账户，这样就不会继续扣费。"})
     # Every bank is disconnected at Plaid. One Plaid doesn't confirm is reported by name instead of passed over in
     # silence: the records are erased either way, and the person is told which link to check.
     unconfirmed: list[str] = []

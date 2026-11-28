@@ -17,6 +17,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   renamed) and `agent.py`; one Chinese category table (`money.CATEGORY_NAMES_ZH`, matched to the frontend by a
   contract test); `plaid_overview` moved from `app.py` to its only caller `me.py`. Guard: zero cycles, nothing
   imports `app`, `ask` above its engines, category table contract.
+- **Batch 5 · one error shape (ADR-005).** `errors.error()` replaces `app.error` and four `_err` copies; two hand-built
+  responses in me.py migrated. Guard: no hand-built error JSON. Backend 704.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -25,10 +27,12 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 2 | Domain | ~~Cycle money ↔ advisor/plan/review/credit (hidden by in-function imports): `money.py` both computes primitives and assembles the overview | Move overview assembly into its own module that sits above money; money imports nothing above it~~ | done (batch 2) |
 | 3 | Ask | ~~Cycle agent ↔ ask ↔ widgets | Find the shared pieces and give them one owner below both~~ | done (batch 3) |
 | 4 | HTTP | ~~Cycle app ↔ jobs ↔ me (`me` imports `app`) | Move what `me` borrows from `app` into the service layer~~ | done (batch 4: moved to its only caller) |
-| 5 | API | Five error-response helpers (`app.error`, four `_err`) | One `errors.error()`; every route uses it | todo |
+| 5 | API | ~~Five error-response helpers (`app.error`, four `_err`) | One `errors.error()`; every route uses it~~ | done (batch 5) |
 | 6 | Config | `os.environ` read in six modules beside `config.env` | Every setting read through `config`; guard forbids `os.environ` elsewhere | todo |
 | 7 | Formatting | Three money formatters (`explain.money`, `digest._m`, `money._m`) | One formatter | todo |
 | 8 | Guards | (partly done: cycles, money layering, safe-to-spend home, parallel variants, design flags) Nothing stops cycles or stray env reads from returning | Architecture tests: acyclic import graph (incl. late imports), env/config rule, no flag API | todo |
 
 ## Waiting for the owner
-(none yet)
+- **Merge to `main` and deploy batches 1–4.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except
+  that Ask's Chinese answers now use the screens' category names). `main` has not moved, so it is a fast-forward.
+  Another agent works on `main`; merging soon avoids conflicts with this many renamed files.

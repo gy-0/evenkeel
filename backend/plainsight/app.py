@@ -36,6 +36,7 @@ STATIC = Path(env("STATIC") or next(
 from . import auth as _auth, billing as _billing, jobs as _jobs, me as _me  # noqa: E402
 from . import overview
 from . import safe
+from .errors import error
 app.include_router(_auth.router)
 app.include_router(_me.router)
 app.include_router(_jobs.router)
@@ -100,11 +101,6 @@ class AnalyzeRequest(BaseModel):
     currency: str | None = None
     settings: dict | None = None
     overrides: dict[str, str] | None = None
-
-
-def error(status: int, code: str, message: str, details: list[str] | None = None, zh: dict | None = None) -> JSONResponse:
-    """`zh` optionally adds message_zh/details_zh so the app can show the error in Chinese."""
-    return JSONResponse(status_code=status, content={"error": {"code": code, "message": message, "details": details or [], **(zh or {})}})
 
 
 @app.get("/api/health")

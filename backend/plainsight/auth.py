@@ -25,6 +25,7 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyC
 
 from . import store, vault
 from .config import env as _env
+from .errors import error
 
 router = APIRouter()
 SESSION_COOKIE = "ps_session"
@@ -61,10 +62,6 @@ def _consume_challenge(token: str) -> bool:
 
 def _secure(request: Request) -> bool:
     return _rp(request)[1].startswith("https://")
-
-
-def _err(status: int, code: str, msg: str) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "message": msg, "details": []}}, status_code=status)
 
 
 def _set_challenge(resp: Response, request: Request, challenge: bytes, kind: str, extra: dict | None = None) -> None:
@@ -126,7 +123,7 @@ class RegisterStart(BaseModel):
 @router.post("/api/auth/register/options")
 def register_options(req: RegisterStart, request: Request):
     if not store.configured():
-        return _err(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
+        return error(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
     rp_id, _ = _rp(request)
     user_id = store.new_id()
     name = req.name.strip() or "Plainsight member"
@@ -142,22 +139,22 @@ def register_options(req: RegisterStart, request: Request):
 async def register_verify(request: Request):
     c = _get_challenge(request, "register")
     if not c:
-        return _err(400, "challenge_expired", "That took too long. Try again.")
+        return error(400, "challenge_expired", "That took too long. Try again.")
     rp_id, origin = _rp(request)
     try:
         body = await request.json()
     except Exception:  # noqa: BLE001
-        return _err(400, "bad_request", "Invalid passkey payload.")
+        return error(400, "bad_request", "Invalid passkey payload.")
     if not isinstance(body, dict):
-        return _err(400, "bad_request", "Invalid passkey payload.")
+        return error(400, "bad_request", "Invalid passkey payload.")
     try:
         v = verify_registration_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin)
     except Exception:  # noqa: BLE001 - any verification failure is the same answer to the browser
-        resp = _err(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+        resp = error(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
         resp.delete_cookie(CHALLENGE_COOKIE, path="/api/auth")
         return resp
     if not _consume_challenge(c["c"]):
-        return _err(400, "challenge_expired", "That passkey challenge was already used. Try again.")
+        return error(400, "challenge_expired", "That passkey challenge was already used. Try again.")
     t = time.time()
     store.run(insert(store.users).values(id=c["u"], name=c["n"], created_at=t, plan="free"),
               insert(store.passkeys).values(id=bytes_to_base64url(v.credential_id), user_id=c["u"], public_key=v.credential_public_key,
@@ -170,7 +167,7 @@ async def register_verify(request: Request):
 @router.post("/api/auth/login/options")
 def login_options(request: Request):
     if not store.configured():
-        return _err(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
+        return error(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
     rp_id, _ = _rp(request)
     opts = generate_authentication_options(rp_id=rp_id, user_verification=UserVerificationRequirement.PREFERRED)
     resp = JSONResponse(json.loads(options_to_json(opts)))
@@ -182,26 +179,26 @@ def login_options(request: Request):
 async def login_verify(request: Request):
     c = _get_challenge(request, "login")
     if not c:
-        return _err(400, "challenge_expired", "That took too long. Try again.")
+        return error(400, "challenge_expired", "That took too long. Try again.")
     rp_id, origin = _rp(request)
     try:
         body = await request.json()
     except Exception:  # noqa: BLE001
-        return _err(400, "bad_request", "Invalid passkey payload.")
+        return error(400, "bad_request", "Invalid passkey payload.")
     if not isinstance(body, dict):
-        return _err(400, "bad_request", "Invalid passkey payload.")
+        return error(400, "bad_request", "Invalid passkey payload.")
     pk = store.one(select(store.passkeys).where(store.passkeys.c.id == str(body.get("id", ""))[:512]))
     if not pk:
-        return _err(404, "unknown_passkey", "This passkey isn't registered with Plainsight. Create an account instead.")
+        return error(404, "unknown_passkey", "This passkey isn't registered with Plainsight. Create an account instead.")
     try:
         v = verify_authentication_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin,
                                            credential_public_key=pk["public_key"], credential_current_sign_count=pk["sign_count"])
     except Exception:  # noqa: BLE001
-        resp = _err(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+        resp = error(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
         resp.delete_cookie(CHALLENGE_COOKIE, path="/api/auth")
         return resp
     if not _consume_challenge(c["c"]):
-        return _err(400, "challenge_expired", "That passkey challenge was already used. Try again.")
+        return error(400, "challenge_expired", "That passkey challenge was already used. Try again.")
     store.run(update(store.passkeys).where(store.passkeys.c.id == pk["id"]).values(sign_count=v.new_sign_count))
     u = store.one(select(store.users).where(store.users.c.id == pk["user_id"]))
     resp = JSONResponse({"user": public_user(u)})

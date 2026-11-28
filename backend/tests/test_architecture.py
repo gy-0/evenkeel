@@ -93,3 +93,11 @@ def test_every_module_is_on_the_map():
     text = (PKG.parent.parent / "docs" / "architecture" / "map.md").read_text()
     missing = [p.stem for p in PKG.glob("*.py") if p.stem != "__init__" and f"`{p.stem}`" not in text]
     assert not missing, f"add {missing} to docs/architecture/map.md (which layer, what it owns)"
+
+
+def test_error_responses_have_one_shape():
+    """ADR-005: every error response is built by errors.error(); no module builds {"error": {...}} by hand."""
+    import re
+    hand = re.compile(r'JSONResponse\(\s*(?:status_code=\d+,\s*)?(?:content=)?\{\s*"error"')
+    stray = [p.name for p in PKG.glob("*.py") if p.stem != "errors" and hand.search(p.read_text())]
+    assert not stray, f"{stray} build an error response by hand; use errors.error()"

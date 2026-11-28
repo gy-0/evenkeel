@@ -12,20 +12,16 @@ from urllib.parse import urlparse
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, select, update
 
 from . import alerts, plaid, store, webpush
 from .auth import current_user
 from .me import build, sync_item
+from .errors import error
 
 log = logging.getLogger(__name__)
 router = APIRouter()
-
-
-def _err(status: int, code: str, msg: str) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "message": msg, "details": []}}, status_code=status)
 
 
 def refresh_user(user_id: str, sync: bool = True) -> list[dict]:
@@ -95,17 +91,17 @@ def _valid_push_endpoint(endpoint: str) -> bool:
 def push_subscribe(req: PushSub, request: Request):
     u = current_user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in first.")
+        return error(401, "signed_out", "Sign in first.")
     p256dh = str(req.keys.get("p256dh") or "")
     auth = str(req.keys.get("auth") or "")
     if not _valid_push_endpoint(req.endpoint) or not p256dh or not auth:
-        return _err(400, "bad_request", "That push subscription is incomplete or unsupported.")
+        return error(400, "bad_request", "That push subscription is incomplete or unsupported.")
     try:
         ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), webpush.b64d(p256dh))
         if len(webpush.b64d(auth)) < 8:
             raise ValueError("auth too short")
     except Exception:  # noqa: BLE001
-        return _err(400, "bad_request", "Invalid push encryption keys.")
+        return error(400, "bad_request", "Invalid push encryption keys.")
     store.run(delete(store.push_subs).where(store.push_subs.c.endpoint == req.endpoint),
               insert(store.push_subs).values(endpoint=req.endpoint, user_id=u["id"], p256dh=p256dh[:200],
                                              auth=auth[:100], created_at=time.time()))
@@ -116,7 +112,7 @@ def push_subscribe(req: PushSub, request: Request):
 def notifications(request: Request):
     u = current_user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in first.")
+        return error(401, "signed_out", "Sign in first.")
     rows = store.all_(select(store.notifications).where(store.notifications.c.user_id == u["id"]).order_by(store.notifications.c.created_at.desc()).limit(50))
     return {"items": [{k: r[k] for k in ("id", "kind", "title", "body", "created_at", "read")} for r in rows]}
 
@@ -125,7 +121,7 @@ def notifications(request: Request):
 def notifications_read(request: Request):
     u = current_user(request)
     if not u:
-        return _err(401, "signed_out", "Sign in first.")
+        return error(401, "signed_out", "Sign in first.")
     store.run(update(store.notifications).where(store.notifications.c.user_id == u["id"]).values(read=True))
     return {"ok": True}
 
@@ -166,13 +162,13 @@ def _verify_plaid(request: Request, body: bytes) -> bool:
 async def plaid_webhook(request: Request):
     body = await request.body()
     if not _verify_plaid(request, body):
-        return _err(401, "unverified", "Webhook signature didn't verify.")
+        return error(401, "unverified", "Webhook signature didn't verify.")
     try:
         msg = json.loads(body)
     except ValueError:
-        return _err(400, "bad_request", "Invalid webhook payload.")
+        return error(400, "bad_request", "Invalid webhook payload.")
     if not isinstance(msg, dict):
-        return _err(400, "bad_request", "Invalid webhook payload.")
+        return error(400, "bad_request", "Invalid webhook payload.")
     if msg.get("webhook_type") in ("TRANSACTIONS", "ITEM") and msg.get("item_id"):
         row = store.one(select(store.items).where(store.items.c.plaid_item_id == msg["item_id"]))
         if row:
@@ -189,7 +185,7 @@ def daily(request: Request):
     secret = os.environ.get("CRON_SECRET")
     auth_header = request.headers.get("authorization") or ""
     if not secret or not hmac.compare_digest(auth_header, f"Bearer {secret}"):
-        return _err(401, "unauthorized", "Not allowed.")
+        return error(401, "unauthorized", "Not allowed.")
     started, done, raised = time.time(), 0, 0
     for u in store.all_(select(store.users.c.id)):
         if time.time() - started > 250:  # stay inside the function's time limit; the rest run tomorrow first

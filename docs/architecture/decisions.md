@@ -54,3 +54,12 @@ a second caller appears.
 **Done.** `plaid_overview` moved to `me.py`; `BANK_ID` (the shape of a Plaid institution id) moved to `plaid.py`;
 three unused imports deleted. The backend import graph now has no cycles at all.
 **Guard.** `test_architecture.py`: no import cycles (in-function imports counted), and no module imports `app`.
+
+## ADR-005 · One error-response shape, built in one place (2026-11-28)
+**Context.** Five helpers built the same `{"error": {"code", "message", "details"}}` response (`app.error` and a
+private `_err` in auth, billing, jobs and me), and me.py built two more by hand, one of them with a Chinese message
+the helpers couldn't carry.
+**Decision.** `errors.error(status, code, message, details=None, zh=None)` is the only way to build an error response;
+it matches `ApiError` in `frontend/src/api.ts`.
+**Done.** Five definitions → one; 74 call sites and the two hand-built responses migrated (same JSON).
+**Guard.** `test_architecture.py`: no module other than errors.py passes `{"error": …}` to `JSONResponse`.

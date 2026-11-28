@@ -21,12 +21,12 @@ import time
 
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select, update
 
 from . import store
 from .auth import _rp, current_user
+from .errors import error
 
 router = APIRouter()
 PRICES = {"month": 799, "year": 7999}
@@ -53,10 +53,6 @@ def _dodo(method: str, path: str, data: dict | None = None) -> dict:
     return body
 
 
-def _err(status: int, code: str, msg: str) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "message": msg, "details": []}}, status_code=status)
-
-
 def _stripe(path: str, data: dict) -> dict:
     r = httpx.post(f"https://api.stripe.com/v1{path}", data=data, auth=(os.environ["STRIPE_SECRET_KEY"], ""), timeout=20)
     body = r.json()
@@ -78,9 +74,9 @@ class Checkout(BaseModel):
 def checkout(req: Checkout, request: Request):
     u = current_user(request)
     if not u:
-        return _err(401, "signed_out", "Create an account first, so Plus has somewhere to live.")
+        return error(401, "signed_out", "Create an account first, so Plus has somewhere to live.")
     if not enabled():
-        return _err(503, "billing_unavailable", "Plus isn't on sale yet.")
+        return error(503, "billing_unavailable", "Plus isn't on sale yet.")
     interval = "month" if req.interval == "month" else "year"
     _, origin = _rp(request)
     if provider() == "dodo":
@@ -89,7 +85,7 @@ def checkout(req: Checkout, request: Request):
         try:
             return {"url": _dodo("POST", "/checkouts", body)["checkout_url"]}
         except RuntimeError as exc:
-            return _err(502, "billing_error", str(exc))
+            return error(502, "billing_error", str(exc))
     data = {
         "mode": "subscription", "client_reference_id": u["id"], "allow_promotion_codes": "true",
         "success_url": f"{origin}/?billing=success", "cancel_url": f"{origin}/?billing=cancelled",
@@ -105,26 +101,26 @@ def checkout(req: Checkout, request: Request):
     try:
         return {"url": _stripe("/checkout/sessions", data)["url"]}
     except RuntimeError as exc:
-        return _err(502, "stripe_error", str(exc))
+        return error(502, "stripe_error", str(exc))
 
 
 @router.post("/api/billing/portal")
 def portal(request: Request):
     u = current_user(request)
     if not u or not u.get("stripe_customer"):
-        return _err(400, "no_subscription", "There's no subscription to manage yet.")
+        return error(400, "no_subscription", "There's no subscription to manage yet.")
     if not enabled():
-        return _err(503, "billing_unavailable", "Billing isn't configured on this server.")
+        return error(503, "billing_unavailable", "Billing isn't configured on this server.")
     _, origin = _rp(request)
     if provider() == "dodo":
         try:
             return {"url": _dodo("POST", f"/customers/{u['stripe_customer']}/customer-portal/session")["link"]}
         except RuntimeError as exc:
-            return _err(502, "billing_error", str(exc))
+            return error(502, "billing_error", str(exc))
     try:
         return {"url": _stripe("/billing_portal/sessions", {"customer": u["stripe_customer"], "return_url": f"{origin}/?tab=settings"})["url"]}
     except RuntimeError as exc:
-        return _err(502, "stripe_error", str(exc))
+        return error(502, "stripe_error", str(exc))
 
 
 def verify(payload: bytes, header: str, secret: str, tolerance: int = 300) -> bool:
@@ -148,13 +144,13 @@ async def webhook(request: Request):
     payload = await request.body()
     secret = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
     if not secret or not verify(payload, request.headers.get("stripe-signature", ""), secret):
-        return _err(400, "unverified", "Signature didn't verify.")
+        return error(400, "unverified", "Signature didn't verify.")
     try:
         event = json.loads(payload)
     except ValueError:
-        return _err(400, "bad_request", "Invalid webhook payload.")
+        return error(400, "bad_request", "Invalid webhook payload.")
     if not isinstance(event, dict):
-        return _err(400, "bad_request", "Invalid webhook payload.")
+        return error(400, "bad_request", "Invalid webhook payload.")
     obj = event.get("data", {}).get("object", {})
     kind = event.get("type", "")
     if kind == "checkout.session.completed" and obj.get("client_reference_id"):
@@ -199,13 +195,13 @@ async def dodo_webhook(request: Request):
     payload = await request.body()
     secret = os.environ.get("DODO_PAYMENTS_WEBHOOK_KEY", "")
     if not secret or not verify_standard(payload, request.headers, secret):
-        return _err(400, "unverified", "Signature didn't verify.")
+        return error(400, "unverified", "Signature didn't verify.")
     try:
         event = json.loads(payload)
     except ValueError:
-        return _err(400, "bad_request", "Invalid webhook payload.")
+        return error(400, "bad_request", "Invalid webhook payload.")
     if not isinstance(event, dict):
-        return _err(400, "bad_request", "Invalid webhook payload.")
+        return error(400, "bad_request", "Invalid webhook payload.")
     kind, d = event.get("type", ""), event.get("data", {}) or {}
     if not kind.startswith("subscription."):
         return {"received": True}

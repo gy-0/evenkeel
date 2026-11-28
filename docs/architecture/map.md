@@ -8,7 +8,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 
 | Layer | Modules | Owns |
 |---|---|---|
-| Foundation | `config` · `clock` · `models` · `logos` · `memory` · `ai` · `store` · `vault` · `webpush` | settings, "today", shared types, logo lookup, remembered facts, the LLM client, persistence, token sealing, push |
+| Foundation | `config` · `errors` · `clock` · `models` · `logos` · `memory` · `ai` · `store` · `vault` · `webpush` | settings, the one error-response shape, "today", shared types, logo lookup, remembered facts, the LLM client, persistence, token sealing, push |
 | Sources | `plaid` · `csvimport` · `synthetic` · `households` | turning a bank feed, a CSV or a demo household into accounts and transactions |
 | Primitives | `money` · `merchants` · `classify` · `explain` · `engine` · `credit` | categories (with `CATEGORY_NAMES_ZH`), accounts, recurring bills, Plaid conversion; merchant sites; the paycheck engine; the credit check-up |
 | Analyses | `advisor` · `plan` · `review` · `alerts` · `digest` · `evals` · `widgets` | spending profile and purchase judgement, paychecks and the 30-day forecast, monthly review and moves, alerts, the weekly email, evals, answer cards |
