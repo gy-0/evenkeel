@@ -37,7 +37,7 @@ _HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$", re.I)
 _USED_CHALLENGES: dict[str, float] = {}
 
 
-def _rp(request: Request) -> tuple[str, str]:
+def relying_party(request: Request) -> tuple[str, str]:
     """Relying-party id and expected origin, from the host the browser actually used."""
     raw = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "localhost").split(",")[0].strip()
     host = raw if _HOST_RE.match(raw) else "localhost"
@@ -61,7 +61,7 @@ def _consume_challenge(token: str) -> bool:
 
 
 def _secure(request: Request) -> bool:
-    return _rp(request)[1].startswith("https://")
+    return relying_party(request)[1].startswith("https://")
 
 
 def _set_challenge(resp: Response, request: Request, challenge: bytes, kind: str, extra: dict | None = None) -> None:
@@ -124,7 +124,7 @@ class RegisterStart(BaseModel):
 def register_options(req: RegisterStart, request: Request):
     if not store.configured():
         return error(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
-    rp_id, _ = _rp(request)
+    rp_id, _ = relying_party(request)
     user_id = store.new_id()
     name = req.name.strip() or "Plainsight member"
     opts = generate_registration_options(
@@ -140,7 +140,7 @@ async def register_verify(request: Request):
     c = _get_challenge(request, "register")
     if not c:
         return error(400, "challenge_expired", "That took too long. Try again.")
-    rp_id, origin = _rp(request)
+    rp_id, origin = relying_party(request)
     try:
         body = await request.json()
     except Exception:  # noqa: BLE001
@@ -168,7 +168,7 @@ async def register_verify(request: Request):
 def login_options(request: Request):
     if not store.configured():
         return error(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
-    rp_id, _ = _rp(request)
+    rp_id, _ = relying_party(request)
     opts = generate_authentication_options(rp_id=rp_id, user_verification=UserVerificationRequirement.PREFERRED)
     resp = JSONResponse(json.loads(options_to_json(opts)))
     _set_challenge(resp, request, opts.challenge, "login")
@@ -180,7 +180,7 @@ async def login_verify(request: Request):
     c = _get_challenge(request, "login")
     if not c:
         return error(400, "challenge_expired", "That took too long. Try again.")
-    rp_id, origin = _rp(request)
+    rp_id, origin = relying_party(request)
     try:
         body = await request.json()
     except Exception:  # noqa: BLE001

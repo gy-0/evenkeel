@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from . import agent, ai
 from . import memory as mem
-from .rules import _respond, chinese, followups, parse_llm, parse_rules
+from .rules import respond, chinese, followups, parse_llm, parse_rules
 
 
 def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True,
@@ -67,7 +67,7 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
         q = parse_llm(question, txns)
         router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
-    res = _respond(question, q, router, o, txns, set(hidden or []))
+    res = respond(question, q, router, o, txns, set(hidden or []))
     # Memory is context for judgement, never input to a calculation. In a rules answer nothing computes with it,
     # so it is never implied that it changed the figure; for decisions that live context genuinely bears on, the
     # facts you asked to be kept are surfaced beside the arithmetic as a note to you — framed as yours to weigh.

@@ -13,7 +13,7 @@ import re
 from datetime import date
 
 from . import ai
-from .rules import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, parse_rules, window
+from .rules import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, respond, followups, merchant_key, parse_rules, window
 from .safe import safe_for
 from .explain import NUM, money as fmt
 from . import config
@@ -263,7 +263,7 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         cat = args.get("category") if args.get("category") in CATEGORY_NAMES else None
         sub = args.get("subcategory") if args.get("subcategory") in SUB_NAMES else None
         q.category, q.subcategory = ("FOOD_AND_DRINK" if sub else cat), sub
-        res = _respond(question, q, "llm", o, txns, hidden)
+        res = respond(question, q, "llm", o, txns, hidden)
         what = re.sub(r"[^\w\s'-]", "", str(args.get("what") or ""))[:30].strip()
         if what and res.get("facts") and res["facts"][0]["label"] == "You asked about":
             res["facts"] = [{**res["facts"][0], "label": what}] + res["facts"][1:]
@@ -320,7 +320,7 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
                 "method": ["Memory is only ever what the user asks to be remembered; nothing is inferred or stored silently."]}, None
     else:
         raise ValueError(f"unknown tool {name}")
-    return _respond(question, q, "llm", o, txns, hidden), q
+    return respond(question, q, "llm", o, txns, hidden), q
 
 
 def _numbers(text: str) -> set[str]:
@@ -486,7 +486,7 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                     messages += [{"role": "assistant", "content": raw},
                                  {"role": "user", "content": f"(System check) This question is about what is safe to spend. Call safe_to_spend if you haven't, and quote its safe-to-spend figure {safe_text} and its parts; never call cash or cash minus bills safe or after tax. Same JSON format, same language."}]
                     continue
-                res = _respond(question, Query("afford"), "llm", o, txns, hidden)
+                res = respond(question, Query("afford"), "llm", o, txns, hidden)
                 return {**res, "widgets": list(res.get("widgets", []))[:3], "router": "llm", "checked": False,
                         "tools": [{"name": n, "args": a} for n, a, _, _ in calls],
                         "followups": followups(Query("afford"), res, o) if lang == "English" else []}

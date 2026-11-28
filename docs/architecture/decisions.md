@@ -130,3 +130,13 @@ hand-written `f"{d.month}月{d.day}日"` in alerts, csvimport, rules, service an
 renamed `on_day` so it no longer hides the formatter (found by the tests, then checked for in every module).
 **Guard.** `test_architecture.py::test_dates_are_formatted_in_one_place`: outside explain.py, no `strftime`, no
 `%`-format spec in an f-string, no `f"{d.month}月{d.day}日"`. `tests/test_explain.py` pins the output.
+
+## ADR-012 · Private means private (2026-11-28)
+**Context.** Seven underscored helpers were other modules' interface: `advisor._matches`, `_month`, `_essential`
+(used by plan, widgets, review, safe), `plan._deposit_label` (safe), `auth._rp` (billing, app), `money._months_between`
+(overview) and `rules._respond` (agent, ask). A reader changing one couldn't tell it had callers elsewhere.
+**Decision.** A leading underscore means only its own module uses it. These become `in_category`, `month_bounds`,
+`is_essential`, `deposit_label`, `relying_party`, `months_between` and `respond`. No behaviour change.
+`me._month` keeps its name: it is a different function, used only in me.py.
+**Guard.** `test_architecture.py::test_modules_use_each_others_public_names`: no `from .x import _name` and no
+`module._name` across modules.

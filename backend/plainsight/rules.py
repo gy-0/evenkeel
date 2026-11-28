@@ -500,7 +500,7 @@ def followups(q: Query, res: dict, o: dict) -> list[str]:
     return []
 
 
-def _respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hidden_set: set[str]) -> dict:
+def respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hidden_set: set[str]) -> dict:
     """One calculation's answer, with the cards that illustrate it."""
     if q.intent == "top_categories" and (q.month or q.period != "this_month"):
         q.intent = "spending"  # "where did my money go in October" is about October, not the running month

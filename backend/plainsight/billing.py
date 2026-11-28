@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 
 from . import store
-from .auth import _rp, current_user
+from .auth import relying_party, current_user
 from .errors import error
 from . import config
 
@@ -78,7 +78,7 @@ def checkout(req: Checkout, request: Request):
     if not enabled():
         return error(503, "billing_unavailable", "Plus isn't on sale yet.")
     interval = "month" if req.interval == "month" else "year"
-    _, origin = _rp(request)
+    _, origin = relying_party(request)
     if provider() == "dodo":
         body = {"product_cart": [{"product_id": config.get("DODO_PRODUCT_MONTHLY" if interval == "month" else "DODO_PRODUCT_YEARLY"), "quantity": 1}],
                 "return_url": f"{origin}/?billing=success", "metadata": {"user_id": u["id"]}}
@@ -111,7 +111,7 @@ def portal(request: Request):
         return error(400, "no_subscription", "There's no subscription to manage yet.")
     if not enabled():
         return error(503, "billing_unavailable", "Billing isn't configured on this server.")
-    _, origin = _rp(request)
+    _, origin = relying_party(request)
     if provider() == "dodo":
         try:
             return {"url": _dodo("POST", f"/customers/{u['stripe_customer']}/customer-portal/session")["link"]}

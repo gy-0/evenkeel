@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 from .advisor import profile
 from .money import card_payments_due, counts_as_flow, is_income, merchant_key, next_charge
-from .plan import _deposit_label, paychecks
+from .plan import deposit_label, paychecks
 
 
 DEFAULT_TAX_RATE_PCT = 25
@@ -107,7 +107,7 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
     incoming.sort(key=lambda x: (x[0], -x[1]))
     if incoming:
         until, kind = incoming[0][0], "income"
-        next_income = {"merchant": _deposit_label(incoming[0][2]), "cents": incoming[0][1], "date": until.isoformat()}
+        next_income = {"merchant": deposit_label(incoming[0][2]), "cents": incoming[0][1], "date": until.isoformat()}
     else:
         until, kind, next_income = as_of + timedelta(days=FALLBACK_DAYS), "30d", None
     days = max(1, (until - as_of).days)
@@ -269,8 +269,8 @@ def profile_prudence(o: dict, txns: list[dict]) -> tuple[int, bool, bool]:
     if posted:
         first = min(date.fromisoformat(t["date"]) for t in posted)
         span_days = max(1, (as_of - first).days + 1)
-        from .advisor import _essential  # same definition of essentials as the profile
-        ess_obs = -sum(t["amount_cents"] for t in posted if t["amount_cents"] < 0 and _essential(t)
+        from .advisor import is_essential  # same definition of essentials as the profile
+        ess_obs = -sum(t["amount_cents"] for t in posted if t["amount_cents"] < 0 and is_essential(t)
                        and t["category"] != "GOVERNMENT_AND_NON_PROFIT")
         projected = int(ess_obs * 30.44 / span_days * 0.85)
         essentials = max(essentials, projected)

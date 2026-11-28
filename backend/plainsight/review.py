@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, timedelta
 
-from .advisor import HIGH_APR, _essential, profile
+from .advisor import HIGH_APR, is_essential, profile
 from .explain import money as fmt
 from .money import CATEGORY_NAMES, counts_as_flow, is_income, mean_cents, pretty_merchant, spendable_cents
 
@@ -342,7 +342,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
         m_txns = by_month_txns.get(ym, [])
         spend_txns = [t for t in m_txns if not is_income(t)]
         tax_fees = -sum(t["amount_cents"] for t in spend_txns if t["category"] in TAX_FEE_CATS)
-        essentials = -sum(t["amount_cents"] for t in spend_txns if _essential(t) and t["category"] not in TAX_FEE_CATS)
+        essentials = -sum(t["amount_cents"] for t in spend_txns if is_essential(t) and t["category"] not in TAX_FEE_CATS)
         flexible = max(0, f["spending_cents"] - essentials - tax_fees)
 
         # Category swings vs prior complete months.

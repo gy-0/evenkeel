@@ -190,3 +190,22 @@ def test_dates_are_formatted_in_one_place():
             if by_hand:
                 found.append(f"{path.name}:{node.lineno}")
     assert not found, f"format dates with explain.day / explain.month: {sorted(set(found))}"
+
+
+def test_modules_use_each_others_public_names():
+    """ADR-012: a leading underscore means "only this module uses it". Another module that needs it gets a public
+    name, so an interface can't hide behind a private one."""
+    mods = {p.stem for p in PKG.glob("*.py")}
+    found = []
+    for path in sorted(PKG.glob("*.py")):
+        tree = ast.parse(path.read_text())
+        aliases = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level == 1 and not n.module
+                   for a in n.names if a.name in mods}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
+                found += [f"{path.name}:{node.lineno} imports {node.module}.{a.name}" for a in node.names
+                          if a.name.startswith("_") and not a.name.startswith("__")]
+            elif (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in aliases
+                  and node.attr.startswith("_") and not node.attr.startswith("__")):
+                found.append(f"{path.name}:{node.lineno} uses {node.value.id}.{node.attr}")
+    assert not found, f"give these a public name in their module: {found}"

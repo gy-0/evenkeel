@@ -57,7 +57,7 @@ async def security_middleware(request: Request, call_next):
         if request.cookies.get(_auth.SESSION_COOKIE) or request.url.path == "/api/auth/logout":
             sfs = (request.headers.get("sec-fetch-site") or "").lower()
             origin = request.headers.get("origin") or ""
-            _, expected_origin = _auth._rp(request)
+            _, expected_origin = _auth.relying_party(request)
             bad_sfs = bool(sfs) and sfs not in ("same-origin", "none")
             bad_origin = bool(origin) and origin.rstrip("/").lower() != expected_origin.lower()
             if bad_sfs or bad_origin:

@@ -11,7 +11,7 @@ from . import clock, logos
 from .credit import health as credit_health
 from .explain import day, money as fmt
 from .merchants import info as merchant_info
-from .money import (CATEGORY_NAMES, NEUTRAL, _months_between, assumed_monthly_bills, counts_as_flow, daily_balances,
+from .money import (CATEGORY_NAMES, NEUTRAL, months_between, assumed_monthly_bills, counts_as_flow, daily_balances,
                     from_plaid_streams, group_of, is_card_payment, is_income, is_liability, is_reserved, mean_cents,
                     merge_recurring, next_charge, pair_card_payments, paycheck_currency_for, recurring, smoothing_rows,
                     spendable_cents)
@@ -67,7 +67,7 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
 
     # Daily balances for every account, replayed back from today's balances; net worth is their daily sum.
     first = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
-    months = _months_between(max(first, date(as_of.year - 1, as_of.month, 1)), as_of)
+    months = months_between(max(first, date(as_of.year - 1, as_of.month, 1)), as_of)
     days, series = daily_balances(accts, txns, as_of)
     nw_now = assets - liabilities
     counted = [a for a in accts.values() if a["group"] != "other"]
@@ -100,7 +100,7 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     cash_flow = [{"month": m, "income_cents": f["income"], "spending_cents": f["spending"], "net_cents": f["income"] - f["spending"], "partial": m in partial} for m, f in flows.items()]
 
     cur_m = months[-1]
-    covered = f"{first.year:04d}-{first.month:02d}" if first.day == 1 else _months_between(first, first + timedelta(days=31))[1]
+    covered = f"{first.year:04d}-{first.month:02d}" if first.day == 1 else months_between(first, first + timedelta(days=31))[1]
     prior = [m for m in months[-4:-1] if m >= covered][-3:]
     categories = []
     for c, by_m in cats.items():

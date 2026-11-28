@@ -6,7 +6,7 @@ import statistics
 from collections import defaultdict
 from datetime import date, timedelta
 
-from .advisor import _matches, _month
+from .advisor import in_category, month_bounds
 from .money import CATEGORY_NAMES, NEUTRAL, card_payments_due, counts_as_flow, is_card_payment, is_income, merchant_key, next_charge, paired_days, pretty_merchant, recurring, PAIRED_SHIFT_DAYS
 
 
@@ -34,7 +34,7 @@ DEPOSIT_CADENCES = [
 ]
 
 
-def _deposit_label(raw: str) -> str:
+def deposit_label(raw: str) -> str:
     """A stable payer/program name from noisy bank memo text, so repeated deposits group together."""
     s = raw.strip()
     s = re.sub(r"^(ACH\s+CREDIT|STRIPE\s+TRANSFER|WISE\s+PAYMENT|PAYPAL\s+TRANSFER|MOBILE\s+DEPOSIT(?:\s+CHECK)?|DIRECT\s+DEPOSIT|DIR\s+DEP)\s*[-:–—]?\s*", "", s, flags=re.I)
@@ -131,7 +131,7 @@ def deposit_patterns(
         k = deposit_kind(t)
         if k is None or (kind != "all" and k != kind):
             continue
-        label = _deposit_label(t.get("merchant") or t.get("name") or "Deposit")
+        label = deposit_label(t.get("merchant") or t.get("name") or "Deposit")
         if account_needle:
             hay = (t.get("account_name") or "").lower() + " " + acct_text.get(t.get("account_id", ""), "")
             if account_needle not in hay:
@@ -270,7 +270,7 @@ def goals(o: dict, txns: list[dict], goal_list: list[dict]) -> list[dict]:
     as_of = date.fromisoformat(o["as_of"])
     home = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
     txns = [t for t in txns if t["account_id"] in home]
-    start, end = _month(as_of, 0)
+    start, end = month_bounds(as_of, 0)
     days_in, day = (end - start).days + 1, as_of.day
     out = []
     for g in goal_list:
@@ -281,7 +281,7 @@ def goals(o: dict, txns: list[dict], goal_list: list[dict]) -> list[dict]:
         if g.get("kind", "cap") != "cap" or not isinstance(cents, int) or isinstance(cents, bool) or cents <= 0:
             continue
         spent = -sum(t["amount_cents"] for t in txns if start.isoformat() <= t["date"] <= as_of.isoformat() and t["amount_cents"] < 0 and counts_as_flow(t)
-                     and (cat or sub) and _matches(t, cat, sub))
+                     and (cat or sub) and in_category(t, cat, sub))
         pace = spent * days_in // day if day else spent   # integer cents: float division lost a cent on some days
         out.append({**g, "spent_cents": spent, "pace_cents": pace, "left_cents": cents - spent,
                     "status": "over" if spent > cents else "at_risk" if pace > cents else "on_track",

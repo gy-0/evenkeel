@@ -21,18 +21,18 @@ ONE = {"FOOD_AND_DRINK_GROCERIES": "grocery run", "FOOD_AND_DRINK_RESTAURANT": "
 HIGH_APR = 10.0
 
 
-def _month(d: date, back: int) -> tuple[date, date]:
+def month_bounds(d: date, back: int) -> tuple[date, date]:
     y, m = divmod(d.month - 1 - back, 12)
     start = date(d.year + y, m + 1, 1)
     nxt = date(start.year + (start.month == 12), start.month % 12 + 1, 1)
     return start, nxt - timedelta(days=1)
 
 
-def _essential(t: dict) -> bool:
+def is_essential(t: dict) -> bool:
     return t["category"] in ESSENTIAL or (t.get("subcategory") or "").startswith("FOOD_AND_DRINK_GROCERIES")
 
 
-def _matches(t: dict, category: str | None, sub: str | None) -> bool:
+def in_category(t: dict, category: str | None, sub: str | None) -> bool:
     if sub:
         return (t.get("subcategory") or "").startswith(sub)
     return category is None or t["category"] == category
@@ -48,7 +48,7 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
     as_of = date.fromisoformat(o["as_of"])
     cur = o["currency"]
     oldest = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
-    spans = [_month(as_of, k) for k in range(1, months + 1)]
+    spans = [month_bounds(as_of, k) for k in range(1, months + 1)]
     spans = [s for s in spans if s[0] >= oldest.replace(day=1) and s[0] >= oldest - timedelta(days=3)] or spans[:1]
     inc, out, ess, tax = [], [], [], []
     for start, end in spans:
@@ -56,7 +56,7 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
         inc.append(sum(t["amount_cents"] for t in rows if is_income(t)))
         spend = [t for t in rows if not is_income(t)]
         out.append(-sum(t["amount_cents"] for t in spend))
-        ess.append(-sum(t["amount_cents"] for t in spend if _essential(t)))
+        ess.append(-sum(t["amount_cents"] for t in spend if is_essential(t)))
         tax.append(-sum(t["amount_cents"] for t in spend if t["category"] == "GOVERNMENT_AND_NON_PROFIT"))
     n = len(spans)
     income, spending, essentials = sum(inc) // n, sum(out) // n, sum(ess) // n
@@ -136,17 +136,17 @@ def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None
     # How this compares with what they usually spend on the same kind of thing.
     year_ago = (as_of - timedelta(days=365)).isoformat()
     same = [-t["amount_cents"] for t in txns if t["amount_cents"] < 0 and t["date"] >= year_ago and counts_as_flow(t)
-            and (category or sub) and _matches(t, category, sub)]
+            and (category or sub) and in_category(t, category, sub)]
     typical = int(statistics.median(same)) if len(same) >= 3 else None
     largest = max(same) if same else None
-    m_start, _ = _month(as_of, 0)
+    m_start, _ = month_bounds(as_of, 0)
     this_month = -sum(t["amount_cents"] for t in txns if t["date"] >= m_start.isoformat() and t["amount_cents"] < 0 and counts_as_flow(t)
-                      and (category or sub) and _matches(t, category, sub)) if (category or sub) else None
+                      and (category or sub) and in_category(t, category, sub)) if (category or sub) else None
     usual_month = None
     if category or sub:
-        spans = [_month(as_of, k) for k in (1, 2, 3)]
+        spans = [month_bounds(as_of, k) for k in (1, 2, 3)]
         vals = [-sum(t["amount_cents"] for t in txns if s.isoformat() <= t["date"] <= e.isoformat() and t["amount_cents"] < 0
-                     and counts_as_flow(t) and _matches(t, category, sub)) for s, e in spans]
+                     and counts_as_flow(t) and in_category(t, category, sub)) for s, e in spans]
         usual_month = sum(vals) // 3 if any(vals) else None
 
     facts = [{"label": "You asked about", "value": m(amount)},

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from .advisor import _month, _matches
+from .advisor import month_bounds, in_category
 from .explain import day, month
 from .money import CATEGORY_NAMES_ZH, counts_as_flow
 
@@ -94,9 +94,9 @@ def build(intent: str, res: dict, o: dict, txns: list[dict], ctx: dict | None = 
         if cat or sub:
             rows = []
             for k in range(5, -1, -1):
-                s, e = _month(as_of, k)
+                s, e = month_bounds(as_of, k)
                 v = -sum(t["amount_cents"] for t in txns if s.isoformat() <= t["date"] <= e.isoformat() and t["amount_cents"] < 0
-                         and counts_as_flow(t) and _matches(t, cat, sub))
+                         and counts_as_flow(t) and in_category(t, cat, sub))
                 rows.append({"label": s.isoformat()[:7], "cents": v, "partial": k == 0})
             out.append({"type": "trend", "title": "The same spending, month by month", "rows": rows})
         elif rows_in is None:

@@ -124,7 +124,7 @@ def merchant_key(name: str) -> str:
     return " ".join(s.split()[:3]) or name.lower()
 
 
-def _months_between(a: date, b: date) -> list[str]:
+def months_between(a: date, b: date) -> list[str]:
     out, y, m = [], a.year, a.month
     while (y, m) <= (b.year, b.month):
         out.append(f"{y:04d}-{m:02d}")
