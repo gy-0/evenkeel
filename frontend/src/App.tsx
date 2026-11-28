@@ -13,6 +13,7 @@ import AppSkeleton from "./components/AppSkeleton";
 import Onboarding from "./pages/Onboarding";
 import NotificationBell from "./components/Notifications";
 import RevealDialog from "./components/RevealDialog";
+import ConnectProgress from "./components/ConnectProgress";
 import { fetchMe, signOut } from "./auth";
 import { applyTheme } from "./theme";
 import type { GoalSpec, Member, MemoryFact, SafeSettings } from "./api";
@@ -257,7 +258,9 @@ export default function App() {
   }, [source, data, tab, moneyView, planView]);
 
   // A real bank is linked to an account, never kept in the browser (owner decision, 2026-11-28).
+  const [connecting, setConnecting] = useState<string | null>(null);
   const addConnection = async (payload: { public_token?: string; institution_id?: string }, name: string) => {
+    setConnecting(name);
     setBusy(`Connecting ${name}…`);
     setError(null);
     if (!memberRef.current) {
@@ -270,10 +273,11 @@ export default function App() {
       const o = await postJson<Overview>("/api/me/connect", payload);
       setData(o); setSource({ kind: "account" }); setTab("home"); setReveal(name);
       track("bank_linked");
+      setConnecting(null);
     } catch (e) {
       const err = e as ApiError;
       setError(err.code === "plan_limit" ? { ...err, message: err.message + " Upgrade in Settings." } : err);
-    } finally { setBusy(null); }
+    } finally { setBusy(null); setConnecting(null); }
   };
 
   /** "Connect my bank": with an account it opens Plaid; without one, the account comes first and Plaid follows. */
@@ -470,7 +474,7 @@ export default function App() {
   if (!data && member) {
     return (
       <TooltipProvider>
-        <Onboarding member={member} canLink={!!plaid?.enabled} busy={busy} error={error} onDismiss={() => setError(null)}
+        <Onboarding member={member} canLink={!!plaid?.enabled} busy={busy} connecting={connecting} error={error} onDismiss={() => setError(null)}
           onLink={linkBank} onDemo={() => startDemo(personas[0]?.id ?? "maya")} onSignOut={doSignOut} />
       </TooltipProvider>
     );
@@ -523,7 +527,8 @@ export default function App() {
         bell={member ? <NotificationBell /> : null}
         cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{zh ? "免费创建账户" : "Create a free account"}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
-          {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
+          {connecting ? <ConnectProgress bank={connecting} />
+            : busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
           
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
           {data.institutions.filter((i) => i.duplicate).map((i) => (

@@ -5,13 +5,14 @@ import { ArrowRight, BellRing, Landmark, Loader2, Lock, Wallet } from "lucide-re
 import type { ApiError, Member } from "@/api";
 import { Brand } from "@/components/Brand";
 import ErrorBanner from "@/components/ErrorBanner";
+import ConnectProgress from "@/components/ConnectProgress";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/i18n";
 
 
 /** A new member's first screen: one clear thing to do (link the first bank), what happens after, and why it's safe. */
-export default function Onboarding({ member, canLink, busy, error, onDismiss, onLink, onDemo, onSignOut }: {
-  member: Member; canLink: boolean; busy: string | null; error: ApiError | null;
+export default function Onboarding({ member, canLink, busy, connecting, error, onDismiss, onLink, onDemo, onSignOut }: {
+  member: Member; canLink: boolean; busy: string | null; connecting?: string | null; error: ApiError | null;
   onDismiss: () => void; onLink: () => void; onDemo: () => void; onSignOut: () => void;
 }) {
   const { zh } = useLang();
@@ -56,9 +57,10 @@ export default function Onboarding({ member, canLink, busy, error, onDismiss, on
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.55 }} className="mt-10 space-y-4">
           {error && <ErrorBanner error={error} onDismiss={onDismiss} />}
+          {connecting && <ConnectProgress bank={connecting} />}
           <div className="flex flex-wrap items-center gap-3">
             <Button size="lg" className="h-12 w-full rounded-full px-7 text-[15px] sm:w-auto" disabled={!!busy || !canLink} onClick={onLink}>
-              {busy ? <Loader2 className="animate-spin" /> : <Landmark />}{busy ?? (zh ? "连接我的银行" : "Link my first bank")}{!busy && <ArrowRight />}
+              {busy && !connecting ? <Loader2 className="animate-spin" /> : <Landmark />}{connecting ? (zh ? "正在连接…" : "Connecting…") : busy ?? (zh ? "连接我的银行" : "Link my first bank")}{!busy && <ArrowRight />}
             </Button>
             <Button size="lg" variant="ghost" className="h-12 w-full rounded-full px-5 text-[15px] text-muted-foreground sm:w-auto" disabled={!!busy} onClick={onDemo}>
               {zh ? "先看看演示" : "Look around a demo first"}
