@@ -884,7 +884,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                     else:
                         a["answer"] = f"For a typical {fmt(median, cur)} purchase like this: " + a["answer"]
                     res.update({k: a[k] for k in ("verdict", "headline", "answer", "facts")})
-                    res["_ctx"] = {"purchase": a["data"], "safe": sf}
+                    res["_ctx"] = {"purchase": a["data"], "safe": sf, "what_zh": _zh_purchase_what(q)}
                     return res
             res.update(safe_answer(sf, cur, zh, question))
             res["_ctx"] = {"safe": sf}
@@ -893,7 +893,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         if zh:
             a = localize_purchase_zh(a, q, cur)
         res.update({k: a[k] for k in ("verdict", "headline", "answer", "facts")})
-        res["_ctx"] = {"purchase": a["data"], "safe": sf}
+        res["_ctx"] = {"purchase": a["data"], "safe": sf, "what_zh": _zh_purchase_what(q)}
         res["method"] = a["method"] + [
             "可用现金是支票和储蓄账户里可以花的余额，不含定期存款、HSA 和名字里带“税”的账户。" if zh else
             "Cash available is the spendable balance of your checking and savings, leaving out CDs, HSAs and accounts named for taxes."]

@@ -255,3 +255,14 @@ def test_every_table_is_on_the_state_map():
     state = (PKG.parent.parent / "docs" / "architecture" / "state.md").read_text()
     tables = re.findall(r'Table\("(ps_\w+)"', (PKG / "store.py").read_text())
     assert tables and not [t for t in tables if f"`{t}`" not in state], "add the table to docs/architecture/state.md"
+
+
+def test_every_cadence_has_chinese_in_the_frontend():
+    """A recurring item's cadence is a fixed value the server sends; frontend/src/lib/zh.ts names each in Chinese.
+    A new cadence without an entry would show English in a Chinese screen."""
+    from plainsight import money
+    produced = {c[0] for c in money.CADENCES} | {money.TWICE_A_MONTH[0], "estimated tax"} | {f[0] for f in money.PLAID_FREQ.values()}
+    zh_ts = (PKG.parent.parent / "frontend" / "src" / "lib" / "zh.ts").read_text()
+    table = zh_ts.split("CADENCE_ZH", 1)[1].split("};", 1)[0]
+    named = set(re.findall(r'"([^"]+)":', table)) | set(re.findall(r"\b([a-z]+):", table))
+    assert not produced - named, f"add Chinese for {sorted(produced - named)} to CADENCE_ZH in frontend/src/lib/zh.ts"

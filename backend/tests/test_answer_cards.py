@@ -119,3 +119,25 @@ def test_a_sum_the_model_made_up_is_still_rejected(maya, monkeypatch):
     monkeypatch.setattr(ai, "chat_json", lambda *a, **k: None)
     out = ask.answer("10月份钱花哪了", maya)
     assert "1,234.56" not in out["answer"]
+
+
+def test_every_card_carries_its_words_in_both_languages():
+    """ADR-022: the server writes each card's Chinese beside its English; the browser only picks one. A card without
+    title_zh (or note_zh, unit_zh) would show English to a Chinese reader."""
+    from datetime import date
+    from plainsight import advisor, overview, safe, widgets
+    missing = set()
+    for pid in ("maya", "diego", "priya"):
+        h = households.build(pid, date(2026, 11, 27))
+        o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        sf = safe.safe_for(o, h["transactions"])
+        purchase = advisor.purchase(o, h["transactions"], 20000, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", safe=sf)
+        ctxs = {"afford": [{"safe": sf}, {"purchase": purchase["data"], "safe": sf, "what_zh": "外出吃饭"}],
+                "health": [{"profile": advisor.profile(o, h["transactions"])}]}
+        for intent in ("afford", "bills", "health", "cash_flow", "income", "payday", "spending", "top_categories",
+                       "subscriptions", "net_worth", "cash", "credit", "interest"):
+            for ctx in ctxs.get(intent, [{}]):
+                for w in widgets.build(intent, {"items": o["upcoming"][:3]}, o, h["transactions"], ctx):
+                    missing |= {(w["type"], w[f]) for f in ("title", "note", "unit") if f in w and not w.get(f + "_zh")}
+                    missing |= {(w["type"], r["label"]) for r in w.get("parts", []) if not r.get("label_zh")}
+    assert not missing, f"cards without Chinese: {sorted(missing)}"

@@ -243,3 +243,17 @@ their sign explicitly.
 Values are unchanged, so nothing moves differently. Folding the two neighbours into `EASE_OUT` would change how
 those screens feel, so it waits for the owner (progress.md); it would then be this one file.
 **Guard.** `check-architecture.mjs` (ADR-021): no hand-written easing array outside lib/motion.ts.
+
+## ADR-022 · Answer cards carry their own Chinese (2026-11-28)
+**Context.** Ask's cards were translated two ways at once. Some carried `title_zh`/`label_zh` from the server; the rest
+were translated in the browser by `widget-zh.ts`, an English-to-Chinese lookup keyed on the server's exact wording,
+which nothing tied to the server: a reworded template silently fell back to English. It had already happened:
+"This month by category, against a usual month", its note and its category names showed in English to Chinese
+readers, because neither mechanism covered them.
+**Decision.** The server writes each card's words in both languages, beside each other, in `widgets.py` (`bars()`
+takes the Chinese title and note; `_row()` takes the Chinese label; names of merchants and accounts have none and read
+the same in both). The Chinese for a purchase's kind comes from `rules` (`what_zh`), which already words the answer.
+The browser only picks; `widget-zh.ts` is deleted, and the two strings the browser writes itself ("total income",
+the meter's "min"/"solid") are inline in both languages.
+**Guard.** `test_answer_cards.py::test_every_card_carries_its_words_in_both_languages` builds every card the demo
+households produce, for every intent, and fails on a title, note, unit or split label without Chinese.

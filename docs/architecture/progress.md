@@ -61,6 +61,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   hand-built signs become `m(x)`. Closes the pool's "cross-stack money formatting" item.
 - **Batch 23 · motion curves named once (ADR-021).** 22 hand-written easing arrays and four local `ease` copies use
   `lib/motion.ts`. Guard in the build.
+- **Batch 24 · cards carry their own Chinese (ADR-022).** One translation path for Ask's cards (the server), not two;
+  fixes a card that read English to Chinese readers. `widget-zh.ts` deleted. Contract tests over every card, and over
+  every cadence the server can send (each needs its Chinese in `lib/zh.ts`).
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -84,6 +87,7 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 17 | Brand | ~~Name hand-written in 24 frontend files and 15 backend modules~~ | ~~`BRAND` from brand.ts / brand.py~~ | done (batch 17) |
 | 18 | Infrastructure | ~~Two rate limiters; icon fetching in the HTTP entry; two chat-request copies~~ | ~~`HourlyLimit`, `logos.icon`/`plaid.logo`, `ai._complete`~~ | done (batches 18–20) |
 | 19 | State | ~~No state-ownership map; dead browser-held bank source~~ | ~~state.md + guards; remove `"plaid"` source~~ | done (batch 21) |
+| 20 | i18n | ~~Two translation paths for Ask's cards; one card English in Chinese~~ | ~~Server writes both languages; contract tests~~ | done (batch 24) |
 
 ## Looked at and left alone
 - **`html.design-next` in index.css (38 selectors).** The class is always on, so the name is historical. Dropping the
