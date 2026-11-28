@@ -655,9 +655,9 @@ def card_payments_due(accounts: list[dict], txns: list[dict], as_of: date, until
             continue
         if len(pays) <= 6:
             last = date.fromisoformat(pays[-1]["date"])
-            nxt = _add_month(last)
+            nxt = add_months(last, 1, last.day)
             while nxt <= as_of:
-                nxt = _add_month(nxt)
+                nxt = add_months(nxt, 1, nxt.day)
             if nxt > until:
                 continue
             cents = int(statistics.median(t["amount_cents"] for t in pays[-3:]))
@@ -671,11 +671,6 @@ def card_payments_due(accounts: list[dict], txns: list[dict], as_of: date, until
             out.append({"merchant": f'{a["name"]} payment', "cents": cents, "date": when.isoformat(), "account_id": a["id"],
                         "logo": None, "kind": "card_payment", "card": a["name"]})
     return out
-
-
-def _add_month(d: date) -> date:
-    y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
-    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
 
 
 def daily_balances(accts: dict[str, dict], txns: list[dict], as_of: date, max_days: int = 366) -> tuple[list[str], dict[str, list[int]]]:

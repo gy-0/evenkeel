@@ -28,6 +28,11 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 - **Batch 8 · lint in CI (ADR-008).** ruff with the pyflakes rules (`backend/ruff.toml`); 35 findings fixed (dead
   imports left by the moves, four unused locals, an annotation naming `date` without importing it). Guard: CI step
   "Lint backend". Backend 706, frontend 166.
+- **Batch 9 · today comes from the clock (ADR-009).** `clock.server_today()` names the one deliberate use of the
+  server's date (the Ask allowance month); overview's empty-data fallback now uses the visitor's day. Guard: no
+  system-date reads outside clock.py. Backend 707.
+- **Batch 10 · one month-adder.** `money._add_month(d)` was `money.add_months(d, 1, d.day)` (checked equal on every
+  day of 2020–2027); deleted.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
