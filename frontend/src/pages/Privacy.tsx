@@ -21,8 +21,8 @@ function points(zh: boolean, isAccount: boolean): Point[] {
       ? "银行连接是一段加密令牌。你登录了账户，所以它加密后存在我们的服务器上，只和你的账户绑定，换设备也会自动同步。"
       : "The bank connection is an encrypted token. Because you have an account, it is stored on our server, sealed and tied to your account, so it syncs to every device you sign in on.")
     : (zh
-      ? "银行连接是一段加密令牌。注册账户后，它加密存在我们的服务器上，只和你的账户绑定；没有账户时，它只加密保存在这个浏览器里，服务器每次刷新完不留副本。"
-      : "The bank connection is an encrypted token. With an account, it is stored on our server, sealed and tied to your account. Without one, the sealed token stays only in this browser and the server keeps no copy after each refresh.");
+      ? "银行连接是一段加密令牌。连接银行需要账户：令牌加密存在我们的服务器上，只和你的账户绑定，从不放在浏览器里。"
+      : "The bank connection is an encrypted token. Linking a bank needs an account: the token is stored on our server, sealed and tied to your account, and never kept in the browser.");
   return zh ? [
     { icon: Eye, title: "通过 Plaid 只读访问", body: "Plainsight 只向 Plaid 读取余额和交易记录。它看不到你的银行密码，也动不了你的钱。" },
     { icon: Database, title: "不读完整账号和卡号", body: "只读取账户名称、Plaid 显示的卡号后四位、余额和交易记录。" },

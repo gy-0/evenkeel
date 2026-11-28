@@ -48,7 +48,7 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
             title={signedIn ? signedIn.name : (zh ? "还没有账户" : "No account yet")}
             description={signedIn
               ? (zh ? `已用通行密钥登录，${dateFmt(signedIn.created_at, { month: "long", year: "numeric" })}加入。` : `Signed in with a passkey. Member since ${dateFmt(signedIn.created_at, { month: "long", year: "numeric" })}.`)
-              : (zh ? "你现在没有登录账户：连接的银行只保存在这个浏览器里。" : "You're browsing without an account: linked banks live only in this browser.")}
+              : (zh ? "你现在看的是演示或导入的文件。创建账户后，才能连接你自己的银行。" : "You're looking at a demo or an imported file. Create an account to link your own bank.")}
           >
             {!signedIn && <Button className={CTL} onClick={onSignUp}><Fingerprint />{zh ? "免费创建账户" : "Create a free account"}</Button>}
           </Row>
