@@ -10,7 +10,7 @@ import { Odometer } from "@/components/motion";
 import AnswerCards, { Tip, type Card as AnswerCard } from "@/components/AnswerCards";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { day, money, pretty } from "@/format";
+import { day, money, pretty, symbol } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { TextShimmer } from "@/components/fx/TextShimmer";
@@ -36,7 +36,7 @@ export type AskAnswer = {
 type Turn = { id: number; question: string; state: "loading" | "done" | "error"; res?: AskAnswer; err?: ApiError };
 
 const examplesFor = (cur: string) => {
-  const d = cur === "CAD" ? "C$" : "$";
+  const d = symbol(cur);
   return [
     `Should I spend ${d}200 on dinner this week?`,
     `Can I afford a ${d}1,199 iPhone right now?`,
@@ -85,7 +85,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const cur = (body as { currency?: string }).currency ?? "USD";
-  const examples = zh ? ASK_EXAMPLES_ZH.map((x) => (cur === "CAD" ? x.replace("$200", "C$200").replace("$1,199", "C$1,199") : x)) : examplesFor(cur);
+  const examples = zh ? ASK_EXAMPLES_ZH.map((x) => x.replace(/\$(?=\d)/g, symbol(cur))) : examplesFor(cur);
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -321,7 +321,7 @@ function Streamed({ text, live }: { text: string; live: boolean }) {
 function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: GoalSpec) => void; currency: string }) {
   const zh = useAppLang()[0] === "zh";
   const [done, setDone] = useState(false);
-  const monthly = (goal.cents / 100).toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
+  const monthly = money(goal.cents, currency);
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
       className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors", "border-transparent bg-muted")}>

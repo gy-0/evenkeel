@@ -1,11 +1,19 @@
 import { getAppLang } from "./i18n";
 
+/** The one currency-symbol rule, the same as the backend's explain.money: C$, ¥, $, else the code ("EUR 12"). */
+export function symbol(currency = "USD"): string {
+  return currency === "CAD" ? "C$" : currency === "CNY" ? "¥" : currency === "USD" || !currency ? "$" : `${currency} `;
+}
+
+/** The typographic minus every screen shows, never a hyphen. */
+const MINUS = "−";
+
+/** Cents as text: whole dollars, or with cents when `exact` and there are some. Negative amounts carry "−". */
 export function money(cents: number, currency = "USD", exact = false): string {
-  const prefix = currency === "CAD" ? "C$" : "$";
   const abs = Math.abs(cents) / 100;
   const digits = exact && abs % 1 !== 0 ? 2 : 0;
   const s = abs.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  return (cents < 0 ? "-" : "") + prefix + s;
+  return (cents < 0 ? MINUS : "") + symbol(currency) + s;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -48,12 +56,11 @@ export function pretty(s: string): string {
     .replace(/\b(Td|Cvs|Rbc|Bmo|Irs|Cra|Heb|Usa|Ach|Atm|Rei|Pge|Att|Geico)\b/g, (w) => w.toUpperCase());
 }
 
-/** Short axis labels: $1.2k, $45k, -$3k. */
+/** Short labels for axes and bars: $1.2k, $45k, −$3k. */
 export function compact(cents: number, currency: string): string {
-  const v = cents / 100;
-  const p = currency === "CAD" ? "C$" : "$";
-  if (Math.abs(v) >= 1000) return (v < 0 ? "-" : "") + p + (Math.abs(v) / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k";
-  return (v < 0 ? "-" : "") + p + Math.abs(Math.round(v));
+  const v = Math.abs(cents) / 100, sign = cents < 0 ? MINUS : "", p = symbol(currency);
+  if (v >= 1000) return sign + p + (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k";
+  return sign + p + Math.round(v);
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {

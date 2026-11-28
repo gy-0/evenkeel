@@ -140,3 +140,18 @@ renamed `on_day` so it no longer hides the formatter (found by the tests, then c
 `me._month` keeps its name: it is a different function, used only in me.py.
 **Guard.** `test_architecture.py::test_modules_use_each_others_public_names`: no `from .x import _name` and no
 `module._name` across modules.
+
+## ADR-013 · One money formatter in the frontend (2026-11-28)
+**Context.** The currency-symbol rule (`cur === "CAD" ? "C$" : "$"`) was written in six files, and two screens let the
+browser format currency instead: Ask's goal button and the animated net-worth figure printed "CA$" for a Canadian
+household where every other screen printed "C$". `money()` used a hyphen for negatives while the screens wrote the
+typographic "−" by hand around `money(Math.abs(x))`; the UI tests already expected "−". `AnswerCards` kept its own
+copy of `compact()`.
+**Decision.** `format.ts` owns it: `symbol(currency)` (C$, ¥, $, else the code, as the backend's `explain.money`),
+`money()` and `compact()` print "−" for negatives. The animated digits keep NumberFlow (it needs Intl options) but
+take the symbol and sign from `symbol()` as a prefix.
+**Done.** Six symbol rules and one `compact` copy removed; three `(x < 0 ? "−" : "") + money(Math.abs(x))` sites
+became `money(x)`. Visible changes: "C$" instead of "CA$" in two places; negative amounts passed straight to
+`money()` now read "−$5" like the rest of the app; answer-card bars read "$1k" where they read "$1.0k".
+**Guard.** `frontend/scripts/check-architecture.mjs`: outside format.ts no hand-written `"C$"` and no
+`style: "currency"`. `e2e/money-text.spec.ts`: a CAD household shows no "CA$", animated digits included.

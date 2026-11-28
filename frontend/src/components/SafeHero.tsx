@@ -39,7 +39,7 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
           aria-label={zh ? `能放心花 ${money(s.cents, cur)}，查看怎么算的` : `Safe to spend ${money(s.cents, cur)}. See how it's worked out`}
           className={cn("figure -ml-1 mt-2 block rounded-xl px-1 text-left text-[68px] leading-[0.95] tracking-[-0.03em] transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[92px]",
             over ? "text-foreground/70" : "text-foreground")}>
-          <span data-testid="safe-figure"><Odometer value={(over ? "−" : "") + money(Math.abs(s.cents), cur)} /></span>
+          <span data-testid="safe-figure"><Odometer value={money(s.cents, cur)} /></span>
         </button>
         {showPerDay(s) && !over && (
           <p className="mt-2 text-[15px] text-muted-foreground">{zh ? "每天约 " : "About "}<b className="tnum font-semibold text-foreground">{money(s.per_day_cents, cur)}</b>{zh ? `，到${when}` : ` a day until ${when}`}</p>

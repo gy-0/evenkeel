@@ -41,6 +41,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   Backend 712.
 - **Batch 13 · private means private (ADR-012).** Seven underscored helpers used across modules got public names.
   Guard: no module imports or reaches another's `_name`. Backend 713.
+- **Batch 14 · one money formatter in the frontend (ADR-013).** `format.symbol()` replaces six copies of the
+  currency rule; "CA$" fixed in two places; `money()` prints "−" like every screen. Guard: build check + a CAD e2e.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -58,8 +60,13 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 11 | Map | ~~Map's layers unenforced and wrong twice~~ | ~~Fix the table, guard upward imports~~ | done (batch 11) |
 | 12 | Formatting | ~~Six date helpers, ~20 inline formats~~ | ~~`explain.day` / `explain.month`~~ | done (batch 12) |
 | 13 | Interfaces | Seven underscored helpers imported across modules (`advisor._matches`, `_month`, `_essential`, `plan._deposit_label`, `auth._rp`, `money._months_between`, `rules._respond`) | Name them as the public functions they are; guard against importing `_names` across modules | done (batch 13) |
+| 14 | Formatting | ~~Six frontend currency rules, Intl "CA$" in two places, mixed minus signs~~ | ~~`format.symbol` / `money` / `compact`~~ | done (batch 14) |
 
 ## Waiting for the owner
 - **Merge to `main` and deploy the batches.** They are on `claude/great-meitner-aeeip6` (behaviour-preserving except
   that Ask's Chinese answers now use the screens' category names, and non-USD/CAD amounts read "EUR 12"). `main` has not moved, so it is a fast-forward.
   Another agent works on `main`; merging soon avoids conflicts with this many renamed files.
+- **Which language a first visit gets (product decision).** Two rules exist: the landing page follows `?lang=`, the
+  `/zh` path, a saved choice, then the browser's language (`copy.initialLang`); the app follows `/zh`, a saved choice,
+  else English (`i18n.getAppLang`), ignoring `?lang=` and the browser. One rule would remove a duplicate, but it
+  changes what someone sees: a Chinese-language browser opening a demo link would get Chinese. Which do you want?

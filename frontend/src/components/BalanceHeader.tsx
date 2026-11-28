@@ -6,7 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { day, money } from "@/format";
+import { day, money, symbol } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { themeColor } from "@/design";
@@ -52,20 +52,21 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   // In the preview the line is ink; only a fall keeps its red.
   const stroke = up ? (themeColor("--foreground", "#10b981")) : "#e11d48";
   const config = { cents: { label, color: stroke } } satisfies ChartConfig;
-  const fmt = { style: "currency", currency, maximumFractionDigits: 0 } as const;
+  // the digits animate; the symbol and the minus come from format.ts, so C$ and − read as on every other screen
+  const fmt = { maximumFractionDigits: 0, signDisplay: "never" } as const;
   const lo = Math.min(...points.map((p) => p.cents)), hi = Math.max(...points.map((p) => p.cents));
   const pad = Math.max((hi - lo) * 0.12, 100);
   const figure = (big: boolean) => (
     <p className={cn("figure leading-none tracking-[-0.02em]", big ? "mt-1 text-[44px] sm:text-[56px]" : "mt-1 text-[40px] sm:text-[52px]")} data-testid={`${id}-figure`} data-value={shown}>
       {/* the animated digits live in a shadow root that screen readers can't read, so the value is also given as text */}
       <span className="sr-only">{money(shown, currency)}</span>
-      <NumberFlow value={shown / 100} format={fmt} locales="en-US" willChange aria-hidden="true" />
+      <NumberFlow value={shown / 100} format={fmt} prefix={(shown < 0 ? "−" : "") + symbol(currency)} locales="en-US" willChange aria-hidden="true" />
     </p>
   );
   const delta = enough && (
     <span className={cn("tnum inline-flex items-center gap-1 font-medium", tone)}>
       <span aria-hidden="true">{up ? "▲" : "▼"}</span>
-      <NumberFlow value={Math.abs(change) / 100} format={fmt} locales="en-US" />
+      <NumberFlow value={Math.abs(change) / 100} format={fmt} prefix={symbol(currency)} locales="en-US" />
       <span>({(pct * 100).toFixed(1)}%)</span>
     </span>
   );

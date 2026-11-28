@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { ChevronDown, Lightbulb } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
-import { day, money, month, pretty } from "@/format";
+import { compact, day, money, month, pretty } from "@/format";
 import { cn } from "@/lib/utils";
 import { getAppLang } from "@/i18n";
 import { zhMeterMark, zhWidget } from "@/widget-zh";
@@ -235,7 +235,7 @@ function Trend({ c, cur, live }: { c: Extract<Card, { type: "trend" }>; cur: str
         {c.rows.map((r) => (
           <div key={r.label} className="flex-1 text-center">
             <p className="text-[10.5px] text-muted-foreground">{/^\d{4}-\d{2}$/.test(r.label) ? month(r.label) : r.label}{r.partial ? "*" : ""}</p>
-            <p className={cn("tnum text-[11px] font-medium", r.cents < 0 && "text-destructive")}>{compactMoney(r.cents, cur)}</p>
+            <p className={cn("tnum text-[11px] font-medium", r.cents < 0 && "text-destructive")}>{compact(r.cents, cur)}</p>
           </div>
         ))}
       </div>
@@ -252,8 +252,3 @@ function Bar({ i, h, live, partial, last, up }: { i: number; h: number; live: bo
   );
 }
 
-function compactMoney(cents: number, cur: string) {
-  const v = Math.abs(cents) / 100, sign = cents < 0 ? "−" : "";
-  const sym = cur === "CAD" ? "C$" : "$";
-  return sign + sym + (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : Math.round(v).toString());
-}

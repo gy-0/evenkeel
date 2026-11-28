@@ -20,5 +20,12 @@ rule("ADR-001", "one implementation per concept; replace the old one instead of 
 rule("ADR-001", "one design for everyone; no design flags",
   (rel, src) => /\buseNext\b|\?design=|plainsight\.design\b/.test(src) && !rel.endsWith(".css") ? ["design flag"] : []);
 
+// ADR-013: format.ts turns cents into text; the currency-symbol rule and the minus sign live there.
+rule("ADR-013", "format money with money() / compact() / symbol() from format.ts",
+  (rel, src) => rel === "format.ts" || rel.endsWith(".css") ? [] : [
+    ...(/["'`]C\$/.test(src) ? ["writes the C$ symbol by hand"] : []),
+    ...(/style:\s*["']currency["']/.test(src) ? ["formats currency with Intl instead of money()"] : []),
+  ]);
+
 if (problems.length) { console.error(`Architecture check failed (${problems.length}):\n` + problems.join("\n")); process.exit(1); }
 console.log(`Architecture check passed (${files.length} files).`);

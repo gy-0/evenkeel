@@ -4,7 +4,7 @@ import type { Attention, Forecast } from "@/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import MerchantLogo from "./MerchantLogo";
-import { day, money, pretty } from "@/format";
+import { day, money, pretty, symbol } from "@/format";
 import { cn } from "@/lib/utils";
 
 export type NeedItem = { key: string; kind: string; title: string; body: string; onOpen?: () => void; data?: Attention; cents?: number; unit?: "year" };
@@ -68,7 +68,7 @@ export function ForecastCard({ f, cur, className }: { f: Forecast; cur: string; 
 
 /** Axis labels precise enough to tell ticks apart: $10.5k when the range is narrow, $12k when it isn't. */
 function axisMoney(cents: number, cur: string, span: number) {
-  const v = cents / 100, sym = cur === "CAD" ? "C$" : "$", sign = v < 0 ? "−" : "";
+  const v = cents / 100, sym = symbol(cur), sign = v < 0 ? "−" : "";
   if (Math.abs(v) < 1000) return sign + sym + Math.round(Math.abs(v));
   return sign + sym + (Math.abs(v) / 1000).toFixed(span < 500_000 ? 1 : 0) + "k";
 }

@@ -180,7 +180,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
         "border-0 [box-shadow:var(--shadow-card)]")}>
         <p className="text-sm font-medium text-muted-foreground">{safeHeading(safe, zh)}</p>
         <p className={cn("figure mt-2 text-[56px]", preview < 0 && "text-foreground/70")} data-testid="plan-safe">
-          <Odometer value={(preview < 0 ? "−" : "") + money(Math.abs(preview), cur)} />
+          <Odometer value={money(preview, cur)} />
         </p>
         <ol className="mt-5 divide-y border-y text-sm">
           {rows.map(([k, label, cents], i) => (

@@ -116,8 +116,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
                 const conv = toTarget(isDebt(a) ? -a.balance_cents : a.balance_cents, a.currency);
                 if (conv === null) skipped += 1; else combined += conv;
               }
-              const sym = fxTarget === "CNY" ? "¥" : fxTarget === "CAD" ? "C$" : "$";
-              const formatted = (combined < 0 ? "−" : "") + sym + Math.round(Math.abs(combined) / 100).toLocaleString("en-US");
+              const formatted = money(combined, fxTarget);
               return (
                 <p className="tnum text-muted-foreground">
                   {zh
