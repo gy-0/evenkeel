@@ -12,7 +12,7 @@ import json
 import re
 from datetime import date
 
-from . import ai
+from . import ai, whatif
 from .brand import BRAND
 from .memory import clean_fact, storable_fact
 from .plan import goals
@@ -58,6 +58,7 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {"merchant": {"type": "string", "description": "One distinctive lowercase word from the merchant name, e.g. 'netflix'"}}, "required": ["merchant"]}}},
     {"type": "function", "function": {"name": "credit_health", "description": "A credit check-up from linked accounts: each card's utilization and how much to pay down to get under 30% or 10%, card interest paid this year, late and bounced-payment fees in 12 months, overdrafts. Use for 'credit score', 'build/improve my credit', 'utilization', '信用分', '征信'. It has no credit score: say so if asked for the number.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "card_match", "description": "Which credit cards would earn more on this household's real spending, valued in dollars by code: the best card overall, the best for one kind of spending (groceries, dining, gas, travel), first-year and ongoing values after fees, welcome bonuses the household can actually reach, and what staying on a plain 1% card costs them a year. Use for 'which credit card', 'best card for groceries / gas / travel', '应该办什么信用卡', '买菜用什么卡', '返现最多的卡'. Never name a card it did not return.", "parameters": {"type": "object", "properties": {"bucket": {"type": "string", "enum": ["groceries", "dining", "gas", "transit", "travel", "streaming", "shopping", "drugstore"]}}}}},
+    {"type": "function", "function": {"name": "what_if", "description": "A 24-month projection of the household's cash with one thing changed: a one-time purchase, more or less income a month, spending less a month, or extra monthly payments onto the highest credit card balance. Returns month-by-month baseline and scenario positions, the difference after one and two years, the low point, and for debt the payoff month and interest saved. Use for 'what if I buy / earn / save / pay', '如果…会怎样', '两年后会怎样'. Never invent figures: quote only what it returns.", "parameters": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["purchase", "income_change", "save_more", "debt_paydown"]}, "amount_dollars": {"type": "number", "description": "The size of the change: purchase price, monthly income change (negative for less), monthly saving, or monthly extra debt payment"}}}, "required": ["kind", "amount_dollars"]}},
     {"type": "function", "function": {"name": "net_worth", "description": "Net worth, assets, debts and the change since last month.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "cash", "description": "Cash in the accounts (before bills, tax or cushion), money set aside, bills due in 30 days, and the safe-to-spend number.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "spending_breakdown", "description": "This month's spending by category against the usual month.", "parameters": {"type": "object", "properties": {}}}},
@@ -301,6 +302,49 @@ def _card_match(o: dict, bucket: str | None) -> dict:
     return res
 
 
+def label_en(kind: str) -> str:
+    return {"purchase": "with the purchase", "income_change": "with the income change",
+            "save_more": "saving that much a month", "spending_change": "spending that much less",
+            "debt_paydown": "paying extra on the card"}.get(kind, "with the change")
+
+
+def label_zh(kind: str) -> str:
+    return {"purchase": "买下它之后", "income_change": "收入变化后",
+            "save_more": "每月多存这些", "spending_change": "每月少花这些",
+            "debt_paydown": "每月多还卡债"}.get(kind, "改变之后")
+
+
+def _whatif(o: dict, txns: list[dict], args: dict) -> dict:
+    """One what-if scenario, formatted for the model: every figure computed by plainsight.whatif."""
+    cur = o["currency"]
+    amount = args.get("amount_dollars")
+    cents = int(round(float(amount) * 100)) if isinstance(amount, (int, float)) else 0
+    if cents <= 0 and args.get("kind") != "income_change":
+        raise ValueError("A what-if needs a positive amount in dollars")
+    s = whatif.scenario(o, txns, str(args.get("kind") or ""), cents)
+    if s.get("error"):
+        raise ValueError({"no_debt": "There is no card balance to pay down", "no_amount": "The amount was missing", "unknown_kind": "Unknown what-if kind"}.get(s["error"], "Unknown what-if"))
+    headline, answer = whatif.words(s, False)
+    headline_zh, answer_zh = whatif.words(s, True)
+    facts = [
+        {"label": "difference after 1 year", "value": ("+" if s["diff_12mo_cents"] >= 0 else "−") + fmt(abs(s["diff_12mo_cents"]), cur)},
+        {"label": "difference after 2 years", "value": ("+" if s["diff_24mo_cents"] >= 0 else "−") + fmt(abs(s["diff_24mo_cents"]), cur)},
+        {"label": "cash low point", "value": fmt(s["low_scenario_cents"], cur)},
+    ]
+    if s["kind"] == "debt_paydown":
+        facts = [
+            {"label": "debt-free in", "value": f"{s['debt_free_month']} months" if s.get("debt_free_month") else "beyond 24 months"},
+            {"label": "interest saved", "value": fmt(s.get("interest_saved_cents") or 0, cur)},
+        ]
+    res = {"question": "what_if", "intent": "what_if", "currency": cur, "as_of": o["as_of"], "headline": headline,
+           "answer": answer, "answer_zh": answer_zh, "facts": facts, "items": [], "transactions": [], "suggestions": [],
+           "projection": {"baseline": s["baseline"], "scenario": s["scenario"], "kind": s["kind"]},
+           "widgets": [{"id": "projection", "type": "projection", "title": f"Cash over 24 months — {label_en(s['kind'])}", "title_zh": f"未来 24 个月的现金——{label_zh(s['kind'])}",
+                        "baseline": s["baseline"], "scenario": s["scenario"]}],
+           "method": ["The projection is simple arithmetic on your observed monthly income and spending: no market returns, no inflation guesses. Debt interest compounds monthly at the estimated APR."]}
+    return res
+
+
 def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], hidden: set[str]) -> tuple[dict, Query | None]:
     q: Query | None = None
     if name == "spending":
@@ -365,6 +409,8 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         return _accounts(o), None
     elif name == "card_match":
         return _card_match(o, args.get("bucket")), None
+    elif name == "what_if":
+        return _whatif(o, txns, args), None
     elif name == "set_goal":
         return _goal(o, txns, args), None
     elif name == "remember":

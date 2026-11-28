@@ -18,6 +18,7 @@ export type Card = (
   | { id: string; type: "timeline"; title: string; rows: { date: string; label: string; cents: number; logo?: string | null }[] }
   | { id: string; type: "trend"; title: string; rows: { label: string; cents: number; partial?: boolean }[] }
   | { id: string; type: "txns"; title: string; rows: TxnRow[]; count: number }
+  | { id: string; type: "projection"; title: string; baseline: { month: number; cash_cents: number }[]; scenario: { month: number; cash_cents: number }[] }
 ) & Zh;
 
 const grow = (i: number, live: boolean) => ({ initial: live ? { scaleX: 0 } : false, animate: { scaleX: 1 }, transition: { delay: live ? 0.15 + i * 0.07 : 0, duration: 0.7, ease: EASE_OUT } });
@@ -38,6 +39,7 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
           {c.type === "timeline" && <Timeline c={c} cur={cur} />}
           {c.type === "trend" && <Trend c={c} cur={cur} live={live} />}
           {c.type === "txns" && <Txns c={c} cur={cur} zh={zh} />}
+          {c.type === "projection" && <Projection c={c} cur={cur} zh={zh} live={live} />}
         </motion.section>
       ))}
     </div>
@@ -249,6 +251,47 @@ function Bar({ i, h, live, partial, last, up }: { i: number; h: number; live: bo
     <motion.div initial={live ? { scaleY: 0 } : false} animate={{ scaleY: 1 }} transition={{ delay: live ? 0.2 + i * 0.06 : 0, duration: 0.6, ease: EASE_OUT }}
       style={{ height: `${h}%`, transformOrigin: up ? "bottom" : "top" }}
       className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-negative/70" : last ? "bg-foreground" : "bg-foreground/35", partial && "opacity-60")} />
+  );
+}
+
+/** The what-if chart: two lines on the same axes — today's rhythm versus the change — over 24 months. */
+function Projection({ c, cur, zh, live }: { c: Extract<Card, { type: "projection" }>; cur: string; zh: boolean; live: boolean }) {
+  const zhWords = { base: "保持现状", scen: "改变之后", now: "现在" };
+  const enWords = { base: "as things are", scen: "with the change", now: "now" };
+  const w = zh ? zhWords : enWords;
+  const all = [...c.baseline, ...c.scenario].map((r) => r.cash_cents);
+  const max = Math.max(...all, 1);
+  const min = Math.min(...all, 0);
+  const span = Math.max(max - min, 1);
+  const W = 560, H = 150, pad = 6;
+  const x = (m: number) => pad + ((m - 1) / 23) * (W - pad * 2);
+  const y = (v: number) => H - pad - ((v - min) / span) * (H - pad * 2);
+  const path = (rows: { month: number; cash_cents: number }[]) =>
+    rows.map((r, i) => `${i === 0 ? "M" : "L"}${x(r.month).toFixed(1)},${y(r.cash_cents).toFixed(1)}`).join(" ");
+  const endBase = c.baseline[c.baseline.length - 1];
+  const endScen = c.scenario[c.scenario.length - 1];
+  const zero = y(0);
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={c.title}>
+        {min < 0 && <line x1={pad} x2={W - pad} y1={zero} y2={zero} stroke="var(--destructive)" strokeOpacity="0.4" strokeDasharray="4 4" />}
+        <motion.path d={path(c.baseline)} fill="none" stroke="var(--muted-foreground)" strokeWidth="1.6" strokeDasharray="5 4" strokeOpacity="0.75"
+          initial={live ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: "easeOut" }} />
+        <motion.path d={path(c.scenario)} fill="none" stroke="var(--foreground)" strokeWidth="2.4" strokeLinecap="round"
+          initial={live ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: "easeOut", delay: 0.15 }} />
+      </svg>
+      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11.5px]">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <span className="inline-block h-0 w-5 border-t-2 border-dashed border-muted-foreground/70" />{w.base}
+          <span className="tnum font-medium text-foreground">{compact(endBase.cash_cents, cur)}</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <span className="inline-block h-0.5 w-5 rounded bg-foreground" />{w.scen}
+          <span className="tnum font-medium text-foreground">{compact(endScen.cash_cents, cur)}</span>
+        </span>
+        <span className="ml-auto text-muted-foreground">24 {zh ? "个月" : "months"}</span>
+      </div>
+    </div>
   );
 }
 

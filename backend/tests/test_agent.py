@@ -224,3 +224,36 @@ def test_total_json_garbage_empties_for_rules_fallback():
     r = _parse_reply('{"headline": "x", "answer": "too short"}')
     # short or broken content never serves raw braces
     assert not r["answer"].startswith("{")
+
+
+def test_what_if_tool_projects_debt_payoff(monkeypatch):
+    from datetime import date
+    from plainsight import households, overview
+    h = households.build("diego", date(2026, 11, 22))
+    diego = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    seen = script(monkeypatch, [call("what_if", kind="debt_paydown", amount_dollars=200),
+                                {"content": "placeholder"}])
+    r = ask.answer("what if I pay an extra $200 a month on my credit card?", diego)
+    assert r["tools"][0]["name"] == "what_if"
+    tool_msg = json.loads(seen[1][-1]["content"]) if seen[1][-1]["content"].strip().startswith("{") else seen[1][-1]["content"]
+    # the model sees the projection's key figures as text, never raw cent fields
+    assert "amount_cents" not in seen[1][-1]["content"]
+
+
+def test_what_if_tool_carries_a_projection_widget(maya, monkeypatch):
+    script(monkeypatch, [call("what_if", kind="purchase", amount_dollars=1199),
+                         {"content": "placeholder"}])
+    r = ask.answer("what if I buy a $1,199 iPhone outright?", maya)
+    cards = [w for w in r.get("widgets", []) if w["type"] == "projection"] or r.get("cards", [])
+    widget = next((w for w in r.get("widgets", []) if w.get("type") == "projection"), None)
+    assert widget is not None
+    assert len(widget["baseline"]) == 24 and len(widget["scenario"]) == 24
+    # the scenario line sits exactly $1,199 below baseline from month one on
+    assert widget["baseline"][5]["cash_cents"] - widget["scenario"][5]["cash_cents"] == 119900
+
+
+def test_what_if_unknown_kind_is_a_clean_error(maya, monkeypatch):
+    script(monkeypatch, [call("what_if", kind="retire_early", amount_dollars=1000),
+                         {"content": "That scenario isn't one I can project."}])
+    r = ask.answer("what if I retire early?", maya)
+    assert r["router"] == "llm"
