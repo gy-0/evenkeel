@@ -10,9 +10,6 @@ from datetime import date, timedelta
 from .explain import day, money as fmt
 from .money import CATEGORY_NAMES_ZH, counts_as_flow, is_income, merchant_key
 
-CAT_ZH = {"Food & drink": "餐饮", "Shopping": "购物", "Entertainment": "娱乐", "Travel": "旅行", "Transportation": "交通", "Health": "医疗健康",
-          "Personal care": "个人护理", "Home": "家居", "Services & subscriptions": "服务与订阅", "Rent & utilities": "房租水电",
-          "Loan payments": "贷款还款", "Bank fees": "银行费用", "Taxes & government": "税费", "Other": "其他"}
 
 
 

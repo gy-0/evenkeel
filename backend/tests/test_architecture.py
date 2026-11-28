@@ -81,6 +81,9 @@ def test_category_names_in_chinese_have_one_source():
     for cid, en in CATEGORY_NAMES.items():
         assert front.get(en) == CATEGORY_NAMES_ZH[cid], f"{en}: frontend {front.get(en)!r} vs backend {CATEGORY_NAMES_ZH[cid]!r}"
     assert set(CATEGORY_NAMES_ZH) == set(CATEGORY_NAMES)
+    # and no second backend table: only money.py spells a category's Chinese name
+    copies = [p.name for p in PKG.glob("*.py") if p.name != "money.py" and '"餐饮"' in p.read_text()]
+    assert not copies, f"use money.CATEGORY_NAMES_ZH instead of a local table: {copies}"
 
 
 def test_ask_entry_sits_above_its_engines():
@@ -266,3 +269,14 @@ def test_every_cadence_has_chinese_in_the_frontend():
     table = zh_ts.split("CADENCE_ZH", 1)[1].split("};", 1)[0]
     named = set(re.findall(r'"([^"]+)":', table)) | set(re.findall(r"\b([a-z]+):", table))
     assert not produced - named, f"add Chinese for {sorted(produced - named)} to CADENCE_ZH in frontend/src/lib/zh.ts"
+
+
+def test_advisor_facts_are_written_in_both_languages():
+    """ADR-023: a fact's Chinese is written beside its English where the fact is made; nothing translates English
+    back by matching it (that broke silently whenever the English was reworded)."""
+    tree = ast.parse((PKG / "advisor.py").read_text())
+    bare = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Dict)
+            and {"label", "value"} <= {k.value for k in n.keys if isinstance(k, ast.Constant)}
+            and "label_zh" not in {k.value for k in n.keys if isinstance(k, ast.Constant)}
+            and not any(isinstance(v, ast.Subscript) for v in n.values)]   # _split's own output reads f["label"]
+    assert not bare, f"advisor.py facts without label_zh at lines {bare}"

@@ -64,6 +64,11 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 - **Batch 24 · cards carry their own Chinese (ADR-022).** One translation path for Ask's cards (the server), not two;
   fixes a card that read English to Chinese readers. `widget-zh.ts` deleted. Contract tests over every card, and over
   every cadence the server can send (each needs its Chinese in `lib/zh.ts`).
+- **Batch 25 · facts written in both languages (ADR-023).** Two English-matching translators in rules (with a regex
+  that re-parsed dates) replaced by Chinese written beside each fact; subcategory names move to `money`. Answers
+  byte-identical on 18 questions; guard on advisor's facts. The sweep also found two Chinese category tables that
+  ADR-003 should have removed: `alerts.CAT_ZH` (unused since batch 3) and `review.CATEGORY_ZH` (an identical copy);
+  both gone, and the ADR-003 test now fails on any backend module but money.py spelling a category's Chinese.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -88,6 +93,7 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 18 | Infrastructure | ~~Two rate limiters; icon fetching in the HTTP entry; two chat-request copies~~ | ~~`HourlyLimit`, `logos.icon`/`plaid.logo`, `ai._complete`~~ | done (batches 18–20) |
 | 19 | State | ~~No state-ownership map; dead browser-held bank source~~ | ~~state.md + guards; remove `"plaid"` source~~ | done (batch 21) |
 | 20 | i18n | ~~Two translation paths for Ask's cards; one card English in Chinese~~ | ~~Server writes both languages; contract tests~~ | done (batch 24) |
+| 21 | i18n | ~~Facts translated back from English by string matching (rules)~~ | ~~Chinese written beside each fact~~ | done (batch 25) |
 
 ## Looked at and left alone
 - **`html.design-next` in index.css (38 selectors).** The class is always on, so the name is historical. Dropping the

@@ -12,13 +12,20 @@ import statistics
 from datetime import date, timedelta
 
 from .explain import day, money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, is_income
+from .money import CATEGORY_NAMES, CATEGORY_NAMES_ZH, SUB_NAMES_ZH, counts_as_flow, is_income
 
 ESSENTIAL = {"RENT_AND_UTILITIES", "LOAN_PAYMENTS", "MEDICAL", "GENERAL_SERVICES", "GOVERNMENT_AND_NON_PROFIT", "TRANSPORTATION", "BANK_FEES"}
-SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}
+# How a subcategory reads inside an English sentence ("your eating out"), not its display name (money.SUB_NAMES).
+SUB_PHRASES = {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}
 ONE = {"FOOD_AND_DRINK_GROCERIES": "grocery run", "FOOD_AND_DRINK_RESTAURANT": "meal out", "FOOD_AND_DRINK": "food purchase",
        "GENERAL_MERCHANDISE": "shopping purchase", "TRAVEL": "travel booking", "ENTERTAINMENT": "entertainment purchase"}
 HIGH_APR = 10.0
+
+
+def _split(facts: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Facts are written in both languages side by side; answers get them as two plain {label, value} lists."""
+    return ([{"label": f["label"], "value": f["value"]} for f in facts],
+            [{"label": f["label_zh"], "value": f.get("value_zh", f["value"])} for f in facts])
 
 
 def month_bounds(d: date, back: int) -> tuple[date, date]:
@@ -83,17 +90,19 @@ def health(o: dict, txns: list[dict]) -> dict:
     cur = o["currency"]
     m = lambda c: fmt(c, cur)  # noqa: E731
     facts = [
-        {"label": f"Average monthly income ({p['months']} mo)", "value": m(p["income_cents"])},
-        {"label": "Average monthly spending", "value": m(p["spending_cents"])},
-        {"label": "Of which essentials", "value": m(p["essentials_cents"])},
-        {"label": "Left over per month", "value": m(p["surplus_cents"])},
+        {"label": f"Average monthly income ({p['months']} mo)", "label_zh": f"月均收入（近{p['months']}个月）", "value": m(p["income_cents"])},
+        {"label": "Average monthly spending", "label_zh": "月均支出", "value": m(p["spending_cents"])},
+        {"label": "Of which essentials", "label_zh": "其中必需开支", "value": m(p["essentials_cents"])},
+        {"label": "Left over per month", "label_zh": "每月结余", "value": m(p["surplus_cents"])},
     ]
     if p["savings_rate"] is not None:
-        facts.append({"label": "Savings rate", "value": f"{p['savings_rate']}%"})
+        facts.append({"label": "Savings rate", "label_zh": "储蓄率", "value": f"{p['savings_rate']}%"})
     if p["cushion_months"] is not None:
-        facts.append({"label": "Cash covers essentials for", "value": f"{p['cushion_months']} months"})
+        facts.append({"label": "Cash covers essentials for", "label_zh": "现金可覆盖必需开支",
+                      "value": f"{p['cushion_months']} months", "value_zh": f"{p['cushion_months']} 个月"})
     for d in p["high_apr_debt"]:
-        facts.append({"label": f"{d['name']} balance at {d['apr']}% APR", "value": m(d["balance_cents"])})
+        facts.append({"label": f"{d['name']} balance at {d['apr']}% APR", "label_zh": f"{d['name']}欠款（利率 {d['apr']}%）", "value": m(d["balance_cents"])})
+    facts, facts_zh = _split(facts)
     notes = []
     if p["cushion_months"] is not None:
         notes.append(f"your cash covers {p['cushion_months']} months of essentials" + (" — a solid cushion" if p["cushion_months"] >= 6 else " — below the usual 3-to-6-month cushion" if p["cushion_months"] < 3 else ""))
@@ -106,7 +115,7 @@ def health(o: dict, txns: list[dict]) -> dict:
         notes.append(f"income is irregular ({p['months_without_income']} of the last {p['months']} months had none), so the cushion matters more")
     answer = (notes[0][0].upper() + notes[0][1:] + ("; " + "; ".join(notes[1:]) if len(notes) > 1 else "") + ".") if notes else "There isn't enough history yet for a full picture."
     return {"intent": "health", "currency": cur, "as_of": o["as_of"], "headline": f"{p['savings_rate']}% saved" if p["savings_rate"] is not None else None,
-            "answer": answer, "facts": facts, "items": [], "transactions": [], "suggestions": [], "profile": p,
+            "answer": answer, "facts": facts, "facts_zh": facts_zh, "items": [], "transactions": [], "suggestions": [], "profile": p,
             "method": [f"Averaged the last {p['months']} full months of income and spending (transfers and card payoffs left out).",
                        "Essentials are housing, utilities, loans, insurance and services, medical, transport, taxes and groceries.",
                        "The cushion is spendable cash divided by a month of essentials."]}
@@ -131,7 +140,7 @@ def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None
     until = day(s["until"])
     held = f"the {m(bills)} in bills due by {until}" + (f" and the {m(tax)} set aside for tax" if tax else "")
     one = what.lower() + " charge" if what else ONE.get(sub or category or "", "purchase")
-    label = what or SUB_NAMES.get(sub or "") or (CATEGORY_NAMES.get(category, "").lower() if category else None)
+    label = what or SUB_PHRASES.get(sub or "") or (CATEGORY_NAMES.get(category, "").lower() if category else None)
 
     # How this compares with what they usually spend on the same kind of thing.
     year_ago = (as_of - timedelta(days=365)).isoformat()
@@ -149,24 +158,28 @@ def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None
                      and counts_as_flow(t) and in_category(t, category, sub)) for s, e in spans]
         usual_month = sum(vals) // 3 if any(vals) else None
 
-    facts = [{"label": "You asked about", "value": m(amount)},
-             {"label": f"Safe to spend until {until}", "value": m(safe_cents)},
-             {"label": "Usually left over per month", "value": m(p["surplus_cents"])}]
+    # Each fact carries its Chinese label (and value, where the value has words), so no one translates English back.
+    what_zh = what or SUB_NAMES_ZH.get(sub or "") or CATEGORY_NAMES_ZH.get(category or "", "这类东西")
+    facts = [{"label": "You asked about", "label_zh": "你想花的钱", "value": m(amount)},
+             {"label": f"Safe to spend until {until}", "label_zh": f"{day(s['until'], zh=True)}前能放心花", "value": m(safe_cents)},
+             {"label": "Usually left over per month", "label_zh": "每月通常结余", "value": m(p["surplus_cents"])}]
     reasons: list[str] = []
 
     cushion_after = round((cash - amount) / p["essentials_cents"], 1) if p["essentials_cents"] > 0 else None
     if p["cushion_months"] is not None and cushion_after is not None and cushion_after != p["cushion_months"]:
-        facts.append({"label": "Months of essentials covered", "value": f"{p['cushion_months']} → {cushion_after}"})
+        facts.append({"label": "Months of essentials covered", "label_zh": "现金可覆盖必需开支", "value": f"{p['cushion_months']} → {cushion_after}"})
     # Against a typical charge only while it is the same kind of purchase: a phone is not 20 coffees.
     comparable = typical is not None and amount <= typical * 8
     if comparable:
-        facts.append({"label": f"Your typical {one}", "value": m(typical)})
+        facts.append({"label": f"Your typical {one}", "label_zh": "平时一次（同类）", "value": m(typical)})
     if this_month is not None and usual_month:
-        facts.append({"label": f"{(label or 'This category').capitalize()} this month → with it", "value": f"{m(this_month)} → {m(this_month + amount)} (usual {m(usual_month)})"})
+        facts.append({"label": f"{(label or 'This category').capitalize()} this month → with it", "label_zh": f"本月{what_zh} → 加上这笔",
+                      "value": f"{m(this_month)} → {m(this_month + amount)} (usual {m(usual_month)})",
+                      "value_zh": f"{m(this_month)} → {m(this_month + amount)} (通常 {m(usual_month)})"})
     share = None
     if p["surplus_cents"] > 0:
         share = round(amount / p["surplus_cents"] * 100)
-        facts.append({"label": "Share of a month's leftover", "value": f"{share}%"})
+        facts.append({"label": "Share of a month's leftover", "label_zh": "占每月结余", "value": f"{share}%"})
 
     dips = False
     months = s["cushion_months"]
@@ -202,7 +215,7 @@ def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None
             reasons.append(f"it takes {label or 'this'} to {m(this_month + amount)} this month against your usual {m(usual_month)}")
         if share is not None and share > 100:
             months_of = round(amount / p["surplus_cents"], 1)
-            facts.append({"label": "Months of leftover it equals", "value": f"{months_of}"})
+            facts.append({"label": "Months of leftover it equals", "label_zh": "相当于几个月结余", "value": f"{months_of}"})
             reasons.insert(0, f"it equals {months_of} months of what you usually have left over ({m(p['surplus_cents'])} a month)")
         elif share is not None:
             reasons.append(f"it uses {share}% of the {m(p['surplus_cents'])} you usually have left each month")
@@ -222,6 +235,7 @@ def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None
             reasons.append(f"you'd still have {m(safe_cents - amount)} safe to spend until {until}")
     if verdict in ("no", "tight"):
         facts = facts[:3]
+    facts, facts_zh = _split(facts)
     answer = reasons[0][0].upper() + reasons[0][1:] + ("; " + reasons[1] if len(reasons) > 1 else "") + "."
     if len(reasons) > 2:
         answer += " " + reasons[2][0].upper() + reasons[2][1:] + "."
@@ -229,7 +243,7 @@ def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None
             "cushion_months": months, "typical": typical if comparable else None, "largest": largest if comparable else None,
             "one": one, "label": label, "this_month": this_month, "usual_month": usual_month, "cushion_before": p["cushion_months"], "cushion_after": cushion_after,
             "surplus": p["surplus_cents"], "cushion_floor": cushion, "dips": dips}
-    return {"verdict": verdict, "headline": headline, "answer": answer, "facts": facts, "reasons": reasons, "profile": p, "data": data,
+    return {"verdict": verdict, "headline": headline, "answer": answer, "facts": facts, "facts_zh": facts_zh, "reasons": reasons, "profile": p, "data": data,
             "method": [f"Compared {m(amount)} with what's safe to spend until {until}: {m(cash)} cash, minus {m(bills)} in bills"
                        + (f", {m(tax)} set aside for tax" if tax else "") + f" and a {months_txt} cushion of {m(cushion)}, which leaves {m(safe_cents)}.",
                        f"Your usual month is the average of the last {p['months']} full months: {m(p['income_cents'])} in, {m(p['spending_cents'])} out.",

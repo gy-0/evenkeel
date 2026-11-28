@@ -19,7 +19,7 @@ from . import advisor, ai, plan, widgets
 from . import explain
 from .brand import BRAND
 from .explain import day, money as fmt
-from .money import CATEGORY_NAMES, CATEGORY_NAMES_ZH, counts_as_flow, is_income, merchant_key, pretty_merchant
+from .money import CATEGORY_NAMES, CATEGORY_NAMES_ZH, SUB_NAMES, SUB_NAMES_ZH, counts_as_flow, is_income, merchant_key, pretty_merchant
 from .safe import safe_for
 
 INTENTS = ("spending", "afford", "health", "credit", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
@@ -43,8 +43,6 @@ CATEGORY_WORDS: tuple[tuple[str, str, str | None], ...] = (
     (r"personal care|haircut|salon|beauty", "PERSONAL_CARE", None),
     (r"\bhome\b|furniture|hardware|家居|家具", "HOME_IMPROVEMENT", None),
 )
-SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "Groceries", "FOOD_AND_DRINK_RESTAURANT": "Restaurants & coffee"}
-ZH_SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "食品杂货", "FOOD_AND_DRINK_RESTAURANT": "外出吃饭和咖啡"}
 ZH_PERIODS = {"this_month": "本月", "last_month": "上个月", "last_30": "过去30天", "last_90": "过去90天", "this_year": "今年"}
 ZH_SUGGESTIONS = ["这个月外出吃饭花了多少？", "未来两周有什么账单？", "我每个月订阅多少钱？", "我的净资产是多少？", "上个月收入怎么样？"]
 
@@ -515,31 +513,7 @@ def respond(question: str, q: Query, router: str, o: dict, txns: list[dict], hid
 
 
 def _zh_purchase_what(q: Query) -> str:
-    return q.merchant or ZH_SUB_NAMES.get(q.subcategory or "") or CATEGORY_NAMES_ZH.get(q.category or "", "这类东西")
-
-
-ZH_MONTHS = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}
-
-
-def _zh_fact_label(label: str, q: Query) -> str:
-    if label == "You asked about":
-        return "你想花的钱"
-    mdate = re.match(r"Safe to spend until ([A-Z][a-z]{2}) (\d+)$", label)
-    if mdate:
-        return f"{ZH_MONTHS.get(mdate.group(1), '')}月{mdate.group(2)}日前能放心花"
-    if label == "Usually left over per month":
-        return "每月通常结余"
-    if label == "Months of essentials covered":
-        return "现金可覆盖必需开支"
-    if label.startswith("Your typical"):
-        return "平时一次（同类）"
-    if " this month → with it" in label:
-        return f"本月{_zh_purchase_what(q)} → 加上这笔"
-    if label == "Share of a month's leftover":
-        return "占每月结余"
-    if label == "Months of leftover it equals":
-        return "相当于几个月结余"
-    return label
+    return q.merchant or SUB_NAMES_ZH.get(q.subcategory or "") or CATEGORY_NAMES_ZH.get(q.category or "", "这类东西")
 
 
 def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
@@ -581,7 +555,7 @@ def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
         if not parts:
             parts.append(f"买完后，{until}前你仍能放心花 {m(safe - amount)}")
     answer = "；".join(parts[:3]) + "。"
-    facts = [{"label": _zh_fact_label(f["label"], q), "value": f["value"].replace("usual", "通常")} for f in a["facts"]]
+    facts = a["facts_zh"]
     method = [f"把 {m(amount)} 与{until}前能放心花的钱比较：现金 {m(d['cash'])}，减去账单 {m(d['due'])}"
               + (f"、预留税款 {m(d['tax'])}" if d.get("tax") else "") + f"，再留出 {d['cushion_months']:g} 个月的安全垫 {m(d['cushion_floor'])}，剩下 {m(safe)}。",
               "你的通常月份取最近几个完整月的平均：收入减去支出后得到每月结余。",
@@ -693,18 +667,7 @@ def localize_health_zh(a: dict) -> dict:
     if p.get("irregular"):
         notes.append(f"收入不稳定（最近 {p['months']} 个月里有 {p['months_without_income']} 个月没有入账），所以现金缓冲更重要")
     answer = "；".join(notes) + "。" if notes else "历史数据还不够，暂时无法完整判断。"
-    labelmap = {"Average monthly spending": "月均支出", "Of which essentials": "其中必需开支", "Left over per month": "每月结余", "Savings rate": "储蓄率", "Cash covers essentials for": "现金可覆盖必需开支"}
-    facts = []
-    for f in a["facts"]:
-        label = labelmap.get(f["label"], f["label"])
-        im = re.match(r"Average monthly income \((\d+) mo\)", label)
-        if im:
-            label = f"月均收入（近{im.group(1)}个月）"
-        dm = re.match(r"(.+) balance at ([\d.]+)% APR", label)
-        if dm:
-            label = f"{dm.group(1)}欠款（利率 {dm.group(2)}%）"
-        value = f["value"].replace(" months", " 个月")
-        facts.append({"label": label, "value": value})
+    facts = a["facts_zh"]
     headline = f"每月存下 {p['savings_rate']}%" if p.get("savings_rate") is not None and p["savings_rate"] >= 0 else (f"每月超支 {-p['savings_rate']}%" if p.get("savings_rate") is not None else a.get("headline"))
     method = [f"取最近 {p['months']} 个完整月的收入和支出平均值（不含转账和信用卡还款）。",
               "必需开支包括住房、水电、贷款、保险和服务、医疗、交通、税费以及食品杂货。",
@@ -756,7 +719,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         refunds = sum(t["amount_cents"] for t in rows if t["amount_cents"] > 0)
         zh = chinese(question)
         if zh:
-            what = q.merchant or ZH_SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES_ZH.get(q.category or "", "所有消费") if q.category else "所有消费")
+            what = q.merchant or SUB_NAMES_ZH.get(q.subcategory or "") or (CATEGORY_NAMES_ZH.get(q.category or "", "所有消费") if q.category else "所有消费")
             when = day(start, zh=True) if start == end else (explain.month(start, zh=True) if q.month else ZH_PERIODS[q.period])
         else:
             what = q.merchant.title() if q.merchant else SUB_NAMES.get(q.subcategory or "") or (CATEGORY_NAMES.get(q.category, "") if q.category else "everything")

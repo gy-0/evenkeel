@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from .advisor import HIGH_APR, is_essential, profile
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, is_income, mean_cents, pretty_merchant, spendable_cents
+from .money import CATEGORY_NAMES_ZH, CATEGORY_NAMES, counts_as_flow, is_income, mean_cents, pretty_merchant, spendable_cents
 
 YEARLY_MULT = {"weekly": 52, "every 2 weeks": 26, "twice a month": 24, "monthly": 12, "quarterly": 4, "yearly": 1}
 TAX_FEE_CATS = {"GOVERNMENT_AND_NON_PROFIT", "BANK_FEES"}
@@ -16,12 +16,6 @@ TAX_FEE_CATS = {"GOVERNMENT_AND_NON_PROFIT", "BANK_FEES"}
 REF_FX_PER_USD = {"USD": 1.0, "CAD": 1.38, "CNY": 7.22, "EUR": 0.92, "GBP": 0.79, "JPY": 152.0, "AUD": 1.54, "HKD": 7.78}
 # Simplified Chinese category names, keyed like money.CATEGORY_NAMES. Every sentence this module writes has a `_zh` twin
 # so the app can show the brief in either language without another request.
-CATEGORY_ZH = {
-    "INCOME": "收入", "TRANSFER_IN": "转入", "TRANSFER_OUT": "转出", "LOAN_PAYMENTS": "贷款还款", "BANK_FEES": "银行费用",
-    "ENTERTAINMENT": "娱乐", "FOOD_AND_DRINK": "餐饮", "GENERAL_MERCHANDISE": "购物", "HOME_IMPROVEMENT": "家居", "MEDICAL": "医疗健康",
-    "PERSONAL_CARE": "个人护理", "GENERAL_SERVICES": "服务与订阅", "GOVERNMENT_AND_NON_PROFIT": "税费", "TRANSPORTATION": "交通",
-    "TRAVEL": "旅行", "RENT_AND_UTILITIES": "房租水电", "OTHER": "其他",
-}
 
 
 def _idle_cash(o: dict, essentials_cents: int) -> dict:
@@ -355,7 +349,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
                 delta = now_c - usual_c
                 if abs(delta) < 5000:
                     continue
-                row = {"id": c, "name": CATEGORY_NAMES.get(c, "Other"), "name_zh": CATEGORY_ZH.get(c, "其他"), "cents": now_c, "usual_cents": usual_c, "delta_cents": delta}
+                row = {"id": c, "name": CATEGORY_NAMES.get(c, "Other"), "name_zh": CATEGORY_NAMES_ZH.get(c, "其他"), "cents": now_c, "usual_cents": usual_c, "delta_cents": delta}
                 if delta > 0:
                     movers_up.append(row)
                 else:
@@ -372,7 +366,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
             "raw_name": t["name"],
             "amount_cents": -t["amount_cents"],
             "category_name": t["category_name"],
-            "category_name_zh": CATEGORY_ZH.get(t["category"], "其他"),
+            "category_name_zh": CATEGORY_NAMES_ZH.get(t["category"], "其他"),
             "account_name": t["account_name"],
             "logo": t.get("logo"),
         } for t in charges]

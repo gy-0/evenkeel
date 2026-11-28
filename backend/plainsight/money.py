@@ -33,6 +33,9 @@ CATEGORY_NAMES = {
     "RENT_AND_UTILITIES": "Rent & utilities",
     "OTHER": "Other",
 }
+# The two subcategories Ask and the cards name on their own (keyed like Plaid's detailed category).
+SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "Groceries", "FOOD_AND_DRINK_RESTAURANT": "Restaurants & coffee"}
+SUB_NAMES_ZH = {"FOOD_AND_DRINK_GROCERIES": "食品杂货", "FOOD_AND_DRINK_RESTAURANT": "外出吃饭和咖啡"}
 # Chinese display names, keyed like CATEGORY_NAMES. The one table: the frontend's catName() must match it
 # (tests/test_architecture.py checks the two stay identical).
 CATEGORY_NAMES_ZH = {

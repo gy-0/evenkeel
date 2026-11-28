@@ -16,7 +16,8 @@ from . import ai
 from .brand import BRAND
 from .memory import clean_fact, storable_fact
 from .plan import goals
-from .rules import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, respond, followups, merchant_key, parse_rules, window
+from .money import SUB_NAMES
+from .rules import CATEGORY_NAMES, PERIODS, Query, respond, followups, merchant_key, parse_rules, window
 from .safe import safe_for
 from .explain import NUM, money as fmt
 from . import config

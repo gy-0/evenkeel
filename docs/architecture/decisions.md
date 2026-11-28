@@ -257,3 +257,18 @@ The browser only picks; `widget-zh.ts` is deleted, and the two strings the brows
 the meter's "min"/"solid") are inline in both languages.
 **Guard.** `test_answer_cards.py::test_every_card_carries_its_words_in_both_languages` builds every card the demo
 households produce, for every intent, and fails on a title, note, unit or split label without Chinese.
+
+## ADR-023 · Facts are written in both languages where they are made (2026-11-28)
+**Context.** `advisor` wrote purchase and health facts in English; `rules` turned them into Chinese by matching the
+English: `_zh_fact_label` (a chain of equality checks plus a regex that parsed "Safe to spend until Nov 3" back into a
+date through a month-name table), a `labelmap` dict with regexes for "Average monthly income (N mo)" and
+"X balance at N% APR", and `value.replace("usual", "通常")`. Rewording any English fact silently left it untranslated.
+Two different tables were both called `SUB_NAMES` (a display name in rules, an in-sentence phrase in advisor), and the
+subcategories' Chinese lived in rules, above the analyses that needed it.
+**Decision.** Each fact is written with its `label_zh` (and `value_zh` when the value has words) where it is made;
+`advisor` returns `facts` and `facts_zh` as plain `{label, value}` lists, so the API's shape is unchanged, and `rules`
+picks one. The translators and `ZH_MONTHS` are deleted. `SUB_NAMES` / `SUB_NAMES_ZH` move to `money` beside the
+category names; advisor's phrase table is renamed `SUB_PHRASES`.
+**Done.** Chinese and English answers for 18 questions across three households are byte-identical before and after.
+**Guard.** `test_architecture.py::test_advisor_facts_are_written_in_both_languages`: every fact dict in advisor.py has
+`label_zh`.
