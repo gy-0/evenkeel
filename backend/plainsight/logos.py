@@ -144,7 +144,6 @@ BANKS: tuple[tuple[str, str], ...] = (
 )
 _M = [(re.compile(p), d) for p, d in MERCHANTS]
 _B = [(re.compile(p), d) for p, d in BANKS]
-DOMAINS = frozenset(d for _, d in MERCHANTS) | frozenset(d for _, d in BANKS)
 
 
 def _find(table, name: str) -> str | None:

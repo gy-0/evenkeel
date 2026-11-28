@@ -280,3 +280,18 @@ def test_advisor_facts_are_written_in_both_languages():
             and "label_zh" not in {k.value for k in n.keys if isinstance(k, ast.Constant)}
             and not any(isinstance(v, ast.Subscript) for v in n.values)]   # _split's own output reads f["label"]
     assert not bare, f"advisor.py facts without label_zh at lines {bare}"
+
+
+def test_no_constant_is_left_unused():
+    """ADR-014 for the backend: a module-level constant nothing reads is deleted (ruff can't see these). Two Chinese
+    category tables and a logo allow-list outlived their callers before this check existed."""
+    sources = [p.read_text() for p in PKG.glob("*.py")] + [p.read_text() for p in (PKG.parent / "tests").glob("*.py")]
+    everything = "\n".join(sources)
+    unused = []
+    for path in sorted(PKG.glob("*.py")):
+        for node in ast.parse(path.read_text()).body:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+            for t in targets:
+                if isinstance(t, ast.Name) and t.id.lstrip("_")[:1].isupper() and len(re.findall(rf"\b{re.escape(t.id)}\b", everything)) <= 1:
+                    unused.append(f"{path.name}:{node.lineno} {t.id}")
+    assert not unused, f"delete constants nothing reads: {unused}"
