@@ -86,3 +86,14 @@ test("memory works in Chinese: proposal, save and panel copy are Chinese", async
   await page.getByTitle("Plainsight 记得的事").click();
   await expect(page.getByRole("dialog", { name: "Plainsight 记得的事" }).getByText("我每个月15号还房贷")).toBeVisible();
 });
+
+test("remembering a fact is confirmed once, where it happened (no second toast)", async ({ page }) => {
+  await goToAsk(page);
+  await page.getByLabel("Your question").fill("remember that I'm saving for a car");
+  await page.locator("button[type=submit][aria-label=Ask]").click();
+  await expect(page.getByText("Remember this?")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Remember", exact: true }).click();
+  await expect(page.getByText("Remembered", { exact: true })).toHaveCount(1);
+  await page.waitForTimeout(400);                                   // a toast would have appeared by now
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+});

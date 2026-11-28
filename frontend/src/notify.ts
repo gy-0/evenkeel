@@ -1,6 +1,6 @@
 /**
- * Small confirmations after an action ("Cap set", "Goal removed · Undo"), shown with Sonner (MIT, by Emil Kowalski)
- * in the redesign preview only. Outside the preview nothing is shown, exactly as before.
+ * Small confirmations after an action ("Cap set", "Goal removed · Undo"), shown with Sonner (MIT, by Emil Kowalski).
+ * Only for actions that have no confirmation of their own where they happen (never twice for one action).
  */
 import { toast } from "sonner";
 

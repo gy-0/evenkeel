@@ -377,7 +377,7 @@ export default function App() {
   void memTick;
   const memory: MemoryFact[] = source?.kind === "account" ? (data?.prefs?.memory ?? []) : localMemory();
   const addMemory = (text: string) => {
-    notify(zh ? "记住了" : "Remembered", { description: text });
+    // no toast here: Ask already confirms "Remembered" right where the fact was saved
     const fact = { id: crypto.randomUUID().slice(0, 12), text };
     if (source?.kind === "account") { savePrefs({ memory_add: text }); return; }
     if (!localMemory().some((m) => m.text.toLowerCase() === text.toLowerCase())) saveLocalMemory([...localMemory(), fact]);
