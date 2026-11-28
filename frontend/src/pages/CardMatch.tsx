@@ -168,7 +168,9 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                   <div className="mt-3 flex items-start gap-3.5">
                     <MerchantLogo name={best.issuer} logo={best.logo} size="lg" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-lg font-medium leading-tight">{best.name}</p>
+                      <p className="text-lg font-medium leading-tight">
+                        <a href={`${zh ? "/zh" : ""}/cards/${best.id}`} className="hover:underline underline-offset-2">{best.name}</a>
+                      </p>
                       <p className="mt-0.5 text-sm text-muted-foreground">
                         {best.issuer}{best.annual_fee_cents ? ` · ${zh ? "年费" : "fee"} ${money(best.annual_fee_cents, cur)}` : ` · ${zh ? "免年费" : "no annual fee"}`}
                         {best.fx_fee_pct === 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle"><Plane className="size-3" />{zh ? "无外币手续费" : "no FX fee"}</span>}
@@ -194,7 +196,8 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                     <li key={c.id} className={cn("flex items-center gap-3.5 px-4 py-3.5 sm:px-5", (c.ineligible?.length ?? 0) > 0 && "opacity-55")}>
                       <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-medium">{c.name}
+                        <p className="truncate text-[15px] font-medium">
+                          <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="hover:underline underline-offset-2">{c.name}</a>
                           {c.id === out.best_no_fee && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "最佳免年费" : "best no-fee"}</span>}
                           {c.ineligible?.includes("income") && <span className="ml-2 text-[11px] text-[var(--warning)]">{zh ? "收入要求未达" : "income requirement"}</span>}
                         </p>

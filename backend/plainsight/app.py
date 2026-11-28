@@ -393,6 +393,30 @@ class CardMatchRequest(BaseModel):
     annual_income_dollars: float | None = Field(default=None, ge=0, le=10_000_000)
 
 
+@app.get("/api/cards/terms/{card_id}")
+def card_terms(card_id: str):
+    """One card's published terms for the public detail pages: everything here is issuer-public information
+    plus our own written notes — never anything computed on a member's data."""
+    for country in ("us", "ca"):
+        for c in cards.cards_for(country):
+            if c["id"] == card_id:
+                return {
+                    "id": c["id"], "country": country, "name": c["name"], "issuer": c["issuer"], "network": c["network"],
+                    "annual_fee_cents": c["annual_fee_cents"], "fx_fee_pct": c["fx_fee_pct"],
+                    "reward_kind": c["reward_kind"], "credit_tier": c["credit_tier"], "base_rate_pct": c["base_rate_pct"],
+                    "point_value_cents": c.get("point_value_cents"),
+                    "min_income_cents": c.get("min_income_cents"),
+                    "earn": c.get("earn") or [],
+                    "welcome": c.get("welcome"),
+                    "notes": c.get("notes") or "", "exclusions": c.get("exclusions") or "",
+                    "newcomer_notes": c.get("newcomer_notes") or "",
+                    "logo": f"/api/logo/{c['domain']}" if c.get("domain") else None,
+                    "website": f"https://{c['domain']}" if c.get("domain") else None,
+                    "confidence": c.get("confidence", "medium"),
+                }
+    return error(404, "unknown_card", "No card by that name in the catalogue.", zh={"message_zh": "卡片目录里没有这张卡。"})
+
+
 @app.post("/api/cards/match")
 def cards_match(req: CardMatchRequest, request: Request):
     if not CARD_MATCH_LIMIT.allow(client_ip(request)):
@@ -518,4 +542,6 @@ if STATIC.exists():
             return FileResponse(target)
         if path.startswith("api/"):
             return error(404, "not_found", "Not found.")
-        return FileResponse(STATIC / "index.html", status_code=200 if path.strip("/") in PAGES else 404)
+        p = path.strip("/")
+        is_page = p in PAGES or bool(re.fullmatch(r"(zh/)?cards/[a-z0-9-]+", p))
+        return FileResponse(STATIC / "index.html", status_code=200 if is_page else 404)
