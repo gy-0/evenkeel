@@ -94,3 +94,11 @@ def test_card_switch_move_has_chinese_copy():
     o, txns = _overview("priya")
     move = next((a for a in o["review"]["actions"]["items"] if a["kind"] == "card_switch"), None)
     assert move and "真实消费" in move["detail_zh"]
+
+
+def test_a_card_winning_twice_appears_once():
+    o, txns = _overview()
+    ids = [c["id"] for c in o["card_picks"]["cards"]]
+    assert len(ids) == len(set(ids))
+    # the best ongoing card is visible even when it is not in the first-year top eight
+    assert o["card_picks"]["best_ongoing"] in ids
