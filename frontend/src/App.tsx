@@ -531,23 +531,42 @@ export default function App() {
         cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{src.kind === "plaid" ? (zh ? "保存到账户" : "Save to an account") : (zh ? "免费创建账户" : "Create a free account")}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
-          {banner && !next && <Notice tone="good" action={<Button size="sm" variant="ghost" onClick={() => setBanner(null)}>Dismiss</Button>}>{banner}</Notice>}
+          {banner && !next && <Notice tone="good" action={<Button size="sm" variant="ghost" onClick={() => setBanner(null)}>{zh ? "知道了" : "Dismiss"}</Button>}>{banner}</Notice>}
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
           {data.institutions.filter((i) => i.duplicate).map((i) => (
-            <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>Remove it</Button>}><b>{i.name}</b> is linked twice. The second link is left out so nothing is counted twice.</Notice>
-          ))}
-          {data.institutions.filter((i) => i.error).map((i) => (
-            <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>Manage</Button>}>
-              <b>{i.name}</b> couldn't be refreshed{i.error!.code === "ITEM_LOGIN_REQUIRED" ? ": the bank needs you to sign in again" : `: ${i.error!.message}`}. Your other banks are shown.
+            <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "移除" : "Remove it"}</Button>}>
+              {zh ? <><b>{i.name}</b> 连接了两次。第二次连接不计入，避免重复计算。</> : <><b>{i.name}</b> is linked twice. The second link is left out so nothing is counted twice.</>}
             </Notice>
           ))}
+          {data.institutions.filter((i) => i.error).map((i) => (
+            <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "管理" : "Manage"}</Button>}>
+              {zh
+                ? <><b>{i.name}</b> 没能刷新{i.error!.code === "ITEM_LOGIN_REQUIRED" ? "：银行需要你重新登录" : ""}。其他银行照常显示。</>
+                : <><b>{i.name}</b> couldn't be refreshed{i.error!.code === "ITEM_LOGIN_REQUIRED" ? ": the bank needs you to sign in again" : `: ${i.error!.message}`}. Your other banks are shown.</>}
+            </Notice>
+          ))}
+          {/* A bank that has stopped answering still shows its last known balances: say how old they are. */}
+          {data.institutions.filter((i) => i.stale && !i.error).map((i) => {
+            const since = i.synced_at ? new Date(i.synced_at * 1000).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "short", day: "numeric" }) : null;
+            const login = i.stale!.code === "ITEM_LOGIN_REQUIRED";
+            return (
+              <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "管理" : "Manage"}</Button>}>
+                {zh
+                  ? <><b>{i.name}</b> {since ? `从 ${since} 起就没有更新过` : "没能更新"}{login ? "：银行需要你重新登录" : ""}。这家银行的余额和交易停在那一天，能放心花的数字也可能因此不准。</>
+                  : <><b>{i.name}</b> {since ? `hasn't updated since ${since}` : "couldn't be updated"}{login ? ": the bank needs you to sign in again" : ""}. Its balances and transactions are from then, so what's safe to spend may be off.</>}
+              </Notice>
+            );
+          })}
           {(data.other_currencies?.length ?? 0) > 0 && (tab === "home" || (tab === "money" && moneyView === "accounts")) && (
-            <Notice>Accounts in {data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because Plainsight doesn't convert currencies.</Notice>
+            <Notice>{zh
+              ? `${data.other_currencies!.join("、")} 的账户列在“账户”里，但不计入任何合计，因为 Plainsight 不做货币换算。`
+              : `Accounts in ${data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because Plainsight doesn't convert currencies.`}</Notice>
           )}
-          {src.syncing && <Notice action={<Button size="sm" variant="outline" onClick={() => source && load(source)}>Refresh now</Button>}>Plaid is still pulling this bank's history. Balances are current; bills and spending fill in as transactions arrive.</Notice>}
+          {src.syncing && <Notice action={<Button size="sm" variant="outline" onClick={() => source && load(source)}>{zh ? "立即刷新" : "Refresh now"}</Button>}>
+            {zh ? "Plaid 还在拉取这家银行的历史记录。余额是最新的；账单和消费会随着交易到达逐步补齐。" : "Plaid is still pulling this bank's history. Balances are current; bills and spending fill in as transactions arrive."}</Notice>}
         </div>
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
-          {(error || banner || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
+          {(error || banner || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate || i.stale) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           <PageFade k={`${tab}/${tab === "money" ? moneyView : tab === "plan" ? planView : ""}`}>
           {tab === "home" && <Home d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} onRefresh={source ? () => load(source, null) : undefined}

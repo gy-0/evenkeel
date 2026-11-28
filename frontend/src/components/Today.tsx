@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CreditCard } from "lucide-react";
 import type { Overview, SafeToSpend } from "@/api";
 import MerchantLogo from "./MerchantLogo";
 import { Odometer } from "./motion";
@@ -160,7 +160,7 @@ export function useSheetSide(): "right" | "bottom" {
 }
 
 /** The next two weeks as a ribbon: each day, what leaves and what arrives, under a line of the cash you'll have. */
-export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean; onBills: () => void; onBill?: (label: string) => void }) {
+export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh: boolean; onBills: () => void; onBill?: (label: string) => void; onCard?: () => void }) {
   const days = (d.forecast?.days ?? []).slice(0, 14);
   if (days.length < 7) return null;
   const cur = d.currency;
@@ -211,10 +211,12 @@ export function DayRibbon({ d, zh, onBills, onBill }: { d: Overview; zh: boolean
                   <ul className="mt-auto space-y-1">
                     {x.events.slice(0, 3).map((e, k) => (
                       <motion.li key={k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.03, duration: 0.35, ease }}>
-                        <button type="button" disabled={e.kind === "income" || !onBill} onClick={() => onBill?.(e.label)}
-                          aria-label={`${pretty(e.label)} ${money(Math.abs(e.cents), cur, true)} on ${day(x.date, false)}${e.assumed ? (zh ? "，预估" : " (estimate)") : ""}`}
+                        <button type="button" disabled={e.kind === "income" || !onBill} onClick={() => (e.kind === "card_payment" ? onCard?.() : onBill?.(e.label))}
+                          aria-label={`${e.kind === "card_payment" ? e.label : pretty(e.label)} ${money(Math.abs(e.cents), cur, true)} on ${day(x.date, false)}${e.assumed ? (zh ? "，预估" : " (estimate)") : ""}`}
                           className="flex w-full flex-col items-center gap-0.5 rounded-lg py-1 transition-colors enabled:hover:bg-muted">
-                          <MerchantLogo name={e.label} logo={e.logo} size="sm" className={cn("size-6 text-[9px]", e.assumed && "opacity-70")} />
+                          {e.kind === "card_payment"
+                            ? <span className="grid size-6 place-items-center rounded-full bg-muted text-foreground/70" title={zh ? "信用卡还款" : "Card payment"}><CreditCard className="size-3.5" strokeWidth={1.75} /></span>
+                            : <MerchantLogo name={e.label} logo={e.logo} size="sm" className={cn("size-6 text-[9px]", e.assumed && "opacity-70")} />}
                           <span data-amount className={cn("tnum whitespace-nowrap text-[11px] leading-none tracking-[-0.01em]", e.cents > 0 ? "font-medium text-positive" : "text-foreground/80", e.assumed && "italic opacity-75")}>
                             {e.cents > 0 ? "+" : "−"}{whole(Math.abs(e.cents))}{e.assumed ? "*" : ""}
                           </span>

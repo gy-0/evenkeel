@@ -114,7 +114,9 @@ export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: stri
 export type Overview = {
   corrections?: boolean;  // members may confirm and correct income
   as_of: string; currency: string;
-  institutions: { id: string; name: string; color: string | null; logo?: string | null; website?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string } }[];
+  institutions: { id: string; name: string; color: string | null; logo?: string | null; website?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string };
+    /** When this bank last answered (seconds), and set when it has stopped: its figures are from then. */
+    synced_at?: number | null; stale?: { code: string } }[];
   accounts: Account[];
   net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[]; daily: { date: string; net_cents: number }[] };
   balances: { days: string[]; series: Record<string, number[]> };
@@ -193,7 +195,7 @@ export type Member = { id: string; name: string; plan: "free" | "plus"; plan_unt
 export type Rule = { match: string; category?: string; merchant?: string };
 export type GoalSpec = { id?: string; kind: "cap"; category: string | null; subcategory: string | null; cents: number; label: string };
 export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over" };
-export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income"; logo?: string | null; assumed?: boolean }[] }[]; low: { date: string; cents: number }; income_counted: string[]; start_cents: number;
+export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income" | "card_payment"; logo?: string | null; assumed?: boolean }[] }[]; low: { date: string; cents: number }; income_counted: string[]; start_cents: number;
   safe_cents?: number | null; safe_until?: string | null };
 /** The member's tax setting. self_employed null = detect from estimated-tax payments. */
 export type TaxSetting = { self_employed: boolean | null; rate_pct: number };

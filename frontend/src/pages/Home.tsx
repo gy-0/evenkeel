@@ -71,7 +71,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
         <div className="-mt-4 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-x-14">
           <div className="lg:col-start-1 lg:row-start-1"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>
           <Reveal delay={60} className="lg:col-span-2 lg:row-start-2">
-            <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")}
+            <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/credit")}
               onBill={(label) => { const r = upcoming.find((u) => u.merchant === label); if (r && onRecurring) onRecurring(recurringKey(r)); else onTab("money/bills"); }} />
           </Reveal>
           <div className="space-y-4 lg:col-start-2 lg:row-start-1 lg:pt-1">

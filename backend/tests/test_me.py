@@ -46,6 +46,7 @@ def fake_plaid(monkeypatch):
     monkeypatch.setattr(plaid, "transactions", lambda *a, **k: ([], True))
     monkeypatch.setattr(plaid, "sync_changes", txns)
     monkeypatch.setattr(plaid, "recurring", lambda a: [])
+    monkeypatch.setattr(plaid, "recurring_or_raise", lambda a: [])   # what a sync calls; never the network in a test
     monkeypatch.setattr(plaid, "remove", lambda a: None)
 
 
@@ -147,3 +148,57 @@ def test_members_tax_and_cushion_prefs_drive_safe_to_spend(client, monkeypatch):
     assert client.post("/api/me/prefs", json={"cushion_months": 8}).status_code == 422
     o = client.post("/api/me/prefs", json={"tax": None, "cushion_months": None}).json()
     assert o["prefs"]["tax"] is None and o["prefs"]["cushion_months"] is None and o["cash"]["safe"]["cushion_source"] == "auto"
+
+
+# ── A bank that stopped refreshing says so ─────────────────────────────────────────────────────────────────────────
+
+def test_a_bank_that_failed_to_refresh_is_shown_with_how_old_its_data_is(client, monkeypatch):
+    """One bank keeps syncing, the other starts failing. The failing one still shows its last known balances, and
+    used to look exactly as fresh as the other."""
+    fake_plaid(monkeypatch)
+    sign_in(client, plan="plus")
+    h = {"origin": "https://testserver"}
+    assert client.post("/api/me/connect", json={"institution_id": "ins_109508"}, headers=h).status_code == 200
+    assert client.post("/api/me/connect", json={"institution_id": "ins_109509"}, headers=h).status_code == 200
+    o = client.get("/api/me/overview").json()
+    assert len(o["institutions"]) == 2 and all(not i.get("stale") and i.get("synced_at") for i in o["institutions"])
+
+    def sync_changes(access, cursor):
+        if access == "access-2":
+            raise plaid.PlaidError("ITEM_LOGIN_REQUIRED", "the login details of this item have changed")
+        return [], [], [], "cur-2", "HISTORICAL_UPDATE_COMPLETE"
+    monkeypatch.setattr(plaid, "sync_changes", sync_changes)
+    before = time.time()
+    o = client.post("/api/me/sync", json={}, headers=h).json()
+    ok, bad = o["institutions"]
+    assert not ok.get("stale") and ok["synced_at"] >= before - 1
+    assert bad["stale"] == {"code": "ITEM_LOGIN_REQUIRED"}
+    assert bad["synced_at"] < before                       # the time of its last good sync, not of the failed try
+    assert bad["accounts"] == 1                            # its last known accounts are still listed
+    assert o["source"]["stale"] == [bad["name"]]
+    # "Synced" for the whole household is as old as its oldest bank, never as new as its newest.
+    assert o["member"]["synced_at"] == bad["synced_at"]
+
+
+def test_a_failed_recurring_call_keeps_the_bills_the_bank_already_told_us_about(client, monkeypatch):
+    fake_plaid(monkeypatch)
+    stream = {"stream_id": "s1", "account_id": "acc-1", "merchant_name": "Netflix", "description": "Netflix", "frequency": "MONTHLY", "status": "MATURE", "is_active": True,
+              "first_date": "2026-06-06", "last_date": "2026-11-06", "average_amount": {"amount": 17.99}, "last_amount": {"amount": 17.99}, "transaction_ids": [],
+              "personal_finance_category": {"primary": "ENTERTAINMENT"}}
+    calls = {"n": 0}
+
+    def recurring(access):
+        calls["n"] += 1
+        if calls["n"] > 1:
+            raise plaid.PlaidError("INTERNAL_SERVER_ERROR", "try again later")
+        return [stream]
+    monkeypatch.setattr(plaid, "recurring_or_raise", recurring)
+    monkeypatch.setattr(plaid, "recurring", lambda access: (_ for _ in ()).throw(AssertionError("sync must use recurring_or_raise")))
+    sign_in(client, plan="plus")
+    h = {"origin": "https://testserver"}
+    o = client.post("/api/me/connect", json={"institution_id": "ins_109508"}, headers=h).json()
+    assert [r["merchant"] for r in o["recurring"]] == ["Netflix"]
+    o = client.post("/api/me/sync", json={}, headers=h).json()
+    assert calls["n"] == 2
+    assert [r["merchant"] for r in o["recurring"]] == ["Netflix"]      # not wiped by one failed call
+    assert not o["institutions"][0].get("stale")                        # balances and transactions did refresh

@@ -16,12 +16,13 @@ Read `docs/audit-2026-11-28.md` for the full audit this work came from (what was
 - **Money fixes:** twice-a-month bills and pay (the 1st and 15th, the 15th and the last day) are no longer read as fortnightly; a yearly Plaid stream that skipped its year is not predicted; idle-cash advice uses spendable cash; another currency's tax account never counts toward this one; the weekly digest uses the same income and spending rules as every screen; averages round the same way everywhere.
 - **Analytics:** `analytics.ts` sends a small funnel (landing, demo, sign-up, link, Plus intent, Ask asked, page viewed) and uncaught errors to PostHog, and only when `VITE_POSTHOG_KEY` is set at build time. It is off in production until the owner adds the key. Never a balance, amount, merchant, bank name or question.
 - **Live:** production runs `main`, deployed with `vercel deploy --prod --yes` from the repo root after pushing.
-- **Tests:** backend 687, frontend 163.
+- **Later the same day (data honesty):** a second product of one brand known only from the bank's recurring feed is no longer dropped (Google One found, Google Fi kept); the card payment safe to spend sets aside is on the two-week calendar and in the balance line; a Zelle deposit or a transfer from another bank is not income by default in imported files; a bank that has stopped syncing shows since when, "synced" is as old as the oldest bank, and a failed recurring call keeps the bills already known.
+- **Tests:** backend 696, frontend 165.
 
 ### Still open after 2026-11-28 (from the audit)
 - The new name (candidates in `docs/naming.md`; Footing and Surefoot are out). `brand.ts`, `index.html`, the manifest, `llms.txt`, `og.png`, `robots.txt` and `sitemap.xml` carry the name and the domain.
 - `VITE_POSTHOG_KEY` in Vercel; Dodo keys; an email provider key.
-- Data quality, not yet reproduced or fixed: one subscription charged on two cards counted twice; predicted card payments missing from the two-week calendar; Zelle and Venmo deposits treated as income; one bank's sync failure shown as fresh data.
+- Data quality: "one subscription on two cards counted twice" did not reproduce (a subscription that moves cards is one bill; two real plans stay two). What is real and still open: a subscription that alternates between two cards month by month is not detected at all.
 - Accessibility: focus is now a solid outline, but the morphing move dialog does not trap focus and the memory panel does not return it; charts have no text alternative.
 - Feature depth: savings goals, budgets, manual assets, split transactions.
 - Sealed connections created before 2026-11-28 are still valid tokens until they are moved into an account or removed.

@@ -118,3 +118,39 @@ test("private answers are never cached", async ({ request }) => {
   const r = await request.post("/api/overview", { data: { source: "demo", persona_id: "maya" } });
   expect(r.headers()["cache-control"]).toBe("no-store");
 });
+
+test("the card payment that safe to spend sets aside is on the calendar too, as a card payment", async ({ page }) => {
+  // Which day the payment falls on depends on today's date, so the event is pinned to a day that is always on screen.
+  await page.route("**/api/overview", async (route) => {
+    const res = await route.fetch();
+    const o = await res.json();
+    const day3 = o.forecast.days[3];
+    day3.events = [{ label: "Blue Cash Preferred payment", cents: -89264, kind: "card_payment", logo: null }];
+    await route.fulfill({ response: res, json: o });
+  });
+  await page.goto("/?demo=maya");
+  const pay = page.getByRole("button", { name: /^Blue Cash Preferred payment \$892\.64 on / });
+  await expect(pay).toBeVisible();
+  await expect(pay).toContainText("−$893");                                    // the calendar shows whole dollars; the exact figure is in its name
+  await pay.click();                                                           // it opens the card, not a bill
+  await expect(page.getByTestId("credit-health")).toBeVisible();
+});
+
+test("a bank that has stopped updating is shown with how old its figures are, in either language", async ({ page }) => {
+  const stale = async (route: import("@playwright/test").Route) => {
+    const res = await route.fetch();
+    const o = await res.json();
+    o.institutions[0].stale = { code: "ITEM_LOGIN_REQUIRED" };
+    o.institutions[0].synced_at = new Date(2026, 10, 12, 12).getTime() / 1000;   // Nov 12, noon
+    await route.fulfill({ response: res, json: o });
+  };
+  await page.route("**/api/overview", stale);
+  await page.goto("/?demo=maya");
+  const note = page.getByText(/^\S.* hasn't updated since Nov 12: the bank needs you to sign in again\. Its balances and transactions are from then, so what's safe to spend may be off\./);
+  await expect(note).toBeVisible();
+  await expect(page.getByRole("button", { name: "Manage" })).toBeVisible();
+  await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
+  await page.goto("/?demo=maya");
+  await expect(page.getByText(/起就没有更新过：银行需要你重新登录。这家银行的余额和交易停在那一天/)).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("hasn't updated since");
+});

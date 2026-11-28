@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .advisor import _matches, _month
-from .money import CATEGORY_NAMES, NEUTRAL, counts_as_flow, is_card_payment, is_income, merchant_key, next_charge, paired_days, pretty_merchant, recurring, PAIRED_SHIFT_DAYS
+from .money import CATEGORY_NAMES, NEUTRAL, card_payments_due, counts_as_flow, is_card_payment, is_income, merchant_key, next_charge, paired_days, pretty_merchant, recurring, PAIRED_SHIFT_DAYS
 
 
 def paychecks(txns: list[dict], as_of: date) -> list[dict]:
@@ -235,6 +235,16 @@ def forecast(o: dict, txns: list[dict], hidden: set[str] | None = None, days: in
         events.setdefault(u["next_date"], []).append(event)
     pays = paychecks(txns, as_of)
     end = as_of + timedelta(days=days)
+    # Card payments leave the account too. Up to the day safe to spend looks to, they are the very rows it set aside
+    # (so the calendar and the balance line can never show a higher low point than the number above them); a card
+    # whose next payment falls later in the window is added by the same rule, each card's own payment habit.
+    cur = o["currency"]
+    held = [b for b in (o["cash"].get("safe") or {}).get("bills", []) if b.get("kind") == "card_payment"]
+    cards = [a for a in o.get("accounts", []) if (a.get("currency") or cur) == cur and a["id"] not in {b["account_id"] for b in held}]
+    later = card_payments_due(cards, [t for t in txns if not t.get("pending")], as_of, end)
+    for c in held + later:
+        if as_of.isoformat() < c["date"] <= end.isoformat():
+            events.setdefault(c["date"], []).append({"label": c["merchant"], "cents": -c["cents"], "kind": "card_payment", "logo": None})
     for p in pays:
         d = date.fromisoformat(p["next_date"])
         while d <= end:

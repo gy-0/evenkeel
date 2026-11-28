@@ -53,7 +53,12 @@ def sync_item(row: dict) -> dict:
         for k in removed:
             txns.pop(k, None)
         accts = plaid.accounts(access)
-        streams = plaid.recurring(access)
+        try:
+            streams = plaid.recurring_or_raise(access)
+        except plaid.PlaidError:
+            # The bills the bank already told us about are still bills: one failed call must not wipe them (and
+            # quietly raise safe to spend). A first sync with nothing stored yet simply has none.
+            streams = row.get("streams") or []
         values = {"cursor": cursor, "transactions": txns, "accounts": accts, "streams": streams, "synced_at": time.time(),
                   "status": "ok" if status in (None, "HISTORICAL_UPDATE_COMPLETE") else "syncing", "error": None}
     except plaid.PlaidError as exc:
@@ -103,15 +108,24 @@ def build(u: dict) -> dict:
         if not plus:
             raw = [t for t in raw if (t.get("date") or "") >= cutoff]
         fetched.append((_meta(r), (r.get("accounts") or {"accounts": []}, (raw, r["status"] != "syncing"), r.get("streams") or [])))
+    # When each bank last answered, and which ones have stopped: their last known balances are still shown, but never
+    # as if they were fresh.
+    freshness = {r["institution"]["id"]: {"synced_at": r.get("synced_at"),
+                                          **({"stale": {"code": str(r.get("error") or "item_error").split(":")[0]}} if r["status"] == "error" else {})}
+                 for r in rows}
     from .app import plaid_overview  # the app module builds the multi-bank overview; imported late to avoid a cycle
     settings = {"hidden": prefs.get("hidden", []), "tax": money.clean_tax(prefs.get("tax")), "cushion_months": money.clean_cushion_months(prefs.get("cushion_months"))}
     o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings) if fetched else \
         money.overview([], [], [], "USD", clock.today(), settings=settings)
-    o["source"] = {**o.get("source", {"kind": "plaid"}), "kind": "account", "env": plaid.env()}
+    for i in o.get("institutions", []):
+        i.update(freshness.get(i["id"], {}))
+    o["source"] = {**o.get("source", {"kind": "plaid"}), "kind": "account", "env": plaid.env(),
+                   "stale": [i["name"] for i in o.get("institutions", []) if i.get("stale")]}
     o["corrections"] = True  # members can confirm and correct income; attention items may ask them to
     o["member"] = {**public_user(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
                    "asks_used": _asks_used(u["id"]), "banks": len(rows),
-                   "synced_at": max((r.get("synced_at") or 0 for r in rows), default=None)}
+                   # As old as the oldest bank: "synced a minute ago" must be true of every balance on screen.
+                   "synced_at": min((r.get("synced_at") or 0 for r in rows), default=None)}
     from .plan import forecast as _forecast, goals as _goals
     from .review import build as _review
     from .memory import clean_list

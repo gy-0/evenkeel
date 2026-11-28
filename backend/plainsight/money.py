@@ -38,9 +38,12 @@ NEUTRAL_DETAILED = {"LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"}
 RULES: tuple[tuple[str, str, str], ...] = (
     (r"\b(irs|usataxpymt|eftps|cra |receiver general)", "GOVERNMENT_AND_NON_PROFIT", "GOVERNMENT_AND_NON_PROFIT_TAX_PAYMENT"),
     (r"payment thank you|autopay payment|card payment", "LOAN_PAYMENTS", "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
-    (r"transfer (from|to) (savings|checking|chequing|tfsa)|internal transfer|online transfer", "TRANSFER_IN", "TRANSFER_IN_ACCOUNT_TRANSFER"),
+    # Money moving between one's own accounts, here or at another bank ("TRANSFER FROM CHASE CHECKING").
+    (r"transfer (from|to) (savings|checking|chequing|tfsa)|transfer from .*\b(checking|chequing|savings|tfsa|account|acct)\b|\bxfer from\b|internal transfer|online transfer",
+     "TRANSFER_IN", "TRANSFER_IN_ACCOUNT_TRANSFER"),
     (r"refund", "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE"),
-    (r"venmo|cash app|zelle from|interac e-transfer from [a-z]+ [a-z]", "TRANSFER_IN", "TRANSFER_IN_OTHER_TRANSFER_IN"),
+    # Money a person sends you (a roommate's share, a friend paying you back) is not pay unless you say it is.
+    (r"venmo|cash app|zelle (payment |transfer )?from|interac e-transfer from [a-z]+ [a-z]", "TRANSFER_IN", "TRANSFER_IN_OTHER_TRANSFER_IN"),
     (r"payroll|dir dep", "INCOME", "INCOME_WAGES"),
     (r"stripe|ach credit|payout|wise payment|paypal transfer|interac e-transfer from|mobile deposit", "INCOME", "INCOME_OTHER_INCOME"),
     (r"rent|residences|apartments|properties", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_RENT"),
@@ -536,14 +539,33 @@ def from_plaid_streams(streams: list[dict], txns: list[dict], as_of: date) -> li
 
 
 def merge_recurring(found: list[dict], streams: list[dict]) -> list[dict]:
-    """Our own detection first; Plaid's streams add what we could not see (too little history, yearly charges)."""
-    # Matched on the merchant alone: Plaid often files the same charge under another account (the card that pays it).
+    """Our own detection first; Plaid's streams add what we could not see (too little history, yearly charges).
+
+    A stream is the same bill as one we found when the merchant is the same (whatever account Plaid files it under:
+    often the card that pays it). When only the brand matches ("Amazon Prime" and "Amazon", but also "Google One" and
+    "Google Fi") it is the same bill only if the amount and the day agree too; otherwise it is another product of that
+    brand, and dropping it would leave a real bill out of safe to spend."""
     generic = {"zelle", "payment", "ach", "pos", "debit", "pre", "auth", "online", "transfer", "the", "autopay", "bill", "to", "from", "for"}
-    def key(name: str) -> str:
-        words = [w for w in merchant_key(name).split() if w not in generic]
-        return words[0] if words else merchant_key(name)
-    have = {key(r["merchant"]) for r in found}
-    extra = [s for s in streams if key(s["merchant"]) not in have]
+
+    def words(name: str) -> list[str]:
+        w = [x for x in merchant_key(name).split() if x not in generic]
+        return w or merchant_key(name).split() or [""]
+
+    def same_bill(a: dict, b: dict) -> bool:
+        wa, wb = words(a["merchant"]), words(b["merchant"])
+        if wa == wb:
+            return True
+        if wa[0] != wb[0]:
+            return False
+        big, small = max(a["amount_cents"], b["amount_cents"]), min(a["amount_cents"], b["amount_cents"])
+        close_amount = big > 0 and (big - small) * 10 <= big            # within 10%
+        try:
+            close_day = abs((date.fromisoformat(a["next_date"]) - date.fromisoformat(b["next_date"])).days) <= 3
+        except (KeyError, TypeError, ValueError):
+            close_day = False
+        return close_amount and close_day
+
+    extra = [s for s in streams if not any(same_bill(r, s) for r in found)]
     return sorted(found + extra, key=lambda r: -r["monthly_cents"])
 
 

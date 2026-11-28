@@ -170,11 +170,17 @@ def remove(access_token: str) -> None:
     call("/item/remove", {"access_token": access_token})
 
 
-def recurring(access_token: str) -> list[dict]:
+def recurring_or_raise(access_token: str) -> list[dict]:
     """Plaid's own recurring outflow streams. They see the bank's full history, so they work even when a new link has
-    only a few weeks of transactions. Optional: any error (product not enabled, not ready yet) means none."""
+    only a few weeks of transactions. Raises when Plaid can't answer, so a caller that already holds an earlier answer
+    can keep it instead of mistaking an outage for "no bills"."""
+    return call("/transactions/recurring/get", {"access_token": access_token}, timeout=20).get("outflow_streams", [])
+
+
+def recurring(access_token: str) -> list[dict]:
+    """The same, for a caller with nothing to fall back on: any error (product not enabled, not ready yet) means none."""
     try:
-        return call("/transactions/recurring/get", {"access_token": access_token}, timeout=20).get("outflow_streams", [])
+        return recurring_or_raise(access_token)
     except PlaidError:
         return []
 

@@ -276,3 +276,107 @@ def test_demo_category_averages_agree_between_home_and_the_monthly_brief(pid):
     for m in movers:
         if m["id"] in home:
             assert home[m["id"]] == m["usual_cents"], (pid, m["id"])
+
+
+# ── Two products of one brand are two bills ────────────────────────────────────────────────────────────────────────
+
+def _rec(merchant, cents, next_date, account="card", source=None):
+    return {"merchant": merchant, "amount_cents": cents, "monthly_cents": cents, "cadence": "monthly", "next_date": next_date,
+            "account_id": account, "kind": "subscription", **({"source": source} if source else {})}
+
+
+def test_a_second_product_from_the_same_brand_is_not_dropped_when_only_the_bank_feed_knows_it():
+    """Found ourselves: Google One, $1.99. Known only from the bank's recurring feed: Google Fi, $65. Both names start
+    with "Google", and the phone bill used to vanish from the bills (so safe to spend was $65 too high)."""
+    for ours, theirs in [(_rec("Google One", 199, "2026-12-03"), _rec("Google Fi", 6500, "2026-12-11", source="plaid")),
+                         (_rec("Amazon Prime", 1499, "2026-12-03"), _rec("Amazon Music", 1099, "2026-12-17", source="plaid")),
+                         (_rec("Apple iCloud", 299, "2026-12-02"), _rec("Apple Music", 1099, "2026-12-19", source="plaid"))]:
+        merged = money.merge_recurring([ours], [theirs])
+        assert sorted(r["merchant"] for r in merged) == sorted([ours["merchant"], theirs["merchant"]])
+
+
+def test_the_same_charge_under_two_spellings_or_two_accounts_is_still_one_bill():
+    # The bank feed files a charge under the card that pays it, and sometimes under a longer or shorter name.
+    assert [r["merchant"] for r in money.merge_recurring([_rec("Netflix", 1799, "2026-12-06", "card-b")], [_rec("Netflix", 1799, "2026-12-06", "card-a", "plaid")])] == ["Netflix"]
+    assert [r["merchant"] for r in money.merge_recurring([_rec("Amazon Prime", 1499, "2026-12-03")], [_rec("Amazon", 1499, "2026-12-04", source="plaid")])] == ["Amazon Prime"]
+    assert [r["merchant"] for r in money.merge_recurring([_rec("Spotify", 1199, "2026-12-09")], [_rec("Spotify USA", 1199, "2026-12-09", source="plaid")])] == ["Spotify"]
+    # A bill whose amount varies (the feed's figure differs from ours) is one bill as long as the name is the same.
+    assert [r["merchant"] for r in money.merge_recurring([_rec("Portland General Electric", 13708, "2026-12-18")], [_rec("Portland General Electric", 12050, "2026-12-16", source="plaid")])] == ["Portland General Electric"]
+
+
+# ── One list of what leaves the account: the card payment safe to spend counts is on the calendar too ──────────────
+
+def test_the_card_payment_safe_to_spend_sets_aside_is_also_in_the_forecast():
+    """Maya's card is paid every month. Safe to spend holds the next payment back; the two-week calendar and the
+    30-day balance line used to leave it out, so the "lowest point" on screen was a card payment too high."""
+    from plainsight import households, plan
+    h = households.build("maya", date(2026, 11, 27))
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    safe = o["cash"]["safe"]
+    held = [b for b in safe["bills"] if b["kind"] == "card_payment"]
+    assert len(held) == 1 and held[0]["cents"] > 0
+    f = o["forecast"]
+    on_calendar = [(d["date"], e) for d in f["days"] for e in d["events"] if e["kind"] == "card_payment"]
+    assert [(day, -e["cents"]) for day, e in on_calendar] == [(held[0]["date"], held[0]["cents"])]
+    assert on_calendar[0][1]["label"] == held[0]["merchant"]
+    # Everything safe to spend counts as a bill before `until` is an outflow on the same day of the forecast: one list.
+    by_day: dict[str, int] = {}
+    for b in safe["bills"]:
+        if date(2026, 11, 27).isoformat() < b["date"] <= f["days"][-1]["date"]:
+            by_day[b["date"]] = by_day.get(b["date"], 0) + b["cents"]
+    out_by_day = {d["date"]: -sum(e["cents"] for e in d["events"] if e["cents"] < 0) for d in f["days"]}
+    for day, cents in by_day.items():
+        assert out_by_day.get(day, 0) == cents, day
+    # and the projected balance at the end reflects it
+    start, income = f["start_cents"], sum(e["cents"] for d in f["days"] for e in d["events"] if e["cents"] > 0)
+    assert f["days"][-1]["cents"] == start + income - sum(out_by_day.values())
+
+
+def test_a_card_with_no_balance_or_no_payment_habit_adds_nothing_to_the_forecast():
+    from plainsight import households
+    h = households.build("diego", date(2026, 11, 27))
+    for a in h["accounts"]:
+        if a.get("type") == "credit":
+            a["balance_cents"] = 0
+    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    assert [e for d in o["forecast"]["days"] for e in d["events"] if e["kind"] == "card_payment"] == []
+
+
+def test_the_forecast_and_safe_to_spend_agree_on_card_payments_for_every_demo_household_on_many_days():
+    from plainsight import households
+    for persona in ("maya", "diego", "priya"):
+        for day in (date(2026, 11, 3), date(2026, 11, 14), date(2026, 11, 27), date(2026, 12, 9), date(2026, 12, 31), date(2027, 2, 28)):
+            h = households.build(persona, day)
+            o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+            end = o["forecast"]["days"][-1]["date"]
+            held = sorted((b["date"], b["cents"]) for b in o["cash"]["safe"]["bills"] if b["kind"] == "card_payment" and day.isoformat() < b["date"] <= end)
+            shown = sorted((d["date"], -e["cents"]) for d in o["forecast"]["days"] for e in d["events"] if e["kind"] == "card_payment")
+            assert [x for x in shown if x[0] <= o["cash"]["safe"]["until"]] == held, (persona, day)
+
+
+# ── Money a person sends you is not a paycheck ─────────────────────────────────────────────────────────────────────
+
+def test_a_zelle_deposit_or_a_transfer_from_another_bank_is_not_income_by_default():
+    """In an imported file (and wherever the bank gives no category), "ZELLE PAYMENT FROM JANE" was income while
+    "ZELLE FROM JANE" was a transfer, and a transfer in from one's own account at another bank was income too."""
+    for memo in ("ZELLE PAYMENT FROM JANE DOE", "Zelle payment from ROOMMATE ALEX", "ZELLE FROM JANE", "Zelle Transfer From Sam Lee",
+                 "TRANSFER FROM CHASE CHECKING", "ONLINE TRANSFER FROM ALLY SAVINGS", "XFER FROM SAVINGS 4412", "Venmo cashout"):
+        assert money.categorize(memo, 100_00)[0] == "TRANSFER_IN", memo
+    # Pay is still pay, and money sent out by Zelle is still what it was for.
+    assert money.categorize("ACME CORP PAYROLL", 250_000)[0] == "INCOME"
+    assert money.categorize("STRIPE TRANSFER", 250_000)[0] == "INCOME"
+    assert money.categorize("ZELLE PAYMENT TO RIVERSIDE PROPERTIES RENT", -185_000)[0] == "RENT_AND_UTILITIES"
+
+
+def test_a_roommates_monthly_zelle_is_not_counted_as_a_paycheck():
+    from plainsight import plan
+    as_of = date(2026, 11, 27)
+    txns = []
+    for i, m in enumerate((7, 8, 9, 10, 11)):
+        cat, sub = money.categorize("ZELLE PAYMENT FROM ROOMMATE ALEX", 90_000)
+        txns.append({"id": f"z{i}", "date": date(2026, m, 2).isoformat(), "name": "ZELLE PAYMENT FROM ROOMMATE ALEX", "merchant": None, "amount_cents": 90_000,
+                     "account_id": "chk", "category": cat, "subcategory": sub, "pending": False, "currency": "USD"})
+    assert plan.paychecks(txns, as_of) == []
+    assert not any(money.is_income(t) for t in txns)
+    # The person can still say "this one is income" and it counts: their word wins.
+    assert money.is_income({**txns[0], "_income": True})
