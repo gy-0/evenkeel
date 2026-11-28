@@ -1,5 +1,8 @@
 # Architecture work: progress and task pool
 
+**Status (2026-11-28): converged.** Every governance area has been audited (see "Done" and "Looked at and left alone");
+what remains needs the owner ("Waiting for the owner"). 27 batches, 23 ADRs, every rule guarded by a test or the build.
+
 Goal: lower entropy without changing behaviour. Each batch is one commit: baseline tests, migrate every caller,
 delete what it replaces, add a guard so it can't come back. Decisions are in `decisions.md`; the map is `map.md`.
 
@@ -140,3 +143,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   (`ia.spec.ts` asserts "no Paycheck anywhere"); the landing page reads the engine through `/api/demo_snapshot`.
   It is still public and unauthenticated (rate-limited for model use, ADR-017). Removing it would also let
   `service.run`'s explanation path and its tests go. It is an API removal, so it waits for you.
+- **Five colours outside the tokens (visual).** The balance chart's falling line is `#e11d48` rather than `--negative`;
+  the account sparkline's flat line `#94a3b8` and the debt line `#f59e0b` rather than `--muted-foreground` /
+  `--warning`; three cards hand-write their shadow instead of `--shadow-card`. Moving them onto the tokens makes the one
+  visual system true everywhere but changes those colours slightly; screenshots first, then a guard against hex in UI
+  code (card artwork, the share-card canvas and confetti keep theirs).
