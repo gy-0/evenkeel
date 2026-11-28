@@ -33,6 +33,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   system-date reads outside clock.py. Backend 707.
 - **Batch 10 · one month-adder.** `money._add_month(d)` was `money.add_months(d, 1, d.day)` (checked equal on every
   day of 2020–2027); deleted.
+- **Batch 11 · the map is enforced (ADR-010).** The table had two imports pointing up it (households → money,
+  evals → service); the table was wrong, not the code. Fixed, and a guard now parses the table and fails on any
+  upward import. Backend 708.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |

@@ -109,3 +109,13 @@ month on purpose: with the visitor's date, someone could reopen a used-up month 
 **Done.** overview's fallback uses `clock.today()`; `me._month` uses `clock.server_today()` (same value as before).
 **Guard.** `test_architecture.py::test_today_comes_from_the_clock`: no `date.today()` or `datetime.now/today/utcnow`
 outside clock.py.
+
+## ADR-010 · The map's layers are enforced (2026-11-28)
+**Context.** `map.md` said "dependencies only point down this list", but only cycles were checked, and the table was
+wrong in two places: `households` (Sources) imports `money` (Primitives) to categorise demo transactions, and `evals`
+(Analyses) imports `service`, listed under Members and HTTP although it is the demo/CSV paycheck pipeline and
+imports only low modules.
+**Decision.** Fix the table to match what the code does, then make it the rule. Primitives now sit below Sources
+(no primitive imports a source; demo households are built from primitives), and `service` moves to Analyses.
+**Guard.** `test_architecture.py::test_dependencies_point_down_the_map` parses the table and fails on any import from
+a module to a higher row; `test_every_module_is_on_the_map` reads the same table and forbids a module on two rows.

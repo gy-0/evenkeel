@@ -5,6 +5,7 @@ function to dodge a cycle is still a cycle. There are none, and there may be non
 """
 import ast
 import pathlib
+import re
 
 PKG = pathlib.Path(__file__).resolve().parent.parent / "plainsight"
 
@@ -88,11 +89,31 @@ def test_ask_entry_sits_above_its_engines():
     assert "ask" not in g["agent"] | g["rules"] | g["widgets"]
 
 
+def _layers() -> dict[str, tuple[int, str]]:
+    """Module -> (position, layer name), read from the backend table of docs/architecture/map.md, bottom row first."""
+    text = (PKG.parent.parent / "docs" / "architecture" / "map.md").read_text().split("## Frontend")[0]
+    rows = [r.split("|") for r in text.splitlines() if r.startswith("| ") and "`" in r.split("|")[2]]
+    out: dict[str, tuple[int, str]] = {}
+    for i, cells in enumerate(rows):
+        for name in re.findall(r"`(\w+)`", cells[2]):
+            assert name not in out, f"{name} is on two rows of the map"
+            out[name] = (i, cells[1].strip())
+    return out
+
+
 def test_every_module_is_on_the_map():
     """The architecture map names every backend module, so a new module arrives with its layer and its job."""
-    text = (PKG.parent.parent / "docs" / "architecture" / "map.md").read_text()
-    missing = [p.stem for p in PKG.glob("*.py") if p.stem != "__init__" and f"`{p.stem}`" not in text]
+    layers = _layers()
+    missing = [p.stem for p in PKG.glob("*.py") if p.stem != "__init__" and p.stem not in layers]
     assert not missing, f"add {missing} to docs/architecture/map.md (which layer, what it owns)"
+
+
+def test_dependencies_point_down_the_map():
+    """The map's layers are the rule, not a description: a module imports only from its own row or the rows below."""
+    layers = _layers()
+    up = [f"{m} ({layers[m][1]}) imports {d} ({layers[d][1]})"
+          for m, deps in _graph().items() for d in deps if layers[d][0] > layers[m][0]]
+    assert not up, f"imports pointing up the map: {up}"
 
 
 def test_error_responses_have_one_shape():
