@@ -1,11 +1,13 @@
 from datetime import date
 from plainsight import households, money, review
+from plainsight import overview
+from plainsight import safe
 
 
 def test_monthly_review_is_deterministic_and_balanced():
     for pid in ("maya", "diego", "priya"):
         h = households.build(pid)
-        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
         rev = o["review"]
         assert 1 <= len(rev["months"]) <= 6
         assert rev["profile"]["essentials_cents"] > 0
@@ -18,7 +20,7 @@ def test_monthly_review_is_deterministic_and_balanced():
 
 def test_silent_leaks_finds_high_apr_and_price_rises_and_respects_hidden():
     h = households.build("maya")
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     leaks = o["review"]["leaks"]
     kinds = {it["kind"] for it in leaks["items"]}
     assert "interest" in kinds and "price_up" in kinds
@@ -34,7 +36,7 @@ def test_silent_leaks_finds_high_apr_and_price_rises_and_respects_hidden():
 
 def test_optimizer_spots_idle_cash_debts_and_highlights():
     h = households.build("maya", date(2026, 11, 25))  # pinned: idle cash depends on where the month's payments fall
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     opt = o["review"]["optimize"]
     idle = opt["idle_cash"]
     assert idle["checking_cents"] > idle["recommended_buffer_cents"]
@@ -50,7 +52,7 @@ def test_optimizer_spots_idle_cash_debts_and_highlights():
 
 def test_action_plan_ranks_money_moves_without_double_counting():
     h = households.build("maya")
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     actions = o["review"]["actions"]
     items = actions["items"]
     assert items and actions["total_yearly_cents"] == sum(i["yearly_cents"] for i in items)
@@ -64,7 +66,7 @@ def test_action_plan_ranks_money_moves_without_double_counting():
 def test_free_to_spend_is_the_safe_number_and_purchases_respect_its_cushion():
     from plainsight import advisor
     h = households.build("maya", date(2026, 11, 25))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     c = o["cash"]
     s = c["safe"]
     ess = advisor.profile(o, o["transactions"])["essentials_ex_tax_cents"]
@@ -74,7 +76,7 @@ def test_free_to_spend_is_the_safe_number_and_purchases_respect_its_cushion():
     assert c["free_cents"] == s["cents"] == s["cash_cents"] - s["bills_cents"] - s["tax_cents"] - s["cushion_cents"]
     # A purchase bigger than what's safe, but smaller than cash after bills and tax, dips into the cushion: a stretch, said plainly.
     amount = s["cents"] + 50_000
-    a = advisor.purchase(o, o["transactions"], amount)
+    a = advisor.purchase(o, o["transactions"], amount, safe=safe.safe_for(o, o["transactions"]))
     assert a["verdict"] == "stretch" and a["data"]["dips"]
     assert "cushion" in a["answer"]
 
@@ -87,7 +89,7 @@ def test_every_brief_sentence_has_a_chinese_twin_with_the_same_figures():
     import re
     for pid in ("maya", "diego", "priya"):
         h = households.build(pid, date(2026, 11, 25))
-        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
         rev = o["review"]
         for m in rev["months"]:
             assert _has_cjk(m["summary_zh"])
@@ -115,7 +117,7 @@ def test_chinese_summary_reads_naturally():
 
 def test_leak_titles_in_chinese_name_the_merchant_and_account():
     h = households.build("maya", date(2026, 11, 25))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     by_kind = {it["kind"]: it for it in o["review"]["leaks"]["items"]}
     assert by_kind["price_up"]["title_zh"] == "Netflix 涨价了"
     assert by_kind["interest"]["title_zh"] == "Blue Cash Preferred 的利息"

@@ -15,6 +15,8 @@ from sqlalchemy import delete, insert, or_, select, update
 from . import clock
 from . import ai, alerts, ask, money, plaid, store, vault
 from .auth import current_user, public_user
+from . import overview
+from . import safe
 
 router = APIRouter()
 
@@ -114,9 +116,9 @@ def build(u: dict) -> dict:
                                           **({"stale": {"code": str(r.get("error") or "item_error").split(":")[0]}} if r["status"] == "error" else {})}
                  for r in rows}
     from .app import plaid_overview  # the app module builds the multi-bank overview; imported late to avoid a cycle
-    settings = {"hidden": prefs.get("hidden", []), "tax": money.clean_tax(prefs.get("tax")), "cushion_months": money.clean_cushion_months(prefs.get("cushion_months"))}
+    settings = {"hidden": prefs.get("hidden", []), "tax": safe.clean_tax(prefs.get("tax")), "cushion_months": safe.clean_cushion_months(prefs.get("cushion_months"))}
     o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings) if fetched else \
-        money.overview([], [], [], "USD", clock.today(), settings=settings)
+        overview.build([], [], [], "USD", clock.today(), settings=settings)
     for i in o.get("institutions", []):
         i.update(freshness.get(i["id"], {}))
     o["source"] = {**o.get("source", {"kind": "plaid"}), "kind": "account", "env": plaid.env(),
@@ -323,13 +325,13 @@ def my_prefs(req: Prefs, request: Request):
             })
         p["goals"] = clean_goals
     if "tax" in req.model_fields_set:
-        tax = money.clean_tax(req.tax)
-        if tax is None or (tax["self_employed"] is None and tax["rate_pct"] == money.DEFAULT_TAX_RATE_PCT):
+        tax = safe.clean_tax(req.tax)
+        if tax is None or (tax["self_employed"] is None and tax["rate_pct"] == safe.DEFAULT_TAX_RATE_PCT):
             p.pop("tax", None)
         else:
             p["tax"] = tax
     if "cushion_months" in req.model_fields_set:
-        months = money.clean_cushion_months(req.cushion_months)
+        months = safe.clean_cushion_months(req.cushion_months)
         if months is None:
             p.pop("cushion_months", None)
         else:

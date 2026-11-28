@@ -4,12 +4,13 @@ from datetime import date
 import pytest
 
 from plainsight import agent, ai, ask, households, money
+from plainsight import overview
 
 
 @pytest.fixture(scope="module")
 def maya():
     h = households.build("maya", date(2026, 11, 22))
-    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
 
 def script(monkeypatch, replies):

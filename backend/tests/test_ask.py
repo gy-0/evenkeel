@@ -3,12 +3,13 @@ from datetime import date
 import pytest
 
 from plainsight import ai, ask, households, money
+from plainsight import overview
 
 
 @pytest.fixture(scope="module")
 def maya():
     h = households.build("maya", date(2026, 11, 22))
-    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
 
 @pytest.fixture(autouse=True)
@@ -116,7 +117,7 @@ def test_cancel_answer_is_chinese_for_chinese_questions(maya):
 @pytest.fixture(scope="module")
 def diego():
     h = households.build("diego", date(2026, 11, 22))
-    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
 
 @pytest.mark.parametrize("q", [
@@ -361,7 +362,7 @@ def test_llm_client_speaks_openai_compatible_json(monkeypatch):
 @pytest.mark.parametrize("persona", ["maya", "diego", "priya"])
 def test_every_follow_up_is_answerable(persona):
     h = households.build(persona, date(2026, 11, 22))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     seen, queue = set(), list(ask.SUGGESTIONS)
     while queue and len(seen) < 60:
         q = queue.pop(0)

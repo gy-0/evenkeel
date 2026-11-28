@@ -5,6 +5,8 @@ from datetime import date, timedelta
 import pytest
 
 from plainsight import digest, households, money, plan, review
+from plainsight import overview
+from plainsight import safe
 
 
 def _acct(id, currency="USD", subtype="checking", balance=100_000, available=None, name=None):
@@ -40,7 +42,7 @@ def test_a_bill_on_the_1st_and_15th_is_twice_a_month_not_every_two_weeks():
 def test_twice_a_month_bills_are_counted_on_their_real_days_in_the_next_30():
     days = [date(2026, 8, 1), date(2026, 8, 15), date(2026, 9, 1), date(2026, 9, 15)]
     txns = [_txn(f"d{i}", "chk", d, -10_000, "RIVER DAYCARE") for i, d in enumerate(days)]
-    o = money.overview([_acct("chk")], txns, [], "USD", date(2026, 9, 30))
+    o = overview.build([_acct("chk")], txns, [], "USD", date(2026, 9, 30))
     assert [u["next_date"] for u in o["upcoming"]] == ["2026-10-01", "2026-10-15"]
     assert o["cash"]["due_30_cents"] == 20_000
     assert review.YEARLY_MULT[o["recurring"][0]["cadence"]] == 24
@@ -92,7 +94,7 @@ def test_a_fortnight_with_one_shifted_date_is_not_mistaken_for_twice_a_month():
 
 def test_a_semi_monthly_paycheck_is_predicted_on_its_calendar_days():
     h = households.build("priya", date(2026, 11, 27))             # paid on the 15th and the last day of the month
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     home = [t for t in o["transactions"] if t["currency"] == o["currency"] and not t.get("pending")]
     pays = plan.paychecks(home, date(2026, 11, 27))
     assert [(p["cadence"], p["next_date"]) for p in pays] == [("twice a month", "2026-11-30")]
@@ -122,7 +124,7 @@ def test_a_yearly_stream_that_missed_its_year_is_not_predicted():
     assert "Lapsed Domain" not in rec
     assert rec["Car Registration"]["next_date"] == "2027-02-01"
     assert "Late Renewal" in rec
-    o = money.overview([_acct("chk")], [], [{"id": "i", "name": "Bank"}], "USD", as_of, streams)
+    o = overview.build([_acct("chk")], [], [{"id": "i", "name": "Bank"}], "USD", as_of, streams)
     assert "Lapsed Domain" not in [r["merchant"] for r in o["recurring"]]
 
 
@@ -136,7 +138,7 @@ def test_monthly_streams_keep_their_grace():
 # --- B3: idle-cash advice counts spendable cash, as safe to spend does --------------------------------------------
 
 def _idle(accounts, essentials=100_000):
-    o = money.overview(accounts, [], [], "USD", date(2026, 11, 27))
+    o = overview.build(accounts, [], [], "USD", date(2026, 11, 27))
     return o, review._idle_cash(o, essentials)
 
 
@@ -166,7 +168,7 @@ def _self_employed(tax_account):
     txns = [_txn("i1", "chk", date(2026, 10, 15), 300_000, "STRIPE TRANSFER - ACME STUDIO", "INCOME", "INCOME_OTHER_INCOME"),
             _txn("i2", "chk", date(2026, 11, 15), 300_000, "STRIPE TRANSFER - ACME STUDIO", "INCOME", "INCOME_OTHER_INCOME")]
     accounts = [_acct("chk", balance=900_000, available=900_000), tax_account]
-    return money.overview(accounts, txns, [], "USD", as_of, settings={"tax": {"self_employed": True, "rate_pct": 25}})
+    return overview.build(accounts, txns, [], "USD", as_of, settings={"tax": {"self_employed": True, "rate_pct": 25}})
 
 
 def test_tax_held_in_another_currency_is_not_counted():
@@ -186,12 +188,12 @@ def test_tax_held_in_the_same_currency_still_counts():
 def test_recomputing_for_hidden_bills_keeps_currencies_apart():
     o = _self_employed(_acct("tax-cad", "CAD", "savings", 100_000, 100_000, name="Tax savings"))
     home = [t for t in o["transactions"] if t["currency"] == "USD"]
-    again = money.safe_for(o, home, hidden={"chk|SOMETHING HIDDEN"})
+    again = safe.safe_for(o, home, hidden={"chk|SOMETHING HIDDEN"})
     assert again["tax_held_cents"] == 0 and again["tax_cents"] == 150_000
     # A card in another currency is not a bill in this one either.
     card = {**_acct("visa-cad", "CAD", "credit card", 80_000), "type": "credit"}
     pay = _txn("p1", "visa-cad", date(2026, 11, 10), 40_000, "PAYMENT THANK YOU", "LOAN_PAYMENTS", "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT")
-    direct = money.safe_to_spend(date(2026, 11, 26), 900_000, [], [pay], 0, False, [*o["accounts"], {**card, "group": "credit"}], currency="USD")
+    direct = safe.safe_to_spend(date(2026, 11, 26), 900_000, [], [pay], 0, False, [*o["accounts"], {**card, "group": "credit"}], currency="USD")
     assert direct["bills_cents"] == 0 and direct["tax_held_cents"] == 0
 
 
@@ -201,7 +203,7 @@ WEEK = date(2026, 11, 16)
 
 
 def _digest(txns, accounts=None):
-    o = money.overview(accounts or [_acct("chk")], txns, [], "USD", date(2026, 11, 26))
+    o = overview.build(accounts or [_acct("chk")], txns, [], "USD", date(2026, 11, 26))
     return o, digest.render_digest(o, WEEK)["text"].splitlines()[1]
 
 
@@ -256,7 +258,7 @@ def test_mean_cents_rounds_half_up_in_integers():
 def test_a_category_average_is_the_same_cent_on_every_screen():
     rows = [("2026-07-01", -100_000), ("2026-08-03", -100_000), ("2026-09-03", -100_000), ("2026-10-03", -210_000), ("2026-11-03", -300_000)]
     txns = [_txn(f"g{i}", "chk", d, c, "CITY PERMIT OFFICE", "GOVERNMENT_AND_NON_PROFIT") for i, (d, c) in enumerate(rows)]
-    o = money.overview([_acct("chk")], txns, [], "USD", date(2026, 11, 27))
+    o = overview.build([_acct("chk")], txns, [], "USD", date(2026, 11, 27))
     assert o["spending"]["prior_months"] == ["2026-08", "2026-09", "2026-10"]
     home = next(c for c in o["spending"]["categories"] if c["id"] == "GOVERNMENT_AND_NON_PROFIT")
     brief = next(m for m in o["review"]["months"] if m["month"] == "2026-11")
@@ -268,7 +270,7 @@ def test_a_category_average_is_the_same_cent_on_every_screen():
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
 def test_demo_category_averages_agree_between_home_and_the_monthly_brief(pid):
     h = households.build(pid, date(2026, 11, 27))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     home = {c["id"]: c["prior_avg_cents"] for c in o["spending"]["categories"]}
     brief = next(m for m in o["review"]["months"] if m["month"] == o["spending"]["month"])
     movers = brief["movers_up"] + brief["movers_down"]
@@ -311,7 +313,7 @@ def test_the_card_payment_safe_to_spend_sets_aside_is_also_in_the_forecast():
     30-day balance line used to leave it out, so the "lowest point" on screen was a card payment too high."""
     from plainsight import households, plan
     h = households.build("maya", date(2026, 11, 27))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     safe = o["cash"]["safe"]
     held = [b for b in safe["bills"] if b["kind"] == "card_payment"]
     assert len(held) == 1 and held[0]["cents"] > 0
@@ -338,7 +340,7 @@ def test_a_card_with_no_balance_or_no_payment_habit_adds_nothing_to_the_forecast
     for a in h["accounts"]:
         if a.get("type") == "credit":
             a["balance_cents"] = 0
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     assert [e for d in o["forecast"]["days"] for e in d["events"] if e["kind"] == "card_payment"] == []
 
 
@@ -347,7 +349,7 @@ def test_the_forecast_and_safe_to_spend_agree_on_card_payments_for_every_demo_ho
     for persona in ("maya", "diego", "priya"):
         for day in (date(2026, 11, 3), date(2026, 11, 14), date(2026, 11, 27), date(2026, 12, 9), date(2026, 12, 31), date(2027, 2, 28)):
             h = households.build(persona, day)
-            o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+            o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
             end = o["forecast"]["days"][-1]["date"]
             held = sorted((b["date"], b["cents"]) for b in o["cash"]["safe"]["bills"] if b["kind"] == "card_payment" and day.isoformat() < b["date"] <= end)
             shown = sorted((d["date"], -e["cents"]) for d in o["forecast"]["days"] for e in d["events"] if e["kind"] == "card_payment")

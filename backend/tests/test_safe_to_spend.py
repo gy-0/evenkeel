@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 from plainsight import advisor, alerts, ask, households, money
 from plainsight.app import app
 from plainsight.explain import money as fmt
+from plainsight import overview
+from plainsight import safe
 
 AS_OF = date(2026, 11, 26)
 HOUSEHOLDS = ("maya", "diego", "priya")
@@ -15,7 +17,7 @@ HOUSEHOLDS = ("maya", "diego", "priya")
 
 def build(pid: str, **settings) -> dict:
     h = households.build(pid, AS_OF)
-    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings=settings or None)
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings=settings or None)
 
 
 @pytest.fixture(scope="module")
@@ -61,7 +63,7 @@ def tiny(days: int = 200, *, income: list[tuple[int, int]] | None = None, wages:
     if tax_account:
         accounts.append({"id": "tax", "name": "Tax savings", "mask": "0002", "type": "depository", "subtype": "savings", "balance_cents": tax_account,
                          "available_cents": tax_account, "currency": "USD", "institution_id": "b"})
-    return money.overview(accounts, txns, [{"id": "b", "name": "Bank"}], "USD", AS_OF, settings=settings or None)
+    return overview.build(accounts, txns, [{"id": "b", "name": "Bank"}], "USD", AS_OF, settings=settings or None)
 
 
 # --- the definition ----------------------------------------------------------------------------------------------
@@ -155,11 +157,11 @@ def test_tax_rate_setting_and_detection_default():
 
 
 def test_settings_are_validated():
-    assert money.clean_tax({"self_employed": "yes", "rate_pct": 99}) == {"self_employed": None, "rate_pct": 25}
-    assert money.clean_tax({"self_employed": True, "rate_pct": 30.0}) == {"self_employed": True, "rate_pct": 30}
-    assert money.clean_tax(None) is None and money.clean_tax({"rate_pct": True})["rate_pct"] == 25
-    assert money.clean_cushion_months(2.3) == 2.5 and money.clean_cushion_months(0) == 0
-    assert money.clean_cushion_months(7) is None and money.clean_cushion_months(-1) is None and money.clean_cushion_months(True) is None
+    assert safe.clean_tax({"self_employed": "yes", "rate_pct": 99}) == {"self_employed": None, "rate_pct": 25}
+    assert safe.clean_tax({"self_employed": True, "rate_pct": 30.0}) == {"self_employed": True, "rate_pct": 30}
+    assert safe.clean_tax(None) is None and safe.clean_tax({"rate_pct": True})["rate_pct"] == 25
+    assert safe.clean_cushion_months(2.3) == 2.5 and safe.clean_cushion_months(0) == 0
+    assert safe.clean_cushion_months(7) is None and safe.clean_cushion_months(-1) is None and safe.clean_cushion_months(True) is None
 
 
 def test_cushion_rules():
@@ -189,7 +191,7 @@ def test_thin_history_is_provisional():
     assert thin["provisional"] and thin["history_days"] == 26
     assert "26 days" in thin["provisional_reason"] and "26 天" in thin["provisional_reason_zh"]
     assert not tiny()["cash"]["safe"]["provisional"]
-    empty = money.overview([], [], [], "USD", AS_OF)["cash"]["safe"]
+    empty = overview.build([], [], [], "USD", AS_OF)["cash"]["safe"]
     assert empty["provisional"] and empty["provisional_reason"] and empty["provisional_reason_zh"] and empty["cents"] == 0
 
 
@@ -200,7 +202,7 @@ def test_ignored_bills_leave_the_number(homes):
     hidden = build("maya", hidden=[key])["cash"]["safe"]
     assert hidden["cents"] == o["cash"]["safe"]["cents"] + rent["amount_cents"]
     # A caller passing its own ignore list gets the same answer as an overview built with it.
-    assert money.safe_for(o, home_txns(o), {key})["cents"] == hidden["cents"]
+    assert safe.safe_for(o, home_txns(o), {key})["cents"] == hidden["cents"]
     r = ask.answer("How much can I safely spend?", o, hidden=[key])
     assert r["headline"] == fmt(hidden["cents"])
 
@@ -216,7 +218,7 @@ def test_home_forecast_purchase_and_rules_agree(homes, pid):
     until_en, until_zh = ask._day(s["until"]), ask.zh_day(date.fromisoformat(s["until"]))
     assert o["forecast"]["safe_cents"] == s["cents"] and o["forecast"]["safe_until"] == s["until"]
     # The purchase check.
-    a = advisor.purchase(o, home_txns(o), 30_000)
+    a = advisor.purchase(o, home_txns(o), 30_000, safe=safe.safe_for(o, home_txns(o)))
     assert a["data"]["safe"] == s["cents"] and {"label": f"Safe to spend until {until_en}", "value": m(s["cents"])} in a["facts"]
     # Ask's rules, English and Chinese.
     for q in ("How much can I safely spend?", "How much is left after taxes?"):
@@ -242,14 +244,14 @@ def test_purchase_verdict_follows_the_safe_number(homes, pid):
     txns = home_txns(o)
     room = s["cash_cents"] - s["bills_cents"] - s["tax_cents"]
     if s["cents"] > 100:
-        within = advisor.purchase(o, txns, s["cents"] - 100)
+        within = advisor.purchase(o, txns, s["cents"] - 100, safe=safe.safe_for(o, txns))
         assert within["verdict"] not in ("stretch", "tight", "no") and not within["data"]["dips"]
     if room > s["cents"] + 200:
-        over = advisor.purchase(o, txns, s["cents"] + 100)
+        over = advisor.purchase(o, txns, s["cents"] + 100, safe=safe.safe_for(o, txns))
         assert over["verdict"] == "stretch" and over["data"]["dips"] and "cushion" in over["answer"]
-    tight = advisor.purchase(o, txns, room + 100)
+    tight = advisor.purchase(o, txns, room + 100, safe=safe.safe_for(o, txns))
     assert tight["verdict"] == "tight" and "bills due by" in tight["answer"]
-    assert advisor.purchase(o, txns, s["cash_cents"] + 100)["verdict"] == "no"
+    assert advisor.purchase(o, txns, s["cash_cents"] + 100, safe=safe.safe_for(o, txns))["verdict"] == "no"
 
 
 def test_a_cushion_cash_cant_fill_means_zero_not_negative(homes):
@@ -271,7 +273,7 @@ def test_alert_when_bills_before_payday_are_more_than_cash():
         tx.append({"id": f"p{k}", "account_id": "c", "date": pay.isoformat(), "name": "PAYROLL ACME", "amount_cents": 300000, "category": "INCOME", "pending": False})
         rent = AS_OF - timedelta(days=30 * k + 25)
         tx.append({"id": f"r{k}", "account_id": "c", "date": rent.isoformat(), "name": "RENT E-TRANSFER LANDLORD", "amount_cents": -160000, "category": "RENT_AND_UTILITIES", "pending": False})
-    o = money.overview(accts, tx, [], "CAD", AS_OF)
+    o = overview.build(accts, tx, [], "CAD", AS_OF)
     s = o["cash"]["safe"]
     assert s["shortfall"] and s["cents"] == 10000 - s["bills_cents"] - s["tax_cents"] < 0 and s["cushion_cents"] == 0
     alert = next(a for a in alerts.compute(o) if a["kind"] == "safe_short")
@@ -327,7 +329,7 @@ def thin(pid: str, days: int) -> dict:
     h = households.build(pid, AS_OF)
     cut = (AS_OF - timedelta(days=days)).isoformat()
     txns = [t for t in h["transactions"] if t["date"] >= cut]
-    return money.overview(h["accounts"], txns, h["institutions"], h["currency"], h["as_of"])
+    return overview.build(h["accounts"], txns, h["institutions"], h["currency"], h["as_of"])
 
 
 @pytest.mark.parametrize("pid", HOUSEHOLDS)
@@ -405,12 +407,12 @@ def test_assumed_bill_is_dropped_once_confirmed():
 def test_hidden_setting_hides_assumed_bills_too():
     o = thin("maya", 30)
     rent = next(b for b in o["assumed_bills"] if "RIVERSIDE" in b["merchant"].upper())
-    before = money.apply_safe(o, home_txns(o))["bills_cents"]
+    before = safe.apply_safe(o, home_txns(o))["bills_cents"]
     key = f'{rent["account_id"]}|{rent["merchant"]}'
     o2 = thin("maya", 30)
-    s_hidden = money.apply_safe(o2, home_txns(o2), hidden={key})
+    s_hidden = safe.apply_safe(o2, home_txns(o2), hidden={key})
     assert all(b["merchant"] != rent["merchant"] for b in s_hidden["bills"])
-    assert s_hidden["bills_cents"] == before - sum(b["cents"] for b in money.apply_safe(thin("maya", 30), home_txns(thin("maya", 30)))["bills"] if b["merchant"] == rent["merchant"])
+    assert s_hidden["bills_cents"] == before - sum(b["cents"] for b in safe.apply_safe(thin("maya", 30), home_txns(thin("maya", 30)))["bills"] if b["merchant"] == rent["merchant"])
 
 
 # --- Card payments are cash going out ---------------------------------------------------------------------------

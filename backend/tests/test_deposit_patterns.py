@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 
 from plainsight import ask, households, money, plan
+from plainsight import overview
 
 AS_OF = date(2026, 11, 22)
 
@@ -73,7 +74,7 @@ def test_irregular_deposits_are_not_given_a_false_next_date():
 @pytest.fixture(scope="module")
 def priya_with_government():
     h = households.build("priya", AS_OF)
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     o = deepcopy(o)
     o["transactions"].extend(government_deposits())
     return o

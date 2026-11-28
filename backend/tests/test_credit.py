@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from plainsight import credit, households, money
+from plainsight import overview
 
 AS_OF = date(2026, 11, 27)
 
@@ -25,7 +26,7 @@ def owner_like() -> dict:
         {"id": "n1", "account_id": "td", "date": d(30), "name": "NSF FEE", "amount_cents": -4800, "category": "BANK_FEES", "subcategory": "BANK_FEES_INSUFFICIENT_FUNDS"},
         {"id": "g1", "account_id": "visa", "date": d(3), "name": "GROCERY", "amount_cents": -9000, "category": "FOOD_AND_DRINK"},
     ]
-    return money.overview(accts, [{**t, "pending": False} for t in tx], [{"id": "td", "name": "TD"}, {"id": "sc", "name": "Scotiabank"}], "CAD", AS_OF)
+    return overview.build(accts, [{**t, "pending": False} for t in tx], [{"id": "td", "name": "TD"}, {"id": "sc", "name": "Scotiabank"}], "CAD", AS_OF)
 
 
 def test_owner_like_debts_get_a_clear_honest_checkup():
@@ -48,26 +49,26 @@ def test_an_overdraft_line_is_not_a_card_and_cards_without_limits_are_not_guesse
     o = owner_like()
     assert {r["name"] for r in o["credit"]["cards"]} == {"Scotia Visa", "TD Mastercard"}
     accts = [{"id": "v", "name": "Card", "type": "credit", "balance_cents": 5000, "limit_cents": None, "currency": "CAD"}]
-    c = money.overview(accts, [], [], "CAD", AS_OF)["credit"]
+    c = overview.build(accts, [], [], "CAD", AS_OF)["credit"]
     assert c["cards"][0]["utilization"] is None and c["utilization"] is None and c["actions"] == []
 
 
 def test_no_card_means_start_building():
     accts = [{"id": "c", "name": "Chequing", "type": "depository", "balance_cents": 50000, "currency": "CAD"}]
-    c = money.overview(accts, [], [], "CAD", AS_OF)["credit"]
+    c = overview.build(accts, [], [], "CAD", AS_OF)["credit"]
     assert c["factors"][0]["id"] == "no_card" and "secured card" in c["factors"][0]["detail"] and "担保信用卡" in c["factors"][0]["detail_zh"]
 
 
 def test_tiny_paydowns_are_not_suggested():
     h = households.build("diego", AS_OF)
-    c = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])["credit"]
+    c = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])["credit"]
     assert all(a["cents"] >= 500 for a in c["actions"])
 
 
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
 def test_demo_households_have_a_checkup(pid):
     h = households.build(pid, AS_OF)
-    c = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])["credit"]
+    c = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])["credit"]
     assert c["cards"] and c["utilization"] is not None and c["factors"]
 
 

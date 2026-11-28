@@ -36,6 +36,8 @@ STATIC = Path(env("STATIC") or next(
 ))
 
 from . import auth as _auth, billing as _billing, jobs as _jobs, me as _me  # noqa: E402
+from . import overview
+from . import safe
 app.include_router(_auth.router)
 app.include_router(_me.router)
 app.include_router(_jobs.router)
@@ -210,7 +212,7 @@ def demo_snapshot(persona_id: str, response: Response):
     hit = _DEMO_SNAPSHOTS.get(key)
     if hit is None:
         h = households.build(persona_id)
-        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
         insts = {i["id"]: i for i in o["institutions"]}
         rows = []
         for a in o["accounts"]:
@@ -318,7 +320,7 @@ def demo_ask_examples(persona_id: str, response: Response, lang: str = "en"):
     hit = _DEMO_EXAMPLES.get(key)
     if hit is None:
         h = households.build(persona_id)
-        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
         # The afford examples ride on the fictional household's own memory: turn 3 in this same rotation is the
         # user asking it to remember the baby, so the note here is the feature working inside one honest fiction.
         baby = "我三月份要生宝宝" if lang == "zh" else "I'm expecting a baby in March"
@@ -373,7 +375,7 @@ class OverviewRequest(BaseModel):
     cushion_months: float | None = Field(default=None, ge=0, le=6)
 
     def safe_settings(self) -> dict:
-        return {"hidden": list(self.hidden), "tax": money.clean_tax(self.tax), "cushion_months": money.clean_cushion_months(self.cushion_months)}
+        return {"hidden": list(self.hidden), "tax": safe.clean_tax(self.tax), "cushion_months": safe.clean_cushion_months(self.cushion_months)}
 
 
 class TokenRequest(BaseModel):
@@ -463,7 +465,7 @@ def plaid_remove(req: RemoveRequest):
 
 
 @app.post("/api/overview")
-def overview(req: OverviewRequest):
+def overview_route(req: OverviewRequest):
     return build_overview(req)
 
 
@@ -518,7 +520,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                 from datetime import timedelta
                 cut = (h["as_of"] - timedelta(days=demo_days)).isoformat()
                 h["transactions"] = [t for t in h["transactions"] if t["date"] >= cut]
-            o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings=req.safe_settings())
+            o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings=req.safe_settings())
             o["source"] = {"kind": "demo", "persona": synthetic.PERSONAS[req.persona_id].__dict__}
         elif req.source == "csv":
             txns, notes, meta = csvimport.parse(req.csv_text or "")
@@ -531,7 +533,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                 cat, sub = money.categorize(t.description, t.amount_cents)
                 rows.append({"id": t.id, "account_id": "csv", "date": t.date.isoformat(), "name": t.description, "merchant": None,
                              "amount_cents": t.amount_cents, "category": cat, "subcategory": sub, "pending": False})
-            o = money.overview([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, clock.today(),
+            o = overview.build([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, clock.today(),
                                settings=req.safe_settings())
             o["source"] = {"kind": "csv", "balance_known": bal is not None, "notes": notes[:5]}
         else:
@@ -588,7 +590,7 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
         insts.append({**base, "accounts": len(a)})
     if edit:
         edit(rows)
-    o = money.overview(accounts, rows, insts, money.primary_currency(accounts), as_of or clock.today(), streams, settings=settings)
+    o = overview.build(accounts, rows, insts, money.primary_currency(accounts), as_of or clock.today(), streams, settings=settings)
     o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
     return o
 

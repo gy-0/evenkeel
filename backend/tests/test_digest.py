@@ -2,11 +2,12 @@
 from datetime import date, timedelta
 
 from plainsight import digest, households, money
+from plainsight import overview
 
 
 def _overview():
     h = households.build("maya", date(2026, 11, 22))
-    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
 
 def test_digest_numbers_are_the_overviews_numbers():

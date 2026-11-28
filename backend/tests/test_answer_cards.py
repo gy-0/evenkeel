@@ -7,6 +7,7 @@ from datetime import date
 import pytest
 
 from plainsight import ai, ask, households, money
+from plainsight import overview
 
 AS_OF = date(2026, 11, 26)
 
@@ -14,7 +15,7 @@ AS_OF = date(2026, 11, 26)
 @pytest.fixture(scope="module")
 def maya():
     h = households.build("maya", AS_OF)
-    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
 
 @pytest.fixture(autouse=True)

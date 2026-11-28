@@ -9,11 +9,10 @@ transactions; the wording is built from the figures, and the language model (if 
 from __future__ import annotations
 
 import statistics
-from collections import defaultdict
 from datetime import date, timedelta
 
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, safe_for, is_income
+from .money import CATEGORY_NAMES, counts_as_flow, is_income
 
 ESSENTIAL = {"RENT_AND_UTILITIES", "LOAN_PAYMENTS", "MEDICAL", "GENERAL_SERVICES", "GOVERNMENT_AND_NON_PROFIT", "TRANSPORTATION", "BANK_FEES"}
 SUB_NAMES = {"FOOD_AND_DRINK_GROCERIES": "groceries", "FOOD_AND_DRINK_RESTAURANT": "eating out"}
@@ -119,8 +118,8 @@ def day(iso: str) -> str:
 
 
 def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None, sub: str | None = None,
-             what: str | None = None, safe: dict | None = None) -> dict:
-    """Weigh one purchase against the one safe-to-spend number (money.safe_to_spend), never against a figure of its
+             what: str | None = None, *, safe: dict) -> dict:
+    """Weigh one purchase against the one safe-to-spend number (safe.safe_to_spend), never against a figure of its
     own: more than the cash is "no"; more than cash after the bills and tax due before the next income is "tight";
     more than what's safe to spend (so it eats into the cushion) is "stretch"; within it, the planner's judgement
     (splurge, big, yes, comfortably) comes from habits. Returns verdict, headline, answer, facts and reasons."""
@@ -128,7 +127,7 @@ def purchase(o: dict, txns: list[dict], amount: int, category: str | None = None
     m = lambda c: fmt(c, cur)  # noqa: E731
     as_of = date.fromisoformat(o["as_of"])
     p = profile(o, txns)
-    s = safe or safe_for(o, txns)
+    s = safe  # the caller passes safe.safe_for(...): this module sits below safe-to-spend
     cash = s["cash_cents"]
     bills, tax, cushion, safe_cents = s["bills_cents"], s["tax_cents"], s["cushion_cents"], s["cents"]
     room = cash - bills - tax  # after everything already spoken for before the next income

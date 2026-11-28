@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from plainsight.app import app
 from plainsight.merchants import info
+from plainsight import overview
 
 
 def test_overview_lists_merchant_sites_matching_the_merchant_endpoint():
@@ -41,7 +42,7 @@ def test_a_real_bank_feed_merchant_gets_its_website_from_plaid_not_our_name_tabl
          {"transaction_id": "t3", "account_id": "a1", "date": "2026-11-18", "name": "CORNER STORE 22", "merchant_name": None, "amount": 4,
           "counterparties": [{"name": "TD", "type": "financial_institution", "website": "td.com"}],
           "personal_finance_category": {"primary": "GENERAL_MERCHANDISE", "detailed": "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE"}}])
-    o = money.overview(accts, rows, [], "CAD", _d(2026, 11, 27))
+    o = overview.build(accts, rows, [], "CAD", _d(2026, 11, 27))
     sites = o["merchant_sites"]
     assert sites["Joe's Pizza"]["website"] == "https://joespizza.ca"       # Plaid's site, though our table doesn't know it
     assert sites["lululemon"]["domain"] == "lululemon.com"

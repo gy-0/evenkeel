@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from plainsight import alerts, households, money, webpush
 from tests.test_me import client, fake_plaid, sign_in  # noqa: F401  (fixtures)
+from plainsight import overview
 
 
 def test_push_payload_decrypts_like_a_browser_would():
@@ -31,7 +32,7 @@ def test_vapid_key_roundtrip(monkeypatch):
 
 def test_alerts_from_a_demo_household():
     h = households.build("maya")
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     monday = date.fromisoformat(o["as_of"]) - timedelta(days=date.fromisoformat(o["as_of"]).weekday())
     kinds = {a["kind"] for a in alerts.compute(o, monday)}
     assert "weekly" in kinds
@@ -43,7 +44,7 @@ def test_attention_surfaces_real_warning_insights():
     expected = {"maya": {"price_up"}, "diego": {"price_up", "spend_pace"}, "priya": {"price_up", "spend_pace"}}
     for pid, wanted in expected.items():
         h = households.build(pid, date(2026, 11, 25))  # pinned: the synthetic history changes with the date it is built for
-        o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
         assert wanted <= {a["kind"] for a in alerts.compute(o)}
 
 
@@ -157,7 +158,7 @@ def test_push_subscribe_blocks_ssrf_and_invalid_keys(client):  # noqa: F811
 
 def test_alerts_skip_hidden_price_rises_and_foreign_currency():
     h = households.build("maya")
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     netflix = next(r for r in o["recurring"] if "netflix" in r["merchant"].lower())
     hidden_key = f"{netflix['account_id']}|{netflix['merchant']}"
     with_hidden = alerts.compute({**o, "prefs": {"hidden": [hidden_key]}})

@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from . import advisor, ai
 from .config import env
 from .ask import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, parse_rules, window
-from .money import safe_for
+from .safe import safe_for
 from .explain import NUM, money as fmt
 
 PERIOD_ENUM = list(PERIODS)

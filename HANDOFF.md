@@ -40,7 +40,7 @@ Ask's AI sees real merchant, account and bank names, so answers can name the mer
 
 ### What changed today
 - **Positioning:** for everyone in the US and Canada. One honest number: "Safe to spend until money comes in next" (EN headline "Know what's safe to spend.", ZH "能花多少，一眼就知道。"). The "pay yourself a paycheck" metaphor is gone.
-- **One number:** `money.safe_to_spend` → `overview.cash.safe` (cash − bills before next predicted income − tax set aside for the self-employed − cushion of 1–2 months, user-adjustable). Home, Ask (rules and agent tool `safe_to_spend`), purchase check, forecast and alerts all read it; `cash.free_cents` mirrors it. No per-day figure when the next income can't be predicted.
+- **One number:** `safe.safe_to_spend` → `overview.cash.safe` (cash − bills before next predicted income − tax set aside for the self-employed − cushion of 1–2 months, user-adjustable). Home, Ask (rules and agent tool `safe_to_spend`), purchase check, forecast and alerts all read it; `cash.free_cents` mirrors it. No per-day figure when the next income can't be predicted.
 - **IA:** four destinations: Today, Money (accounts, transactions, bills, months), Plan (cushion & taxes, goals, debt & idle cash, all moves), Ask. Settings and Privacy sit in the "me" menu. The Paycheck page is deleted; old `?tab=` links redirect (`AppShell.route()`).
 - **Landing:** rewritten; about 3,400px on desktop; the competitor table and every competitor or AI-vendor name are gone; one calculator; new `og.png`.
 - **Chinese:** in-app pages, the ⌘K palette and backend-generated brief sentences have ZH; `e2e/i18n.spec.ts` guards it.

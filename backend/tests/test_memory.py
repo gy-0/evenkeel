@@ -5,11 +5,12 @@ import pytest
 
 from plainsight import agent, ask, households, memory, money
 from plainsight.memory import clean_fact, clean_list, remember_fact
+from plainsight import overview
 
 
 def build(persona):
     h = households.build(persona, date(2026, 11, 26))
-    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
 
 def test_clean_fact_shape():
@@ -130,10 +131,10 @@ def test_memory_reaches_the_model_prompt(maya=None):
     """The user's facts are in the system prompt as context, as they wrote them."""
     import json
     from datetime import date as _date
-    from plainsight import agent, ai, households, money as money_mod
+    from plainsight import agent, ai, households, overview
 
     h = households.build("maya", _date(2026, 11, 22))
-    o = money_mod.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
     import pytest as _pytest
     seen = []
@@ -162,10 +163,10 @@ def test_memory_reaches_the_model_prompt(maya=None):
 def test_memory_reaches_the_model_with_real_names():
     import json
     from datetime import date as _date
-    from plainsight import agent, ai, households, money as money_mod
+    from plainsight import agent, ai, households, overview
 
     h = households.build("maya", _date(2026, 11, 22))
-    o = money_mod.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
     seen = []
 

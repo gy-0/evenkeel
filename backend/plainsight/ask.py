@@ -15,7 +15,8 @@ from datetime import date, timedelta
 
 from . import advisor, ai, plan, widgets
 from .explain import money as fmt
-from .money import CATEGORY_NAMES, counts_as_flow, is_income, merchant_key, pretty_merchant, safe_for
+from .money import CATEGORY_NAMES, counts_as_flow, is_income, merchant_key, pretty_merchant
+from .safe import safe_for
 
 INTENTS = ("spending", "afford", "health", "credit", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
@@ -426,7 +427,7 @@ def _txn_out(t: dict) -> dict:
 
 def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True,
            memory: list[dict] | None = None) -> dict:
-    """Answer one question from an overview dict (money.overview output).
+    """Answer one question from an overview dict (overview.build output).
 
     With a language model configured, the tool-calling agent answers; if it fails, the model only routes the
     question; without a model, rules do. Every number comes from the same calculations either way.
@@ -670,7 +671,7 @@ def localize_purchase_zh(a: dict, q: Query, cur: str) -> dict:
 
 
 def safe_answer(sf: dict, cur: str, zh: bool, question: str = "") -> dict:
-    """The answer to "how much can I spend / what's left after tax", built only from money.safe_to_spend."""
+    """The answer to "how much can I spend / what's left after tax", built only from safe.safe_to_spend."""
     m = lambda c: fmt(c, cur)  # noqa: E731
     until = date.fromisoformat(sf["until"])
     ni = sf.get("next_income")

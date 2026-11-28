@@ -3,11 +3,12 @@ from datetime import date, timedelta
 
 from plainsight import alerts, households, money
 from plainsight.money import is_income
+from plainsight import overview
 
 
 def build(persona="maya"):
     h = households.build(persona, date(2026, 11, 26))
-    return money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"]), h
+    return overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"]), h
 
 
 def test_is_income_defaults_to_bank_filing():
@@ -34,7 +35,7 @@ def test_corrected_income_leaves_monthly_income_and_tax_base():
     for t in h["transactions"]:
         if t["amount_cents"] > 0 and t["category"] == "INCOME":
             t["_income"] = False
-    o2 = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o2 = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     assert sum(f["income_cents"] for f in o2["cash_flow"]) == 0
     assert before > 0
 
@@ -64,7 +65,7 @@ def test_self_employment_subcategories_never_in_tax_base():
         {"id": "fx2", "account_id": o["accounts"][0]["id"], "date": (as_of - timedelta(days=6)).isoformat(), "name": "IRS TREAS REFUND",
          "merchant": "", "amount_cents": 30000, "category": "INCOME", "subcategory": "INCOME_TAX_REFUND", "pending": False},
     ]
-    from plainsight.money import _self_employment_income
+    from plainsight.safe import _self_employment_income
     assert not _self_employment_income(fake[0]) and not _self_employment_income(fake[1])
     assert not is_income(fake[1])   # refunds never count as income at all
 

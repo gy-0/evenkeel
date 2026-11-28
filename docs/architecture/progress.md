@@ -8,18 +8,23 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   deleted 4 `*Classic` components and `useNext`, renamed the `*Next` components to plain names, fixed stale
   "preview" comments. −245 lines. Guard: `frontend/scripts/check-architecture.mjs` in `npm run build`.
   Frontend 166/166.
+- **Batch 2 · layered domain (ADR-002).** `money.py` was primitives + safe to spend + overview assembly, importing
+  upward through in-function imports (cycle money ↔ advisor/plan/review/credit). Now `money` ← `advisor/plan/review/
+  credit` ← `safe` (the one definition) ← `overview` (`overview.build`). `advisor.purchase` takes `safe=` from its
+  caller. Guard: `backend/tests/test_architecture.py` (no new cycles incl. late imports, known-cycle list only
+  shrinks, money imports nothing above it, only safe.py defines safe to spend). Backend 700, frontend 166.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
 |---|---|---|---|---|
 | 1 | UI | ~~`useNext()` is always true: 19 dead `!next` branches, 4 `*Classic` components, a flag API | Fold every branch to the live path, delete the classic components and `useNext`~~ | done (batch 1) |
-| 2 | Domain | Cycle money ↔ advisor/plan/review/credit (hidden by in-function imports): `money.py` both computes primitives and assembles the overview | Move overview assembly into its own module that sits above money; money imports nothing above it | todo |
+| 2 | Domain | ~~Cycle money ↔ advisor/plan/review/credit (hidden by in-function imports): `money.py` both computes primitives and assembles the overview | Move overview assembly into its own module that sits above money; money imports nothing above it~~ | done (batch 2) |
 | 3 | Ask | Cycle agent ↔ ask ↔ widgets | Find the shared pieces and give them one owner below both | todo |
 | 4 | HTTP | Cycle app ↔ jobs ↔ me (`me` imports `app`) | Move what `me` borrows from `app` into the service layer | todo |
 | 5 | API | Five error-response helpers (`app.error`, four `_err`) | One `errors.error()`; every route uses it | todo |
 | 6 | Config | `os.environ` read in six modules beside `config.env` | Every setting read through `config`; guard forbids `os.environ` elsewhere | todo |
 | 7 | Formatting | Three money formatters (`explain.money`, `digest._m`, `money._m`) | One formatter | todo |
-| 8 | Guards | Nothing stops cycles or stray env reads from returning | Architecture tests: acyclic import graph (incl. late imports), env/config rule, no flag API | todo |
+| 8 | Guards | (partly done: cycles, money layering, safe-to-spend home, parallel variants, design flags) Nothing stops cycles or stray env reads from returning | Architecture tests: acyclic import graph (incl. late imports), env/config rule, no flag API | todo |
 
 ## Waiting for the owner
 (none yet)

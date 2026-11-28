@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from plainsight import app as app_module, logos
+from plainsight import safe
 
 
 def test_known_names_map_to_domains():

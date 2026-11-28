@@ -199,7 +199,7 @@ export type Forecast = { days: { date: string; cents: number; events: { label: s
   safe_cents?: number | null; safe_until?: string | null };
 /** The member's tax setting. self_employed null = detect from estimated-tax payments. */
 export type TaxSetting = { self_employed: boolean | null; rate_pct: number };
-/** The one "safe to spend until money comes in next" number (backend money.safe_to_spend). cents = cash_cents − bills_cents − tax_cents − cushion_cents. */
+/** The one "safe to spend until money comes in next" number (backend safe.safe_to_spend). cents = cash_cents − bills_cents − tax_cents − cushion_cents. */
 export type SafeToSpend = {
   cents: number;                      // may be negative
   until: string;                      // YYYY-MM-DD: next expected income, else today + 30

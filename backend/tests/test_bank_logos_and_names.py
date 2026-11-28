@@ -5,6 +5,7 @@ import base64
 from fastapi.testclient import TestClient
 
 from plainsight import app as app_module, money, plaid
+from plainsight import overview
 
 client = TestClient(app_module.app)
 
@@ -85,7 +86,7 @@ def test_an_overdraft_counted_as_available_is_not_spendable_cash():
     accts, _ = money.from_plaid({"accounts": [_plaid_acct()]}, [])
     for a in accts:
         a["institution_id"] = "td"
-    o = money.overview(accts, [], [{"id": "td", "name": "TD"}], "CAD", date(2026, 11, 27))
+    o = overview.build(accts, [], [{"id": "td", "name": "TD"}], "CAD", date(2026, 11, 27))
     assert o["cash"]["available_cents"] == 17240           # not 47,240: the $300 overdraft is borrowing
     assert o["cash"]["safe"]["cash_cents"] == 17240
 
@@ -95,7 +96,7 @@ def test_a_pending_payment_still_lowers_spendable_cash():
     accts, _ = money.from_plaid({"accounts": [_plaid_acct(balances={"current": 500.0, "available": 420.0, "iso_currency_code": "CAD"})]}, [])
     for a in accts:
         a["institution_id"] = "td"
-    o = money.overview(accts, [], [{"id": "td", "name": "TD"}], "CAD", date(2026, 11, 27))
+    o = overview.build(accts, [], [{"id": "td", "name": "TD"}], "CAD", date(2026, 11, 27))
     assert o["cash"]["available_cents"] == 42000
 
 

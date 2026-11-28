@@ -80,7 +80,7 @@ backend/   FastAPI, stateless, no database
   plainsight/households.py three synthetic demo households (US and Canada)
 ```
 
-All three sources (Plaid, demo and CSV) normalize into the same accounts and transactions shape and go through one `money.overview()` function. The Plaid access token is sealed server-side and kept in the browser's localStorage, so the server stores nothing. A production build would move tokens to server-side storage behind user accounts.
+All three sources (Plaid, demo and CSV) normalize into the same accounts and transactions shape and go through one `overview.build()` function. The Plaid access token is sealed server-side and kept in the browser's localStorage, so the server stores nothing. A production build would move tokens to server-side storage behind user accounts.
 
 ## Run locally
 

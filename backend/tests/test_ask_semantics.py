@@ -10,6 +10,7 @@ import pytest
 
 from plainsight import agent, ai, ask, households, money
 from plainsight.explain import money as fmt
+from plainsight import overview
 
 AS_OF = date(2026, 11, 26)
 
@@ -19,7 +20,7 @@ def homes() -> dict:
     out = {}
     for pid in ("maya", "diego", "priya"):
         h = households.build(pid, AS_OF)
-        out[pid] = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+        out[pid] = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     return out
 
 
@@ -83,7 +84,7 @@ def test_rules_quote_the_safe_number(homes, pid, question, lang, kind):
 
 def test_after_tax_answer_without_self_employment_says_no_tax_is_set_aside(homes):
     h = households.build("maya", AS_OF)
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings={"tax": {"self_employed": False}})
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"], settings={"tax": {"self_employed": False}})
     s = o["cash"]["safe"]
     en = ask.answer("How much is left after taxes?", o, use_llm=False)
     zh = ask.answer("我下个月交完税还剩多少钱？", o, use_llm=False)
@@ -97,7 +98,7 @@ def test_provisional_numbers_say_so_in_both_languages():
                  "available_cents": 200_000, "currency": "USD", "institution_id": "b"}]
     txns = [{"id": "t1", "account_id": "c", "date": "2026-11-10", "name": "MAPLE PROPERTIES RENT", "merchant": None, "amount_cents": -90_000,
              "category": "RENT_AND_UTILITIES", "subcategory": None, "pending": False}]
-    o = money.overview(accounts, txns, [{"id": "b", "name": "Bank"}], "USD", AS_OF)
+    o = overview.build(accounts, txns, [{"id": "b", "name": "Bank"}], "USD", AS_OF)
     assert o["cash"]["safe"]["provisional"]
     assert "Provisional:" in ask.answer("How much can I spend?", o, use_llm=False)["answer"]
     assert "暂定" in ask.answer("我能放心花多少？", o, use_llm=False)["answer"]
@@ -249,7 +250,7 @@ def test_corrected_income_changes_the_tax_base_end_to_end(homes):
             t["_income"] = False
             hit = True
     assert hit
-    o2 = money.overview(o["accounts"], txns, o["institutions"], o["currency"], date.fromisoformat(o["as_of"]), settings={"tax": {"self_employed": True, "rate_pct": 25}})
+    o2 = overview.build(o["accounts"], txns, o["institutions"], o["currency"], date.fromisoformat(o["as_of"]), settings={"tax": {"self_employed": True, "rate_pct": 25}})
     after = o2["cash"]["safe"]["tax_cents"]
     assert after < before or after == 0
 
@@ -573,7 +574,7 @@ def test_memory_note_surfaces_on_decisions_and_nowhere_else():
     """Memory is context for judgement, never input to a calculation: it rides beside the arithmetic on the
     decisions life context bears on, honestly framed as the user's to weigh — and never appears on lookups."""
     h = households.build("maya", date(2026, 11, 26))
-    o = money.overview(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     mem = [{"id": "m1", "text": "I'm expecting a baby in March"}]
     for question in ("Can I afford a $1,199 iPhone right now?", "How am I doing financially?"):
         r = ask.answer(question, o, use_llm=False, memory=mem)
