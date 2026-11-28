@@ -52,3 +52,24 @@ def test_catalogue_cards_have_domains_logos_and_no_duplicate_ids():
         assert c.get("domain"), f"{c['id']} missing logo domain"
         assert c["annual_fee_cents"] >= 0
         assert c["country"] in ("us", "ca")
+
+
+def test_card_match_tool_result_serializes_through_the_model_pipeline():
+    """Regression: the reply pipeline serializes every items row as merchant/amount_cents. Card rows shaped
+    any other way crashed the whole answer with a 500 in production."""
+    from plainsight import agent
+    o, txns = _overview()
+    res, q = agent._run_tool("card_match", {"bucket": "groceries"}, "which card for groceries?", o, txns, set())
+    brief = agent._brief(res)
+    assert brief["items"] and brief["cards_evaluated"]
+    assert all("name" in i and "amount" in i for i in brief["items"])
+    assert brief["cards_evaluated"][0]["groceries_reward_per_year"].startswith("$")
+
+
+def test_brief_never_leaks_raw_cents():
+    from plainsight import agent
+    o, txns = _overview()
+    res, q = agent._run_tool("card_match", {}, "which credit card should I get?", o, txns, set())
+    import json
+    blob = json.dumps(agent._brief(res))
+    assert "_cents" not in blob

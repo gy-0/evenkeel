@@ -128,6 +128,8 @@ def _brief(res: dict) -> dict:
         out["cards"] = [{"id": w["id"], "title": w["title"]} for w in res["widgets"]]
     if res.get("verdict"):
         out["verdict"] = res["verdict"]
+    if res.get("card_details"):
+        out["cards_evaluated"] = res["card_details"]
     if res.get("items"):
         out["items"] = [{"name": i["merchant"], "amount": fmt(i["amount_cents"], cur), **({"date": i["date"]} if i.get("date") else {})} for i in res["items"][:12]]
     # A spending answer's card carries every transaction in the window; the model sees the same list, so it can name
@@ -253,6 +255,9 @@ def _card_match(o: dict, bucket: str | None) -> dict:
     rows = picks.get("cards") or []
     interest = (o.get("credit") or {}).get("interest_ytd_cents") or 0
 
+    def rows_by_name(name: str) -> dict:
+        return next((c for c in rows if c["name"] == name), {})
+
     def slim(c: dict) -> dict:
         out = {"name": c["name"], "issuer": c["issuer"],
                "annual_fee": fmt(c["annual_fee_cents"], cur),
@@ -276,16 +281,19 @@ def _card_match(o: dict, bucket: str | None) -> dict:
         facts.append({"label": "the honest first answer", "value": f"{fmt(interest, cur)} of card interest paid this year — clearing the balance beats any rewards card"})
     if picks.get("foregone_annual_cents"):
         facts.append({"label": "what a plain 1% card leaves on the table", "value": fmt(picks["foregone_annual_cents"], cur) + " per year"})
-    items = []
+    details = []
     if rows:
         if bucket:
             ranked = sorted(rows, key=lambda c: -((c.get("buckets") or {}).get(bucket, {}).get("reward_annual_cents", 0)))
-            items = [slim(c) for c in ranked[:3] if (c.get("buckets") or {}).get(bucket)]
-        if not items:
-            items = [slim(c) for c in rows[:3]]
+            details = [slim(c) for c in ranked[:3] if (c.get("buckets") or {}).get(bucket)]
+        if not details:
+            details = [slim(c) for c in rows[:3]]
+    # Items are transaction-shaped (merchant/amount_cents) because the reply pipeline serializes every item that way;
+    # the amount is each card's first-year value, negative because money left unearned is money lost.
+    items = [{"merchant": d["name"], "amount_cents": rows_by_name(d["name"])["value_year1_cents"], "logo": rows_by_name(d["name"]).get("logo")} for d in details]
     newcomer = picks.get("newcomer_picks") or []
     res = {"question": "card_match", "intent": "card_match", "currency": cur, "as_of": o["as_of"], "headline": None,
-           "answer": "", "facts": facts, "items": items, "transactions": [],
+           "answer": "", "facts": facts, "items": items, "transactions": [], "card_details": details,
            "suggestions": [],
            "method": ["Card values come from the card engine's arithmetic on the household's real spending; no affiliate relationship touches the ordering. Approval and exact terms are the issuer's."]}
     if newcomer and picks.get("show_newcomer") and not bucket:
