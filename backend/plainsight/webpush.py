@@ -18,8 +18,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.hmac import HMAC
+from . import config
 
-from .config import env
 
 
 def b64d(s: str) -> bytes:
@@ -31,7 +31,7 @@ def b64e(b: bytes) -> str:
 
 
 def _private() -> ec.EllipticCurvePrivateKey | None:
-    raw = env("VAPID_PRIVATE")
+    raw = config.get("PLAINSIGHT_VAPID_PRIVATE")
     if not raw:
         return None
     return ec.derive_private_key(int.from_bytes(b64d(raw), "big"), ec.SECP256R1())
@@ -76,7 +76,7 @@ def _vapid(endpoint: str) -> str:
     u = urlparse(endpoint)
     header = b64e(json.dumps({"typ": "JWT", "alg": "ES256"}).encode())
     claims = b64e(json.dumps({"aud": f"{u.scheme}://{u.netloc}", "exp": int(time.time()) + 12 * 3600,
-                              "sub": env("VAPID_SUBJECT", "https://plainsight.gaoyuan.work")}).encode())
+                              "sub": config.get("PLAINSIGHT_VAPID_SUBJECT", "https://plainsight.gaoyuan.work")}).encode())
     r, s = decode_dss_signature(k.sign(f"{header}.{claims}".encode(), ec.ECDSA(hashes.SHA256())))
     return f"vapid t={header}.{claims}.{b64e(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}, k={public_key()}"
 

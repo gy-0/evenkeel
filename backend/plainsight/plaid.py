@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import re
 
-import os
 import time
 
 import httpx
+from . import config
 
 ENVS = {"sandbox": "https://sandbox.plaid.com", "production": "https://production.plaid.com"}
 SANDBOX_BANKS = (
@@ -29,18 +29,18 @@ class PlaidError(Exception):
 BANK_ID = re.compile(r"ins_\d{1,12}")
 
 def env() -> str:
-    e = os.environ.get("PLAID_ENV", "sandbox").lower()
+    e = config.get("PLAID_ENV", "sandbox").lower()
     return e if e in ENVS else "sandbox"
 
 
 def enabled() -> bool:
-    return bool(os.environ.get("PLAID_CLIENT_ID") and os.environ.get("PLAID_SECRET"))
+    return bool(config.get("PLAID_CLIENT_ID") and config.get("PLAID_SECRET"))
 
 
 def call(path: str, body: dict, timeout: float = 30) -> dict:
     if not enabled():
         raise PlaidError("plaid_not_configured", "Bank linking is not configured on this server yet. Try a demo household instead.", 503)
-    payload = {"client_id": os.environ["PLAID_CLIENT_ID"], "secret": os.environ["PLAID_SECRET"], **body}
+    payload = {"client_id": config.get("PLAID_CLIENT_ID"), "secret": config.get("PLAID_SECRET"), **body}
     try:
         r = httpx.post(ENVS[env()] + path, json=payload, timeout=timeout)
     except httpx.HTTPError as exc:
@@ -54,8 +54,8 @@ def call(path: str, body: dict, timeout: float = 30) -> dict:
 def link_token(user_id: str) -> str:
     # Banks that sign in on their own site (Chase, Bank of America, Wells Fargo, Capital One, ...) send the user back to
     # this address with ?oauth_state_id=…; it must be registered under Allowed redirect URIs in the Plaid dashboard.
-    redirect = os.environ.get("PLAID_REDIRECT_URI")
-    hook = os.environ.get("PLAID_WEBHOOK_URL")
+    redirect = config.get("PLAID_REDIRECT_URI")
+    hook = config.get("PLAID_WEBHOOK_URL")
     return call("/link/token/create", {
         **({"redirect_uri": redirect} if redirect else {}),
         **({"webhook": hook} if hook else {}),
@@ -93,7 +93,7 @@ def custom_user(persona_id: str = "maya") -> str:  # amounts are sent as USD so 
 
 def sandbox_public_token(institution_id: str) -> str:
     base = {"institution_id": institution_id, "initial_products": ["transactions"]}
-    hook = os.environ.get("PLAID_WEBHOOK_URL")
+    hook = config.get("PLAID_WEBHOOK_URL")
     attempts = (
         {**base, "options": {"override_username": "user_custom", "override_password": custom_user(SANDBOX_PERSONA.get(institution_id, "maya")), "transactions": {"days_requested": 730}}},
         {**base, "options": {"override_username": "user_transactions_dynamic", "override_password": "pass_good", "transactions": {"days_requested": 730}}},

@@ -80,14 +80,10 @@ cd backend && python3 -m uvicorn plainsight.app:app --port 8000
 
 Open http://localhost:8000 and pick a demo household. For frontend work, run `npm run dev` in `frontend/`; it proxies `/api` to port 8000.
 
-Optional environment variables:
-
-| Variable | Effect |
-| --- | --- |
-| `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox` | Enables "Connect with Plaid" and the one-tap Sandbox banks |
-| `PLAINSIGHT_LLM_API_KEY` (or `DEEPSEEK_API_KEY`) | Turns on the optional LLM layer |
-| `PLAINSIGHT_LLM_BASE_URL`, `PLAINSIGHT_LLM_MODEL` | Any OpenAI-compatible endpoint; defaults to `https://api.deepseek.com` and `deepseek-chat` |
-| `PLAINSIGHT_SEAL_KEY` | Key for sealing Plaid tokens; derived from `PLAID_SECRET` if unset |
+Everything works without any environment variables (demo households, CSV import, rules-based Ask). Every setting
+Plainsight reads, with what it does, is listed in one place: `SETTINGS` in
+[`backend/plainsight/config.py`](backend/plainsight/config.py). The ones worth knowing first: `PLAID_CLIENT_ID` and
+`PLAID_SECRET` (real bank linking), `PLAINSIGHT_LLM_API_KEY` (the agent behind Ask).
 
 ## Tests
 

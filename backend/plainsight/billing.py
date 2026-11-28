@@ -16,7 +16,6 @@ import base64
 import hashlib
 import hmac
 import json
-import os
 import time
 
 import httpx
@@ -27,15 +26,16 @@ from sqlalchemy import select, update
 from . import store
 from .auth import _rp, current_user
 from .errors import error
+from . import config
 
 router = APIRouter()
 PRICES = {"month": 799, "year": 7999}
 
 
 def provider() -> str | None:
-    if os.environ.get("DODO_PAYMENTS_API_KEY") and os.environ.get("DODO_PRODUCT_MONTHLY") and os.environ.get("DODO_PRODUCT_YEARLY"):
+    if config.get("DODO_PAYMENTS_API_KEY") and config.get("DODO_PRODUCT_MONTHLY") and config.get("DODO_PRODUCT_YEARLY"):
         return "dodo"
-    if os.environ.get("STRIPE_SECRET_KEY"):
+    if config.get("STRIPE_SECRET_KEY"):
         return "stripe"
     return None
 
@@ -45,8 +45,8 @@ def enabled() -> bool:
 
 
 def _dodo(method: str, path: str, data: dict | None = None) -> dict:
-    base = "https://test.dodopayments.com" if os.environ.get("DODO_PAYMENTS_ENV", "live") == "test" else "https://live.dodopayments.com"
-    r = httpx.request(method, base + path, json=data, headers={"Authorization": f"Bearer {os.environ['DODO_PAYMENTS_API_KEY']}"}, timeout=20)
+    base = "https://test.dodopayments.com" if config.get("DODO_PAYMENTS_ENV", "live") == "test" else "https://live.dodopayments.com"
+    r = httpx.request(method, base + path, json=data, headers={"Authorization": f"Bearer {config.get('DODO_PAYMENTS_API_KEY')}"}, timeout=20)
     body = r.json() if r.content else {}
     if r.status_code >= 400:
         raise RuntimeError((body or {}).get("message") or "Dodo Payments error")
@@ -54,7 +54,7 @@ def _dodo(method: str, path: str, data: dict | None = None) -> dict:
 
 
 def _stripe(path: str, data: dict) -> dict:
-    r = httpx.post(f"https://api.stripe.com/v1{path}", data=data, auth=(os.environ["STRIPE_SECRET_KEY"], ""), timeout=20)
+    r = httpx.post(f"https://api.stripe.com/v1{path}", data=data, auth=(config.get("STRIPE_SECRET_KEY"), ""), timeout=20)
     body = r.json()
     if r.status_code >= 400:
         raise RuntimeError(body.get("error", {}).get("message", "Stripe error"))
@@ -80,7 +80,7 @@ def checkout(req: Checkout, request: Request):
     interval = "month" if req.interval == "month" else "year"
     _, origin = _rp(request)
     if provider() == "dodo":
-        body = {"product_cart": [{"product_id": os.environ["DODO_PRODUCT_MONTHLY" if interval == "month" else "DODO_PRODUCT_YEARLY"], "quantity": 1}],
+        body = {"product_cart": [{"product_id": config.get("DODO_PRODUCT_MONTHLY" if interval == "month" else "DODO_PRODUCT_YEARLY"), "quantity": 1}],
                 "return_url": f"{origin}/?billing=success", "metadata": {"user_id": u["id"]}}
         try:
             return {"url": _dodo("POST", "/checkouts", body)["checkout_url"]}
@@ -142,7 +142,7 @@ def _period_end(sub: dict) -> float | None:
 @router.post("/api/stripe/webhook")
 async def webhook(request: Request):
     payload = await request.body()
-    secret = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+    secret = config.get("STRIPE_WEBHOOK_SECRET", "")
     if not secret or not verify(payload, request.headers.get("stripe-signature", ""), secret):
         return error(400, "unverified", "Signature didn't verify.")
     try:
@@ -193,7 +193,7 @@ def _iso(ts: str | None) -> float | None:
 @router.post("/api/dodo/webhook")
 async def dodo_webhook(request: Request):
     payload = await request.body()
-    secret = os.environ.get("DODO_PAYMENTS_WEBHOOK_KEY", "")
+    secret = config.get("DODO_PAYMENTS_WEBHOOK_KEY", "")
     if not secret or not verify_standard(payload, request.headers, secret):
         return error(400, "unverified", "Signature didn't verify.")
     try:

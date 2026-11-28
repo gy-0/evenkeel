@@ -13,10 +13,10 @@ import re
 from datetime import date
 
 from . import ai
-from .config import env
 from .rules import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, parse_rules, window
 from .safe import safe_for
 from .explain import NUM, money as fmt
+from . import config
 
 PERIOD_ENUM = list(PERIODS)
 CATEGORY_ENUM = sorted(CATEGORY_NAMES)
@@ -76,7 +76,7 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {"fact": {"type": "string", "description": "The fact in the user's own words, one short line, their language"}}, "required": ["fact"]}}},
 ]
 
-PERSONA = env("ASK_PERSONA", "Warm, direct and plain-spoken, like a friend who happens to be a certified financial planner: you say what you'd actually do, you don't lecture, and a light touch of humour is fine when the news is good.")
+PERSONA = config.get("PLAINSIGHT_ASK_PERSONA", "Warm, direct and plain-spoken, like a friend who happens to be a certified financial planner: you say what you'd actually do, you don't lecture, and a light touch of humour is fine when the news is good.")
 
 SYSTEM = """You are Plainsight, the user's personal financial planner, inside a read-only app that sees all their bank accounts.
 How to answer:

@@ -101,3 +101,18 @@ def test_error_responses_have_one_shape():
     hand = re.compile(r'JSONResponse\(\s*(?:status_code=\d+,\s*)?(?:content=)?\{\s*"error"')
     stray = [p.name for p in PKG.glob("*.py") if p.stem != "errors" and hand.search(p.read_text())]
     assert not stray, f"{stray} build an error response by hand; use errors.error()"
+
+
+def test_settings_are_read_in_one_place():
+    """ADR-006: only config.py reads the environment, and every name read is listed (with what it does) in
+    config.SETTINGS."""
+    from plainsight.config import SETTINGS
+    for p in PKG.glob("*.py"):
+        src = p.read_text()
+        if p.stem != "config":
+            assert "os.environ" not in src and "os.getenv" not in src, f"{p.name} reads the environment; use config.get"
+        for node in ast.walk(ast.parse(src)):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
+                    and isinstance(node.func.value, ast.Name) and node.func.value.id == "config"
+                    and node.args and isinstance(node.args[0], ast.Constant)):
+                assert node.args[0].value in SETTINGS, f"{p.name}: {node.args[0].value} is not in config.SETTINGS"

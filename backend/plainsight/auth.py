@@ -24,7 +24,7 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyC
                                       UserVerificationRequirement)
 
 from . import store, vault
-from .config import env as _env
+from . import config
 from .errors import error
 
 router = APIRouter()
@@ -104,7 +104,7 @@ def _plus_override(u: dict) -> bool:
     """PLAINSIGHT_PLUS_USERS='id1,id2' (or '*' during beta) grants Plus without a billing subscription.
 
     Only user ids match. A display name is whatever someone typed at sign-up, so it can never grant anything."""
-    raw = (_env("PLUS_USERS") or "").strip()
+    raw = (config.get("PLAINSIGHT_PLUS_USERS") or "").strip()
     if not raw:
         return False
     tokens = {t.strip().lower() for t in raw.split(",") if t.strip()}

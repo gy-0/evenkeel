@@ -19,6 +19,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   imports `app`, `ask` above its engines, category table contract.
 - **Batch 5 · one error shape (ADR-005).** `errors.error()` replaces `app.error` and four `_err` copies; two hand-built
   responses in me.py migrated. Guard: no hand-built error JSON. Backend 704.
+- **Batch 6 · one list of settings (ADR-006).** `config.SETTINGS` (31 names, each described) and `config.get` are the
+  only way to read the environment; the unused `EVENKEEL_*` fallback removed after checking production names.
+  Guard: no environment reads outside config.py, every name read is listed.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -28,7 +31,7 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 3 | Ask | ~~Cycle agent ↔ ask ↔ widgets | Find the shared pieces and give them one owner below both~~ | done (batch 3) |
 | 4 | HTTP | ~~Cycle app ↔ jobs ↔ me (`me` imports `app`) | Move what `me` borrows from `app` into the service layer~~ | done (batch 4: moved to its only caller) |
 | 5 | API | ~~Five error-response helpers (`app.error`, four `_err`) | One `errors.error()`; every route uses it~~ | done (batch 5) |
-| 6 | Config | `os.environ` read in six modules beside `config.env` | Every setting read through `config`; guard forbids `os.environ` elsewhere | todo |
+| 6 | Config | ~~`os.environ` read in six modules beside `config.env` | Every setting read through `config`; guard forbids `os.environ` elsewhere~~ | done (batch 6) |
 | 7 | Formatting | Three money formatters (`explain.money`, `digest._m`, `money._m`) | One formatter | todo |
 | 8 | Guards | (partly done: cycles, money layering, safe-to-spend home, parallel variants, design flags) Nothing stops cycles or stray env reads from returning | Architecture tests: acyclic import graph (incl. late imports), env/config rule, no flag API | todo |
 

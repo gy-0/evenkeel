@@ -6,7 +6,6 @@ import hashlib
 import hmac
 import json
 import logging
-import os
 import time
 from urllib.parse import urlparse
 
@@ -19,6 +18,7 @@ from . import alerts, plaid, store, webpush
 from .auth import current_user
 from .me import build, sync_item
 from .errors import error
+from . import config
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -182,7 +182,7 @@ async def plaid_webhook(request: Request):
 
 @router.get("/api/cron/daily")
 def daily(request: Request):
-    secret = os.environ.get("CRON_SECRET")
+    secret = config.get("CRON_SECRET")
     auth_header = request.headers.get("authorization") or ""
     if not secret or not hmac.compare_digest(auth_header, f"Bearer {secret}"):
         return error(401, "unauthorized", "Not allowed.")

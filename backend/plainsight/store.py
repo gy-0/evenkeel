@@ -16,8 +16,8 @@ from sqlalchemy import (JSON, Boolean, Column, Float, Integer, LargeBinary, Meta
                         delete, insert, select, update)
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import NullPool
+from . import config
 
-from .config import env
 
 meta = MetaData()
 
@@ -88,11 +88,11 @@ usage = Table("ps_usage", meta,
 
 
 def url() -> str:
-    u = env("DATABASE_URL") or os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or ""
+    u = config.get("PLAINSIGHT_DATABASE_URL") or config.get("DATABASE_URL") or config.get("POSTGRES_URL") or ""
     if not u:
         # The Vercel-Neon integration names variables after a user-chosen prefix
         # (STORAGE_URL, NEON_URL, anything). Accept any variable holding a Postgres DSN.
-        for k, v in sorted(os.environ.items()):
+        for k, v in config.environ_items():
             if k.endswith("_URL") and v.startswith(("postgres://", "postgresql://")):
                 u = v
                 break
@@ -105,7 +105,7 @@ def url() -> str:
 
 def configured() -> bool:
     """True when a real database is set (accounts need one in a serverless deployment)."""
-    return url().startswith("postgresql") or bool(os.environ.get("PLAINSIGHT_ALLOW_SQLITE")) or not os.environ.get("VERCEL")
+    return url().startswith("postgresql") or bool(config.get("PLAINSIGHT_ALLOW_SQLITE")) or not config.get("VERCEL")
 
 
 @lru_cache(maxsize=4)

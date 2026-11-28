@@ -63,3 +63,15 @@ the helpers couldn't carry.
 it matches `ApiError` in `frontend/src/api.ts`.
 **Done.** Five definitions → one; 74 call sites and the two hand-built responses migrated (same JSON).
 **Guard.** `test_architecture.py`: no module other than errors.py passes `{"error": …}` to `JSONResponse`.
+
+## ADR-006 · One list of settings, read in one place (2026-11-28)
+**Context.** Eleven modules read `os.environ` directly; `config.env()` covered only some names and still read the
+pre-rename `EVENKEEL_*` names. No page listed all 31 settings (the README named four).
+**Decision.** `config.SETTINGS` lists every environment variable with what it does; `config.get(NAME)` is the only
+read, and an unlisted name raises. The `EVENKEEL_*` fallback is removed: production sets none of them (checked by
+name on Vercel; `PLAINSIGHT_SEAL_KEY` is unset there, so the sealing key still derives from `PLAID_SECRET` and no
+saved connection is affected).
+**Done.** Every read migrated (auth, ai, agent, app, billing, jobs, plaid, store, vault, webpush); six unused `os`
+imports deleted; README points at the list instead of copying part of it.
+**Guard.** `test_architecture.py`: no `os.environ`/`os.getenv` outside config.py, and every `config.get("…")`
+literal is in SETTINGS. `test_api.py` covers the contract (listed names only, typos raise, old names ignored).

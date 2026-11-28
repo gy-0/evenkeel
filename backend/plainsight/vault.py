@@ -9,11 +9,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import os
 
 from cryptography.fernet import Fernet, InvalidToken
+from . import config
 
-from .config import env
 
 
 class SealError(Exception):
@@ -21,7 +20,7 @@ class SealError(Exception):
 
 
 def _fernet() -> Fernet:
-    material = env("SEAL_KEY") or os.environ.get("PLAID_SECRET") or ""
+    material = config.get("PLAINSIGHT_SEAL_KEY") or config.get("PLAID_SECRET") or ""
     if not material:
         raise SealError("Bank linking is not configured on this server.")
     # The salt keeps the app's former name on purpose: changing it would invalidate every saved bank connection.

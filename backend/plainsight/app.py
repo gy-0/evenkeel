@@ -5,7 +5,6 @@ import base64
 import binascii
 from collections import OrderedDict
 import logging
-import os
 import re
 from pathlib import Path
 
@@ -20,15 +19,14 @@ from pydantic import BaseModel, Field
 import time
 import uuid
 
-from .config import env
-from . import ai, alerts, clock, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
+from . import ai, alerts, config, clock, plan, ask, csvimport, logos, engine, evals, households, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
 # are disabled, and /api/docs and /api/openapi.json answer only when PLAINSIGHT_API_DOCS=1 (see api_docs below).
 app = FastAPI(title="Plainsight", docs_url=None, redoc_url=None, openapi_url=None)
 _HERE = Path(__file__).resolve()
-STATIC = Path(env("STATIC") or next(
+STATIC = Path(config.get("PLAINSIGHT_STATIC") or next(
     (p for p in (_HERE.parents[2] / "frontend" / "dist", _HERE.parents[2] / "public", _HERE.parents[1] / "public") if (p / "index.html").exists()),
     _HERE.parents[2] / "frontend" / "dist",
 ))
@@ -75,7 +73,7 @@ async def security_middleware(request: Request, call_next):
 
 
 def _api_docs_on() -> bool:
-    return env("API_DOCS") == "1"
+    return config.get("PLAINSIGHT_API_DOCS") == "1"
 
 
 @app.get("/api/openapi.json", include_in_schema=False)
@@ -506,7 +504,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
             # PLAINSIGHT_DEMO_HISTORY_DAYS truncates the demo history to what a first bank link returns, so the
             # thin-data states can be exercised end to end. Demo households are synthetic, so this leaks nothing.
             try:
-                demo_days = int(os.environ.get("PLAINSIGHT_DEMO_HISTORY_DAYS") or 0)
+                demo_days = int(config.get("PLAINSIGHT_DEMO_HISTORY_DAYS") or 0)
             except ValueError:
                 demo_days = 0
             if 7 <= demo_days <= 400:

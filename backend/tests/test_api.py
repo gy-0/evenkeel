@@ -20,13 +20,18 @@ def test_evals():
     assert e["explanations"]["rate"] == 1.0
 
 
-def test_settings_accept_the_former_env_names(monkeypatch):
-    from plainsight.config import env
+def test_settings_come_from_one_list(monkeypatch):
+    """ADR-006: config.get reads only names in config.SETTINGS; a typo fails loudly; the former EVENKEEL_* names
+    (unused in production since the rename) are not read."""
+    import pytest
+    from plainsight import config
     monkeypatch.delenv("PLAINSIGHT_SEAL_KEY", raising=False)
     monkeypatch.setenv("EVENKEEL_SEAL_KEY", "old")
-    assert env("SEAL_KEY") == "old"
+    assert config.get("PLAINSIGHT_SEAL_KEY") is None
     monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "new")
-    assert env("SEAL_KEY") == "new"
+    assert config.get("PLAINSIGHT_SEAL_KEY") == "new"
+    with pytest.raises(KeyError):
+        config.get("PLAINSIGHT_SEAL_KYE")
 
 
 def test_demo_ask_examples_are_live_deterministic_outputs():

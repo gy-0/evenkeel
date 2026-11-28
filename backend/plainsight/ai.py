@@ -13,19 +13,18 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 
 import httpx
 
-from .config import env
 from .models import LABELS
+from . import config
 
 log = logging.getLogger(__name__)
 TIMEOUT_S = 12
 
 
 def _key() -> str | None:
-    return env("LLM_API_KEY") or os.environ.get("DEEPSEEK_API_KEY")
+    return config.get("PLAINSIGHT_LLM_API_KEY") or config.get("DEEPSEEK_API_KEY")
 
 
 def enabled() -> bool:
@@ -33,11 +32,11 @@ def enabled() -> bool:
 
 
 def model() -> str:
-    return env("LLM_MODEL", "deepseek-chat")
+    return config.get("PLAINSIGHT_LLM_MODEL", "deepseek-chat")
 
 
 def _chat(system: str, user: str, max_tokens: int = 800, as_json: bool = False) -> str | None:
-    base = env("LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    base = config.get("PLAINSIGHT_LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
     body: dict = {
         "model": model(),
         "max_tokens": max_tokens,
@@ -59,7 +58,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, max_tokens: int 
     """One assistant message (content and/or tool_calls) from an OpenAI-compatible chat API, or None on any failure."""
     if not enabled():
         return None
-    base = env("LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    base = config.get("PLAINSIGHT_LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
     body: dict = {"model": model(), "max_tokens": max_tokens, "temperature": 0.2, "messages": messages}
     if tools:
         body["tools"] = tools
