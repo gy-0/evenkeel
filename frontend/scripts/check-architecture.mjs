@@ -19,7 +19,9 @@ rule("ADR-001", "one implementation per concept; replace the old one instead of 
   (rel, src) => [...src.matchAll(/\b(?:function|const)\s+([A-Z]\w*(?:Classic|Legacy|Old))\b/g)].map((m) => `component ${m[1]} is a parallel implementation`));
 // ADR-001: the design is not switchable; no design flag may come back.
 rule("ADR-001", "one design for everyone; no design flags",
-  (rel, src) => /\buseNext\b|\?design=|plainsight\.design\b|design-next|data-design=/.test(src) && !rel.endsWith(".css") ? ["design flag"] : []);
+  (rel, src) => /\buseNext\b|\?design=|plainsight\.design\b|design-next|data-design=/.test(src) ? ["design flag"] : []);
+if (/design-next/.test(readFileSync(new URL("../index.html", import.meta.url), "utf8")))
+  problems.push("index.html: design flag\n    rule ADR-001: one design for everyone; no design flags");
 
 // ADR-013: format.ts turns cents into text; the currency-symbol rule and the minus sign live there.
 rule("ADR-013", "format money with money() / compact() / symbol() from format.ts",
@@ -88,6 +90,14 @@ rule("network", "call the server through api.ts (getJson / postJson)",
   const map = readFileSync(new URL("../../docs/architecture/map.md", import.meta.url), "utf8").split("## Frontend")[1] ?? "";
   rule("map", "name the module in docs/architecture/map.md (what it owns)",
     (rel) => /^(lib\/)?[\w-]+\.tsx?$/.test(rel) && !rel.endsWith(".d.ts") && !map.includes("`" + rel + "`") ? ["is not on the architecture map"] : []);
+}
+// ADR-024: index.css holds no rule for a class nothing renders (dead CSS hides what the design really is).
+{
+  const code = files.filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(f, "utf8")).join("\n");
+  rule("ADR-024", "delete CSS for classes no component uses",
+    (rel, src) => rel !== "index.css" ? [] : [...new Set([...src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\([^)]*\)|\d*\.\d+/g, "")
+      .matchAll(/\.(-?[a-zA-Z_][\w-]*)(?![\w\\])/g)].map((m) => m[1]))]
+      .filter((c) => !new RegExp(`(?<![\\w-])${c}(?![\\w-])`).test(code)).map((c) => `styles .${c}, which no component uses`));
 }
 // State map: every key this app keeps in the browser is listed, with its owner, in docs/architecture/state.md.
 {

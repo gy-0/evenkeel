@@ -272,3 +272,20 @@ category names; advisor's phrase table is renamed `SUB_PHRASES`.
 **Done.** Chinese and English answers for 18 questions across three households are byte-identical before and after.
 **Guard.** `test_architecture.py::test_advisor_facts_are_written_in_both_languages`: every fact dict in advisor.py has
 `label_zh`.
+
+## ADR-024 · One set of design tokens, no design class (2026-11-28)
+**Context.** The design lived as an override layer: `:root` and `.dark` still held the old navy-and-green theme's
+values (`--brand: #10b981`, `--ring` green, navy dark mode), and `html.design-next`, a class `index.html` always set,
+re-declared them in five blocks. Which value won depended on specificity as much as order: in dark mode, tokens the
+dark layer didn't repeat (`--warning`, `--chart-2..5`) took the *light* design-next value, because `html.design-next`
+(0,1,1) outranks `.dark` (0,1,0). 38 rules carried the class as a prefix; two patch rules recoloured emerald links
+no markup used any more; `.odo*` and `.no-rule` styled nothing.
+**Decision.** The tokens' effective values were computed by specificity and order, per theme, and written once: one
+`:root` (64 tokens) and one `.dark` (34, only what differs). The prefix is gone from every rule (`html.design-next
+.dark` became `html .dark`, which keeps "a dark panel inside the page" distinct from dark mode); the class is gone
+from index.html. Dead rules are deleted.
+**Done.** A computed-style snapshot of 12,824 elements x 28 properties, plus every custom property, on 9 pages in
+light and dark at desktop and phone width is identical before and after (the snapshot is itself stable: two baseline
+runs, 0 differences, animations paused). Pseudo-state rules were checked by specificity: each pair kept its winner.
+**Guard.** `check-architecture.mjs`: `design-next` anywhere (code, CSS, index.html) fails the build (ADR-001), and a
+class `index.css` styles that no component uses fails it (ADR-024).

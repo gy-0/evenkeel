@@ -58,82 +58,110 @@
 }
 
 :root {
-    --background: #ffffff;
-    --foreground: #0a2540;
-    --card: #ffffff;
-    --card-foreground: #0a2540;
-    --popover: #ffffff;
-    --popover-foreground: #0a2540;
-    --primary: #0a2540;
-    --primary-foreground: #ffffff;
-    --secondary: #eef2f7;
-    --secondary-foreground: #0a2540;
-    --muted: #f1f4f8;
-    --muted-foreground: #5b6b82;
-    --accent: #e8f6f0;
-    --accent-foreground: #0b6b4f;
-    --destructive: #df1b41;
-    --border: #e3e8ee;
-    --input: #d9e0e8;
-    --ring: #10b981;
-    --chart-1: #10b981;
-    --chart-2: #635bff;
-    --chart-3: #0ea5e9;
-    --chart-4: #f59e0b;
-    --chart-5: #ec4899;
-    --positive: #0f9f6e;
-    --negative: #df1b41;
-    --warning: #c27803;
-    --brand: #10b981;
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+  --background: oklch(0.982 0.002 80);
+  --foreground: oklch(0.2 0.006 70);
+  --card: #ffffff;
+  --card-foreground: oklch(0.2 0.006 70);
+  --popover: #ffffff;
+  --popover-foreground: oklch(0.2 0.006 70);
+  --primary: oklch(0.2 0.006 70);
+  --primary-foreground: oklch(0.985 0.002 80);
+  --secondary: oklch(0.955 0.003 80);
+  --secondary-foreground: oklch(0.2 0.006 70);
+  --muted: oklch(0.955 0.003 80);
+  --muted-foreground: oklch(0.5 0.008 70);
+  --accent: oklch(0.95 0.003 80);
+  --accent-foreground: oklch(0.2 0.006 70);
+  --destructive: #df1b41;
+  --border: oklch(0.2 0.006 70 / 0.09);
+  --input: oklch(0.2 0.006 70 / 0.14);
+  --ring: oklch(0.2 0.006 70 / 0.35);
+  --chart-1: oklch(0.32 0.01 70);
+  --chart-2: oklch(0.58 0.07 250);
+  --chart-3: oklch(0.7 0.06 80);
+  --chart-4: oklch(0.6 0.06 160);
+  --chart-5: oklch(0.58 0.08 35);
+  --positive: oklch(0.52 0.09 160);
+  --negative: oklch(0.55 0.16 25);
+  --warning: oklch(0.62 0.12 70);
+  --brand: oklch(0.2 0.006 70);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.968 0.003 80);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --font-num: 'Geist Variable', var(--font-sans);
+  --ease-out: cubic-bezier(.25, 1, .5, 1);
+  --ease-spring: cubic-bezier(.25, 1, .5, 1);
+  --ease-in-out: cubic-bezier(.65, .05, .36, 1);
+  --shadow-float: 0 27px 40px -27px rgba(50, 50, 93, .25), 0 16px 32px -16px rgba(0, 0, 0, .10);
+  --shadow-raise: 0 13px 27px -5px rgba(50, 50, 93, .18), 0 8px 16px -8px rgba(0, 0, 0, .12);
+  --shadow-card: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 1px 2px oklch(0.2 0.006 70 / 0.04), 0 6px 16px -6px oklch(0.2 0.006 70 / 0.08);
+  --color-emerald-50: oklch(0.975 0.012 162);
+  --color-emerald-100: oklch(0.95 0.022 162);
+  --color-emerald-200: oklch(0.9 0.04 162);
+  --color-emerald-300: oklch(0.83 0.06 162);
+  --color-emerald-400: oklch(0.72 0.08 162);
+  --color-emerald-500: oklch(0.6 0.09 162);
+  --color-emerald-600: oklch(0.52 0.085 162);
+  --color-emerald-700: oklch(0.45 0.075 162);
+  --color-emerald-800: oklch(0.38 0.06 162);
+  --color-emerald-900: oklch(0.32 0.05 162);
+  --color-emerald-950: oklch(0.22 0.035 162);
+  --ribbon-line: var(--foreground);
+  --grp-cash: var(--foreground);
+  --grp-inv: color-mix(in oklch, var(--foreground) 42%, var(--card));
+  --grp-credit: color-mix(in oklch, var(--negative) 45%, var(--card));
+  --grp-loans: var(--negative);
+  --ink: oklch(0.21 0.006 70);
+  --acc: var(--foreground);
+  --acc-deep: oklch(0.21 0.006 70);
+  --acc-soft: oklch(0.94 0.004 80);
+  --acc-ink: var(--foreground);
 }
 
+/* Dark is the same system turned around: only the values that differ. */
 .dark {
-    /* Night navy, not grey: the same ink as the light theme, turned around. */
-    --background: #0b1526;
-    --foreground: #e7eef7;
-    --card: #101d31;
-    --card-foreground: #e7eef7;
-    --popover: #13223a;
-    --popover-foreground: #e7eef7;
-    --primary: #e7eef7;
-    --primary-foreground: #0a2540;
-    --secondary: #182a44;
-    --secondary-foreground: #e7eef7;
-    --muted: #16263d;
-    --muted-foreground: #93a3b9;
-    --accent: #0f3a30;
-    --accent-foreground: #6ee7b7;
-    --destructive: #ff5c7a;
-    --border: rgba(255, 255, 255, 0.08);
-    --input: rgba(255, 255, 255, 0.14);
-    --ring: #34d399;
-    --chart-1: #34d399;
-    --chart-2: #8b85ff;
-    --chart-3: #38bdf8;
-    --chart-4: #fbbf24;
-    --chart-5: #f472b6;
-    --positive: #34d399;
-    --negative: #ff5c7a;
-    --warning: #fbbf24;
-    --brand: #34d399;
-    --sidebar: #0d192c;
-    --sidebar-foreground: #e7eef7;
-    --sidebar-primary: #34d399;
-    --sidebar-primary-foreground: #0a2540;
-    --sidebar-accent: #16263d;
-    --sidebar-accent-foreground: #e7eef7;
-    --sidebar-border: rgba(255, 255, 255, 0.08);
-    --sidebar-ring: #34d399;
+  --background: oklch(0.155 0.004 70);
+  --foreground: oklch(0.95 0.003 80);
+  --card: oklch(0.195 0.004 70);
+  --card-foreground: oklch(0.95 0.003 80);
+  --popover: oklch(0.21 0.004 70);
+  --popover-foreground: oklch(0.95 0.003 80);
+  --primary: oklch(0.95 0.003 80);
+  --primary-foreground: oklch(0.18 0.005 70);
+  --secondary: oklch(0.24 0.004 70);
+  --secondary-foreground: oklch(0.95 0.003 80);
+  --muted: oklch(0.235 0.004 70);
+  --muted-foreground: oklch(0.7 0.006 75);
+  --accent: oklch(0.25 0.004 70);
+  --accent-foreground: oklch(0.95 0.003 80);
+  --destructive: #ff5c7a;
+  --border: oklch(1 0 0 / 0.08);
+  --input: oklch(1 0 0 / 0.13);
+  --ring: oklch(1 0 0 / 0.3);
+  --chart-1: oklch(0.9 0.005 80);
+  --positive: oklch(0.74 0.09 160);
+  --negative: oklch(0.7 0.14 25);
+  --brand: oklch(0.95 0.003 80);
+  --sidebar: oklch(0.175 0.004 70);
+  --sidebar-foreground: #e7eef7;
+  --sidebar-primary: #34d399;
+  --sidebar-primary-foreground: #0a2540;
+  --sidebar-accent: #16263d;
+  --sidebar-accent-foreground: #e7eef7;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #34d399;
+  --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 20px -8px oklch(0 0 0 / 0.5);
+  --ink: oklch(0.27 0.005 70);
+  --acc-deep: oklch(0.25 0.004 70);
+  --acc-soft: oklch(0.28 0.004 70);
 }
+
 
 @layer base {
   * {
@@ -158,7 +186,6 @@
   *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
 }
 /* Figures: Geist's tabular digits read cleaner than Instrument Sans's; inside serif display text the serif keeps them. */
-:root { --font-num: 'Geist Variable', var(--font-sans); }
 .font-display { --font-num: var(--font-display); }
 @utility tnum { font-variant-numeric: tabular-nums; font-family: var(--font-num); }
 
@@ -183,13 +210,6 @@
 /* ---- Motion and elevation, taken from how Stripe and Plaid build theirs ----
    Stripe's workhorse curve is cubic-bezier(.25,1,.5,1) at 300ms; Plaid's primary is a soft spring,
    cubic-bezier(.23,1.2,.32,1) at 350ms. Every animation below stops under prefers-reduced-motion. */
-:root {
-  --ease-out: cubic-bezier(.25, 1, .5, 1);
-  --ease-spring: cubic-bezier(.25, 1, .5, 1);
-  --ease-in-out: cubic-bezier(.65, .05, .36, 1);
-  --shadow-float: 0 27px 40px -27px rgba(50, 50, 93, .25), 0 16px 32px -16px rgba(0, 0, 0, .10);
-  --shadow-raise: 0 13px 27px -5px rgba(50, 50, 93, .18), 0 8px 16px -8px rgba(0, 0, 0, .12);
-}
 @utility shadow-float { box-shadow: var(--shadow-float); }
 @utility shadow-raise { box-shadow: var(--shadow-raise); }
 @utility ease-out-quart { transition-timing-function: var(--ease-out); }
@@ -215,11 +235,6 @@
 .reveal.is-in { animation: rise-in .7s var(--ease-out) both; animation-delay: var(--reveal-delay, 0ms); }
 
 /* Odometer digits roll like Stripe's live GDP counter. */
-.odo { display: inline-flex; overflow: hidden; line-height: 1; vertical-align: bottom; }
-.odo-col { display: inline-block; position: relative; height: 1em; overflow: hidden; }
-.odo-size { visibility: hidden; display: inline-block; line-height: 1; }
-.odo-strip { position: absolute; left: 50%; top: 0; translate: -50% 0; display: flex; flex-direction: column; align-items: center; transition: transform .9s var(--ease-out); transition-delay: var(--odo-delay, 0ms); }
-.odo-strip > span { height: 1em; line-height: 1; }
 
 /* Stripe's gradient-border shimmer: one sweep of light across the Ask border after load. */
 @keyframes ask-shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(320%) skewX(-20deg); } }
@@ -230,12 +245,11 @@
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; }
   .reveal.is-in, .ask-shimmer::after { animation: none; }
-  .odo-strip, .hover-arrow .ha-tip, .hover-arrow .ha-line { transition: none; }
+  .hover-arrow .ha-tip, .hover-arrow .ha-line { transition: none; }
 }
 
 /* Editorial sections: no box, no shadow, a hairline rule on top. Unlayered so it beats card utilities. */
 [data-slot="card"].flat { --card-spacing: 0px; gap: 18px; padding: 28px 0 8px; background: transparent; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border); overflow: visible; }
-[data-slot="card"].flat.no-rule { border-top: 0; padding-top: 0; }
 
 /* ---- AI presence: an orb that breathes while Plainsight thinks, and text that shimmers ---- */
 .ai-orb { position: relative; border-radius: 9999px; isolation: isolate;
@@ -277,139 +291,70 @@
 .range-next::-moz-range-thumb { width: 24px; height: 24px; border-radius: 9999px; background: #fff; border: 0;
   box-shadow: 0 0 0 1px rgba(10,37,64,.08), 0 4px 10px -2px rgba(10,37,64,.3), inset 0 0 0 6px #10b981; }
 
-/* ───────────── The design (html.design-next, always on): ink and paper ─────────────
+/* ───────────── The design: ink and paper ─────────────
    Warm neutral grays (OKLCH, low chroma) carry the interface; near-black ink is the action colour; colour is kept
    for meaning (money in, money out, a warning) and for Ask's rainbow, the one colourful thing on screen. */
-html.design-next {
-  --background: oklch(0.982 0.002 80);
-  --foreground: oklch(0.2 0.006 70);
-  --card: #ffffff;
-  --card-foreground: oklch(0.2 0.006 70);
-  --popover: #ffffff;
-  --popover-foreground: oklch(0.2 0.006 70);
-  --primary: oklch(0.2 0.006 70);
-  --primary-foreground: oklch(0.985 0.002 80);
-  --secondary: oklch(0.955 0.003 80);
-  --secondary-foreground: oklch(0.2 0.006 70);
-  --muted: oklch(0.955 0.003 80);
-  --muted-foreground: oklch(0.5 0.008 70);
-  --accent: oklch(0.95 0.003 80);
-  --accent-foreground: oklch(0.2 0.006 70);
-  --border: oklch(0.2 0.006 70 / 0.09);
-  --input: oklch(0.2 0.006 70 / 0.14);
-  --ring: oklch(0.2 0.006 70 / 0.35);
-  --brand: oklch(0.2 0.006 70);
-  --positive: oklch(0.52 0.09 160);
-  --negative: oklch(0.55 0.16 25);
-  --warning: oklch(0.62 0.12 70);
-  --chart-1: oklch(0.32 0.01 70);
-  --chart-2: oklch(0.58 0.07 250);
-  --chart-3: oklch(0.7 0.06 80);
-  --chart-4: oklch(0.6 0.06 160);
-  --chart-5: oklch(0.58 0.08 35);
-  --shadow-card: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 1px 2px oklch(0.2 0.006 70 / 0.04), 0 6px 16px -6px oklch(0.2 0.006 70 / 0.08);
-  /* green stays only as "money in": calmer, less saturated */
-  --color-emerald-50: oklch(0.975 0.012 162); --color-emerald-100: oklch(0.95 0.022 162); --color-emerald-200: oklch(0.9 0.04 162);
-  --color-emerald-300: oklch(0.83 0.06 162); --color-emerald-400: oklch(0.72 0.08 162); --color-emerald-500: oklch(0.6 0.09 162);
-  --color-emerald-600: oklch(0.52 0.085 162); --color-emerald-700: oklch(0.45 0.075 162); --color-emerald-800: oklch(0.38 0.06 162);
-  --color-emerald-900: oklch(0.32 0.05 162); --color-emerald-950: oklch(0.22 0.035 162);
-}
-html.design-next.dark {
-  --background: oklch(0.155 0.004 70);
-  --foreground: oklch(0.95 0.003 80);
-  --card: oklch(0.195 0.004 70);
-  --card-foreground: oklch(0.95 0.003 80);
-  --popover: oklch(0.21 0.004 70);
-  --popover-foreground: oklch(0.95 0.003 80);
-  --primary: oklch(0.95 0.003 80);
-  --primary-foreground: oklch(0.18 0.005 70);
-  --secondary: oklch(0.24 0.004 70);
-  --secondary-foreground: oklch(0.95 0.003 80);
-  --muted: oklch(0.235 0.004 70);
-  --muted-foreground: oklch(0.7 0.006 75);
-  --accent: oklch(0.25 0.004 70);
-  --accent-foreground: oklch(0.95 0.003 80);
-  --border: oklch(1 0 0 / 0.08);
-  --input: oklch(1 0 0 / 0.13);
-  --ring: oklch(1 0 0 / 0.3);
-  --brand: oklch(0.95 0.003 80);
-  --positive: oklch(0.74 0.09 160);
-  --negative: oklch(0.7 0.14 25);
-  --chart-1: oklch(0.9 0.005 80);
-  --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 20px -8px oklch(0 0 0 / 0.5);
-  --sidebar: oklch(0.175 0.004 70);
-}
 /* Tactile buttons (after coss UI): an inset top highlight, a soft drop, a 0.97 press with a strong ease-out. */
-html.design-next [data-slot=button] { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease, box-shadow 150ms ease; }
-html.design-next [data-slot=button]:active:not(:disabled) { transform: scale(0.97); }
-html.design-next [data-slot=button][data-variant=default] {
+[data-slot=button] { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease, box-shadow 150ms ease; }
+[data-slot=button]:active:not(:disabled) { transform: scale(0.97); }
+[data-slot=button][data-variant=default] {
   box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 1px 2px oklch(0 0 0 / 0.18), 0 0 0 1px var(--primary);
 }
-html.design-next [data-slot=button][data-variant=outline]:not([class*="text-white"]) {
+[data-slot=button][data-variant=outline]:not([class*="text-white"]) {
   background: var(--card); border-color: var(--border);
   box-shadow: 0 1px 2px oklch(0.2 0.006 70 / 0.06), inset 0 -1px 0 oklch(0.2 0.006 70 / 0.04);
 }
-html.design-next .press { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
-html.design-next .press:active { transform: scale(0.97); }
-html.design-next .surface { background: var(--card); border-radius: 20px; box-shadow: var(--shadow-card); }
-html.design-next .ink-btn { background: var(--primary); color: var(--primary-foreground);
+.press { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.press:active { transform: scale(0.97); }
+.surface { background: var(--card); border-radius: 20px; box-shadow: var(--shadow-card); }
+.ink-btn { background: var(--primary); color: var(--primary-foreground);
   box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 1px 2px oklch(0 0 0 / 0.2), 0 0 0 1px var(--primary); }
-html.design-next .range-next { background: linear-gradient(to right, var(--foreground) var(--fill, 0%), var(--muted) var(--fill, 0%)); }
-html.design-next .range-next::-webkit-slider-thumb { box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.1), 0 4px 10px -2px oklch(0 0 0 / 0.3); }
-html.design-next .range-next::-moz-range-thumb { box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.1), 0 4px 10px -2px oklch(0 0 0 / 0.3); }
-html.design-next [data-slot=button][data-variant=default] { background: var(--primary); color: var(--primary-foreground); }
-html.design-next [data-slot=button][data-variant=default]:hover:not(:disabled) { background: color-mix(in oklch, var(--primary) 88%, var(--background)); }
-html.design-next { --ribbon-line: var(--foreground); }
+.range-next { background: linear-gradient(to right, var(--foreground) var(--fill, 0%), var(--muted) var(--fill, 0%)); }
+.range-next::-webkit-slider-thumb { box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.1), 0 4px 10px -2px oklch(0 0 0 / 0.3); }
+.range-next::-moz-range-thumb { box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.1), 0 4px 10px -2px oklch(0 0 0 / 0.3); }
+[data-slot=button][data-variant=default] { background: var(--primary); color: var(--primary-foreground); }
+[data-slot=button][data-variant=default]:hover:not(:disabled) { background: color-mix(in oklch, var(--primary) 88%, var(--background)); }
 
 /* Fields, after coss UI: a hairline border, a soft drop and a faint inner bottom edge; focus is a calm 3px halo. */
-html.design-next :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea], [data-slot=input-group]) {
+:is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea], [data-slot=input-group]) {
   background-color: var(--card); border-color: var(--input);
   box-shadow: 0 1px 2px oklch(0.2 0.006 70 / 0.05), inset 0 -1px 0 oklch(0.2 0.006 70 / 0.035);
   transition: box-shadow 150ms ease, border-color 150ms ease;
 }
-html.design-next :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible,
-html.design-next [data-slot=select-trigger][data-state=open],
-html.design-next [data-slot=input-group]:focus-within {
+:is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible,
+[data-slot=select-trigger][data-state=open],
+[data-slot=input-group]:focus-within {
   border-color: color-mix(in oklch, var(--foreground) 38%, transparent);
   box-shadow: 0 0 0 3px oklch(0.2 0.006 70 / 0.08); outline: none;
 }
-html.design-next.dark :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible { box-shadow: 0 0 0 3px oklch(1 0 0 / 0.1); }
+.dark :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible { box-shadow: 0 0 0 3px oklch(1 0 0 / 0.1); }
 /* Menus and selects float: rounded, layered shadow, rounded rows. */
-html.design-next :is([data-slot=select-content], [data-slot=dropdown-menu-content], [data-slot=popover-content]) {
+:is([data-slot=select-content], [data-slot=dropdown-menu-content], [data-slot=popover-content]) {
   border-radius: 14px; border-color: var(--border);
   box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.04), 0 4px 12px -2px oklch(0 0 0 / 0.08), 0 16px 32px -8px oklch(0 0 0 / 0.14);
 }
-html.design-next :is([data-slot=select-item], [data-slot=dropdown-menu-item]) { border-radius: 8px; }
+:is([data-slot=select-item], [data-slot=dropdown-menu-item]) { border-radius: 8px; }
 /* Segmented controls (tabs, toggle groups): a sunken track and a raised white thumb. */
-html.design-next [data-slot=tabs-list] { background: var(--muted); box-shadow: inset 0 1px 2px oklch(0.2 0.006 70 / 0.06); }
-html.design-next [data-slot=tabs-trigger][data-state=active] {
+[data-slot=tabs-list] { background: var(--muted); box-shadow: inset 0 1px 2px oklch(0.2 0.006 70 / 0.06); }
+[data-slot=tabs-trigger][data-state=active] {
   background: var(--card); color: var(--foreground);
   box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 1px 2px oklch(0.2 0.006 70 / 0.1), 0 2px 6px -2px oklch(0.2 0.006 70 / 0.12);
 }
-html.design-next [data-slot=toggle-group-item][data-state=on] {
+[data-slot=toggle-group-item][data-state=on] {
   background: var(--card); color: var(--foreground);
   box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 1px 2px oklch(0.2 0.006 70 / 0.1);
 }
 /* Sonner toasts in ink and paper */
-html.design-next [data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 8px 24px -8px oklch(0 0 0 / 0.2) !important; }
-html.design-next [data-sonner-toast] [data-button] { background: var(--primary) !important; color: var(--primary-foreground) !important; border-radius: 9999px !important; }
-/* Account groups: ink for cash, then calm, distinct tones (never colour alone: each has a label). */
-html.design-next { --grp-cash: var(--foreground); --grp-inv: color-mix(in oklch, var(--foreground) 42%, var(--card)); --grp-credit: color-mix(in oklch, var(--negative) 45%, var(--card)); --grp-loans: var(--negative); }
-/* Ink surfaces: panels that were brand navy become near-black ink; brand-green links become ink. */
-html.design-next .text-emerald-700.underline-offset-4, html.design-next .dark\:text-emerald-300.underline-offset-4 { color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--foreground) 30%, transparent); }
-html.design-next .text-emerald-200\/90 { color: oklch(1 0 0 / 0.7); }
-
+[data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 8px 24px -8px oklch(0 0 0 / 0.2) !important; }
+[data-sonner-toast] [data-button] { background: var(--primary) !important; color: var(--primary-foreground) !important; border-radius: 9999px !important; }
 /* ───────── One system: ink on warm paper ─────────
    Owner decision (2026-11-28): one considered visual system, no accent colours to pick from. Ink carries actions,
    the selected state and the one number that matters; panels are paper, never colour slabs. Green means money in.
    Ask's rainbow is the only colourful thing. `--acc*` stay as names for "the emphasis tone" so components keep
    one vocabulary; they resolve to ink. */
-html.design-next { --ink: oklch(0.21 0.006 70); --sidebar: oklch(0.968 0.003 80); --acc: var(--foreground); --acc-deep: oklch(0.21 0.006 70); --acc-soft: oklch(0.94 0.004 80); --acc-ink: var(--foreground);
-  --ring: oklch(0.2 0.006 70 / 0.35); --grp-cash: var(--foreground); --ribbon-line: var(--foreground); }
-html.design-next.dark { --ink: oklch(0.27 0.005 70); --acc-deep: oklch(0.25 0.004 70); --acc-soft: oklch(0.28 0.004 70); }
 /* Keyboard focus is always findable: a solid ink outline (>= 3:1 on paper and on ink), not a faint halo. */
-html.design-next :is(a, button, [role=button], [role=tab], [role=switch], [role=checkbox], [role=menuitem], [role=option], summary, [tabindex]):focus-visible {
+:is(a, button, [role=button], [role=tab], [role=switch], [role=checkbox], [role=menuitem], [role=option], summary, [tabindex]):focus-visible {
   outline: 2px solid var(--foreground); outline-offset: 2px; }
-html.design-next .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-color: #fff; }
-html.design-next :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible,
-html.design-next [data-slot=input-group]:focus-within { border-color: var(--foreground); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 14%, transparent); }
+html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-color: #fff; }
+:is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible,
+[data-slot=input-group]:focus-within { border-color: var(--foreground); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 14%, transparent); }

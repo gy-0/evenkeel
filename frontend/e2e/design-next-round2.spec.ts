@@ -61,7 +61,7 @@ test.describe("phone", () => {
 
   test("there is one design: an old ?design=classic link gets the same top bar behaviour", async ({ page }) => {
     await page.goto("/?demo=maya&tab=money/transactions&design=classic");
-    await expect(page.locator("html")).toHaveClass(/design-next/);
+    await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it
     await expect(page.getByTestId("txn-summary")).toBeVisible();
     const bar = page.locator("header.sticky");
     for (const y of [200, 500, 900]) { await page.evaluate((to) => window.scrollTo(0, to), y); await page.waitForTimeout(120); }
@@ -115,7 +115,7 @@ test("bills (next): the list is a card and rows still open the bill", async ({ p
 test("one palette: ink on warm paper, and no accent colours to choose from", async ({ page }) => {
   // Owner decision: a single visual system. ?accent= and ?design= from old links are ignored.
   await page.goto("/?demo=maya&design=next&accent=ocean");
-  await expect(page.locator("html")).toHaveClass(/design-next/);
+  await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it
   await expect(page.locator("html")).not.toHaveAttribute("data-accent", /.+/);
   const probe = (v: string) => page.evaluate((name) => { const el = document.createElement("i"); el.style.background = `var(${name})`; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }, v);
   const [primary, ink, paper] = [await probe("--primary"), await probe("--foreground"), await probe("--background")];
@@ -124,7 +124,7 @@ test("one palette: ink on warm paper, and no accent colours to choose from", asy
   expect(chroma(ink)).toBeLessThan(0.02);                      // near-neutral, never a hue
   expect(chroma(paper)).toBeLessThan(0.02);
   await page.goto("/?demo=maya&design=classic");
-  await expect(page.locator("html")).toHaveClass(/design-next/);
+  await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it
   expect(await probe("--primary")).toBe(ink);
 });
 

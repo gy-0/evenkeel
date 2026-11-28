@@ -1,7 +1,7 @@
 # Architecture work: progress and task pool
 
 **Status (2026-11-28): converged.** Every governance area has been audited (see "Done" and "Looked at and left alone");
-what remains needs the owner ("Waiting for the owner"). 28 batches, 23 ADRs, every rule guarded by a test or the build.
+what remains needs the owner ("Waiting for the owner"). 30 batches, 24 ADRs, every rule guarded by a test or the build.
 
 Goal: lower entropy without changing behaviour. Each batch is one commit: baseline tests, migrate every caller,
 delete what it replaces, add a guard so it can't come back. Decisions are in `decisions.md`; the map is `map.md`.
@@ -87,6 +87,15 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   rhythm (`plan`) against bill cadence (`money`), shares only its first lines and stays two concepts. `App.addGoal`
   now calls `addGoalRaw` instead of repeating it. Guard: `test_no_block_is_copied` fails on any six meaningful lines
   repeated anywhere in either stack.
+- **Batch 29 · one set of design tokens (ADR-024).** The `html.design-next` override layer over the old navy-and-green
+  tokens is folded into one `:root` and one `.dark` (effective values computed per theme), the class is gone, and dead
+  CSS deleted. A 12,824-element computed-style snapshot in light and dark, desktop and phone, is identical before and
+  after. Guards: no design class anywhere; no CSS for classes nothing renders.
+- **Batch 30 · tests share their helpers.** The copy-paste check now covers `backend/tests` and `frontend/e2e`; the
+  repeated `maya` fixture moves to `tests/conftest.py`, the fake model (`script`, `call`) to `tests/fakes.py`, two
+  memory tests stop patching the model by hand, and Stripe's signed request is one helper. The fake model now records
+  a copy of each request (what was actually sent); one test read the first request for results that only the last
+  one carries, and now reads the last.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -107,6 +116,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 14 | Formatting | ~~Six frontend currency rules, Intl "CA$" in two places, mixed minus signs~~ | ~~`format.symbol` / `money` / `compact`~~ | done (batch 14) |
 | 15 | Dead code | ~~8 files and 3 exports nothing imports; leftover design-flag checks~~ | ~~Delete; reachability guard~~ | done (batch 15) |
 | 16 | Imports | ~~21 in-function imports left from the cycle days; 2 dead functions~~ | ~~Hoist; ruff PLC0415~~ | done (batch 16) |
+| 22 | Frontend duplication | ~~review pending~~ | ~~scan both stacks and their tests; merge; guard~~ | done (batches 14, 23, 28, 30) |
+| 23 | Cross-stack money text | ~~"-" on the server, "−" on screen~~ | ~~one minus sign~~ | done (batch 22) |
+| 24 | Design tokens | ~~`html.design-next` override layer over old tokens~~ | ~~fold into one `:root`/`.dark`~~ | done (batch 29) |
 | 17 | Brand | ~~Name hand-written in 24 frontend files and 15 backend modules~~ | ~~`BRAND` from brand.ts / brand.py~~ | done (batch 17) |
 | 18 | Infrastructure | ~~Two rate limiters; icon fetching in the HTTP entry; two chat-request copies~~ | ~~`HourlyLimit`, `logos.icon`/`plaid.logo`, `ai._complete`~~ | done (batches 18–20) |
 | 19 | State | ~~No state-ownership map; dead browser-held bank source~~ | ~~state.md + guards; remove `"plaid"` source~~ | done (batch 21) |
@@ -114,9 +126,6 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 | 21 | i18n | ~~Facts translated back from English by string matching (rules)~~ | ~~Chinese written beside each fact~~ | done (batch 25) |
 
 ## Looked at and left alone
-- **`html.design-next` in index.css (38 selectors).** The class is always on, so the name is historical. Dropping the
-  prefix lowers every selector's specificity and could reorder the cascade; renaming it is churn with no reader gain.
-  The design-flag guard (ADR-001) keeps code from testing it.
 - **Splitting the long modules** (`rules.py` ~1,300 lines). Its parts already share one job (the rules engine) and
   one layer; cutting it into files would move code without lowering coupling.
 - **`engine.add_months` vs `money.add_months`.** Same name, different meaning (first of the month vs a clamped day);
