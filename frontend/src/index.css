@@ -269,7 +269,7 @@
 /* Labels read like a person wrote them: sentence case, normal spacing, quiet colour. (All-caps tracked labels were dropped: they read as template.) */
 @utility kicker { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted-foreground); }
 
-/* Redesign preview: a slider with a filled track and a raised thumb. Set --fill to the value's percentage. */
+/* A slider with a filled track and a raised thumb. Set --fill to the value's percentage. */
 .range-next { height: 8px; background: linear-gradient(to right, #10b981 var(--fill, 0%), var(--muted) var(--fill, 0%)); }
 .range-next::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 9999px; background: #fff;
   border: 0; box-shadow: 0 0 0 1px rgba(10,37,64,.08), 0 4px 10px -2px rgba(10,37,64,.3), inset 0 0 0 6px #10b981; transition: transform .15s; }
@@ -277,7 +277,7 @@
 .range-next::-moz-range-thumb { width: 24px; height: 24px; border-radius: 9999px; background: #fff; border: 0;
   box-shadow: 0 0 0 1px rgba(10,37,64,.08), 0 4px 10px -2px rgba(10,37,64,.3), inset 0 0 0 6px #10b981; }
 
-/* ───────────── Redesign preview (html.design-next): ink and paper ─────────────
+/* ───────────── The design (html.design-next, always on): ink and paper ─────────────
    Warm neutral grays (OKLCH, low chroma) carry the interface; near-black ink is the action colour; colour is kept
    for meaning (money in, money out, a warning) and for Ask's rainbow, the one colourful thing on screen. */
 html.design-next {
@@ -393,9 +393,9 @@ html.design-next [data-slot=toggle-group-item][data-state=on] {
 /* Sonner toasts in ink and paper */
 html.design-next [data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 8px 24px -8px oklch(0 0 0 / 0.2) !important; }
 html.design-next [data-sonner-toast] [data-button] { background: var(--primary) !important; color: var(--primary-foreground) !important; border-radius: 9999px !important; }
-/* Account groups in the preview: ink for cash, then calm, distinct tones (never colour alone: each has a label). */
+/* Account groups: ink for cash, then calm, distinct tones (never colour alone: each has a label). */
 html.design-next { --grp-cash: var(--foreground); --grp-inv: color-mix(in oklch, var(--foreground) 42%, var(--card)); --grp-credit: color-mix(in oklch, var(--negative) 45%, var(--card)); --grp-loans: var(--negative); }
-/* Ink surfaces in the preview: panels that were brand navy become near-black ink; brand-green links become ink. */
+/* Ink surfaces: panels that were brand navy become near-black ink; brand-green links become ink. */
 html.design-next .text-emerald-700.underline-offset-4, html.design-next .dark\:text-emerald-300.underline-offset-4 { color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--foreground) 30%, transparent); }
 html.design-next .text-emerald-200\/90 { color: oklch(1 0 0 / 0.7); }
 

@@ -3,13 +3,10 @@ import { motion } from "motion/react";
 import { ArrowRight, CreditCard } from "lucide-react";
 import type { Overview, SafeToSpend } from "@/api";
 import MerchantLogo from "./MerchantLogo";
-import { Odometer } from "./motion";
 import { Button } from "@/components/ui/button";
 import { day, money, pretty } from "@/format";
-import { provisionalNote, safeHeading, showPerDay } from "@/safe";
+import { showPerDay } from "@/safe";
 import { cn } from "@/lib/utils";
-import { useNext } from "@/design";
-import SafeHeroNext from "./SafeHeroNext";
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 
 const ease = [0.25, 1, 0.5, 1] as const;
@@ -27,65 +24,6 @@ export function setAsideParts(s: SafeToSpend, cur: string, zh: boolean): string[
     ...(s.tax_cents > 0 ? [`${zh ? "税" : "taxes"} ${money(s.tax_cents, cur)}`.replace(" ", "\u00a0")] : []),
     ...(s.cushion_cents > 0 ? [`${zh ? "安全垫" : "cushion"} ${money(s.cushion_cents, cur)}${cushionShort(s) ? (zh ? `（目标 ${money(s.cushion_target_cents!, cur)}）` : ` of ${money(s.cushion_target_cents!, cur)}`) : ""}`] : []),
   ];
-}
-
-/**
- * The one number: what's safe to spend before money comes in next, with bills, taxes and a cushion already
- * set aside. Calm when it's negative, honest when it's an estimate, and one tap from how it's worked out.
- */
-export function SafeHero(props: { s: SafeToSpend; cur: string; zh: boolean; onOpen: () => void }) {
-  return useNext() ? <SafeHeroNext {...props} /> : <SafeHeroClassic {...props} />;
-}
-
-function SafeHeroClassic({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; zh: boolean; onOpen: () => void }) {
-  const when = day(s.until, false);
-  const over = s.cents < 0;
-  const note = provisionalNote(s, zh);
-  const parts = setAsideParts(s, cur, zh);
-  return (
-    <section aria-label={zh ? "能放心花" : "Safe to spend"} data-testid="safe-hero">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="flex items-center gap-2 text-[15px] font-medium text-foreground/80 sm:text-base">
-          <span className={cn("size-2 rounded-full", over ? "bg-warning" : "bg-positive")} aria-hidden="true" />
-          {safeHeading(s, zh)}
-        </h1>
-        {s.provisional && <span className="whitespace-nowrap rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-warning" title={note ?? undefined}>{zh ? "估算" : "estimate"}</span>}
-      </div>
-      <motion.button type="button" onClick={onOpen} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}
-        aria-label={zh ? `能放心花 ${money(s.cents, cur)}，查看怎么算的` : `Safe to spend ${money(s.cents, cur)}. See how it's worked out`}
-        className={cn("figure -ml-1 mt-2 block rounded-xl px-1 text-left text-[72px] leading-[0.95] tracking-[-0.03em] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[96px]",
-          over ? "text-foreground/70" : "text-foreground")}>
-        <span data-testid="safe-figure"><Odometer value={(over ? "−" : "") + money(Math.abs(s.cents), cur)} /></span>
-      </motion.button>
-      {over ? (
-        // a real shortfall: the cushion never makes this negative, only bills and tax the cash can't cover
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-foreground/80" data-testid="safe-shortfall">
-          {zh ? <>到{when}要付的账单{s.tax_cents > 0 ? "和税" : ""}，比现在的现金多 {money(-s.cents, cur)}。先付必需的，下面两周能看到什么时候有钱进来。</>
-            : <>Bills{s.tax_cents > 0 ? " and tax" : ""} due before {when} are {money(-s.cents, cur)} more than your cash. Pay the essentials first; the two weeks below show when money comes in.</>}
-        </p>
-      ) : s.cents === 0 && cushionShort(s) ? (
-        <div className="mt-3 max-w-xl" data-testid="safe-cushion-building">
-          <p className="text-[15px] leading-relaxed text-foreground/80">
-            {zh ? <>付完账单{s.tax_cents > 0 ? "和税" : ""}后剩下的 {money(s.cushion_cents, cur)} 都留作安全垫，目标是 {money(s.cushion_target_cents!, cur)}。攒够之前，先只花必需的。</>
-              : <>After bills{s.tax_cents > 0 ? " and tax" : ""}, the {money(s.cushion_cents, cur)} left goes toward your {money(s.cushion_target_cents!, cur)} cushion. Until it's full, stick to essentials.</>}
-          </p>
-          <div className="mt-2.5 h-2 max-w-sm overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={zh ? "安全垫进度" : "Cushion progress"}
-            aria-valuemin={0} aria-valuemax={s.cushion_target_cents!} aria-valuenow={s.cushion_cents}>
-            <div className="h-full rounded-full bg-foreground" style={{ width: `${Math.min(100, (s.cushion_cents / Math.max(1, s.cushion_target_cents!)) * 100)}%` }} />
-          </div>
-        </div>
-      ) : (
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-          {showPerDay(s) && <>{zh ? "每天约 " : "About "}<b className="tnum font-medium text-foreground">{money(s.per_day_cents, cur)}</b>{zh ? "" : " a day"}<span className="px-1.5">·</span></>}
-          {zh ? "已留好：" : showPerDay(s) ? "set aside: " : "Set aside: "}<span className="tnum">{parts.join(" · ")}</span>
-        </p>
-      )}
-      {note && <p className="mt-1.5 text-xs text-muted-foreground">{note}</p>}
-      <button type="button" onClick={onOpen} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-positive underline-offset-4 hover:underline">
-        {zh ? "看看怎么算的" : "How it's worked out"}<ArrowRight className="size-3.5" />
-      </button>
-    </section>
-  );
 }
 
 /** The formula, line by line: cash − bills − taxes − cushion = safe. Every line is a real figure in cents. */

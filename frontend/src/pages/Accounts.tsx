@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import BalanceHeader from "@/components/BalanceHeader";
 import { useAppLang } from "@/i18n";
 import { merchantName, subtypeZh } from "@/lib/zh";
-import { themeColor, useNext } from "@/design";
+import { themeColor } from "@/design";
 
 const GROUPS = [
   { id: "cash", name: "Cash", zh: "现金", color: "var(--grp-cash, #10b981)" }, { id: "investments", name: "Investments", zh: "投资", color: "var(--grp-inv, #0ea5a8)" },
@@ -210,9 +210,8 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
 }) {
   const [range, setRange] = useState<string>("3M");
   const [txn, setTxn] = useState<Txn | null>(null);
-  // On a phone in the preview the account comes up as a drawer: pull it down to go back.
+  // On a phone the account comes up as a drawer: pull it down to go back.
   const BS = useBottomSheet(useSheetSide() === "bottom");
-  const next = useNext();
   if (!a) return <BS.Root open={false} onOpenChange={() => onClose()}><BS.Content side="right" /></BS.Root>;
   const debt = isDebt(a);
   const days = RANGES.find(([k]) => k === range)?.[1] ?? 92;
@@ -272,7 +271,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
                     <YAxis hide domain={["auto", "auto"]} />
                     <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent hideIndicator labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
                       formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
-                    <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.8} fill="url(#acct-fill)" isAnimationActive={!next} animationDuration={350} animationEasing="ease-out" />
+                    <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.8} fill="url(#acct-fill)" isAnimationActive={false} />
                   </AreaChart>
                 </ChartContainer>
                 </motion.div>

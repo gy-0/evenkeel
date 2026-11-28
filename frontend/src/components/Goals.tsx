@@ -7,13 +7,13 @@ import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * Goals, redesigned (preview, ?design=next): each monthly cap as a card with a ring for how much is spent and a
+ * Goals: each monthly cap as a card with a ring for how much is spent and a
  * line for where the month's pace lands; suggestions as tiles; asking for a goal uses Ask's rainbow.
  * Every figure comes from the server's goal progress.
  */
 const TONE = { over: "var(--negative)", at_risk: "var(--warning)", on_track: "var(--acc)" } as const;
 
-export default function GoalsNext({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: {
+export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: {
   goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string;
 }) {
   const zh = useAppLang()[0] === "zh";

@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { day, money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { themeColor, useNext } from "@/design";
+import { themeColor } from "@/design";
 
 export const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "All"] as const;
 export type Range = (typeof RANGES)[number];
@@ -34,7 +34,6 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   label: string; cents: number; series: { date: string; cents: number }[]; currency: string; asOf: string; id: string; after?: React.ReactNode;
 }) {
   const zh = useAppLang()[0] === "zh";
-  const inline = useNext();
   const [open, setOpen] = useState(false);
   const [range, setRange] = useState<Range>("3M");
   const [scrub, setScrub] = useState<number | null>(null);
@@ -50,9 +49,8 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   const up = change >= 0;
   const pct = first !== 0 ? Math.abs(change / first) : 0;
   const tone = up ? "text-positive" : "text-negative";
-  const next = useNext();
   // In the preview the line is ink; only a fall keeps its red.
-  const stroke = up ? (next ? themeColor("--foreground", "#10b981") : "#10b981") : "#e11d48";
+  const stroke = up ? (themeColor("--foreground", "#10b981")) : "#e11d48";
   const config = { cents: { label, color: stroke } } satisfies ChartConfig;
   const fmt = { style: "currency", currency, maximumFractionDigits: 0 } as const;
   const lo = Math.min(...points.map((p) => p.cents)), hi = Math.max(...points.map((p) => p.cents));
@@ -106,23 +104,9 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
     </div>
   );
 
-  if (!inline) {
-    return (
-      <section aria-label={label} className="mb-6">
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        {figure(true)}
-        <p className="mt-2 flex min-h-5 flex-wrap items-center gap-x-2 text-sm">
-          {delta}
-          <span className="text-muted-foreground">{at ? day(at.date) : enough ? RANGE_LABEL[range][zh ? 1 : 0] : ""}</span>
-        </p>
-        {chart}
-        {ranges}
-        {after}
-      </section>
-    );
-  }
+  
 
-  // Proposal under review (?design=next): the trend sits beside the number as a small sparkline. Tapping it opens the
+  // The trend sits beside the number as a small sparkline. Tapping it opens the
   // full chart (to scrub a day or change the range); the period is a small menu on the change line.
   return (
     <section aria-label={label} className="mb-6">

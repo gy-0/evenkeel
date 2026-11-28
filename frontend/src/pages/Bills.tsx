@@ -13,7 +13,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { catName, day, money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useNext } from "@/design";
 import { cadenceName, manageLabel, merchantName, tipText } from "@/lib/zh";
 
 const key = (r: Recurring) => `${r.account_id}|${r.merchant}`;
@@ -48,11 +47,10 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
     if (tab === "ignored" && ignored.length === 0) setTab(bills.length ? "bills" : "subs");
   }, [tab, ignored.length, bills.length]);
   const open = d.recurring.find((r) => key(r) === openKey);
-  const next = useNext();
   return (
     <div>
       <PageHeader title={L("Recurring", "账单与订阅")} description={L("Bills and subscriptions found from charges that repeat on a steady rhythm.", "从按固定节奏重复出现的扣款里，找出你的账单和订阅。")} />
-      <div className={next ? "mb-6 grid grid-cols-3 gap-2 [&>div]:rounded-2xl [&>div]:bg-card [&>div]:px-3.5! [&>div]:[box-shadow:var(--shadow-card)]" : "mb-6 grid grid-cols-3 border-y sm:divide-x"}>
+      <div className={"mb-6 grid grid-cols-3 gap-2 [&>div]:rounded-2xl [&>div]:bg-card [&>div]:px-3.5! [&>div]:[box-shadow:var(--shadow-card)]"}>
         <Summary label={L("Bills", "账单")} value={`${money(monthly(bills), cur)}${L("/mo", "/月")}`} note={zh ? `${bills.length} 项固定支出` : `${bills.length} recurring`} />
         <Summary label={L("Subscriptions", "订阅")} value={`${money(monthly(subs), cur)}${L("/mo", "/月")}`} note={zh ? `一年 ${money(monthly(subs) * 12, cur)}` : `${money(monthly(subs) * 12, cur)} a year`} />
         <Summary label={L("Due, 30 days", "30 天内到期")} value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={zh ? `${upcoming.length} 笔` : `${upcoming.length} payments`} />
@@ -203,16 +201,15 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
   trimKeys?: string[]; onToggleTrim?: (k: string) => void;
 }) {
   const pending = useRef<string | null>(null);
-  const next = useNext();
   if (!rows.length) return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{empty}</CardContent></Card>;
   return (
-    <div className={next ? "overflow-hidden rounded-2xl bg-card [box-shadow:var(--shadow-card)]" : "border-y"}>
+    <div className={"overflow-hidden rounded-2xl bg-card [box-shadow:var(--shadow-card)]"}>
       <ul className="divide-y divide-border/70">
         {rows.map((r) => {
           const rk = key(r);
           const trimmed = !!trimKeys?.includes(rk);
           return (
-          <li key={rk} className={cn("flex items-center gap-2.5 py-3 transition-colors hover:bg-muted/30 sm:gap-3", next ? "px-4" : "px-2", trimmed && "bg-muted/60")}>
+          <li key={rk} className={cn("flex items-center gap-2.5 py-3 transition-colors hover:bg-muted/30 sm:gap-3", "px-4", trimmed && "bg-muted/60")}>
             {onToggleTrim && (
               <button
                 type="button"

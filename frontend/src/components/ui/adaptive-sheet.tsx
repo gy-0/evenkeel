@@ -1,9 +1,8 @@
 /**
- * Bottom sheets that switch to the draggable vaul drawer in the redesign preview and stay Radix sheets otherwise.
+ * Bottom sheets: on a phone, the draggable vaul drawer; elsewhere (or when disabled) a Radix sheet.
  * Call sites use the same five parts either way; `side` only matters for the classic sheet.
  */
 import type { ComponentProps, ReactNode } from "react";
-import { useNext } from "@/design";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "./drawer";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./sheet";
 
@@ -14,8 +13,7 @@ function DrawerContentPart({ drawerClassName, children }: ContentProps) { return
 function SheetContentPart({ className, side = "bottom", children }: ContentProps) { return <SheetContent side={side} className={className}>{children}</SheetContent>; }
 
 export function useBottomSheet(enabled = true) {
-  const next = useNext() && enabled;
-  return next
+  return enabled
     ? {
         drawer: true as const,
         Root: Drawer as (p: { open?: boolean; onOpenChange?: (o: boolean) => void; children?: ReactNode }) => ReactNode,

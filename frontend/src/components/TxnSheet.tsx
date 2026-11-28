@@ -66,7 +66,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
     const months = Object.keys(byMonth).sort().slice(-6).map((m) => ({ m, cents: byMonth[m] }));
     return { count: rows.length, total, avg: rows.length ? total / rows.length : 0, months, recent: rows.slice(0, 5) };
   }, [t, d]);
-  // On a phone in the preview, the details come up from the bottom as a drawer you can drag away.
+  // On a phone the details come up from the bottom as a drawer you can drag away.
   const BS = useBottomSheet(useSheetSide() === "bottom");
   const shownInfo = info ?? instant;
   const rec = t ? d.recurring.find((r) => key(r.merchant) === key(t.merchant || t.name) && r.account_id === t.account_id) : undefined;

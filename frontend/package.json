@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/check-architecture.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check:arch": "node scripts/check-architecture.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

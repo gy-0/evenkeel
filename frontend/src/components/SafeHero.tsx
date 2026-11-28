@@ -9,10 +9,10 @@ import { cn } from "@/lib/utils";
 import { cushionShort } from "./Today";
 
 /**
- * The redesigned "safe to spend" (preview, ?design=next): the same number and the same server figures, in a card,
+ * "Safe to spend": the number and the server figures behind it, in a card,
  * with today's cash drawn as one bar split into what's safe and what's set aside (bills, tax, cushion).
  */
-export default function SafeHeroNext({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; zh: boolean; onOpen: () => void }) {
+export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: string; zh: boolean; onOpen: () => void }) {
   const reduce = useReducedMotion();
   const when = day(s.until, false);
   const over = s.cents < 0;

@@ -11,11 +11,11 @@ const DISMISSED = "plainsight.dismissed-attention.v1";
 const GLYPH: Record<string, typeof ShoppingBag> = { spend_pace: ShoppingBag, low_balance: TriangleAlert, safe_short: TriangleAlert, bill_tomorrow: CalendarClock, income: ArrowDownLeft, income_review: ArrowDownLeft, move: Landmark };
 
 /**
- * "Needs you", redesigned (preview): each item shows who it is about (the merchant's own logo) and the figure that
+ * "Needs you": each item shows who it is about (the merchant's own logo) and the figure that
  * matters (the yearly cost of a price rise, this month against the usual, the bill), instead of a tinted icon.
  * Figures come from the server's alerts; dismissing collapses the row away and is remembered as before.
  */
-export default function NeedsYouNext({ items, max = 3, memberDismissed, onSyncDismissed, cur = "USD" }: {
+export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismissed, cur = "USD" }: {
   items: NeedItem[]; max?: number; memberDismissed?: string[]; onSyncDismissed?: (keys: string[]) => void; cur?: string;
 }) {
   const zh = useAppLang()[0] === "zh";

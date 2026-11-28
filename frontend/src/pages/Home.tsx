@@ -2,9 +2,10 @@ import { useState } from "react";
 import { ArrowRight, ArrowUp, BookOpenText, Sparkles, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
 import { PullToRefresh } from "@/components/fx/PullToRefresh";
-import { useNext } from "@/design";
-import { NeedsYou, attentionItems, type NeedItem } from "@/components/Planning";
-import { DayRibbon, SafeBreakdown, SafeHero, useSheetSide } from "@/components/Today";
+import { attentionItems, type NeedItem } from "@/components/Planning";
+import NeedsYou from "@/components/NeedsYou";
+import { DayRibbon, SafeBreakdown, useSheetSide } from "@/components/Today";
+import SafeHero from "@/components/SafeHero";
 import { openMove } from "@/components/ActionPlanCard";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/motion";
@@ -33,7 +34,6 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   onCategory?: (catName: string) => void; onRecurring?: (key: string) => void; onMoneyIn?: () => void; onSyncDismissed?: (keys: string[]) => void;
 }) {
   const [lang] = useAppLang();
-  const next = useNext();
   const zh = lang === "zh";
   const cur = d.currency;
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
@@ -51,7 +51,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   const needs: NeedItem[] = [
     ...attentionItems(d.attention ?? [], zh, onCta),
     ...(move ? [{
-      key: `move:${move.id}`, kind: "move", icon: Sparkles, tone: "bg-muted text-positive",
+      key: `move:${move.id}`, kind: "move",
       title: zh ? move.title_zh : move.title,
       body: zh ? `最值得做的一件事，一年约 ${money(move.yearly_cents, cur)}。` : `Your best money move, worth about ${money(move.yearly_cents, cur)} a year.`,
       onOpen: () => openMove(move, { onTab, onRecurring, onCategory }), cents: move.yearly_cents, unit: "year" as const,
@@ -87,7 +87,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
         onPlan={() => { setSheet(false); onTab("plan/cushion"); }} onBills={() => { setSheet(false); onTab("money/bills"); }} />}
     </div>
   );
-  return next && onRefresh ? <PullToRefresh onRefresh={onRefresh} label={zh ? "正在刷新" : "Refreshing"}>{body}</PullToRefresh> : body;
+  return onRefresh ? <PullToRefresh onRefresh={onRefresh} label={zh ? "正在刷新" : "Refreshing"}>{body}</PullToRefresh> : body;
 }
 
 /** On the first three days of a month: last month, reviewed, one tap away. Dismissed until next month. */

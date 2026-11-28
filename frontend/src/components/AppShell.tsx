@@ -7,7 +7,6 @@ import { getAppLang, useAppLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { useNext } from "@/design";
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 import { ProgressiveBlur } from "@/components/fx/ProgressiveBlur";
 import { Brand } from "./Brand";
@@ -83,13 +82,12 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   const ActionIcon = actionKind === "switch" ? ArrowLeftRight : Plus;
   const inMe = tab === "settings" || tab === "privacy";
   const initial = (sourceLabel.trim()[0] ?? "P").toUpperCase();
-  const next = useNext();
   const BS = useBottomSheet();
   // Preview: on a phone the top bar slides away while scrolling down and comes back on the way up (never on Ask,
   // which is laid out between the two bars).
   const [barHidden, setBarHidden] = useState(false);
   useEffect(() => {
-    if (!next || tab === "ask") { setBarHidden(false); return; }
+    if (tab === "ask") { setBarHidden(false); return; }
     let last = window.scrollY, raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
@@ -100,7 +98,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
-  }, [next, tab]);
+  }, [tab]);
   return (
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar: a paper column, a shade deeper than the page, with a hairline edge. */}
@@ -200,18 +198,18 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       </main>
 
       {/* Preview: content softens into a blur as it slides under the bars (Magic UI's ProgressiveBlur) */}
-      {next && tab !== "ask" && <ProgressiveBlur position="bottom" className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 h-8 lg:hidden" />}
-      {next && tab !== "ask" && <ProgressiveBlur position="top" className="fixed inset-x-0 top-14 z-20 h-6 transition-[top] duration-300 lg:hidden [body:has(header[data-hidden])_&]:top-0" />}
+      {tab !== "ask" && <ProgressiveBlur position="bottom" className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 h-8 lg:hidden" />}
+      {tab !== "ask" && <ProgressiveBlur position="top" className="fixed inset-x-0 top-14 z-20 h-6 transition-[top] duration-300 lg:hidden [body:has(header[data-hidden])_&]:top-0" />}
       {/* Mobile tab bar: Today, Money, the Ask orb in the middle, Plan, Me. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
         {(() => {
           const render = (id: Dest, label: string, Icon: LucideIcon, onClick: () => void, on: boolean) => (
             <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}
-              className={cn("relative flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors", next ? "gap-1" : "gap-1 py-2.5 active:scale-95",
-                on ? cn("text-foreground", !next && "before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-foreground") : "text-muted-foreground")}>
-              <span className={cn("relative grid place-items-center", next && "h-8 w-16")}>
-                {next && on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute inset-0 rounded-full bg-[var(--acc-soft)]" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />}
-                <Icon className={cn("relative size-5", next && on && "text-[var(--acc-ink)]")} strokeWidth={on ? 2.2 : 1.8} />
+              className={cn("relative flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors", "gap-1",
+                on ? cn("text-foreground") : "text-muted-foreground")}>
+              <span className={cn("relative grid place-items-center", "h-8 w-16")}>
+                {on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute inset-0 rounded-full bg-[var(--acc-soft)]" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />}
+                <Icon className={cn("relative size-5", on && "text-[var(--acc-ink)]")} strokeWidth={on ? 2.2 : 1.8} />
               </span>
               <span className="relative max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
             </button>
@@ -224,9 +222,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                 {render("money", zh ? d("money").zh : d("money").label, d("money").icon, () => onTab("money"), tab === "money")}
               </div>
               <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? "Ask Plainsight" : "Ask Plainsight"} aria-current={tab === "ask" ? "page" : undefined}
-                className={cn("relative flex w-16 shrink-0 flex-col items-center gap-1 transition-transform active:scale-95", next ? "py-2" : "py-2.5")}>
-                {next ? <span className="grid h-8 w-16 place-items-center"><span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" /></span>
-                  : <span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" />}
+                className={cn("relative flex w-16 shrink-0 flex-col items-center gap-1 transition-transform active:scale-95", "py-2")}>
+                {<span className="grid h-8 w-16 place-items-center"><span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" /></span>}
                 <span className={cn("whitespace-nowrap text-[11px] font-medium", tab === "ask" ? "text-foreground" : "text-muted-foreground")}>Ask</span>
               </button>
               <div className="flex min-w-0 flex-1">
@@ -240,7 +237,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       <BS.Root open={me} onOpenChange={setMe}>
         <BS.Content side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)] lg:hidden" drawerClassName="lg:hidden">
           <BS.Header className="flex-row items-center gap-3">
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold", next ? "bg-muted text-foreground" : "bg-muted text-positive")}>{initial}</span>
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold", "bg-muted text-foreground")}>{initial}</span>
             <div className="min-w-0 text-left">
               <BS.Title className="truncate">{sourceLabel}</BS.Title>
               <BS.Description className="truncate">{sourceNote ?? (zh ? "我的" : "Me")}</BS.Description>

@@ -41,7 +41,6 @@ import { Toaster } from "sonner";
 import { notify } from "./notify";
 import { celebrate } from "@/components/fx/celebrate";
 import { catName, money } from "./format";
-import { useNext } from "./design";
 import { cn } from "@/lib/utils";
 import CommandPalette from "./components/CommandPalette";
 import { reportErrors, track } from "./analytics";
@@ -133,9 +132,8 @@ export default function App() {
   const setMember = useCallback((m: Member | null) => { memberRef.current = m; setMemberState(m); }, []);
   const pendingLink = useRef(false);
   const zh = useAppLang()[0] === "zh";
-  const next = useNext();
-  // In the preview, one-off messages arrive as a toast instead of a banner above the page.
-  useEffect(() => { if (banner && next && notify(banner)) setBanner(null); }, [banner, next]);
+  // One-off messages arrive as a toast instead of a banner above the page.
+  useEffect(() => { if (banner && notify(banner)) setBanner(null); }, [banner]);
   /** Go anywhere: a destination, a section inside Money or Plan, or an old tab id from a bookmark or the palette. */
   const setTab = useCallback((t: Tab | string) => {
     const r = route(t);
@@ -357,7 +355,7 @@ export default function App() {
     if (source) load(source, null);
   };
   const addGoal = (g: GoalSpec) => {
-    if (next) void celebrate();
+    void celebrate();
     notify(zh ? "上限已设好" : "Cap set", { description: zh ? `${catName(g.label, zh)}，每月 ${money(g.cents, data?.currency ?? "USD")}` : `${catName(g.label, zh)}, ${money(g.cents, data?.currency ?? "USD")} a month` });
     if (source?.kind === "account") { savePrefs({ goals: [...(data?.prefs?.goals ?? []), { ...g, id: crypto.randomUUID() }] }); return; }
     localStorage.setItem(GOALS, JSON.stringify([...localGoals(), { ...g, id: crypto.randomUUID() }]));
@@ -531,7 +529,7 @@ export default function App() {
         cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{src.kind === "plaid" ? (zh ? "保存到账户" : "Save to an account") : (zh ? "免费创建账户" : "Create a free account")}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
-          {banner && !next && <Notice tone="good" action={<Button size="sm" variant="ghost" onClick={() => setBanner(null)}>{zh ? "知道了" : "Dismiss"}</Button>}>{banner}</Notice>}
+          
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
           {data.institutions.filter((i) => i.duplicate).map((i) => (
             <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "移除" : "Remove it"}</Button>}>
@@ -618,7 +616,7 @@ export default function App() {
           onAccount={openAccountId} />
         <footer className={cn("mt-12 border-t pt-6 text-xs text-muted-foreground", tab === "ask" && "hidden")}>{zh ? "Plainsight 只读取数据，不构成理财或税务建议，也永远不会动你的钱。" : "Plainsight is a read-only money overview, not financial or tax advice. It never moves money."}</footer>
       </AppShell>
-      {next && <Toaster position="bottom-center" theme={document.documentElement.classList.contains("dark") ? "dark" : "light"} mobileOffset={{ bottom: 92 }} offset={{ bottom: 24 }} gap={8} />}
+      {<Toaster position="bottom-center" theme={document.documentElement.classList.contains("dark") ? "dark" : "light"} mobileOffset={{ bottom: 92 }} offset={{ bottom: 24 }} gap={8} />}
     </TooltipProvider>
   );
 }

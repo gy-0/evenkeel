@@ -13,7 +13,6 @@ import { Card } from "@/components/ui/card";
 import { day, money, pretty } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useNext } from "@/design";
 import { TextShimmer } from "@/components/fx/TextShimmer";
 
 export type AskAnswer = {
@@ -286,7 +285,6 @@ function Thinking({ question }: { question: string }) {
   const zh = useAppLang()[0] === "zh";
   const list = steps(question, zh);
   const [n, setN] = useState(0);
-  const next = useNext();
   useEffect(() => {
     const t = window.setInterval(() => setN((x) => Math.min(x + 1, list.length - 1)), 1300);
     return () => window.clearInterval(t);
@@ -299,7 +297,7 @@ function Thinking({ question }: { question: string }) {
           {i < n
             ? <span className="flex size-4 items-center justify-center rounded-full bg-foreground/[0.08] text-[10px] text-foreground">✓</span>
             : <span className="ai-orb is-thinking size-4" />}
-          {i === n && next ? <TextShimmer className="font-medium">{label}</TextShimmer> : <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>}
+          {i === n ? <TextShimmer className="font-medium">{label}</TextShimmer> : <span className={i === n ? "ai-shimmer font-medium" : ""}>{label}</span>}
         </motion.p>
       ))}
     </div>
@@ -438,7 +436,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
   );
 }
 
-/** A disclosure that opens and closes with a smooth height animation (preview), after Motion Primitives' Disclosure. */
+/** A disclosure that opens and closes with a smooth height animation, after Motion Primitives' Disclosure. */
 function Disclosure({ label, children }: { label: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
