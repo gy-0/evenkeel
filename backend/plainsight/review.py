@@ -280,6 +280,29 @@ def _actions(o: dict, leaks: dict, optimize: dict) -> dict:
                 "ask_zh": "我在付哪些银行手续费？怎么才能避免？",
             })
 
+    # The card move: when the household's real spending would clearly earn more on another card, the switch is a
+    # money move like any other. It never outranks paying down interest-bearing debt — that is the honest ordering,
+    # and the debt entry above already carries the bigger number when a balance is revolved.
+    picks = o.get("card_picks") or {}
+    foregone = picks.get("foregone_annual_cents") or 0
+    interest_ytd = (o.get("credit") or {}).get("interest_ytd_cents") or 0
+    if foregone >= 5000 and not interest_ytd and picks.get("cards"):
+        best = next((c for c in picks["cards"] if c["id"] == picks.get("best_ongoing")), picks["cards"][0])
+        out.append({
+            "id": "card-switch",
+            "kind": "card_switch",
+            "title": "Your spending earns more on another card",
+            "title_zh": "换张卡，同样的消费拿更多返现",
+            "detail": f"On your real spending, the {best['name']} would earn about {fmt(foregone, cur)} more a year than a plain 1% card — valued by code, no affiliate links involved.",
+            "detail_zh": f"按你的真实消费，{best['name']} 每年能比普通的 1% 卡多拿回约 {fmt(foregone, cur)}——全部由程序按消费计算，没有任何推广链接。",
+            "yearly_cents": foregone,
+            "confidence": "high",
+            "surface": "planner",
+            "target": "credit",
+            "ask": "Which credit card is best for my spending?",
+            "ask_zh": "按我的消费，办哪张信用卡最划算？",
+        })
+
     out.sort(key=lambda x: -x["yearly_cents"])
     out = out[:4]
     return {"total_yearly_cents": sum(x["yearly_cents"] for x in out), "items": out}

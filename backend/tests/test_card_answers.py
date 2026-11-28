@@ -73,3 +73,24 @@ def test_brief_never_leaks_raw_cents():
     import json
     blob = json.dumps(agent._brief(res))
     assert "_cents" not in blob
+
+
+def test_card_switch_is_a_money_move_when_the_gap_is_real():
+    o, txns = _overview()
+    kinds = [a["kind"] for a in o["review"]["actions"]["items"]]
+    assert "card_switch" in kinds
+    move = next(a for a in o["review"]["actions"]["items"] if a["kind"] == "card_switch")
+    assert move["yearly_cents"] == o["card_picks"]["foregone_annual_cents"]
+    assert "real spending" in move["detail"]
+
+
+def test_interest_payers_never_get_the_card_switch_move():
+    o, txns = _overview("diego")
+    kinds = [a["kind"] for a in o["review"]["actions"]["items"]]
+    assert "card_switch" not in kinds
+
+
+def test_card_switch_move_has_chinese_copy():
+    o, txns = _overview("priya")
+    move = next((a for a in o["review"]["actions"]["items"] if a["kind"] == "card_switch"), None)
+    assert move and "真实消费" in move["detail_zh"]

@@ -188,9 +188,11 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     settings = settings or {}
     apply_safe(result, home_txns, hidden=settings.get("hidden"), tax=settings.get("tax"), cushion_months=settings.get("cushion_months"))
     result["forecast"] = forecast(result, home_txns)
-    result["review"] = build_review(result, home_txns)
+    # Credit health and the card picks come before the review: the review's money moves can then weigh interest
+    # paid against what a better-matched card would earn, and never suggest a card to someone paying interest.
     result["credit"] = credit_health(result, home_txns)
     result["card_picks"] = card_recommendations(result, home_txns, profile=settings.get("card_profile"))
+    result["review"] = build_review(result, home_txns)
     # Each merchant's website and manage link, worked out once here (a table lookup), so opening a transaction shows
     # them at once instead of waiting on a second request. Only merchants with something to show are listed.
     sites: dict[str, dict] = {}

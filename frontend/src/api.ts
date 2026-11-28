@@ -109,7 +109,7 @@ export type DebtItem = {
   id: string; name: string; group: "credit" | "loans"; balance_cents: number; apr: number; apr_estimated: boolean; min_payment_cents: number;
 };
 export type MoneyAction = {
-  id: string; kind: "idle_cash" | "debt" | "subscription_price" | "bank_fees";
+  id: string; kind: "idle_cash" | "debt" | "subscription_price" | "bank_fees" | "card_switch";
   title: string; title_zh: string; detail: string; detail_zh: string; yearly_cents: number;
   confidence: "high" | "medium" | "low"; surface: "planner" | "recurring" | "activity" | "review"; target: string; ask: string; ask_zh?: string;
 };
