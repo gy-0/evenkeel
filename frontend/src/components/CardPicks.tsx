@@ -1,4 +1,5 @@
-import { ArrowUpRight, BadgeCheck, Plane, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, BadgeCheck, ChevronDown, Plane, Sparkles } from "lucide-react";
 import type { CardPick, Overview } from "@/api";
 import type { CardProfile } from "@/cards";
 import { BlurFade } from "@/components/fx/BlurFade";
@@ -58,8 +59,15 @@ function CardRow({ c, cur, zh, highlight }: { c: CardPick; cur: string; zh: bool
           <p className="mt-1 inline-flex items-center gap-1 text-[12.5px] text-foreground/90">
             <Sparkles className="size-3" aria-hidden />
             {zh
-              ? `开卡奖励约 ${money(c.welcome_bonus_cents, cur)}（${c.welcome.months} 个月消费满 ${money(c.welcome.spend_cents, cur)}，按你的节奏够得着）`
+              ? `开卡奖励约 ${money(c.welcome_bonus_cents, cur)}（${c.welcome.months} 个月内消费满 ${money(c.welcome.spend_cents, cur)}——按你的节奏够得着）`
               : `welcome bonus ≈ ${money(c.welcome_bonus_cents, cur)} (spend ${money(c.welcome.spend_cents, cur)} in ${c.welcome.months} mo — your pace reaches it)`}
+          </p>
+        )}
+        {c.welcome && !c.welcome_bonus_cents && c.welcome.bonus_cents > 0 && (
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            {zh
+              ? `开卡奖励 ${money(c.welcome.bonus_cents, cur)} 需在 ${c.welcome.months} 个月内消费满 ${money(c.welcome.spend_cents, cur)}——按你现在的节奏达不到，这里没有算入。`
+              : `The ${money(c.welcome.bonus_cents, cur)} welcome bonus needs ${money(c.welcome.spend_cents, cur)} of spend in ${c.welcome.months} mo — out of reach at your pace, so it isn't counted here.`}
           </p>
         )}
       </div>
@@ -81,6 +89,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
   d: Overview; zh: boolean;
   cardProfile?: CardProfile; profileKey?: number; onCardProfile?: (p: CardProfile) => Promise<void> | void;
 }) {
+  const [showAll, setShowAll] = useState(false);
   const picks = d.card_picks;
   if (!picks || !picks.cards.length) return null;
   const cur = d.currency;
@@ -108,6 +117,14 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
                `按你最近 ${picks.months_observed} 个月的真实消费计算`)}
           </p>
         </div>
+
+        {(picks.foregone_annual_cents ?? 0) > 2500 && (
+          <p className="mb-3 text-[13px] leading-relaxed">
+            {L(
+              `On a plain 1% card this spending leaves about ${money(picks.foregone_annual_cents!, cur)} a year on the table.`,
+              `如果只用普通的 1% 返现卡，这样的消费每年会少拿约 ${money(picks.foregone_annual_cents!, cur)}。`)}
+          </p>
+        )}
 
         {interest && (
           <p className="mb-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] px-3.5 py-2.5 text-[13px] leading-relaxed">
@@ -139,10 +156,19 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
         )}
 
         <ul className="surface divide-y divide-border overflow-hidden">
-          {picks.cards.slice(0, 4).map((c) => (
+          {(showAll ? picks.cards : picks.cards.slice(0, 4)).map((c) => (
             <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} />
           ))}
         </ul>
+        {picks.cards.length > 4 && (
+          <button type="button" onClick={() => setShowAll((s) => !s)}
+            className="press mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-muted-foreground hover:text-foreground">
+            <ChevronDown className={cn("size-3.5 transition-transform", showAll && "rotate-180")} aria-hidden />
+            {showAll
+              ? L("Show fewer", "收起")
+              : L(`${picks.cards.length - 4} more card${picks.cards.length - 4 === 1 ? "" : "s"}, valued the same way`, `还有 ${picks.cards.length - 4} 张卡，同样按你的消费算过`)}
+          </button>
+        )}
 
         {picks.newcomer_picks.length > 0 && picks.show_newcomer !== false && (
           <div className="mt-5">
@@ -155,7 +181,9 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
                   <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-medium leading-tight">{c.name}</p>
-                    <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">{c.newcomer_notes}</p>
+                    <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
+                      {(zh && c.newcomer_notes_zh) ? c.newcomer_notes_zh : c.newcomer_notes}
+                    </p>
                   </div>
                 </li>
               ))}

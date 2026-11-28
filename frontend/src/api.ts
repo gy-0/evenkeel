@@ -197,16 +197,20 @@ export type CardPick = {
   min_income_cents: number | null;
   rewards_annual_cents: number; fee_cents: number; value_annual_cents: number;
   welcome_bonus_cents: number; value_year1_cents: number; fee_waived_year1: boolean;
+  /** True when the household's monthly pace reaches the welcome bonus's spend requirement in time. */
+  welcome_reachable?: boolean;
   welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string } | null;
   buckets: Record<string, { spend_annual_cents: number; rate_pct: number; reward_annual_cents: number }>;
   reason_en: string; reason_zh: string;
-  notes: string; newcomer_notes: string; exclusions: string;
+  notes: string; newcomer_notes: string; newcomer_notes_zh?: string; exclusions: string;
   /** Why this card is unlikely for this household: "income" below the card's requirement, "credit" file too thin. */
   ineligible?: string[];
   logo?: string | null; website?: string | null;
 };
 export type CardPicks = {
   country: "us" | "ca"; months_observed: number; thin_history: boolean; profiled?: boolean; show_newcomer?: boolean;
+  /** What staying on a plain 1% card costs this household over a normal year, in cents. */
+  foregone_annual_cents?: number;
   monthly_buckets: Record<string, number>;
   cards: CardPick[];
   best_year1: string | null; best_ongoing: string | null; best_no_fee: string | null;

@@ -181,7 +181,8 @@ def value_card(card: dict, monthly: dict[str, int]) -> dict:
     monthly_purchases = sum(monthly.values())
     w = card.get("welcome")
     bonus = 0
-    if w and monthly_purchases * w["months"] >= w["spend_cents"]:
+    reachable = bool(w) and monthly_purchases * w["months"] >= w["spend_cents"]
+    if w and reachable:
         bonus = w["bonus_cents"]
     fee_year1 = 0 if (w and w.get("fee_waived_year1")) else fee
     mult = card.get("year1_multiplier", 1.0)
@@ -192,6 +193,7 @@ def value_card(card: dict, monthly: dict[str, int]) -> dict:
         "fee_cents": fee,
         "value_annual_cents": yearly,
         "welcome_bonus_cents": bonus,
+        "welcome_reachable": reachable,
         "value_year1_cents": year1,
         "buckets": by_bucket,
     }
@@ -205,6 +207,17 @@ def _top_bucket_reason(by_bucket: dict[str, dict], base_rate: float) -> tuple[st
         if best is None or r["reward_annual_cents"] > best[1]["reward_annual_cents"]:
             best = (b, r)
     return (best[0], best[1]["rate_pct"]) if best else None
+
+
+NEWCOMER_NOTES_ZH = {
+    "capital-one-platinum-secured": "押金卡：$49/$99/$200 押金起，按时还款可升回普通卡并退押金。无年费，无需美国信用记录以外的额外条件——是建立信用最稳的第一步。",
+    "capital-one-quicksilver-secured": "押金卡但消费有 1.5% 返现，押金 $200 起。攒信用同时还能拿点回报。",
+    "discover-it-secured": "押金 $49/$99/$200 起，所有消费至少 1% 返现，第一年返现翻倍。2026 年 10 月起由 Capital One 发行。",
+    "zolve-classic": "唯一不需要 SSN 的卡：护照 + 签证 + I-20 就能办，专门服务赴美留学生和工作者。",
+    "scotiabank-gold-amex": "StartRight 新移民项目（0-5 年永久居民、留学生、工签）：无需加拿大信用记录，额度最高 $15,000，可用 Nova Credit 翻译母国信用——但注意这张卡不在 StartRight 主推列表里。",
+    "scotiabank-passport-visa-infinite": "StartRight 项目主推卡之一：新移民无需加拿大信用记录可申请，免外币手续费。",
+    "scotia-momentum-visa-infinite": "有 StartRight 通道但一般需要已有加拿大信用记录。",
+}
 
 
 def clean_profile(raw: dict | None) -> dict | None:
@@ -273,6 +286,7 @@ def recommend(o: dict, txns: list[dict], profile: dict | None = None) -> dict | 
             "fee_waived_year1": bool(card.get("welcome") and card["welcome"].get("fee_waived_year1")),
             "welcome": card.get("welcome"),
             "notes": card.get("notes") or "", "newcomer_notes": card.get("newcomer_notes") or "",
+            "newcomer_notes_zh": NEWCOMER_NOTES_ZH.get(card["id"], ""),
             "exclusions": card.get("exclusions") or "",
             "logo": f"/api/logo/{card['domain']}" if card.get("domain") else None,
             "website": f"https://{card['domain']}" if card.get("domain") else None,
@@ -287,8 +301,13 @@ def recommend(o: dict, txns: list[dict], profile: dict | None = None) -> dict | 
     newcomer_rows = [r for r in rows if r["credit_tier"] in ("newcomer", "secured") and r.get("newcomer_notes")]
     newcomer_rows.sort(key=lambda r: -r["value_year1_cents"])
 
+    # What staying on a plain 1% card costs the household: the gap to the best card over a normal year.
+    flat1 = int(round(sum(monthly.values()) * 12 * 1.0 / 100.0))
+    foregone = max(0, (best_ongoing["value_annual_cents"] if best_ongoing else 0) - flat1)
+
     return {
         "country": country,
+        "foregone_annual_cents": foregone,
         "months_observed": months_seen,
         "monthly_buckets": {b: monthly[b] for b in BUCKETS if monthly.get(b)},
         "cards": rows[:8],
