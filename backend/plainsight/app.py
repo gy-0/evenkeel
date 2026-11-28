@@ -543,5 +543,11 @@ if STATIC.exists():
         if path.startswith("api/"):
             return error(404, "not_found", "Not found.")
         p = path.strip("/")
-        is_page = p in PAGES or bool(re.fullmatch(r"(zh/)?cards/[a-z0-9-]+", p))
+        is_page = p in PAGES
+        # A card detail address is a page only when the catalogue actually has the card —
+        # a made-up slug is an honest 404 for people and crawlers alike.
+        m = re.fullmatch(r"(zh/)?cards/([a-z0-9-]+)", p)
+        if m:
+            slug = m.group(2)
+            is_page = any(slug == c["id"] for country in ("us", "ca") for c in cards.cards_for(country))
         return FileResponse(STATIC / "index.html", status_code=200 if is_page else 404)
