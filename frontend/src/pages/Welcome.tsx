@@ -221,6 +221,13 @@ export default function Welcome(p: {
                         {hi ? c.pricing.get : c.pricing.start}
                       </Button>
                     )}
+                    {p.accountsOn && !p.member && hi && !plusLive && (
+                      // The pricing dead end is where the highest-intent visitors stand. A button that does nothing
+                      // loses them; this one starts the free account that is the launch list's front door.
+                      <Button className="mt-6 h-10 rounded-full" variant="outline" data-testid="pricing-tellme" onClick={p.onSignUp}>
+                        {c.pricing.tellme}
+                      </Button>
+                    )}
                   </div>
                 );
               })}

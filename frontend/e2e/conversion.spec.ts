@@ -52,3 +52,34 @@ test("connecting a bank narrates the wait instead of showing a bare spinner", as
   await expect(page.getByText(/Transactions are arriving/)).toBeVisible({ timeout: 8_000 });
   await expect(page.getByText(/bills, subscriptions/)).toBeVisible({ timeout: 12_000 });
 });
+
+test("the Plus dead end offers a way in instead of a wall", async ({ page }) => {
+  // visitors: the coming-soon card invites them to hear when it opens — the launch list's front door
+  await page.goto("http://localhost:8765/");
+  const tellme = page.getByTestId("pricing-tellme");
+  await tellme.scrollIntoViewIfNeeded();
+  await expect(tellme).toBeVisible();
+  await tellme.click();
+  // it starts the account: the front door to every future Plus conversation
+  await expect(page.getByPlaceholder("First name")).toBeVisible({ timeout: 5_000 });
+});
+
+test("a signed-in member can leave their name for the Plus launch", async ({ page }) => {
+  await virtualAuthenticator(page);
+  await page.goto("http://localhost:8765/?demo=maya");
+  await page.getByRole("button", { name: /Create a free account|Sign up/ }).first().click();
+  await page.getByPlaceholder("First name").fill("Launch");
+  await page.getByRole("button", { name: "Create account with a passkey" }).click();
+  await expect(page.getByText(/your account is ready/)).toBeVisible({ timeout: 20_000 });
+  // signed up from the demo, so the demo is the show; switching reveals the member's own onboarding
+  await page.getByRole("button", { name: "Switch" }).click();
+  const btn = page.getByTestId("onboarding-plus-tellme");
+  await btn.click();
+  await expect(page.getByTestId("onboarding-plus-noted")).toBeVisible({ timeout: 8_000 });
+  // and the flag really reached the server, not just the optimistic UI
+  const flagged = await page.evaluate(async () => {
+    const o = await (await fetch("/api/me/overview")).json();
+    return o?.prefs?.plus_interest === true;
+  });
+  expect(flagged).toBe(true);
+});

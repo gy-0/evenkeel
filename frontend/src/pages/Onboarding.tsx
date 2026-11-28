@@ -11,8 +11,9 @@ import { useLang } from "@/i18n";
 
 
 /** A new member's first screen: one clear thing to do (link the first bank), what happens after, and why it's safe. */
-export default function Onboarding({ member, canLink, busy, connecting, error, onDismiss, onLink, onDemo, onSignOut }: {
+export default function Onboarding({ member, canLink, busy, connecting, error, plusInterested, onPlusInterest, onDismiss, onLink, onDemo, onSignOut }: {
   member: Member; canLink: boolean; busy: string | null; connecting?: string | null; error: ApiError | null;
+  plusInterested?: boolean; onPlusInterest?: () => void;
   onDismiss: () => void; onLink: () => void; onDemo: () => void; onSignOut: () => void;
 }) {
   const { zh } = useLang();
@@ -70,6 +71,12 @@ export default function Onboarding({ member, canLink, busy, connecting, error, o
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Lock className="size-3.5" />{zh ? "只读权限 · 随时在设置里一键删除所有数据" : "Read-only access · delete everything from Settings, any time"}
           </p>
+          {onPlusInterest && (plusInterested
+            ? <p className="text-sm text-muted-foreground" data-testid="onboarding-plus-noted">{zh ? "Plus 开售时你会第一个知道。" : "You'll be the first to know when Plus opens."}</p>
+            : <button type="button" data-testid="onboarding-plus-tellme" onClick={onPlusInterest}
+                className="text-sm text-muted-foreground underline decoration-muted-foreground/30 underline-offset-2 hover:text-foreground">
+                {zh ? "对 Plus 感兴趣？开售时通知我" : "Interested in Plus? Tell me when it opens"}
+              </button>)}
         </motion.div>
       </main>
     </div>

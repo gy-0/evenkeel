@@ -32,7 +32,7 @@ export async function goPlus(interval: "year" | "month" = "year", onSignUp?: () 
 }
 
 /** One tap on the paywall dead end flags the member's account: they want to hear the moment Plus opens. */
-async function capturePlusInterest(): Promise<void> {
+export async function capturePlusInterest(): Promise<void> {
   const zh = getAppLang() === "zh";
   try {
     await postJson("/api/me/prefs", { plus_interest: true });

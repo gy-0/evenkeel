@@ -76,7 +76,11 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
                     <Button className={CTL} onClick={() => (m ? go("/api/billing/checkout", { interval: "year" }) : onSignUp())}>{zh ? "开通 Plus · 每年 $79.99" : "Get Plus · $79.99 a year"}</Button>
                     <Button variant="outline" className={CTL} onClick={() => (m ? go("/api/billing/checkout", { interval: "month" }) : onSignUp())}>{zh ? "每月 $7.99" : "$7.99 a month"}</Button>
                   </>
-                : <span className="text-[13px] text-muted-foreground">{zh ? "Plus 即将推出。" : "Plus is coming soon."}</span>}
+                : m
+                  ? d.prefs?.plus_interest
+                    ? <Status tone="positive">{zh ? "开售时你会第一个知道" : "You'll hear the moment it opens"}</Status>
+                    : <Button variant="outline" className={CTL} data-testid="settings-plus-tellme" onClick={() => { void onPrefs({ plus_interest: true }); }}>{zh ? "开售时通知我" : "Tell me when it opens"}</Button>
+                  : <span className="text-[13px] text-muted-foreground">{zh ? "Plus 即将推出。" : "Plus is coming soon."}</span>}
           </Row>
         </Group>
 

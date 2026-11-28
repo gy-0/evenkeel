@@ -257,8 +257,11 @@ export default function App() {
     window.history.replaceState(null, "", url);
   }, [source, data, tab, moneyView, planView]);
 
+  useEffect(() => { if (data?.prefs?.plus_interest) setPlusInterest(true); }, [data?.prefs?.plus_interest]);
+
   // A real bank is linked to an account, never kept in the browser (owner decision, 2026-11-28).
   const [connecting, setConnecting] = useState<string | null>(null);
+  const [plusInterest, setPlusInterest] = useState(false);
   const addConnection = async (payload: { public_token?: string; institution_id?: string }, name: string) => {
     setConnecting(name);
     setBusy(`Connecting ${name}…`);
@@ -474,7 +477,9 @@ export default function App() {
   if (!data && member) {
     return (
       <TooltipProvider>
-        <Onboarding member={member} canLink={!!plaid?.enabled} busy={busy} connecting={connecting} error={error} onDismiss={() => setError(null)}
+        <Onboarding member={member} canLink={!!plaid?.enabled} busy={busy} connecting={connecting} error={error}
+          plusInterested={plusInterest} onPlusInterest={() => { setPlusInterest(true); void savePrefs({ plus_interest: true }); }}
+          onDismiss={() => setError(null)}
           onLink={linkBank} onDemo={() => startDemo(personas[0]?.id ?? "maya")} onSignOut={doSignOut} />
       </TooltipProvider>
     );

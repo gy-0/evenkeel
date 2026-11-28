@@ -69,6 +69,7 @@ const en = {
     },
     cancel: "Cancel in the app, in one tap. Your data export is always free.",
     soon: "Coming soon", soonNote: "Plus isn't on sale yet. Everything in Free works today.",
+    tellme: "Tell me when it opens",
     start: "Start free", get: "Get Plus",
   },
   faq: {
@@ -154,6 +155,7 @@ const zh: typeof en = {
     },
     cancel: "在 App 里一键取消。数据导出永远免费。",
     soon: "即将开放", soonNote: "Plus 还没有开始销售。免费版的功能现在都能用。",
+    tellme: "开售时通知我",
     start: "免费开始", get: "开通 Plus",
   },
   faq: {
