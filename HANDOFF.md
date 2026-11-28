@@ -1,6 +1,45 @@
 # Plainsight handoff
 
-## Start here (2026-11-26, evening)
+## Start here (2026-11-28, night): latest state
+Read this section, then `AGENTS.md`, then `docs/architecture/progress.md`.
+
+**Where things are.** `main` = `c5ecc80`, pushed. Production runs `a2c17be` (the last code change; `c5ecc80` only
+adds a plan document). `/api/health` shows `ai: true`, `plaid_env: production`. Branches `arch/entropy` and
+`claude/great-meitner-aeeip6` point at the same commit. Tests: backend 722 (+4 skipped), frontend e2e 172, ruff
+and `frontend/scripts/check-architecture.mjs` clean.
+
+**Done on 2026-11-28 (architecture work, 35 batches, ADR-001…ADR-028 in `docs/architecture/decisions.md`).**
+One source of truth for each concept, guarded by `backend/tests/test_architecture.py` and
+`frontend/scripts/check-architecture.mjs`; maps in `docs/architecture/map.md`, state in `state.md`, audit in
+`audit.md`. Owner decisions taken and shipped the same day:
+- one payment provider, Dodo (Stripe removed; `users.stripe_customer` keeps its name but holds the Dodo id);
+- `/api/analyze` retired;
+- UI colours only from tokens in `frontend/src/index.css` (ADR-025);
+- first-visit language follows the browser; `?lang=` and the switch are remembered (ADR-027, `i18n.ts`);
+- the QA walk-through moved out of the suite (`frontend/scripts/qa`, run with `npx playwright test -c scripts/qa`);
+- one easing curve (`--ease-out` / `EASE_OUT`);
+- data drawn in colour (ADR-028): `--chart-1..5` for the safe split, asset groups, category bars and charts; actions
+  stay ink; the catch-all spending row is the neutral `--grp-other` grey;
+- the bottom tab bar gives each of its five places an equal fifth.
+
+**Waiting for the owner:** nothing from the architecture work. Still open from before: the new name
+(`docs/naming.md`), `VITE_POSTHOG_KEY`, Dodo keys, an email provider key.
+
+**Next up (owner said "开搞"):**
+1. Merchant enrichment. The design is in `docs/plans/merchant-enrichment.md`; no code yet. The one trap: never
+   change a row's `merchant`, because bill keys, hidden bills and edits key on `merchant or name`. Use a
+   display-only field.
+2. Card recommender groundwork: research and cite a starter set of Canadian credit cards (fees, earn rates, welcome
+   offers, newcomer eligibility); an engine that values each card against the user's real spending; no affiliate
+   links until the owner has a company and program approvals. Show a preview before shipping any screen.
+
+**How to ship.** Work in a branch or worktree; tests green; commit; push to `main`; deploy that SHA with the Vercel
+MCP `create_deployment` (team `team_KRfTts3bP4MhtyRY1vIkSlgm`, project `prj_6WL7hSnv25ypb0pDicmr2YMPxotJ`,
+`gitSource {type: github, org: gy-0, repo: evenkeel, ref: main, sha}`, `target: production`); then check
+`/api/health` and the changed screen on https://plainsight.gaoyuan.work. Any visual change needs before/after
+screenshots approved by the owner first. Reply to the owner in Simplified Chinese.
+
+## Earlier start-here notes (2026-11-26, evening)
 
 The product direction is decided and shipped. Read `docs/product-spec.md` first: it is the owner-approved spec (diagnosis, positioning, cut list, IA, launch plan) and section 11 lists the decisions.
 
