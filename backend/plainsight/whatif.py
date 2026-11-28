@@ -19,12 +19,22 @@ MONTHS = 24
 
 
 def _observed(o: dict, txns: list[dict]) -> dict:
-    """The household's monthly rhythm in integer cents, from the overview first, then the raw transactions."""
-    inc = o.get("income", {})
-    monthly_income = inc.get("monthly_avg_cents") or 0
-    health = (o.get("review") or {}).get("health") or {}
-    monthly_spend = health.get("spending_cents")
-    if monthly_spend is None:
+    """The household's monthly rhythm in integer cents, from the same review profile the planner's sandbox reads,
+    so Ask's what-if and the What-if page always tell one story. Falls back to raw transaction averaging when
+    the profile is missing."""
+    prof = (o.get("review") or {}).get("profile") or {}
+    safe = (o.get("cash") or {}).get("safe") or {}
+    tax_rate = (safe.get("tax_rate_pct") or 25) / 100 if safe.get("self_employed") else 0
+    if prof.get("income_cents"):
+        # The planner nets self-employment tax out of income (it is set aside before anything is safe) and drops
+        # the tax installments from spending; the projection follows exactly, so the two surfaces can never disagree.
+        monthly_income = int(round(prof["income_cents"] * (1 - tax_rate)))
+        monthly_spend = prof.get("spending_cents") or 0
+        if tax_rate:
+            monthly_spend -= prof.get("tax_paid_cents") or 0
+    else:
+        inc = o.get("income", {})
+        monthly_income = inc.get("monthly_avg_cents") or 0
         months: dict[str, int] = {}
         for t in txns:
             if t.get("pending") or is_income(t) or not counts_as_flow(t):
