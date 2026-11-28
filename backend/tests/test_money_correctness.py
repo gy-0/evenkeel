@@ -311,7 +311,7 @@ def test_the_same_charge_under_two_spellings_or_two_accounts_is_still_one_bill()
 def test_the_card_payment_safe_to_spend_sets_aside_is_also_in_the_forecast():
     """Maya's card is paid every month. Safe to spend holds the next payment back; the two-week calendar and the
     30-day balance line used to leave it out, so the "lowest point" on screen was a card payment too high."""
-    from plainsight import households, plan
+    from plainsight import households
     h = households.build("maya", date(2026, 11, 27))
     o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     safe = o["cash"]["safe"]

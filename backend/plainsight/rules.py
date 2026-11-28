@@ -380,7 +380,6 @@ def day_offset(q: str, as_of: date) -> date | None:
         return as_of - timedelta(days=delta)
     z = re.search(r"(上?周[一二三四五六日天]|上?星期[一二三四五六日天])", q)
     if z:
-        key = z.group(1)[-2:] if z.group(1)[-2:] in zh_days else z.group(1)[-1]
         for k, wd in zh_days.items():
             if z.group(1).endswith(k):
                 delta = (as_of.weekday() - wd) % 7 or 7
@@ -779,7 +778,6 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             if not fulls:
                 return None
             fstart = date.fromisoformat(fulls[0]["month"] + "-01")
-            fend = as_of
             past = [t for t in txns if t["amount_cents"] < 0 and fstart <= date.fromisoformat(t["date"]) < date(as_of.year, as_of.month, 1)]
             past = [t for t in past if (not q.category or t.get("category") == q.category)
                     and (not q.subcategory or (t.get("subcategory") or "").startswith(q.subcategory))]
@@ -885,7 +883,6 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
                     a = advisor.purchase(o, txns, median, q.category, q.subcategory, None, safe=sf)
                     if zh:
                         a = localize_purchase_zh(a, q, cur)
-                        what_zh = ZH_SUB_NAMES.get(q.subcategory or "") or CATEGORY_NAMES_ZH.get(q.category or "") or "这类"
                         a["answer"] = f"按你这类消费典型的一笔 {m(median)} 算：" + a["answer"]
                     else:
                         a["answer"] = f"For a typical {fmt(median, cur)} purchase like this: " + a["answer"]

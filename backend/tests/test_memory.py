@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from plainsight import agent, ask, households, memory, money
+from plainsight import agent, ask, households, memory
 from plainsight.memory import clean_fact, clean_list, remember_fact
 from plainsight import overview
 
@@ -94,7 +94,6 @@ def test_member_memory_roundtrip(client=None):
     """Members' memory persists in prefs; visitors keep theirs on the device. Tested through /api/me/prefs."""
     import hashlib
     import time
-    import pytest
     from fastapi.testclient import TestClient
     from sqlalchemy import insert
     from plainsight import store
@@ -136,7 +135,6 @@ def test_memory_reaches_the_model_prompt(maya=None):
     h = households.build("maya", _date(2026, 11, 22))
     o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
 
-    import pytest as _pytest
     seen = []
 
     def chat(messages, tools=None, **kw):
@@ -161,7 +159,6 @@ def test_memory_reaches_the_model_prompt(maya=None):
 
 
 def test_memory_reaches_the_model_with_real_names():
-    import json
     from datetime import date as _date
     from plainsight import agent, ai, households, overview
 

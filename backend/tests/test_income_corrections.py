@@ -1,7 +1,7 @@
 """Income confirmation and correction: the member's word wins over the bank's filing, everywhere money-in matters."""
 from datetime import date, timedelta
 
-from plainsight import alerts, households, money
+from plainsight import alerts, households
 from plainsight.money import is_income
 from plainsight import overview
 
@@ -29,7 +29,7 @@ def test_member_override_wins_both_ways():
 
 def test_corrected_income_leaves_monthly_income_and_tax_base():
     o, h = build()
-    inc_txn = next(t for t in o["transactions"] if t["amount_cents"] > 0 and t["category"] == "INCOME")
+    assert any(t["amount_cents"] > 0 and t["category"] == "INCOME" for t in o["transactions"])
     before = sum(f["income_cents"] for f in o["cash_flow"])
     # Mark every income transaction as not-income: monthly income must fall to zero.
     for t in h["transactions"]:
@@ -72,16 +72,13 @@ def test_self_employment_subcategories_never_in_tax_base():
 
 def test_member_income_correction_roundtrip(tmp_path, monkeypatch):
     """A member marks a deposit not-income; the next overview counts it out of income and shows the override."""
-    import hashlib
-    import time
     monkeypatch.setenv("PLAINSIGHT_DATABASE_URL", f"sqlite:///{tmp_path}/inc.db")
     monkeypatch.setenv("PLAINSIGHT_SEAL_KEY", "test-seal")
     monkeypatch.setenv("PLAID_ENV", "sandbox")
     monkeypatch.setenv("PLAID_CLIENT_ID", "x")
     monkeypatch.setenv("PLAID_SECRET", "y")
     from fastapi.testclient import TestClient
-    from sqlalchemy import insert
-    from plainsight import plaid, store
+    from plainsight import plaid
     from plainsight import app as app_module
     from tests.test_me import fake_plaid, sign_in
 
@@ -89,7 +86,6 @@ def test_member_income_correction_roundtrip(tmp_path, monkeypatch):
     fake_plaid(monkeypatch)
     sign_in(client)
     # the sandbox fixture has no positive income rows; inject one through the plaid mock instead
-    import plainsight.me as me_mod
     monkeypatch.setattr(plaid, "sync_changes", lambda a, c: ([
         {"transaction_id": "t-dep-1", "account_id": "acc-" + a[-1], "date": "2026-11-10", "name": "STRIPE PAYOUT", "merchant_name": "Stripe",
          "amount": -1200.0, "personal_finance_category": {"primary": "INCOME", "detailed": "INCOME_OTHER_INCOME"}},  # plaid: negative = money in

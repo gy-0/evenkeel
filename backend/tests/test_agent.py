@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from plainsight import agent, ai, ask, households, money
+from plainsight import agent, ai, ask, households
 from plainsight import overview
 
 
@@ -83,7 +83,7 @@ def test_cancel_questions_have_a_tool(maya, monkeypatch):
 
 
 def test_payday_questions_have_a_tool(maya, monkeypatch):
-    seen = script(monkeypatch, [call("paydays"),
+    script(monkeypatch, [call("paydays"),
                                 {"content": "Your income is irregular, so there's no fixed payday — it averages out over the year."}])
     r = ask.answer("when do I get paid?", maya)
     assert r["checked"] and r["intent"] == "payday" and r["tools"][0]["name"] == "paydays"

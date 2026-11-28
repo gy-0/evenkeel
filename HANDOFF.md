@@ -181,7 +181,7 @@ Each one gets its own branch or worktree and its own agent session, and merges b
 ### Run, test, deploy (current)
 ```bash
 pip install -r backend/requirements.txt && (cd frontend && npm ci)
-cd backend && python3 -m pytest -q
+cd backend && ruff check && python3 -m pytest -q
 cd frontend && npx tsc -b && npm run build && npx playwright test --trace off
 cd backend && python3 -m uvicorn plainsight.app:app --port 8000   # serves API + built frontend
 ```

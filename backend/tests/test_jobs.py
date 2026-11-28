@@ -5,7 +5,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from plainsight import alerts, households, money, webpush
+from plainsight import alerts, households, webpush
 from tests.test_me import client, fake_plaid, sign_in  # noqa: F401  (fixtures)
 from plainsight import overview
 

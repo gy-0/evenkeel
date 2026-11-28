@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from plainsight import agent, ai, ask, households, money
+from plainsight import agent, ai, ask, households
 from plainsight.explain import money as fmt
 from plainsight import overview
 from plainsight import rules
@@ -470,7 +470,6 @@ def test_bill_questions_quote_real_upcoming_bills(homes, pid, question, lang):
     if r["intent"] == "help":
         pytest.skip(f"question not routed to bills for {pid}: {r['intent']}")
     assert r["intent"] == "bills", (question, r["intent"])
-    upcoming = [u for u in o["upcoming"] if u["next_date"] <= date.fromisoformat(o["as_of"]).isoformat() or True]
     # the total depends on the window the question implies; accept any window the answer might honestly use
     asof = date.fromisoformat(o["as_of"])
     windows = [14, 30, 31]

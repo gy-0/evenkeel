@@ -375,10 +375,9 @@ def _parse_reply(raw: str) -> dict:
                 "cards": cards, "tip": str(d.get("tip") or "").strip()[:300]}
     except (ValueError, AttributeError):
         pass
-    # the one thing a user may never see: raw json. salvage any prose outside the braces, else give nothing
+    # the one thing a user may never see: raw json. salvage the answer's string value, else give nothing
     # (the caller falls back to the rules answer when the reply is empty)
     if body.startswith("{"):
-        salvage = re.sub(r"^\{.*?", "", body, count=1, flags=re.S)
         for key in ('"answer"', '"headline"'):
             # grab the answer's string value even when the object is malformed
             mval = re.search(key + r'\s*:\s*"((?:[^"\\]|\\.){20,})"', body)

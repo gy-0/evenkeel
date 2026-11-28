@@ -86,3 +86,15 @@ parameter, not a separate implementation. The default output is unchanged, becau
 it with `places="cents"` (its minus sign is now the same "-" as everywhere else; the email isn't sent yet);
 non-USD/CAD amounts read "EUR 12" instead of "$12".
 **Guard.** `test_architecture.py`: no module other than explain.py formats `cents / 100` with a thousands separator.
+
+## ADR-008 · Lint the backend in CI (2026-11-28)
+**Context.** Nothing checked for dead code, so the refactors left it behind: 35 findings, among them 14 tests still
+importing `money` for helpers that moved, a `from plainsight import safe` that a codemod added to `test_logos.py`
+because a string said "safe.example", four unused locals in rules/agent (one, `salvage`, under a comment describing
+work it no longer did), and an annotation in `models.py` naming `date` without importing it.
+**Decision.** ruff with the pyflakes rules only (`backend/ruff.toml`, `select = ["F"]`), pinned in CI. ruff rather
+than pyflakes because it honours `# noqa` (test_jobs imports its fixtures on purpose) and reads class-body
+annotations correctly. No style rules: they would churn every file for no change in behaviour.
+**Done.** All 35 fixed. Unused locals were read before deleting; none hid a missing step. One test kept its check
+as an assertion (`inc_txn` asserted the fixture has an income row; now `assert any(...)`).
+**Guard.** CI step "Lint backend" (`ruff check` in backend/).

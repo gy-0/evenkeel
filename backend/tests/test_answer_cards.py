@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from plainsight import ai, ask, households, money
+from plainsight import ai, ask, households
 from plainsight import overview
 
 AS_OF = date(2026, 11, 26)

@@ -24,6 +24,9 @@ jobs:
         run: |
           pip install -r backend/requirements.txt
           cd frontend && npm ci
+      - name: Lint backend
+        working-directory: backend
+        run: pip install ruff==0.16.9 && ruff check
       - name: Backend tests
         working-directory: backend
         run: python -m pytest -q

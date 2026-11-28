@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from plainsight import ask, households, money, plan
+from plainsight import ask, households, plan
 from plainsight import overview
 
 AS_OF = date(2026, 11, 22)

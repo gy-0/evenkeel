@@ -1,7 +1,7 @@
 """The weekly digest renderer: every number it writes must come straight out of the overview."""
 from datetime import date, timedelta
 
-from plainsight import digest, households, money
+from plainsight import digest, households
 from plainsight import overview
 
 

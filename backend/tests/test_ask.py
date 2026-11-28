@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from plainsight import ai, ask, households, money
+from plainsight import ai, ask, households
 from plainsight import overview
 from plainsight import rules
 
@@ -186,7 +186,6 @@ def test_unknown_merchant_is_honest(maya):
 
 
 def test_known_merchant_still_matches(maya):
-    names = {t["merchant"] or t["name"] for t in maya["transactions"] if t["amount_cents"] < 0}
     r = ask.answer("what did I spend at Netflix?", maya)
     assert "netflix" in str(r["answer"]).lower() and "everything" not in str(r["answer"]).lower()
 

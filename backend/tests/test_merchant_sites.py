@@ -1,5 +1,4 @@
 """The overview carries each merchant's website and manage link, so a transaction opens with them already there."""
-from datetime import date
 
 from fastapi.testclient import TestClient
 

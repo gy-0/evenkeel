@@ -25,6 +25,9 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 - **Batch 7 · one money formatter (ADR-007).** `explain.money(cents, currency, places)` with `places` = auto, cents or
   whole; `money._m` deleted, `digest._m` delegates, the overview's whole-dollar text uses `places="whole"`. Guard: no
   hand-written `f"{x / 100:,…}"` outside explain.py. Backend 705, frontend 166.
+- **Batch 8 · lint in CI (ADR-008).** ruff with the pyflakes rules (`backend/ruff.toml`); 35 findings fixed (dead
+  imports left by the moves, four unused locals, an annotation naming `date` without importing it). Guard: CI step
+  "Lint backend". Backend 706, frontend 166.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |

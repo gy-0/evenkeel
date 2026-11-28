@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import insert
 
-from plainsight import agent, ai, ask, households, memory, money, store
+from plainsight import agent, ai, ask, households, memory, store
 from plainsight import overview
 
 
