@@ -59,6 +59,8 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   browser-held `"plaid"` source is removed. Guards on both sides.
 - **Batch 22 · one minus sign across the stack (ADR-020).** The backend prints "−" like the screens; `advisor`'s two
   hand-built signs become `m(x)`. Closes the pool's "cross-stack money formatting" item.
+- **Batch 23 · motion curves named once (ADR-021).** 22 hand-written easing arrays and four local `ease` copies use
+  `lib/motion.ts`. Guard in the build.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -105,3 +107,7 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
 - **`frontend/e2e/tmp-fresh.spec.ts`.** A screenshot walk-through ("fresh eyes: full journey") committed with the
   memory work: it asserts nothing, writes to `/tmp/plainsight-qa`, and runs in every e2e pass. It looks like a QA
   tool rather than a test; AGENTS.md forbids deleting tests, so it stays until you say: keep, move to `scripts/`, or delete.
+- **Three easing curves or one (visual).** Animations use `EASE_OUT` (index.css's `--ease-out`) and two near
+  neighbours, `EASE_OUT_QUINT` (safe-to-spend card, page fade, rings) and `EASE_OUT_STRONG` (needs-you rows, account
+  sheet). Folding them into one makes motion consistent but changes how those screens feel; a before/after recording
+  can be made first. It is then one edit in `frontend/src/lib/motion.ts`.

@@ -1,3 +1,4 @@
+import { EASE_OUT_QUINT } from "@/lib/motion";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronRight } from "lucide-react";
 import type { SafeToSpend } from "@/api";
@@ -59,7 +60,7 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-foreground/10" role="progressbar" aria-label={zh ? "安全垫进度" : "Cushion progress"}
               aria-valuemin={0} aria-valuemax={s.cushion_target_cents!} aria-valuenow={s.cushion_cents}>
               <motion.div className="h-full rounded-full bg-foreground" initial={{ width: reduce ? undefined : 0 }}
-                animate={{ width: `${Math.min(100, (s.cushion_cents / Math.max(1, s.cushion_target_cents!)) * 100)}%` }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.2 }} />
+                animate={{ width: `${Math.min(100, (s.cushion_cents / Math.max(1, s.cushion_target_cents!)) * 100)}%` }} transition={{ duration: 0.9, ease: EASE_OUT_QUINT, delay: 0.2 }} />
             </div>
           </div>
         ) : (
@@ -68,7 +69,7 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
             <div className="flex h-2 gap-[3px] overflow-hidden rounded-full" aria-hidden="true">
               {parts.filter((p) => p.cents > 0).map((p, i) => (
                 <motion.span key={p.key} className={cn("h-full rounded-full", p.color)} initial={{ width: reduce ? `${(p.cents / total) * 100}%` : 0 }}
-                  animate={{ width: `${(p.cents / total) * 100}%` }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.2 + i * 0.08 }} />
+                  animate={{ width: `${(p.cents / total) * 100}%` }} transition={{ duration: 0.8, ease: EASE_OUT_QUINT, delay: 0.2 + i * 0.08 }} />
               ))}
             </div>
             <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">

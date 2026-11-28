@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { track } from "@/analytics";
 import { goPlus } from "@/plus";
@@ -324,7 +325,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
   const [done, setDone] = useState(false);
   const monthly = money(goal.cents, currency);
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE_OUT }}
       className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors", "border-transparent bg-muted")}>
       <div className="flex items-center gap-4 px-4 py-3.5 sm:px-5">
         <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", "bg-card text-foreground/75 shadow-[0_0_0_1px_var(--border)]")}>
@@ -353,7 +354,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
   return (
     <div className="ask-a rounded-2xl rounded-tl-md border bg-card p-4 sm:p-5" aria-live={latest ? "polite" : undefined}>
       {res.headline && (
-        <motion.div initial={latest ? { opacity: 0, y: 6, filter: "blur(6px)" } : false} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}
+        <motion.div initial={latest ? { opacity: 0, y: 6, filter: "blur(6px)" } : false} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45, ease: EASE_OUT }}
           className={cn("ask-head tnum break-words font-display text-[28px] leading-[1.12] tracking-[-0.01em] sm:text-4xl", verdictColor(res.verdict))}>
           {latest && moneyHeadline ? <Odometer value={res.headline} /> : res.headline}
         </motion.div>

@@ -234,3 +234,12 @@ two places in `advisor` added "−" by hand around `m(abs(x))` to get the screen
 so it is unaffected, and nothing parses the sign back out of text. Signed figures that also show "+" keep writing
 their sign explicitly.
 **Guard.** `tests/test_explain.py` pins "−C$50"; ADR-007's guard keeps formatting in explain.py.
+
+## ADR-021 · Motion curves are named once (2026-11-28)
+**Context.** 22 animations wrote their easing as a cubic-bezier array by hand, four files declared the same local
+`ease`, and three near-identical ease-out curves were in use ([0.25,1,0.5,1] = index.css `--ease-out`,
+[0.22,1,0.36,1], [0.23,1,0.32,1]) with no name saying which to pick.
+**Decision.** `lib/motion.ts` names them `EASE_OUT`, `EASE_OUT_QUINT`, `EASE_OUT_STRONG`; every animation uses a name.
+Values are unchanged, so nothing moves differently. Folding the two neighbours into `EASE_OUT` would change how
+those screens feel, so it waits for the owner (progress.md); it would then be this one file.
+**Guard.** `check-architecture.mjs` (ADR-021): no hand-written easing array outside lib/motion.ts.

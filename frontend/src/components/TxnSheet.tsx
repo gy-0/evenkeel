@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowUpRight, CalendarClock, Flag, Globe, Phone, Search, Sparkles, SquarePen, TrendingUp } from "lucide-react";
@@ -141,7 +142,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                         const max = Math.max(...history.months.map((x) => x.cents));
                         return (
                           <div key={m.m} className="flex flex-1 flex-col items-center gap-1">
-                            <motion.div initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: i * 0.05, duration: 0.5, ease: [0.25, 1, 0.5, 1] }}
+                            <motion.div initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: i * 0.05, duration: 0.5, ease: EASE_OUT }}
                               style={{ height: `${Math.max(6, (m.cents / max) * 48)}px`, transformOrigin: "bottom" }}
                               className={cn("w-full rounded-t", m.m === t.date.slice(0, 7) ? "bg-foreground" : "bg-foreground/15")} />
                             <span className="text-[10px] text-muted-foreground">{month(m.m)}</span>

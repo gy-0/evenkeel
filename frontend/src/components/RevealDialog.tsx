@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
@@ -12,7 +13,6 @@ import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { showPerDay } from "@/safe";
 
-const ease = [0.25, 1, 0.5, 1] as const;
 
 /**
  * Right after a demo opens or the first bank links: no setup, just the one number and how it's made.
@@ -82,7 +82,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
 
         <ol className="mx-6 border-t pt-1 sm:mx-8" aria-label={zh ? "算式" : "How it's worked out"}>
           {rows.map(([k, label, cents], i) => (
-            <motion.li key={k} data-part={k} data-cents={cents} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.12, duration: 0.3, ease }}
+            <motion.li key={k} data-part={k} data-cents={cents} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.12, duration: 0.3, ease: EASE_OUT }}
               className="flex items-baseline gap-3 border-b py-2.5 text-sm last:border-b-0">
               <span className="w-3 text-muted-foreground" aria-hidden="true">{i === 0 ? "" : "−"}</span>
               <span className="flex-1 text-muted-foreground">{label}</span>

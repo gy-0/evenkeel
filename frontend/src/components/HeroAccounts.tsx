@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import MerchantLogo from "./MerchantLogo";
@@ -82,7 +83,7 @@ export default function HeroSafeCard({ c, className }: { c: Copy["card"]; classN
             <span className="flex-1 bg-foreground" />
             {deductions.map((d, k) => (
               <motion.span key={d.label} className={cn("h-full border-l-2 border-card", d.bar)} initial={false}
-                animate={{ width: k < stage ? pct(d.cents) : "0%" }} transition={{ duration: 0.6, ease: [0.25, 1, 0.5, 1] }} />
+                animate={{ width: k < stage ? pct(d.cents) : "0%" }} transition={{ duration: 0.6, ease: EASE_OUT }} />
             ))}
           </div>
         </div>
@@ -108,7 +109,7 @@ export default function HeroSafeCard({ c, className }: { c: Copy["card"]; classN
             <dt className="flex-1 font-medium text-foreground">{c.total}</dt>
             <motion.dd className="tnum font-semibold text-foreground" initial={false}
               animate={{ opacity: done ? 1 : 0, filter: done ? "blur(0px)" : "blur(4px)", scale: done ? 1 : 0.96 }}
-              transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}>{exact(r.safeCents)}</motion.dd>
+              transition={{ duration: 0.45, ease: EASE_OUT }}>{exact(r.safeCents)}</motion.dd>
           </motion.div>
         </dl>
         <p className="border-t border-border px-6 py-3 text-xs text-muted-foreground sm:px-7">{c.foot}</p>

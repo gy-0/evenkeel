@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -173,7 +174,7 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
           <AnimatePresence mode="wait">
             <motion.div key={i} className="space-y-4" exit={{ opacity: 0, y: -8, transition: { duration: 0.25 } }}>
               {asked && (
-                <motion.div initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.35, ease: [0.25, 1, 0.5, 1] }} className="flex justify-end">
+                <motion.div initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.35, ease: EASE_OUT }} className="flex justify-end">
                   <span className="max-w-[88%] rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-sm text-white">{t.q}</span>
                 </motion.div>
               )}
@@ -189,7 +190,7 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
               )}
               {(phase === "answer" || phase === "hold") && (
                 <div>
-                  <motion.p initial={{ opacity: 0, y: 6, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}
+                  <motion.p initial={{ opacity: 0, y: 6, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45, ease: EASE_OUT }}
                     className={cn("font-display text-[30px] leading-[1.1] tracking-[-0.01em]", TONE[t.tone])}>{t.headline}</motion.p>
                   <p className="mt-2 text-[14.5px] leading-relaxed text-foreground/90">
                     {(phase === "hold" ? words : words.slice(0, shown)).join("")}

@@ -66,6 +66,10 @@ rule("ADR-016", "use BRAND / SITE / SUPPORT_EMAIL from brand.ts",
     return hits;
   });
 
+// ADR-021: easing curves are named in lib/motion.ts, so motion is tuned in one place.
+rule("ADR-021", "use EASE_OUT (or its neighbours) from lib/motion.ts",
+  (rel, src) => rel === "lib/motion.ts" || !/\.tsx?$/.test(rel) ? []
+    : [...src.matchAll(/\[\s*0?\.\d+\s*,\s*[\d.]+\s*,\s*0?\.\d+\s*,\s*[\d.]+\s*\]/g)].map((m) => `hand-written easing curve ${m[0]}`));
 // State map: every key this app keeps in the browser is listed, with its owner, in docs/architecture/state.md.
 {
   const map = readFileSync(new URL("../../docs/architecture/state.md", import.meta.url), "utf8");

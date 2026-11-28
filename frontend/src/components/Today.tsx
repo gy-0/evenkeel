@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, CreditCard } from "lucide-react";
@@ -9,7 +10,6 @@ import { showPerDay } from "@/safe";
 import { cn } from "@/lib/utils";
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 
-const ease = [0.25, 1, 0.5, 1] as const;
 
 /** "Blue Bottle Cafe Payroll Dir Dep" → "Blue Bottle Cafe": who pays, without the bank's routing words. */
 export const payer = (label: string) => pretty(label).replace(/\s+(payroll|dir(ect)?\s*dep(osit)?|ach|ppd|deposit|direct|pay)\b.*$/i, "").trim() || pretty(label);
@@ -131,7 +131,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
         <div className="relative min-w-[868px] rounded-2xl border bg-card">
           <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-x-0 top-[52px] h-12 w-full" preserveAspectRatio="none" aria-hidden="true">
             <motion.path d={path} fill="none" stroke="var(--color-emerald-500)" style={{ stroke: "var(--ribbon-line, #10b981)" }} strokeOpacity="0.55" strokeWidth="1.6" vectorEffect="non-scaling-stroke"
-              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1, ease }} />
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1, ease: EASE_OUT }} />
           </svg>
           <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
             {days.map((x, i) => {
@@ -148,7 +148,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
                   </div>
                   <ul className="mt-auto space-y-1">
                     {x.events.slice(0, 3).map((e, k) => (
-                      <motion.li key={k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.03, duration: 0.35, ease }}>
+                      <motion.li key={k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.03, duration: 0.35, ease: EASE_OUT }}>
                         <button type="button" disabled={e.kind === "income" || !onBill} onClick={() => (e.kind === "card_payment" ? onCard?.() : onBill?.(e.label))}
                           aria-label={`${e.kind === "card_payment" ? e.label : pretty(e.label)} ${money(Math.abs(e.cents), cur, true)} on ${day(x.date, false)}${e.assumed ? (zh ? "，预估" : " (estimate)") : ""}`}
                           className="flex w-full flex-col items-center gap-0.5 rounded-lg py-1 transition-colors enabled:hover:bg-muted">

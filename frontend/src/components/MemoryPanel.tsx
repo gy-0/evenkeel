@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -112,7 +113,7 @@ export default function MemoryPanel({ memory, onAdd, onRemove, onEdit, open, onC
 export function MemoryChip({ fact, zh, onSave }: { fact: string; zh: boolean; onSave: (text: string) => void }) {
   const [done, setDone] = useState(false);
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE_OUT }}
       className={cn("mt-4 overflow-hidden rounded-2xl border transition-colors",
         "border-transparent bg-muted")}>
       <div className="flex items-center gap-4 px-4 py-3 sm:px-5">

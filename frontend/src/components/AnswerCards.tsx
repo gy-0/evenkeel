@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { ChevronDown, Lightbulb } from "lucide-react";
@@ -19,8 +20,7 @@ export type Card = (
   | { id: string; type: "txns"; title: string; rows: TxnRow[]; count: number }
 ) & Zh;
 
-const ease = [0.25, 1, 0.5, 1] as const;
-const grow = (i: number, live: boolean) => ({ initial: live ? { scaleX: 0 } : false, animate: { scaleX: 1 }, transition: { delay: live ? 0.15 + i * 0.07 : 0, duration: 0.7, ease } });
+const grow = (i: number, live: boolean) => ({ initial: live ? { scaleX: 0 } : false, animate: { scaleX: 1 }, transition: { delay: live ? 0.15 + i * 0.07 : 0, duration: 0.7, ease: EASE_OUT } });
 
 export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: string; live: boolean }) {
   const zh = getAppLang() === "zh";
@@ -29,7 +29,7 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
   return (
     <div className={cn("mt-4 grid gap-3", cards.length > 1 && "sm:grid-cols-2")}>
       {cards.map((c, i) => (
-        <motion.section key={c.id} initial={live ? { opacity: 0, y: 10 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: live ? 0.35 + i * 0.12 : 0, duration: 0.45, ease }}
+        <motion.section key={c.id} initial={live ? { opacity: 0, y: 10 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: live ? 0.35 + i * 0.12 : 0, duration: 0.45, ease: EASE_OUT }}
           className={cn("answer-card rounded-xl border bg-card p-4 shadow-[0_1px_2px_rgba(10,37,64,0.04)]", ((cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1) || cards.some((x) => x.type === "txns")) && "sm:col-span-2")}>
           <h4 className="mb-3 text-xs font-semibold text-muted-foreground">{zh && c.title_zh ? c.title_zh : t(c.title)}</h4>
           {c.type === "bars" && <Bars c={c} cur={cur} live={live} t={t} zh={zh} />}
@@ -158,7 +158,7 @@ function Meter({ c, live, zh }: { c: Extract<Card, { type: "meter" }>; live: boo
         <span className="ml-1.5 font-sans text-sm text-muted-foreground">{zh ? zhWidget(c.unit) : c.unit}</span>
       </p>
       <div className="relative mt-4 h-2.5 rounded-full bg-muted dark:bg-white/10">
-        <motion.div initial={live ? { width: 0 } : false} animate={{ width: pct(now) }} transition={{ delay: live ? 0.3 : 0, duration: 0.9, ease }}
+        <motion.div initial={live ? { width: 0 } : false} animate={{ width: pct(now) }} transition={{ delay: live ? 0.3 : 0, duration: 0.9, ease: EASE_OUT }}
           className={cn("h-full rounded-full", tone)} />
         {c.after !== null && c.after !== c.before && <span className="absolute top-0 h-full rounded-r-full bg-foreground/10 dark:bg-white/10" style={{ left: pct(c.after), width: `calc(${pct(c.before)} - ${pct(c.after)})` }} />}
         {c.marks.map((m) => <span key={m} className="absolute -top-1 h-4.5 w-px bg-foreground/30 dark:bg-white/30" style={{ left: pct(m) }} />)}
@@ -180,7 +180,7 @@ function Split({ c, cur, live, t }: { c: Extract<Card, { type: "split" }>; cur: 
       <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted dark:bg-white/10">
         {c.parts.map((p, i) => (
           <motion.div key={p.label} initial={live ? { width: 0 } : false} animate={{ width: `${(Math.max(0, p.cents) / sum) * 100}%` }}
-            transition={{ delay: live ? 0.3 + i * 0.12 : 0, duration: 0.7, ease }} className={cn("h-full border-r-2 border-card last:border-r-0", SPLIT[i])} />
+            transition={{ delay: live ? 0.3 + i * 0.12 : 0, duration: 0.7, ease: EASE_OUT }} className={cn("h-full border-r-2 border-card last:border-r-0", SPLIT[i])} />
         ))}
       </div>
       <ul className="mt-3 space-y-1.5 text-[13px]">
@@ -246,7 +246,7 @@ function Trend({ c, cur, live }: { c: Extract<Card, { type: "trend" }>; cur: str
 
 function Bar({ i, h, live, partial, last, up }: { i: number; h: number; live: boolean; partial?: boolean; last: boolean; up: boolean }) {
   return (
-    <motion.div initial={live ? { scaleY: 0 } : false} animate={{ scaleY: 1 }} transition={{ delay: live ? 0.2 + i * 0.06 : 0, duration: 0.6, ease }}
+    <motion.div initial={live ? { scaleY: 0 } : false} animate={{ scaleY: 1 }} transition={{ delay: live ? 0.2 + i * 0.06 : 0, duration: 0.6, ease: EASE_OUT }}
       style={{ height: `${h}%`, transformOrigin: up ? "bottom" : "top" }}
       className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-negative/70" : last ? "bg-foreground" : "bg-foreground/35", partial && "opacity-60")} />
   );

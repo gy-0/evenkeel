@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Landmark, Percent, Repeat2, Share2 } from "lucide-react";
@@ -172,7 +173,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
                 key={p.key + active.month}
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
-                transition={{ duration: 0.55, ease: [0.25, 1, 0.5, 1] }}
+                transition={{ duration: 0.55, ease: EASE_OUT }}
                 style={{ width: `${(p.cents / denom) * 100}%`, transformOrigin: "left" }}
                 className={cn("h-full rounded-full", p.color)}
                 title={`${p.label}: ${money(p.cents, cur)}`}

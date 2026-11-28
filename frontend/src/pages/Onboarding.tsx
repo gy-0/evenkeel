@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { DEFAULT_MEMBER_NAME } from "@/brand";
 import { motion } from "motion/react";
 import { ArrowRight, BellRing, Landmark, Loader2, Lock, Wallet } from "lucide-react";
@@ -7,7 +8,6 @@ import ErrorBanner from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
 import { useAppLang } from "@/i18n";
 
-const ease = [0.25, 1, 0.5, 1] as const;
 
 /** A new member's first screen: one clear thing to do (link the first bank), what happens after, and why it's safe. */
 export default function Onboarding({ member, canLink, busy, error, onDismiss, onLink, onDemo, onSignOut }: {
@@ -30,10 +30,10 @@ export default function Onboarding({ member, canLink, busy, error, onDismiss, on
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onSignOut}>{zh ? "退出" : "Sign out"}</Button>
       </header>
       <main className="mx-auto max-w-3xl px-5 pb-20 pt-10 sm:pt-16">
-        <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }} className="kicker">
+        <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE_OUT }} className="kicker">
           {zh ? "账户已创建" : "Your account is ready"}
         </motion.p>
-        <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, duration: 0.6, ease }}
+        <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, duration: 0.6, ease: EASE_OUT }}
           className="mt-3 font-display text-[44px] leading-[1.02] tracking-[-0.015em] sm:text-[60px]">
           {zh ? `欢迎${name ? `，${name}` : ""}。` : `Welcome${name ? `, ${name}` : ""}.`}<br />
           <span className="text-muted-foreground">{zh ? "只差一家银行。" : "One bank away."}</span>
@@ -41,7 +41,7 @@ export default function Onboarding({ member, canLink, busy, error, onDismiss, on
 
         <ol className="mt-12 space-y-3">
           {steps.map(([Icon, t, b], i) => (
-            <motion.li key={String(t)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.1, duration: 0.5, ease }}
+            <motion.li key={String(t)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.1, duration: 0.5, ease: EASE_OUT }}
               className="flex gap-4 rounded-2xl border bg-card p-5">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-positive">
                 <Icon className="size-5" />
