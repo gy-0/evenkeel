@@ -6,7 +6,7 @@ from datetime import date
 from . import clock
 from . import classify, csvimport, engine, explain, synthetic
 from .explain import day
-from .models import LABEL_NAMES, LABELS, Txn
+from .models import LABEL_NAMES, LABELS
 
 
 def settings_from(raw: dict | None, persona: synthetic.Persona | None, inferred_country: str | None = None) -> engine.Settings:
@@ -39,7 +39,7 @@ def settings_from(raw: dict | None, persona: synthetic.Persona | None, inferred_
 
 
 def run(source: str, persona_id: str | None, csv_text: str | None, settings: dict | None, overrides: dict | None, today: date | None = None,
-        linked: list[dict] | None = None, linked_currency: str | None = None, use_llm: bool = True) -> dict:
+        use_llm: bool = True) -> dict:
     """`use_llm=False` keeps the whole run on rules and templates: no model labels an inflow or rewords an explanation."""
     persona = None
     notes: list[str] = []
@@ -53,20 +53,13 @@ def run(source: str, persona_id: str | None, csv_text: str | None, settings: dic
     elif source == "csv":
         txns, notes, meta = csvimport.parse(csv_text or "")
         as_of = None
-    elif source == "linked":
-        txns = [Txn(str(r["id"]), date.fromisoformat(r["date"]), str(r.get("description") or "")[:200], int(r["amount_cents"]),
-                    None if r.get("balance_cents") is None else int(r["balance_cents"])) for r in (linked or [])]
-        if not txns:
-            raise ValueError("No checking-account transactions to analyze yet.")
-        as_of = today or clock.today()
-        meta = {"currency": linked_currency or "USD"}
     else:
-        raise ValueError("source must be 'demo', 'csv' or 'linked'")
+        raise ValueError("source must be 'demo' or 'csv'")
 
     s = settings_from(settings, persona, "CA" if meta.get("currency") == "CAD" else None)
     rows = classify.classify_all(txns, overrides, use_ai=use_llm)
     result = engine.analyze(rows, s, as_of)
-    if source in ("csv", "linked") and txns:
+    if source == "csv" and txns:
         last = max(t.date for t in txns)
         age = ((today or clock.today()) - last).days
         if age > 21:

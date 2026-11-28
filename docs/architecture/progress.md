@@ -1,7 +1,7 @@
 # Architecture work: progress and task pool
 
 **Status (2026-11-28): converged.** Every governance area has been audited (see "Done" and "Looked at and left alone");
-what remains needs the owner ("Waiting for the owner"). 31 batches, 24 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
+what remains needs the owner ("Waiting for the owner"). 32 batches, 26 ADRs, every rule guarded by a test or the build. The area-by-area evidence is in `audit.md`.
 
 Goal: lower entropy without changing behaviour. Each batch is one commit: baseline tests, migrate every caller,
 delete what it replaces, add a guard so it can't come back. Decisions are in `decisions.md`; the map is `map.md`.
@@ -103,6 +103,11 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   another's fixtures); `no_llm` becomes one autouse fixture; two answer-card tests use the shared fake model; e2e
   specs share `freshVisitor()` and drop a second copy of the base URL. The last two repeats followed: the payment
   webhooks share `billing._verified_event`, the test clients `conftest.use_member_db`. The 4-line scan is now 0.
+- **Batch 32 · the owner's decisions (ADR-025, ADR-026).** Dodo is the one payment provider (Stripe removed);
+  `/api/analyze` is retired with the `linked` source it alone used; five hand-written colours and shadows move onto the
+  tokens, and the build now rejects a literal colour in UI code. Found on the way, recorded not changed: the landing
+  snapshot runs the paycheck engine with the model allowed and outside the hourly model limit (it only shows the
+  amount); the browser bar colour in dark mode is the old navy.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -162,16 +167,3 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   neighbours, `EASE_OUT_QUINT` (safe-to-spend card, page fade, rings) and `EASE_OUT_STRONG` (needs-you rows, account
   sheet). Folding them into one makes motion consistent but changes how those screens feel; a before/after recording
   can be made first. It is then one edit in `frontend/src/lib/motion.ts`.
-- **Retire `/api/analyze` (the paycheck engine's endpoint)?** No screen calls it since the paycheck views were retired
-  (`ia.spec.ts` asserts "no Paycheck anywhere"); the landing page reads the engine through `/api/demo_snapshot`.
-  It is still public and unauthenticated (rate-limited for model use, ADR-017). Removing it would also let
-  `service.run`'s explanation path and its tests go. It is an API removal, so it waits for you.
-- **Five colours outside the tokens (visual).** The balance chart's falling line is `#e11d48` rather than `--negative`;
-  the account sparkline's flat line `#94a3b8` and the debt line `#f59e0b` rather than `--muted-foreground` /
-  `--warning`; three cards hand-write their shadow instead of `--shadow-card`. Moving them onto the tokens makes the one
-  visual system true everywhere but changes those colours slightly; screenshots first, then a guard against hex in UI
-  code (card artwork, the share-card canvas and confetti keep theirs).
-- **One payment provider.** `billing.py` carries two complete integrations, Dodo Payments (preferred when configured)
-  and Stripe (kept "as an alternative"). Production has neither configured (no `DODO_*` or `STRIPE_*` variables; Plus
-  is granted through `PLAINSIGHT_PLUS_USERS`). Choosing one lets the other's checkout, portal, webhook, signature check
-  and tests go, and the `stripe_customer` column could be renamed to what it holds.

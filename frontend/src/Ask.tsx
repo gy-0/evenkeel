@@ -230,7 +230,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
           </div>
         )}
         <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-          <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 dark:bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-8px_rgba(16,80,60,0.18)]">
+          <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 dark:bg-card shadow-[var(--shadow-card)]">
             {turns.length === 0 && <span className="ask-shimmer" aria-hidden="true" />}
             <Sparkles className="size-4 shrink-0 text-brand" />
             <div className="relative min-w-0 flex-1">

@@ -49,7 +49,7 @@ def test_attention_surfaces_real_warning_insights():
         assert wanted <= {a["kind"] for a in alerts.compute(o)}
 
 
-def test_alerts_are_raised_once(client, monkeypatch):  # noqa: F811
+def test_alerts_are_raised_once(client, monkeypatch):
     fake_plaid(monkeypatch)
     uid = sign_in(client)
     client.post("/api/me/connect", json={"institution_id": "ins_109508"})
@@ -60,7 +60,7 @@ def test_alerts_are_raised_once(client, monkeypatch):  # noqa: F811
     assert [i["title"] for i in items] == ["T"] and not items[0]["read"]
 
 
-def test_cron_and_webhook_need_proof(client, monkeypatch):  # noqa: F811
+def test_cron_and_webhook_need_proof(client, monkeypatch):
     assert client.get("/api/cron/daily").status_code == 401
     monkeypatch.setenv("CRON_SECRET", "s3")
     assert client.get("/api/cron/daily", headers={"authorization": "Bearer s3"}).json() == {"members": 0, "alerts": 0}
@@ -69,78 +69,56 @@ def test_cron_and_webhook_need_proof(client, monkeypatch):  # noqa: F811
 
 
 
-def stripe_post(http, event: dict):
-    """A Stripe webhook signed with the test secret, as Stripe would send it."""
-    import hashlib
-    import hmac
-    import time
-    body = json.dumps(event).encode()
-    ts = int(time.time())
-    sig = hmac.new(b"whsec_test", f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
-    return http.post("/api/stripe/webhook", content=body, headers={"stripe-signature": f"t={ts},v1={sig}"})
-
-def test_stripe_webhook_turns_on_plus_and_off_again(client, monkeypatch):  # noqa: F811
-    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-    uid = sign_in(client)
-    post = lambda event: stripe_post(client, event)  # noqa: E731
-    assert client.post("/api/stripe/webhook", content=b"{}", headers={"stripe-signature": "t=1,v1=bad"}).status_code == 400
-    post({"type": "checkout.session.completed", "data": {"object": {"client_reference_id": uid, "customer": "cus_1"}}})
-    assert client.get("/api/me").json()["user"]["plan"] == "plus"
-    post({"type": "customer.subscription.updated", "data": {"object": {"customer": "cus_1", "status": "active", "metadata": {"user_id": uid},
-                                                                           "items": {"data": [{"current_period_end": time.time() + 30 * 86400}]}}}})
-    assert client.get("/api/me").json()["user"]["plan"] == "plus"
-    post({"type": "customer.subscription.deleted", "data": {"object": {"customer": "cus_1", "status": "canceled"}}})
-    assert client.get("/api/me").json()["user"]["plan"] == "free"
-
-
-def test_dodo_webhook_turns_on_plus_and_off_again(client, monkeypatch):  # noqa: F811
+def dodo_post(http, event: dict, good: bool = True):
+    """A Dodo webhook signed (Standard Webhooks) with the test secret, or with a wrong one when good is False."""
     import base64
     import hashlib
     import hmac
-    import time as t
-    key = base64.b64encode(b"dodo-test-secret").decode()
-    monkeypatch.setenv("DODO_PAYMENTS_WEBHOOK_KEY", "whsec_" + key)
-    uid = sign_in(client)
+    body = json.dumps(event).encode()
+    wid, ts = "msg_1", str(int(time.time()))
+    sig = base64.b64encode(hmac.new(b"dodo-test-secret" if good else b"x", f"{wid}.{ts}.".encode() + body, hashlib.sha256).digest()).decode()
+    return http.post("/api/dodo/webhook", content=body, headers={"webhook-id": wid, "webhook-timestamp": ts, "webhook-signature": f"v1,{sig}"})
 
-    def post(event, good=True):
-        body = json.dumps(event).encode()
-        wid, ts = "msg_1", str(int(t.time()))
-        sig = base64.b64encode(hmac.new(b"dodo-test-secret" if good else b"x", f"{wid}.{ts}.".encode() + body, hashlib.sha256).digest()).decode()
-        return client.post("/api/dodo/webhook", content=body, headers={"webhook-id": wid, "webhook-timestamp": ts, "webhook-signature": f"v1,{sig}"})
+
+def use_dodo_secret(monkeypatch):
+    import base64
+    monkeypatch.setenv("DODO_PAYMENTS_WEBHOOK_KEY", "whsec_" + base64.b64encode(b"dodo-test-secret").decode())
+
+
+def test_dodo_webhook_turns_on_plus_and_off_again(client, monkeypatch):
+    use_dodo_secret(monkeypatch)
+    uid = sign_in(client)
     active = {"type": "subscription.active", "data": {"payload_type": "Subscription", "subscription_id": "sub_1", "status": "active",
                                                       "customer": {"customer_id": "cus_d1", "email": "a@b.c"}, "metadata": {"user_id": uid},
                                                       "next_billing_date": "2027-01-01T00:00:00Z"}}
-    assert post(active, good=False).status_code == 400
-    assert post(active).status_code == 200
+    assert dodo_post(client, active, good=False).status_code == 400
+    assert dodo_post(client, active).status_code == 200
     assert client.get("/api/me").json()["user"]["plan"] == "plus"
-    post({"type": "subscription.cancelled", "data": {"subscription_id": "sub_1", "status": "cancelled", "customer": {"customer_id": "cus_d1"}}})
+    dodo_post(client, {"type": "subscription.cancelled", "data": {"subscription_id": "sub_1", "status": "cancelled", "customer": {"customer_id": "cus_d1"}}})
     assert client.get("/api/me").json()["user"]["plan"] == "free"
 
 
-def test_dodo_is_preferred_when_configured(monkeypatch):
+def test_billing_is_on_only_when_dodo_is_configured(monkeypatch):
     from plainsight import billing
-    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test")
-    assert billing.provider() == "stripe"
+    assert not billing.enabled()
     for k, v in {"DODO_PAYMENTS_API_KEY": "k", "DODO_PRODUCT_MONTHLY": "pdt_m", "DODO_PRODUCT_YEARLY": "pdt_y"}.items():
         monkeypatch.setenv(k, v)
-    assert billing.provider() == "dodo"
+    assert billing.enabled()
 
 
-def test_stripe_webhook_ignores_missing_customer_and_handles_missing_period_end(client, monkeypatch):  # noqa: F811
-    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+def test_dodo_webhook_ignores_missing_customer_and_handles_missing_billing_date(client, monkeypatch):
+    use_dodo_secret(monkeypatch)
     uid = sign_in(client)
-    post = lambda event: stripe_post(client, event)  # noqa: E731
-
-    # Missing both metadata.user_id and customer must NEVER match a free user whose stripe_customer is NULL.
-    assert post({"type": "customer.subscription.updated", "data": {"object": {"status": "active"}}}).status_code == 200
+    # Missing both metadata.user_id and customer must NEVER match a free member, whose customer id is NULL.
+    assert dodo_post(client, {"type": "subscription.active", "data": {"status": "active"}}).status_code == 200
     assert client.get("/api/me").json()["user"]["plan"] == "free"
-
-    # Active subscription without current_period_end still activates Plus cleanly.
-    assert post({"type": "customer.subscription.updated", "data": {"object": {"customer": "cus_x", "status": "active", "metadata": {"user_id": uid}}}}).status_code == 200
+    # An active subscription without next_billing_date still turns Plus on.
+    assert dodo_post(client, {"type": "subscription.active", "data": {"status": "active", "customer": {"customer_id": "cus_x"},
+                                                                      "metadata": {"user_id": uid}}}).status_code == 200
     assert client.get("/api/me").json()["user"]["plan"] == "plus"
 
 
-def test_push_subscribe_blocks_ssrf_and_invalid_keys(client):  # noqa: F811
+def test_push_subscribe_blocks_ssrf_and_invalid_keys(client):
     sign_in(client)
     ua = ec.generate_private_key(ec.SECP256R1())
     pub = webpush.b64e(ua.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))

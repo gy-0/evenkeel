@@ -7,12 +7,13 @@ client = TestClient(app)
 
 def test_demo_and_errors():
     assert client.get("/api/health").json()["ok"]
-    r = client.post("/api/analyze", json={"source": "demo", "persona_id": "maya"})
-    assert r.status_code == 200 and r.json()["paycheck"]["amount_cents"] > 0
-    r = client.post("/api/analyze", json={"source": "csv", "csv_text": "hello"})
+    r = client.post("/api/overview", json={"source": "demo", "persona_id": "maya"})
+    assert r.status_code == 200 and r.json()["cash"]["safe"]["cents"] is not None
+    r = client.post("/api/overview", json={"source": "csv", "csv_text": "hello"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "csv_invalid"
-    r = client.post("/api/analyze", json={"source": "demo", "persona_id": "nobody"})
+    r = client.post("/api/overview", json={"source": "demo", "persona_id": "nobody"})
     assert r.status_code == 400
+    assert client.post("/api/analyze", json={"source": "demo", "persona_id": "maya"}).status_code in (404, 405)   # retired (owner, 2026-11-28)
 
 
 def test_evals():
@@ -71,7 +72,7 @@ def test_demo_hero_snapshot_is_small_truthful_and_signed():
 
 
 def test_csv_errors_come_in_chinese_too():
-    r = client.post("/api/analyze", json={"source": "csv", "csv_text": "hello"})
+    r = client.post("/api/overview", json={"source": "csv", "csv_text": "hello"})
     err = r.json()["error"]
     assert r.status_code == 422 and err["code"] == "csv_invalid"
     assert err["message"].startswith("This doesn't look like")

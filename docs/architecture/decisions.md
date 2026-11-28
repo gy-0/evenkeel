@@ -289,3 +289,27 @@ light and dark at desktop and phone width is identical before and after (the sna
 runs, 0 differences, animations paused). Pseudo-state rules were checked by specificity: each pair kept its winner.
 **Guard.** `check-architecture.mjs`: `design-next` anywhere (code, CSS, index.html) fails the build (ADR-001), and a
 class `index.css` styles that no component uses fails it (ADR-024).
+
+## ADR-025 · UI colour comes from the tokens (owner, 2026-11-28)
+**Context.** Five spots wrote colours by hand after the one-system decision: the falling net-worth line (`#e11d48`),
+the falling account sparkline (`#94a3b8`), the credit-card balance line (`#f59e0b`), and three shadows, two of them
+still tinted with the old theme's green (`rgba(16,80,60,0.18)`). The owner saw before/after screenshots in light and
+dark and chose to move them onto the tokens.
+**Decision.** They read `--negative`, `--muted-foreground`, `--warning` and `--shadow-card`; the "Other" account group
+gets `--grp-other` (same value as before). A literal colour may appear only as a token's fallback or in files whose
+colours are the thing itself (card finishes, the share-card canvas, confetti, an alpha mask, logo plates), each
+listed with its reason.
+**Guard.** `check-architecture.mjs` ADR-025. Noted, not changed: the browser bar colour in dark mode (`theme.ts`) is
+still the old navy `#0b1526`; it needs a concrete value and a preview.
+
+## ADR-026 · One payment provider; the paycheck endpoint retired (owner, 2026-11-28)
+**Context.** `billing.py` carried two complete integrations, Dodo Payments and Stripe, neither configured in
+production. `/api/analyze`, the paycheck engine's endpoint, had no caller since the paycheck views were retired but was
+public and unauthenticated.
+**Decision.** Dodo is the provider: Stripe's checkout, portal, webhook, signature check, settings and tests are gone,
+and `/api/billing/status` no longer reports a provider. The `users.stripe_customer` column keeps its name (it holds the
+Dodo customer id; renaming a production column is a migration of its own). `/api/analyze`, its request model, the
+`linked` source in `service.run` and their tests are gone; the CSV error tests now run against `/api/overview`, which
+answers the same way. `service.run` keeps its demo path (landing snapshot, evals) and its CSV path (engine tests).
+**Kept.** The security property the Stripe test held, that an event naming neither a member nor a customer never
+matches a member who never paid, is now tested on Dodo's webhook.

@@ -102,6 +102,20 @@ rule("network", "call the server through api.ts (getJson / postJson)",
 // One way for a component to know its language: useLang() from i18n.ts.
 rule("i18n", "use const { zh, L } = useLang()",
   (rel, src) => rel !== "i18n.ts" && /useAppLang\(\)\[0\] === "zh"/.test(src) ? ["works out the language by hand"] : []);
+// ADR-025: UI colour comes from the tokens in index.css. A literal colour may appear only as a token's fallback
+// (var(--x, #hex), themeColor("--x", "#hex")) or in the files below, whose colours are the thing itself, not UI.
+{
+  const OWN_COLOURS = {
+    "components/fx/TiltCard.tsx": "bank-card finishes", "components/ShareCardDialog.tsx": "the share card is drawn on a canvas",
+    "components/fx/celebrate.ts": "confetti", "components/fx/ProgressiveBlur.tsx": "an alpha mask, not a colour",
+    "components/fx/Gauge.tsx": "the gauge's own defaults on its dark face", "components/MerchantLogo.tsx": "logo plates behind brand marks",
+    "components/CreditHealth.tsx": "the engraved figure on the card face", "theme.ts": "the browser's own bar colour (needs a concrete value)",
+  };
+  rule("ADR-025", "use a token (var(--…)) for UI colour",
+    (rel, src) => !/\.tsx?$/.test(rel) || OWN_COLOURS[rel] || rel.startsWith("components/ui/") ? [] : [...src
+      .replace(/var\(--[\w-]+,\s*[^)]*\)/g, "").replace(/themeColor\("[^"]+",\s*"[^"]+"\)/g, "")
+      .matchAll(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![\w-])|rgba?\([\d\s.,%]+\)/g)].map((m) => `writes the colour ${m[0]} by hand`));
+}
 // State map: every key this app keeps in the browser is listed, with its owner, in docs/architecture/state.md.
 {
   const map = readFileSync(new URL("../../docs/architecture/state.md", import.meta.url), "utf8");

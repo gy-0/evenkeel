@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 import uuid
 
-from . import ai, alerts, config, clock, plan, ask, csvimport, logos, engine, evals, households, merchants, money, plaid, service, synthetic, vault
+from . import ai, alerts, config, clock, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
@@ -40,7 +40,7 @@ app.include_router(_me.router)
 app.include_router(_jobs.router)
 app.include_router(_billing.router)
 
-_WEBHOOK_PATHS = frozenset({"/api/stripe/webhook", "/api/dodo/webhook", "/api/plaid/webhook"})
+_WEBHOOK_PATHS = frozenset({"/api/dodo/webhook", "/api/plaid/webhook"})
 # Responses that carry one person's money: a browser, proxy or CDN must never keep a copy.
 _PRIVATE_PATHS = ("/api/me/", "/api/overview", "/api/ask")
 
@@ -88,16 +88,6 @@ def api_docs():
     if not _api_docs_on():
         return error(404, "not_found", "Not found.")
     return get_swagger_ui_html(openapi_url="/api/openapi.json", title=f"{BRAND} API")
-
-
-class AnalyzeRequest(BaseModel):
-    source: str = Field(pattern="^(demo|csv|linked)$")
-    persona_id: str | None = None
-    csv_text: str | None = Field(default=None, max_length=csvimport.MAX_BYTES * 2)
-    transactions: list[dict] | None = Field(default=None, max_length=20000)
-    currency: str | None = None
-    settings: dict | None = None
-    overrides: dict[str, str] | None = None
 
 
 @app.get("/api/health")
@@ -283,22 +273,6 @@ def demo_ask_examples(persona_id: str, response: Response, lang: str = "en"):
         _DEMO_EXAMPLES[key] = hit
     response.headers["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
     return hit
-
-
-@app.post("/api/analyze")
-def analyze(req: AnalyzeRequest, request: Request):
-    # The model (inflow labels, reworded explanations) is metered here exactly as in Ask; past the budget, or with
-    # no key, the same request runs on rules and templates and never fails.
-    use_llm = ai.enabled() and LLM_LIMIT.allow(client_ip(request))
-    try:
-        return service.run(req.source, req.persona_id, req.csv_text, req.settings, req.overrides, linked=req.transactions, linked_currency=req.currency,
-                           use_llm=use_llm)
-    except csvimport.CsvError as exc:
-        return error(422, "csv_invalid", str(exc), exc.details, zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
-    except engine.InsufficientHistory as exc:
-        return error(422, "insufficient_history", str(exc))
-    except (ValueError, TypeError) as exc:
-        return error(400, "bad_request", str(exc))
 
 
 class OverviewRequest(BaseModel):

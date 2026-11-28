@@ -30,7 +30,7 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
     <div className={cn("mt-4 grid gap-3", cards.length > 1 && "sm:grid-cols-2")}>
       {cards.map((c, i) => (
         <motion.section key={c.id} initial={live ? { opacity: 0, y: 10 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: live ? 0.35 + i * 0.12 : 0, duration: 0.45, ease: EASE_OUT }}
-          className={cn("answer-card rounded-xl border bg-card p-4 shadow-[0_1px_2px_rgba(10,37,64,0.04)]", ((cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1) || cards.some((x) => x.type === "txns")) && "sm:col-span-2")}>
+          className={cn("answer-card rounded-xl border bg-card p-4 shadow-[var(--shadow-card)]", ((cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1) || cards.some((x) => x.type === "txns")) && "sm:col-span-2")}>
           <h4 className="mb-3 text-xs font-semibold text-muted-foreground">{pick(c.title, c.title_zh)}</h4>
           {c.type === "bars" && <Bars c={c} cur={cur} live={live} zh={zh} />}
           {c.type === "meter" && <Meter c={c} live={live} zh={zh} />}

@@ -11,7 +11,7 @@ from sqlalchemy import insert
 
 from tests.conftest import use_member_db
 from tests.fakes import call, script
-from plainsight import agent, ai, ask, households, memory, store
+from plainsight import agent, ask, households, memory, store
 from plainsight import overview
 
 
@@ -31,52 +31,6 @@ def sign_in(client, name="Test", plan="free"):
               insert(store.sessions).values(token_hash=hashlib.sha256(token.encode()).hexdigest(), user_id=uid, expires_at=time.time() + 3600))
     client.cookies.set("ps_session", token)
     return uid
-
-
-# --- A1: /api/analyze spends the same model budget as Ask ---------------------------------------------------------
-
-def fake_model(monkeypatch):
-    """Count every model call /api/analyze could make, without a network."""
-    used = {"classify": 0, "rewrite": 0}
-
-    def classify(txns):
-        used["classify"] += 1
-        return {}
-
-    def rewrite(template, facts):
-        used["rewrite"] += 1
-        return None
-
-    monkeypatch.setattr(ai, "classify_inflows", classify)
-    monkeypatch.setattr(ai, "rewrite_explanation", rewrite)
-    return used
-
-
-def test_analyze_uses_the_model_only_within_the_ask_budget(client, monkeypatch):
-    from plainsight import app as app_module
-    used = fake_model(monkeypatch)
-    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
-    monkeypatch.setattr(app_module.LLM_LIMIT, "per_key", 1)
-    body = {"source": "demo", "persona_id": "maya"}
-
-    first = client.post("/api/analyze", json=body)
-    assert first.status_code == 200 and used["rewrite"] > 0          # inside the budget the model may be asked
-    assert app_module.LLM_LIMIT.count() == 1        # and the request is counted like an Ask
-
-    spent = dict(used)
-    second = client.post("/api/analyze", json=body)                   # the budget now says no
-    assert second.status_code == 200 and used == spent, "past the budget /api/analyze must not call the model"
-    assert second.json()["paycheck"]["amount_cents"] == first.json()["paycheck"]["amount_cents"]
-    assert all(e["source"] == "template" for e in second.json()["explanations"].values())
-    assert all(t["source"] != "ai" for t in second.json()["transactions"])
-
-
-def test_analyze_without_a_key_runs_on_rules_and_spends_no_budget(client, monkeypatch):
-    from plainsight import app as app_module
-    used = fake_model(monkeypatch)
-    r = client.post("/api/analyze", json={"source": "demo", "persona_id": "maya"})
-    assert r.status_code == 200 and r.json()["paycheck"]["amount_cents"] > 0
-    assert used == {"classify": 0, "rewrite": 0} and app_module.LLM_LIMIT.count() == 0
 
 
 # --- A2: nothing that looks like a secret is ever stored or proposed as a memory -----------------------------------

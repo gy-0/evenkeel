@@ -19,9 +19,9 @@ what is waiting for a product or business decision (progress.md, "Waiting for th
 ## Areas
 | Area | Checked | Found and changed | Guard |
 |---|---|---|---|
-| UI components and design system | every component file; index.css token blocks; motion curves; colours | one design (ADR-001), one token set with no override layer (ADR-024), named easing (ADR-021), one money/date formatter (ADR-013), one language idiom (`useLang`), dead primitives and CSS removed | design-flag, dead-CSS, easing, money, i18n rules in the build; Owner: three easing curves to one, five off-token colours |
+| UI components and design system | every component file; index.css token blocks; motion curves; colours | one design (ADR-001), one token set with no override layer (ADR-024), named easing (ADR-021), one money/date formatter (ADR-013), one language idiom (`useLang`), dead primitives and CSS removed | design-flag, dead-CSS, easing, money, i18n rules in the build, and UI colour on the tokens (ADR-025); Owner: three easing curves to one |
 | Business logic and domain model | money, safe, plan, advisor, review, credit, rules, agent | safe to spend in one module (ADR-002), layered domain, one fact per language at its source (ADR-023), one Chinese category table (ADR-003), recurring-series key and day-gap primitives | `test_safe_to_spend_has_one_home`, layer map, bilingual-facts and category guards |
-| API and data contracts | every route; api.ts types | one error shape (ADR-005), dead client helper and 7 types removed, browser-held bank source retired (ADR-019); contract tests on the values that drift (categories, cadences, brand, default member name, card Chinese) | error-shape test, contract tests; Owner: retire `/api/analyze`. Generating api.ts from the backend needs response models first (progress.md) |
+| API and data contracts | every route; api.ts types | one error shape (ADR-005), dead client helper and 7 types removed, browser-held bank source retired (ADR-019); contract tests on the values that drift (categories, cadences, brand, default member name, card Chinese) | error-shape test, contract tests; `/api/analyze` retired (ADR-026). Generating api.ts from the backend needs response models first (progress.md) |
 | State management and data flow | tables, caches, limits, request scope, browser keys | state.md (ADR-019) | table and browser-key state-map checks |
 | Data access and caching | store, logos, plaid, app caches | icon fetching and caches moved to their owners (ADR-018) | state map lists every cache |
 | Configuration and environment | every environment read, backend and frontend | one settings list (ADR-006); frontend reads only analytics' two build variables | `test_settings_are_read_in_one_place` |
@@ -33,5 +33,6 @@ what is waiting for a product or business decision (progress.md, "Waiting for th
 | Tests, build and toolchain | CI, lint, test helpers, e2e helpers | ruff in CI (ADR-008, ADR-015), shared test fixtures (`conftest.py`, `fakes.py`, `e2e/fresh.ts`) | CI steps; copy-paste check covers tests |
 
 ## Not converged by design: waiting for the owner
-Merging and deploying; the first-visit language rule; `e2e/tmp-fresh.spec.ts`; folding the easing curves; retiring
-`/api/analyze`; five off-token colours; one payment provider. Each is written up in progress.md with the evidence.
+The first-visit language rule; `e2e/tmp-fresh.spec.ts`; folding the easing curves. Each is written up in progress.md
+with the evidence. Decided by the owner on 2026-11-28 and done: one payment provider (Dodo), `/api/analyze` retired,
+UI colour on the tokens (ADR-025, ADR-026), and merging and deploying.

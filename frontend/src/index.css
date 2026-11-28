@@ -114,6 +114,7 @@
   --color-emerald-950: oklch(0.22 0.035 162);
   --ribbon-line: var(--foreground);
   --grp-cash: var(--foreground);
+  --grp-other: #94a3b8;
   --grp-inv: color-mix(in oklch, var(--foreground) 42%, var(--card));
   --grp-credit: color-mix(in oklch, var(--negative) 45%, var(--card));
   --grp-loans: var(--negative);

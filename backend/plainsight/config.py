@@ -35,8 +35,6 @@ SETTINGS: dict[str, str] = {
     "DODO_PAYMENTS_WEBHOOK_KEY": "verifies Dodo webhooks",
     "DODO_PRODUCT_MONTHLY": "Dodo product id for monthly Plus",
     "DODO_PRODUCT_YEARLY": "Dodo product id for yearly Plus",
-    "STRIPE_SECRET_KEY": "Stripe key (alternative to Dodo)",
-    "STRIPE_WEBHOOK_SECRET": "verifies Stripe webhooks",
     # Jobs and push
     "CRON_SECRET": "protects /api/cron/daily (Vercel Cron sends it)",
     "PLAINSIGHT_VAPID_PRIVATE": "web push signing key",
