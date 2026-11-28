@@ -85,6 +85,12 @@ usage = Table("ps_usage", meta,
     Column("month", String(7), primary_key=True),
     Column("asks", Integer, nullable=False, default=0),
 )
+merchant_names = Table("ps_merchant_names", meta,
+    Column("key", String(120), primary_key=True),
+    Column("name", String(80)),
+    Column("domain", String(100)),
+    Column("checked_at", Float, nullable=False),
+)
 
 
 def url() -> str:

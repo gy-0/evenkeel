@@ -26,6 +26,16 @@ export function merchantName(raw: string, zh: boolean): string {
   return p;
 }
 
+/** Display-only label for a transaction: prefers enriched `display_name` while leaving `merchant` keys untouched. */
+export function txnName(t: { display_name?: string | null; merchant?: string | null; name: string }, zh: boolean): string {
+  return t.display_name || merchantName(t.merchant || t.name, zh);
+}
+
+/** Display-only label for a recurring bill/subscription: prefers enriched `display_name` while keeping `merchant` keys untouched. */
+export function recurringName(r: { display_name?: string | null; merchant: string }, zh: boolean): string {
+  return r.display_name || merchantName(r.merchant, zh);
+}
+
 const MANAGE_ZH: Record<string, string> = {
   "Cancel or change plan": "取消或更改套餐", "Manage plan": "管理套餐", "Manage memberships": "管理会员", "Manage membership": "管理会员",
   "Manage subscription": "管理订阅", "Manage account": "管理账户", "Manage policy": "管理保单", "Manage billing": "管理账单",

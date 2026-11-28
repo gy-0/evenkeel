@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { catName, day, money } from "@/format";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { cadenceName, manageLabel, merchantName, tipText } from "@/lib/zh";
+import { cadenceName, manageLabel, recurringName, tipText } from "@/lib/zh";
 
 const key = (r: Recurring) => `${r.account_id}|${r.merchant}`;
 const merchantKey = (name: string) => name.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\b(inc|llc|ltd|pmt|payment|autopay|subscription|purchase|pos|debit|pre auth|online)\b/g, " ").split(/\s+/).filter(Boolean).slice(0, 3).join(" ");
@@ -89,7 +89,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
                   {trimmed[0]?.merchant_info?.manage_url && (
                     <Button asChild size="sm" className="rounded-full bg-white text-[oklch(0.2_0.006_70)] hover:bg-white/90">
                       <a href={trimmed[0].merchant_info.manage_url} target="_blank" rel="noopener noreferrer">
-                        {zh ? `打开 ${merchantName(trimmed[0].merchant, zh)}` : `Open ${merchantName(trimmed[0].merchant, zh)}`} <ArrowUpRight />
+                        {zh ? `打开 ${recurringName(trimmed[0], zh)}` : `Open ${recurringName(trimmed[0], zh)}`} <ArrowUpRight />
                       </a>
                     </Button>
                   )}
@@ -174,8 +174,8 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
                 title={r.assumed ? (zh ? "按单次扣款保守估计，重复出现后会变成准确规律" : "Estimated from a single charge until it repeats") : undefined}
                 className={cn("flex items-center gap-2 whitespace-nowrap rounded-full border bg-background py-1 pl-1.5 pr-3 text-xs transition-colors",
                   r.assumed ? "cursor-default border-dashed opacity-75" : "hover:border-foreground/30 hover:bg-muted/50")}>
-                <MerchantLogo name={r.merchant} logo={r.logo} size="sm" className="size-5" />
-                <span className="font-medium">{merchantName(r.merchant, zh)}</span>
+                <MerchantLogo name={r.display_name || r.merchant} logo={r.logo} size="sm" className="size-5" />
+                <span className="font-medium">{recurringName(r, zh)}</span>
                 <span className="tnum text-muted-foreground">{money(r.amount_cents, cur, true)}{r.assumed ? "*" : ""}</span>
               </button>
             </li>
@@ -215,7 +215,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
                 type="button"
                 role="checkbox"
                 aria-checked={trimmed}
-                aria-label={zh ? `模拟取消 ${merchantName(r.merchant, zh)}` : `Simulate cancelling ${merchantName(r.merchant, zh)}`}
+                aria-label={zh ? `模拟取消 ${recurringName(r, zh)}` : `Simulate cancelling ${recurringName(r, zh)}`}
                 onClick={() => onToggleTrim(rk)}
                 className={cn(
                   "relative flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors before:absolute before:-inset-2.5 before:content-['']",
@@ -227,12 +227,12 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
                 {trimmed && <Check className="size-3.5" strokeWidth={2.5} />}
               </button>
             )}
-            <button type="button" onClick={() => onOpen(r)} aria-label={zh ? `打开 ${merchantName(r.merchant, zh)} 的详情` : `Open details for ${merchantName(r.merchant, zh)}`}
+            <button type="button" onClick={() => onOpen(r)} aria-label={zh ? `打开 ${recurringName(r, zh)} 的详情` : `Open details for ${recurringName(r, zh)}`}
               className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <MerchantLogo name={r.merchant} logo={r.logo} />
+              <MerchantLogo name={r.display_name || r.merchant} logo={r.logo} />
               <span className="min-w-0 flex-1">
                 <span className={cn("flex items-center gap-2 truncate text-sm font-medium", trimmed && "line-through opacity-60")}>
-                  {merchantName(r.merchant, zh)}
+                  {recurringName(r, zh)}
                   {r.price_change && !ignored && (
                     <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-muted text-[11px] text-warning"><TrendingUp className="size-3" />{zh ? `原价 ${money(r.price_change.from_cents, cur, true)}` : `Up from ${money(r.price_change.from_cents, cur, true)}`}</Badge>
                   )}
@@ -245,7 +245,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
             {!ignored && r.merchant_info?.manage_url && (
               <Button asChild variant="outline" size="sm" className="hidden h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs sm:inline-flex">
                 <a href={r.merchant_info.manage_url} target="_blank" rel="noopener noreferrer"
-                  aria-label={zh ? `在 ${merchantName(r.merchant, zh)} ${manageLabel(r.merchant_info.manage_label, zh, { en: "Manage", zh: "管理" })}` : `${r.merchant_info.manage_label ?? "Manage"} at ${merchantName(r.merchant, zh)}`}>
+                  aria-label={zh ? `在 ${recurringName(r, zh)} ${manageLabel(r.merchant_info.manage_label, zh, { en: "Manage", zh: "管理" })}` : `${r.merchant_info.manage_label ?? "Manage"} at ${recurringName(r, zh)}`}>
                   {manageLabel(r.merchant_info.manage_label, zh, r.kind === "subscription" ? { en: "Manage", zh: "管理" } : { en: "Account", zh: "账户" })}<ArrowUpRight />
                 </a>
               </Button>
@@ -256,7 +256,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={zh ? `${merchantName(r.merchant, zh)} 的选项` : `Options for ${merchantName(r.merchant, zh)}`}><EllipsisVertical /></Button>
+                <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={zh ? `${recurringName(r, zh)} 的选项` : `Options for ${recurringName(r, zh)}`}><EllipsisVertical /></Button>
               </DropdownMenuTrigger>
               {/* Act only once the menu has closed: removing the row while Radix is still closing its menu leaves the page unclickable. */}
               <DropdownMenuContent align="end" onCloseAutoFocus={(e) => { if (pending.current === key(r)) { e.preventDefault(); pending.current = null; onToggle(key(r)); } }}>
@@ -294,9 +294,9 @@ function RecurringSheet({ r, d, zh, ignored, onClose, onToggle }: { r: Recurring
           <>
             <SheetHeader className="border-b px-6 pb-6 pt-7">
               <div className="flex items-center gap-3">
-                <MerchantLogo name={r.merchant} logo={r.logo} size="lg" />
+                <MerchantLogo name={r.display_name || r.merchant} logo={r.logo} size="lg" />
                 <div className="min-w-0">
-                  <SheetTitle className="truncate text-left text-lg">{merchantName(r.merchant, zh)}</SheetTitle>
+                  <SheetTitle className="truncate text-left text-lg">{recurringName(r, zh)}</SheetTitle>
                   <SheetDescription className="text-left capitalize">{cadenceName(r.cadence, zh)} · {account?.name ?? catName(r.category_name, zh)}</SheetDescription>
                 </div>
               </div>

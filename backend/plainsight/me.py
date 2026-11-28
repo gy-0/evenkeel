@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, or_, select, update
 
 from . import clock
-from . import ai, alerts, ask, money, plaid, store, vault
+from . import ai, alerts, ask, enrich, money, plaid, store, vault
 from .auth import current_user, public_user
 from . import overview
 from . import safe
@@ -81,6 +81,7 @@ def apply_edits(rows: list[dict], prefs: dict) -> None:
                     t["category"] = r["category"]
                 if r.get("merchant"):
                     t["merchant"] = r["merchant"]
+                    t.pop("display_name", None)
         e = edits.get(t["id"])
         if e:
             if e.get("category") in money.CATEGORY_NAMES:
@@ -88,6 +89,7 @@ def apply_edits(rows: list[dict], prefs: dict) -> None:
                 t["subcategory"] = None
             if e.get("merchant"):
                 t["merchant"] = e["merchant"]
+                t.pop("display_name", None)
             if e.get("note"):
                 t["note"] = e["note"]
             if "income" in e:
@@ -116,7 +118,7 @@ def build(u: dict) -> dict:
                                           **({"stale": {"code": str(r.get("error") or "item_error").split(":")[0]}} if r["status"] == "error" else {})}
                  for r in rows}
     settings = {"hidden": prefs.get("hidden", []), "tax": safe.clean_tax(prefs.get("tax")), "cushion_months": safe.clean_cushion_months(prefs.get("cushion_months"))}
-    o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings) if fetched else \
+    o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings, limit_key=u["id"]) if fetched else \
         overview.build([], [], [], "USD", clock.today(), settings=settings)
     for i in o.get("institutions", []):
         i.update(freshness.get(i["id"], {}))
@@ -162,7 +164,7 @@ def _count_ask(user_id: str) -> None:
             c.execute(insert(store.usage).values(user_id=user_id, month=_month(), asks=1))
 
 
-def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings: dict | None = None) -> dict:
+def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings: dict | None = None, limit_key: str = "plaid") -> dict:
     """One overview from several banks' data. Each entry is (connection meta, (accounts response, (transactions, ready),
     recurring streams)) or (meta, exception) for a bank that failed; a broken bank never hides the others."""
     accounts, rows, insts, syncing, streams = [], [], [], False, []
@@ -190,6 +192,7 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
         accounts += a
         rows += t
         insts.append({**base, "accounts": len(a)})
+    enrich.apply(rows, limit_key=limit_key)
     if edit:
         edit(rows)
     o = overview.build(accounts, rows, insts, money.primary_currency(accounts), as_of or clock.today(), streams, settings=settings)

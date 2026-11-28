@@ -22,6 +22,20 @@ def script(monkeypatch, replies):
     return seen
 
 
+def script_json(monkeypatch, replies):
+    """A fake JSON-mode model (`ai.chat_json`) that plays back dict replies in order and records every call."""
+    seen = []
+
+    def chat_json(system, user, **kw):
+        seen.append({"system": system, "user": user, **kw})
+        return replies[len(seen) - 1] if len(seen) <= len(replies) else None
+
+    monkeypatch.setenv("PLAINSIGHT_LLM_API_KEY", "test")
+    monkeypatch.setattr(ai, "chat_json", chat_json)
+    monkeypatch.setattr(ai, "chat", lambda *a, **k: None)
+    return seen
+
+
 def call(name, **args):
     """A model reply that calls one tool."""
     return {"content": "", "tool_calls": [{"id": f"c-{name}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}

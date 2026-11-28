@@ -49,12 +49,12 @@ def _complete(body: dict, timeout: float) -> dict | None:
         return None
 
 
-def _chat(system: str, user: str, max_tokens: int = 800, as_json: bool = False) -> str | None:
+def _chat(system: str, user: str, max_tokens: int = 800, as_json: bool = False, timeout: float = TIMEOUT_S) -> str | None:
     body: dict = {"max_tokens": max_tokens, "temperature": 0,
                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     if as_json:
         body["response_format"] = {"type": "json_object"}
-    msg = _complete(body, TIMEOUT_S)
+    msg = _complete(body, timeout)
     return msg.get("content") if msg else None
 
 
@@ -69,11 +69,11 @@ def chat(messages: list[dict], tools: list[dict] | None = None, max_tokens: int 
     return _complete(body, timeout)
 
 
-def chat_json(system: str, user: str, max_tokens: int = 400) -> dict | None:
+def chat_json(system: str, user: str, max_tokens: int = 400, timeout: float = TIMEOUT_S) -> dict | None:
     """One JSON object from the model, or None. The system prompt must mention JSON (DeepSeek's JSON mode requires it)."""
     if not enabled():
         return None
-    text = _chat(system, user, max_tokens, as_json=True)
+    text = _chat(system, user, max_tokens, as_json=True, timeout=timeout)
     if not text:
         return None
     try:

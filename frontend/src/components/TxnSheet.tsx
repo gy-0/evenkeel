@@ -13,7 +13,7 @@ import { useSheetSide } from "@/components/Today";
 import { CATEGORY_LABELS, catName, day, money, month, pretty } from "@/format";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { cadenceName, manageLabel, merchantName, tipText } from "@/lib/zh";
+import { cadenceName, manageLabel, tipText, txnName } from "@/lib/zh";
 
 export type MerchantInfo = { domain: string | null; website: string | null; name?: string; manage_url: string | null; manage_label: string | null; phone: string | null; tip: string | null; search_url: string };
 type Edit = { id: string; category?: string; merchant?: string; note?: string; income?: boolean | null };
@@ -39,8 +39,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
 }) {
   const cur = d.currency;
   const { zh, L } = useLang();
-  const name = t ? t.merchant || pretty(t.name) : "";
-  const shown = zh ? merchantName(name, zh) : pretty(name);
+  const shown = t ? txnName(t, zh) : "";
   const [info, setInfo] = useState<MerchantInfo | null>(null);
   const [editing, setEditing] = useState(false);
   // What the overview already knows about this merchant shows at once; the request only fills in anything missing.
@@ -82,7 +81,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
           <>
             <BS.Header className="border-b px-6 pb-6 pt-7">
               <div className="flex items-center gap-3">
-                <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="lg" />
+                <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="lg" />
                 <div className="min-w-0">
                   <BS.Title className="truncate text-left text-lg">{shown}</BS.Title>
                   <BS.Description className="text-left">{day(t.date)} · {t.account_name}</BS.Description>
@@ -110,8 +109,8 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                   </div>
                   {rec.price_change && <p className="mt-1.5 flex items-center gap-1.5 text-sm text-warning"><TrendingUp className="size-3.5" />{zh ? `从 ${money(rec.price_change.from_cents, cur, true)} 涨到了 ${money(rec.price_change.to_cents, cur, true)}` : `Went up from ${money(rec.price_change.from_cents, cur, true)} to ${money(rec.price_change.to_cents, cur, true)}`}</p>}
                   {shownInfo?.manage_url
-                    ? <Button asChild className="mt-3 w-full rounded-full"><a href={shownInfo.manage_url} target="_blank" rel="noopener noreferrer">{zh ? `在 ${shownInfo.name ?? shown} ${manageLabel(shownInfo.manage_label, zh, { en: "Manage", zh: "管理" })}` : `${shownInfo.manage_label ?? "Manage"} at ${shownInfo.name ?? pretty(name)}`} <ArrowUpRight /></a></Button>
-                    : shownInfo && <Button asChild variant="outline" className="mt-3 w-full rounded-full"><a href={shownInfo.search_url} target="_blank" rel="noopener noreferrer"><Search />{zh ? `怎么取消 ${shown}` : `How to cancel ${pretty(name)}`}</a></Button>}
+                    ? <Button asChild className="mt-3 w-full rounded-full"><a href={shownInfo.manage_url} target="_blank" rel="noopener noreferrer">{zh ? `在 ${shownInfo.name ?? shown} ${manageLabel(shownInfo.manage_label, zh, { en: "Manage", zh: "管理" })}` : `${shownInfo.manage_label ?? "Manage"} at ${shownInfo.name ?? shown}`} <ArrowUpRight /></a></Button>
+                    : shownInfo && <Button asChild variant="outline" className="mt-3 w-full rounded-full"><a href={shownInfo.search_url} target="_blank" rel="noopener noreferrer"><Search />{zh ? `怎么取消 ${shown}` : `How to cancel ${shown}`}</a></Button>}
                   {tipText(shownInfo?.tip, zh) && <p className="mt-2 text-xs text-muted-foreground">{tipText(shownInfo?.tip, zh)}</p>}
                 </section>
               )}
@@ -129,7 +128,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
               {/* What you usually spend there */}
               {history && history.count > 1 && (
                 <section>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">{zh ? `过去一年你在 ${shown}` : `You and ${pretty(name)}, past year`}</p>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">{zh ? `过去一年你在 ${shown}` : `You and ${shown}, past year`}</p>
                   <div className="grid grid-cols-3 gap-2">
                     {[[L("Visits", "次数"), String(history.count)], [L("Spent", "共花了"), money(history.total, cur)], [L("Typical", "平均每次"), money(history.avg, cur)]].map(([k, v]) => (
                       <div key={k} className="rounded-xl bg-muted/60 px-3 py-2.5"><p className="text-[11px] text-muted-foreground">{k}</p><p className="figure mt-1 text-[22px]">{v}</p></div>
@@ -166,8 +165,8 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
                 <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Actions", "可以做什么")}</p>
                 <div className="grid grid-cols-2 gap-2">
                   <Action icon={SquarePen} label={L("Rename or re-file", "改名或重新分类")} onClick={() => (onEdit ? setEditing((v) => !v) : (onClose(), onSignUp(zh ? "创建免费账户，改过的名字和分类就永久生效，还会跨设备同步。" : "Create a free account and renamed merchants and re-filed categories stick — on every device.")))} />
-                  <Action icon={Search} label={L("All from here", "这家的全部交易")} onClick={() => { onClose(); onSearch(t.merchant || pretty(t.name)); }} />
-                  {onAsk && <Action icon={Sparkles} label={L("Ask about it", "用 Ask 问问")} onClick={() => { onClose(); onAsk(zh ? `我在 ${shown} 的花费正常吗？` : `Is my spending at ${pretty(name)} normal?`); }} />}
+                  <Action icon={Search} label={L("All from here", "这家的全部交易")} onClick={() => { onClose(); onSearch(t.display_name || t.merchant || pretty(t.name)); }} />
+                  {onAsk && <Action icon={Sparkles} label={L("Ask about it", "用 Ask 问问")} onClick={() => { onClose(); onAsk(zh ? `我在 ${shown} 的花费正常吗？` : `Is my spending at ${shown} normal?`); }} />}
                   <Action icon={Flag} label={flagged ? L("Recognized it", "认出来了") : L("Don't recognize it", "不认识这笔")} active={flagged}
                     onClick={() => (onEdit ? onEdit({ id: t.id, note: flagged ? "" : `Unrecognized · ${new Date().toISOString().slice(0, 10)}` }).then(onClose) : (onClose(), onSignUp()))} />
                 </div>
@@ -261,7 +260,8 @@ function Action({ icon: Icon, label, onClick, active }: { icon: typeof Globe; la
 }
 
 function EditForm({ t, zh, onEdit, onRule, onDone }: { t: Txn; zh: boolean; onEdit: (e: Edit) => Promise<void>; onRule?: (r: Rule) => Promise<void>; onDone: () => void }) {
-  const [merchant, setMerchant] = useState(t.merchant || pretty(t.name));
+  const initial = t.display_name || t.merchant || pretty(t.name);
+  const [merchant, setMerchant] = useState(initial);
   const [category, setCategory] = useState(t.category);
   const [note, setNote] = useState((t as Txn & { note?: string }).note ?? "");
   const [all, setAll] = useState(false);
@@ -269,7 +269,7 @@ function EditForm({ t, zh, onEdit, onRule, onDone }: { t: Txn; zh: boolean; onEd
   const save = async () => {
     setBusy(true);
     try {
-      const name = merchant.trim() !== (t.merchant || pretty(t.name)) ? merchant.trim() : undefined;
+      const name = merchant.trim() !== initial ? merchant.trim() : undefined;
       const cat = category !== t.category ? category : undefined;
       if (all && onRule && (name || cat)) await onRule({ match: (t.merchant || t.name).trim(), ...(cat ? { category: cat } : {}), ...(name ? { merchant: name } : {}) });
       await onEdit({ id: t.id, ...(cat ? { category: cat } : {}), ...(name ? { merchant: name } : {}), ...(note.trim() ? { note: note.trim() } : {}) });
@@ -288,8 +288,8 @@ function EditForm({ t, zh, onEdit, onRule, onDone }: { t: Txn; zh: boolean; onEd
       <label className="flex items-start gap-2.5 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 accent-[oklch(0.2_0.006_70)]" checked={all} onChange={(e) => setAll(e.target.checked)} />
         {zh
-          ? <span>对 <b>{merchantName(t.merchant || t.name, zh)}</b> 过去和以后的每笔交易都这样处理</span>
-          : <span>Do the same for every transaction from <b>{pretty(t.merchant || t.name)}</b>, past and future</span>}
+          ? <span>对 <b>{txnName(t, zh)}</b> 过去和以后的每笔交易都这样处理</span>
+          : <span>Do the same for every transaction from <b>{txnName(t, zh)}</b>, past and future</span>}
       </label>
       <Button type="submit" className="w-full" disabled={busy}>{zh ? "保存" : "Save"}</Button>
     </form>

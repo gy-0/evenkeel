@@ -286,7 +286,11 @@ def add_months(d: date, months: int, day: int) -> date:
 
 def _seen_in(rows: list[dict]) -> dict:
     """What every recurring item says about the charges it was found in: how many, and the latest one's account and logo."""
-    return {"count": len(rows), "account_id": rows[-1]["account_id"], "logo": rows[-1].get("logo"), "domain": rows[-1].get("domain")}
+    last = rows[-1]
+    out = {"count": len(rows), "account_id": last["account_id"], "logo": last.get("logo"), "domain": last.get("domain")}
+    if last.get("display_name"):
+        out["display_name"] = last["display_name"]
+    return out
 
 
 def next_charge(r: dict, after: date) -> date:

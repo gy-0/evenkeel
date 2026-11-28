@@ -33,13 +33,13 @@ export type Account = {
   institution_id?: string; apr?: number; apy?: number;
 };
 export type Txn = {
-  id: string; account_id: string; account_name: string; date: string; name: string; merchant: string | null; amount_cents: number;
+  id: string; account_id: string; account_name: string; date: string; name: string; merchant: string | null; display_name?: string | null; amount_cents: number;
   category: string; category_name: string; subcategory: string | null; pending: boolean; logo?: string | null; currency?: string;
   income?: boolean;           // money in: whether it counts as income earned (bank filing plus any correction)
   income_override?: boolean;  // the member's own answer, when they confirmed or corrected it
 };
 export type Recurring = {
-  merchant: string; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
+  merchant: string; display_name?: string | null; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
   last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription" | "tax"; logo?: string | null;
   assumed?: boolean;                 // projected from a single sighting in a thin history: an estimate, not a confirmed rhythm
   price_change: { from_cents: number; to_cents: number; date: string } | null;

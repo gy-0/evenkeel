@@ -1,9 +1,9 @@
-# Merchant enrichment (next up; owner said "开搞" on 2026-11-28)
+# Merchant enrichment (shipped 2026-11-29)
 
 Goal: a statement line with no clean name or logo (mostly CSV imports, sometimes Plaid rows without `merchant_name`)
 gets a readable name and its site icon, from one model lookup per descriptor, cached.
 
-## Design (not started in code)
+## Design (shipped)
 - New module `backend/plainsight/enrich.py`; add it to the backend layer map and `docs/architecture/map.md`.
 - Candidates: outflows only, no `logo`, no `logos.merchant_domain` hit, category not in `NEUTRAL`, not a card payment,
   no P2P words (`classify.P2P_WORDS`). Never income, never person-to-person.

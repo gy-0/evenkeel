@@ -12,7 +12,7 @@ import { catName, day, money, pretty } from "@/format";
 import TxnSheet from "@/components/TxnSheet";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { merchantName } from "@/lib/zh";
+import { txnName } from "@/lib/zh";
 
 const ALL = "__all";
 type KindFilter = "all" | "spending" | "income" | "large" | "transfers";
@@ -33,7 +33,7 @@ function downloadCsv(rows: Txn[], cur: string, asOf: string) {
     ...rows.map((t) =>
       [
         t.date,
-        pretty(t.merchant || t.name),
+        t.display_name || pretty(t.merchant || t.name),
         t.name,
         t.category_name,
         t.account_name,
@@ -104,7 +104,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       if (acct !== ALL && t.account_id !== acct) return false;
       if (startDate && t.date < startDate) return false;
       if (endDate && t.date > endDate) return false;
-      if (needle && !(t.merchant || t.name).toLowerCase().includes(needle) && !t.name.toLowerCase().includes(needle)) return false;
+      if (needle && !(t.display_name || "").toLowerCase().includes(needle) && !(t.merchant || t.name).toLowerCase().includes(needle) && !t.name.toLowerCase().includes(needle)) return false;
       const neutral = isNeutral(t);
       if (kind === "spending" && (neutral || t.amount_cents >= 0)) return false;
       if (kind === "income" && (neutral || t.amount_cents <= 0)) return false;
@@ -312,11 +312,11 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
                   const neutral = isNeutral(t);
                   return (
                     <li key={t.id} className="transition-colors hover:bg-muted/40">
-                      <button type="button" onClick={() => setEditing(t)} aria-label={zh ? `打开 ${merchantName(t.merchant || t.name, zh)} 的交易详情` : `Open transaction details for ${pretty(t.merchant || t.name)}`}
+                      <button type="button" onClick={() => setEditing(t)} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
                         className={cn("flex w-full items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", "px-4 active:bg-muted/60")}>
-                        <MerchantLogo name={t.merchant || t.name} logo={t.logo} />
+                        <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{merchantName(t.merchant || t.name, zh)}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
+                          <span className="block truncate text-sm font-medium">{txnName(t, zh)}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
                           <span className="block truncate text-xs text-muted-foreground">{catName(t.category_name, zh)} · {t.account_name}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
                         <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground",

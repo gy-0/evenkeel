@@ -16,13 +16,15 @@ storage key exists that this page doesn't list.
 | `ps_notifications` | alerts already raised, so each is sent once | `jobs` | `jobs` |
 | `ps_push` | web-push subscriptions | `jobs` | `jobs` |
 | `ps_usage` | Asks used per member per month (the Plus allowance) | `me` | `me` |
+| `ps_merchant_names` | cached clean display names and domains for unrecognised merchant descriptors (misses cached too) | `enrich` | `enrich` |
 
 ## Server memory (per serverless instance; lost on a cold start, never shared)
 | What | Owner | Bound |
 |---|---|---|
 | merchant and bank icons | `logos._ICONS`, `plaid._LOGOS` | 512 / 500 entries, least recent dropped |
+| enriched merchant names and domains | `enrich._CACHE` | 2,048 entries, least recent dropped |
 | landing snapshot and example answers | `app._DEMO_SNAPSHOTS`, `app._DEMO_EXAMPLES` | one day's entries |
-| hourly caps on bank links and model calls | `app.CONNECT_LIMIT`, `app.LLM_LIMIT` (`limits.HourlyLimit`) | one hour |
+| hourly caps on bank links, model calls and merchant lookups | `app.CONNECT_LIMIT`, `app.LLM_LIMIT`, `enrich.ENRICH_LIMIT` (`limits.HourlyLimit`) | one hour |
 | passkey challenges already used (replay guard) | `auth._USED_CHALLENGES` | until expiry |
 | the database engine, the eval run | `store._engine`, `evals.run` (`lru_cache`) | process |
 

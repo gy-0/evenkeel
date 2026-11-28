@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 import uuid
 
-from . import ai, alerts, config, clock, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, synthetic, vault
+from . import ai, alerts, config, clock, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, synthetic, vault
 
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
@@ -363,8 +363,8 @@ def plaid_remove(req: RemoveRequest):
 
 
 @app.post("/api/overview")
-def overview_route(req: OverviewRequest):
-    return build_overview(req)
+def overview_route(req: OverviewRequest, request: Request):
+    return build_overview(req, limit_key=client_ip(request))
 
 
 class AskRequest(OverviewRequest):
@@ -381,14 +381,14 @@ LLM_LIMIT = HourlyLimit(per_key=30, total=600)
 
 @app.post("/api/ask")
 def ask_question(req: AskRequest, request: Request):
-    o = build_overview(req)
+    o = build_overview(req, limit_key=client_ip(request))
     if isinstance(o, JSONResponse):
         return o
     use_llm = ai.enabled() and LLM_LIMIT.allow(client_ip(request))
     return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm, memory=memory_module.clean_list(req.memory))
 
 
-def build_overview(req: OverviewRequest) -> dict | JSONResponse:
+def build_overview(req: OverviewRequest, limit_key: str = "anon") -> dict | JSONResponse:
     try:
         if req.source == "demo":
             h = households.build(req.persona_id or "")  if req.persona_id in synthetic.PERSONAS else None
@@ -416,6 +416,7 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
                 cat, sub = money.categorize(t.description, t.amount_cents)
                 rows.append({"id": t.id, "account_id": "csv", "date": t.date.isoformat(), "name": t.description, "merchant": None,
                              "amount_cents": t.amount_cents, "category": cat, "subcategory": sub, "pending": False})
+            enrich.apply(rows, limit_key=limit_key)
             o = overview.build([acct], rows, [{"id": "csv", "name": "CSV import", "color": None, "accounts": 1}], currency, clock.today(),
                                settings=req.safe_settings())
             o["source"] = {"kind": "csv", "balance_known": bal is not None, "notes": notes[:5]}

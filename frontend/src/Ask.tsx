@@ -21,7 +21,7 @@ export type AskAnswer = {
   question: string; intent: string; router: "rules" | "llm"; currency: string; as_of: string;
   headline: string | null; answer: string; verdict?: "yes" | "comfortable" | "splurge" | "big" | "stretch" | "tight" | "no";
   facts: { label: string; value: string }[]; method: string[];
-  transactions: { id: string; date: string; name: string; merchant: string | null; amount_cents: number; category_name: string; account_name: string; logo?: string | null }[];
+  transactions: { id: string; date: string; name: string; merchant: string | null; display_name?: string | null; amount_cents: number; category_name: string; account_name: string; logo?: string | null }[];
   items: { merchant: string; date?: string; amount_cents: number; prior_avg_cents?: number; variable?: boolean; logo?: string | null }[];
   suggestions: string[];
   followups: string[];
@@ -401,8 +401,8 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
             </li>
           ) : (
             <li key={r.key} className="flex items-center gap-3 py-2.5">
-              <MerchantLogo name={r.t.merchant || r.t.name} logo={r.t.logo} size="sm" />
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{pretty(r.t.merchant || r.t.name)}</p><p className="truncate text-xs text-muted-foreground">{day(r.t.date, false)} · {r.t.account_name}</p></div>
+              <MerchantLogo name={r.t.display_name || r.t.merchant || r.t.name} logo={r.t.logo} size="sm" />
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{r.t.display_name || pretty(r.t.merchant || r.t.name)}</p><p className="truncate text-xs text-muted-foreground">{day(r.t.date, false)} · {r.t.account_name}</p></div>
               <span className={cn("tnum text-sm font-medium", r.t.amount_cents > 0 && "text-positive")}>
                 {r.t.amount_cents > 0 ? `+${money(r.t.amount_cents, cur, true)}` : money(-r.t.amount_cents, cur, true)}
               </span>

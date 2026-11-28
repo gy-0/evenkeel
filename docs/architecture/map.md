@@ -11,7 +11,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 |---|---|---|
 | Foundation | `brand` · `config` · `errors` · `clock` · `limits` · `models` · `logos` · `memory` · `ai` · `store` · `vault` · `webpush` | the product's name and site, settings, the one error-response shape, hourly caps, "today", shared types, logo lookup, remembered facts, the LLM client, persistence, token sealing, push |
 | Primitives | `money` · `merchants` · `classify` · `explain` · `engine` · `credit` | categories (with `CATEGORY_NAMES_ZH`), accounts, recurring bills, Plaid conversion; merchant sites; money and date text; the paycheck engine; the credit check-up |
-| Sources | `plaid` · `csvimport` · `synthetic` · `households` | turning a bank feed, a CSV or a demo household into accounts and transactions (demo households are categorised by `money`) |
+| Sources | `plaid` · `csvimport` · `synthetic` · `households` · `enrich` | turning a bank feed, a CSV or a demo household into accounts and transactions (demo households are categorised by `money`); looking up clean display names and site icons for unrecognised outflow merchants |
 | Analyses | `advisor` · `plan` · `review` · `alerts` · `digest` · `service` · `evals` · `widgets` | spending profile and purchase judgement, paychecks and the 30-day forecast, monthly review and moves, alerts, the weekly email, the demo/CSV paycheck pipeline and its evals, answer cards |
 | Safe to spend | `safe` | **the** definition of safe to spend (AGENTS.md); everything reads it, nothing recomputes it |
 | Overview | `overview` | `overview.build`: one screen's data for a household, the only place that knows how the modules fit |

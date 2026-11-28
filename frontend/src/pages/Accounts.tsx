@@ -19,7 +19,7 @@ import { catName, day, money } from "@/format";
 import { cn } from "@/lib/utils";
 import BalanceHeader from "@/components/BalanceHeader";
 import { useLang } from "@/i18n";
-import { merchantName, subtypeZh } from "@/lib/zh";
+import { subtypeZh, txnName } from "@/lib/zh";
 import { themeColor } from "@/theme";
 
 const GROUPS = [
@@ -305,10 +305,10 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
               <ul className="divide-y">
                 {txns.map((t) => (
                   <li key={t.id}>
-                    <button type="button" onClick={() => setTxn(t)} aria-label={zh ? `打开 ${merchantName(t.merchant || t.name, zh)} 的交易详情` : `Open transaction details for ${merchantName(t.merchant || t.name, zh)}`}
+                    <button type="button" onClick={() => setTxn(t)} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
                       className="press -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-muted/50">
-                    <MerchantLogo name={t.merchant || t.name} logo={t.logo} size="sm" />
-                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{merchantName(t.merchant || t.name, zh)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {catName(t.category_name, zh)}</p></div>
+                    <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="sm" />
+                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{txnName(t, zh)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {catName(t.category_name, zh)}</p></div>
                     <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-positive")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), a.currency, true)}</span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
                     </button>

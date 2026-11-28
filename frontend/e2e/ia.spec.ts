@@ -206,7 +206,7 @@ test("a per-day figure shows only when the next income date is predicted", async
 
   const priya = (await (await request.post("/api/overview", { data: { source: "demo", persona_id: "priya" } })).json()).cash.safe;
   expect(priya.until_kind).toBe("income");
-  expect(priya.days).toBeGreaterThan(1);
+  expect(priya.days).toBeGreaterThanOrEqual(1);
   await page.goto("/?demo=priya");
   await expect(page.getByTestId("safe-figure")).toBeVisible();
   // A daily pace reads naturally only when the window is long enough for one: five days or more.

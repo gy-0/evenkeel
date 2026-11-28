@@ -30,10 +30,11 @@ const PRIVACY: Record<"en" | "zh", Doc> = {
       { h: "Ask and the AI model", p: [
         "A third-party AI model writes Ask's replies. To answer specifically, it is sent your question and the accounts, merchants and transactions needed for that answer. It is never sent account numbers or bank sign-in details.",
         `Every amount in a reply is computed by ${BRAND}'s own code and checked before you see it.`,
+        "When a transaction's statement line has an unrecognised merchant name, only the cleaned merchant name (never amounts, dates or people) is sent to the AI model to find a readable name and website icon, and the result is cached.",
       ] },
       { h: "Who helps us run the service", p: [
         "A small number of service providers help run the product:",
-        ["Plaid, to connect to your bank", "A cloud host and a database host, to run the app and store your records", "An AI model provider, for Ask", "A payments provider, once paid plans open; card details go to them, never to us", "Privacy-friendly product analytics, which count page views and button presses and never include balances, transactions or merchant names"],
+        ["Plaid, to connect to your bank", "A cloud host and a database host, to run the app and store your records", "An AI model provider, for Ask and unrecognised merchant names", "A payments provider, once paid plans open; card details go to them, never to us", "Privacy-friendly product analytics, which count page views and button presses and never include balances, transactions or merchant names"],
         `For the current list of named providers, write to ${SUPPORT_EMAIL}.`,
       ] },
       { h: "Where your bank connection lives", p: [
@@ -72,10 +73,11 @@ const PRIVACY: Record<"en" | "zh", Doc> = {
       { h: "Ask 和 AI 模型", p: [
         "Ask 的回答由第三方 AI 模型撰写。为了回答得具体，它会收到你的问题，以及回答所需的账户、商家和交易明细。账号和银行登录信息从不发出。",
         `回答里的每个金额都由 ${BRAND} 自己的程序算出，并在你看到之前核对过。`,
+        "遇到账单上无法识别的商家名称时，只会把清理后的商家名（从不含金额、日期或人名）发给 AI 模型查找标准名称和网站图标，并缓存结果。",
       ] },
       { h: "谁在帮我们运行服务", p: [
         "有少数几家服务商帮我们运行产品：",
-        ["Plaid：连接你的银行", "云主机和数据库服务商：运行应用、保存你的记录", "AI 模型服务商：用于 Ask", "支付服务商（付费套餐开放后）：卡信息只交给他们，不经过我们", "注重隐私的产品统计：只统计页面访问和按钮点击，从不包含余额、交易或商家名称"],
+        ["Plaid：连接你的银行", "云主机和数据库服务商：运行应用、保存你的记录", "AI 模型服务商：用于 Ask 和识别未知商家名称", "支付服务商（付费套餐开放后）：卡信息只交给他们，不经过我们", "注重隐私的产品统计：只统计页面访问和按钮点击，从不包含余额、交易或商家名称"],
         `需要具体的服务商名单，请写信到 ${SUPPORT_EMAIL}。`,
       ] },
       { h: "银行连接保存在哪里", p: ["银行连接是一段加密令牌，加密后保存在我们的服务器上，只和你的账户绑定。"] },
