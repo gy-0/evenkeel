@@ -4,13 +4,14 @@ Each row is a household, a question and what a correct answer must say. The rule
 stub the model (no real model is ever called) and check that a reply quoting the wrong tool number is refused.
 """
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
 from plainsight import agent, ai, ask, households, money
 from plainsight.explain import money as fmt
 from plainsight import overview
+from plainsight import rules
 
 AS_OF = date(2026, 11, 26)
 
@@ -57,9 +58,9 @@ def test_rules_quote_the_safe_number(homes, pid, question, lang, kind):
     m = lambda c: fmt(c, o["currency"])  # noqa: E731
     r = ask.answer(question, o, use_llm=False)
     assert r["intent"] == "afford", question
-    until = ask.zh_day(date.fromisoformat(s["until"])) + "前能放心花" if lang == "zh" else f"Safe to spend until {ask._day(s['until'])}"
+    until = rules.zh_day(date.fromisoformat(s["until"])) + "前能放心花" if lang == "zh" else f"Safe to spend until {rules._day(s['until'])}"
     assert {"label": until, "value": m(s["cents"])} in r["facts"]
-    assert ask.chinese(r["answer"]) == (lang == "zh")
+    assert rules.chinese(r["answer"]) == (lang == "zh")
     if kind in ("safe", "safe_tax"):
         assert r["headline"] == m(s["cents"]) and m(s["cents"]) in r["answer"]
         assert m(s["cash_cents"]) in r["answer"] and m(s["bills_cents"]) in r["answer"] and m(s["cushion_cents"]) in r["answer"]
@@ -108,7 +109,7 @@ def test_followups_are_answerable_in_the_same_language(homes):
     o = homes["maya"]
     for q in ("How much can I spend?", "Can I afford $3000?", "我能放心花多少？", "我能买 3000 刀的电脑吗？"):
         fus = ask.answer(q, o, use_llm=False)["followups"]
-        assert fus and all(ask.chinese(f) == ask.chinese(q) for f in fus)
+        assert fus and all(rules.chinese(f) == rules.chinese(q) for f in fus)
         for f in fus:
             assert ask.answer(f, o, use_llm=False)["intent"] != "help", f
 
@@ -142,7 +143,7 @@ def test_safe_to_spend_tool_returns_every_part(homes, monkeypatch):
     o = homes["maya"]
     s = o["cash"]["safe"]
     m = lambda c: fmt(c, "USD")  # noqa: E731
-    seen = script(monkeypatch, [call("safe_to_spend"), {"content": json.dumps({"headline": m(s["cents"]), "answer": f"交完税后到{ask.zh_day(date.fromisoformat(s['until']))}前能放心花 {m(s['cents'])}，税款已留好 {m(s['tax_cents'])}。"})}])
+    seen = script(monkeypatch, [call("safe_to_spend"), {"content": json.dumps({"headline": m(s["cents"]), "answer": f"交完税后到{rules.zh_day(date.fromisoformat(s['until']))}前能放心花 {m(s['cents'])}，税款已留好 {m(s['tax_cents'])}。"})}])
     r = ask.answer("我下个月交完税还剩多少钱？", o)
     tool = seen[1][-1]["content"]
     for part in ("cash_cents", "bills_cents", "tax_cents", "cushion_cents", "cents"):
@@ -162,7 +163,7 @@ def test_after_tax_reply_quoting_cash_is_refused(homes, monkeypatch):
     assert "safe_to_spend" in seen[2][-1]["content"]  # told once which figure the question needs
     assert r["checked"] is False and r["intent"] == "afford"
     assert r["headline"] == fmt(s["cents"], "USD") and cash not in r["headline"]
-    assert ask.chinese(r["answer"]) and fmt(s["tax_cents"], "USD") in r["answer"]
+    assert rules.chinese(r["answer"]) and fmt(s["tax_cents"], "USD") in r["answer"]
 
 
 def test_after_tax_reply_is_kept_once_corrected(homes, monkeypatch):
@@ -456,7 +457,7 @@ def test_interest_questions_route_to_interest(homes, pid, question, lang):
     o = homes[pid]
     r = ask.answer(question, o, use_llm=False)
     assert r["intent"] == "interest", (pid, question, r["intent"])
-    assert ask.chinese(r["answer"]) == (lang == "zh")
+    assert rules.chinese(r["answer"]) == (lang == "zh")
 
 
 @pytest.mark.parametrize("pid", ["maya", "diego", "priya"])
@@ -469,12 +470,12 @@ def test_bill_questions_quote_real_upcoming_bills(homes, pid, question, lang):
     if r["intent"] == "help":
         pytest.skip(f"question not routed to bills for {pid}: {r['intent']}")
     assert r["intent"] == "bills", (question, r["intent"])
-    upcoming = [u for u in o["upcoming"] if u["next_date"] <= ask.date.fromisoformat(o["as_of"]).isoformat() or True]
+    upcoming = [u for u in o["upcoming"] if u["next_date"] <= date.fromisoformat(o["as_of"]).isoformat() or True]
     # the total depends on the window the question implies; accept any window the answer might honestly use
-    asof = ask.date.fromisoformat(o["as_of"])
+    asof = date.fromisoformat(o["as_of"])
     windows = [14, 30, 31]
-    totals = {m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= (asof + ask.timedelta(days=w)).isoformat())) for w in windows}
-    next_month_end = (asof.replace(day=1) + ask.timedelta(days=62)).replace(day=1) - ask.timedelta(days=1)
+    totals = {m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= (asof + timedelta(days=w)).isoformat())) for w in windows}
+    next_month_end = (asof.replace(day=1) + timedelta(days=62)).replace(day=1) - timedelta(days=1)
     totals.add(m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= next_month_end.isoformat())))
     total = sum(u["amount_cents"] for u in o["upcoming"])
     amounts = {m(u["amount_cents"]) for u in o["upcoming"]} | totals
@@ -642,10 +643,10 @@ def test_rules_answers_never_carry_unknown_figures(homes, pid):
     for v in sums.values():
         known.add(m(v // months_seen))
     # period-windowed group sums: "this month" and "last month" spending answers sum within the period only
-    asof2 = ask.date.fromisoformat(o["as_of"])
+    asof2 = date.fromisoformat(o["as_of"])
     month_start = asof2.replace(day=1).isoformat()
-    prev_end = (asof2.replace(day=1) - ask.timedelta(days=1)).isoformat()
-    prev_start = (asof2.replace(day=1) - ask.timedelta(days=1)).replace(day=1).isoformat()
+    prev_end = (asof2.replace(day=1) - timedelta(days=1)).isoformat()
+    prev_start = (asof2.replace(day=1) - timedelta(days=1)).replace(day=1).isoformat()
     for lo, hi in ((month_start, asof2.isoformat()), (prev_start, prev_end), ("0000", asof2.isoformat())):
         wsum = _dd(int)
         for t in o["transactions"]:
@@ -655,9 +656,9 @@ def test_rules_answers_never_carry_unknown_figures(homes, pid):
         for v in wsum.values():
             known.add(m(v))
     # windows and totals the bills answer honestly uses
-    asof = ask.date.fromisoformat(o["as_of"])
+    asof = date.fromisoformat(o["as_of"])
     for w in (7, 14, 30, 31):
-        known.add(m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= (asof + ask.timedelta(days=w)).isoformat())))
+        known.add(m(sum(u["amount_cents"] for u in o["upcoming"] if u["next_date"] <= (asof + timedelta(days=w)).isoformat())))
     # the usual-comparison in spending answers: category averages over the recent full months, integer division
     fulls = [f for f in o.get("cash_flow", []) if not f.get("partial")][-3:]
     if fulls:

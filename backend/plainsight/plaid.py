@@ -1,6 +1,8 @@
 """Minimal read-only Plaid client (Sandbox by default). Only the endpoints Plainsight needs."""
 from __future__ import annotations
 
+import re
+
 import os
 import time
 
@@ -22,6 +24,9 @@ class PlaidError(Exception):
         self.code = code
         self.status = status
 
+
+# A Plaid institution id, the only shape the bank-logo route and the overview accept.
+BANK_ID = re.compile(r"ins_\d{1,12}")
 
 def env() -> str:
     e = os.environ.get("PLAID_ENV", "sandbox").lower()
@@ -66,7 +71,7 @@ def link_token(user_id: str) -> str:
 def custom_user(persona_id: str = "maya") -> str:  # amounts are sent as USD so linked banks share one currency
     """A Sandbox custom user whose accounts and last 89 days of transactions come from a demo household."""
     import json
-    from datetime import date, timedelta
+    from datetime import timedelta
 
     from . import households
 

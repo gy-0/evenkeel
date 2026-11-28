@@ -1,6 +1,8 @@
-"""Deterministic all-in-one view over aggregated accounts: net worth, cash flow, spending, recurring bills.
+"""Money primitives: categories and their names, accounts, cash flow rules, recurring-bill detection, Plaid conversion.
 
-Inputs are normalized accounts and transactions (amount_cents > 0 is money in). Everything is integer cents.
+The bottom of the domain layer: it imports nothing above it (safe to spend lives in `safe`, the assembled screen in
+`overview`). Inputs are normalized accounts and transactions (amount_cents > 0 is money in). Everything is integer
+cents.
 """
 from __future__ import annotations
 
@@ -30,6 +32,14 @@ CATEGORY_NAMES = {
     "TRAVEL": "Travel",
     "RENT_AND_UTILITIES": "Rent & utilities",
     "OTHER": "Other",
+}
+# Chinese display names, keyed like CATEGORY_NAMES. The one table: the frontend's catName() must match it
+# (tests/test_architecture.py checks the two stay identical).
+CATEGORY_NAMES_ZH = {
+    "INCOME": "收入", "TRANSFER_IN": "转入", "TRANSFER_OUT": "转出", "LOAN_PAYMENTS": "贷款还款", "BANK_FEES": "银行费用",
+    "ENTERTAINMENT": "娱乐", "FOOD_AND_DRINK": "餐饮", "GENERAL_MERCHANDISE": "购物", "HOME_IMPROVEMENT": "家居",
+    "MEDICAL": "医疗健康", "PERSONAL_CARE": "个人护理", "GENERAL_SERVICES": "服务与订阅", "GOVERNMENT_AND_NON_PROFIT": "税费",
+    "TRANSPORTATION": "交通", "TRAVEL": "旅行", "RENT_AND_UTILITIES": "房租水电", "OTHER": "其他",
 }
 # Movements between the user's own accounts: never income or spending.
 NEUTRAL = {"TRANSFER_IN", "TRANSFER_OUT"}

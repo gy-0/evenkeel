@@ -7,9 +7,7 @@ from collections import OrderedDict
 import logging
 import os
 import re
-from datetime import date
 from pathlib import Path
-from urllib.parse import urlparse
 
 from fastapi import Query, FastAPI, Request
 
@@ -159,7 +157,6 @@ def logo(domain: str):
     })
 
 
-BANK_ID = re.compile(r"ins_\d{1,12}")
 _BANK_LOGOS: OrderedDict[str, tuple[bytes, str] | str | None] = OrderedDict()
 
 
@@ -168,7 +165,7 @@ def bank_logo(institution_id: str):
     """A linked bank's logo, from Plaid's institution record (a 152px PNG) when Plaid has one, else the bank's site icon.
 
     Works for banks linked before Plaid's logo was kept, because it only needs the institution id."""
-    if not BANK_ID.fullmatch(institution_id) or not plaid.enabled():
+    if not plaid.BANK_ID.fullmatch(institution_id) or not plaid.enabled():
         return Response(status_code=404)
     if institution_id not in _BANK_LOGOS:
         inst = plaid.institution(institution_id)
@@ -558,41 +555,6 @@ def build_overview(req: OverviewRequest) -> dict | JSONResponse:
         return plaid_error(exc)
     except csvimport.CsvError as exc:
         return error(422, "csv_invalid", str(exc), exc.details, zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
-
-
-def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings: dict | None = None) -> dict:
-    """One overview from several banks' data. Each entry is (connection meta, (accounts response, (transactions, ready),
-    recurring streams)) or (meta, exception) for a bank that failed; a broken bank never hides the others."""
-    accounts, rows, insts, syncing, streams = [], [], [], False, []
-    seen_inst: set[str] = set()
-    for idx, (conn, res) in enumerate(fetched):
-        if conn and conn.get("inst") and conn["inst"] in seen_inst:
-            insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "synthetic": bool(conn.get("s")), "connection_index": idx,
-                          "accounts": 0, "duplicate": True})
-            continue
-        if conn and conn.get("inst") and not isinstance(res, Exception):
-            seen_inst.add(conn["inst"])
-        base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None, "website": conn.get("w") if conn else None,
-                "synthetic": bool(conn and conn.get("s")), "connection_index": idx,
-                **({"logo": f"/api/bank-logo/{conn['inst']}"} if conn and BANK_ID.fullmatch(str(conn.get("inst") or "")) else {})}
-        if isinstance(res, Exception):
-            code = getattr(res, "code", "connection_invalid")
-            insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})
-            continue
-        acct_resp, (raw, ready), outflows = res
-        streams += outflows
-        syncing = syncing or not ready
-        a, t = money.from_plaid(acct_resp, raw)
-        for x in a:
-            x["institution_id"] = conn["i"]
-        accounts += a
-        rows += t
-        insts.append({**base, "accounts": len(a)})
-    if edit:
-        edit(rows)
-    o = overview.build(accounts, rows, insts, money.primary_currency(accounts), as_of or clock.today(), streams, settings=settings)
-    o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
-    return o
 
 
 @app.get("/api/merchant")

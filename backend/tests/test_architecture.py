@@ -1,19 +1,12 @@
 """Architecture rules, checked on every test run (docs/architecture/decisions.md).
 
 The import graph of `plainsight` counts every import, including ones inside functions: an import moved into a
-function to dodge a cycle is still a cycle. Known cycles are listed below as debt; the list may only shrink.
+function to dodge a cycle is still a cycle. There are none, and there may be none.
 """
 import ast
 import pathlib
 
 PKG = pathlib.Path(__file__).resolve().parent.parent / "plainsight"
-
-# ADR-002: cycles still being untangled. Remove an entry when its cycle is gone; never add one.
-KNOWN_CYCLES: list[set[str]] = [
-    {"agent", "ask", "widgets"},
-    {"app", "jobs", "me"},
-]
-
 
 def _graph() -> dict[str, set[str]]:
     mods = {p.stem for p in PKG.glob("*.py") if p.stem != "__init__"}
@@ -51,16 +44,15 @@ def _cycles(g: dict[str, set[str]]) -> list[set[str]]:
     return out
 
 
-def test_no_new_import_cycles():
+def test_no_import_cycles():
     found = _cycles(_graph())
-    new = [c for c in found if c not in KNOWN_CYCLES]
-    assert not new, f"new import cycle(s) {new}: give the shared piece one owner below both (ADR-002)"
+    assert not found, f"import cycle(s) {found}: give the shared piece one owner below both (ADR-002)"
 
 
-def test_known_cycles_list_only_shrinks():
-    found = _cycles(_graph())
-    gone = [c for c in KNOWN_CYCLES if c not in found]
-    assert not gone, f"cycle(s) {gone} are gone: delete them from KNOWN_CYCLES so they can't come back"
+def test_http_entry_is_the_top():
+    """ADR-004: app.py is the HTTP entry; no module imports it (routers are mounted by it, not the other way)."""
+    g = _graph()
+    assert not [m for m, deps in g.items() if "app" in deps], [m for m, deps in g.items() if "app" in deps]
 
 
 def test_money_primitives_import_nothing_above_them():
@@ -74,3 +66,30 @@ def test_safe_to_spend_has_one_home():
         defs = {n.name for n in ast.walk(ast.parse(p.read_text())) if isinstance(n, ast.FunctionDef)}
         if p.stem != "safe":
             assert not defs & {"safe_to_spend", "safe_for", "apply_safe"}, f"{p.name} defines safe to spend"
+
+
+def test_category_names_in_chinese_have_one_source():
+    """ADR-003: one Chinese name per category. The backend table (money.CATEGORY_NAMES_ZH) and the frontend's
+    catName() table must say the same thing, so an alert and a screen never name a category two ways."""
+    import re
+    from plainsight.money import CATEGORY_NAMES, CATEGORY_NAMES_ZH
+    ts = (PKG.parent.parent / "frontend" / "src" / "format.ts").read_text()
+    block = ts[ts.index("const CAT_ZH"):]
+    block = block[:block.index("};")]
+    front = dict(re.findall(r'"?([A-Z][^":]*?)"?: "([^"]+)"', block))
+    for cid, en in CATEGORY_NAMES.items():
+        assert front.get(en) == CATEGORY_NAMES_ZH[cid], f"{en}: frontend {front.get(en)!r} vs backend {CATEGORY_NAMES_ZH[cid]!r}"
+    assert set(CATEGORY_NAMES_ZH) == set(CATEGORY_NAMES)
+
+
+def test_ask_entry_sits_above_its_engines():
+    """ADR-003: ask.py picks the route; agent and rules are the engines and never import it."""
+    g = _graph()
+    assert "ask" not in g["agent"] | g["rules"] | g["widgets"]
+
+
+def test_every_module_is_on_the_map():
+    """The architecture map names every backend module, so a new module arrives with its layer and its job."""
+    text = (PKG.parent.parent / "docs" / "architecture" / "map.md").read_text()
+    missing = [p.stem for p in PKG.glob("*.py") if p.stem != "__init__" and f"`{p.stem}`" not in text]
+    assert not missing, f"add {missing} to docs/architecture/map.md (which layer, what it owns)"

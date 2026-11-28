@@ -44,6 +44,6 @@ test("in Chinese the October cards speak Chinese", async ({ page }) => {
   await expect(page.getByTestId("txns-card")).toBeVisible();
   await expect(page.getByText("2026年10月按类别")).toBeVisible();
   await expect(page.getByText("2026年10月的每一笔")).toBeVisible();
-  await expect(page.getByText("房租和水电").first()).toBeVisible();
+  await expect(page.getByText("房租水电").first()).toBeVisible();   // the one Chinese category table (ADR-003)
   await expect(page.getByText(/by category/)).toHaveCount(0);
 });

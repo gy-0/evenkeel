@@ -31,3 +31,26 @@ caller (both production callers already passed it). The route function `app.over
 **Guard.** `backend/tests/test_architecture.py`: no new import cycles (in-function imports included); the list of
 known cycles may only shrink; `money` imports nothing above it; only `safe.py` defines safe to spend.
 **Remaining.** Two known cycles: `agent ↔ ask ↔ widgets`, `app ↔ jobs ↔ me` (task pool #3, #4).
+
+## ADR-003 · Ask has one entry; the rules engine and the agent sit below it (2026-11-28)
+**Context.** `ask.py` was both the entry point (`answer`: memory proposals, choosing the model or the rules) and the
+deterministic rules engine the agent's tools call, so `agent ↔ ask` was a cycle; `widgets` closed a third edge by
+importing a Chinese category table from `ask`. That table also existed a second time in `alerts.py` (keyed by
+English name, with five different spellings) and a third time in the frontend.
+**Decision.** `ask.answer` is the one entry and only picks the route. The engines sit below it: `rules.py` (was
+`ask.py`, moved with `git mv`) and `agent.py`. Category names in Chinese have one table, `money.CATEGORY_NAMES_ZH`,
+in the frontend's wording (the words people already see on screen).
+**Done.** `answer` lifted into a 60-line `ask.py`; agent, widgets and tests import the helpers from `rules`;
+`alerts.CAT_ZH` and `ask.ZH_CATEGORIES` deleted. Visible effect: Ask's Chinese answers now use the screen's names
+(e.g. 医疗健康, 服务与订阅, 房租水电) instead of a second spelling.
+**Guard.** `test_architecture.py`: `ask` is imported by none of agent/rules/widgets; the backend table and the
+frontend `catName()` table must match key for key.
+
+## ADR-004 · The HTTP entry is the top of the graph (2026-11-28)
+**Context.** `me.py` (member routes) borrowed `plaid_overview` from `app.py` through an in-function import, making
+`app ↔ jobs ↔ me` a cycle. `plaid_overview` had no caller in `app.py` at all.
+**Decision.** `app.py` mounts routers and serves the SPA; nothing imports it. Logic lives with its only caller unless
+a second caller appears.
+**Done.** `plaid_overview` moved to `me.py`; `BANK_ID` (the shape of a Plaid institution id) moved to `plaid.py`;
+three unused imports deleted. The backend import graph now has no cycles at all.
+**Guard.** `test_architecture.py`: no import cycles (in-function imports counted), and no module imports `app`.

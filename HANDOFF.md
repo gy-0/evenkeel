@@ -212,7 +212,7 @@ Read-only, all-in-one money app: accounts, balances and transactions aggregated 
 | Path | Role |
 | --- | --- |
 | `backend/plainsight/app.py` | FastAPI app. `/api/overview` (sources `plaid`, `demo`, `csv`), `/api/analyze` (Paycheck engine), `/api/plaid/{status,link-token,connect,remove}` |
-| `backend/plainsight/ask.py` | Ask: rules (or an optional LLM) turn a question into a typed query; the answer is integer-cent math over the overview |
+| `backend/plainsight/ask.py` | Ask's one entry: memory proposals, then the agent (`agent.py`) or the rules engine (`rules.py`). Module map: `docs/architecture/map.md` |
 | `backend/plainsight/agent.py` | Tool-calling agent loop behind Ask (DeepSeek): typed tools, per-tool deterministic math, DSML/XML tool-markup leak interception, duplicate-call dedup |
 | `backend/plainsight/review.py` | Monthly briefs, silent-leaks audit, idle-cash/debt optimizer inputs, ranked next-best-money-moves `actions`, share-card highlights, reference FX table |
 | `backend/plainsight/ai.py` | Optional OpenAI-compatible LLM client, DeepSeek by default. No Anthropic dependency: the owner does not want to pay for the Claude API |

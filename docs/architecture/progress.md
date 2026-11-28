@@ -13,14 +13,18 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   credit` ← `safe` (the one definition) ← `overview` (`overview.build`). `advisor.purchase` takes `safe=` from its
   caller. Guard: `backend/tests/test_architecture.py` (no new cycles incl. late imports, known-cycle list only
   shrinks, money imports nothing above it, only safe.py defines safe to spend). Backend 700, frontend 166.
+- **Batches 3–4 · no import cycles left (ADR-003, ADR-004).** `ask.py` → thin entry over `rules.py` (the engine,
+  renamed) and `agent.py`; one Chinese category table (`money.CATEGORY_NAMES_ZH`, matched to the frontend by a
+  contract test); `plaid_overview` moved from `app.py` to its only caller `me.py`. Guard: zero cycles, nothing
+  imports `app`, `ask` above its engines, category table contract.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
 |---|---|---|---|---|
 | 1 | UI | ~~`useNext()` is always true: 19 dead `!next` branches, 4 `*Classic` components, a flag API | Fold every branch to the live path, delete the classic components and `useNext`~~ | done (batch 1) |
 | 2 | Domain | ~~Cycle money ↔ advisor/plan/review/credit (hidden by in-function imports): `money.py` both computes primitives and assembles the overview | Move overview assembly into its own module that sits above money; money imports nothing above it~~ | done (batch 2) |
-| 3 | Ask | Cycle agent ↔ ask ↔ widgets | Find the shared pieces and give them one owner below both | todo |
-| 4 | HTTP | Cycle app ↔ jobs ↔ me (`me` imports `app`) | Move what `me` borrows from `app` into the service layer | todo |
+| 3 | Ask | ~~Cycle agent ↔ ask ↔ widgets | Find the shared pieces and give them one owner below both~~ | done (batch 3) |
+| 4 | HTTP | ~~Cycle app ↔ jobs ↔ me (`me` imports `app`) | Move what `me` borrows from `app` into the service layer~~ | done (batch 4: moved to its only caller) |
 | 5 | API | Five error-response helpers (`app.error`, four `_err`) | One `errors.error()`; every route uses it | todo |
 | 6 | Config | `os.environ` read in six modules beside `config.env` | Every setting read through `config`; guard forbids `os.environ` elsewhere | todo |
 | 7 | Formatting | Three money formatters (`explain.money`, `digest._m`, `money._m`) | One formatter | todo |

@@ -4,6 +4,7 @@ import pytest
 
 from plainsight import ai, ask, households, money
 from plainsight import overview
+from plainsight import rules
 
 
 @pytest.fixture(scope="module")
@@ -225,22 +226,22 @@ def test_afford_subtracts_bills_due_in_the_window(maya):
     facts = {f["label"]: f["value"] for f in r["facts"]}
     assert r["verdict"] in ("yes", "big", "comfortable", "splurge") and facts["You asked about"] == "$400"
     # The purchase is weighed against the one safe-to-spend number, quoted as is.
-    assert facts[f"Safe to spend until {ask._day(maya['cash']['safe']['until'])}"] == money_fmt(maya["cash"]["safe"]["cents"])
+    assert facts[f"Safe to spend until {rules._day(maya['cash']['safe']['until'])}"] == money_fmt(maya["cash"]["safe"]["cents"])
     big = ask.answer("Can I afford $1,000,000?", maya)
     assert big["verdict"] == "no"
 
 
 def test_periods_and_amounts_are_not_confused():
-    assert ask.parse_amount("bills in the next 14 days") is None
-    assert ask.parse_amount("can I afford $1,250.50") == 125_050
-    assert ask.parse_period("what's due in the next 3 weeks")[1] == 21
-    assert ask.parse_period("spending last month")[0] == "last_month"
-    assert ask.parse_amount("未来14天要付什么账单") is None
-    assert ask.parse_amount("我适合买1200美元的相机吗？") == 120_000
-    assert ask.parse_amount("可以买800元的耳机吗？") == 80_000
-    assert ask.parse_period("上个月吃饭花了多少")[0] == "last_month"
-    assert ask.parse_period("过去90天收入怎么样")[0] == "last_90"
-    assert ask.parse_period("未来两周有什么账单")[1] == 14
+    assert rules.parse_amount("bills in the next 14 days") is None
+    assert rules.parse_amount("can I afford $1,250.50") == 125_050
+    assert rules.parse_period("what's due in the next 3 weeks")[1] == 21
+    assert rules.parse_period("spending last month")[0] == "last_month"
+    assert rules.parse_amount("未来14天要付什么账单") is None
+    assert rules.parse_amount("我适合买1200美元的相机吗？") == 120_000
+    assert rules.parse_amount("可以买800元的耳机吗？") == 80_000
+    assert rules.parse_period("上个月吃饭花了多少")[0] == "last_month"
+    assert rules.parse_period("过去90天收入怎么样")[0] == "last_90"
+    assert rules.parse_period("未来两周有什么账单")[1] == 14
 
 
 def test_rules_route_common_chinese_questions(maya):
@@ -250,7 +251,7 @@ def test_rules_route_common_chinese_questions(maya):
     assert ask.answer("上个月外出吃饭花了多少？", maya)["intent"] == "spending"
     r = ask.answer("这周花 200 刀吃顿晚饭，你建议吗？", maya)
     assert r["intent"] == "afford"
-    assert r["facts"][1]["label"] == ask.zh_day(date.fromisoformat(maya["cash"]["safe"]["until"])) + "前能放心花"
+    assert r["facts"][1]["label"] == rules.zh_day(date.fromisoformat(maya["cash"]["safe"]["until"])) + "前能放心花"
     assert ask.answer("我看上了 1,199 刀的 iPhone，现在适合买吗？", maya)["intent"] == "afford"
     r = ask.answer("我适合买1200美元的相机吗？", maya, use_llm=False)
     assert r["intent"] == "afford" and r["verdict"]
@@ -265,7 +266,7 @@ def test_chinese_rule_answers_are_chinese_and_followups_move_forward(maya):
     assert any(f["label"] == "花费" for f in r["facts"])
     help_res = ask.answer("给我讲个笑话", maya, use_llm=False)
     assert help_res["intent"] == "help" and "真实交易" in help_res["answer"]
-    assert help_res["suggestions"] == ask.ZH_SUGGESTIONS
+    assert help_res["suggestions"] == rules.ZH_SUGGESTIONS
 
 
 def test_chinese_afford_fallback_is_chinese_and_numeric(maya):
@@ -363,7 +364,7 @@ def test_llm_client_speaks_openai_compatible_json(monkeypatch):
 def test_every_follow_up_is_answerable(persona):
     h = households.build(persona, date(2026, 11, 22))
     o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
-    seen, queue = set(), list(ask.SUGGESTIONS)
+    seen, queue = set(), list(rules.SUGGESTIONS)
     while queue and len(seen) < 60:
         q = queue.pop(0)
         if q in seen:
@@ -373,7 +374,7 @@ def test_every_follow_up_is_answerable(persona):
         assert r["intent"] != "help", q
         assert r["answer"], q
         queue += r["followups"]
-    assert len(seen) > len(ask.SUGGESTIONS)
+    assert len(seen) > len(rules.SUGGESTIONS)
 
 
 def test_merchant_follow_up_keeps_the_merchant(maya):

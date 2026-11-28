@@ -4,7 +4,7 @@ import base64
 
 from fastapi.testclient import TestClient
 
-from plainsight import app as app_module, money, plaid
+from plainsight import app as app_module, me, money, plaid
 from plainsight import overview
 
 client = TestClient(app_module.app)
@@ -60,7 +60,7 @@ def test_bank_logo_rejects_anything_but_an_institution_id(monkeypatch):
 
 def test_linked_banks_point_at_the_logo_endpoint():
     conn = {"i": "item-1", "inst": "ins_48", "n": "Scotiabank", "c": None, "w": "https://www.scotiabank.com", "s": False}
-    o = app_module.plaid_overview([(conn, ({"accounts": [], "item": {}}, ([], True), []))])
+    o = me.plaid_overview([(conn, ({"accounts": [], "item": {}}, ([], True), []))])
     assert o["institutions"][0]["logo"] == "/api/bank-logo/ins_48"
 
 

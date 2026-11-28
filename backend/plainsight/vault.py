@@ -1,7 +1,8 @@
-"""Seals Plaid access tokens so the browser can hold them without the server keeping a database.
+"""Seals small secrets: a member's Plaid access token before it is stored, and a sign-in challenge in transit.
 
-The sealed blob is encrypted and authenticated with a key derived from server-side secrets; the browser
-cannot read or forge it. A production build would keep tokens server-side instead.
+The sealed blob is encrypted and authenticated with a key derived from server-side secrets (PLAINSIGHT_SEAL_KEY or
+PLAID_SECRET; changing either breaks every saved bank connection, see AGENTS.md). Nothing outside the server can read
+or forge it. Banks a browser still holds from before accounts existed can only be unsealed to be removed.
 """
 from __future__ import annotations
 

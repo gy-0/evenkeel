@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 
 from .advisor import _month, _matches
-from .money import counts_as_flow
+from .money import CATEGORY_NAMES_ZH, counts_as_flow
 
 
 def _id(kind: str, n: int) -> str:
@@ -146,7 +146,6 @@ def _label(ctx: dict) -> tuple[str, str]:
 
 def _period_categories(o: dict, rows: list[dict], ctx: dict) -> dict:
     """Spending in the asked-for window by category (refunds net), each against a usual full month."""
-    from .ask import ZH_CATEGORIES
     by: dict[str, dict] = {}
     for t in rows:
         c = by.setdefault(t["category"], {"name": t.get("category_name") or t["category"], "cents": 0})
@@ -154,17 +153,16 @@ def _period_categories(o: dict, rows: list[dict], ctx: dict) -> dict:
     usual = {c["id"]: c.get("prior_avg_cents") for c in o["spending"]["categories"]}
     cats = sorted((v | {"id": k} for k, v in by.items() if v["cents"] > 0), key=lambda c: -c["cents"])[:6]
     en, zh = _label(ctx)
-    return {**bars(f"{en} by category", [{"label": c["name"], "label_zh": ZH_CATEGORIES.get(c["id"], c["name"]), "cents": c["cents"],
+    return {**bars(f"{en} by category", [{"label": c["name"], "label_zh": CATEGORY_NAMES_ZH.get(c["id"], c["name"]), "cents": c["cents"],
                                           "mark_cents": usual.get(c["id"]) or None} for c in cats], note="The tick marks a usual full month"),
             "title_zh": f"{zh}按类别", "note_zh": "刻度线是平常一整个月的水平"}
 
 
 def _transactions(rows: list[dict], ctx: dict) -> dict:
     """Every transaction behind the total, for the person to sort, filter and open."""
-    from .ask import ZH_CATEGORIES
     en, zh = _label(ctx)
     items = [{"id": t["id"], "date": t["date"], "label": t.get("merchant") or t["name"], "statement": t["name"],
-              "category": t.get("category_name") or t["category"], "category_zh": ZH_CATEGORIES.get(t["category"], t.get("category_name") or t["category"]),
+              "category": t.get("category_name") or t["category"], "category_zh": CATEGORY_NAMES_ZH.get(t["category"], t.get("category_name") or t["category"]),
               "account": t.get("account_name") or "", "cents": t["amount_cents"], "logo": t.get("logo")}
              for t in sorted(rows, key=lambda t: t["amount_cents"])[:200]]
     return {"type": "txns", "title": f"Every transaction, {en}", "title_zh": f"{zh}的每一笔", "rows": items, "count": len(rows)}

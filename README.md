@@ -63,24 +63,12 @@ The LLM's output is validated. An unknown intent falls back to the rules, an unk
 
 ## Architecture
 
-```
-frontend/  React 19 + TypeScript (Vite), Tailwind CSS v4, shadcn/ui (Radix), Recharts, Motion
-  src/App.tsx         shell and tabs
-  src/Ask.tsx         question box and answer card
-  src/Smoothing.tsx   Paycheck module
-  e2e/                Playwright tests against the real app
-backend/   FastAPI, stateless, no database
-  plainsight/money.py      overview math: net worth, cash vs bills, cash flow, categories, recurring detection, insights
-  plainsight/ask.py        question → typed query → answer from the overview
-  plainsight/engine.py     income-smoothing engine (paycheck, tax reserve, runway, backtest)
-  plainsight/plaid.py      small httpx Plaid client (link, sync with pagination restarts, item removal)
-  plainsight/vault.py      Fernet-sealed access tokens, held by the browser
-  plainsight/csvimport.py  locale-aware CSV import (decimal comma, DD/MM, headerless bank exports)
-  plainsight/ai.py         optional OpenAI-compatible LLM client (DeepSeek by default)
-  plainsight/households.py three synthetic demo households (US and Canada)
-```
+FastAPI backend (`backend/plainsight/`) and a React 19 + TypeScript frontend (`frontend/src/`, Vite, Tailwind CSS v4,
+shadcn/ui, Recharts, Motion), with Playwright tests in `frontend/e2e/`. Every module, its layer and what it owns:
+[`docs/architecture/map.md`](docs/architecture/map.md); the decisions behind them: [`docs/architecture/decisions.md`](docs/architecture/decisions.md).
 
-All three sources (Plaid, demo and CSV) normalize into the same accounts and transactions shape and go through one `overview.build()` function. The Plaid access token is sealed server-side and kept in the browser's localStorage, so the server stores nothing. A production build would move tokens to server-side storage behind user accounts.
+All sources (Plaid, demo and CSV) normalize into the same accounts and transactions shape and go through one
+`overview.build()`. Linking a real bank needs an account; its Plaid access token is sealed and kept on the server.
 
 ## Run locally
 

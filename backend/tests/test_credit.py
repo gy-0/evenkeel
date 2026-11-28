@@ -6,6 +6,7 @@ import pytest
 
 from plainsight import credit, households, money
 from plainsight import overview
+from plainsight import rules
 
 AS_OF = date(2026, 11, 27)
 
@@ -81,13 +82,13 @@ def test_interest_pattern_does_not_catch_savings_interest_or_income():
                                "怎么提高我的信用分？", "我的信用卡额度用了多少", "征信怎么样"])
 def test_ask_routes_credit_questions(q):
     from plainsight import ask
-    assert ask.parse_rules(q, []).intent == "credit"
+    assert rules.parse_rules(q, []).intent == "credit"
 
 
 @pytest.mark.parametrize("q", ["What does my credit card interest cost me?", "What's my net worth?", "how much do I owe"])
 def test_credit_routing_leaves_other_questions_alone(q):
     from plainsight import ask
-    assert ask.parse_rules(q, []).intent != "credit"
+    assert rules.parse_rules(q, []).intent != "credit"
 
 
 def test_ask_credit_answer_uses_the_checkup_numbers():

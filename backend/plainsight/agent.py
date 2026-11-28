@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, timedelta
+from datetime import date
 
-from . import advisor, ai
+from . import ai
 from .config import env
-from .ask import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, parse_rules, window
+from .rules import CATEGORY_NAMES, PERIODS, SUB_NAMES, Query, _respond, followups, merchant_key, parse_rules, window
 from .safe import safe_for
 from .explain import NUM, money as fmt
 

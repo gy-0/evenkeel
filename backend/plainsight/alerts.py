@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .explain import money as fmt
-from .money import counts_as_flow, is_income, merchant_key
+from .money import CATEGORY_NAMES_ZH, counts_as_flow, is_income, merchant_key
 
 CAT_ZH = {"Food & drink": "餐饮", "Shopping": "购物", "Entertainment": "娱乐", "Travel": "旅行", "Transportation": "交通", "Health": "医疗健康",
           "Personal care": "个人护理", "Home": "家居", "Services & subscriptions": "服务与订阅", "Rent & utilities": "房租水电",
@@ -87,7 +87,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
         if usual_so_far >= 5000 and c["cents"] > 1.3 * usual_so_far and c["cents"] - usual_so_far >= 10000:
             pace_alerts.append((c["cents"] - usual_so_far, {"kind": "spend_pace", "title": f"{c['name']} is running high",
                 "body": f"{m(c['cents'])} so far this month; by today you usually spend {m(usual_so_far)}.",
-                "title_zh": f"{CAT_ZH.get(c['name'], c['name'])}花得比平时快", "body_zh": f"这个月已经花了 {m(c['cents'])}，往常到今天一般是 {m(usual_so_far)}。",
+                "title_zh": f"{CATEGORY_NAMES_ZH.get(c['id'], c['name'])}花得比平时快", "body_zh": f"这个月已经花了 {m(c['cents'])}，往常到今天一般是 {m(usual_so_far)}。",
                 "dedupe": f"pace:{c['id']}:{today.isoformat()[:7]}",
                 "category": c["name"], "cents": c["cents"], "usual_cents": usual_so_far}))
     out.extend(a for _, a in sorted(pace_alerts, reverse=True)[:1])

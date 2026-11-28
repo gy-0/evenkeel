@@ -115,7 +115,6 @@ def build(u: dict) -> dict:
     freshness = {r["institution"]["id"]: {"synced_at": r.get("synced_at"),
                                           **({"stale": {"code": str(r.get("error") or "item_error").split(":")[0]}} if r["status"] == "error" else {})}
                  for r in rows}
-    from .app import plaid_overview  # the app module builds the multi-bank overview; imported late to avoid a cycle
     settings = {"hidden": prefs.get("hidden", []), "tax": safe.clean_tax(prefs.get("tax")), "cushion_months": safe.clean_cushion_months(prefs.get("cushion_months"))}
     o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings) if fetched else \
         overview.build([], [], [], "USD", clock.today(), settings=settings)
@@ -163,6 +162,41 @@ def _count_ask(user_id: str) -> None:
             c.execute(update(store.usage).where(store.usage.c.user_id == user_id, store.usage.c.month == _month()).values(asks=store.usage.c.asks + 1))
         else:
             c.execute(insert(store.usage).values(user_id=user_id, month=_month(), asks=1))
+
+
+def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings: dict | None = None) -> dict:
+    """One overview from several banks' data. Each entry is (connection meta, (accounts response, (transactions, ready),
+    recurring streams)) or (meta, exception) for a bank that failed; a broken bank never hides the others."""
+    accounts, rows, insts, syncing, streams = [], [], [], False, []
+    seen_inst: set[str] = set()
+    for idx, (conn, res) in enumerate(fetched):
+        if conn and conn.get("inst") and conn["inst"] in seen_inst:
+            insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "synthetic": bool(conn.get("s")), "connection_index": idx,
+                          "accounts": 0, "duplicate": True})
+            continue
+        if conn and conn.get("inst") and not isinstance(res, Exception):
+            seen_inst.add(conn["inst"])
+        base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None, "website": conn.get("w") if conn else None,
+                "synthetic": bool(conn and conn.get("s")), "connection_index": idx,
+                **({"logo": f"/api/bank-logo/{conn['inst']}"} if conn and plaid.BANK_ID.fullmatch(str(conn.get("inst") or "")) else {})}
+        if isinstance(res, Exception):
+            code = getattr(res, "code", "connection_invalid")
+            insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})
+            continue
+        acct_resp, (raw, ready), outflows = res
+        streams += outflows
+        syncing = syncing or not ready
+        a, t = money.from_plaid(acct_resp, raw)
+        for x in a:
+            x["institution_id"] = conn["i"]
+        accounts += a
+        rows += t
+        insts.append({**base, "accounts": len(a)})
+    if edit:
+        edit(rows)
+    o = overview.build(accounts, rows, insts, money.primary_currency(accounts), as_of or clock.today(), streams, settings=settings)
+    o["source"] = {"kind": "plaid", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
+    return o
 
 
 # ---- routes -------------------------------------------------------------------------------------------------------
