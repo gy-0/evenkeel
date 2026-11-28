@@ -338,3 +338,18 @@ test("data is drawn in the data palette: each part of the safe-to-spend split ha
   const primary = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--primary)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
   expect(chroma(primary)).toBeLessThan(0.02);                               // actions stay ink
 });
+
+test("spending by category: each named category has its own colour; the catch-all row is the neutral 'other' grey", async ({ page }) => {
+  await page.goto("/?demo=maya&tab=money/months");
+  const card = page.getByLabel("This month's spending");
+  await expect(card).toBeVisible();
+  const fills = card.locator("div.absolute.inset-y-0.left-0");
+  await expect(fills.first()).toBeVisible();
+  const colours = await fills.evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+  const warn = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--warning)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
+  const other = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--grp-other)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
+  const named = colours.slice(0, 5).filter((c) => c !== warn);             // amber marks "over the usual month"
+  expect(new Set(named).size).toBe(named.length);                          // no two named categories share a colour
+  expect(colours.length).toBe(6);                                           // the demo has a catch-all row
+  expect([other, warn]).toContain(colours[5]);                              // and it never borrows a category's colour
+});

@@ -36,7 +36,7 @@ storage key exists that this page doesn't list.
 
 | Key | Holds | Owner |
 |---|---|---|
-| `plainsight.lang` | interface language | `i18n.ts` (also read by `copy.ts`, written by `Welcome.tsx`) |
+| `plainsight.lang` | interface language, once chosen (a `?lang=` link or the language switch; until then the browser's language) | `i18n.ts` (the only reader and writer) |
 | `plainsight.theme` | light, dark or system | `theme.ts` |
 | `plainsight.member` | "this browser has signed in before", so the app asks for the session first | `App.tsx` |
 | `plainsight.connections.v1` | which demo or CSV source was open | `App.tsx` |

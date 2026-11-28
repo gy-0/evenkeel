@@ -65,7 +65,7 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
                   <span className="tnum shrink-0 font-medium">{money(c.cents, cur)}</span>
                 </div>
                 <div className="relative h-1.5 rounded-full bg-muted">
-                  <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-warning" : "")} style={{ background: over ? undefined : `var(--chart-${(cats.indexOf(c) % 5) + 1})`, width: `${(c.cents / max) * 100}%` }} />
+                  <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-warning" : "")} style={{ background: over ? undefined : cats.indexOf(c) < 5 ? `var(--chart-${cats.indexOf(c) + 1})` : "var(--grp-other)", width: `${(c.cents / max) * 100}%` }} />
                   {c.prior_avg_cents > 0 && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/40" style={{ left: `${(c.prior_avg_cents / max) * 100}%` }} title={zh ? `平时一个月：${money(c.prior_avg_cents, cur)}` : `Usual month: ${money(c.prior_avg_cents, cur)}`} />}
                 </div>
               </>

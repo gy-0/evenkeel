@@ -19,7 +19,7 @@ what is waiting for a product or business decision (progress.md, "Waiting for th
 ## Areas
 | Area | Checked | Found and changed | Guard |
 |---|---|---|---|
-| UI components and design system | every component file; index.css token blocks; motion curves; colours | one design (ADR-001), one token set with no override layer (ADR-024), named easing (ADR-021), one money/date formatter (ADR-013), one language idiom (`useLang`), dead primitives and CSS removed | design-flag, dead-CSS, easing, money, i18n rules in the build, and UI colour on the tokens (ADR-025); Owner: three easing curves to one |
+| UI components and design system | every component file; index.css token blocks; motion curves; colours | one design (ADR-001), one token set with no override layer (ADR-024), named easing (ADR-021), one money/date formatter (ADR-013), one language idiom (`useLang`), dead primitives and CSS removed, one easing curve (owner), data drawn in the `--chart-1..5` palette with the catch-all row in the neutral 'other' grey (owner) | design-flag, dead-CSS, easing, money, i18n rules in the build, and UI colour on the tokens (ADR-025); e2e palette tests |
 | Business logic and domain model | money, safe, plan, advisor, review, credit, rules, agent | safe to spend in one module (ADR-002), layered domain, one fact per language at its source (ADR-023), one Chinese category table (ADR-003), recurring-series key and day-gap primitives | `test_safe_to_spend_has_one_home`, layer map, bilingual-facts and category guards |
 | API and data contracts | every route; api.ts types | one error shape (ADR-005), dead client helper and 7 types removed, browser-held bank source retired (ADR-019); contract tests on the values that drift (categories, cadences, brand, default member name, card Chinese) | error-shape test, contract tests; `/api/analyze` retired (ADR-026). Generating api.ts from the backend needs response models first (progress.md) |
 | State management and data flow | tables, caches, limits, request scope, browser keys | state.md (ADR-019) | table and browser-key state-map checks |
@@ -32,7 +32,7 @@ what is waiting for a product or business decision (progress.md, "Waiting for th
 | Utilities and shared infrastructure | formatters, limits, clock, brand | one money and one date formatter per stack, one clock (ADR-009), one hourly cap (ADR-017), one brand (ADR-016) | formatter, clock, limiter, brand checks |
 | Tests, build and toolchain | CI, lint, test helpers, e2e helpers | ruff in CI (ADR-008, ADR-015), shared test fixtures (`conftest.py`, `fakes.py`, `e2e/fresh.ts`) | CI steps; copy-paste check covers tests |
 
-## Not converged by design: waiting for the owner
-The first-visit language rule; `e2e/tmp-fresh.spec.ts`; folding the easing curves. Each is written up in progress.md
-with the evidence. Decided by the owner on 2026-11-28 and done: one payment provider (Dodo), `/api/analyze` retired,
-UI colour on the tokens (ADR-025, ADR-026), and merging and deploying.
+## Waiting for the owner
+Nothing. Decided by the owner on 2026-11-28 and done: one payment provider (Dodo), `/api/analyze` retired, UI colour
+on the tokens (ADR-025, ADR-026), merging and deploying, the first-visit language follows the browser (ADR-027), the QA
+walk-through moved out of the suite, one easing curve, and data drawn in colour (ADR-028).

@@ -333,8 +333,9 @@ softer charcoal; one blue accent; colour in the data); the owner chose colour in
 and approved a light-and-dark before/after of it.
 **Decision.** Actions, text and the selected state stay ink. Data uses the existing chart tokens, now a calm multi-hue
 palette (`--chart-1..5`: blue, teal, violet, pink, sky; lighter in dark mode): the safe-to-spend split (safe, bills,
-tax, cushion), asset groups (cash, investments, credit cards; loans stay `--negative`), category bars (rotating;
-over-usual still `--warning`), the two-week line and rising sparklines. Green still means money in; the rainbow is
+tax, cushion), asset groups (cash, investments, credit cards; loans stay `--negative`), category bars (one
+colour per named category, the catch-all row in the neutral `--grp-other` grey, over-usual still `--warning`), the two-week line and rising sparklines. Green still means money in; the rainbow is
 still Ask's. The phone browser bar now matches the paper in both modes (it was white and the old navy).
 **Guard.** `design-next-round2.spec.ts`: the split's parts are distinct colours (chroma > 0.05) while `--primary`
-stays ink; ADR-025 keeps colours on tokens.
+stays ink; no two named categories share a colour and the catch-all row never borrows one;
+ADR-025 keeps colours on tokens.

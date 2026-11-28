@@ -1,6 +1,6 @@
 """Plus subscriptions through Dodo Payments, over its HTTP API (no SDK). The one payment provider (owner, 2026-11-28).
 
-Dodo Payments (preferred when configured) is a Merchant of Record: it is the legal seller, handles sales tax and VAT
+Dodo Payments is a Merchant of Record: it is the legal seller, handles sales tax and VAT
 worldwide, and accepts sellers verified with a Chinese ID, paying out in USD. Set
   DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY (whsec_...), DODO_PRODUCT_MONTHLY, DODO_PRODUCT_YEARLY
   and DODO_PAYMENTS_ENV=test while testing (live by default).
@@ -106,6 +106,7 @@ def _member(user_id: str | None, customer: str | None) -> dict | None:
     if user_id:
         return store.one(select(store.users).where(store.users.c.id == user_id))
     return store.one(select(store.users).where(store.users.c.stripe_customer == customer)) if customer else None
+
 
 def verify_standard(payload: bytes, headers, secret: str, tolerance: int = 300) -> bool:
     """Standard Webhooks (used by Dodo Payments): HMAC-SHA256 over "id.timestamp.body" with the base64 secret after whsec_."""
