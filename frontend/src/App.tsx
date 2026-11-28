@@ -360,9 +360,7 @@ export default function App() {
   const addGoal = (g: GoalSpec) => {
     void celebrate();
     notify(zh ? "上限已设好" : "Cap set", { description: zh ? `${catName(g.label, zh)}，每月 ${money(g.cents, data?.currency ?? "USD")}` : `${catName(g.label, zh)}, ${money(g.cents, data?.currency ?? "USD")} a month` });
-    if (source?.kind === "account") { savePrefs({ goals: [...(data?.prefs?.goals ?? []), { ...g, id: crypto.randomUUID() }] }); return; }
-    localStorage.setItem(GOALS, JSON.stringify([...localGoals(), { ...g, id: crypto.randomUUID() }]));
-    if (source) load(source, null);
+    addGoalRaw(g);
   };
   const removeGoal = (i: number) => {
     const gone = (source?.kind === "account" ? data?.prefs?.goals : localGoals())?.[i];

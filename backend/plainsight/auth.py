@@ -139,9 +139,10 @@ def register_options(req: RegisterStart, request: Request):
     return resp
 
 
-@router.post("/api/auth/register/verify")
-async def register_verify(request: Request):
-    c = _get_challenge(request, "register")
+async def _verify_input(request: Request, kind: str) -> tuple[dict, str, str, dict] | JSONResponse:
+    """What both passkey checks start from: the challenge this browser was given, the relying party and the
+    browser's payload; or the answer to send instead when any of them is missing or malformed."""
+    c = _get_challenge(request, kind)
     if not c:
         return error(400, "challenge_expired", "That took too long. Try again.")
     rp_id, origin = relying_party(request)
@@ -151,12 +152,26 @@ async def register_verify(request: Request):
         return error(400, "bad_request", "Invalid passkey payload.")
     if not isinstance(body, dict):
         return error(400, "bad_request", "Invalid passkey payload.")
+    return c, rp_id, origin, body
+
+
+def _passkey_rejected() -> JSONResponse:
+    """Any verification failure gets the same answer, and the challenge cookie goes with it."""
+    resp = error(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
+    resp.delete_cookie(CHALLENGE_COOKIE, path="/api/auth")
+    return resp
+
+
+@router.post("/api/auth/register/verify")
+async def register_verify(request: Request):
+    got = await _verify_input(request, "register")
+    if isinstance(got, JSONResponse):
+        return got
+    c, rp_id, origin, body = got
     try:
         v = verify_registration_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin)
     except Exception:  # noqa: BLE001 - any verification failure is the same answer to the browser
-        resp = error(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
-        resp.delete_cookie(CHALLENGE_COOKIE, path="/api/auth")
-        return resp
+        return _passkey_rejected()
     if not _consume_challenge(c["c"]):
         return error(400, "challenge_expired", "That passkey challenge was already used. Try again.")
     t = time.time()
@@ -181,16 +196,10 @@ def login_options(request: Request):
 
 @router.post("/api/auth/login/verify")
 async def login_verify(request: Request):
-    c = _get_challenge(request, "login")
-    if not c:
-        return error(400, "challenge_expired", "That took too long. Try again.")
-    rp_id, origin = relying_party(request)
-    try:
-        body = await request.json()
-    except Exception:  # noqa: BLE001
-        return error(400, "bad_request", "Invalid passkey payload.")
-    if not isinstance(body, dict):
-        return error(400, "bad_request", "Invalid passkey payload.")
+    got = await _verify_input(request, "login")
+    if isinstance(got, JSONResponse):
+        return got
+    c, rp_id, origin, body = got
     pk = store.one(select(store.passkeys).where(store.passkeys.c.id == str(body.get("id", ""))[:512]))
     if not pk:
         return error(404, "unknown_passkey", f"This passkey isn't registered with {BRAND}. Create an account instead.")
@@ -198,9 +207,7 @@ async def login_verify(request: Request):
         v = verify_authentication_response(credential=body, expected_challenge=base64url_to_bytes(c["c"]), expected_rp_id=rp_id, expected_origin=origin,
                                            credential_public_key=pk["public_key"], credential_current_sign_count=pk["sign_count"])
     except Exception:  # noqa: BLE001
-        resp = error(400, "passkey_invalid", "That passkey couldn't be verified. Try again.")
-        resp.delete_cookie(CHALLENGE_COOKIE, path="/api/auth")
-        return resp
+        return _passkey_rejected()
     if not _consume_challenge(c["c"]):
         return error(400, "challenge_expired", "That passkey challenge was already used. Try again.")
     store.run(update(store.passkeys).where(store.passkeys.c.id == pk["id"]).values(sign_count=v.new_sign_count))

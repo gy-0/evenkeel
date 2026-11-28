@@ -284,6 +284,11 @@ def add_months(d: date, months: int, day: int) -> date:
     return date(y, m, min(day, last))
 
 
+def _seen_in(rows: list[dict]) -> dict:
+    """What every recurring item says about the charges it was found in: how many, and the latest one's account and logo."""
+    return {"count": len(rows), "account_id": rows[-1]["account_id"], "logo": rows[-1].get("logo"), "domain": rows[-1].get("domain")}
+
+
 def next_charge(r: dict, after: date) -> date:
     """The first charge of recurring item r strictly after `after`."""
     if r.get("due_dates"):
@@ -337,9 +342,7 @@ def _tax_payments(txns: list[dict], as_of: date) -> list[dict]:
             "interval_months": None,
             "day_of_month": None,
             "due_dates": due,
-            "count": len(rows),
-            "account_id": rows[-1]["account_id"],
-            "logo": rows[-1].get("logo"), "domain": rows[-1].get("domain"),
+            **_seen_in(rows),
             "price_change": None,
             "kind": "tax",
         })
@@ -424,9 +427,7 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
             "last_date": last.isoformat(),
             "next_date": nxt.isoformat(),
             **r,
-            "count": len(rows),
-            "account_id": rows[-1]["account_id"],
-            "logo": rows[-1].get("logo"), "domain": rows[-1].get("domain"),
+            **_seen_in(rows),
             "price_change": change,
             "kind": "subscription" if subscription else "bill",
         })
@@ -490,9 +491,7 @@ def assumed_monthly_bills(txns: list[dict], as_of: date, recurring_items: list[d
             "last_date": rows[-1]["date"],
             "next_date": nxt.isoformat(),
             **r,
-            "count": len(rows),
-            "account_id": rows[-1]["account_id"],
-            "logo": rows[-1].get("logo"), "domain": rows[-1].get("domain"),
+            **_seen_in(rows),
             "price_change": None,
             "kind": "bill",
             "assumed": True,

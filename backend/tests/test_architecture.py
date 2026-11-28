@@ -295,3 +295,26 @@ def test_no_constant_is_left_unused():
                 if isinstance(t, ast.Name) and t.id.lstrip("_")[:1].isupper() and len(re.findall(rf"\b{re.escape(t.id)}\b", everything)) <= 1:
                     unused.append(f"{path.name}:{node.lineno} {t.id}")
     assert not unused, f"delete constants nothing reads: {unused}"
+
+
+def test_no_block_is_copied():
+    """Canonical implementation, enforced: no six meaningful lines (200+ characters, imports and comments aside) appear
+    twice anywhere in the backend or the frontend. A repeated block becomes a function both places call."""
+    root = PKG.parent.parent
+    files = [p for p in list(PKG.glob("*.py")) + list((root / "frontend" / "src").rglob("*.ts*")) if "components/ui/" not in p.as_posix()]
+    trivial = {"}", ")", "});", "};", "</div>", ")}", "</>", "]", "],", "},"}
+    seen: dict[tuple, str] = {}
+    copies = []
+    for path in files:
+        lines = [re.sub(r"\s+", " ", raw).strip() for raw in path.read_text().split("\n")]
+        keep = [(n, line) for n, line in enumerate(lines, 1) if len(line) > 3 and line not in trivial
+                and not line.startswith(("import ", "from ", "#", "//", "*", "/*", '"""'))]
+        for k in range(len(keep) - 5):
+            block = tuple(line for _, line in keep[k:k + 6])
+            if sum(map(len, block)) < 200:
+                continue
+            here = f"{path.relative_to(root)}:{keep[k][0]}"
+            if block in seen:
+                copies.append(f"{seen[block]} = {here}")
+            seen.setdefault(block, here)
+    assert not copies, f"repeated blocks: {copies[:5]}"

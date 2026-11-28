@@ -78,6 +78,16 @@ const pill = (on: boolean) => cn(PILL, on ? "border-transparent bg-foreground te
 const ASK = "h-10 rounded-full px-4 text-foreground sm:h-8 sm:px-3.5 sm:text-[13px]";
 
 /** Debt & idle cash: the optimizer half of Plan. What-if scenarios live in their own Plan view ("whatif"). */
+/** The tooltip both planner charts use: each series' name and its amount. */
+function moneyTooltip(config: ChartConfig, cur: string) {
+  return <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => (
+    <div className="flex w-full items-center justify-between gap-4">
+      <span className="text-muted-foreground">{config[name as string]?.label}</span>
+      <span className="tnum font-medium">{money(Number(v), cur)}</span>
+    </div>
+  )} />} />;
+}
+
 export default function Planner({ d, onAsk }: { d: Overview; onAsk: (q: string) => void }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
@@ -286,12 +296,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
               <CartesianGrid vertical={false} stroke="var(--border)" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} ticks={ticks} interval={0} tickFormatter={axisMonth} />
               <YAxis width={54} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, cur)} />
-              <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => (
-                <div className="flex w-full items-center justify-between gap-4">
-                  <span className="text-muted-foreground">{config[name as keyof typeof config]?.label}</span>
-                  <span className="tnum font-medium">{money(Number(v), cur)}</span>
-                </div>
-              )} />} />
+              {moneyTooltip(config, cur)}
               <Area dataKey="baseline" type="monotone" stroke="var(--color-baseline)" strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="4 4" fill="none" isAnimationActive={false} />
               <Area dataKey="accelerated" type="monotone" stroke="var(--color-accelerated)" strokeWidth={2} fill="url(#debt-fast)" isAnimationActive={false} />
             </AreaChart>
@@ -483,12 +488,7 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={2} tickFormatter={axisMonth} />
                 <YAxis width={58} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, cur)} />
                 <ReferenceLine y={0} stroke="var(--border)" />
-                <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => (
-                  <div className="flex w-full items-center justify-between gap-4">
-                    <span className="text-muted-foreground">{config[name as keyof typeof config]?.label}</span>
-                    <span className="tnum font-medium">{money(Number(v), cur)}</span>
-                  </div>
-                )} />} />
+                {moneyTooltip(config, cur)}
                 <Area dataKey="baseline" type="monotone" stroke="var(--color-baseline)" strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="4 4" fill="none" isAnimationActive={false} />
                 <Area dataKey="scenario" type="monotone" stroke="var(--color-scenario)" strokeWidth={2} fill="url(#life-fill)" isAnimationActive={false} />
               </AreaChart>

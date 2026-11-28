@@ -1,7 +1,7 @@
 # Architecture work: progress and task pool
 
 **Status (2026-11-28): converged.** Every governance area has been audited (see "Done" and "Looked at and left alone");
-what remains needs the owner ("Waiting for the owner"). 27 batches, 23 ADRs, every rule guarded by a test or the build.
+what remains needs the owner ("Waiting for the owner"). 28 batches, 23 ADRs, every rule guarded by a test or the build.
 
 Goal: lower entropy without changing behaviour. Each batch is one commit: baseline tests, migrate every caller,
 delete what it replaces, add a guard so it can't come back. Decisions are in `decisions.md`; the map is `map.md`.
@@ -80,6 +80,13 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   names every module and corrects "pages fetch nothing" (a panel may load its own small data through api.ts).
   Guards: an export nothing names fails the build; `fetch` outside api.ts / auth.ts / analytics.ts fails the build;
   a top-level or lib/ module missing from the map fails the build.
+- **Batch 28 · copy-paste sweep.** A whole-codebase scan for repeated blocks (4+ normalised lines, both stacks; the
+  script is in the commit message) found five; four are merged: the passkey checks' shared start (`auth._verify_input`,
+  `_passkey_rejected`), the billing webhooks' parsing and member lookup (`billing._event`, `_member`), the fields every
+  recurring item records about its charges (`money._seen_in`), and the planner charts' tooltip. The fifth, income
+  rhythm (`plan`) against bill cadence (`money`), shares only its first lines and stays two concepts. `App.addGoal`
+  now calls `addGoalRaw` instead of repeating it. Guard: `test_no_block_is_copied` fails on any six meaningful lines
+  repeated anywhere in either stack.
 
 ## Task pool (highest value first)
 | # | Area | Entropy found | Plan | Status |
@@ -148,3 +155,7 @@ delete what it replaces, add a guard so it can't come back. Decisions are in `de
   `--warning`; three cards hand-write their shadow instead of `--shadow-card`. Moving them onto the tokens makes the one
   visual system true everywhere but changes those colours slightly; screenshots first, then a guard against hex in UI
   code (card artwork, the share-card canvas and confetti keep theirs).
+- **One payment provider.** `billing.py` carries two complete integrations, Dodo Payments (preferred when configured)
+  and Stripe (kept "as an alternative"). Production has neither configured (no `DODO_*` or `STRIPE_*` variables; Plus
+  is granted through `PLAINSIGHT_PLUS_USERS`). Choosing one lets the other's checkout, portal, webhook, signature check
+  and tests go, and the `stripe_customer` column could be renamed to what it holds.

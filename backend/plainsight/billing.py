@@ -21,6 +21,7 @@ from datetime import datetime
 
 import httpx
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select, update
 
@@ -141,28 +142,39 @@ def _period_end(sub: dict) -> float | None:
     return float(end) if end else None
 
 
+
+def _event(payload: bytes) -> dict | JSONResponse:
+    """A verified webhook's JSON object, or the 400 to answer with."""
+    try:
+        event = json.loads(payload)
+    except ValueError:
+        return error(400, "bad_request", "Invalid webhook payload.")
+    return event if isinstance(event, dict) else error(400, "bad_request", "Invalid webhook payload.")
+
+
+def _member(user_id: str | None, customer: str | None) -> dict | None:
+    """The member a billing event is about: by the id we put in its metadata, else by the provider's customer id."""
+    if user_id:
+        return store.one(select(store.users).where(store.users.c.id == user_id))
+    return store.one(select(store.users).where(store.users.c.stripe_customer == customer)) if customer else None
+
 @router.post("/api/stripe/webhook")
 async def webhook(request: Request):
     payload = await request.body()
     secret = config.get("STRIPE_WEBHOOK_SECRET", "")
     if not secret or not verify(payload, request.headers.get("stripe-signature", ""), secret):
         return error(400, "unverified", "Signature didn't verify.")
-    try:
-        event = json.loads(payload)
-    except ValueError:
-        return error(400, "bad_request", "Invalid webhook payload.")
-    if not isinstance(event, dict):
-        return error(400, "bad_request", "Invalid webhook payload.")
+    event = _event(payload)
+    if isinstance(event, JSONResponse):
+        return event
     obj = event.get("data", {}).get("object", {})
     kind = event.get("type", "")
     if kind == "checkout.session.completed" and obj.get("client_reference_id"):
         store.run(update(store.users).where(store.users.c.id == obj["client_reference_id"]).values(
             stripe_customer=obj.get("customer"), plan="plus", plan_until=time.time() + 3 * 86400))  # firmed up by the subscription event
     elif kind.startswith("customer.subscription."):
-        uid = (obj.get("metadata") or {}).get("user_id")
         cust = obj.get("customer")
-        row = store.one(select(store.users).where(store.users.c.id == uid)) if uid else (
-            store.one(select(store.users).where(store.users.c.stripe_customer == cust)) if cust else None)
+        row = _member((obj.get("metadata") or {}).get("user_id"), cust)
         if row:
             active = obj.get("status") in ("active", "trialing", "past_due") and kind != "customer.subscription.deleted"
             until = (_period_end(obj) or time.time() + 32 * 86400) if active else time.time()
@@ -197,19 +209,14 @@ async def dodo_webhook(request: Request):
     secret = config.get("DODO_PAYMENTS_WEBHOOK_KEY", "")
     if not secret or not verify_standard(payload, request.headers, secret):
         return error(400, "unverified", "Signature didn't verify.")
-    try:
-        event = json.loads(payload)
-    except ValueError:
-        return error(400, "bad_request", "Invalid webhook payload.")
-    if not isinstance(event, dict):
-        return error(400, "bad_request", "Invalid webhook payload.")
+    event = _event(payload)
+    if isinstance(event, JSONResponse):
+        return event
     kind, d = event.get("type", ""), event.get("data", {}) or {}
     if not kind.startswith("subscription."):
         return {"received": True}
     customer = (d.get("customer") or {}).get("customer_id")
-    uid = (d.get("metadata") or {}).get("user_id")
-    row = store.one(select(store.users).where(store.users.c.id == uid)) if uid else (
-        store.one(select(store.users).where(store.users.c.stripe_customer == customer)) if customer else None)
+    row = _member((d.get("metadata") or {}).get("user_id"), customer)
     if not row:
         return {"received": True}
     now = time.time()
