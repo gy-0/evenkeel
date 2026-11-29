@@ -1,4 +1,5 @@
 import { lazy, StrictMode, Suspense } from "react";
+import { getJson } from "./api";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { rememberLinkLang } from "./i18n";
@@ -36,6 +37,12 @@ createRoot(document.getElementById("root")!).render(
     <Root />
   </StrictMode>,
 );
+
+// Overlap the serverless cold start with script evaluation: the probe costs nothing when warm,
+// and a cold function wakes during parse instead of during the user's first real call.
+if (import.meta.env.PROD) {
+  getJson("/api/health").catch(() => {});
+}
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
