@@ -111,7 +111,7 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
               <p className="text-[15px] text-muted-foreground">{zh ? "其他所有消费（基础比例）" : "Everything else (the base rate)"}</p>
             </li>
           </ul>
-          {t.point_value_cents != null && (
+          {t.point_value_cents != null && t.point_value_cents > 0 && (
             <p className="mt-3 text-[13px] text-muted-foreground">
               {zh ? `积分按现金保底价值每点 ${Math.round(t.point_value_cents * 100) / 100} 美分计` : `Points valued at their cash floor of ${Math.round(t.point_value_cents * 100) / 100}¢ each`}
             </p>

@@ -29,3 +29,14 @@ test("an unknown card is honest about it", async ({ page }) => {
   await page.goto("/cards/not-a-real-card");
   await expect(page.getByText(/isn't in the catalogue/)).toBeVisible();
 });
+
+test("a cash card never claims a zero point value", async ({ page }) => {
+  // Cash cards earn cash, not points — "each point is worth 0¢" would read as a broken fact.
+  await page.goto("/cards/amex-blue-cash-preferred");
+  await expect(page.getByText(/cash floor/)).toHaveCount(0);
+  await page.goto("/zh/cards/amex-blue-cash-preferred");
+  await expect(page.getByText(/美分计/)).toHaveCount(0);
+  // and a true points card still says how its points are valued
+  await page.goto("/cards/amex-cobalt-ca");
+  await expect(page.getByText(/cash floor/)).toBeVisible();
+});
