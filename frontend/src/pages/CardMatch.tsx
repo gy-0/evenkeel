@@ -103,6 +103,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
     try {
       const buckets = Object.fromEntries(Object.entries(spend).filter(([, v]) => v > 0));
       const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer: false });
+      track("match_run", { country });
       setOut(res);
       writeUrl();
     } catch (e) {
