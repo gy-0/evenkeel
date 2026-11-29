@@ -161,7 +161,11 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
         </section>
 
         <section className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.1fr]">
-          <div className="surface h-fit p-5 sm:p-7">
+          {/* min-w-0 on both tracks: without it a grid item refuses to shrink below its content's
+              min-content width, so the wider of the two columns stretched both tracks past the
+              phone viewport (448px on a 390px screen) — flex items inside can truncate, but only
+              once the track itself is allowed to shrink. */}
+          <div className="surface h-fit min-w-0 p-5 sm:p-7">
             <div className="flex gap-2" role="group" aria-label={zh ? "市场" : "Market"}>
               {(["us", "ca"] as const).map((c) => (
                 <button key={c} type="button" onClick={() => { setCountry(c); setOut(null); }}
@@ -206,7 +210,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
             </p>
           </div>
 
-          <div>
+          <div className="min-w-0">
             {out && best ? (
               <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} data-testid="match-results">
                 <div className="rounded-2xl border bg-card p-5 sm:p-6">
