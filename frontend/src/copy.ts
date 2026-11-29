@@ -65,7 +65,7 @@ const en = {
     free: { name: "Free", price: "$0", note: "forever", items: ["2 banks and 90 days of history", "Safe to spend, with taxes set aside", "Two-week calendar of what's coming", "Bills and subscriptions", "10 Ask answers a month"] },
     plus: {
       name: "Plus", price: "$7.99", note: "a month, or $79.99 a year",
-      items: ["Alerts when money lands, and before a bill your cash can't cover", "Price rises and quarterly tax reminders", "What-if scenarios over 24 months", "Unlimited banks and full history", "Unlimited Ask"],
+      items: ["Push alerts when money lands, and before a bill your cash can't cover", "Price rises and quarterly tax reminders", "What-if scenarios over 24 months", "Unlimited banks and full history", "Unlimited Ask"],
     },
     cancel: "Cancel in the app, in one tap. Your data export is always free.",
     soon: "Coming soon", soonNote: "Plus isn't on sale yet. Everything in Free works today.",
@@ -151,7 +151,7 @@ const zh: typeof en = {
     free: { name: "免费版", price: "$0", note: "永久", items: ["2 家银行，90 天历史", "能放心花（已扣税）", "未来两周日历", "账单和订阅", "每月 10 次提问"] },
     plus: {
       name: "Plus", price: "$7.99", note: "每月，或每年 $79.99",
-      items: ["钱到账、账单现金不够时主动提醒", "订阅涨价和季度税提醒", "「假如…」24 个月情景模拟", "银行数量和历史不限", "提问不限次数"],
+      items: ["钱到账、账单现金不够时推送提醒", "订阅涨价和季度税提醒", "「假如…」24 个月情景模拟", "银行数量和历史不限", "提问不限次数"],
     },
     cancel: "在 App 里一键取消。数据导出永远免费。",
     soon: "即将开放", soonNote: "Plus 还没有开始销售。免费版的功能现在都能用。",
