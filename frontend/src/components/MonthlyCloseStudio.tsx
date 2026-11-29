@@ -6,7 +6,7 @@ import { track } from "@/analytics";
 import { CATEGORY_LABELS, catName, day, money, month } from "@/format";
 import { useLang } from "@/i18n";
 import StatementCheck from "@/components/StatementCheck";
-import { goPlus } from "@/plus";
+import CloseUpgradeChoice from "@/components/CloseUpgradeChoice";
 import { cn } from "@/lib/utils";
 
 type CurrencyBook = {
@@ -692,7 +692,7 @@ function Package({ ym, demo, persona, plus }: { ym: string; demo: boolean; perso
               : L("Download close ZIP", "下载月结 ZIP")}
         </Button>
       ) : (
-        <Button onClick={() => void goPlus("year")}>{L("Get Plus for export", "开通 Plus 导出月结包")}</Button>
+        <CloseUpgradeChoice />
       )}
       {error && (
         <p role="alert" className="text-sm">

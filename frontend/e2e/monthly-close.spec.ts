@@ -129,9 +129,8 @@ for (const plan of ["free", "plus"])
     await studio.getByRole("button", { name: "Export", exact: true }).click();
     if (plan === "free") {
       await expect(studio.getByRole("button", { name: "Download close ZIP" })).toHaveCount(0);
-      await page.route("**/api/billing/checkout", (r) => r.fulfill({ status: 503, json: { error: { code: "billing_unavailable" } } }));
-      await studio.getByRole("button", { name: "Get Plus for export" }).click();
-      await expect(page.getByText("Plus isn't on sale yet.")).toBeVisible();
+      await expect(studio.getByText("Plus isn’t on sale yet.")).toBeVisible();
+      await expect(studio.getByRole("link", { name: "Open transactions for a free CSV" })).toBeVisible();
     } else {
       await page.route(
         (u) => u.pathname === "/api/me/month-close/export",
@@ -141,7 +140,7 @@ for (const plan of ["free", "plus"])
         },
       );
       await studio.getByRole("button", { name: "Download close ZIP" }).click();
-      await expect(studio.getByRole("button", { name: "Get Plus for export" })).toBeVisible();
+      await expect(studio.getByRole("button", { name: "Register interest in Plus" })).toBeVisible();
     }
     expect(leaked).toEqual([]);
   });
