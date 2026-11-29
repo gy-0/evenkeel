@@ -74,7 +74,7 @@ def _account(a):
 
 
 def _queue(p):
-    flagged = [r for r in p['rows'] if r['bucket'] in CHECK]
+    flagged = [r for r in p['rows'] if r['bucket'] in CHECK and not r.get('filing')]
     page = "newpage" if flagged else ""
     result = [f'<section class="{page}"><h2>{bi("Entries to check", "待核对流水")}</h2>']
     if not flagged:

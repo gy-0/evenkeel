@@ -1,11 +1,13 @@
 """Read-only monthly worksheets. The member's source and export entitlement are server decisions."""
+import hashlib
+import json
 import re
 from collections import Counter
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from . import account_identity, clock, households, me, money, monthclose, plaid, store, synthetic
@@ -123,21 +125,60 @@ def stored_rows(items, prefs, today, plus):
                      known_account=bool(a), currency=currency if re.fullmatch('[A-Z]{3}', currency or '') else None,
                      institution=bank, account=labels.get(raw.get('account_id'), 'Unknown account'), row_source=row_source,
                      on_credit=a.get('type') == 'credit')
+            if item.get('id') and raw.get('account_id') and raw.get('transaction_id'):
+                # The store key distinguishes malformed duplicate provider IDs. Bind the bank version too:
+                # a changed date, amount, currency, name or status must be inspected again.
+                identity = [item['id'], raw['account_id'], key, raw['transaction_id'], day, amt, t['currency'],
+                            t['pending'], name, t['merchant'], category, sub]
+                t['candidate_ref'] = hashlib.sha256(json.dumps(identity, ensure_ascii=True).encode()).hexdigest()
+                t['item_id'] = item['id']
             me.apply_edits([t], prefs)
             t['description'] = clean(t.get('merchant') or name)
             rows.append(t)
     return rows, cov
 
 
-def _project(rows, month, today, source, cov):
+# Close-only debit filings never reclassify movement of funds as spending.
+SPEND_FILINGS = money.CATEGORY_NAMES.keys() - money.NEUTRAL - {'INCOME', 'OTHER', 'LOAN_PAYMENTS'}
+
+
+def _project(rows, month, today, source, cov, filings=None, editable=None):
     # Match generic loan debits only against valid, posted credits (including just outside the selected month).
     candidates = [t for t in rows if t['pending'] is False and t['known_account'] and t['currency'] and
                   type(t['amount_cents']) is int and monthclose.valid_date(t['date']) and t['date'] <= today.isoformat()]
     money.pair_card_payments(candidates)
+    if source == 'member':
+        for t in candidates:
+            if not t.get('candidate_ref') or not t['date'].startswith(month + '-') or not t['amount_cents']:
+                continue
+            base = monthclose.classify(t)
+            choices = {'INCOME', 'OTHER_CREDIT'} if base in ('income', 'other_in') else SPEND_FILINGS if base == 'unclassified_out' else set()
+            if not choices:
+                continue
+            # A changed effective category (e.g. the member edited their primary ledger) invalidates the prior filing.
+            ref = hashlib.sha256(json.dumps([t['candidate_ref'], t['category'], t.get('_income'), base]).encode()).hexdigest()
+            t['filing_ref'] = ref
+            if editable is not None:
+                editable[ref] = (t['item_id'], choices)
+            filing = (filings or {}).get(ref)
+            if filing in choices:
+                t['filing'] = filing
+                if t['amount_cents'] > 0:
+                    t['_income'] = filing == 'INCOME'
+                else:
+                    t['category'], t['subcategory'] = filing, None
     return monthclose.project(rows, month, today, source, cov)
 
 
-def _member(request, month, export):
+class Filing(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    month: str = Field(max_length=7)
+    ref: str = Field(pattern=r'^[a-f0-9]{64}$')
+    previous: str | None = Field(max_length=40)
+    filing: str | None = Field(max_length=40)
+
+
+def _member(request, month, export, change=None):
     user = current_user(request) if store.configured() else None
     if not user:
         return error(401, 'signed_out', 'Sign in to see your accounts.', zh={'message_zh':'请登录后查看账户。'})
@@ -147,10 +188,22 @@ def _member(request, month, export):
     if export and not plus:
         return error(402, 'plan_limit', 'The month close package requires Plus.', zh={'message_zh':'月结文件包需要 Plus。'})
     today = clock.today()
-    items = store.all_(select(store.items.c.institution, store.items.c.accounts, store.items.c.transactions,
+    items = store.all_(select(store.items.c.id, store.items.c.synced_at, store.items.c.institution, store.items.c.accounts, store.items.c.transactions,
                               store.items.c.status).where(store.items.c.user_id == user['id']).order_by(store.items.c.created_at, store.items.c.id))
     rows, cov = stored_rows(items, store.get_prefs(user['id']), today, plus)
-    projection = _project(rows, month, today, 'member', cov)
+    table = store.close_filings
+    filings = {r['ref']:r['filing'] for r in store.all_(select(table.c.ref, table.c.filing).where(
+        table.c.user_id == user['id'], table.c.month == month))}
+    editable = {} if change is not None else None
+    projection = _project(rows, month, today, 'member', cov, filings, editable)
+    if change is not None:
+        target = editable.get(change.ref)
+        observed_sync = next((i['synced_at'] for i in items if target and i['id'] == target[0]), None)
+        if not target or (change.filing is not None and change.filing not in target[1]) or not store.change_close_filing(
+                user['id'], target[0], observed_sync, month, change.ref, change.previous, change.filing):
+            return error(409, 'filing_changed', 'Reload this month and check the entry again.',
+                         zh={'message_zh':'请重新读取本月流水，再核对此笔记录。'})
+        return _member(request, month, False)
     if export and store.one(select(store.statement_refs.c.day).where(store.statement_refs.c.user_id == user['id'],
                             store.statement_refs.c.day.startswith(month + '-')).limit(1)):
         projection['statement_checks'] = statement_check.export_rows(user['id'], month, me.build(user))
@@ -170,6 +223,11 @@ def sample_export(req: Sample):
 @router.get('/api/me/month-close')
 def member(request: Request, month: str):
     return _member(request, month, False)
+
+
+@router.post('/api/me/month-close/filing')
+def member_filing(req: Filing, request: Request):
+    return _member(request, req.month, False, req)
 
 
 @router.get('/api/me/month-close/export')

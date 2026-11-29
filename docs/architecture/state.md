@@ -12,6 +12,7 @@ storage key exists that this page doesn't list.
 | `ps_passkeys` | a member's passkeys | `auth` | `auth` |
 | `ps_statement_refs` | member-entered official statement closing balances in integer cents, scoped by owner, linked item, account, currency and close date; erased on unlink/deletion | `statement_check` | member statement checks and authorized private month close export |
 | `ps_transaction_reviews` | member and linked item, reviewed row-version key only; deleted on unlink or account deletion | `me` explicit review/unreview | `me` |
+| `ps_close_filings` | member, linked item, calendar month, versioned row digest and one worksheet-only classification; no amounts, merchant text or notes; removed on unlink or account deletion | `close_routes` validates a visible posted row; `store.change_close_filing` saves or clears that single filing | `close_routes` month preview and export |
 | `ps_sessions` | signed-in sessions (the `ps_session` cookie) | `auth` | `auth` |
 | `ps_items` | linked banks: the sealed Plaid token (`vault`), sync cursor, status | `me` (link, sync), `jobs` (a Plaid webhook marks an error) | `me`, `jobs` |
 | `ps_prefs` | a member's own settings: hidden bills, edits, rules, goals, tax and cushion, memory, dismissed alerts, card profile | `store.set_prefs` (called by `me`) | `store.get_prefs` |

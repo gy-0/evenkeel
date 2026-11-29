@@ -3,7 +3,7 @@ import { ArrowRight, Download, FileArchive } from "lucide-react";
 import { downloadApiFile, getJson, postJson, type ApiError, type Overview } from "@/api";
 import { Button } from "@/components/ui/button";
 import { track } from "@/analytics";
-import { day, money, month } from "@/format";
+import { CATEGORY_LABELS, catName, day, money, month } from "@/format";
 import { useLang } from "@/i18n";
 import StatementCheck from "@/components/StatementCheck";
 import { goPlus } from "@/plus";
@@ -34,6 +34,8 @@ type Entry = {
   currency: string | null;
   amount_cents: number | null;
   bucket: string;
+  filing_ref?: string;
+  filing?: string | null;
   row_source: "demo_sample" | "member_sandbox" | "member_bank";
 };
 type Close = {
@@ -164,7 +166,7 @@ function CloseBook({ d }: { d: Overview }) {
     };
   }, [demo, persona, ym, retry, d]);
   const labels = [L("Check totals", "核对收支"), L("Review entries", "复核明细"), L("Export", "导出归档")];
-  const queue = book?.rows.filter((r) => Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket)) ?? [];
+  const queue = book?.rows.filter((r) => !r.filing && Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket)) ?? [];
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4 px-5 pb-5 sm:px-7">
@@ -253,7 +255,12 @@ function CloseBook({ d }: { d: Overview }) {
             </Button>
           </>
         ) : step === 1 ? (
-          <Queue key={ym} rows={book.rows} onNext={() => advance(2)} />
+          <Queue
+            key={ym}
+            book={book}
+            onBook={(updated) => setBook((current) => (current?.month === updated.month ? updated : current))}
+            onNext={() => advance(2)}
+          />
         ) : (
           <Package key={ym} ym={ym} demo={demo} persona={persona} plus={d.member?.plan === "plus"} />
         )}
@@ -298,10 +305,14 @@ function Coverage({ book }: { book: Close }) {
         </p>
       )}
       {c.syncing && <p>{L("Bank history is still syncing.", "银行历史记录仍在同步。")}</p>}
-      {!!c.possible_overlap_banks?.length && <p>{L(
-        `Check the logins for ${c.possible_overlap_banks.join(", ")}. An account may be counted twice in these totals.`,
-        `请核对 ${c.possible_overlap_banks.join("、")} 的登录连接。这些合计可能重复计入同一个账户。`,
-      )}</p>}
+      {!!c.possible_overlap_banks?.length && (
+        <p>
+          {L(
+            `Check the logins for ${c.possible_overlap_banks.join(", ")}. An account may be counted twice in these totals.`,
+            `请核对 ${c.possible_overlap_banks.join("、")} 的登录连接。这些合计可能重复计入同一个账户。`,
+          )}
+        </p>
+      )}
       {!!c.stale_banks.length && (
         <p>
           {L("Not refreshed: ", "尚未更新：")}
@@ -360,12 +371,73 @@ function CurrencySheet({ c }: { c: CurrencyBook }) {
   );
 }
 
-function Queue({ rows, onNext }: { rows: Entry[]; onNext: () => void }) {
-  const { L } = useLang(),
+function Queue({ book, onBook, onNext }: { book: Close; onBook: (updated: Close) => void; onNext: () => void }) {
+  const { rows } = book;
+  const { L, zh } = useLang(),
     [limit, setLimit] = useState(8),
     [filter, setFilter] = useState("");
-  const flagged = rows.filter((r) => Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket));
-  const visible = !filter ? flagged : rows.filter((r) => filter === "all" || r.bucket === filter);
+  const [editing, setEditing] = useState("");
+  const [choice, setChoice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
+  const [notice, setNotice] = useState("");
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const filed = rows.filter((r) => r.filing);
+  const filingLabel = (code: string) =>
+    code === "OTHER_CREDIT" ? L("Other deposit (not income)", "其他入账（非收入）") : catName(CATEGORY_LABELS[code] ?? code, zh);
+  async function save(row: Entry) {
+    if (book.source !== "member" || !row.filing_ref || !choice || busy) return;
+    setBusy(true);
+    setFailed("");
+    setNotice("");
+    try {
+      const updated = await postJson<Close>("/api/me/month-close/filing", {
+        month: book.month,
+        ref: row.filing_ref,
+        previous: row.filing ?? null,
+        filing: choice === "reset" ? null : choice,
+      });
+      if (!updated || updated.source !== "member" || updated.month !== book.month) throw Error();
+      if (alive.current) {
+        onBook(updated);
+        setEditing("");
+        setNotice(
+          L(
+            "Saved. This month’s worksheet and export now use the updated filing.",
+            "已保存。本月工作表和导出文件现已采用更新后的归类。",
+          ),
+        );
+      }
+    } catch (e) {
+      if (alive.current) setFailed((e as ApiError).code === "filing_changed" ? "stale" : "network");
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+  async function reload() {
+    setBusy(true);
+    try {
+      const updated = await getJson<Close>("/api/me/month-close?month=" + book.month);
+      if (!updated || updated.source !== "member" || updated.month !== book.month) throw Error();
+      if (alive.current) {
+        onBook(updated);
+        setFailed("");
+        setEditing("");
+      }
+    } catch {
+      if (alive.current) setFailed("stale");
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+  const flagged = rows.filter((r) => !r.filing && Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket));
+  const visible = !filter ? flagged : filter === "filed" ? filed : rows.filter((r) => filter === "all" || r.bucket === filter);
   return (
     <>
       <div>
@@ -382,12 +454,24 @@ function Queue({ rows, onNext }: { rows: Entry[]; onNext: () => void }) {
               )}
         </p>
       </div>
+      <p role="status" className="text-sm">
+        {notice}
+      </p>
+      {book.source === "demo" && (
+        <p className="text-sm text-muted-foreground">
+          {L(
+            "Sample entries are read-only. Linked accounts can save classifications for the close.",
+            "示例流水仅供查看。已连接的账户可保存月结专用归类。",
+          )}
+        </p>
+      )}
       {rows.length > 0 && (
         <>
           <label className="flex flex-wrap items-center gap-2 text-sm">
             {L("Show", "筛选")}
             <select
               className="min-h-10 rounded-lg border bg-background px-3"
+              aria-label={L("Show entries", "筛选流水")}
               value={filter}
               onChange={(e) => {
                 setFilter(e.target.value);
@@ -395,9 +479,12 @@ function Queue({ rows, onNext }: { rows: Entry[]; onNext: () => void }) {
               }}
             >
               <option value="">{L("All flagged entries", "全部待查流水")}</option>
+              {(filed.length > 0 || filter === "filed") && (
+                <option value="filed">{L("Saved close filings", "已保存的月结归类")}</option>
+              )}
               <option value="all">{L("Entire month’s ledger", "本月全部流水")}</option>
               {Object.entries(bucketNames)
-                .filter(([k]) => rows.some((r) => r.bucket === k))
+                .filter(([k]) => filter === k || rows.some((r) => r.bucket === k))
                 .map(([k, n]) => (
                   <option key={k} value={k}>
                     {L(...n)}
@@ -407,7 +494,7 @@ function Queue({ rows, onNext }: { rows: Entry[]; onNext: () => void }) {
           </label>
           <ul className="divide-y border-y">
             {visible.slice(0, limit).map((r, i) => (
-              <li key={i} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
+              <li key={r.filing_ref ?? i} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
                 <div className="min-w-0 flex-1 basis-44 break-words">
                   <p className="text-sm font-medium">{r.description}</p>
                   <p className="text-xs leading-relaxed text-muted-foreground">
@@ -420,6 +507,106 @@ function Queue({ rows, onNext }: { rows: Entry[]; onNext: () => void }) {
                   </p>
                   <p className="text-xs text-muted-foreground">{L(...(bucketNames[r.bucket] ?? exceptionNames.excluded))}</p>
                 </div>
+                {book.source === "member" &&
+                  !r.filing_ref &&
+                  ["pending", "excluded", "other_in", "unclassified_out"].includes(r.bucket) && (
+                    <p className="w-full text-xs text-muted-foreground">
+                      {r.bucket === "pending"
+                        ? L("Wait for this entry to post before filing it.", "请待这笔交易正式入账后再归类。")
+                        : L(
+                            "This row lacks a reliable filing reference. Compare it with the bank statement instead.",
+                            "这笔记录缺少可靠的归类依据，请与银行对账单核对。",
+                          )}
+                    </p>
+                  )}
+                {r.filing && (
+                  <span className="w-full text-xs">
+                    {L("Filed for close: ", "月结归类：")}
+                    {filingLabel(r.filing)}
+                  </span>
+                )}
+                {book.source === "member" &&
+                  r.filing_ref &&
+                  (editing !== r.filing_ref ? (
+                    <div className="w-full">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => {
+                          setEditing(r.filing_ref!);
+                          setChoice(r.filing ?? "");
+                          setFailed("");
+                          setNotice("");
+                        }}
+                      >
+                        {L("Edit close filing", "修改月结归类")}
+                      </Button>
+                    </div>
+                  ) : (
+                    <form
+                      className="mt-2 w-full space-y-3 rounded-lg border p-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void save(r);
+                      }}
+                    >
+                      <label className="grid gap-1 text-sm font-medium">
+                        {L("File this entry as", "将这笔流水归为")}
+                        <select
+                          autoFocus
+                          disabled={busy}
+                          className="min-h-10 rounded-md border bg-background px-2 text-base"
+                          value={choice}
+                          onChange={(e) => setChoice(e.target.value)}
+                        >
+                          <option value="" disabled>
+                            {L("Choose a classification", "选择归类")}
+                          </option>
+                          {((r.amount_cents ?? 0) > 0
+                            ? ["INCOME", "OTHER_CREDIT"]
+                            : Object.keys(CATEGORY_LABELS).filter(
+                                (k) => !["INCOME", "TRANSFER_IN", "TRANSFER_OUT", "OTHER", "LOAN_PAYMENTS"].includes(k),
+                              )
+                          ).map((code) => (
+                            <option key={code} value={code}>
+                              {filingLabel(code)}
+                            </option>
+                          ))}
+                          {r.filing && <option value="reset">{L("Restore ledger classification", "恢复流水账中的归类")}</option>}
+                        </select>
+                      </label>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {L(
+                          "Changes this worksheet and its export only. Your bank record, transaction notes and other ledger edits stay unchanged.",
+                          "仅修改月结工作表和导出文件。银行记录、交易备注及其他流水修改保持不变。",
+                        )}
+                      </p>
+                      {failed && (
+                        <p role="alert" className="text-sm">
+                          {failed === "stale"
+                            ? L("This entry changed. Reload before filing again.", "这笔流水已变更，请重新读取后再归类。")
+                            : L(
+                                "Couldn’t confirm the save. Reload to check, or try again.",
+                                "未能确认保存结果。请重新读取以核实，或重试。",
+                              )}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" type="submit" disabled={busy || !choice || choice === r.filing || failed === "stale"}>
+                          {busy ? L("Working…", "处理中…") : L("Save filing", "保存归类")}
+                        </Button>
+                        {failed && (
+                          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void reload()}>
+                            {L("Reload entries", "重新读取流水")}
+                          </Button>
+                        )}
+                        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setEditing("")}>
+                          {L("Cancel", "取消")}
+                        </Button>
+                      </div>
+                    </form>
+                  ))}
               </li>
             ))}
           </ul>

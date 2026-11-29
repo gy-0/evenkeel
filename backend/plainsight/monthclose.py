@@ -77,7 +77,11 @@ def project(rows, month, today, source, cov):
         if day[:7] != month:
             continue
         bucket = classify(t)
-        ledger.append({**{k: t.get(k) for k in LEDGER}, 'bucket': bucket})
+        row = {**{k: t.get(k) for k in LEDGER}, 'bucket': bucket}
+        # Only interactive member JSON sees the opaque reference. ZIP schemas are allowlists.
+        if source == 'member' and t.get('filing_ref'):
+            row.update(filing_ref=t['filing_ref'], filing=t.get('filing'))
+        ledger.append(row)
         if bucket == 'excluded':
             cov['excluded_count'] += 1
             continue
@@ -153,11 +157,13 @@ def package(p):
                        ({**check_meta, **c} for c in checks)))
         account_fields = ('institution', 'account', 'row_source', *SUMMARY)
         z.writestr('account-activity.csv', csv_bytes((*meta, *account_fields), ({**meta, **r} for r in account_rows)))
-        for filename, fields, rows in [('statement-summary.csv', SUMMARY, p['currencies']), ('ledger.csv', LEDGER, p['rows'])]:
+        for filename, fields, rows in [('statement-summary.csv', SUMMARY, p['currencies']), ('ledger.csv', (*LEDGER, 'filing'), p['rows'])]:
             z.writestr(filename, csv_bytes((*meta, *fields), ({**meta, **r} for r in rows)))
         z.writestr('README.txt', f'''Month close v{VERSION} | {label} | {p['month']} | As of {p['as_of']}
 This is an activity worksheet, not an official statement. Compare each account against its bank statement.
 Activity totals do not establish opening or closing balances. A quiet day does not prove that all transactions arrived.
+The ledger filing column identifies a member classification for this worksheet only, not a bank correction.
+流水中的 filing 列标明会员对本月结的归类，不会改动银行记录。
 Open summary.html locally to print a worksheet and enter statement totals by hand.
 Use account-activity.csv to compare gross posted receipts and payments for each bank/account label and currency.
 Amounts are integer cents in the indicated currency. No exchange rate is applied. Summary totals are magnitudes;

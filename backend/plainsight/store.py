@@ -82,6 +82,14 @@ statement_refs = Table("ps_statement_refs", meta,
     Column("currency", String(3), primary_key=True),
     Column("cents", BigInteger, nullable=False),
 )
+# Scoped worksheet filings, independent of the bank ledger and its legacy transaction-ID edits.
+close_filings = Table("ps_close_filings", meta,
+    Column("user_id", String(36), ForeignKey("ps_users.id", ondelete="CASCADE"), primary_key=True),
+    Column("item_id", String(36), ForeignKey("ps_items.id", ondelete="CASCADE"), primary_key=True),
+    Column("ref", String(64), primary_key=True),
+    Column("month", String(7), nullable=False),
+    Column("filing", String(40), nullable=False),
+)
 notifications = Table("ps_notifications", meta,
     Column("id", String(36), primary_key=True),
     Column("user_id", String(36), nullable=False, index=True),
@@ -314,11 +322,33 @@ def set_transaction_review(user_id: str, key: str, reviewed: bool) -> None:
             c.execute(delete(transaction_reviews).where(transaction_reviews.c.user_id == user_id, transaction_reviews.c.key == key))
 
 
+def change_close_filing(user_id, item_id, observed_sync, month, ref, previous, filing):
+    """Compare-and-set just one filing; concurrent filings never replace other row edits."""
+    t = close_filings
+    with engine().begin() as c:
+        if not _lock_member(c, user_id):
+            return False
+        item = c.execute(select(items.c.id).where(items.c.id == item_id, items.c.user_id == user_id,
+                                                  items.c.synced_at == observed_sync).with_for_update()).first()
+        if not item:
+            return False
+        where = (t.c.user_id == user_id, t.c.item_id == item_id, t.c.ref == ref, t.c.month == month)
+        if previous is None and filing is not None:
+            ins = pg_insert if c.dialect.name == "postgresql" else sqlite_insert
+            stmt = ins(t).values(user_id=user_id, item_id=item_id, month=month, ref=ref, filing=filing).on_conflict_do_nothing()
+        elif previous is not None:
+            stmt = (delete(t) if filing is None else update(t).values(filing=filing)).where(*where, t.c.filing == previous)
+        else:
+            return False
+        return c.execute(stmt).rowcount == 1
+
+
 def delete_item(user_id: str, item_id: str) -> None:
     """Forget the snapshots and their row-specific corrections together; global preferences survive."""
     with engine().begin() as c:
         if not _lock_member(c, user_id):
             return
+        c.execute(delete(close_filings).where(close_filings.c.user_id == user_id, close_filings.c.item_id == item_id))
         c.execute(delete(statement_refs).where(statement_refs.c.user_id == user_id, statement_refs.c.item_id == item_id))
         c.execute(delete(items).where(items.c.user_id == user_id, items.c.id == item_id))
         c.execute(delete(transaction_reviews).where(transaction_reviews.c.user_id == user_id,
@@ -332,5 +362,5 @@ def delete_item(user_id: str, item_id: str) -> None:
 def delete_user(user_id: str) -> None:
     run(select(users.c.id).where(users.c.id == user_id).with_for_update(),
         update(referral_clicks).where(referral_clicks.c.user_id == user_id).values(user_id=None, notes=None),
-        *[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, statement_refs, items, prefs, transaction_reviews, notifications, push_subs, usage)],
+        *[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, statement_refs, close_filings, items, prefs, transaction_reviews, notifications, push_subs, usage)],
         delete(users).where(users.c.id == user_id))
