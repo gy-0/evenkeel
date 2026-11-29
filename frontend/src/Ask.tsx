@@ -47,6 +47,7 @@ const examplesFor = (cur: string) => {
     "How am I doing financially?",
     "What am I paying for subscriptions?",
     "How can I save more each month?",
+    "What if I lose my job?",
     "What bills are due in the next 2 weeks?",
     "Which credit card is best for my spending?",
   ];
