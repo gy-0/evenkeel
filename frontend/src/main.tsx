@@ -11,6 +11,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const CardMatch = lazy(() => import("./pages/CardMatch"));
 const CardDetail = lazy(() => import("./pages/CardDetail"));
 const CardBest = lazy(() => import("./pages/CardBest"));
+const Pulse = lazy(() => import("./pages/Pulse"));
 
 /** The few public addresses outside the app: the two legal pages, the card matcher anyone can use
  *  without an account, and an honest 404 for everything unknown. */
@@ -18,6 +19,8 @@ function Root() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   const legal = /^(\/zh)?\/(privacy|terms)$/.exec(path);
   if (legal) return <Suspense fallback={null}><Legal kind={legal[2] as "privacy" | "terms"} lang={legal[1] ? "zh" : "en"} /></Suspense>;
+  const pulse = /^(\/zh)?\/pulse$/.exec(path);
+  if (pulse) return <Suspense fallback={null}><Pulse lang={pulse[1] ? "zh" : "en"} /></Suspense>;
   const best = /^(\/zh)?\/cards\/best(?:\/([a-z]+))?$/.exec(path);
   if (best) return <Suspense fallback={null}><CardBest lang={best[1] ? "zh" : "en"} bucket={best[2] ?? null} /></Suspense>;
   const cards = /^(\/zh)?\/cards$/.exec(path);

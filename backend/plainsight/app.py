@@ -563,7 +563,7 @@ if STATIC.exists():
         page = re.sub(r'<meta property="og:description" content="[^"]*"', f'<meta property="og:description" content="{d}"', page, count=1)
         return page
 
-    PAGES = frozenset({"", "zh", "privacy", "terms", "zh/privacy", "zh/terms", "cards", "zh/cards"})
+    PAGES = frozenset({"", "zh", "privacy", "terms", "zh/privacy", "zh/terms", "cards", "zh/cards", "pulse", "zh/pulse"})
 
     @app.get("/{path:path}")
     def spa(path: str):
