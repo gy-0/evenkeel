@@ -71,6 +71,12 @@ export default function Onboarding({ member, canLink, busy, connecting, error, p
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Lock className="size-3.5" />{zh ? "只读权限 · 随时在设置里一键删除所有数据" : "Read-only access · delete everything from Settings, any time"}
           </p>
+          <p className="text-sm text-muted-foreground" data-testid="onboarding-matcher">
+            {zh ? "还没决定？先用免费工具：" : "Not sure yet? A free tool while you decide: "}
+            <a href={zh ? "/zh/cards" : "/cards"} className="font-medium text-foreground underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground">
+              {zh ? "你的消费配哪张信用卡" : "which credit card fits your spending"}
+            </a>
+          </p>
           {onPlusInterest && (plusInterested
             ? <p className="text-sm text-muted-foreground" data-testid="onboarding-plus-noted">{zh ? "Plus 开售时你会第一个知道。" : "You'll be the first to know when Plus opens."}</p>
             : <button type="button" data-testid="onboarding-plus-tellme" onClick={onPlusInterest}
