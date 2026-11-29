@@ -15,6 +15,8 @@ from functools import lru_cache
 
 from sqlalchemy import (JSON, Boolean, Column, Float, Integer, LargeBinary, MetaData, String, Table, Text, create_engine,
                         delete, insert, select, update)
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, OperationalError
 
@@ -142,21 +144,18 @@ def configured() -> bool:
 
 @lru_cache(maxsize=4)
 def _engine(u: str) -> Engine:
-    # Serverless functions are short-lived: no pool, one connection per request. Instances race on a fresh table:
-    # one wins the CREATE, the losers get a duplicate-key violation from the system catalogue — which is fine,
-    # the table exists, so the race is treated as a success it always was.
+    # A competing cold start can win CREATE for the first table while later tables
+    # are still missing. Retry the full, idempotent schema check before caching.
     e = create_engine(u, poolclass=NullPool, future=True)
-    try:
-        meta.create_all(e)
-    except IntegrityError:
-        pass
-    except OperationalError as exc:
-        # SQLite's catalogue is not transactional across connections: two processes starting together both pass
-        # the existence check, one wins the CREATE, and the loser gets "table already exists". As with the
-        # Postgres race above, the table now exists — the loser's correct move is to carry on. Any other
-        # OperationalError (a locked file, a bad path) still surfaces.
-        if "already exists" not in str(exc):
-            raise
+    for attempt in range(4):
+        try:
+            meta.create_all(e)
+            break
+        except (IntegrityError, OperationalError) as exc:
+            duplicate = "already exists" in str(exc) or getattr(exc.orig, "sqlstate", None) == "23505"
+            if not duplicate or attempt == 3:
+                raise
+            time.sleep(0.05 * (attempt + 1))
     return e
 
 
@@ -188,13 +187,10 @@ def funnel_bump(event: str, day: str, lang: str = "") -> None:
         return
     lang = lang if lang in ("en", "zh") else ""
     with engine().begin() as c:
-        row = c.execute(select(funnel.c.count).where(
-            funnel.c.day == day, funnel.c.event == event, funnel.c.lang == lang)).first()
-        if row:
-            c.execute(update(funnel).where(
-                funnel.c.day == day, funnel.c.event == event, funnel.c.lang == lang).values(count=row[0] + 1))
-        else:
-            c.execute(insert(funnel).values(day=day, event=event, lang=lang, count=1))
+        upsert = pg_insert if c.dialect.name == "postgresql" else sqlite_insert
+        tick = upsert(funnel).values(day=day, event=event, lang=lang, count=1)
+        c.execute(tick.on_conflict_do_update(index_elements=[funnel.c.day, funnel.c.event, funnel.c.lang],
+                                             set_={"count": funnel.c.count + 1}))
 
 
 def funnel_read(days: int = 30) -> list[dict]:
