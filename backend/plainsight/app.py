@@ -412,6 +412,11 @@ class CardClick(BaseModel):
     surface: str = Field(default="", max_length=40)
 
 
+def _count_funnel(request: Request, event: str, lang: str = "") -> None:
+    if request.headers.get("dnt") != "1" and request.headers.get("sec-gpc") != "1":
+        store.funnel_bump(event, clock.server_today().isoformat(), lang)
+
+
 @app.post("/api/cards/click")
 def card_click(req: CardClick, request: Request):
     """The moment a visitor leaves for the issuer: anonymous, but counted, because this click is the
@@ -423,7 +428,7 @@ def card_click(req: CardClick, request: Request):
     known = any(c["id"] == req.card_id for country in ("us", "ca") for c in cards.cards_for(country))
     if not known:
         return error(404, "not_found", "Unknown card.")
-    store.funnel_bump("card_apply_clicked", clock.server_today().isoformat(), req.surface[:40] or "")
+    _count_funnel(request, "card_apply_clicked")
     return {"ok": True}
 
 
@@ -448,7 +453,7 @@ def card_go(card_id: str, request: Request, surface: str = ""):
     token = secrets.token_urlsafe(9)[:12]
     sess = _auth.current_user(request)
     store.referral_record(token, sess["id"] if sess else None, card_id, surface, clock.server_today().isoformat())
-    store.funnel_bump("card_apply_clicked", clock.server_today().isoformat(), surface[:40] or "")
+    _count_funnel(request, "card_apply_clicked")
     return RedirectResponse(card_offers.tracked_url(offer, token), status_code=302,
                             headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
@@ -684,7 +689,7 @@ def funnel_tick(req: FunnelTick, request: Request):
     nothing about money — the event names are a closed set and anything outside it is silently dropped."""
     if not FUNNEL_LIMIT.allow(client_ip(request)):
         return error(429, "rate_limited", "Too many for now.")
-    store.funnel_bump(req.event, clock.server_today().isoformat(), req.lang or "")
+    _count_funnel(request, req.event, req.lang or "")
     return {"ok": True}
 
 

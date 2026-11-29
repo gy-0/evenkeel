@@ -46,10 +46,36 @@ def test_the_funnel_read_is_members_only(client):
     assert client.get("/api/me/funnel").status_code == 401
 
 
-def test_signed_in_member_reads_their_funnel(client, monkeypatch):
-    from tests.fakes import sign_in, fake_plaid
-    fake_plaid(monkeypatch)
-    sign_in(client)
+def test_only_exact_allowlisted_operator_reads_business_counts(client, monkeypatch):
+    from tests.fakes import sign_in
+    uid = sign_in(client, plan="plus")
+    for allow in ("", "*", uid + "extra", "someone-else"):
+        monkeypatch.setenv("PLAINSIGHT_OPERATOR_IDS", allow)
+        r = client.get("/api/me/funnel")
+        assert r.status_code == 403 and "rows" not in r.json()
+    monkeypatch.setenv("PLAINSIGHT_OPERATOR_IDS", "other, " + uid + " ")
     client.post("/api/funnel", json={"event": "landing_viewed", "lang": "en"})
     r = client.get("/api/me/funnel")
     assert r.status_code == 200 and "rows" in r.json()
+    assert r.headers["cache-control"] == "no-store"
+    monkeypatch.delenv("PLAINSIGHT_OPERATOR_IDS")
+    assert client.get("/api/me/funnel").status_code == 403
+
+
+def test_close_metrics_count_events_without_payload_or_ids(client):
+    from plainsight import store
+    events = {"sample_open", "sample_download", "member_close_open", "member_close_download"}
+    for event in events:
+        assert client.post("/api/funnel", json={"event": event, "lang": "en", "account": "secret"}).is_success
+    rows = [r for r in store.funnel_read(30) if r["event"] in events]
+    assert {r["event"] for r in rows} == events
+    assert all(set(r) == {"event", "day", "lang", "count"} and r["lang"] == "en" for r in rows)
+
+
+def test_browser_privacy_headers_skip_first_party_funnel(client, monkeypatch):
+    from plainsight import store
+    monkeypatch.setattr(store, "funnel_bump", lambda *args: (_ for _ in ()).throw(AssertionError("counted")))
+    for header in ("DNT", "Sec-GPC"):
+        assert client.post("/api/funnel", json={"event": "sample_open"}, headers={header: "1"}).is_success
+        assert client.post("/api/cards/click", json={"card_id": "amex-gold"}, headers={header: "1"}).is_success
+        assert client.get("/api/cards/go/amex-gold", headers={header: "1"}, follow_redirects=False).status_code == 302

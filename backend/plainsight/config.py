@@ -29,6 +29,7 @@ SETTINGS: dict[str, str] = {
     "PLAINSIGHT_ALLOW_SQLITE": "allow accounts on SQLite in a serverless deployment (tests, previews)",
     "VERCEL": "set by Vercel; without a real database, accounts stay off there",
     "PLAINSIGHT_PLUS_USERS": "comma-separated user ids treated as Plus (or * for everyone)",
+    "PLAINSIGHT_OPERATOR_IDS": "comma-separated exact member IDs permitted to read the aggregate product funnel; default none",
     # Billing
     "PLAINSIGHT_OWNER_KEY": "bearer key for the owner-only referral ledger endpoints (/api/owner/*); unset means the surface does not exist",
     "DODO_PAYMENTS_API_KEY": "Dodo Payments key (Plus checkout)",

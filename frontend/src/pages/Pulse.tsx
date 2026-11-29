@@ -5,12 +5,12 @@ import { Brand } from "@/components/Brand";
 import { cn } from "@/lib/utils";
 
 /** The product's own pulse: anonymous daily counts of the funnel steps, newest first.
- *  No names, no amounts — only that the steps happened. Signed-in members only. */
+ *  No names, no amounts — only that the steps happened. Allowlisted operators only. */
 
 type Row = { day: string; event: string; lang: string; count: number };
 
 const ORDER = ["landing_viewed", "match_run", "match_shared", "demo_opened", "signup_started", "signed_up", "link_intent", "bank_linked",
-  "ask_asked", "whatif_used", "card_picks_viewed", "csv_imported", "move_opened", "plus_intent", "page_viewed", "versus_page", "card_apply_clicked"];
+  "sample_open", "sample_download", "member_close_open", "member_close_download", "ask_asked", "whatif_used", "card_picks_viewed", "csv_imported", "move_opened", "plus_intent", "page_viewed", "versus_page", "card_apply_clicked"];
 
 const LABEL: Record<string, { en: string; zh: string }> = {
   landing_viewed: { en: "landing viewed", zh: "落地页访问" },
@@ -26,7 +26,11 @@ const LABEL: Record<string, { en: string; zh: string }> = {
   card_picks_viewed: { en: "card picks viewed", zh: "看了卡片建议" },
   csv_imported: { en: "csv imported", zh: "导入 CSV" },
   move_opened: { en: "money move opened", zh: "打开行动建议" },
-  plus_intent: { en: "plus intent", zh: "Plus 意向" },
+  sample_open: { en: "Sample close opened", zh: "打开月结样例" },
+  sample_download: { en: "Sample ZIP delivered to browser", zh: "月结样例 ZIP 已送达浏览器" },
+  member_close_open: { en: "Member close opened", zh: "打开会员月结" },
+  member_close_download: { en: "Member ZIP delivered to browser", zh: "会员月结 ZIP 已送达浏览器" },
+  plus_intent: { en: "Plus checkout requested", zh: "请求开通 Plus" },
   page_viewed: { en: "app page viewed", zh: "应用内页面" },
 };
 
@@ -36,9 +40,15 @@ export default function Pulse({ lang }: { lang: "en" | "zh" }) {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    setRows(null);
+    setErr(null);
     getJson<{ rows: Row[] }>("/api/me/funnel?days=30")
-      .then((r) => setRows(r.rows))
-      .catch(() => setErr(zh ? "需要登录。" : "Sign in first."));
+      .then((r) => { if (active) setRows(r.rows); })
+      .catch((e) => { if (active) setErr(e?.code === "signed_out" || e?.code === "operator_only"
+        ? (zh ? "请使用有运营权限的账户登录。" : "Sign in with an operator account.")
+        : (zh ? "暂时无法读取计数，请稍后再试。" : "Counts unavailable. Try again later.")); });
+    return () => { active = false; };
   }, [zh]);
 
   const days = [...new Set((rows ?? []).map((r) => r.day))].sort().reverse();
@@ -55,12 +65,14 @@ export default function Pulse({ lang }: { lang: "en" | "zh" }) {
         </div>
       </header>
       <main className="mx-auto max-w-4xl px-5 pb-20 pt-10 sm:px-8">
+        {!rows && <p role="status" className="text-sm text-muted-foreground">{err ?? (zh ? "正在核对访问权限…" : "Checking access…")}</p>}
+        {rows && <>
         <h1 className="font-display text-3xl">{zh ? "过去 30 天的漏斗" : "The funnel, 30 days"}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {zh ? "每格是当天该步骤发生的次数。没有人名，没有金额——只有步骤发生了这件事本身。" : "Each cell counts how often that step happened that day. No names, no amounts — only that the step happened."}
+          {zh ? "每格是当天记录的次数，不是人数。ZIP 送达不代表文件已打开，请求开通也不代表已付款。" : "Counts are events, not people. A ZIP delivered to a browser may never be opened. A checkout request is not a purchase."}
         </p>
-        {err && <p className="mt-8 text-sm text-muted-foreground">{err}</p>}
-        {rows && rows.length === 0 && <p className="mt-8 text-sm text-muted-foreground">{zh ? "还没有数据。从今晚开始计数。" : "No counts yet. They start tonight."}</p>}
+        </>}
+        {rows && rows.length === 0 && <p className="mt-8 text-sm text-muted-foreground">{zh ? "过去 30 天尚无记录。" : "No events recorded in the past 30 days."}</p>}
         {rows && rows.length > 0 && (
           <div className="mt-8 overflow-x-auto rounded-2xl border" data-testid="pulse-table">
             <table className="w-full min-w-[560px] text-sm">

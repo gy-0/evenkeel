@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, or_, select, update
 
-from . import clock
+from . import clock, config
 from . import ai, alerts, ask, billing, cards, enrich, money, plaid, store, vault
 from .auth import current_user, public_user
 from . import overview
@@ -457,6 +457,9 @@ def my_funnel(request: Request, days: int = 30):
     u = _user(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
+    allowed = {uid.strip() for uid in (config.get("PLAINSIGHT_OPERATOR_IDS") or "").split(",") if uid.strip()}
+    if u["id"] not in allowed:
+        return error(403, "operator_only", "Operator access required.")
     return {"rows": store.funnel_read(max(1, min(days, 90)))}
 
 
