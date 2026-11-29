@@ -143,7 +143,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                       <li key={i.id}>
                         <button onClick={() => (onInstitution ? onInstitution(i.id) : onTab("money/accounts"))} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-foreground/[0.04]">
                           <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-4.5 shrink-0 text-[8px]" />
-                          <span className="min-w-0 flex-1 truncate text-muted-foreground">{i.name}</span>
+                          <span className="min-w-0 flex-1 text-[12.5px] leading-tight text-muted-foreground">{i.name}</span>
                           {i.incomplete && <span className="text-xs text-muted-foreground">{zh ? "余额不全" : "Incomplete"}</span>}
                           {i.cents !== null && <span className={cn("tnum shrink-0 text-xs", i.cents < 0 ? "text-muted-foreground" : "text-foreground")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), i.currency ?? currency)}</span>}
                         </button>

@@ -459,6 +459,18 @@ test("mobile users can open global search and reach Settings and Privacy from Me
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 });
 
+test("the sidebar names every bank in full, never truncated", async ({ page }) => {
+  // "American Expre…" is a lie about which bank the money sits at; long names wrap instead.
+  await page.goto("/?demo=maya");
+  const amex = page.locator('aside ul[aria-label="Institutions"]').getByRole("button", { name: /American/ });
+  await expect(amex).toContainText("American Express");
+  const clipped = await amex.evaluate((el) => {
+    const name = el.querySelector("span.min-w-0");
+    return name ? name.scrollWidth > name.clientWidth + 1 : false;
+  });
+  expect(clipped).toBe(false);
+});
+
 test("the sidebar institution jump opens accounts grouped by bank", async ({ page }) => {
   await page.goto("/?demo=maya");
   await page.locator("aside").getByRole("button", { name: /Chase/ }).click();

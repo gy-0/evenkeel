@@ -130,11 +130,15 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
                   <span className="tnum w-6 text-sm text-muted-foreground">{i + 1}</span>
                   <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-medium">
+                    <p className="text-[15px] font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">
                       <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="hover:underline underline-offset-2">{c.name}</a>
-                      {i === 0 && <span className="ml-2 rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background">{zh ? "最划算" : "best"}</span>}
-                      {c.annual_fee_cents === 0 && i !== 0 && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "免年费" : "no fee"}</span>}
                     </p>
+                    {(i === 0 || c.annual_fee_cents === 0) && (
+                      <p className="mt-1 flex gap-1.5">
+                        {i === 0 && <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background">{zh ? "最划算" : "best"}</span>}
+                        {c.annual_fee_cents === 0 && i !== 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "免年费" : "no fee"}</span>}
+                      </p>
+                    )}
                     <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
                       {zh ? c.reason_zh : c.reason_en}
                       {c.fx_fee_pct === 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle"><Plane className="size-3" />{zh ? "无外币手续费" : "no FX fee"}</span>}
