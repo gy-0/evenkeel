@@ -697,7 +697,7 @@ function Package({ ym, demo, persona, plus }: { ym: string; demo: boolean; perso
               : L("Download close ZIP", "下载月结 ZIP")}
         </Button>
       ) : (
-        <CloseUpgradeChoice />
+        <CloseUpgradeChoice month={ym} />
       )}
       {error && (
         <p role="alert" className="text-sm">

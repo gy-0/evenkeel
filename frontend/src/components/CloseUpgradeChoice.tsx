@@ -10,7 +10,7 @@ type Offer = { enabled: boolean; prices: Record<Interval, number> };
 type State = { kind: "loading" | "error" } | { kind: "live"; prices: Offer["prices"] } | { kind: "closed"; saved: boolean };
 
 /** Only mounted for a member whose close ZIP is gated. Never request checkout just to discover availability. */
-export default function CloseUpgradeChoice() {
+export default function CloseUpgradeChoice({ month }: { month: string }) {
   const { L } = useLang();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -69,6 +69,6 @@ export default function CloseUpgradeChoice() {
         {saveFailed && <p role="alert" className="text-sm">{L("Couldn’t confirm your interest was saved. Try again.", "未能确认意向已保存，请重试。")}</p>}
       </>}
     </>}
-    <div><a className="inline-flex min-h-10 items-center text-sm underline underline-offset-4" href="/?tab=money/transactions">{L("Open transactions for a free CSV", "打开交易流水，免费导出 CSV")}</a></div>
+    <div><a className="inline-flex min-h-10 items-center text-sm underline underline-offset-4" href={`/?tab=money/transactions&month=${encodeURIComponent(month)}`}>{L("Open transactions for a free CSV", "打开交易流水，免费导出 CSV")}</a></div>
   </section>;
 }

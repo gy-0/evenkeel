@@ -1,5 +1,5 @@
 import { txnAmount, txnCurrency } from "@/lib/balanceCoverage";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useScrollFade } from "@/useScrollFade";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { catName, day, money } from "@/format";
+import { catName, day, money, month } from "@/format";
 import TxnSheet from "@/components/TxnSheet";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,19 @@ import { useTransactionReview, type SaveReview } from "@/lib/transactionReview";
 
 const ALL = "__all";
 type KindFilter = "all" | "spending" | "income" | "large" | "transfers";
-type TimeFilter = "all" | "this_month" | "last_month" | "last_90";
+type TimeFilter = "all" | "this_month" | "last_month" | "last_90" | `${number}-${number}`;
+const isMonth = (s: string): s is `${number}-${number}` => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+
+// The shell normalizes the address before this lazy page mounts. Read the
+// original navigation once; later visits to Transactions start unfiltered.
+let usedCloseLink = false;
+function initialTimeframe(): TimeFilter {
+  if (usedCloseLink) return "all";
+  const navigation = performance.getEntriesByType("navigation")[0];
+  const query = new URL(navigation?.name || location.href).searchParams;
+  const period = query.get("month") ?? "";
+  return query.get("tab") === "money/transactions" && isMonth(period) ? period : "all";
+}
 
 const isNeutral = (t: Txn) =>
   t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT" || t.subcategory === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
@@ -29,7 +41,7 @@ const isNeutral = (t: Txn) =>
 const noteText = (note: string, zh: boolean) => (zh && note.startsWith("Unrecognized") ? note.replace("Unrecognized", "不认识这笔") : note);
 
 function timeRange(tf: TimeFilter, asOf: string): [string | null, string | null] {
-  if (tf === "all") return [null, null];
+  if (tf === "all" || isMonth(tf)) return [null, null];
   const [y, m] = asOf.split("-").map(Number);
   if (tf === "this_month") return [`${y}-${String(m).padStart(2, "0")}-01`, asOf];
   if (tf === "last_month") {
@@ -63,12 +75,16 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
   const review = useTransactionReview(d, onReview);
   const rowKey = (t: Txn) => review.key(t) ?? JSON.stringify([t.account_id, t.id]);
   const editing = d.transactions.find(t => editingId ? rowKey(t) === editingId : t.id === initialTxnId && (!initialAccount || t.account_id === initialAccount)) ?? null;
-  const [onlyUnreviewed, setOnlyUnreviewed] = useState(() => review.enabled && !initialAccount && !initialQuery && !initialCategory && !initialKind && !initialTxnId && d.transactions.some(review.reviewed));
+  const [tf, setTf] = useState<TimeFilter>(initialTimeframe);
+  useEffect(() => { usedCloseLink = true; }, []);
+  const [onlyUnreviewed, setOnlyUnreviewed] = useState(() => tf === "all" && review.enabled && !initialAccount && !initialQuery && !initialCategory && !initialKind && !initialTxnId && d.transactions.some(review.reviewed));
   const [q, setQ] = useState(initialQuery ?? "");
   const [cat, setCat] = useState(initialCategory ?? ALL);
   const [acct, setAcct] = useState(initialAccount ?? ALL);
   const [kind, setKind] = useState<KindFilter>(initialKind ?? "all");
-  const [tf, setTf] = useState<TimeFilter>("all");
+  // Keep an explicitly requested close month selected even if the available history is empty.
+  const periods = useMemo(() => [...new Set(d.transactions.map(t => t.date?.slice(0, 7)).filter(isMonth))].sort().reverse(), [d.transactions]);
+  const monthOptions = isMonth(tf) && !periods.includes(tf) ? [tf, ...periods] : periods;
   const [limit, setLimit] = useState(60);
   const [confirming, setConfirming] = useState(false);
 
@@ -90,6 +106,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
       if (bank !== ALL && source?.bank?.id !== bank) return false;
       if (cat !== ALL && t.category_name !== cat) return false;
       if (acct !== ALL && t.account_id !== acct) return false;
+      if (isMonth(tf) && t.date?.slice(0, 7) !== tf) return false;
       if (startDate && t.date < startDate) return false;
       if (endDate && t.date > endDate) return false;
       if (words.length) {
@@ -103,7 +120,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
       if (kind === "transfers" && !neutral) return false;
       return true;
     });
-  }, [d, q, cat, acct, bank, sources, zh, kind, startDate, endDate]);
+  }, [d, q, cat, acct, bank, sources, zh, kind, tf, startDate, endDate]);
 
   const rows = onlyUnreviewed && review.enabled ? matches.filter(t => !review.reviewed(t)) : matches;
 
@@ -177,6 +194,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
             <SelectItem value="this_month">{L("This month", "本月")}</SelectItem>
             <SelectItem value="last_month">{L("Last month", "上个月")}</SelectItem>
             <SelectItem value="last_90">{L("Last 90 days", "最近 90 天")}</SelectItem>
+            {monthOptions.map(m => <SelectItem key={m} value={m}>{month(m, false)}</SelectItem>)}
           </SelectContent>
         </Select>
   );
@@ -277,7 +295,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
       )}
 
       <div className="mb-3 flex items-center justify-between gap-2">
-        <span role="status" className="text-sm text-muted-foreground">{zh ? `${rows.length.toLocaleString()} 笔交易` : `${rows.length.toLocaleString()} transaction${rows.length === 1 ? "" : "s"}`}</span>
+        <span role="status" className="text-sm text-muted-foreground">{zh ? `${rows.length.toLocaleString()} 笔交易` : `${rows.length.toLocaleString()} transaction${rows.length === 1 ? "" : "s"}`}{isMonth(tf) && ` · ${month(tf, false)}`}</span>
         {rows.length > 0 && <LedgerExport rows={rows} d={d} zh={zh} />}
       </div>
       {mixedCurrencies && <p className="mb-4 text-sm text-muted-foreground">{L("Totals are hidden for results in multiple currencies.", "结果包含多种币种，不合并计算总额。")}</p>}
