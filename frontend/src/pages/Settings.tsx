@@ -63,7 +63,7 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
                 ? (zh
                   ? `免费版：最多 ${m.limits.banks} 家银行、${m.limits.days} 天历史记录、每月 ${m.limits.asks} 次 AI 回答（本月还剩 ${Math.max(0, m.limits.asks - m.asks_used)} 次）。`
                   : `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} AI answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`)
-                : (zh ? "Plus 解锁所有银行、完整历史记录和不限次数的 Ask。" : "Plus unlocks every bank, your full history and unlimited Ask.")}
+                : (zh ? "用 Plus 汇总多家银行的数据，导出每月的跨行对账材料。" : "Plus brings more banks into your ledger and exports a month-end reconciliation package.")}
             below={!plus && billing?.enabled}
             note={!plus && billing?.enabled ? (zh ? "随时可以在这里取消。" : "Cancel any time from here.") : undefined}
           >
@@ -78,8 +78,8 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
                   </>
                 : m
                   ? d.prefs?.plus_interest
-                    ? <Status tone="positive">{zh ? "开售时你会第一个知道" : "You'll hear the moment it opens"}</Status>
-                    : <Button variant="outline" className={CTL} data-testid="settings-plus-tellme" onClick={() => { void onPrefs({ plus_interest: true }); }}>{zh ? "开售时通知我" : "Tell me when it opens"}</Button>
+                    ? <Status tone="positive">{zh ? "已登记 Plus 意向" : "Your interest is saved"}</Status>
+                    : <Button variant="outline" className={CTL} data-testid="settings-plus-tellme" onClick={() => { void onPrefs({ plus_interest: true }); }}>{zh ? "登记 Plus 意向" : "Register interest in Plus"}</Button>
                   : <span className="text-[13px] text-muted-foreground">{zh ? "Plus 即将推出。" : "Plus is coming soon."}</span>}
           </Row>
         </Group>

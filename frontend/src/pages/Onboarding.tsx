@@ -77,7 +77,7 @@ export default function Onboarding({ member, canLink, busy, connecting, error, p
         <p role="status" className="mt-2 text-sm">{!connecting && (reading ? (zh ? "正在读取文件…" : "Reading your file…") : busy ? (zh ? "正在加载…" : "Loading…") : "")}</p>
         <footer className="mt-8 space-y-2 border-t pt-4 text-sm text-muted-foreground">
           <p data-testid="onboarding-matcher"><a href={zh ? "/zh/cards" : "/cards"} className={link}>{zh ? "看看你的消费配哪张信用卡" : "Find a credit card that fits your spending"}</a></p>
-          {onPlusInterest && (plusInterested ? <p role="status" data-testid="onboarding-plus-noted">{zh ? "Plus 开售时会通知你。" : "We’ll let you know when Plus opens."}</p> : <button type="button" data-testid="onboarding-plus-tellme" onClick={onPlusInterest} className={link}>{zh ? "对 Plus 感兴趣？开售时通知我" : "Interested in Plus? Tell me when it opens"}</button>)}
+          {onPlusInterest && (plusInterested ? <p role="status" data-testid="onboarding-plus-noted">{zh ? "你的 Plus 意向已保存。" : "Your interest in Plus is saved."}</p> : <button type="button" data-testid="onboarding-plus-tellme" onClick={onPlusInterest} className={link}>{zh ? "登记 Plus 意向" : "Register interest in Plus"}</button>)}
         </footer>
       </main>
     </div>

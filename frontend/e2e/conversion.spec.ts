@@ -55,14 +55,17 @@ test("connecting a bank narrates the wait instead of showing a bare spinner", as
 });
 
 test("the Plus dead end offers a way in instead of a wall", async ({ page }) => {
+  await virtualAuthenticator(page);
   // visitors: the coming-soon card invites them to hear when it opens — the launch list's front door
   await page.goto("http://localhost:8765/");
   const tellme = page.getByTestId("pricing-tellme");
   await tellme.scrollIntoViewIfNeeded();
   await expect(tellme).toBeVisible();
   await tellme.click();
-  // it starts the account: the front door to every future Plus conversation
-  await expect(page.getByPlaceholder("First name")).toBeVisible({ timeout: 5_000 });
+  await page.getByPlaceholder("First name").fill("Pricing");
+  await page.getByRole("button", {name:"Create account with a passkey"}).click();
+  await expect(page.getByTestId("onboarding-plus-noted")).toBeVisible();
+  expect(await page.evaluate(async () => (await (await fetch("/api/me/overview")).json()).prefs.plus_interest)).toBe(true);
 });
 
 test("a signed-in member can leave their name for the Plus launch", async ({ page }) => {

@@ -22,7 +22,7 @@ export async function goPlus(interval: "year" | "month" = "year", onSignUp?: () 
       // The dead end becomes the launch list: one tap, and their account is flagged to hear the moment Plus opens.
       notify(zh ? "Plus 还没有开始销售。" : "Plus isn't on sale yet.", {
         description: zh ? "免费版的功能现在都能用。" : "Everything in Free works today.",
-        undo: { label: zh ? "开售时通知我" : "Tell me when it opens", run: capturePlusInterest },
+        undo: { label: zh ? "登记 Plus 意向" : "Register interest", run: capturePlusInterest },
       });
       return;
     }
@@ -36,7 +36,7 @@ export async function capturePlusInterest(): Promise<void> {
   const zh = getAppLang() === "zh";
   try {
     await postJson("/api/me/prefs", { plus_interest: true });
-    notify(zh ? "记下了。" : "Noted.", { description: zh ? "Plus 开售那天你会第一个知道。" : "You'll be the first to know when Plus opens." });
+    notify(zh ? "记下了。" : "Noted.", { description: zh ? "你的 Plus 意向已保存到账户。" : "Your interest in Plus is saved on your account." });
   } catch {
     // not signed in, or the write failed: nothing is promised that can't be kept
     notify(zh ? "创建账户后才能记住你。" : "Create an account so we can remember you.");

@@ -10,6 +10,7 @@ storage key exists that this page doesn't list.
 |---|---|---|---|
 | `ps_users` | a member: name, plan, billing ids | `auth` (sign-up), `billing` (plan changes), `store.delete_user` | `auth`, `billing`, `jobs` |
 | `ps_passkeys` | a member's passkeys | `auth` | `auth` |
+| `ps_transaction_reviews` | member and linked item, reviewed row-version key only; deleted on unlink or account deletion | `me` explicit review/unreview | `me` |
 | `ps_sessions` | signed-in sessions (the `ps_session` cookie) | `auth` | `auth` |
 | `ps_items` | linked banks: the sealed Plaid token (`vault`), sync cursor, status | `me` (link, sync), `jobs` (a Plaid webhook marks an error) | `me`, `jobs` |
 | `ps_prefs` | a member's own settings: hidden bills, edits, rules, goals, tax and cushion, memory, dismissed alerts, card profile | `store.set_prefs` (called by `me`) | `store.get_prefs` |
@@ -19,6 +20,8 @@ storage key exists that this page doesn't list.
 | `ps_merchant_names` | cached clean display names and domains for unrecognised merchant descriptors (misses cached too) | `enrich` | `enrich` |
 | `ps_funnel` | anonymous daily counts of closed-set product events (no user ids, no amounts) | `app` | `store` |
 | `ps_referral_clicks` | one row per click through the card gateway: token (sub-ID attribution key), card, surface, state machine clicked→approved→payable→paid/forfeited; user_id only when the clicker was signed in | `app` | `store` |
+
+Demo-only review marks use `ps.demo.reviews.<persona>` in tab session storage; neither member nor CSV transaction data is written there.
 
 ## Server memory (per serverless instance; lost on a cold start, never shared)
 | What | Owner | Bound |

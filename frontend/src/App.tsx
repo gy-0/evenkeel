@@ -42,6 +42,7 @@ const Settings = lazy(PAGES.settings);
 import { PageFade } from "@/components/fx/PageFade";
 import { Toaster } from "sonner";
 import { notify } from "./notify";
+import { goPlus } from "./plus";
 import { celebrate } from "@/components/fx/celebrate";
 import { catName, money } from "./format";
 import { cn } from "@/lib/utils";
@@ -139,6 +140,7 @@ export default function App() {
   const memberRef = useRef<Member | null>(null);
   const setMember = useCallback((m: Member | null) => { memberRef.current = m; setMemberState(m); }, []);
   const pendingLink = useRef(false);
+  const pricingIntent = useRef<"interest" | "checkout" | null>(null);
   const { zh } = useLang();
   // One-off messages arrive as a toast instead of a banner above the page.
   useEffect(() => { if (banner) { notify(banner); setBanner(null); } }, [banner]);
@@ -249,7 +251,7 @@ export default function App() {
     if (t) setTab(v ? `${t}/${v}` : t);
     const demo = q.get("demo");
     const token = sessionStorage.getItem("plainsight-link-token");
-    if (q.get("billing") === "success") setBanner("Welcome to Plus. Every bank, your full history and unlimited Ask are unlocked.");
+    // The checkout return URL is public and never a receipt. Only the current server entitlement counts.
     // q.has, not q.get: a bare ?signup arrives with an empty-string value, which is falsy.
     if (q.has("signup") && !memberRef.current) { track("signup_started", { deep_link: true }); setAuthOpen({ mode: "signup" }); window.history.replaceState(null, "", window.location.pathname); }
     if (q.get("oauth_state_id") && token) {
@@ -271,7 +273,12 @@ export default function App() {
     fetchMe().then(async (r) => {
       setMember(r.user); setAccountsOn(r.accounts_enabled);
       try { if (r.user) localStorage.setItem("plainsight.member", "1"); else localStorage.removeItem("plainsight.member"); } catch { /* ignore */ }
-      if (r.user) await loadAccount();
+      if (r.user) {
+        await loadAccount();
+        if (q.get("billing") === "success") notify(r.user.plan === "plus" && (!r.user.plan_until || r.user.plan_until * 1000 > Date.now())
+          ? (zh ? "Plus 已在你的账户开通。" : "Plus is active on your account.")
+          : (zh ? "账户尚未确认 Plus。请稍后查看设置，无需再次付款。" : "Plus hasn’t been confirmed. Check Settings again shortly; don’t pay twice."));
+      }
       booted.current = true;
       setBooting(false);
     });
@@ -445,6 +452,7 @@ export default function App() {
     setBusy("Loading your money…"); setError(null);
     try {
       const o = await getJson<Overview>("/api/me/overview");
+      setPlusInterest(!!o.prefs?.plus_interest);
       if (o.institutions.length) { setData(o); setSource({ kind: "account" }); } else { setData(null); setSource(null); }
     } catch (e) { setError(e as ApiError); } finally { setBusy(null); }
   };
@@ -452,6 +460,8 @@ export default function App() {
   // A new member brings the banks and goals they set up before signing up; then the account is the source.
   const onMember = async (m: Member) => {
     // Sign-up was asked for in order to link a bank: Plaid opens as soon as the account exists.
+    const intent = pricingIntent.current;
+    pricingIntent.current = null;
     const linkNext = pendingLink.current;
     pendingLink.current = false;
     setMember(m);
@@ -468,6 +478,11 @@ export default function App() {
       for (const m of localMemory()) { try { await postJson("/api/me/prefs", { memory_add: m.text }); } catch { /* keep local */ } }
       try { localStorage.removeItem(MEMORY); } catch { /* ignore */ }
     }
+    if (intent === "interest") {
+      try { await postJson("/api/me/prefs", { plus_interest: true }); setPlusInterest(true); }
+      catch { notify(zh ? "未能保存开售提醒，可在账户内重试。" : "Couldn’t save the launch reminder. Try again from your account."); }
+    }
+    if (intent === "checkout") await goPlus("month");
     if (linkNext) {
       if (source?.kind !== "demo") await loadAccount();
       setBusy(null);
@@ -484,7 +499,7 @@ export default function App() {
     }
     await loadAccount();
   };
-  const doSignOut = async () => { ++loadSeq.current; await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
+  const doSignOut = async () => { setPlusInterest(false); ++loadSeq.current; await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
 
   const disconnectOne = async (index: number, name: string) => {
     ++loadSeq.current;
@@ -513,7 +528,9 @@ export default function App() {
     return (
       <TooltipProvider>
         <Onboarding member={member} canLink={!!plaid?.enabled} busy={busy} connecting={connecting} error={error}
-          plusInterested={plusInterest} onPlusInterest={() => { setPlusInterest(true); void savePrefs({ plus_interest: true }); }}
+          plusInterested={plusInterest} onPlusInterest={async () => {
+            try { await postJson("/api/me/prefs", {plus_interest:true}); setPlusInterest(true); } catch (err) { setError(err as ApiError); }
+          }}
           onDismiss={() => setError(null)}
           onCsv={importCsv} onLink={linkBank} onDemo={() => startDemo(personas[0]?.id ?? "maya")} onSignOut={doSignOut} />
       </TooltipProvider>
@@ -527,8 +544,8 @@ export default function App() {
         <Welcome personas={personas} plaid={plaid} busy={busy} error={error} onDismiss={() => setError(null)} onDemo={startDemo}
           linked={member ? 0 : saved.length} onResume={() => setAuthOpen({ mode: "signup", reason: LINK_REASON, reasonZh: LINK_REASON_ZH })} onForget={() => disconnect(true)}
           onLink={linkBank} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={importCsv}
-          member={member} accountsOn={accountsOn} onSignIn={() => setAuthOpen({ mode: "signin" })} onSignUp={() => setAuthOpen({ mode: "signup" })} onSignOut={doSignOut} />
-        {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
+          member={member} accountsOn={accountsOn} onPricing={(intent) => { pricingIntent.current = intent; setAuthOpen({ mode: "signup" }); }} onSignIn={() => setAuthOpen({ mode: "signin" })} onSignUp={() => setAuthOpen({ mode: "signup" })} onSignOut={doSignOut} />
+        {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; pricingIntent.current = null; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
       </TooltipProvider>
     );
   }
@@ -619,7 +636,11 @@ export default function App() {
           {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}
             accounts={<Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
               onShowTransactions={(id) => showTransactions({ account: id })} onSearchTxn={(q) => showTransactions({ query: q })} />}
-            transactions={<Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory} initialKind={activityKind as never} initialTxnId={activityTxn} onCloseTxn={() => setActivityTxn(null)}
+            transactions={<Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} onReview={src.kind === "account" ? async (key, reviewed) => {
+              const seq = ++loadSeq.current;
+              const next = await postJson<Overview>("/api/me/transaction-review", {key, reviewed});
+              if (seq === loadSeq.current) setData(next);
+            } : undefined} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory} initialKind={activityKind as never} initialTxnId={activityTxn} onCloseTxn={() => setActivityTxn(null)}
               onEdit={src.kind === "account" ? (edit) => savePrefs({ edit }) : undefined} onRule={src.kind === "account" ? (rule) => savePrefs({ rule }) : undefined}
               onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined, accountsOn ? "创建免费账户，给交易改名、重新分类、加备注。你的银行数据会跟过来。" : undefined)}
               onAsk={askAbout} />}
@@ -657,7 +678,7 @@ export default function App() {
           onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
           onDetails={() => { setReveal(null); setTab("plan/whatif"); }}
           onSignUp={member ? undefined : () => { pendingLink.current = true; track("link_intent", { signed_in: false, from: "reveal" }); signUp("Link your bank and this number becomes yours, with bills, taxes and a cushion already set aside. It keeps itself up to date.", "连接你的银行，这个数字就变成你自己的：账单、税和安全垫都已留好，之后自动更新。"); }} />
-        {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
+        {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; pricingIntent.current = null; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}
           onAsk={askAbout}
           onSearchTransactions={(q) => showTransactions({ query: q })}

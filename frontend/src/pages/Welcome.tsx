@@ -19,7 +19,7 @@ const LINE = "border-border";
 export default function Welcome(p: {
   linked: number; onResume: () => void; onForget: () => void; personas: Persona[]; plaid: PlaidStatus | null; busy: string | null; error: ApiError | null;
   onDismiss: () => void; onDemo: (id: string) => void; onLink: () => void; onSandbox: (id: string, name: string) => void; onCsv: (t: string) => void;
-  member: Member | null; accountsOn: boolean; onSignIn: () => void; onSignUp: () => void; onSignOut: () => void;
+  member: Member | null; accountsOn: boolean; onPricing: (intent: "checkout" | "interest") => void; onSignIn: () => void; onSignUp: () => void; onSignOut: () => void;
 }) {
   const [lang, setLang] = useState<Lang>(getAppLang);
   const c = COPY[lang];
@@ -204,14 +204,14 @@ export default function Welcome(p: {
                       {plan.items.map((it) => <li key={it} className="flex gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-foreground" strokeWidth={2.2} />{it}</li>)}
                     </ul>
                     {p.accountsOn && !p.member && (!hi || plusLive) && (
-                      <Button className="mt-6 h-10 rounded-full" variant={hi ? "default" : "outline"} onClick={p.onSignUp}>
+                      <Button className="mt-6 h-10 rounded-full" variant={hi ? "default" : "outline"} onClick={hi ? () => p.onPricing("checkout") : p.onSignUp}>
                         {hi ? c.pricing.get : c.pricing.start}
                       </Button>
                     )}
                     {p.accountsOn && !p.member && hi && !plusLive && (
                       // The pricing dead end is where the highest-intent visitors stand. A button that does nothing
                       // loses them; this one starts the free account that is the launch list's front door.
-                      <Button className="mt-6 h-10 rounded-full" variant="outline" data-testid="pricing-tellme" onClick={p.onSignUp}>
+                      <Button className="mt-6 h-10 rounded-full" variant="outline" data-testid="pricing-tellme" onClick={() => p.onPricing("interest")}>
                         {c.pricing.tellme}
                       </Button>
                     )}

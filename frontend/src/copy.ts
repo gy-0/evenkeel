@@ -65,7 +65,7 @@ const en = {
     },
     cancel: "Cancel in the app, in one tap. Your transaction CSV stays free.",
     soon: "Coming soon", soonNote: "Plus isn't on sale yet. Everything in Free works today.",
-    tellme: "Tell me when it opens",
+    tellme: "Register interest in Plus",
     start: "Start free", get: "Get Plus",
   },
   faq: {
@@ -145,7 +145,7 @@ const zh: typeof en = {
     },
     cancel: "在 App 里一键取消。流水 CSV 仍然免费。",
     soon: "即将开放", soonNote: "Plus 还没有开始销售。免费版的功能现在都能用。",
-    tellme: "开售时通知我",
+    tellme: "登记 Plus 意向",
     start: "免费开始", get: "开通 Plus",
   },
   faq: {
