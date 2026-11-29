@@ -58,7 +58,7 @@ def test_duplicate_bank_connect_removes_leaked_plaid_item(client, monkeypatch):
     fake_plaid(monkeypatch)
     removed = []
     monkeypatch.setattr(plaid, "accounts", lambda a: {"item": {"institution_id": "ins_same"}, "accounts": [
-        {"account_id": "acc-" + a[-1], "name": "Checking", "mask": "0001", "type": "depository", "subtype": "checking",
+        {"account_id": "acc-" + a[-1], "persistent_account_id": "shared-account", "name": "Checking", "mask": "0001", "type": "depository", "subtype": "checking",
          "balances": {"current": 1000.0, "available": 1000.0, "iso_currency_code": "USD"}}]})
     monkeypatch.setattr(plaid, "remove", lambda a: removed.append(a))
     sign_in(client)

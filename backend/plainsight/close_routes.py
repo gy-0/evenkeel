@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from . import clock, households, me, money, monthclose, plaid, store, synthetic
+from . import account_identity, clock, households, me, money, monthclose, plaid, store, synthetic
 from .auth import current_user
 from .errors import error
 
@@ -62,7 +62,7 @@ def _amount(value):
 
 
 def _cleaner(accounts):
-    tokens = {str(a[k]) for a in accounts for k in ('mask', 'account_id') if a.get(k)}
+    tokens = {str(a[k]) for a in accounts for k in ('mask', 'account_id', 'persistent_account_id') if a.get(k)}
     pattern = re.compile('|'.join(re.escape(x) for x in sorted(tokens, key=len, reverse=True))) if tokens else None
     def clean(s):
         return pattern.sub('[redacted]', s or '') if pattern else s or ''
@@ -72,31 +72,33 @@ def _cleaner(accounts):
 def stored_rows(items, prefs, today, plus):
     cov = monthclose.coverage(None if plus else me.FREE_DAYS)
     cutoff = (today - timedelta(days=me.FREE_DAYS)).isoformat()
-    seen, rows = set(), []
+    rows = []
     bank_counts = Counter()
-    for item in items:
+    for item, selection in zip(items, account_identity.stored_selections(items)):
         inst = item['institution']
         accts = (item.get('accounts') or {}).get('accounts') or []
         clean = _cleaner(accts)
         bank = clean(inst.get('name') or 'Unknown bank')
-        if inst.get('plaid_id') in seen:
-            continue  # same institution relinked; match the member overview's duplicate policy
+        if selection.duplicate:
+            continue
         bank_counts[bank] += 1
         if bank_counts[bank] > 1:
             bank += f' ({bank_counts[bank]})'
         if item['status'] == 'error':
             cov['stale_banks' if accts else 'missing_banks'].append(bank)
-        if inst.get('plaid_id') and (accts or item['status'] != 'error'):
-            seen.add(inst['plaid_id'])
+        if selection.possible_overlap:
+            cov['possible_overlap_banks'].append(bank)
         cov['syncing'] |= item['status'] == 'syncing'
         row_source = 'member_sandbox' if inst.get('synthetic') or plaid.env() == 'sandbox' else 'member_bank'
-        accounts = {a['account_id']: a for a in accts}
+        accounts = {a['account_id']: a for a in accts if a.get('account_id') and a['account_id'] not in selection.excluded}
         labels, counts = {}, Counter()
         for aid, acct in sorted(accounts.items()):
             label = clean(acct.get('name') or 'Account')
             counts[label] += 1
             labels[aid] = label if counts[label] == 1 else f'{label} ({counts[label]})'
         for key, raw in (item.get('transactions') or {}).items():
+            if raw.get('account_id') in selection.excluded:
+                continue
             day = raw.get('date')
             if not plus and monthclose.valid_date(day) and day < cutoff:
                 cov['truncated'] = True
@@ -145,7 +147,7 @@ def _member(request, month, export):
         return error(402, 'plan_limit', 'The month close package requires Plus.', zh={'message_zh':'月结文件包需要 Plus。'})
     today = clock.today()
     items = store.all_(select(store.items.c.institution, store.items.c.accounts, store.items.c.transactions,
-                              store.items.c.status).where(store.items.c.user_id == user['id']).order_by(store.items.c.created_at))
+                              store.items.c.status).where(store.items.c.user_id == user['id']).order_by(store.items.c.created_at, store.items.c.id))
     rows, cov = stored_rows(items, store.get_prefs(user['id']), today, plus)
     return _response(_project(rows, month, today, 'member', cov), export)
 

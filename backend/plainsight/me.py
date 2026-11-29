@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, or_, select, update
 
-from . import clock, config
+from . import account_identity, clock, config
 from . import ai, alerts, ask, billing, cards, enrich, money, plaid, store, vault
 from .auth import current_user, public_user
 from . import overview
@@ -45,7 +45,7 @@ def is_plus(u: dict) -> bool:
 def _meta(row: dict) -> dict:
     """The connection metadata the overview expects, without the access token."""
     i = row["institution"]
-    return {"item_id": row["id"], "i": i["id"], "inst": i.get("plaid_id"), "n": i["name"], "c": i.get("color"), "w": i.get("website"), "s": i.get("synthetic", False)}
+    return {"item_id": row["id"], "status": row["status"], "i": i["id"], "inst": i.get("plaid_id"), "n": i["name"], "c": i.get("color"), "w": i.get("website"), "s": i.get("synthetic", False)}
 
 
 def sync_item(row: dict) -> None:
@@ -107,7 +107,7 @@ def apply_edits(rows: list[dict], prefs: dict) -> None:
 
 def build(u: dict) -> dict:
     """The member's overview from stored data (no Plaid calls)."""
-    rows = store.all_(select(store.items).where(store.items.c.user_id == u["id"]).order_by(store.items.c.created_at))
+    rows = store.all_(select(store.items).where(store.items.c.user_id == u["id"]).order_by(store.items.c.created_at, store.items.c.id))
     prefs = store.get_prefs(u["id"])
     plus = is_plus(u)
     cutoff = (clock.today() - timedelta(days=FREE_DAYS)).isoformat()
@@ -187,14 +187,10 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
     """One overview from several banks' data. Each entry is (connection meta, (accounts response, (transactions, ready),
     recurring streams)) or (meta, exception) for a bank that failed; a broken bank never hides the others."""
     accounts, rows, insts, syncing, streams = [], [], [], False, []
-    seen_inst: set[str] = set()
-    for idx, (conn, res) in enumerate(fetched):
-        if conn and conn.get("inst") and conn["inst"] in seen_inst:
-            insts.append({"id": conn["i"], "name": conn["n"], "color": conn.get("c"), "synthetic": bool(conn.get("s")), "connection_index": idx,
-                          "accounts": 0, "duplicate": True})
-            continue
-        if conn and conn.get("inst") and not isinstance(res, Exception):
-            seen_inst.add(conn["inst"])
+    items = [{"institution": {"plaid_id": (conn or {}).get("inst"), "name": (conn or {}).get("n")},
+              "accounts": {} if isinstance(res, Exception) else res[0], "status": (conn or {}).get("status", "ok")}
+             for conn, res in fetched]
+    for idx, ((conn, res), selection) in enumerate(zip(fetched, account_identity.stored_selections(items))):
         base = {"id": conn["i"] if conn else f"invalid-{idx}", "name": conn["n"] if conn else "Unknown bank", "color": conn.get("c") if conn else None, "website": conn.get("w") if conn else None,
                 "synthetic": bool(conn and conn.get("s")), "connection_index": idx,
                 **({"logo": f"/api/bank-logo/{conn['inst']}"} if conn and plaid.BANK_ID.fullmatch(str(conn.get("inst") or "")) else {})}
@@ -203,7 +199,14 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
             insts.append({**base, "accounts": 0, "error": {"code": code, "message": str(res)}})
             continue
         acct_resp, (raw, ready), outflows = res
-        streams += outflows
+        if selection.duplicate:
+            insts.append({**base, "accounts": 0, "duplicate": True})
+            continue
+        if selection.possible_overlap:
+            base["possible_overlap"] = True
+        acct_resp = {**acct_resp, "accounts": [a for a in acct_resp.get("accounts", []) if a.get("account_id") and a["account_id"] not in selection.excluded]}
+        raw = [t for t in raw if t.get("account_id") not in selection.excluded]
+        streams += [s for s in outflows if s.get("account_id") not in selection.excluded]
         syncing = syncing or not ready
         a, t = money.from_plaid(acct_resp, raw)
         for x in a:
@@ -274,6 +277,7 @@ def my_connect(req: Connect, request: Request):
         return error(402, "plan_limit", f"The free plan links {FREE_BANKS} banks. Plus links as many as you have.")
     try:
         fresh_access: str | None = None
+        account_response = {}
         if req.sealed:
             conn = vault.unseal(req.sealed)
             if not isinstance(conn, dict) or not all(isinstance(conn.get(k), str) and conn.get(k) for k in ("a", "i", "n")):
@@ -287,16 +291,22 @@ def my_connect(req: Connect, request: Request):
                 public_token = plaid.sandbox_public_token(req.institution_id)
             access, item_id = plaid.exchange(public_token)
             fresh_access = access
-            inst_id = plaid.accounts(access).get("item", {}).get("institution_id")
+            account_response = plaid.accounts(access)
+            inst_id = account_response.get("item", {}).get("institution_id")
             inst = plaid.institution(inst_id)
             conn = {"a": access, "i": item_id, "inst": inst_id, "n": inst["name"], "c": inst["color"], "w": inst.get("url"), "s": synthetic}
-        if conn.get("inst") and any(e["institution"].get("plaid_id") == conn["inst"] for e in existing):
-            if fresh_access:
+        same_item = any(e["plaid_item_id"] == conn["i"] for e in existing)
+        if req.sealed and not same_item and existing:
+            account_response = plaid.accounts(conn["a"])
+        candidate = {"institution": {"plaid_id": conn.get("inst"), "name": conn["n"]}, "accounts": account_response, "status": "ok"}
+        if same_item or account_identity.stored_selections([*existing, candidate])[-1].duplicate:
+            # Never revoke an Item that is already serving the member's existing connection.
+            if fresh_access and not same_item:
                 try:
                     plaid.remove(fresh_access)
                 except plaid.PlaidError:
                     pass
-            return error(409, "already_linked", f"{conn['n']} is already linked.")
+            return error(409, "already_linked", "These accounts are already linked.", zh={"message_zh": "这些账户已经关联。"})
         row = {"id": store.new_id(), "user_id": u["id"], "plaid_item_id": conn["i"], "sealed": vault.seal(conn),
                "institution": {"id": conn["i"], "plaid_id": conn.get("inst"), "name": conn["n"], "color": conn.get("c"), "website": conn.get("w"), "synthetic": conn.get("s", False)},
                "status": "syncing", "created_at": time.time(), "transactions": {}}

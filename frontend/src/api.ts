@@ -63,7 +63,7 @@ export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: stri
 export type Overview = {
   corrections?: boolean;  // members may confirm and correct income
   as_of: string; currency: string;
-  institutions: { id: string; name: string; color: string | null; logo?: string | null; website?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; error?: { code: string; message: string };
+  institutions: { id: string; name: string; color: string | null; logo?: string | null; website?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; possible_overlap?: boolean; error?: { code: string; message: string };
     /** When this bank last answered (seconds), and set when it has stopped: its figures are from then. */
     synced_at?: number | null; stale?: { code: string } }[];
   accounts: Account[];

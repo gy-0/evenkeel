@@ -27,7 +27,7 @@ def valid_date(value):
 
 
 def coverage(history_days=None):
-    return dict(truncated=False, syncing=False, stale_banks=[], missing_banks=[], history_days=history_days,
+    return dict(truncated=False, syncing=False, stale_banks=[], missing_banks=[], possible_overlap_banks=[], history_days=history_days,
                 excluded_count=0, undated_count=0, scope='available_ledger_only')
 
 
@@ -131,6 +131,8 @@ Review unclassified and excluded rows. Rows without reliable account, amount, cu
 First / last visible activity (across all months): {cov['first_date']} / {cov['last_date']}
 History window (days): {cov['history_days'] or 'stored history only'}. History truncated: {cov['truncated']}.
 Sync in progress: {cov['syncing']}. Stale banks: {len(cov['stale_banks'])}. Unavailable banks: {len(cov['missing_banks'])}.
+Possible account overlap: {len(cov.get('possible_overlap_banks', []))} bank connections. If flagged, totals may count an account twice.
+若多个登录可能包含同一账户，合计可能重复计入，请与银行核对。
 Selected month excluded rows: {cov['excluded_count']}. Undated rows not assignable to any month: {cov['undated_count']}.
 Spreadsheet formula-like text is prefixed with an apostrophe. Keep these files private.
 
