@@ -4,7 +4,7 @@
 
 **Afternoon round (shipped, ~12:15):** first-party funnel `POST /api/funnel` — anonymous daily counts of a closed event set (no ids, no amounts), because the PostHog key never landed. Frontend `track()` fires it in parallel with the dormant PostHog path; owner readout at `/pulse` (sign-in required). New events: `match_page`, `best_page`, `detail_page`, `match_run`, `match_shared`. Conversion plumbing: `/?signup` deep-opens registration; matcher "start free" deep-links into it; landing hero + Onboarding offer the matcher as a no-bank value path; schema.org FAQPage on every card detail page; pricing copy names "push alerts" exactly as the gate gates them. `create_all` hardened against the serverless race. Tests now: backend 807 passed + 4 skipped, e2e 194.
 
-**Where things are.** The working branch is `feat/card-recommender` (NOT main — production deploys ship the working tree directly via `vercel deploy --prod`). Production health green. Tests: backend 803 passed (+4 skipped), frontend e2e 191, ruff and check-architecture clean.
+**Where things are.** The working branch is `main` (NOT main — production deploys ship the working tree directly via `vercel deploy --prod`). Production health green. Tests: backend 803 passed (+4 skipped), frontend e2e 191, ruff and check-architecture clean.
 
 **Shipped on 2026-11-29 (monetization + acquisition day, owner goal window ~10h):**
 - The credit card surface is the acquisition engine: public matcher `/cards` (no account; shareable URLs encode the query), 64 per-card terms pages `/cards/<id>`, 44 comparison pages `/cards/best/<bucket>` (adjustable amounts, live-recomputed), all bilingual. Server-injected per-route OG meta in `app.py`'s catchall (crawlers never run JS). sitemap.xml 160 URLs; llms.txt documents the matcher's URL grammar for AI search.
@@ -356,6 +356,10 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - **IntersectionObserver visibility gates need hysteresis.** AskDemo's typewriter froze mid-word because threshold 0.2 flapped under layout shift. The pattern now in the code: enter at ratio ≥ 0.12, exit only at ratio 0 — reuse it anywhere else visibility gates playback.
 - **The matcher chunk is prefetched on `/cards` routes** (parallel with boot); it's 14KB and every shared link depends on it.
 - Measured after the round: shared matcher link cold 9.0s → **2.2s**; warm reload **0.26s**.
+
+## Branch state (Nov 29, afternoon)
+
+**Everything is on `main` now.** The feature branch era ended when `feat/card-recommender` (56 commits: card engine, what-if, funnel, pulse, performance round) fast-forwarded into `main` and all stale branches (polish/*, claude/*, devin/*, arch/entropy) — every one fully merged — were deleted local and remote. Work directly on `main`, commit, push, deploy.
 
 ## Overnight product pass (Nov 25)
 
