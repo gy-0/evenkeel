@@ -176,7 +176,7 @@ def export_rows(user_id: str, month: str, overview: dict) -> list[dict]:
 
 @router.get("")
 def read_month(month: str, request: Request):
-    u = me._user(request)
+    u = me.signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month) or month.startswith("0000"):
@@ -191,7 +191,7 @@ def read_month(month: str, request: Request):
 
 @router.put("")
 def put_ref(body: Reference, request: Request):
-    u = me._user(request)
+    u = me.signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     try:
@@ -229,7 +229,7 @@ def put_ref(body: Reference, request: Request):
 
 @router.delete("")
 def remove_ref(body: Key, request: Request):
-    u = me._user(request)
+    u = me.signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     store.run(

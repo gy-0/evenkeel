@@ -34,7 +34,7 @@ FREE_DAYS = 90
 FREE_ASKS = 10
 
 
-def _user(request: Request) -> dict | None:
+def signed_in_member(request: Request) -> dict | None:
     return current_user(request) if store.configured() else None
 
 
@@ -236,13 +236,13 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
 def me(request: Request):
     if not store.configured():
         return {"user": None, "accounts_enabled": False}
-    u = _user(request)
+    u = signed_in_member(request)
     return {"user": public_user(u) if u else None, "accounts_enabled": True}
 
 
 @router.get("/api/me/overview")
 def my_overview(request: Request):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in to see your accounts.")
     return build(u)
@@ -250,7 +250,7 @@ def my_overview(request: Request):
 
 @router.post("/api/me/sync")
 def my_sync(request: Request):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in to see your accounts.")
     if not MANUAL_SYNC_LIMIT.allow(u["id"]):
@@ -269,7 +269,7 @@ class Connect(BaseModel):
 
 @router.post("/api/me/connect")
 def my_connect(req: Connect, request: Request):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     existing = store.all_(select(store.items).where(store.items.c.user_id == u["id"]))
@@ -336,7 +336,7 @@ def _revoke_item(row: dict) -> list[str]:
 
 @router.delete("/api/me/items/{item_id}")
 def my_remove(item_id: str, request: Request):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     r = store.one(select(store.items).where(store.items.c.user_id == u["id"], or_(store.items.c.id == item_id, store.items.c.plaid_item_id == item_id)))
@@ -354,7 +354,7 @@ class TransactionReview(BaseModel):
 
 @router.post("/api/me/transaction-review")
 def my_transaction_review(req: TransactionReview, request: Request):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     o = build(u)
@@ -386,7 +386,7 @@ class Prefs(BaseModel):
 
 @router.post("/api/me/prefs")
 def my_prefs(req: Prefs, request: Request):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     p = store.get_prefs(u["id"])
@@ -479,7 +479,7 @@ class MyAsk(BaseModel):
 
 @router.get("/api/me/funnel")
 def my_funnel(request: Request, days: int = 30):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     allowed = {uid.strip() for uid in (config.get("PLAINSIGHT_OPERATOR_IDS") or "").split(",") if uid.strip()}
@@ -490,7 +490,7 @@ def my_funnel(request: Request, days: int = 30):
 
 @router.post("/api/me/ask")
 def my_ask(req: MyAsk, request: Request):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     o = build(u)
@@ -506,7 +506,7 @@ def my_ask(req: MyAsk, request: Request):
 
 @router.delete("/api/me")
 def delete_me(request: Request):
-    u = _user(request)
+    u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     # A paid plan is cancelled first, from Settings, while there is still an account to manage it from: deleting an

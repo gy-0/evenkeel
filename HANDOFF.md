@@ -10,7 +10,13 @@ The product is the **one place to check your connected accounts**. The default h
 - Next validation: with five multi-bank US/Canadian households, time “find total cash, identify the account behind a charge, find its latest sync” against their existing routine. Ask what would make them use it next week. Offer longer history, saved review rules and scheduled summaries as *paid hypotheses*, not features or revenue already proven. Measure voluntary return and paid conversion separately from applications.
 - Partner onboarding, KYC/tax forms, affiliate acceptance and commercial terms remain owner/partner actions. No payment movement, fictitious transfer receipts or changes to production bank keys.
 
-## Start here (2026-11-30, 01:20): latest state — read this first, successor agent
+## Month close: the commercial release track
+
+Keep checking balances and exporting the ordinary transaction CSV free. The paid job is closing a month across several accounts, not looking at a dashboard. The home link and pricing sample open the bilingual three-step studio. Review by native currency; transfers and credit card settlements do not count as earned income or spending. A member's statement reference is explicit and editable. A matching estimate is not verification of every transaction. Stale, missing or possibly overlapping links have no clean verdict. Actual member ZIPs require a verified Plus entitlement. They include a printable offline worksheet, CSVs and saved statement checks when present. Demos remain clearly synthetic; sharing a card invitation never shares a ledger.
+
+Release check: after tests and before promoting, run `python3 scripts/verify_close.py <deployment-origin>` and open the pricing sample link on mobile. Check both currencies, download, and confirm anonymous member endpoints deny access. The funnels in `docs/plans/operator-funnel.md` distinguish demo and member work; neither intent nor a download establishes revenue. A real household completing its second month, a paid invoice, and reconciliation against the provider's ledger are stronger evidence than test counts. Do not seed production with synthetic conversions. User is registering affiliates separately. Do not enable checkout without verifiable webhooks or touch production secrets.
+
+## Historical handoff (2026-11-30, 01:20): latest state — read this first, successor agent
 
 **Everything is committed, pushed to `main` and deployed** (CLI deploy, `vercel deploy --prod --yes` — the GitHub
 connector does NOT auto-deploy pushes; deploy manually every time). Production verified: `/api/health` shows

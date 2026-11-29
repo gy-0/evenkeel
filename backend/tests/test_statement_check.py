@@ -1,3 +1,7 @@
+import csv
+import io
+from zipfile import ZipFile
+
 from sqlalchemy import select, update
 
 from plainsight import statement_check, store
@@ -46,6 +50,26 @@ def test_explicit_scoped_reference_lifecycle(client, monkeypatch):
     store.delete_user(other)
     store.delete_user(owner)
     assert not store.all_(select(store.statement_refs))
+
+
+def test_paid_download_contains_only_owners_explicit_statement_checks(client, monkeypatch):
+    fake_plaid(monkeypatch)
+    sign_in(client, plan="plus")
+    client.post("/api/me/connect", json={"institution_id":"ins_109508"}).raise_for_status()
+    checking = client.get(URL, params={"month":"2025-11"}).json()["accounts"][0]
+    key = {k: checking[k] for k in ("item_id", "account_id", "currency")}
+    client.put(URL, json={**key, "day":"2025-11-11", "cents":-12345}).raise_for_status()
+    def records():
+        response = client.get("/api/me/month-close/export?month=2025-11")
+        response.raise_for_status()
+        with ZipFile(io.BytesIO(response.content)) as z:
+            if "statement-checks.csv" not in z.namelist():
+                return []
+            return list(csv.DictReader(io.StringIO(z.read("statement-checks.csv").decode("utf-8-sig"))))
+    rows = records()
+    assert len(rows) == 1 and rows[0]["statement_cents"] == "-12345" and checking["item_id"] not in str(rows)
+    sign_in(client, plan="plus")
+    assert records() == []
 
 
 def test_projection_for_member_export_and_screen(client, monkeypatch):
