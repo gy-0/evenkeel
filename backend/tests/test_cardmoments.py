@@ -52,3 +52,19 @@ def test_every_moment_is_bilingual():
     for m in ms:
         assert m["title_en"] and m["title_zh"]
     assert len(ms) <= 2
+
+
+def test_the_interest_truth_speaks_first_and_replaces_reward_moments():
+    """M3: a household paying interest hears the truth about it — the moment we don't sell."""
+    o = _overview(foregone=40000, interest=30000)
+    ms = cardmoments.moments(o, as_of=date(2026, 11, 29))
+    assert ms and ms[0]["kind"] == "interest_first"
+    assert "$300" in ms[0]["title_en"]
+    assert "利息" in ms[0]["title_zh"]
+    # and it remembers the future reward value
+    assert "$400" in ms[0]["detail_en"]
+
+
+def test_trivial_interest_does_not_trigger_the_truth():
+    ms = cardmoments.moments(_overview(foregone=40000, interest=1000), as_of=date(2026, 11, 29))
+    assert not [m for m in ms if m["kind"] == "interest_first"]

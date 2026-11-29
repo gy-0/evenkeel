@@ -195,7 +195,7 @@ export type SafeSettings = { tax?: { self_employed: boolean; rate_pct: number };
 
 /** One card's value on the household's real spending: rewards minus fees, in integer cents. */
 export type CardMoment = {
-  kind: "expiring_bonus" | "foregone";
+  kind: "expiring_bonus" | "foregone" | "interest_first";
   card_id: string; card_name: string; value_cents: number; days_left?: number;
   title_en: string; title_zh: string; detail_en: string; detail_zh: string;
 };
