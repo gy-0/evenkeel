@@ -233,7 +233,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
   const ticks = chartData.filter((r) => r.m % tickStep === 0).map((r) => r.label);
   const config = {
     baseline: { label: zh ? "维持最低还款" : "Minimum payments", color: "var(--muted-foreground)" },
-    accelerated: { label: zh ? `每月多还 ${money(extraDollars * 100, cur)}` : `With +${money(extraDollars * 100, cur)}/mo`, color: "var(--foreground)" },
+    accelerated: { label: zh ? `每月多还 ${money(extraDollars * 100, cur)}` : `With +${money(extraDollars * 100, cur)}/mo`, color: "var(--chart-1)" },
   } satisfies ChartConfig;
 
   return (
@@ -291,7 +291,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
             <AreaChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
               <defs>
                 <linearGradient id="debt-fast" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-accelerated)" stopOpacity={0.12} />
+                  <stop offset="0%" stopColor="var(--color-accelerated)" stopOpacity={0.18} />
                   <stop offset="100%" stopColor="var(--color-accelerated)" stopOpacity={0} />
                 </linearGradient>
               </defs>
@@ -299,8 +299,16 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
               <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} ticks={ticks} interval={0} tickFormatter={axisMonth} />
               <YAxis width={54} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, cur)} />
               {moneyTooltip(config, cur)}
+              {/* The wedge between the two lines is the entire point of this tool: the months and interest
+                  the extra payment saves. Layer order builds it: the accelerated line's own soft tint first,
+                  then the baseline filled positive-green down to zero, then an opaque paper fill under the
+                  accelerated line cuts the green away everywhere below it — what survives is exactly the
+                  wedge, money gained, per the house colour semantics. The two strokes draw last, on top. */}
+              <Area dataKey="baseline" type="monotone" stroke="none" fill="var(--positive)" fillOpacity={0.12} isAnimationActive={false} legendType="none" tooltipType="none" />
+              <Area dataKey="accelerated" type="monotone" stroke="none" fill="var(--card)" fillOpacity={1} isAnimationActive={false} legendType="none" tooltipType="none" />
+              <Area dataKey="accelerated" type="monotone" stroke="none" fill="url(#debt-fast)" isAnimationActive={false} legendType="none" tooltipType="none" />
               <Area dataKey="baseline" type="monotone" stroke="var(--color-baseline)" strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="4 4" fill="none" isAnimationActive={false} />
-              <Area dataKey="accelerated" type="monotone" stroke="var(--color-accelerated)" strokeWidth={2} fill="url(#debt-fast)" isAnimationActive={false} />
+              <Area dataKey="accelerated" type="monotone" stroke="var(--color-accelerated)" strokeWidth={2.2} fill="none" isAnimationActive={false} />
             </AreaChart>
           </ChartContainer>
           <ChartKey solid={config.accelerated.label} dashed={config.baseline.label} note={zh ? "横轴：月" : undefined} />
@@ -355,10 +363,14 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
   const baseNw = d.net_worth.net_cents;
   const baseCash = d.cash.available_cents;
 
+  // The sandbox opens mid-story: the sabbatical stress test is preloaded so the first screen shows two
+  // diverging lines and a real answer instead of an empty overlap. It is the universal question — "what
+  // if the money stopped for a while" — and the reset pill is right there. Preloading it is not usage,
+  // so the analytics event still waits for the visitor's own hand.
   const [incomePct, setIncomePct] = useState(0);
   const [fixedDelta, setFixedDelta] = useState(0); // dollars/month
   const [oneTime, setOneTime] = useState(0); // dollars
-  const [gapMonths, setGapMonths] = useState(0);
+  const [gapMonths, setGapMonths] = useState(3);
   const [trimFlexPct, setTrimFlexPct] = useState(0);
 
   type Scenario = { incomePct?: number; fixedDelta?: number; oneTime?: number; gapMonths?: number; trimFlexPct?: number };
@@ -411,7 +423,7 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
 
   const config = {
     baseline: { label: zh ? "维持现状" : "Current path", color: "var(--muted-foreground)" },
-    scenario: { label: zh ? "调整后轨迹" : "New scenario", color: "var(--foreground)" },
+    scenario: { label: zh ? "调整后轨迹" : "New scenario", color: "var(--chart-1)" },
   } satisfies ChartConfig;
   const changed = incomePct !== 0 || fixedDelta !== 0 || oneTime !== 0 || gapMonths !== 0 || trimFlexPct !== 0;
 

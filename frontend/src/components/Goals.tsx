@@ -11,7 +11,10 @@ import { cn } from "@/lib/utils";
  * line for where the month's pace lands; suggestions as tiles; asking for a goal uses Ask's rainbow.
  * Every figure comes from the server's goal progress.
  */
-const TONE = { over: "var(--negative)", at_risk: "var(--warning)", on_track: "var(--acc)" } as const;
+/* "On track" is the household doing something right — it earns the positive green, the same language
+   Home's needs-you amounts already speak. Only alarm states were coloured before, which meant the ring
+   punished attention and never rewarded it. */
+const TONE = { over: "var(--negative)", at_risk: "var(--warning)", on_track: "var(--positive)" } as const;
 
 export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, onAsk, className }: {
   goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string;

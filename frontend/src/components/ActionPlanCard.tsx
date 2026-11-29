@@ -34,6 +34,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
   const plan = d.review?.actions;
   if (!plan?.items.length) return null;
   const items = limit ? plan.items.slice(0, limit) : plan.items;
+  const maxYearly = Math.max(...items.map((a) => a.yearly_cents), 1);
   return (
     <section aria-label={zh ? "下一步最省钱的行动" : "Next best money moves"} className={cn("surface overflow-hidden", className)}>
       <div className="grid gap-5 px-5 pb-5 pt-6 sm:grid-cols-[1fr_auto] sm:items-end sm:px-7">
@@ -45,7 +46,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
         </div>
         <div className="sm:text-right">
           <p className="text-[13px] text-muted-foreground">{zh ? "一年可能的影响" : "Potential yearly impact"}</p>
-          <p className="tnum mt-1 font-display text-[44px] leading-none">{money(plan.total_yearly_cents, d.currency)}</p>
+          <p className="tnum mt-1 font-display text-[44px] leading-none text-positive">{money(plan.total_yearly_cents, d.currency)}</p>
         </div>
       </div>
 
@@ -63,7 +64,15 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
                   <span className="mt-1 block max-w-3xl text-sm leading-6 text-muted-foreground">{zh ? a.detail_zh : a.detail}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-3">
-                  <span className="tnum whitespace-nowrap text-[15px] font-semibold">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">/{zh ? "年" : "yr"}</span></span>
+                  <span className="flex flex-col items-end gap-1.5">
+                    {/* Money the household stands to gain is money in — the one green, as Home already speaks it. */}
+                    <span className="tnum whitespace-nowrap text-[15px] font-semibold text-positive">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">/{zh ? "年" : "yr"}</span></span>
+                    {/* The bar under the amount is the ranking made visible: $872 against $60 is a length
+                        difference before it is a number, and length is read by people who don't read. */}
+                    <span className="h-[3px] w-20 overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
+                      <span className="block h-full rounded-full bg-positive/70" style={{ width: `${Math.max(6, (a.yearly_cents / maxYearly) * 100)}%` }} />
+                    </span>
+                  </span>
                   <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </span>
               </MorphingDialogTrigger>
