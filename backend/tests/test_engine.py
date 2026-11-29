@@ -105,6 +105,8 @@ def test_csv_roundtrip_matches_demo_numbers():
     assert r["paycheck"]["amount_cents"] == d["paycheck"]["amount_cents"]
 
 
+
+
 def test_amounts_decimal_comma_and_unicode_minus():
     assert csvimport.parse_amount("500,00", ",") == 50000
     assert csvimport.parse_amount("1 234,56", ",") == 123456

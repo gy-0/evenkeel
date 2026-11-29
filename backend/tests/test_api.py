@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi.testclient import TestClient
 
 from plainsight.app import app
@@ -11,6 +13,20 @@ def test_demo_and_errors():
     assert r.status_code == 200 and r.json()["cash"]["safe"]["cents"] is not None
     r = client.post("/api/overview", json={"source": "csv", "csv_text": "hello"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "csv_invalid"
+
+def test_csv_account_links_to_its_institution():
+    # The sidebar sums accounts per institution: an account without institution_id falls out of every
+    # group and the "CSV import" chip reads $0 even when the import carries a balance.
+    from plainsight import csvimport, synthetic
+
+    txns = synthetic.generate("diego", date(2026, 11, 15))
+    r = client.post("/api/overview", json={"source": "csv", "csv_text": csvimport.sample_csv(txns)})
+    assert r.status_code == 200
+    body = r.json()
+    acct = body["accounts"][0]
+    assert acct["institution_id"] == "csv"
+    assert acct["institution_id"] in {i["id"] for i in body["institutions"]}
+    assert acct["balance_cents"] > 0
     r = client.post("/api/overview", json={"source": "demo", "persona_id": "nobody"})
     assert r.status_code == 400
     assert client.post("/api/analyze", json={"source": "demo", "persona_id": "maya"}).status_code in (404, 405)   # retired (owner, 2026-11-28)

@@ -477,7 +477,9 @@ def build_overview(req: OverviewRequest, limit_key: str = "anon") -> dict | JSON
             txns, notes, meta = csvimport.parse(req.csv_text or "")
             currency = "CAD" if meta.get("currency") == "CAD" else "USD"
             bal = next((t.balance_cents for t in reversed(txns) if t.balance_cents is not None), None)
-            acct = {"id": "csv", "name": "Imported account", "mask": None, "type": "depository", "subtype": "checking",
+            # institution_id links the account to the "CSV import" institution: without it the sidebar's
+            # per-institution totals filter it out and the chip reads $0 even though the import has a balance.
+            acct = {"id": "csv", "institution_id": "csv", "name": "Imported account", "mask": None, "type": "depository", "subtype": "checking",
                     "balance_cents": bal if bal is not None else 0, "available_cents": None, "limit_cents": None, "currency": currency}
             rows = []
             for t in txns:
