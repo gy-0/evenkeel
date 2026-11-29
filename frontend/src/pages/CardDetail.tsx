@@ -83,7 +83,7 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
                 {zh ? `${t.welcome.months} 个月内消费满 ${money(t.welcome.spend_cents, cur)}` : `after ${money(t.welcome.spend_cents, cur)} of spending in ${t.welcome.months} months`}
               </span>
             </p>
-            {t.welcome.note && <p className="mt-1.5 text-sm text-muted-foreground">{t.welcome.note}</p>}
+            {t.welcome.note && <p className="mt-1.5 text-sm text-muted-foreground">{(zh && t.welcome.note_zh) ? t.welcome.note_zh : t.welcome.note}</p>}
             {t.welcome.fee_waived_year1 && <p className="mt-1.5 text-sm text-positive">{zh ? "首年免年费。" : "First-year fee waived."}</p>}
           </section>
         )}
@@ -96,7 +96,7 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
                 <span className="tnum w-14 shrink-0 text-lg font-medium">{pct(e.rate_pct)}</span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-medium">{zh ? BUCKET_LABEL[e.bucket]?.zh ?? e.bucket : BUCKET_LABEL[e.bucket]?.en ?? e.bucket}</p>
-                  {e.note && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{e.note}</p>}
+                  {e.note && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{(zh && e.note_zh) ? e.note_zh : e.note}</p>}
                   {e.cap_annual_cents != null && (
                     <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-[var(--warning)]">
                       <ShieldAlert className="size-3.5" />
@@ -122,8 +122,8 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
           <section className="mt-8">
             <h2 className="font-display text-2xl">{zh ? "值得知道的细节" : "The fine print that matters"}</h2>
             <div className="mt-4 space-y-3">
-              {t.notes && <p className="rounded-2xl border bg-card px-5 py-4 text-[15px] leading-relaxed">{t.notes}</p>}
-              {t.exclusions && <p className="rounded-2xl border border-dashed px-5 py-4 text-[14px] leading-relaxed text-muted-foreground">{t.exclusions}</p>}
+              {t.notes && <p className="rounded-2xl border bg-card px-5 py-4 text-[15px] leading-relaxed">{(zh && t.notes_zh) ? t.notes_zh : t.notes}</p>}
+              {t.exclusions && <p className="rounded-2xl border border-dashed px-5 py-4 text-[14px] leading-relaxed text-muted-foreground">{(zh && t.exclusions_zh) ? t.exclusions_zh : t.exclusions}</p>}
             </div>
           </section>
         )}

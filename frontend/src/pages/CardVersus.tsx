@@ -173,10 +173,10 @@ export default function CardVersus({ lang, pair }: { lang: "en" | "zh"; pair: [s
           {[a, b].map((c) => (
             <div key={c.id} className="rounded-2xl border bg-card p-5">
               <p className="text-[13.5px] font-semibold">{c.name}</p>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{c.notes}</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{(zh && c.notes_zh) ? c.notes_zh : c.notes}</p>
               {c.exclusions && (
                 <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
-                  <span className="font-medium text-foreground/80">{zh ? "注意：" : "Watch out: "}</span>{c.exclusions}
+                  <span className="font-medium text-foreground/80">{zh ? "注意：" : "Watch out: "}</span>{(zh && c.exclusions_zh) ? c.exclusions_zh : c.exclusions}
                 </p>
               )}
             </div>

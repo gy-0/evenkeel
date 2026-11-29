@@ -18,7 +18,12 @@ from __future__ import annotations
 
 from datetime import date
 
+from .cards_zh import BT_NOTES_ZH, EARN_NOTES_ZH, EXCLUSIONS_ZH, NEWCOMER_NOTES_ZH, NOTES_ZH, WELCOME_NOTES_ZH
+from .explain import money as fmt_money
 from .money import NEUTRAL, counts_as_flow, is_card_payment, mean_cents
+
+# NEWCOMER_NOTES_ZH and friends are re-exported here as module attributes: the tables moved to cards_zh.py,
+# and importers that already reach for cards.NEWCOMER_NOTES_ZH keep working.
 
 BUCKETS = ("groceries", "dining", "gas", "transit", "travel", "streaming", "entertainment", "shopping", "drugstore", "rent", "other")
 BUCKET_NAMES = {
@@ -216,7 +221,8 @@ def value_card(card: dict, monthly: dict[str, int], as_of: date | None = None) -
             rate = card["base_rate_pct"]
             reward = spend_yr * rate / 100.0
         yearly_rewards += reward
-        by_bucket[b] = {"spend_annual_cents": spend_yr, "rate_pct": round(rate, 2), "reward_annual_cents": int(round(reward))}
+        by_bucket[b] = {"spend_annual_cents": spend_yr, "rate_pct": round(rate, 2), "reward_annual_cents": int(round(reward)),
+                        "cap_annual_cents": cap if entries and cap and spend_yr > cap else None}
     rewards_cents = int(round(yearly_rewards * scale))
     fee = card["annual_fee_cents"]
     yearly = rewards_cents - fee
@@ -256,18 +262,35 @@ def _top_bucket_reason(by_bucket: dict[str, dict], base_rate: float) -> tuple[st
             continue
         if best is None or r["reward_annual_cents"] > best[1]["reward_annual_cents"]:
             best = (b, r)
-    return (best[0], best[1]["rate_pct"]) if best else None
+    return (best[0], best[1]["rate_pct"], best[1].get("cap_annual_cents")) if best else None
 
 
-NEWCOMER_NOTES_ZH = {
-    "capital-one-platinum-secured": "押金卡：$49/$99/$200 押金起，按时还款可升回普通卡并退押金。无年费，无需美国信用记录以外的额外条件——是建立信用最稳的第一步。",
-    "capital-one-quicksilver-secured": "押金卡但消费有 1.5% 返现，押金 $200 起。攒信用同时还能拿点回报。",
-    "discover-it-secured": "押金 $49/$99/$200 起，所有消费至少 1% 返现，第一年返现翻倍。2026 年 10 月起由 Capital One 发行。",
-    "zolve-classic": "唯一不需要 SSN 的卡：护照 + 签证 + I-20 就能办，专门服务赴美留学生和工作者。",
-    "scotiabank-gold-amex": "StartRight 新移民项目（0-5 年永久居民、留学生、工签）：无需加拿大信用记录，额度最高 $15,000，可用 Nova Credit 翻译母国信用——但注意这张卡不在 StartRight 主推列表里。",
-    "scotiabank-passport-visa-infinite": "StartRight 项目主推卡之一：新移民无需加拿大信用记录可申请，免外币手续费。",
-    "scotia-momentum-visa-infinite": "有 StartRight 通道但一般需要已有加拿大信用记录。",
-}
+def earn_terms_zh(card: dict) -> list[dict]:
+    """The card's earn rows with a parallel Chinese fine-print note attached to each line that has one.
+    Copies rather than mutates: the catalogue dicts are the issuer-fact record and stay English-only.
+    The translation table is positional within each bucket because a card can earn in the same bucket
+    at several tiers (the Sapphire cards carry three travel rows)."""
+    zh = EARN_NOTES_ZH.get(card["id"]) or {}
+    rows = []
+    used: dict[str, int] = {}
+    for e in card.get("earn") or []:
+        row = dict(e)
+        bucket_notes = zh.get(e["bucket"]) or []
+        position = used.get(e["bucket"], 0)
+        used[e["bucket"]] = position + 1
+        if position < len(bucket_notes) and bucket_notes[position]:
+            row["note_zh"] = bucket_notes[position]
+        rows.append(row)
+    return rows
+
+
+def welcome_terms_zh(card: dict) -> dict | None:
+    """The card's welcome offer with its Chinese fine-print note attached, or the offer unchanged."""
+    w = card.get("welcome")
+    if not w:
+        return None
+    note_zh = WELCOME_NOTES_ZH.get(card["id"], "")
+    return {**w, "note_zh": note_zh} if note_zh else w
 
 
 def clean_profile(raw: dict | None) -> dict | None:
@@ -349,9 +372,15 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
         top = _top_bucket_reason(v["buckets"], card["base_rate_pct"])
         reason_en = reason_zh = ""
         if top:
-            b, rate = top
+            b, rate, cap = top
             reason_en = f"your {BUCKET_NAMES[b]} spending earns {rate:g}%"
             reason_zh = f"你的{BUCKET_NAMES_ZH[b]}消费返现 {rate:g}%"
+            if cap:
+                # The headline rate ends at the cap and this household's spending runs past it — the sentence
+                # must carry that, or it reads like a promise the card never makes.
+                cap_m = fmt_money(cap // 12, "CAD" if country == "ca" else "USD")
+                reason_en += f", up to {cap_m}/month"
+                reason_zh += f"，上限每月 {cap_m}"
         # Plausibility: a declared thin file shouldn't be pointed at premium cards, and an income requirement the
         # household's deposits don't meet is flagged rather than silently ignored.
         ineligible = []
@@ -368,10 +397,11 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
             **v,
             "reason_en": reason_en, "reason_zh": reason_zh,
             "fee_waived_year1": bool(card.get("welcome") and card["welcome"].get("fee_waived_year1")),
-            "welcome": card.get("welcome"),
-            "notes": card.get("notes") or "", "newcomer_notes": card.get("newcomer_notes") or "",
+            "welcome": welcome_terms_zh(card),
+            "notes": card.get("notes") or "", "notes_zh": NOTES_ZH.get(card["id"], ""),
+            "newcomer_notes": card.get("newcomer_notes") or "",
             "newcomer_notes_zh": NEWCOMER_NOTES_ZH.get(card["id"], ""),
-            "exclusions": card.get("exclusions") or "",
+            "exclusions": card.get("exclusions") or "", "exclusions_zh": EXCLUSIONS_ZH.get(card["id"], ""),
             "logo": f"/api/logo/{card['domain']}" if card.get("domain") else None,
             "website": f"https://{card['domain']}" if card.get("domain") else None,
             # The apply pipe: referral or affiliate link when the catalogue has one, the issuer's plain
@@ -414,6 +444,7 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
                     "intro_months": months, "fee_pct": offer["fee_pct"], "fee_cents": fee,
                     "savings_cents": net,
                     "note": offer.get("note") or "",
+                    "note_zh": BT_NOTES_ZH.get(card["id"], ""),
                     "logo": f"/api/logo/{card['domain']}" if card.get("domain") else None,
                     "apply_url": apply_url_for(card),
                 }

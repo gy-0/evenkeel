@@ -533,8 +533,11 @@ def wallet_catalogue(country: str):
     """Send public earn terms in bulk so a visitor's wallet and purchase never leave the page."""
     if country not in ("us", "ca"):
         return error(404, "unknown_market", "No catalogue for that market.")
-    fields = ("id", "name", "earn", "base_rate_pct", "reward_kind", "point_value_cents", "notes")
-    return [{key: card.get(key) for key in fields} for card in cards.cards_for(country)]
+    fields = ("id", "name", "base_rate_pct", "reward_kind", "point_value_cents")
+    return [{**{key: card.get(key) for key in fields},
+             "earn": cards.earn_terms_zh(card),
+             "notes": card.get("notes") or "", "notes_zh": cards.NOTES_ZH.get(card["id"], "")}
+            for card in cards.cards_for(country)]
 
 
 @app.get("/api/cards/terms/{card_id}")
@@ -550,10 +553,12 @@ def card_terms(card_id: str):
                     "reward_kind": c["reward_kind"], "credit_tier": c["credit_tier"], "base_rate_pct": c["base_rate_pct"],
                     "point_value_cents": c.get("point_value_cents"),
                     "min_income_cents": c.get("min_income_cents"),
-                    "earn": c.get("earn") or [],
-                    "welcome": c.get("welcome"),
-                    "notes": c.get("notes") or "", "exclusions": c.get("exclusions") or "",
+                    "earn": cards.earn_terms_zh(c),
+                    "welcome": cards.welcome_terms_zh(c),
+                    "notes": c.get("notes") or "", "notes_zh": cards.NOTES_ZH.get(c["id"], ""),
+                    "exclusions": c.get("exclusions") or "", "exclusions_zh": cards.EXCLUSIONS_ZH.get(c["id"], ""),
                     "newcomer_notes": c.get("newcomer_notes") or "",
+                    "newcomer_notes_zh": cards.NEWCOMER_NOTES_ZH.get(c["id"], ""),
                     "logo": f"/api/logo/{c['domain']}" if c.get("domain") else None,
                     "website": f"https://{c['domain']}" if c.get("domain") else None,
                     # Where the apply button sends people. A referral or affiliate link when one exists

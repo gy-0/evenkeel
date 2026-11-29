@@ -16,6 +16,38 @@ Keep checking balances and exporting the ordinary transaction CSV free. The paid
 
 Release check: after tests and before promoting, run `python3 scripts/verify_close.py <deployment-origin>` and open the pricing sample link on mobile. Check both currencies, download, and confirm anonymous member endpoints deny access. The funnels in `docs/plans/operator-funnel.md` distinguish demo and member work; neither intent nor a download establishes revenue. A real household completing its second month, a paid invoice, and reconciliation against the provider's ledger are stronger evidence than test counts. Do not seed production with synthetic conversions. User is registering affiliates separately. Do not enable checkout without verifiable webhooks or touch production secrets.
 
+## Handoff (2026-11-30, 05:35): honesty pass across the cards — read this first, successor agent
+
+**In flight, not yet deployed**: two commits since `afa6ffd` — `deee8a5` (deployed to production at 05:10, `/api/health` green) and `dfb704a` (committed, pushed, NOT yet deployed — waiting on the zh-fineprint integration below). Deploy pipeline unchanged: n29-release worktree, `vercel deploy --prod`, audit + verify_close, `vercel promote`.
+
+### Shipped in the `deee8a5` batch (live)
+
+- **Cards answer live**: the public matcher recomputes as you type (250ms first run, 700ms after), the single-category pages debounce keystrokes and keep the last good answer instead of wiping it on a transient failure. Zero-amount input clears results instead of firing a 422.
+- **Every apply path carries its honest disclosure adjacent to the buttons** (`ApplyDisclosure` in `frontend/src/components/ApplyButton.tsx`): applies happen on the issuer's own site, clicks are counted, we earn nothing today, and the day a referral fee exists the sentence says so first. `CardPicks`' ApplicationNote no longer claims commissions that do not exist — the FTC-ready wording is set before any affiliate link lands.
+- **Dogfood fixes**: bill alerts read like a person wrote them ("Riverside Properties is due tomorrow" — `pretty_merchant()` now strips trailing RENT and prettifies `bill_tomorrow`/`price_up` alert titles in `alerts.py`); Ask chips deduped; phone transaction rows stop truncating to a meaningless letter (account name alone carries the line under 640px, category returns at sm+).
+- **Copy**: bilingual busy labels, 跨行月结 as the one name for the monthly close.
+- **Test honesty**: the sabbatical test used to pass by matching the word "gap" in a slider label — rewritten to assert the honest divergence; commission tests now pin the true zero-commission disclosure; mobile-smoke waits on content with expect.poll instead of racing a fixed 700ms.
+- `CountrySwitch` extracted (the US/CA switch was duplicated across CardBest/CardMatch — the architecture test caught it).
+
+### Shipped in `dfb704a` (committed, awaiting deploy)
+
+- **Reason lines carry their cap**: "your groceries spending earns 6%, up to $500/month" — the headline rate ends at the cap and the sentence now says so, both languages. `value_card`'s by_bucket rows carry `cap_annual_cents` when the household's pace runs past it.
+- **Alternatives uncapped**: the matcher list shows every computed card, not a quiet top five (wallet-upgrade test updated to expect the whole answer).
+- **BtPickHero extracted** (`frontend/src/components/BtPickHero.tsx`): one shared balance-transfer hero for members and the public matcher, with its flat-balance assumption written next to the savings figure ("Assumes the balance stays as it is for the intro period — paying it down sooner saves a little less."). ApplyButton surface strings preserved (`match-bt`).
+- Copy: unified on "net worth" everywhere (was mixed with "net position"); "Sync time unknown"; refund note grammar fixed; shorter empty state.
+
+### In flight: zh-fineprint translation (subagent)
+
+`backend/plainsight/cards_zh.py` + wiring in cards.py/app.py/frontend — Chinese translations for every card's notes, exclusions, welcome notes, BT notes and newcomer notes. When integrating: (1) `docs/architecture/map.md` needs a cards_zh row; (2) `test_no_constant_is_left_unused` fails until wiring lands; (3) `test_wallet_catalogue` asserts earn rows equal the source exactly — decide whether the wallet endpoint strips *_zh keys or the test gets updated; (4) NEWCOMER_NOTES_ZH keys at cards_zh.py:456-457 duplicate strings in cards.py:265-266 and trip `test_no_block_is_copied` — dedupe by importing from one place.
+
+### Cards audit — remaining after this batch
+
+- `newcomer: false` hardcoded in CardMatch: no product answer yet for how a newcomer declares it (or whether "Limited history" tier implies it).
+- zh fine-print for the *page-level* notes is complete; per-card notes arrive with zh-fineprint.
+- "American Expre…" sidebar truncation at desktop width — cosmetic, low priority.
+
+---
+
 ## Handoff (2026-11-30, 04:30): close-place redesign batch — read this first, successor agent
 
 **Everything is committed, pushed and live** on `origin/main` (tip `afa6ffd`; the `design/core-journey` batch fast-forwarded onto it). Production deployed via `vercel promote` of the exact validated revision. Tests: **backend 904 passed + 4 skipped**, **frontend e2e 302 passed** — including onboarding-progress (4 tests), notice-overflow and manage-billing. Parallel e2e lanes: `PW_BASE_PORT` picks each worktree's port pair; see `docs/parallel-e2e.md`.

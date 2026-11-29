@@ -8,6 +8,7 @@ import { Brand } from "@/components/Brand";
 import PurchaseWallet from "@/components/PurchaseWallet";
 import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
 import CountrySwitch from "@/components/CountrySwitch";
+import BtPickHero from "@/components/BtPickHero";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Button } from "@/components/ui/button";
 import { money } from "@/format";
@@ -26,7 +27,7 @@ type MatchResult = {
   best_no_fee: string | null;
   monthly_buckets: Record<string, number>;
   bt_pick?: { id: string; name: string; issuer: string; intro_months: number; fee_pct: number; fee_cents: number;
-    savings_cents: number; note: string; logo: string | null; apply_url: string | null } | null;
+    savings_cents: number; note: string; note_zh?: string; logo: string | null; apply_url: string | null } | null;
 };
 
 const BUCKETS: { key: string; en: string; zh: string; hint_en: string; hint_zh: string }[] = [
@@ -271,35 +272,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
             {out && best ? (
               <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} data-testid="match-results">
                 {out.bt_pick && (
-                  <div className="mb-4 rounded-2xl border bg-card" data-testid="match-bt-pick">
-                    <div className="px-5 py-4">
-                      <div className="flex items-start gap-4">
-                        <MerchantLogo name={out.bt_pick.issuer} logo={out.bt_pick.logo} size="md" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-medium text-muted-foreground">
-                            {zh ? "先把利息停下" : "First, stop the interest"}
-                          </p>
-                          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                            <span className="tnum figure text-[26px] leading-none text-positive">{money(out.bt_pick.savings_cents, cur)}</span>
-                            <span className="text-[12.5px] text-muted-foreground">
-                              {zh ? "省下利息（已扣除转账手续费）" : "of interest saved, after the transfer fee"}
-                            </span>
-                          </p>
-                        </div>
-                      </div>
-                      <p className="mt-2.5 text-[13px] leading-snug">
-                        {zh
-                          ? `把欠款转到 ${out.bt_pick.name}：0% 利息 ${out.bt_pick.intro_months} 个月，利息立刻停下，欠款按自己的节奏还。新消费照常刷下面的卡、每月全额还清即可。`
-                          : `Move the balance to the ${out.bt_pick.name}: 0% interest for ${out.bt_pick.intro_months} months — the interest stops today and the balance shrinks on your schedule. The picks below still earn on new spending you clear each month.`}
-                      </p>
-                      {out.bt_pick.note && (
-                        <p className="mt-1 text-[12px] text-muted-foreground">{out.bt_pick.note}</p>
-                      )}
-                      <div className="mt-3">
-                        <ApplyButton cardId={out.bt_pick.id} surface="match-bt" zh={zh} />
-                      </div>
-                    </div>
-                  </div>
+                  <BtPickHero pick={out.bt_pick} surface="match-bt" zh={zh} cur={cur} testid="match-bt-pick" applicationNote={null} />
                 )}
                 <div className="rounded-2xl border bg-card p-5 sm:p-6">
                   <fieldset>
@@ -354,7 +327,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                 </div>
 
                 <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card">
-                  {alternatives.slice(0, 5).map((c) => (
+                  {alternatives.map((c) => (
                     <li key={c.id} className={cn("flex items-center gap-3.5 px-4 py-3.5 sm:px-5", (c.ineligible?.length ?? 0) > 0 && "opacity-55")}>
                       <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                       <div className="min-w-0 flex-1">

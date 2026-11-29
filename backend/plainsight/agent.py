@@ -304,11 +304,12 @@ def _card_match(o: dict, bucket: str | None) -> dict:
            "suggestions": [],
            "method": ["Card values come from the card engine's arithmetic on the household's real spending; no affiliate relationship touches the ordering. Approval and exact terms are the issuer's."]}
     if newcomer and picks.get("show_newcomer") and not bucket:
-        res["newcomer_starting_points"] = [{"name": c["name"], "note": c.get("newcomer_notes", "")} for c in newcomer]
+        res["newcomer_starting_points"] = [{"name": c["name"], "note": c.get("newcomer_notes", ""),
+                                            "note_zh": c.get("newcomer_notes_zh", "")} for c in newcomer]
     if bt:
         res["balance_transfer_card"] = {"name": bt["name"], "issuer": bt["issuer"], "intro_months": bt["intro_months"],
                                         "transfer_fee_pct": bt["fee_pct"], "interest_saved": fmt(bt["savings_cents"], cur),
-                                        "note": bt.get("note") or ""}
+                                        "note": bt.get("note") or "", "note_zh": bt.get("note_zh") or ""}
     return res
 
 
