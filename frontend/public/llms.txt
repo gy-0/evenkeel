@@ -1,8 +1,8 @@
 # Plainsight
 
-> Plainsight is a read-only personal finance app for people in the US and Canada. It puts every bank account in one place and answers one question every day: how much is safe to spend until money comes in next. Its AI planner, Ask, answers money questions in plain language, and every number in an answer is calculated by code from the person's own accounts, never made up by the model.
+> Plainsight is a read-only personal finance app for people in the US and Canada. It brings balances and transactions from connected institutions into one ledger. See cash, assets, liabilities and net position, then open the bank or transaction behind a number. Its AI planner, Ask, answers money questions in plain language, and every number in an answer is calculated by code from the person's own accounts, never made up by the model.
 
-Plainsight only reads data (bank connections through Plaid, transactions only). It never moves money and never sees bank logins. It is available in English and Simplified Chinese. Plainsight 是一个只读的个人理财应用：把所有银行账户放在一起，告诉你在下一笔钱进来之前能放心花多少；Ask 回答里的每个数字都由程序根据你的账户算出。
+Plainsight only reads data (bank connections through Plaid, transactions only). It never moves money and never sees bank logins. It is available in English and Simplified Chinese. Plainsight 是一个只读的个人理财应用：把已连接账户的余额和交易放在一起，按币种查看现金、资产与负债；Ask 回答里的每个数字都由程序根据你的账户算出。
 
 ## What it does
 
@@ -14,7 +14,7 @@ Plainsight only reads data (bank connections through Plaid, transactions only). 
 
 ## Credit card tools
 
-Plainsight keeps a researched catalogue of 63 real US and Canadian credit cards — their reward rates, spending caps, annual fees, welcome-offer requirements and exclusions — and computes what each card pays a given spending pattern in a year, net of its fee. The computation is done by code; the rankings accept no money from banks.
+Plainsight keeps a researched catalogue of US and Canadian credit cards — their reward rates, spending caps, annual fees, welcome-offer requirements and exclusions — and computes what each card pays a given spending pattern in a year, net of its fee. The computation is done by code; the rankings accept no money from banks.
 
 - [Card matcher](https://plainsight.gaoyuan.work/cards): enter monthly spending by category, get every card's honest yearly value. Free, no account. The query is encoded in the URL, so results are shareable.
 - [Comparisons by category](https://plainsight.gaoyuan.work/cards/best): which card pays most on groceries, dining, gas, travel, transit, streaming, entertainment, shopping, drugstores, rent, or flat-rate spending. Adjustable amounts, recomputed live.
@@ -24,7 +24,7 @@ Plainsight keeps a researched catalogue of 63 real US and Canadian credit cards 
 ## Links
 
 - [Home and live demo](https://plainsight.gaoyuan.work/): try it with a fictional household, no sign-up
-- [Demo: safe to spend](https://plainsight.gaoyuan.work/?demo=maya)
+- [Demo: unified bank overview](https://plainsight.gaoyuan.work/?demo=maya)
 - [Privacy and data](https://plainsight.gaoyuan.work/?tab=privacy): what is stored, what is shared with service providers, how to disconnect
 
 ## Notes for agents

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Plainsight",
   "short_name": "Plainsight",
-  "description": "Every bank. One app. And a planner that knows every transaction.",
+  "description": "Balances and transactions across your connected banks, in one read-only ledger.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

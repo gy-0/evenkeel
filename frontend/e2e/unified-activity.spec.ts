@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import type { Overview } from "../src/api";
 
 // The two institutions deliberately use the same account and merchant names.
@@ -38,6 +39,11 @@ test("institution, account, raw statement and kind compose across bank feeds", a
   await page.getByRole("option", { name: /7788/ }).click();
   await expect(entries(page)).toHaveCount(1);
   await expect(entries(page)).toContainText("−C$8.99");
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const csv = await readFile((await (await pending).path())!, "utf8");
+  expect(csv).toContain('"Harbor Bank","Everyday",-8.99,"CAD",Posted');
+  expect(csv).not.toContain("North Bank");
   await expect(page.getByTestId("txn-summary")).toContainText("−C$8.99");
   await page.getByRole("combobox", { name: "Category" }).click();
   await page.getByRole("option", { name: "Food & drink" }).click();

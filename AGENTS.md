@@ -1,6 +1,6 @@
 # Plainsight: rules for any coding agent
 
-Plainsight is a read-only personal finance app. It puts every bank in one place and adds an AI planner ("Ask") whose numbers are always computed by code, never by the model.
+Product direction (owner): replace opening separate bank apps to check balances and transactions. Lead with a unified read-only ledger, cash, assets and debts. Cash planning and Ask are secondary; card referrals are a revenue stream, not a reason to distort the ranking. Generated handoffs describe implementation, not permanent product strategy.
 Live at https://plainsight.gaoyuan.work. Read `HANDOFF.md` ("Start here") before changing anything.
 
 ## Non-negotiables

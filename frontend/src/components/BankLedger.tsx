@@ -31,7 +31,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       <div className="grid items-end gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10">
         <div><p data-testid="position-amount" className="figure break-words text-[clamp(2.5rem,7vw,5.25rem)] leading-none tracking-tight">{money(net,cur,true)}</p>
           <p className="mt-3 text-sm text-muted-foreground">{csv ? (zh ? "按导入余额计算" : "From imported balances") : (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p></div>
-        <div><dl className="flex flex-wrap justify-between gap-x-5 gap-y-2">{[[zh ? "现金余额" : "Cash balances", d.cash.balance_cents], [zh ? "资产" : "Assets", assets], [zh ? "负债" : "Liabilities", debts]].map(([label,cents]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="tnum text-xl font-medium">{money(Number(cents),cur,true)}</dd></div>)}</dl>
+        <div><dl className="grid grid-cols-3 gap-x-2 gap-y-2">{[[zh ? "现金余额" : "Cash balances", d.cash.balance_cents], [zh ? "资产" : "Assets", assets], [zh ? "负债" : "Liabilities", debts]].map(([label,cents]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="tnum break-words text-sm font-medium sm:text-lg">{money(Number(cents),cur,true)}</dd></div>)}</dl>
           {assets >= 0 && debts >= 0 && assets + debts > 0 && <div aria-hidden="true" className="mt-3 flex h-1.5 overflow-hidden rounded-full"><span style={{flex:assets,background:"var(--chart-1)"}}/><span style={{flex:debts,background:"var(--chart-4)"}}/></div>}</div>
       </div>}
       {!unknown && missing.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{zh ? "合计不含：" : "Total excludes: "}{missing.join(zh ? "、" : ", ")}</p>}
@@ -41,12 +41,13 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       <section data-testid="home-institutions"><ListHeading title={csv ? (zh ? "导入账户" : "Imported account") : (zh ? "金融机构" : "Institutions")} action={zh ? "所有账户" : "All accounts"} go={() => onTab("money/accounts")} />
         <ul className="divide-y">{banks.map(i => {
           const accounts = d.accounts.filter(a => bankId(a) === i.id);
-          const included = accounts.filter(a => a.currency === cur && a.group !== "other");
-          const sum = included.reduce((n,a) => n + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents),0);
+          const included = accounts.filter(a => a.group !== "other");
+          const totals = new Map<string, number>();
+          for (const a of included) totals.set(a.currency, (totals.get(a.currency) ?? 0) + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents));
           return <li key={i.id}><button type="button" className={row} onClick={() => i.error ? onTab("privacy") : onInstitution(i.id)}>
             <MerchantLogo name={bankName(i.name)} logo={i.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{bankName(i.name)}</span>
               <span className="block text-xs text-muted-foreground">{i.error ? (zh ? "连接不可用" : "Connection unavailable") : zh ? accounts.length + " 个账户" : accounts.length + (accounts.length === 1 ? " account" : " accounts")}{i.stale && (zh ? " · 上次余额" : " · Last known")}{i.synced_at ? ` · ${zh ? "同步于" : "Synced"} ${new Date(i.synced_at * 1000).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "short", day: "numeric" })}` : ""}</span></span>
-            <span className="text-right"><span className="tnum block font-medium">{!unknown && included.length && !i.error ? money(sum,cur,true) : "—"}</span><span className="block text-xs text-muted-foreground">{included.length && !unknown && !i.error ? (zh ? cur + " 净额" : cur + " net") : (zh ? "未计入" : "Not included")}</span></span>
+            <span className="text-right">{!unknown && totals.size > 0 && !i.error ? [...totals].map(([currency, cents]) => <span className="block" key={currency}><span className="tnum font-medium">{money(cents,currency,true)}</span><small className="block text-xs text-muted-foreground">{currency}{zh ? " 净额" : " net"}</small></span>) : <span aria-label={zh ? "暂无余额" : "Balance unavailable"}>—</span>}</span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></button></li>;
         })}</ul>{!banks.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无机构信息。" : "No institutions to show."}</p>}
       </section>

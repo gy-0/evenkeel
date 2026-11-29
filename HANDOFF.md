@@ -1,5 +1,15 @@
 # Plainsight handoff
 
+## Start here: unified banking reform (owner direction)
+
+The product is the **one place to check your connected accounts**. The default home is now cash, assets, liabilities, net position, named institutions and an actionable cross-bank ledger. Onboarding and public statements lead with this; planning is an optional disclosure. Historical strategy notes below are not authority to restore the safe-to-spend hero.
+
+- USD and CAD are not interchangeable. Institution subtotals preserve currency. Distinguish unavailable, stale, imported and synthetic balances from current member balances. Never imply all banks or all account types are supported.
+- A ledger entry must lead to that exact transaction. Filtered CSV carries only matching rows with institution, currency and posting status. A generic invitation to family opens a public tool, not a household ledger or bank login.
+- Card referrals are a strategic revenue channel, not yet proof of revenue. Show the user's value after fees, separate welcome offers from ongoing returns, disclose incentives. Track qualified clicks, confirmed conversions and settled payouts separately. Existing issuer URLs alone do not pay commission.
+- Next validation: with five multi-bank US/Canadian households, time “find total cash, identify the account behind a charge, find its latest sync” against their existing routine. Ask what would make them use it next week. Offer longer history, saved review rules and scheduled summaries as *paid hypotheses*, not features or revenue already proven. Measure voluntary return and paid conversion separately from applications.
+- Partner onboarding, KYC/tax forms, affiliate acceptance and commercial terms remain owner/partner actions. No payment movement, fictitious transfer receipts or changes to production bank keys.
+
 ## Start here (2026-11-30, 01:20): latest state — read this first, successor agent
 
 **Everything is committed, pushed to `main` and deployed** (CLI deploy, `vercel deploy --prod --yes` — the GitHub

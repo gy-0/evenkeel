@@ -363,6 +363,7 @@ test("create an account with a passkey, sign out and back in", async ({ page }) 
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome, Ana.");
   await page.getByRole("button", { name: "Look around a demo first" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "See today" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
 });
 

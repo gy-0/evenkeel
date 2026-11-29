@@ -536,7 +536,12 @@ export default function App() {
       <AppShell tab={navTab} onTab={(t) => navigate(t === "money" ? `money/${moneyView}` : t === "plan" ? `plan/${planView}` : t)}
         currency={data.currency} onSearch={() => setPalette(true)}
         onInstitution={openInstitution}
-        institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "account" ? "add" : "switch"}
+        institutions={data.institutions.filter(i => !i.duplicate).map(i => {
+            const accounts = data.accounts.filter(a => a.institution_id === i.id || (!a.institution_id && data.institutions.length === 1));
+            const currencies = [...new Set(accounts.map(a => a.currency))];
+            const known = !(data.source.kind === "csv" && !data.source.balance_known) && currencies.length === 1 && !i.error;
+            return { id: i.id, name: i.name, logo: i.logo, currency: currencies[0], cents: known ? accounts.reduce((sum,a) => sum + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) : null };
+          })} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "account" ? "add" : "switch"}
         onAction={() => { if (src.kind === "account") { linkBank(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
         cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{zh ? "免费创建账户" : "Create a free account"}</span></Button> : null}>
@@ -571,8 +576,8 @@ export default function App() {
           })}
           {(data.other_currencies?.length ?? 0) > 0 && (tab === "home" || (tab === "money" && moneyView === "accounts")) && (
             <Notice>{zh
-              ? `${data.other_currencies!.join("、")} 的账户列在“账户”里，但不计入任何合计，因为 ${BRAND} 不做货币换算。`
-              : `Accounts in ${data.other_currencies!.join(", ")} are listed under Accounts but left out of every total, because ${BRAND} doesn't convert currencies.`}</Notice>
+              ? `${data.other_currencies!.join("、")} 的账户列在“账户”里，但不计入 ${data.currency} 合计，因为 ${BRAND} 不做货币换算。`
+              : `Accounts in ${data.other_currencies!.join(", ")} are listed under Accounts but left out of ${data.currency} totals, because ${BRAND} doesn't convert currencies.`}</Notice>
           )}
           {src.syncing && <Notice action={<Button size="sm" variant="outline" onClick={() => source && load(source)}>{zh ? "立即刷新" : "Refresh now"}</Button>}>
             {zh ? "Plaid 还在拉取这家银行的历史记录。余额是最新的；账单和消费会随着交易到达逐步补齐。" : "Plaid is still pulling this bank's history. Balances are current; bills and spending fill in as transactions arrive."}</Notice>}
