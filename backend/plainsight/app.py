@@ -540,7 +540,7 @@ if STATIC.exists():
         ours, but a card name with an ampersand must never break the tag."""
         t = _html_escape.escape(title, quote=True)
         d = _html_escape.escape(desc, quote=True)
-        page = re.sub(r"<title>[^<]*</title>", f"<title>{t} · Plainsight</title>", page, count=1)
+        page = re.sub(r"<title>[^<]*</title>", f"<title>{t} · {BRAND}</title>", page, count=1)
         page = re.sub(r'<meta name="description" content="[^"]*"', f'<meta name="description" content="{d}"', page, count=1)
         page = re.sub(r'<meta property="og:title" content="[^"]*"', f'<meta property="og:title" content="{t}"', page, count=1)
         page = re.sub(r'<meta property="og:description" content="[^"]*"', f'<meta property="og:description" content="{d}"', page, count=1)
