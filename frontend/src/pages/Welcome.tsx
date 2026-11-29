@@ -104,6 +104,11 @@ export default function Welcome(p: {
               <p className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
                 {c.hero.meta.map((m, i) => <span key={m} className="flex items-center gap-2">{i > 0 && <span className="size-1 rounded-full bg-foreground/15" aria-hidden="true" />}{m}</span>)}
               </p>
+              <p className="mt-3 text-[13.5px] text-muted-foreground">
+                <a href={zh ? "/zh/cards" : "/cards"} className="inline-flex items-center gap-1 font-medium text-foreground underline decoration-foreground/25 underline-offset-[3px] transition-colors hover:decoration-foreground">
+                  {zh ? "先看看哪张信用卡最适合你的消费 →" : "Or start with a free answer: which credit card fits your spending →"}
+                </a>
+              </p>
               <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
                 <span>{c.hero.more}</span>
                 {demoIds.map((id, i) => (

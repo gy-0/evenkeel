@@ -59,3 +59,10 @@ def test_the_sitemap_covers_every_card():
     for country in ("us", "ca"):
         for c in cards_module.cards_for(country):
             assert c["id"] in listed, f"{c['id']} missing from sitemap"
+
+
+def test_detail_pages_carry_structured_data(client):
+    r = client.get("/cards/amex-gold")
+    assert "application/ld+json" in r.text
+    assert "FAQPage" in r.text
+    assert "annual fee" in r.text.lower()

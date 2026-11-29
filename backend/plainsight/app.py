@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import json
 import logging
 import re
 from pathlib import Path
@@ -588,6 +589,16 @@ if STATIC.exists():
                        f"The rates, caps and fine print, laid out honestly — and whether it fits your spending.")
             title, desc = (zh_title, zh_desc) if zh_page else (en_title, en_desc)
             html = _meta(html, title, desc)
+            faq = {
+                "@context": "https://schema.org", "@type": "FAQPage",
+                "mainEntity": [
+                    {"@type": "Question", "name": f"What is the annual fee of the {detail['name']}?",
+                     "acceptedAnswer": {"@type": "Answer", "text": f"{'No annual fee' if not fee else '$' + format(fee / 100, '.2f') + ' per year'}."}},
+                    {"@type": "Question", "name": f"What does the {detail['name']} earn on everyday spending?",
+                     "acceptedAnswer": {"@type": "Answer", "text": f"A base rate of {detail['base_rate_pct']}% in {detail['reward_kind']} rewards, with higher rates in bonus categories. {detail['notes'][:220]}"}},
+                ],
+            }
+            html = html.replace("</head>", f'<script type="application/ld+json">{json.dumps(faq, ensure_ascii=False)}</script></head>', 1)
         elif bm:
             zh_page = bool(bm.group(1))
             if best_bucket:
