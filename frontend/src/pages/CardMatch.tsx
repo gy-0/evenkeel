@@ -120,8 +120,21 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const share = async () => {
+    // Phones share into apps, not clipboards: the native sheet reaches WeChat/iMessage/WhatsApp in one tap.
+    // Desktop and any failure fall back to the clipboard, which is already a courtesy — the url in the
+    // bar carries the question either way.
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ url, title: document.title });
+        track("match_shared");
+        return;
+      } catch (err) {
+        if ((err as DOMException)?.name === "AbortError") return; // the user closed the sheet — not a failure
+      }
+    }
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(url);
       setCopied(true);
       track("match_shared");
       setTimeout(() => setCopied(false), 2000);
