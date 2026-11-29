@@ -8,7 +8,6 @@ import { DayRibbon, SafeBreakdown, useSheetSide } from "@/components/Today";
 import SafeHero from "@/components/SafeHero";
 import { openMove } from "@/components/ActionPlanCard";
 import { Button } from "@/components/ui/button";
-import { Reveal } from "@/components/motion";
 import { today, type Tab } from "@/components/AppShell";
 import { money, month } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
@@ -70,10 +69,10 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
       ) : (
         <div className="-mt-4 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-x-14">
           <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-1"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>
-          <Reveal delay={60} className="order-3 lg:order-none lg:col-span-2 lg:row-start-2">
+          <div className="order-3 lg:order-none lg:col-span-2 lg:row-start-2">
             <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/track")}
               onBill={(label) => { const r = upcoming.find((u) => u.merchant === label); if (r && onRecurring) onRecurring(recurringKey(r)); else onTab("money/bills"); }} />
-          </Reveal>
+          </div>
           <div className="order-2 space-y-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:pt-1">
             <MonthCard d={d} zh={zh} onOpen={() => onTab("money/months")} />
             <NeedsYou items={needs} cur={cur} memberDismissed={d.member ? (d.prefs as { dismissed_attention?: string[] } | undefined)?.dismissed_attention : undefined} onSyncDismissed={onSyncDismissed} />

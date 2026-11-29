@@ -1,6 +1,7 @@
 import { EASE_OUT } from "@/lib/motion";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronRight } from "lucide-react";
+import { PurchaseCheck } from "./PurchaseCheck";
 import type { SafeToSpend } from "@/api";
 import { Odometer } from "./motion";
 import { BlurFade } from "@/components/fx/BlurFade";
@@ -90,6 +91,7 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
             </ul>
           </BlurFade>
         )}
+        <PurchaseCheck s={s} cur={cur} zh={zh} />
         {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
       </div>
       {/* a quiet row at the foot of the card, the way a settings list opens its detail */}
