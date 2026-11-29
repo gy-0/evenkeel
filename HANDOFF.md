@@ -18,7 +18,7 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 
 ## Handoff (2026-11-30, 05:35): honesty pass across the cards — read this first, successor agent
 
-**In flight, not yet deployed**: two commits since `afa6ffd` — `deee8a5` (deployed to production at 05:10, `/api/health` green) and `dfb704a` (committed, pushed, NOT yet deployed — waiting on the zh-fineprint integration below). Deploy pipeline unchanged: n29-release worktree, `vercel deploy --prod`, audit + verify_close, `vercel promote`.
+**All committed, pushed and live** on `origin/main` (tip `73d4a38`); production promoted to deployment `dpl_7cP3wXsPBT9L61djBY5Tow26rEyR`, `/api/health` green (ai: true, plaid_env: production) and the zh fine print verified live. Tests: backend **916 passed + 4 skipped**, frontend e2e green. Deploy pipeline unchanged: n29-release worktree, `vercel deploy --prod`, audit + verify_close, `vercel promote`.
 
 ### Shipped in the `deee8a5` batch (live)
 
@@ -36,9 +36,9 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 - **BtPickHero extracted** (`frontend/src/components/BtPickHero.tsx`): one shared balance-transfer hero for members and the public matcher, with its flat-balance assumption written next to the savings figure ("Assumes the balance stays as it is for the intro period — paying it down sooner saves a little less."). ApplyButton surface strings preserved (`match-bt`).
 - Copy: unified on "net worth" everywhere (was mixed with "net position"); "Sync time unknown"; refund note grammar fixed; shorter empty state.
 
-### In flight: zh-fineprint translation (subagent)
+### Shipped in `73d4a38` (live): zh-fineprint integration
 
-`backend/plainsight/cards_zh.py` + wiring in cards.py/app.py/frontend — Chinese translations for every card's notes, exclusions, welcome notes, BT notes and newcomer notes. When integrating: (1) `docs/architecture/map.md` needs a cards_zh row; (2) `test_no_constant_is_left_unused` fails until wiring lands; (3) `test_wallet_catalogue` asserts earn rows equal the source exactly — decide whether the wallet endpoint strips *_zh keys or the test gets updated; (4) NEWCOMER_NOTES_ZH keys at cards_zh.py:456-457 duplicate strings in cards.py:265-266 and trip `test_no_block_is_copied` — dedupe by importing from one place.
+`backend/plainsight/cards_zh.py` — every card’s notes, exclusions, welcome notes, BT notes and newcomer notes in Simplified Chinese: 176 earn notes, 69 card notes, 48 welcome notes, 26 newcomer notes. Numeric facts carry over character-exact with a coverage test that normalises punctuation; missing translations fall back to English. Wallet/terms endpoints pass zh fields through; the wallet-catalogue test now pins “every English note has a Chinese sibling” while keeping its apply_url-leak guard. AnswerCards newcomer picks and BT cards render notes the UI had waited for. Known quirk left: the point-value line shows “every point is worth 0 cents” for pure cash cards — worth suppressing when reward_kind is cash.
 
 ### Cards audit — remaining after this batch
 
