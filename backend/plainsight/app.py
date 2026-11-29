@@ -11,7 +11,7 @@ from fastapi import Query, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 
 from . import memory as memory_module
-from .brand import BRAND
+from .brand import BRAND, SITE
 from .limits import HourlyLimit
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -558,15 +558,24 @@ if STATIC.exists():
     # screen), but with a 404, so a mistyped link, a crawler or an uptime check is told the truth.
     import html as _html_escape
 
-    def _meta(page: str, title: str, desc: str) -> str:
-        """Rewrite the shell's title and description tags for one public route. Attribute-escaped; the texts are
-        ours, but a card name with an ampersand must never break the tag."""
+    def _meta(page: str, title: str, desc: str, path: str = "") -> str:
+        """Rewrite the shell's title, description and canonical identity for one public route. Attribute-escaped;
+        the texts are ours, but a card name with an ampersand must never break the tag. Without a per-route
+        og:url every shared link resolves to the landing page's identity, and a crawler sees fifty cards as
+        one page with fifty faces."""
         t = _html_escape.escape(title, quote=True)
         d = _html_escape.escape(desc, quote=True)
+        base = f"{SITE}/{path}".rstrip("/") or SITE + "/"
+        u = _html_escape.escape(base, quote=True)
         page = re.sub(r"<title>[^<]*</title>", f"<title>{t} · {BRAND}</title>", page, count=1)
         page = re.sub(r'<meta name="description" content="[^"]*"', f'<meta name="description" content="{d}"', page, count=1)
         page = re.sub(r'<meta property="og:title" content="[^"]*"', f'<meta property="og:title" content="{t}"', page, count=1)
         page = re.sub(r'<meta property="og:description" content="[^"]*"', f'<meta property="og:description" content="{d}"', page, count=1)
+        page = re.sub(r'<meta property="og:url" content="[^"]*"', f'<meta property="og:url" content="{u}"', page, count=1)
+        if '<link rel="canonical"' not in page:
+            page = page.replace("</head>", f'<link rel="canonical" href="{u}" /></head>', 1)
+        else:
+            page = re.sub(r'<link rel="canonical" href="[^"]*"', f'<link rel="canonical" href="{u}"', page, count=1)
         return page
 
     PAGES = frozenset({"", "zh", "privacy", "terms", "zh/privacy", "zh/terms", "cards", "zh/cards", "pulse", "zh/pulse"})
@@ -610,7 +619,7 @@ if STATIC.exists():
             en_desc = (f"{'No annual fee' if not fee else '$' + str(fee // 100) + ' annual fee'}. "
                        f"The rates, caps and fine print, laid out honestly — and whether it fits your spending.")
             title, desc = (zh_title, zh_desc) if zh_page else (en_title, en_desc)
-            html = _meta(html, title, desc)
+            html = _meta(html, title, desc, p)
             faq = {
                 "@context": "https://schema.org", "@type": "FAQPage",
                 "mainEntity": [
@@ -631,10 +640,15 @@ if STATIC.exists():
             else:
                 title, desc = (("各类消费最划算的信用卡", "买菜、吃饭、加油、旅行……每一类消费，哪张卡最划算？用真实规则算出来。") if zh_page else
                                ("Best credit cards by spending category", "Groceries, dining, gas, travel — which card pays most for each, computed with the cards' full rules."))
-            html = _meta(html, title, desc)
+            html = _meta(html, title, desc, p)
         elif p in ("cards", "zh/cards"):
             zh_page = p.startswith("zh")
             title, desc = (("你的消费，配哪张信用卡？", "填上你每月的消费，用真实卡片的全部规则算出每张卡每年能为你带回多少钱。免费，不用注册。") if zh_page else
                            ("Which credit card fits your spending?", "Type in your monthly spending; the full rules of every real card answer what each one pays you back in a year. Free, no account."))
-            html = _meta(html, title, desc)
+            html = _meta(html, title, desc, p)
+        else:
+            # Every other page — the landing included — keeps its shell title and copy; only the url
+            # identity still needs canonicalizing so a crawler never mistakes it for the home page.
+            url = f"{SITE}/{p}".rstrip("/") or SITE + "/"
+            html = re.sub(r'<meta property="og:url" content="[^"]*"', f'<meta property="og:url" content="{url}"', html, count=1)
         return Response(html, media_type="text/html")

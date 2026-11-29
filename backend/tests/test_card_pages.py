@@ -66,3 +66,14 @@ def test_detail_pages_carry_structured_data(client):
     assert "application/ld+json" in r.text
     assert "FAQPage" in r.text
     assert "annual fee" in r.text.lower()
+
+def test_every_public_route_carries_its_own_url_identity(client):
+    # A crawler or a share sheet must never resolve a card's address to the landing page:
+    # before the fix every route's og:url read "/", so fifty cards looked like one page.
+    detail = client.get("/cards/chase-sapphire-preferred").text
+    assert '<meta property="og:url" content="https://plainsight.gaoyuan.work/cards/chase-sapphire-preferred"' in detail
+    assert '<link rel="canonical" href="https://plainsight.gaoyuan.work/cards/chase-sapphire-preferred"' in detail
+    matcher = client.get("/zh/cards").text
+    assert '<meta property="og:url" content="https://plainsight.gaoyuan.work/zh/cards"' in matcher
+    best = client.get("/cards/best/groceries").text
+    assert '<meta property="og:url" content="https://plainsight.gaoyuan.work/cards/best/groceries"' in best
