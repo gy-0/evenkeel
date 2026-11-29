@@ -2,7 +2,7 @@ import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { track } from "@/analytics";
 import { goPlus } from "@/plus";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Brain, Check, ChevronDown, RotateCcw, Sparkles, Target } from "lucide-react";
 import { postJson, type ApiError, type GoalSpec, type MemoryFact } from "@/api";
@@ -91,7 +91,10 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const cur = (body as { currency?: string }).currency ?? "USD";
-  const examples = zh ? ASK_EXAMPLES_ZH.map((x) => x.replace(/\$(?=\d)/g, symbol(cur))) : examplesFor(cur);
+  const examples = useMemo(
+    () => (zh ? ASK_EXAMPLES_ZH.map((x) => x.replace(/\$(?=\d)/g, symbol(cur))) : examplesFor(cur)),
+    [zh, cur],
+  );
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
