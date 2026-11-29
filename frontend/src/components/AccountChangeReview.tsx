@@ -1,3 +1,4 @@
+import { hasBalance } from "@/lib/balanceCoverage";
 import { useState } from "react";
 import type { Overview } from "@/api";
 import { day, money } from "@/format";
@@ -8,7 +9,7 @@ export default function AccountChangeReview({ d, zh }: { d: Overview; zh: boolea
   const days = d.balances?.days ?? [];
   const starts = d.balances?.review_from ?? {};
   const banks = new Map(d.institutions.map(bank => [bank.id, bank]));
-  const candidates = d.accounts.flatMap(a => {
+  const candidates = d.accounts.filter(hasBalance).flatMap(a => {
     const bank = a.institution_id ? banks.get(a.institution_id) : d.institutions.length === 1 ? d.institutions[0] : undefined;
     const values = d.balances?.series?.[a.id];
     if (!starts[a.id] || !values || values.length !== days.length || bank?.stale || bank?.error || bank?.duplicate || (d.source.kind === "account" && !bank)) return [];

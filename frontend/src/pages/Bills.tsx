@@ -1,3 +1,4 @@
+import { txnCurrency } from "@/lib/balanceCoverage";
 import { downloadBillCalendar } from "@/lib/billCalendar";
 import { BRAND } from "@/brand";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -378,7 +379,7 @@ function RecurringSheet({ r, d, zh, ignored, onClose, onToggle }: { r: Recurring
                     {recent.map((t) => (
                       <li key={t.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                         <span className="text-muted-foreground">{day(t.date, false)}</span>
-                        <span className="tnum font-medium">{money(-t.amount_cents, t.currency || cur, true)}</span>
+                        <span className="tnum font-medium">{money(-t.amount_cents, txnCurrency(t,d), true)}</span>
                       </li>
                     ))}
                   </ul>

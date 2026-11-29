@@ -12,6 +12,7 @@ import { useLang } from "./i18n";
 import AppSkeleton from "./components/AppSkeleton";
 import Onboarding from "./pages/Onboarding";
 import NotificationBell from "./components/Notifications";
+import { bankTotals, hasBalance, transactionOnly } from "@/lib/balanceCoverage";
 import RevealDialog from "./components/RevealDialog";
 import ConnectProgress from "./components/ConnectProgress";
 import { fetchMe, signOut } from "./auth";
@@ -586,9 +587,10 @@ export default function App() {
         onInstitution={openInstitution}
         institutions={data.institutions.filter(i => !i.duplicate).map(i => {
             const accounts = data.accounts.filter(a => a.institution_id === i.id || (!a.institution_id && data.institutions.length === 1));
-            const currencies = [...new Set(accounts.map(a => a.currency))];
-            const known = !(data.source.kind === "csv" && !data.source.balance_known) && currencies.length === 1 && !i.error;
-            return { id: i.id, name: i.name, logo: i.logo, currency: currencies[0], cents: known ? accounts.reduce((sum,a) => sum + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) : null };
+            const totals = bankTotals(accounts.filter(a => a.group !== "other"));
+            const known = !transactionOnly(data) && totals.size === 1 && accounts.every(hasBalance) && !i.error;
+            const [currency, cents] = [...totals][0] ?? [];
+            return { id: i.id, name: i.name, logo: i.logo, currency, cents: known ? cents : null, incomplete: accounts.some(a => !hasBalance(a)) };
           })} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "account" ? "add" : "switch"}
         onAction={() => { if (src.kind === "account") { linkBank(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}

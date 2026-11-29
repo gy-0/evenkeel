@@ -1,3 +1,4 @@
+import { txnAmount, txnCurrency } from "@/lib/balanceCoverage";
 import { useMemo, useState } from "react";
 import { useScrollFade } from "@/useScrollFade";
 import { Search, SlidersHorizontal, X } from "lucide-react";
@@ -120,7 +121,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
     const cutoff = new Date(new Date(d.as_of + "T00:00:00Z").getTime() - 60 * 864e5).toISOString().slice(0, 10);
     return rows.filter((t) =>
       t.amount_cents >= 2_000 && t.category === "INCOME" && t.income_override === undefined && !t.pending
-      && t.date >= cutoff && (t.currency || cur) === cur);
+      && t.date >= cutoff && (txnCurrency(t,d)) === cur);
   }, [d, cur, rows]);
 
   const confirmAllIncome = async () => {
@@ -131,21 +132,21 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
     } finally { setConfirming(false); }
   };
 
-  const netCur = rows[0]?.currency || cur;
-  const mixedCurrencies = rows.some(t => (t.currency || cur) !== netCur);
+  const netCur = rows[0] ? txnCurrency(rows[0],d) : null;
+  const mixedCurrencies = rows.some(t => txnCurrency(t, d) !== netCur);
   const latestYear = rows[0]?.date.slice(0, 4);
   const filtered = Boolean(onlyUnreviewed || bank !== ALL || q.trim() || cat !== ALL || acct !== ALL || kind !== "all" || tf !== "all");
   const clearFilters = () => { setOnlyUnreviewed(false); setQ(""); setBank(ALL); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); };
 
   const stats = useMemo(() => {
-    const matching = rows.filter((t) => (t.currency || cur) === netCur);
+    const matching = netCur ? rows.filter(t => txnCurrency(t, d) === netCur) : [];
     const out = matching.filter((t) => !isNeutral(t) && t.amount_cents < 0);
     const inc = matching.filter((t) => !isNeutral(t) && t.amount_cents > 0);
     const spent = -out.reduce((s, t) => s + t.amount_cents, 0);
     const earned = inc.reduce((s, t) => s + t.amount_cents, 0);
     const net = matching.reduce((s, t) => s + t.amount_cents, 0);
     return { spent, earned, net };
-  }, [rows, cur, netCur]);
+  }, [rows, d, netCur]);
 
   const selBank = (
     <Select value={bank} onValueChange={v => {
@@ -280,7 +281,8 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
         {rows.length > 0 && <LedgerExport rows={rows} d={d} zh={zh} />}
       </div>
       {mixedCurrencies && <p className="mb-4 text-sm text-muted-foreground">{L("Totals are hidden for results in multiple currencies.", "结果包含多种币种，不合并计算总额。")}</p>}
-      {rows.length > 0 && !mixedCurrencies && (
+      {rows.length > 0 && !netCur && !mixedCurrencies && <p className="text-sm text-muted-foreground">{L("Currency unknown; totals unavailable.", "币种未知，无法合计。")}</p>}
+      {rows.length > 0 && netCur && !mixedCurrencies && (
         <div className="mb-5 grid grid-cols-3 gap-2" aria-live="polite" data-testid="txn-summary">
           {[[L("Spent", "支出"), money(stats.spent, netCur), "text-foreground", "bg-[var(--negative)]", money(stats.spent, netCur, true)], [L("In", "收入"), `+${money(stats.earned, netCur)}`, "text-[var(--positive)]", "bg-[var(--positive)]", `+${money(stats.earned, netCur, true)}`],
             [L("Net", "净额"), `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}`, "text-foreground", "bg-foreground/40", `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur, true)}`]].map(([k, v, tone, dot, exact]) => (
@@ -299,7 +301,8 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
           </div>
         )}
         {groups.map(([date, ts]) => {
-          const dayCur = ts.every((t) => (t.currency || cur) === (ts[0].currency || cur)) ? ts[0].currency || cur : null;
+          const firstCur = txnCurrency(ts[0], d);
+          const dayCur = ts.every(t => txnCurrency(t, d) === firstCur) ? firstCur : null;
           const dayTotal = dayCur ? ts.reduce((sum, t) => sum + t.amount_cents, 0) : null;
           return (
             <section key={date} className={undefined}>
@@ -320,7 +323,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
                           <span id={`source-${encodeURIComponent(rowKey(t))}`} className="block break-words text-xs text-muted-foreground">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
                         <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground",
-                          "font-semibold", t.amount_cents > 0 && !neutral && "text-positive")}>{t.amount_cents > 0 ? "+" : t.amount_cents < 0 ? "−" : ""}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
+                          "font-semibold", t.amount_cents > 0 && !neutral && "text-positive")}>{txnAmount(t,d,zh)}</span>
                       </button>
                     </li>
                   );

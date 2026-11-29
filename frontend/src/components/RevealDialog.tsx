@@ -1,3 +1,4 @@
+import { coverage, coverageText, planningAvailable } from "@/lib/balanceCoverage";
 import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
@@ -19,26 +20,28 @@ import { showPerDay } from "@/safe";
  * Then one optional question (do you pay your own taxes?), which sets taxes aside and updates the number.
  */
 export default function RevealDialog({ d, safe, bank, open, onClose, selfEmployed, onTaxes, onDetails, onSignUp }: {
-  d: Overview; safe: SafeToSpend; bank: string; open: boolean; onClose: () => void;
+  d: Overview; safe: SafeToSpend | null; bank: string; open: boolean; onClose: () => void;
   selfEmployed: boolean | null; onTaxes: (yes: boolean) => Promise<void> | void; onDetails: () => void;
   /** Shown only in the demo: the honest next step after the number lands. */
   onSignUp?: () => void;
 }) {
   const { zh } = useLang();
   const cur = d.currency;
+  const c = coverage(d);
   const demo = d.source.kind === "demo";
   const inst = demo ? null : d.institutions.find((i) => i.name === bank);
   const institutions = inst ? [inst] : d.institutions.filter((i) => !i.duplicate);
   const accts = inst ? d.accounts.filter((a) => a.institution_id === inst.id) : d.accounts;
-  const when = day(safe.until, false);
-  const [planning, setPlanning] = useState(false);
+  const when = day(safe?.until, false);
+  const [showPlanning, setPlanning] = useState(false);
   const [answer, setAnswer] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (open) { setAnswer(null); setPlanning(false); } }, [open]);
   const asked = selfEmployed !== null && answer === null;  // already answered earlier: don't ask again
   const reply = async (yes: boolean) => { setBusy(true); setAnswer(yes); await onTaxes(yes); setBusy(false); };
-  const over = safe.cents < 0;
-  const rows: [string, string, number][] = [
+  const planning = showPlanning && !!safe && planningAvailable(d);
+  const over = !!safe && safe.cents < 0;
+  const rows: [string, string, number][] = !safe ? [] : [
     ["cash", zh ? "现金" : "Cash", safe.cash_cents],
     ["bills", zh ? `${when}前的账单` : `Bills before ${when}`, -safe.bills_cents],
     ...(safe.tax_cents > 0 || safe.self_employed ? [["tax", zh ? "留给税" : "Taxes", -safe.tax_cents] as [string, string, number]] : []),
@@ -55,9 +58,9 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
     const ids = rows.slice(1).map((_, k) => window.setTimeout(() => setStage(k + 2), 520 + k * 420));
     return () => ids.forEach(window.clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced, open, planning, safe.cash_cents, rows.length]);
+  }, [reduced, open, planning, safe?.cash_cents, rows.length]);
   const shown = rows.slice(0, stage).reduce((sum, [, , c]) => sum + c, 0);
-  const lead = safe.until_kind === "income" ? (zh ? `${when}下一笔钱进来前，你能放心花` : `Until ${when}, you can safely spend`)
+  const lead = safe?.until_kind === "income" ? (zh ? `${when}下一笔钱进来前，你能放心花` : `Until ${when}, you can safely spend`)
     : (zh ? `到${when}，你能放心花` : `Through ${when}, you can safely spend`);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -74,7 +77,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               {zh ? `读完了 ${accts.length} 个账户、${d.counts.transactions.toLocaleString()} 笔交易。` : `Read ${accts.length} ${accts.length === 1 ? "account" : "accounts"} and ${d.counts.transactions.toLocaleString()} transactions.`}
             </DialogDescription>
             <DialogTitle className="mt-1.5 text-[17px] font-medium leading-snug text-foreground">{planning ? lead : zh ? "账户总览" : "Your accounts at a glance"}</DialogTitle>
-            {!planning && <div data-testid="reveal-position"><p className="mt-3 text-sm text-muted-foreground">{zh ? "已计入的净资产" : "Net position"} · {cur}</p><p className="figure text-[48px] leading-tight">{d.counts.accounts ? money(d.net_worth.net_cents, cur, true) : "—"}</p><p className="mt-1 text-sm text-muted-foreground">{zh ? "资产减去负债；不同币种不混算。" : "Assets minus liabilities, without combining currencies."}</p></div>}
+            {!planning && <div data-testid="reveal-position"><p className="mt-3 text-sm text-muted-foreground">{zh ? "已计入的净资产" : "Net position"}{c.counted > 0 && ` · ${cur}`}</p><p className="figure text-[48px] leading-tight">{c.counted > 0 ? money(d.net_worth.net_cents, cur, true) : "—"}</p><p className="mt-1 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : c.status === "unavailable" ? (zh ? "目前没有可计入的余额。" : "No balances available for this total.") : zh ? "资产减去负债；不同币种不混算。" : "Assets minus liabilities, without combining currencies."}</p></div>}
             {planning && <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-muted-foreground" : "text-foreground")} data-testid="reveal-figure" data-cents={safe.cents}>
               <Odometer value={money(shown, cur)} />
             </p>}
@@ -94,7 +97,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
         </ol>}
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="space-y-4 px-6 pb-6 pt-4 sm:px-8">
-          {!planning && <button type="button" onClick={() => setPlanning(true)} className="min-h-10 text-sm font-medium underline underline-offset-4">{zh ? "现金规划" : "Cash planning"}</button>}
+          {!planning && safe && c.counted > 0 && planningAvailable(d) && <button type="button" onClick={() => setPlanning(true)} className="min-h-10 text-sm font-medium underline underline-offset-4">{zh ? "现金规划" : "Cash planning"}</button>}
           {planning && !asked && (
             <div className="rounded-2xl bg-muted/60 p-4" data-testid="reveal-question">
               {answer === null ? (

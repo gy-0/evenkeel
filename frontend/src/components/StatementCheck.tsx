@@ -1,3 +1,4 @@
+import { hasBalance } from "@/lib/balanceCoverage";
 import { useEffect, useState } from "react";
 import { getJson, postJson, type Account, type Overview } from "@/api";
 import { day, money } from "@/format";
@@ -38,10 +39,10 @@ function Check({d, month}: Props) {
   }, [member, month, retry, d]);
   const days = d.balances?.days ?? [];
   const candidates = d.accounts.flatMap(a => {
-    if (a.group !== "credit" && a.group !== "cash") return [];
+    if (!a.currency || a.group !== "credit" && a.group !== "cash") return [];
     const bindings = data.accounts.filter(b => b.account_id === a.id && b.currency === a.currency && b.institution_id === a.institution_id);
     if (member && bindings.length !== 1) return [];
-    return [{a, item_id: member ? bindings[0].item_id : a.institution_id ?? "demo"}];
+    return [{a: {...a, currency: a.currency}, item_id: member ? bindings[0].item_id : a.institution_id ?? "demo"}];
   });
   const optionKey = (x: typeof candidates[number]) => JSON.stringify([x.item_id,x.a.id,x.a.currency]);
   const selection = candidates.find(x => optionKey(x) === choice) ?? candidates[0];
@@ -50,7 +51,7 @@ function Check({d, month}: Props) {
     return bank && "possible_overlap" in bank && bank.possible_overlap === true;
   }
   function estimate(a: Account | undefined, date: string) {
-    if (!a || overlaps(a) || d.accounts.filter(x => x.id === a.id).length !== 1 || d.source.syncing) return null;
+    if (!a || !hasBalance(a) || overlaps(a) || d.accounts.filter(x => x.id === a.id).length !== 1 || d.source.syncing) return null;
     const bank = d.institutions.find(i => i.id === a.institution_id);
     if (bank?.stale || bank?.error || bank?.duplicate || (member && (!bank?.synced_at || Date.now()/1000 - bank.synced_at > 86400))) return null;
     if (bank?.synced_at) {
@@ -98,7 +99,7 @@ function Check({d, month}: Props) {
       const n = member && local !== null ? r.result?.estimate_cents ?? null : local;
       return <div key={identity(r)} className="border-t py-3 text-sm"><p className="font-medium">{a?.name ?? L("Unavailable account", "不可用账户")} · {day(r.day)} · {r.currency}</p>
         <p>{L("Statement", "账单")} {money(r.cents,r.currency,true)}{n !== null && <> · {L("Estimate", "估算")} {money(n,r.currency,true)}</>}</p>
-        <p>{(overlaps(a) || r.result?.comparison === "possible_overlap") ? L("No comparison: two bank connections may include this same account.", "无法比较：同一账户可能出现在两个银行连接中。") : n === null ? L("No comparison: the balance is out of date or posted history does not cover this day.", "无法比较：余额未更新，或已入账记录未覆盖当天。") : n === r.cents ? L("Your entry matches the estimate.", "你输入的余额与估算一致。") : L("Statement minus estimate: ", "账单余额减去估算：") + money(r.cents-n,r.currency,true)}</p>
+        <p>{(overlaps(a) || r.result?.comparison === "possible_overlap") ? L("No comparison: two bank connections may include this same account.", "无法比较：同一账户可能出现在两个银行连接中。") : a && !hasBalance(a) ? L("No comparison: the bank has not reported a usable balance.", "无法比较：银行尚未提供可用的余额。") : n === null ? L("No comparison: the balance is out of date or posted history does not cover this day.", "无法比较：余额未更新，或已入账记录未覆盖当天。") : n === r.cents ? L("Your entry matches the estimate.", "你输入的余额与估算一致。") : L("Statement minus estimate: ", "账单余额减去估算：") + money(r.cents-n,r.currency,true)}</p>
         <button disabled={busy} className="min-h-11 underline" onClick={()=>void mutate(r,true)}>{L("Delete entry", "删除记录")}</button></div>;
     })}</div>
     <p className="text-xs text-muted-foreground">{L("The estimate works back from the latest balance using posted transactions. Pending charges, posting times and missing history can cause differences. This is not a bank-certified reconciliation.", "估算按最新余额和已入账交易倒推。待入账交易、入账时间和缺失记录都可能造成差额。这不是银行认证的对账结果。")}</p>

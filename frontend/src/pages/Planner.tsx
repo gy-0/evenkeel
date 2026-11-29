@@ -390,6 +390,7 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
 
   const sim = useMemo(() => {
     const rows: { m: number; label: string; baseline: number; scenario: number; cash: number }[] = [];
+    if (baseNw === null || baseCash === null) return null;
     let bNw = baseNw, sNw = baseNw - oneTime * 100, sCash = baseCash - oneTime * 100;
     let firstNegativeMonth: number | null = sCash < 0 ? 0 : null;
     let lowestCash = sCash;
@@ -428,6 +429,7 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
   const changed = incomePct !== 0 || fixedDelta !== 0 || oneTime !== 0 || gapMonths !== 0 || trimFlexPct !== 0;
 
   const chipsFade = useScrollFade<HTMLDivElement>();
+  if (!sim) return <p>{zh ? "暂无可用于模拟的余额。" : "Balances unavailable for this projection."}</p>;
   return (
     <section aria-label={zh ? "人生决策沙盘" : "Life decision sandbox"} className="space-y-6">
       {/* Quick scenario presets */}

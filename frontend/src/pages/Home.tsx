@@ -1,3 +1,4 @@
+import { coverage, planningAvailable } from "@/lib/balanceCoverage";
 import { BRAND } from "@/brand";
 import { useState } from "react";
 import { ArrowRight, ArrowUp, BookOpenText, ChevronDown, Sparkles, X } from "lucide-react";
@@ -21,14 +22,15 @@ const ASK_EXAMPLES = ["Can I afford a $1,199 iPhone right now?", "What bills are
 
 export default function Home({ d, safe, onTab, onInstitution, onTransaction, hidden, onAsk, onCategory, onRecurring, onMoneyIn, onSyncDismissed, checkingBanks = false, onRefresh }: {
   onInstitution: (id: string) => void; onTransaction: (id: string, account: string) => void;
-  d: Overview; safe: SafeToSpend; onTab: (t: Tab) => void; hidden: string[]; onAsk: (q: string) => void; checkingBanks?: boolean; onRefresh?: () => Promise<unknown>;
+  d: Overview; safe: SafeToSpend | null; onTab: (t: Tab) => void; hidden: string[]; onAsk: (q: string) => void; checkingBanks?: boolean; onRefresh?: () => Promise<unknown>;
   onCategory?: (catName: string) => void; onRecurring?: (key: string) => void; onMoneyIn?: () => void; onSyncDismissed?: (keys: string[]) => void;
 }) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const cur = d.currency;
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
-  const unknown = (d.source.kind === "csv" && !d.source.balance_known) || !d.accounts.some(a => a.group !== "other" && a.currency === cur);
+  const unknown = coverage(d).status === "unavailable";
+  const planningKnown = !!safe && !unknown && planningAvailable(d);
   const [sheet, setSheet] = useState(false);
   const side = useSheetSide();
   const onCta = (cta: string) => {
@@ -53,7 +55,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
         <div><h2 id="close-link-title" className="text-lg font-semibold">{zh ? "跨行月结" : "Monthly close"}</h2><p className="mt-1 text-sm text-muted-foreground">{zh ? "按月核对流水，把消费、转账和信用卡还款分开。" : "Review a month across banks, with spending, transfers and card payments kept separate."}</p></div>
         <Button variant="outline" onClick={() => onTab("money/months")}>{zh ? "打开月结工作台" : "Open monthly close"}<ArrowRight aria-hidden="true" /></Button>
       </section>}
-      {!unknown && <details className="group/planning border-t pt-2" data-testid="cash-planning">
+      {planningKnown && <details className="group/planning border-t pt-2" data-testid="cash-planning">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded py-3 [&::-webkit-details-marker]:hidden">
           <span><span className="block text-lg font-semibold">{zh ? "现金规划" : "Cash planning"}</span>
             <span className="text-sm text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · View assumptions") : (zh ? "可支配金额、近期账单和待办事项" : "Safe to spend, upcoming bills and decisions")}</span></span>
@@ -73,7 +75,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
         <div className="mt-6"><AskEntry zh={zh} onAsk={onAsk} /></div>
       </details>}
 
-      {!unknown && <SafeBreakdown s={safe} cur={cur} zh={zh} open={sheet} onOpenChange={setSheet} side={side}
+      {planningKnown && <SafeBreakdown s={safe} cur={cur} zh={zh} open={sheet} onOpenChange={setSheet} side={side}
         onPlan={() => { setSheet(false); onTab("plan/whatif"); }} onBills={() => { setSheet(false); onTab("money/bills"); }} />}
     </div>
   );

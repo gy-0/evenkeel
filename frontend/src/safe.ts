@@ -33,7 +33,8 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + "T00:00
  * (`cash.safe`) and that is what every screen shows. Only an older backend without it gets this stand-in, derived
  * from today's fields (30 days of bills, the existing cushion, no tax) so the arithmetic still adds up exactly.
  */
-export function safeOf(d: Overview, settings: SafeSettings = {}): SafeToSpend {
+export function safeOf(d: Overview, settings: SafeSettings = {}): SafeToSpend | null {
+  if (d.cash.planning_available === false || d.cash.safe === null || d.cash.available_cents === null || (d.cash.balance_status && d.cash.balance_status !== "complete")) return null;
   if (d.cash.safe) return d.cash.safe;
   const cash = d.cash.available_cents;
   const bills = d.cash.due_30_cents;

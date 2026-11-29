@@ -9,7 +9,8 @@ export function symbol(currency = "USD"): string {
 const MINUS = "−";
 
 /** Cents as text: whole dollars, or with cents when `exact` and there are some. Negative amounts carry "−". */
-export function money(cents: number, currency = "USD", exact = false): string {
+export function money(cents: number | null, currency: string | null = "USD", exact = false): string {
+  if (cents == null || !Number.isFinite(cents) || !currency) return "—";
   const abs = Math.abs(cents) / 100;
   const digits = exact && abs % 1 !== 0 ? 2 : 0;
   const s = abs.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });

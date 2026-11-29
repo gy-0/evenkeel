@@ -1,3 +1,4 @@
+import { bankTotals, coverage, coverageText, hasBalance, missingBalance, txnAmount } from "@/lib/balanceCoverage";
 import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { useEffect, useMemo, useState } from "react";
@@ -42,11 +43,7 @@ function bankStatus(bank: Bank | undefined, zh: boolean) {
   const when = bank.synced_at ? new Date(bank.synced_at * 1000).toLocaleString(zh ? "zh-CN" : "en-US", { dateStyle: "medium", timeStyle: "short" }) : null;
   return [bank.stale && (zh ? "上次已知余额" : "Last known balances"), when && (zh ? "上次更新：" : "Last updated: ") + when].filter(Boolean).join(" · ");
 }
-function subtotals(accounts: Account[]) {
-  const sums = new Map<string, number>();
-  for (const a of accounts) sums.set(a.currency, (sums.get(a.currency) ?? 0) + (isDebt(a) ? -a.balance_cents : a.balance_cents));
-  return sums;
-}
+
 
 export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOpen, onCloseOpen, initialGroup = "type", focusInstitution }: {
   d: Overview; onShowTransactions: (accountId: string) => void; onSearchTxn?: (q: string) => void; initialOpen?: string | null; onCloseOpen?: () => void;
@@ -71,12 +68,14 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
   }, [focusInstitution]);
   const inst = useMemo(() => Object.fromEntries(d.institutions.map((i) => [i.id, i])), [d.institutions]);
   const instOf = (a: Account) => (a.institution_id ? inst[a.institution_id] : d.institutions.length === 1 ? d.institutions[0] : undefined);
-  const home = d.accounts.filter((a) => a.currency === cur);
+  const c = coverage(d);
+  const net = d.net_worth.net_cents;
+  const home = d.accounts.filter(hasBalance).filter((a) => a.currency === cur);
   const totals = GROUPS.map((g) => ({ ...g, name: zh ? g.zh : g.name, cents: home.filter((a) => a.group === g.id).reduce((s, a) => s + a.balance_cents, 0) })).filter((g) => g.cents > 0);
   const gross = totals.reduce((s, g) => s + g.cents, 0) || 1;
   const synthetic = d.institutions.filter((i) => i.synthetic);
   const missing = d.institutions.filter(bank => bank.error && !bank.duplicate).map(bank => bank.name);
-  const unknown = noCsvBalance(d) || ((missing.length > 0 || !!d.source.missing?.length) && !d.accounts.length);
+  const unknown = net === null || c.status === "unavailable" || noCsvBalance(d) || ((missing.length > 0 || !!d.source.missing?.length) && !d.accounts.length);
 
   const sections: {key: string; title: string; bank: Bank | null; accounts: Account[]}[] = by === "type"
     ? GROUPS.map((g) => ({ key: g.id, title: zh ? g.zh : g.name, bank: null, accounts: d.accounts.filter((a) => a.group === g.id) }))
@@ -97,8 +96,9 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
       {synthetic.length > 0 && <div className="mb-4"><Notice>{zh ? `${synthetic.map((i) => i.name).join("、")}：Plaid 沙盒测试银行，里面是 ${BRAND} 生成的演示数据。` : `${synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test ${synthetic.length === 1 ? "bank" : "banks"} filled with ${BRAND}'s synthetic demo data.`}</Notice></div>}
 
       {/* A CSV without balances (or a bank that failed before any account loaded) has no net worth to show. */}
-      {unknown ? <p className="mb-6 text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : (zh ? "暂无账户余额。" : "No account balances are available.")}</p> : <>
-      <BalanceHeader id="networth" label={zh ? "净资产" : "Net worth"} cents={d.net_worth.net_cents} currency={cur} asOf={d.as_of}
+      {unknown ? <p className="mb-6 text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : (zh ? "目前没有可计入净资产的余额。" : "No balances available for this net position.")}</p> : <>
+      {c.status === "partial" && <p className="mb-2 text-sm text-muted-foreground">{coverageText(c.counted,c.total,zh)}</p>}
+      <BalanceHeader id="networth" label={c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "净资产" : "Net worth")} cents={net} currency={cur} asOf={d.as_of}
         series={(d.net_worth.daily ?? []).map((p) => ({ date: p.date, cents: p.net_cents }))} />
       <section className="mb-8 rounded-2xl border bg-card p-5">
         <div className="flex items-baseline justify-between gap-4 text-sm">
@@ -136,9 +136,11 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
               let combined = 0, skipped = 0;
               for (const a of d.accounts) {
                 if (a.group === "other") continue;
+                if (!hasBalance(a)) { skipped++; continue; }
                 const conv = toTarget(isDebt(a) ? -a.balance_cents : a.balance_cents, a.currency);
                 if (conv === null) skipped += 1; else combined += conv;
               }
+              if (skipped >= d.accounts.filter(a => a.group !== "other").length) return <p>{zh ? "暂无可换算的余额" : "No balances to convert"}</p>;
               const formatted = money(combined, fxTarget);
               return (
                 <p className="tnum text-muted-foreground">
@@ -164,8 +166,9 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
                   {s.bank && <MerchantLogo name={s.bank.name} logo={s.bank.logo} size="sm" />}
                   {s.title}<span className="font-normal text-muted-foreground">{s.accounts.length}</span>
                 </h2>
-                {!unknown && !s.bank?.error && <div className="tnum flex flex-wrap gap-x-3 text-sm font-semibold">{[...subtotals(s.accounts)].map(([currency, cents]) => <span key={currency}>{money(cents, currency, true)}</span>)}</div>}
+                {!noCsvBalance(d) && !s.bank?.error && <div className="tnum flex flex-wrap gap-x-3 text-sm font-semibold">{[...bankTotals(s.accounts)].map(([currency, cents]) => <span key={currency}>{money(cents, currency, true)}</span>)}</div>}
               </div>
+              {!noCsvBalance(d) && !s.bank?.error && s.accounts.some(a => !hasBalance(a)) && <p className="mb-2 px-1 text-xs text-muted-foreground">{coverageText(s.accounts.filter(hasBalance).length,s.accounts.length,zh)}</p>}
               {status && <p className="mb-2 px-1 text-xs text-muted-foreground">{status}</p>}
               {s.accounts.length > 0 && <ul className="overflow-hidden rounded-2xl border bg-card">
                 {s.accounts.map((a) => (
@@ -218,12 +221,13 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
       <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="sm" className="sm:size-10 sm:text-sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{a.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? institution.name : kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
+        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? institution.name : kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency && a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
         {status && <p className="mt-1 text-xs text-muted-foreground">{status}</p>}
       </div>
-      {!noCsvBalance(d) && <><Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
+      {!hasBalance(a) && !noCsvBalance(d) && <span className="text-xs text-muted-foreground">{missingBalance(a,zh)}</span>}
+      {hasBalance(a) && !noCsvBalance(d) && <><Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
       <div className="w-24 shrink-0 whitespace-nowrap text-right sm:w-32">
-        <p className="tnum text-[13px] font-semibold sm:text-sm">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency, true)}</p>
+        <p className="tnum text-[13px] font-semibold sm:text-sm">{money(debt ? -a.balance_cents : a.balance_cents, a.currency, true)}</p>
         {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-positive" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} {zh ? "30天" : "30d"}</p>}
       </div>
       </>}
@@ -242,21 +246,21 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
   // On a phone the account comes up as a drawer: pull it down to go back.
   const BS = useBottomSheet(useSheetSide() === "bottom");
   if (!a) return <BS.Root open={false} onOpenChange={() => onClose()}><BS.Content side="right" /></BS.Root>;
-  const balanceKnown = !noCsvBalance(d);
+  const balanceKnown = hasBalance(a) && !noCsvBalance(d);
   const status = bankStatus(institution, zh);
   const debt = isDebt(a);
   const days = RANGES.find(([k]) => k === range)?.[1] ?? 92;
   const pts = seriesOf(d, a, days);
   const first = pts[0]?.value ?? a.balance_cents;
-  const change = a.balance_cents - first;
+  const change = balanceKnown && first !== null ? a.balance_cents - first : 0;
   const config = { value: { label: zh ? "余额" : "Balance", color: debt ? themeColor("--warning", "#f59e0b") : themeColor("--foreground", "#10b981") } } satisfies ChartConfig;
   const txns = d.transactions.filter((t) => t.account_id === a.id).slice(0, 12);
   // "Credit used" only means something on a credit card; a chequing account's overdraft line is not a credit limit.
-  const used = a.group === "credit" && a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
+  const used = balanceKnown && a.group === "credit" && a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
   const od = a.overdraft_cents ?? null;
   const L = (en: string, cn: string) => (zh ? cn : en);
   const info: [string, string][] = [
-    [L("Institution", "机构"), institution?.name ?? "—"], [L("Type", "类型"), kind(a, zh)], [L("Account", "账号"), a.mask ? `•• ${a.mask}` : "—"], [L("Currency", "币种"), a.currency],
+    [L("Institution", "机构"), institution?.name ?? "—"], [L("Type", "类型"), kind(a, zh)], [L("Account", "账号"), a.mask ? `•• ${a.mask}` : "—"], [L("Currency", "币种"), a.currency ?? L("Unknown", "未知")],
     ...(status ? [[L("Bank update", "银行更新"), status] as [string, string]] : []),
     // when the bank counts the overdraft line as "available", show the account's own money, and the overdraft apart
     ...(balanceKnown && a.available_cents !== null ? [[L("Available", "可用"), money(od ? Math.min(a.available_cents, a.balance_cents) : a.available_cents, a.currency, true)] as [string, string]] : []),
@@ -282,7 +286,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
           </div>
         </BS.Header>
         <div className="space-y-8 px-6 py-6">
-          {!balanceKnown ? <p className="text-sm text-muted-foreground">{csvNotice(zh)}</p> : <div className="grid items-end gap-5 sm:grid-cols-[1fr_200px]">
+          {!balanceKnown ? <p className="text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : missingBalance(a,zh)}</p> : <div className="grid items-end gap-5 sm:grid-cols-[1fr_200px]">
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">{debt ? L("Balance owed", "欠款") : L("Balance", "余额")}</p>
               <p className="figure mt-1.5 text-[52px]"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
@@ -340,7 +344,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
                       className="press -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-muted/50">
                     <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="sm" />
                     <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{txnName(t, zh)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {catName(t.category_name, zh)}</p></div>
-                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-positive")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || a.currency, true)}</span>
+                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-positive")}>{txnAmount(t,d,zh)}</span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
                     </button>
                   </li>

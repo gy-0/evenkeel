@@ -34,6 +34,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `components/PurchaseCheck.tsx` | Local one-purchase scenario against the server’s safe-to-spend value. |
 | `components/DayRibbon.tsx` | Two-week cash forecast; daily events and low-point inspection. |
 | `lib/billCalendar.ts` | Private, local iCalendar export of predicted bill days. |
+| `lib/balanceCoverage.ts` | Account balance availability, native-currency subtotals and ledger amount labels. |
 | `format.ts` · `lib/zh.ts` | money (`symbol`, `money`, `compact`) and dates as text; category names in Chinese (matched to the backend by a test); Chinese for data values such as cadences and account types (cadences matched to the backend by a test) |
 | `i18n.ts` · `copy.ts` | the interface language; the landing page's copy |
 | `cardlib.ts` | the card-terms wire shape and the bilingual bucket/tier labels every card surface shares — detail and versus never drift apart on what a tier is called |

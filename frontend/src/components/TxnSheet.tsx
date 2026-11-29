@@ -1,3 +1,4 @@
+import { txnAmount, txnCurrency } from "@/lib/balanceCoverage";
 import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
@@ -38,7 +39,7 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
   t: Txn | null; d: Overview; onClose: () => void; onSignUp: (reason?: string) => void; onAsk?: (q: string) => void; onSearch: (q: string) => void;
   onEdit?: (e: Edit) => Promise<void>; onRule?: (r: Rule) => Promise<void>;
 }) {
-  const cur = d.currency;
+  const cur = t ? txnCurrency(t,d) : null;
   const { zh, L } = useLang();
   const shown = t ? txnName(t, zh) : "";
   const [info, setInfo] = useState<MerchantInfo | null>(null);
@@ -56,10 +57,10 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
   }, [t, instant]);
 
   const history = useMemo(() => {
-    if (!t) return null;
+    if (!t || !cur) return null;
     const k = key(t.merchant || t.name);
     const yearAgo = new Date(new Date(d.as_of).getTime() - 365 * 864e5).toISOString().slice(0, 10);
-    const rows = d.transactions.filter((x) => x.amount_cents < 0 && x.date >= yearAgo && key(x.merchant || x.name) === k);
+    const rows = d.transactions.filter((x) => txnCurrency(x,d) === cur && x.amount_cents < 0 && x.date >= yearAgo && key(x.merchant || x.name) === k);
     const total = -rows.reduce((s, x) => s + x.amount_cents, 0);
     const byMonth: Record<string, number> = {};
     for (const x of rows) byMonth[x.date.slice(0, 7)] = (byMonth[x.date.slice(0, 7)] ?? 0) - x.amount_cents;
@@ -88,11 +89,11 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
                   <BS.Description className="text-left">{day(t.date)} · {t.account_name}</BS.Description>
                 </div>
               </div>
-              <p className={cn("figure mt-5 text-[56px]", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{t.amount_cents > 0 ? "+" : "−"}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</p>
+              <p className={cn(cur ? "figure mt-5 text-[56px]" : "mt-5 text-2xl font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</p>
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{catName(t.category_name, zh)}</Badge>
                 {t.pending && <Badge variant="outline" className="shrink-0 whitespace-nowrap">{L("Pending", "处理中")}</Badge>}
-                {rec && <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-muted text-foreground"><CalendarClock className="size-3" />{cadenceName(rec.cadence, zh)}</Badge>}
+                {rec && cur && <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-muted text-foreground"><CalendarClock className="size-3" />{cadenceName(rec.cadence, zh)}</Badge>}
                 {flagged && <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-muted text-warning"><Flag className="size-3" />{L("Unrecognized", "不认识这笔")}</Badge>}
               </div>
               {(t as Txn & { note?: string }).note && !flagged && <p className="mt-2 text-sm text-muted-foreground">“{(t as Txn & { note?: string }).note}”</p>}

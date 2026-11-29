@@ -40,14 +40,14 @@ export type SmoothingRow = { id: string; date: string; description: string; amou
 
 export type Account = {
   id: string; name: string; mask: string | null; type: string; subtype: string | null; group: "cash" | "credit" | "investments" | "loans" | "other";
-  balance_cents: number; available_cents: number | null; limit_cents: number | null; currency: string; reserved?: boolean;
+  balance_cents: number | null; available_cents: number | null; limit_cents: number | null; currency: string | null; comparison_unavailable?: boolean; reserved?: boolean;
   /** A chequing or savings account's overdraft line (Plaid's `limit` on a depository account): borrowing, never cash. */
   overdraft_cents?: number | null;
   institution_id?: string; apr?: number; apy?: number;
 };
 export type Txn = {
   id: string; account_id: string; account_name: string; date: string; name: string; merchant: string | null; display_name?: string | null; amount_cents: number;
-  category: string; category_name: string; subcategory: string | null; pending: boolean; logo?: string | null; currency?: string;
+  category: string; category_name: string; subcategory: string | null; pending: boolean; logo?: string | null; currency?: string | null;
   review_key?: string; reviewed?: boolean; // Member-only, scoped to the bank connection and transaction version.
   income?: boolean;           // money in: whether it counts as income earned (bank filing plus any correction)
   income_override?: boolean;  // the member's own answer, when they confirmed or corrected it
@@ -61,16 +61,17 @@ export type Recurring = {
 };
 export type Insight = { tone: "bad" | "warn" | "info"; title: string; body: string; action?: string };
 export type Overview = {
+  balance_coverage?: { total: number; counted: number; status: "complete" | "partial" | "unavailable" };
   corrections?: boolean;  // members may confirm and correct income
   as_of: string; currency: string;
   institutions: { id: string; name: string; color: string | null; logo?: string | null; website?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; possible_overlap?: boolean; error?: { code: string; message: string };
     /** When this bank last answered (seconds), and set when it has stopped: its figures are from then. */
     synced_at?: number | null; stale?: { code: string } }[];
   accounts: Account[];
-  net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[]; daily: { date: string; net_cents: number }[] };
+  net_worth: { assets_cents: number | null; liabilities_cents: number | null; net_cents: number | null; change_cents: number; history: { month: string; net_cents: number }[]; daily: { date: string; net_cents: number }[] };
   balances: { days: string[]; series: Record<string, number[]>; review_from?: Record<string, string> };
   // free_cents, cushion_cents and cushion_months mirror cash.safe (kept for older screens).
-  cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number; cushion_cents?: number; cushion_months?: number; free_cents?: number; safe?: SafeToSpend };
+  cash: { planning_available?: boolean; balance_status?: "complete" | "partial" | "unavailable"; balance_cents: number | null; available_cents: number | null; reserved_cents: number | null; due_30_cents: number; cushion_cents?: number; cushion_months?: number; free_cents?: number | null; safe?: SafeToSpend | null };
   cash_flow: { month: string; income_cents: number; spending_cents: number; net_cents: number; partial: boolean }[];
   spending: { month: string; total_cents: number; prior_months: string[]; usual_to_date_cents?: number; categories: { id: string; name: string; cents: number; prior_avg_cents: number }[] };
   recurring: Recurring[];
@@ -151,7 +152,7 @@ export type Member = { id: string; name: string; plan: "free" | "plus"; plan_unt
 export type Rule = { match: string; category?: string; merchant?: string };
 export type GoalSpec = { id?: string; kind: "cap"; category: string | null; subcategory: string | null; cents: number; label: string };
 export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over" };
-export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income" | "card_payment"; logo?: string | null; assumed?: boolean }[] }[]; low: { date: string; cents: number }; income_counted: string[]; start_cents: number;
+export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income" | "card_payment"; logo?: string | null; assumed?: boolean }[] }[]; low: { date: string; cents: number } | null; income_counted: string[]; start_cents: number | null;
   safe_cents?: number | null; safe_until?: string | null };
 /** The member's tax setting. self_employed null = detect from estimated-tax payments. */
 export type TaxSetting = { self_employed: boolean | null; rate_pct: number };
@@ -251,7 +252,7 @@ export type CreditFactor = { id: string; status: "good" | "watch" | "act"; title
 export type CreditHealth = {
   cards: { id: string; name: string; mask?: string | null; balance_cents: number; limit_cents: number | null; utilization: number | null;
     pay_to_fair_cents: number | null; pay_to_good_cents: number | null; status: "good" | "fair" | "high" | null }[];
-  total_balance_cents: number; total_limit_cents: number; utilization: number | null;
+  total_balance_cents: number | null; total_limit_cents: number | null; utilization: number | null;
   interest_ytd_cents: number; late_fees_12m: number; nsf_fees_12m: number;
   factors: CreditFactor[]; actions: { card: string; cents: number; text: string; text_zh: string }[];
   note: string; note_zh: string;

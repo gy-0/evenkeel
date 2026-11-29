@@ -16,6 +16,7 @@ import { setAsideParts } from "@/components/Today";
 import { Odometer } from "@/components/motion";
 import { day, money } from "@/format";
 import { useLang } from "@/i18n";
+import { planningAvailable } from "@/lib/balanceCoverage";
 import { DEFAULT_TAX_RATE, safeHeading } from "@/safe";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +37,7 @@ function suggestGoals(d: Overview): GoalSpec[] {
 
 /** Plan: what to keep aside (cushion and taxes), what to aim for (goals), and what to do next (debt, idle cash, every move). */
 export default function Plan({ d, safe, settings, onSettings, view, onView, onGoal, onRemoveGoal, onAsk, onTab, onRecurring, onCategory, cardProfile, profileKey, onCardProfile, planner }: {
-  d: Overview; safe: SafeToSpend; settings: SafeSettings; onSettings: (s: SafeSettings) => Promise<void> | void; view: PlanView; onView: (v: PlanView) => void;
+  d: Overview; safe: SafeToSpend | null; settings: SafeSettings; onSettings: (s: SafeSettings) => Promise<void> | void; view: PlanView; onView: (v: PlanView) => void;
   onGoal: (g: GoalSpec) => void; onRemoveGoal: (i: number) => void; onAsk: (q: string) => void; onTab: (t: Tab) => void;
   onRecurring?: (key: string) => void; onCategory?: (catName: string) => void; planner: React.ReactNode;
   cardProfile?: CardProfile; profileKey?: number; onCardProfile?: (p: CardProfile) => Promise<void> | void;
@@ -77,7 +78,8 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
           </div>
         </>
       )}
-      {view === "whatif" && (
+      {view === "whatif" && !planningAvailable(d) && <p className="py-5 text-sm text-muted-foreground">{zh ? "账户余额不全，暂时无法模拟现金规划。" : "Cash projections need balances that are not available yet."}</p>}
+      {view === "whatif" && safe && planningAvailable(d) && (
         <>
           {/* The future tense: the life sandbox first (answers before knobs), then the two payoff tools,
               and the cushion-and-tax assumptions at the bottom where settings belong — they are the baseline

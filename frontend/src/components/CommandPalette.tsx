@@ -1,3 +1,4 @@
+import { hasBalance, missingBalance, transactionOnly } from "@/lib/balanceCoverage";
 import { BRAND } from "@/brand";
 import { useState } from "react";
 import { Search, Sparkles } from "lucide-react";
@@ -56,7 +57,7 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
                 <MerchantLogo name={i?.name ?? a.name} logo={i?.logo} size="sm" className="size-6" />
                 <span className="truncate">{a.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{i?.name}</span>
-                <CommandShortcut className="tnum">{debt && a.balance_cents ? "−" : ""}{money(a.balance_cents, a.currency)}</CommandShortcut>
+                <CommandShortcut className="tnum">{!transactionOnly(d) && hasBalance(a) ? money(debt ? -a.balance_cents : a.balance_cents, a.currency) : missingBalance(a,zh)}</CommandShortcut>
               </CommandItem>
             );
           })}
