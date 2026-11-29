@@ -111,6 +111,13 @@ The 30-day sprint planned this morning was largely completed in one day:
 - **Honest rejections**: several critique hits were false positives (the ribbon always had weekday+date discs and a "lowest" callout; letter tiles are the merchant-logo fallback; muted contrast measured fine at ~7:1). No changes made on those.
 - **Open questions carried to the owner**: the rainbow AI-input glow vs the sanctioned orb (two colourful objects on one screen?); whether richer Maya undermines demo relatability.
 
+### Acquisition surface — second wave (16:30–16:55, shipped)
+
+- **Versus pages** (`/cards/a/vs/b`): 17 curated head-to-head fights × 2 languages. Curated, never exhaustive — a machine-generated pair grid would be exactly the thin content these pages exist to outrank. The comparison never declares a winner: which card pays more depends on spending, so every verdict row ends at the matcher. Pair validity is enforced server-side (`/api/cards/versus/{a}/{b}`) so junk combinations can't borrow the catalogue's authority; either order resolves to one canonical identity.
+- **Internal linking**: detail pages now link their curated fights — the crawler's path from any card into the versus graph.
+- **Dynamic sitemap**: `/sitemap.xml` is generated from the catalogue itself (198 URLs) — the static copy it replaced would have rotted with the very next card addition.
+- **Per-route url identity** (earlier same day): og:url + canonical per page — the crawler no longer sees fifty card pages as one page with fifty faces.
+
 ### Remaining owner-only moves (nothing here is blocked on code)
 
 1. **Dodo Payments account** — the one revenue blocker. Keys into Vercel env: `DODO_PAYMENTS_API_KEY`, `DODO_PRODUCT_MONTHLY`, `DODO_PRODUCT_YEARLY` (+ webhook secret). The gates activate themselves.

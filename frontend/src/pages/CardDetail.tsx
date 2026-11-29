@@ -4,6 +4,7 @@ import { ArrowUpRight, BadgeCheck, Plane, ShieldAlert } from "lucide-react";
 import { getJson } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
+import { BUCKET_LABEL, pct, TIER_LABEL, type CardTerms } from "@/cardlib";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { money } from "@/format";
@@ -12,32 +13,7 @@ import { money } from "@/format";
  *  the marketing page mentions in footnote 12. The answer to "is it right for me" is never generic —
  *  it depends on spending, so every page ends at the matcher. */
 
-type Terms = {
-  id: string; country: "us" | "ca"; name: string; issuer: string; network: string;
-  annual_fee_cents: number; fx_fee_pct: number; reward_kind: string; credit_tier: string;
-  base_rate_pct: number; point_value_cents: number | null; min_income_cents: number | null;
-  earn: { bucket: string; rate_pct: number; cap_annual_cents: number | null; note?: string }[];
-  welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string } | null;
-  notes: string; exclusions: string; newcomer_notes: string;
-  logo: string | null; website: string | null; confidence: string;
-};
-
-/** Percentages print the way the issuer writes them: 3.75 keeps its decimals, 4 stays 4. */
-const pct = (n: number) => `${Math.round(n * 100) / 100}%`;
-
-const BUCKET_LABEL: Record<string, { en: string; zh: string }> = {
-  groceries: { en: "Groceries", zh: "食品杂货" }, dining: { en: "Dining out", zh: "外出吃饭" },
-  gas: { en: "Gas & fuel", zh: "加油" }, transit: { en: "Transit", zh: "交通出行" },
-  travel: { en: "Travel", zh: "旅行" }, streaming: { en: "Streaming", zh: "流媒体" },
-  entertainment: { en: "Entertainment", zh: "娱乐" }, shopping: { en: "Shopping", zh: "购物" },
-  drugstore: { en: "Drugstore", zh: "药妆" }, rent: { en: "Rent", zh: "房租" }, other: { en: "Everything else", zh: "其他消费" },
-};
-
-const TIER_LABEL: Record<string, { en: string; zh: string }> = {
-  excellent: { en: "excellent credit", zh: "极好信用" }, good: { en: "good credit", zh: "良好信用" },
-  fair: { en: "fair credit", zh: "一般信用" }, limited: { en: "limited history", zh: "较短记录" },
-  newcomer: { en: "newcomer friendly", zh: "新移民友好" }, secured: { en: "secured", zh: "押金卡" }, student: { en: "student", zh: "学生卡" },
-};
+type Terms = CardTerms & { versus?: { pair: [string, string]; other: string }[] };
 
 export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId: string }) {
   useEffect(() => { track("detail_page"); }, []);
@@ -192,6 +168,25 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
             {zh ? "我们不收银行的推荐费。去发行方官网申请——顺序只按对你的划算程度排。" : "We take no placement fees. Apply on the issuer's own site — the order here is only about what pays you most."}
           </p>
         </section>
+
+        {(t.versus?.length ?? 0) > 0 && (
+          <section className="mt-8">
+            <p className="text-[13px] font-semibold">{zh ? "正面交锋" : "Head to head"}</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {t.versus!.map((v) => {
+                const pair = v.pair;
+                const other = pair[0] === t.id ? pair[1] : pair[0];
+                const ordered = [...pair].sort() as [string, string];
+                return (
+                  <a key={other} href={`${zh ? "/zh" : ""}/cards/${ordered[0]}/vs/${ordered[1]}`}
+                    className="rounded-full border bg-card px-3.5 py-1.5 text-[12.5px] transition-colors hover:border-foreground/30">
+                    {zh ? "对比" : "vs"} {v.other}
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <p className="mt-8 text-xs leading-relaxed text-muted-foreground">
           {zh

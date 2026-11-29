@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 type Row = { day: string; event: string; lang: string; count: number };
 
 const ORDER = ["landing_viewed", "match_run", "match_shared", "demo_opened", "signup_started", "signed_up", "link_intent", "bank_linked",
-  "ask_asked", "whatif_used", "card_picks_viewed", "csv_imported", "move_opened", "plus_intent", "page_viewed"];
+  "ask_asked", "whatif_used", "card_picks_viewed", "csv_imported", "move_opened", "plus_intent", "page_viewed", "versus_page"];
 
 const LABEL: Record<string, { en: string; zh: string }> = {
   landing_viewed: { en: "landing viewed", zh: "落地页访问" },

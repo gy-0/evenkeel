@@ -14,6 +14,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const CardMatch = lazy(() => import("./pages/CardMatch"));
 if (/^\/cards/.test(window.location.pathname)) import("./pages/CardMatch");
 const CardDetail = lazy(() => import("./pages/CardDetail"));
+const CardVersus = lazy(() => import("./pages/CardVersus"));
 const CardBest = lazy(() => import("./pages/CardBest"));
 const Pulse = lazy(() => import("./pages/Pulse"));
 
@@ -29,6 +30,8 @@ function Root() {
   if (best) return <Suspense fallback={null}><CardBest lang={best[1] ? "zh" : "en"} bucket={best[2] ?? null} /></Suspense>;
   const cards = /^(\/zh)?\/cards$/.exec(path);
   if (cards) return <Suspense fallback={null}><CardMatch lang={cards[1] ? "zh" : "en"} /></Suspense>;
+  const versus = /^(\/zh)?\/cards\/([a-z0-9-]+)\/vs\/([a-z0-9-]+)$/.exec(path);
+  if (versus) return <Suspense fallback={null}><CardVersus lang={versus[1] ? "zh" : "en"} pair={[versus[2], versus[3]]} /></Suspense>;
   const cardDetail = /^(\/zh)?\/cards\/([a-z0-9-]+)$/.exec(path);
   if (cardDetail) return <Suspense fallback={null}><CardDetail lang={cardDetail[1] ? "zh" : "en"} cardId={cardDetail[2]} /></Suspense>;
   if (path === "/" || path === "/zh") return <App />;

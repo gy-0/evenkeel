@@ -381,3 +381,49 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
         "profiled": bool(profile),
         "show_newcomer": newcomer or not has_card,
     }
+
+
+# The versus pages: pairs people actually search. Curated, not exhaustive — 39 US cards make 741 pairs and
+# nearly all of them are junk nobody asks about ("Savor vs IHG Premier"). A pair belongs here when the two
+# cards genuinely compete for the same wallet slot: same family (a fee tier against its free sibling),
+# same category crown, or the flat-rate fight everyone has. Symmetric by construction: the canonical order
+# is alphabetical, and /cards/a/vs/b is the same page as /cards/b/vs/a.
+VERSUS_PAIRS: tuple[tuple[str, str], ...] = (
+    # US — the fights people actually have
+    ("amex-gold", "chase-sapphire-preferred"),
+    ("capital-one-venture-rewards", "chase-sapphire-preferred"),
+    ("capital-one-venture-x", "chase-sapphire-reserve"),
+    ("chase-sapphire-preferred", "chase-sapphire-reserve"),
+    ("amex-blue-cash-everyday", "amex-blue-cash-preferred"),
+    ("chase-freedom-flex", "chase-freedom-unlimited"),
+    ("citi-double-cash", "wells-fargo-active-cash"),
+    ("capital-one-savor", "chase-freedom-unlimited"),
+    ("capital-one-venture-rewards", "capital-one-ventureone"),
+    ("apple-card", "citi-double-cash"),
+    ("bofa-customized-cash", "us-bank-cash-plus"),
+    ("bilt-blue", "wells-fargo-autograph"),
+    # CA — the same fights, north of the border
+    ("amex-cobalt-ca", "scotiabank-gold-amex"),
+    ("rogers-red-world-elite-mastercard", "wealthsimple-visa-infinite"),
+    ("cibc-aeroplan-visa-infinite", "td-aeroplan-visa-infinite"),
+    ("scotia-momentum-visa-infinite", "tangerine-money-back-world-mastercard"),
+    ("neo-world-mastercard", "pc-financial-world-elite-mastercard"),
+)
+
+
+def versus_pair(a: str, b: str) -> tuple[dict, dict] | None:
+    """The two catalogue entries for a versus page, canonical order or None when either id is unknown
+    or the pair isn't a real fight. Lookup accepts either order."""
+    pair = tuple(sorted((a, b)))
+    if pair not in {tuple(sorted(p)) for p in VERSUS_PAIRS}:
+        return None
+    by_id = {c["id"]: c for country in ("us", "ca") for c in cards_for(country)}
+    first, second = by_id.get(pair[0]), by_id.get(pair[1])
+    if not first or not second or first["country"] != second["country"]:
+        return None
+    return first, second
+
+
+def versus_pairs_for(card_id: str) -> list[tuple[str, str]]:
+    """Every curated pair a card belongs to — the internal links its detail page shows."""
+    return [tuple(sorted(p)) for p in VERSUS_PAIRS if card_id in p]

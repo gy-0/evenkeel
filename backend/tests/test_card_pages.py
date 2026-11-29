@@ -50,15 +50,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_the_sitemap_covers_every_card():
-    """The sitemap is a promise to crawlers: every card in the catalogue must have its page listed, in both languages."""
-    import re
+def test_the_sitemap_covers_every_card(client):
+    """The sitemap is a promise to crawlers: generated from the catalogue itself, it can never drift
+    the way the static copy did — every card, bucket and versus fight is listed in both languages."""
+    import re as _re
     from plainsight import cards as cards_module
-    xml = (ROOT / "frontend" / "public" / "sitemap.xml").read_text()
-    listed = set(re.findall(r"/cards/([a-z0-9-]+)<", xml))
+    r = client.get("/sitemap.xml")
+    assert r.status_code == 200
+    xml = r.text
+    listed = set(_re.findall(r"/cards/([a-z0-9-]+)<", xml))
     for country in ("us", "ca"):
         for c in cards_module.cards_for(country):
             assert c["id"] in listed, f"{c['id']} missing from sitemap"
+    for a, b in cards_module.VERSUS_PAIRS:
+        x, y = sorted((a, b))
+        assert f"/cards/{x}/vs/{y}<" in xml, f"versus pair {x}/{y} missing"
+        assert f"/zh/cards/{x}/vs/{y}<" in xml
+    for bucket in cards_module.BUCKET_NAMES:
+        assert f"/cards/best/{bucket}<" in xml
+
 
 
 def test_detail_pages_carry_structured_data(client):

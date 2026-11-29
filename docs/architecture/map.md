@@ -30,6 +30,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `pages/` · `components/` | one file per destination section; product components, `components/ui/` shadcn primitives, `components/fx/` motion primitives (adapted from MIT libraries, credited in each file). The overview comes from `App`; a panel may load its own small data (settings, notifications, a merchant's details) through `api.ts` |
 | `format.ts` · `lib/zh.ts` | money (`symbol`, `money`, `compact`) and dates as text; category names in Chinese (matched to the backend by a test); Chinese for data values such as cadences and account types (cadences matched to the backend by a test) |
 | `i18n.ts` · `copy.ts` | the interface language; the landing page's copy |
+| `cardlib.ts` | the card-terms wire shape and the bilingual bucket/tier labels every card surface shares — detail and versus never drift apart on what a tier is called |
 | `brand.ts` | the product's name, site and contact, and the stored default member name (ADR-016) |
 | `theme.ts` · `index.css` · `lib/motion.ts` | light, dark or system and concrete theme colours; the one design (ink and paper) and its tokens; the named easing curves |
 | `safe.ts` · `plus.ts` · `notify.ts` · `cards.ts` | a visitor's own tax and cushion settings; the way to Plus checkout; one-off confirmations (Sonner); the visitor's declared credit profile for card picks |

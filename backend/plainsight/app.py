@@ -399,6 +399,18 @@ class CardMatchRequest(BaseModel):
     annual_income_dollars: float | None = Field(default=None, ge=0, le=10_000_000)
 
 
+@app.get("/api/cards/versus/{a}/{b}")
+def versus_validate(a: str, b: str):
+    """Whether two cards are a curated fight. The detail terms stay unconditional — they're public facts —
+    but the comparison itself only exists where the pairing means something, so a machine-generated
+    /x/vs/y for every combination can't borrow the catalogue's authority."""
+    pair = cards.versus_pair(a, b)
+    if not pair:
+        return error(404, "not_found", "Not a comparison the catalogue stands behind.")
+    first, second = pair
+    return {"pair": [first["id"], second["id"]]}
+
+
 @app.get("/api/cards/terms/{card_id}")
 def card_terms(card_id: str):
     """One card's published terms for the public detail pages: everything here is issuer-public information
@@ -419,6 +431,13 @@ def card_terms(card_id: str):
                     "logo": f"/api/logo/{c['domain']}" if c.get("domain") else None,
                     "website": f"https://{c['domain']}" if c.get("domain") else None,
                     "confidence": c.get("confidence", "medium"),
+                    # The curated fights this card is in — the detail page links them, and the crawler
+                    # following those links is how the versus pages earn their place in the index.
+                    "versus": [
+                        {"pair": list(pair),
+                         "other": next((x["name"] for x in cards.cards_for(country) if x["id"] == (pair[1] if pair[0] == c["id"] else pair[0])), pair[0])}
+                        for pair in cards.versus_pairs_for(c["id"])
+                    ],
                 }
     return error(404, "unknown_card", "No card by that name in the catalogue.", zh={"message_zh": "卡片目录里没有这张卡。"})
 
@@ -551,6 +570,28 @@ async def unhandled(request: Request, exc: Exception):
     return error(500, "internal", "Something went wrong on our side. Nothing you uploaded was stored.")
 
 
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap() -> Response:
+    """The catalogue as the crawlers' map, generated rather than static: every card the catalogue knows,
+    every best-bucket, every curated versus fight — in both languages. A static copy rotted within a week
+    of the first card addition; this one can never disagree with what the catalogue actually serves."""
+    locs = ["", "zh", "cards", "zh/cards", "cards/best", "zh/cards/best", "privacy", "terms", "zh/privacy", "zh/terms"]
+    for bucket in cards.BUCKET_NAMES:
+        locs += [f"cards/best/{bucket}", f"zh/cards/best/{bucket}"]
+    seen = set()
+    for country in ("us", "ca"):
+        for c in cards.cards_for(country):
+            if c["id"] not in seen:
+                seen.add(c["id"])
+                locs += [f"cards/{c['id']}", f"zh/cards/{c['id']}"]
+    for a, b in cards.VERSUS_PAIRS:
+        x, y = sorted((a, b))
+        locs += [f"cards/{x}/vs/{y}", f"zh/cards/{x}/vs/{y}"]
+    body = "".join(f"  <url><loc>{SITE}/{p}</loc></url>\n" for p in locs)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{body}</urlset>\n'
+    return Response(xml, media_type="application/xml")
+
+
 if STATIC.exists():
     app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
@@ -593,8 +634,15 @@ if STATIC.exists():
         # a made-up slug is an honest 404 for people and crawlers alike.
         m = re.fullmatch(r"(zh/)?cards/([a-z0-9-]+)", p)
         detail = None
+        versus = None
+        vm = re.fullmatch(r"(zh/)?cards/([a-z0-9-]+)/vs/([a-z0-9-]+)", p)
+        if vm:
+            # A versus page exists only for a curated pair — the same fight in either order, since the
+            # canonical ordering inside versus_pair makes /a/vs/b and /b/vs/a one page with one identity.
+            versus = cards.versus_pair(vm.group(2), vm.group(3))
+            is_page = versus is not None
         best_bucket = None
-        bm = re.fullmatch(r"(zh/)?cards/best(?:/([a-z]+))?", p)
+        bm = None if vm else re.fullmatch(r"(zh/)?cards/best(?:/([a-z]+))?", p)
         if bm:
             # /cards/best is the index of comparisons; /cards/best/groceries is one — both real pages,
             # and a bucket the catalogue doesn't know is an honest 404 like an unknown card.
@@ -630,6 +678,15 @@ if STATIC.exists():
                 ],
             }
             html = html.replace("</head>", f'<script type="application/ld+json">{json.dumps(faq, ensure_ascii=False)}</script></head>', 1)
+        elif vm and versus:
+            zh_page = bool(vm.group(1))
+            first, second = versus
+            # The title carries both names the way people type the search; the canonical identity comes
+            # from _meta's path argument, which is this exact address — the twin order shares it by redirect-free identity.
+            title, desc = (f"{first['name']} 对比 {second['name']}",
+                           f"{first['name']} 和 {second['name']} 逐行对比：年费、返现比例、上限、开卡奖励和细则。哪张更划算取决于你的消费——匹配器按真实规则算。") if zh_page else                           (f"{first['name']} vs {second['name']}",
+                           f"{first['name']} vs {second['name']}, line by line: fees, earn rates, caps, welcome offers and fine print. Which one pays more depends on your spending — the matcher runs the real rules.")
+            html = _meta(html, title, desc, p)
         elif bm:
             zh_page = bool(bm.group(1))
             if best_bucket:
