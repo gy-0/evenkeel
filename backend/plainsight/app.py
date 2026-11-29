@@ -533,6 +533,19 @@ if STATIC.exists():
 
     # The pages the web app itself knows. Any other address gets the app shell too (it draws the "no page here"
     # screen), but with a 404, so a mistyped link, a crawler or an uptime check is told the truth.
+    import html as _html_escape
+
+    def _meta(page: str, title: str, desc: str) -> str:
+        """Rewrite the shell's title and description tags for one public route. Attribute-escaped; the texts are
+        ours, but a card name with an ampersand must never break the tag."""
+        t = _html_escape.escape(title, quote=True)
+        d = _html_escape.escape(desc, quote=True)
+        page = re.sub(r"<title>[^<]*</title>", f"<title>{t} · Plainsight</title>", page, count=1)
+        page = re.sub(r'<meta name="description" content="[^"]*"', f'<meta name="description" content="{d}"', page, count=1)
+        page = re.sub(r'<meta property="og:title" content="[^"]*"', f'<meta property="og:title" content="{t}"', page, count=1)
+        page = re.sub(r'<meta property="og:description" content="[^"]*"', f'<meta property="og:description" content="{d}"', page, count=1)
+        return page
+
     PAGES = frozenset({"", "zh", "privacy", "terms", "zh/privacy", "zh/terms", "cards", "zh/cards"})
 
     @app.get("/{path:path}")
@@ -547,7 +560,29 @@ if STATIC.exists():
         # A card detail address is a page only when the catalogue actually has the card —
         # a made-up slug is an honest 404 for people and crawlers alike.
         m = re.fullmatch(r"(zh/)?cards/([a-z0-9-]+)", p)
+        detail = None
         if m:
             slug = m.group(2)
-            is_page = any(slug == c["id"] for country in ("us", "ca") for c in cards.cards_for(country))
-        return FileResponse(STATIC / "index.html", status_code=200 if is_page else 404)
+            detail = next((c for country in ("us", "ca") for c in cards.cards_for(country) if c["id"] == slug), None)
+            is_page = detail is not None
+        if not is_page:
+            return FileResponse(STATIC / "index.html", status_code=404)
+        html = (STATIC / "index.html").read_text()
+        # Social previews are written here, not by the SPA: the crawler never runs JavaScript, so the card's
+        # own name and honest one-liner travel with the link. The matcher pages get the tool's invitation.
+        if detail:
+            zh_page = bool(m.group(1))
+            fee = detail["annual_fee_cents"]
+            zh_title = f"{detail['name']} · 条款速览"
+            en_title = f"{detail['name']} · terms, plainly"
+            zh_desc = f"年费 {'无' if not fee else '$' + str(fee // 100)}。返现比例、上限和细则，诚实地摆开。"
+            en_desc = (f"{'No annual fee' if not fee else '$' + str(fee // 100) + ' annual fee'}. "
+                       f"The rates, caps and fine print, laid out honestly — and whether it fits your spending.")
+            title, desc = (zh_title, zh_desc) if zh_page else (en_title, en_desc)
+            html = _meta(html, title, desc)
+        elif p in ("cards", "zh/cards"):
+            zh_page = p.startswith("zh")
+            title, desc = (("你的消费，配哪张信用卡？", "填上你每月的消费，用真实卡片的全部规则算出每张卡每年能为你带回多少钱。免费，不用注册。") if zh_page else
+                           ("Which credit card fits your spending?", "Type in your monthly spending; the full rules of every real card answer what each one pays you back in a year. Free, no account."))
+            html = _meta(html, title, desc)
+        return Response(html, media_type="text/html")

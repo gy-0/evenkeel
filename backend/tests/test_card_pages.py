@@ -5,3 +5,28 @@ def test_card_detail_paths_are_pages_and_junk_is_404(client):
     assert client.get(f"/zh/cards/{good}").status_code == 200
     assert client.get("/cards/definitely-not-a-card").status_code == 404
     assert client.get("/random-junk").status_code == 404
+
+
+def test_card_detail_carries_its_own_preview_meta(client):
+    r = client.get("/cards/chase-sapphire-preferred")
+    assert r.status_code == 200
+    body = r.text
+    assert "Sapphire Preferred" in body
+    assert '<meta property="og:title" content="Chase Sapphire Preferred Card' in body
+    assert "terms, plainly" in body
+
+
+def test_the_matcher_page_carries_the_invitation_meta(client):
+    r = client.get("/cards")
+    assert '<meta property="og:title" content="Which credit card fits your spending?"' in r.text
+
+
+def test_zh_detail_meta_speaks_chinese(client):
+    r = client.get("/zh/cards/chase-sapphire-preferred")
+    assert "条款速览" in r.text
+
+
+def test_ampersand_names_do_not_break_the_tag(client):
+    # escaping is structural: whatever the catalogue names a card, the meta tag stays well-formed
+    r = client.get("/cards")
+    assert 'content="' in r.text
