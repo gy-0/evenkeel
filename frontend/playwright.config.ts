@@ -1,29 +1,36 @@
 import { defineConfig } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { origin, primaryPort } from "./e2e/test-servers";
 
-// Runs against the real FastAPI app serving the built frontend: `npm run build` first.
+// Each process serves this worktree's build with its own DB, even when lanes start simultaneously.
+function server(port: number, thin: boolean) {
+  return {
+    command: 'if [ -x .venv/bin/python ]; then PY=.venv/bin/python; elif [ -x .venv/bin/python3.13 ]; then PY=.venv/bin/python3.13; else PY=python3; fi; exec "$PY" -m uvicorn plainsight.app:app --host 127.0.0.1 --port "$PW_SERVER_PORT"',
+    cwd: "../backend",
+    url: origin(port) + "/api/health",
+    reuseExistingServer: false,
+    env: {
+      PW_SERVER_PORT: String(port),
+      PLAINSIGHT_STATIC: fileURLToPath(new URL("./dist", import.meta.url)),
+      PLAINSIGHT_DATABASE_URL: "sqlite:///" + join(tmpdir(), `plainsight-e2e-${port}-${randomUUID()}.db`),
+      PLAINSIGHT_ALLOW_SQLITE: "1", PLAINSIGHT_SEAL_KEY: "e2e-only", PLAINSIGHT_DEMO_HISTORY_DAYS: thin ? "35" : "",
+      PLAINSIGHT_LLM_API_KEY: "", DEEPSEEK_API_KEY: "", PLAID_ENV: "sandbox", PLAID_CLIENT_ID: "", PLAID_SECRET: "",
+      DODO_PAYMENTS_ENV: "test", DODO_PAYMENTS_API_KEY: "", DODO_PAYMENTS_WEBHOOK_KEY: "", DODO_PRODUCT_MONTHLY: "", DODO_PRODUCT_YEARLY: "",
+      PLAINSIGHT_PLUS_USERS: "", PLAINSIGHT_OWNER_KEY: "", PLAINSIGHT_OPERATOR_IDS: "", CRON_SECRET: "", PLAINSIGHT_VAPID_PRIVATE: "",
+    },
+  };
+}
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   use: {
-    baseURL: "http://localhost:8765",
+    baseURL: origin(primaryPort),
     trace: "off",
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
-  webServer: [
-    {
-      command: "if [ -x .venv/bin/python ]; then PY=.venv/bin/python; elif [ -x .venv/bin/python3.13 ]; then PY=.venv/bin/python3.13; else PY=python3; fi; $PY -m uvicorn plainsight.app:app --port 8765",
-      cwd: "../backend",
-      url: "http://localhost:8765/api/health",
-      reuseExistingServer: false,
-      env: { PLAINSIGHT_LLM_API_KEY: "", DEEPSEEK_API_KEY: "", PLAID_CLIENT_ID: "", PLAID_SECRET: "", PLAINSIGHT_SEAL_KEY: "e2e-only", PLAINSIGHT_DATABASE_URL: `sqlite:///${process.env.TMPDIR || "/tmp"}/plainsight-e2e-${Date.now()}.db` },
-    },
-    {
-      // A second copy with the demo history cut to what a first bank link returns; thin-data states run against it.
-      command: "if [ -x .venv/bin/python ]; then PY=.venv/bin/python; elif [ -x .venv/bin/python3.13 ]; then PY=.venv/bin/python3.13; else PY=python3; fi; PLAINSIGHT_DEMO_HISTORY_DAYS=35 $PY -m uvicorn plainsight.app:app --port 8766",
-      cwd: "../backend",
-      url: "http://localhost:8766/api/health",
-      reuseExistingServer: false,
-      env: { PLAINSIGHT_LLM_API_KEY: "", DEEPSEEK_API_KEY: "", PLAID_CLIENT_ID: "", PLAID_SECRET: "", PLAINSIGHT_SEAL_KEY: "e2e-only", PLAINSIGHT_DATABASE_URL: `sqlite:///${process.env.TMPDIR || "/tmp"}/plainsight-e2e-thin-${Date.now()}.db` },
-    },
-  ],
+  webServer: [server(primaryPort, false), server(primaryPort + 1, true)],
 });

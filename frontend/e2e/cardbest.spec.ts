@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 /** The comparison pages: honest, data-driven answers to "best card for X" — the engine computes, the page shows. */
 
 test("the groceries page ranks cards by computed yearly value", async ({ page }) => {
-  await page.goto("http://localhost:8765/cards/best/groceries");
+  await page.goto("/cards/best/groceries");
   await expect(page.getByRole("heading", { name: /Best credit card for groceries/ })).toBeVisible();
   await expect(page.getByTestId("best-results")).toBeVisible();
   // the engine's answer lands: ranked rows with cents-exact yearly values
@@ -15,7 +15,7 @@ test("the groceries page ranks cards by computed yearly value", async ({ page })
 });
 
 test("changing the amount recomputes the answer", async ({ page }) => {
-  await page.goto("http://localhost:8765/cards/best/dining");
+  await page.goto("/cards/best/dining");
   await expect(page.getByText(/net per year/).first()).toBeVisible({ timeout: 10_000 });
   const input = page.getByTestId("best-amount");
   await input.fill("900");
@@ -23,13 +23,13 @@ test("changing the amount recomputes the answer", async ({ page }) => {
 });
 
 test("the index lists every category", async ({ page }) => {
-  await page.goto("http://localhost:8765/cards/best");
+  await page.goto("/cards/best");
   await expect(page.getByRole("heading", { name: /Which card pays most/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Best for groceries/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Best for rent/ })).toBeVisible();
 });
 
 test("the chinese page speaks chinese", async ({ page }) => {
-  await page.goto("http://localhost:8765/zh/cards/best/groceries");
+  await page.goto("/zh/cards/best/groceries");
   await expect(page.getByRole("heading", { name: /食品杂货消费/ })).toBeVisible();
 });

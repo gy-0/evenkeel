@@ -5,7 +5,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test("no horizontal overflow on the card surfaces", async ({ page }) => {
   for (const path of ["/cards", "/cards/best/groceries", "/cards/amex-gold", "/cards/best"]) {
-    await page.goto(`http://localhost:8765${path}`);
+    await page.goto(path);
     await page.waitForTimeout(700);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflow, `horizontal overflow on ${path}`).toBe(false);
@@ -16,7 +16,7 @@ test("no horizontal overflow on the card surfaces", async ({ page }) => {
 });
 
 test("the matcher form is reachable and usable at phone width", async ({ page }) => {
-  await page.goto("http://localhost:8765/cards");
+  await page.goto("/cards");
   const groceries = page.locator("input").first();
   await expect(groceries).toBeVisible();
   const box = await groceries.boundingBox();

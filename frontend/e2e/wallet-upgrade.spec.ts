@@ -4,7 +4,7 @@ import type { CardPick } from "../src/api";
 for (const zh of [false, true]) {
   test(`compare first-year and long-term card values (${zh ? "ZH" : "EN"})`, async ({ page }) => {
     const response = page.waitForResponse(r => r.url().endsWith("/api/cards/match") && r.request().method() === "POST");
-    await page.goto(`http://localhost:8765${zh ? "/zh" : ""}/cards?c=us&g=450&d=200&o=700`);
+    await page.goto(`${zh ? "/zh" : ""}/cards?c=us&g=450&d=200&o=700`);
     const result: { cards: CardPick[]; best_ongoing: string; best_year1: string } = await (await response).json();
     const results = page.getByTestId("match-results");
     const links = results.locator('a[href*="/cards/"]:not([href*="/api/"])');

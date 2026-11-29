@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
  *  Double-charging either one would misstate every 24-month projection by thousands. */
 
 test("a self-employed baseline nets income and un-counts tax installments", async ({ page }) => {
-  await page.goto("http://localhost:8765/?demo=maya&tab=plan&view=whatif");
+  await page.goto("/?demo=maya&tab=plan&view=whatif");
   const desc = page.getByText(/Baseline: \$[\d,]+\/mo in/);
   await expect(desc).toBeVisible({ timeout: 15_000 });
   const text = (await desc.textContent())!;
@@ -21,7 +21,7 @@ test("a self-employed baseline nets income and un-counts tax installments", asyn
 });
 
 test("the sabbatical preset drives cash honestly negative for Maya", async ({ page }) => {
-  await page.goto("http://localhost:8765/?demo=maya&tab=plan&view=whatif");
+  await page.goto("/?demo=maya&tab=plan&view=whatif");
   await page.getByRole("button", { name: "3-month sabbatical" }).click();
   // three months without income on these numbers must hurt visibly — a scenario that doesn't is lying
   await expect(page.getByText(/negative|below zero|short|gap/i).first()).toBeVisible({ timeout: 8_000 });

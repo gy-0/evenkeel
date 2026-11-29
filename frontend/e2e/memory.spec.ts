@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { freshVisitor } from "./fresh";
 
 // The memory behind "Plainsight remembers you": facts come only from the user, are visible and editable,
-// and travel with every question. Runs against the normal demo backend on 8765; whether the model is
+// and travel with every question. Runs against the normal demo backend; whether the model is
 // configured or not, "remember that…" is intercepted by rules, so these tests are deterministic.
 
 freshVisitor();

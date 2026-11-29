@@ -1,4 +1,4 @@
-import { test, expect, type Page, request as pwrequest } from "@playwright/test";
+import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 
 /** The member bulk-confirm flow, with the account endpoints faked at the network edge.
  *  Backend member roundtrips are covered in pytest; here the contract is the UI's:
@@ -32,11 +32,9 @@ async function fakeMember(page: Page, overview: object, edited: string[][]) {
 }
 
 /** The real Maya overview, restaged as a member's: unreviewed INCOME positives become the deposits to confirm. */
-async function memberOverview() {
-  const api = await pwrequest.newContext();
-  const r = await api.post("http://localhost:8765/api/overview", { data: { source: "demo", persona_id: "maya" } });
+async function memberOverview(api: APIRequestContext) {
+  const r = await api.post("/api/overview", { data: { source: "demo", persona_id: "maya" } });
   const o = await r.json();
-  await api.dispose();
   // members' rows carry no bank-side "income" answers yet — the member answers them
   const seen: string[] = [];
   for (const t of o.transactions) {
@@ -50,7 +48,7 @@ async function memberOverview() {
 
 test("confirm-all confirms exactly the unreviewed deposits and the banner clears", async ({ page }) => {
   const edited: string[][] = [];
-  const { o } = await memberOverview();
+  const { o } = await memberOverview(page.request);
   // stage: every deposit unreviewed except the first two, which we leave for the button
   const ids = o.transactions.filter((t: { amount_cents: number; category: string; pending: boolean; income_override?: boolean }) =>
     t.amount_cents >= 2_000 && t.category === "INCOME" && !t.pending && t.income_override === undefined).slice(0, 2).map((t: { id: string }) => t.id);
@@ -74,7 +72,7 @@ test("confirm-all confirms exactly the unreviewed deposits and the banner clears
 });
 
 test("no banner appears in the spending view even with unreviewed deposits", async ({ page }) => {
-  const { o } = await memberOverview();
+  const { o } = await memberOverview(page.request);
   await fakeMember(page, o, []);
   await page.goto("/?tab=money&view=transactions");
   await page.getByText("Transactions").first().waitFor({ timeout: 15_000 });

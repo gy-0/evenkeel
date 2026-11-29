@@ -23,7 +23,7 @@ test("the reveal still leads with today: the primary button is See today", async
 
 test("connecting a bank narrates the wait instead of showing a bare spinner", async ({ page }) => {
   await virtualAuthenticator(page);
-  await page.goto("http://localhost:8765/?demo=maya");
+  await page.goto("/?demo=maya");
   await page.getByRole("button", { name: /Create a free account|Sign up/ }).first().click();
   await page.getByPlaceholder("First name").fill("Narrate");
   await page.getByRole("button", { name: "Create account with a passkey" }).click();
@@ -57,7 +57,7 @@ test("connecting a bank narrates the wait instead of showing a bare spinner", as
 test("the Plus dead end offers a way in instead of a wall", async ({ page }) => {
   await virtualAuthenticator(page);
   // visitors: the coming-soon card invites them to hear when it opens — the launch list's front door
-  await page.goto("http://localhost:8765/");
+  await page.goto("/");
   const tellme = page.getByTestId("pricing-tellme");
   await tellme.scrollIntoViewIfNeeded();
   await expect(tellme).toBeVisible();
@@ -70,7 +70,7 @@ test("the Plus dead end offers a way in instead of a wall", async ({ page }) => 
 
 test("a signed-in member can leave their name for the Plus launch", async ({ page }) => {
   await virtualAuthenticator(page);
-  await page.goto("http://localhost:8765/?demo=maya");
+  await page.goto("/?demo=maya");
   await page.getByRole("button", { name: /Create a free account|Sign up/ }).first().click();
   await page.getByPlaceholder("First name").fill("Launch");
   await page.getByRole("button", { name: "Create account with a passkey" }).click();

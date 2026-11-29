@@ -6,7 +6,7 @@ import { virtualAuthenticator } from "./fresh";
  *  flows are covered at the network edge in confirmall.spec.ts and in pytest. */
 test("a visitor creates an account with a passkey and hears about it", async ({ page }) => {
   await virtualAuthenticator(page);
-  await page.goto("http://localhost:8765/?demo=maya");
+  await page.goto("/?demo=maya");
   await page.getByRole("button", { name: /Create a free account|Sign up/ }).first().click();
   await expect(page.getByText("Create account with a passkey")).toBeVisible({ timeout: 10_000 });
   await page.getByPlaceholder("First name").fill("Yuan");
@@ -18,7 +18,7 @@ test("a visitor creates an account with a passkey and hears about it", async ({ 
 
 test("registering from the landing boots into the honest empty account", async ({ page }) => {
   await virtualAuthenticator(page);
-  await page.goto("http://localhost:8765/");
+  await page.goto("/");
   await page.getByRole("button", { name: "Sign in" }).first().click();
   await page.getByText("Create an account", { exact: false }).last().click();
   await page.getByRole("button", { name: "Create account with a passkey" }).click();
@@ -28,7 +28,7 @@ test("registering from the landing boots into the honest empty account", async (
 
 test("sign out and back in with the same passkey returns to the same account", async ({ page }) => {
   await virtualAuthenticator(page);
-  await page.goto("http://localhost:8765/?demo=maya");
+  await page.goto("/?demo=maya");
   await page.getByRole("button", { name: /Create a free account|Sign up/ }).first().click();
   await page.getByPlaceholder("First name").fill("Roundtrip");
   await page.getByRole("button", { name: "Create account with a passkey" }).click();

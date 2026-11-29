@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 for (const zh of [false, true]) {
   test(`compare owned cards for one purchase, including a partially used cap (${zh ? "zh" : "en"})`, async ({page}) => {
-    await page.goto("http://localhost:8765" + (zh ? "/zh/cards" : "/cards"));
+    await page.goto(zh ? "/zh/cards" : "/cards");
     const open = page.locator("summary").filter({hasText: zh ? "这笔消费，用我已有的哪张卡" : "Which of my cards should I use"});
     await open.click();
     const wallet = page.getByRole("region", {name: zh ? "比较已有的卡" : "Compare my cards"});
