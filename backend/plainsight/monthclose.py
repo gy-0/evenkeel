@@ -49,15 +49,22 @@ def classify(t):
     return 'spend' if t['category'] in money.CATEGORY_NAMES.keys() - {'OTHER', 'INCOME'} else 'unclassified_out'
 
 
-def _accumulate(groups, key, bucket, curr, amt):
+def _accumulate(groups, key, bucket, curr, amt, filing=None):
     if key not in groups:
-        groups[key] = {**dict.fromkeys(SUMMARY, 0), 'currency': curr}
+        groups[key] = {**dict.fromkeys(SUMMARY, 0), 'currency': curr, 'confirmed_income_cents': 0, 'confirmed_spend_cents': 0}
     group = groups[key]
     status = 'pending' if bucket == 'pending' else 'posted'
     group[status + '_count'] += 1
     group[status + ('_in_cents' if amt >= 0 else '_out_cents')] += abs(amt)
     if status == 'posted':
         group[bucket + '_cents'] += abs(amt)
+    # A filing is the member's own classification for this worksheet only. When it settles a row as income
+    # or spending, the export keeps that confidence apart from what the system inferred.
+    if status == 'posted' and filing:
+        if bucket == 'income':
+            group['confirmed_income_cents'] += abs(amt)
+        elif bucket == 'spend':
+            group['confirmed_spend_cents'] += abs(amt)
 
 
 def project(rows, month, today, source, cov):
@@ -86,7 +93,7 @@ def project(rows, month, today, source, cov):
             cov['excluded_count'] += 1
             continue
         curr, amt = t['currency'], t['amount_cents']
-        _accumulate(groups, curr, bucket, curr, amt)
+        _accumulate(groups, curr, bucket, curr, amt, t.get('filing'))
     return dict(version=VERSION, month=month, as_of=as_of, source=source,
                 period_state='month_to_date' if month == as_of[:7] else 'future' if month > as_of[:7] else 'past',
                 available_months=sorted({as_of[:7], *(d[:7] for d in dates)}, reverse=True),
@@ -147,7 +154,7 @@ def package(p):
     for r in p['rows']:
         if r['bucket'] != 'excluded':
             key = (r['institution'], r['account'], r['row_source'], r['currency'])
-            _accumulate(accounts, key, r['bucket'], r['currency'], r['amount_cents'])
+            _accumulate(accounts, key, r['bucket'], r['currency'], r['amount_cents'], r.get('filing'))
     account_rows = [dict(institution=k[0], account=k[1], row_source=k[2], **g) for k, g in sorted(accounts.items())]
     with ZipFile(buf, 'w', ZIP_DEFLATED) as z:
         checks = _statement_checks(p)
@@ -156,7 +163,7 @@ def package(p):
             check_meta = {**meta, 'row_source': 'member_entered_reference'}
             z.writestr('statement-checks.csv', csv_bytes((*check_meta, *CHECK_FIELDS),
                        ({**check_meta, **c} for c in checks)))
-        account_fields = ('institution', 'account', 'row_source', *SUMMARY)
+        account_fields = ('institution', 'account', 'row_source', *SUMMARY, 'confirmed_income_cents', 'confirmed_spend_cents')
         z.writestr('account-activity.csv', csv_bytes((*meta, *account_fields), ({**meta, **r} for r in account_rows)))
         for filename, fields, rows in [('statement-summary.csv', SUMMARY, p['currencies']), ('ledger.csv', (*LEDGER, 'filing'), p['rows'])]:
             z.writestr(filename, csv_bytes((*meta, *fields), ({**meta, **r} for r in rows)))
@@ -165,6 +172,8 @@ This is an activity worksheet, not an official statement. Compare each account a
 Activity totals do not establish opening or closing balances. A quiet day does not prove that all transactions arrived.
 The ledger filing column identifies a member classification for this worksheet only, not a bank correction.
 流水中的 filing 列标明会员对本月结的归类，不会改动银行记录。
+confirmed_income_cents / confirmed_spend_cents total the entries the member confirmed by hand; everything else is the system's inference, not the member's review.
+confirmed_income_cents／confirmed_spend_cents 汇总会员亲手确认的流水，其余为系统推断而非会员复核结果。
 Open summary.html locally to print a worksheet and enter statement totals by hand.
 Use account-activity.csv to compare gross posted receipts and payments for each bank/account label and currency.
 Amounts are integer cents in the indicated currency. No exchange rate is applied. Summary totals are magnitudes;

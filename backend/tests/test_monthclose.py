@@ -158,3 +158,50 @@ def test_saved_balance_checks_csv_and_printable_scope():
     with ZipFile(io.BytesIO(monthclose.package({**p, 'source':'demo'}))) as demo:
         assert 'statement-checks.csv' not in demo.namelist()
         assert b'Saved closing balances' not in demo.read('summary.html') and b'50.00' not in demo.read('summary.html')
+
+def make_row(**kw):
+    base = dict(date='2026-11-05', institution='Test Bank', account='Checking', description='Entry',
+                currency='USD', amount_cents=1000, bucket=None, category='GENERAL_MERCHANDISE', row_source='member_bank')
+    base.update(kw)
+    return base
+
+
+def close_projection(rows, **cov):
+    p = dict(version=monthclose.VERSION, month='2026-11', as_of='2026-11-30', source='member',
+             period_state='past', available_months=['2026-11'],
+             coverage={**monthclose.coverage(), 'first_date':'2026-11-05', 'last_date':'2026-11-05', **cov},
+             currencies=[], rows=rows)
+    groups = {}
+    for r in rows:
+        monthclose._accumulate(groups, r['currency'], r['bucket'], r['currency'], r['amount_cents'], r.get('filing'))
+    p['currencies'] = [groups['USD']]
+    return p
+
+def test_confirmed_filings_flow_into_the_export(client):
+    # The flagship promise: what the member confirmed must stay visibly apart from what the system inferred,
+    # in the printable sheet and in the machine-readable account CSV alike.
+    income_filed = make_row(amount_cents=500000, bucket='income', category='INCOME', filing='INCOME')
+    income_inferred = make_row(amount_cents=300000, bucket='income', category='INCOME')
+    spend_filed = make_row(amount_cents=-20000, bucket='spend', filing='GENERAL_MERCHANDISE')
+    spend_inferred = make_row(amount_cents=-9000, bucket='spend')
+    rows = [income_filed, income_inferred, spend_filed, spend_inferred]
+    p = close_projection(rows)
+    g = p['currencies'][0]
+    assert g['confirmed_income_cents'] == 500000
+    assert g['confirmed_spend_cents'] == 20000
+    blob = monthclose.package(p)
+    with ZipFile(io.BytesIO(blob)) as z:
+        sheet = z.read('summary.html').decode()
+        assert 'Of which you confirmed' in sheet and '其中您已确认' in sheet
+        acct = list(csv.DictReader(io.StringIO(z.read('account-activity.csv').decode('utf-8-sig'))))
+        assert acct[0]['confirmed_income_cents'] == '500000'
+        assert acct[0]['confirmed_spend_cents'] == '20000'
+
+
+def test_unfiled_export_shows_no_confirmation_line(client):
+    # Nothing confirmed means no confirmation row at all — the sheet never implies a review that did not happen.
+    rows = [make_row(amount_cents=500000, bucket='income', category='INCOME')]
+    p = close_projection(rows)
+    with ZipFile(io.BytesIO(monthclose.package(p))) as z:
+        sheet = z.read('summary.html').decode()
+        assert 'Of which you confirmed' not in sheet and '其中您已确认' not in sheet

@@ -57,6 +57,10 @@ def _totals(g):
         cls = ' class="total"' if incoming == 'posted_in' else ''
         rows.append(f'<tr{cls}><th scope="row">{bi(en,zh)}</th>'
                     + ''.join(f'<td class="amount">{amount(g[k+"_cents"], g["currency"])}</td>' for k in (incoming,outgoing)) + '</tr>')
+    conf_in, conf_out = g.get('confirmed_income_cents') or 0, g.get('confirmed_spend_cents') or 0
+    if conf_in or conf_out:
+        rows.append(f'<tr><th scope="row">{bi("Of which you confirmed", "其中您已确认")}</th>'
+                    + f'<td class="amount">{amount(conf_in, g["currency"])}</td><td class="amount">{amount(conf_out, g["currency"])}</td></tr>')
     return f'''<table class="totals"><caption>{bi('Monthly activity', '本月流水')}</caption><thead><tr>
 <th scope="col">{bi('Category','类别')}</th><th scope="col" class="amount">{bi('Money in','入账方向')}</th>
 <th scope="col" class="amount">{bi('Money out','出账方向')}</th></tr></thead><tbody>{''.join(rows)}</tbody></table>'''
@@ -70,6 +74,7 @@ def _account(a):
 <p class="meta">{bi(*SOURCES[a['row_source']])} · {text(a['currency'])}</p><table><thead><tr><th scope="col">{bi('Record','记录')}</th>
 <th scope="col" class="amount">{bi('Posted in','已入账流入')}</th><th scope="col" class="amount">{bi('Posted out','已入账流出')}</th></tr></thead><tbody>
 {numbers('Worksheet','本工作表',[amount(a[k+'_cents'],a['currency']) for k in ('posted_in','posted_out')])}
+{(numbers('Of which you confirmed','其中您已确认',[amount(a.get('confirmed_income_cents') or 0,a['currency']),amount(a.get('confirmed_spend_cents') or 0,a['currency'])])) if (a.get('confirmed_income_cents') or a.get('confirmed_spend_cents')) else ''}
 {numbers('Your bank statement','填写对账单金额',[blank,blank])}{numbers('Difference','填写差额',[blank,blank])}</tbody></table></article>'''
 
 
