@@ -46,9 +46,12 @@ const fmtDollars = (n: number) => n.toLocaleString("en-US");
 function BucketField({ label, hint, value, onChange, zh }: { label: string; hint: string; value: number; onChange: (n: number) => void; zh: boolean }) {
   return (
     <label className="block">
-      <span className="flex items-baseline justify-between text-sm">
-        <span className="font-medium">{label}</span>
-        <span className="text-xs text-muted-foreground">{hint}</span>
+      <span className="flex min-w-0 items-baseline justify-between gap-2 text-sm">
+        <span className="shrink-0 font-medium">{label}</span>
+        {/* The hint must be allowed to shrink and truncate: at min-content it is wider than a phone column
+            ("shopping, bills, the rest" / "购物、账单等其他") and flex lines refuse to shrink below content,
+            so the whole form grid pushed the page 58px past the viewport on mobile. */}
+        <span className="truncate text-xs text-muted-foreground">{hint}</span>
       </span>
       <div className="mt-1.5 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
         <span className="text-muted-foreground/70">$</span>
