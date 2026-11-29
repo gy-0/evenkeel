@@ -512,8 +512,8 @@ export default function App() {
         const o = await postJson<Overview & { plaid_unconfirmed?: string[] }>(`/api/me/items/${encodeURIComponent(inst.id)}`, {}, "DELETE");
         if (o.institutions.length) setData(o); else { setData(null); setSource(null); setTab("home"); }
         if (o.plaid_unconfirmed?.length) setError({ code:"revocation_unconfirmed", details:[],
-          message:`${name} was removed from Plainsight. Plaid didn’t confirm revocation. Check my.plaid.com or your bank’s connection settings.`,
-          message_zh:`${name} 已从 Plainsight 移除。Plaid 未确认撤销访问，请在 my.plaid.com 或银行的连接设置中核查。` });
+          message:`${name} was removed from ${BRAND}. Plaid didn’t confirm revocation. Check my.plaid.com or your bank’s connection settings.`,
+          message_zh:`${name} 已从 ${BRAND} 移除。Plaid 未确认撤销访问，请在 my.plaid.com 或银行的连接设置中核查。` });
       } catch (e) { setError(e as ApiError); }
       setBusy(null);
       return;
@@ -652,7 +652,7 @@ export default function App() {
               onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined, accountsOn ? "创建免费账户，给交易改名、重新分类、加备注。你的银行数据会跟过来。" : undefined)}
               onAsk={askAbout} />}
             bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
-            months={<Review d={data} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
+            months={<Review d={data} onLedger={() => showTransactions({})} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
               onCategory={(cat) => showTransactions({ category: cat })} onSearchTxn={(q) => showTransactions({ query: q })} />} />}
           {tab === "plan" && <Plan d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
             onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
