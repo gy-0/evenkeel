@@ -9,7 +9,10 @@ rememberLinkLang();
 
 const Legal = lazy(() => import("./pages/Legal"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+// The matcher is the front door every shared link walks through — a 14KB chunk behind a lazy boundary costs
+// a full serial round trip on the coldest, highest-stakes visit. On card routes it loads eagerly with boot.
 const CardMatch = lazy(() => import("./pages/CardMatch"));
+if (/^\/cards/.test(window.location.pathname)) import("./pages/CardMatch");
 const CardDetail = lazy(() => import("./pages/CardDetail"));
 const CardBest = lazy(() => import("./pages/CardBest"));
 const Pulse = lazy(() => import("./pages/Pulse"));
