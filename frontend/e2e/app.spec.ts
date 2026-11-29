@@ -561,19 +561,14 @@ test("the What if view stress-tests a life decision over 24 months", async ({ pa
   await expect(page.getByText(/Cash runway warning|vs\. current path/)).toBeVisible();
 });
 
-test("privacy-safe share card hides amounts by default and downloads PNG", async ({ page }) => {
+test("monthly share defaults to a public invitation and downloads an undated PNG", async ({ page }) => {
   await page.goto("/?demo=maya&tab=review");
   await page.getByRole("button", { name: /Share card/ }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Shareable money snapshot");
-  await expect(dialog.getByRole("button", { name: "Amounts hidden" })).toHaveAttribute("aria-pressed", "true");
-  await expect(dialog.getByLabel("Share card preview")).toContainText("Privacy-safe");
-
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    dialog.getByRole("button", { name: /Download 2× PNG/ }).click(),
-  ]);
-  expect(download.suggestedFilename()).toMatch(/^plainsight-brief-\d{4}-\d{2}-private\.png$/);
+  await expect(dialog.getByRole("checkbox", { name: "Include monthly totals in the image" })).not.toBeChecked();
+  await expect(dialog.getByRole("img", { name: /Try a monthly brief/ })).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Download image" }).click()]);
+  expect(download.suggestedFilename()).toBe("plainsight-invitation.png");
 });
 
 test("app supports in-app Chinese language toggle and opt-in FX reference view", async ({ page }) => {
