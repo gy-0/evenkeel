@@ -181,18 +181,40 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
           )}
         </div>
         <div className="surface p-5 sm:p-6">
-          <div className="flex h-2.5 gap-[3px] overflow-hidden rounded-full bg-muted">
-            {flowParts.map((p) => (
-              <motion.div
-                key={p.key + active.month}
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ duration: 0.55, ease: EASE_OUT }}
-                style={{ width: `${(p.cents / denom) * 100}%`, transformOrigin: "left" }}
-                className={cn("h-full rounded-full", p.color)}
-                title={`${p.label}: ${money(p.cents, cur)}`}
-              />
-            ))}
+          <div className="relative flex h-5 gap-[3px] overflow-hidden rounded-full bg-muted">
+            {/* Ink greys close in value are told apart by texture, not hue: essentials solid, flexible hatched,
+                taxes dotted — the one colour left is kept, because kept is money in. */}
+            <svg width="0" height="0" aria-hidden="true">
+              <defs>
+                <pattern id="flow-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="2" height="5" className="fill-foreground/45" />
+                </pattern>
+                <pattern id="flow-dots" width="5" height="5" patternUnits="userSpaceOnUse">
+                  <circle cx="1.5" cy="1.5" r="1" className="fill-foreground/25" />
+                </pattern>
+              </defs>
+            </svg>
+            {flowParts.map((p) => {
+              const w = (p.cents / denom) * 100;
+              const fill = p.key === "flexible" ? "url(#flow-hatch)" : p.key === "tax" ? "url(#flow-dots)" : undefined;
+              return (
+                <motion.div
+                  key={p.key + active.month}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.55, ease: EASE_OUT }}
+                  style={{ width: `${w}%`, transformOrigin: "left", ...(fill ? { backgroundImage: fill } : {}) }}
+                  className={cn("relative flex h-full items-center rounded-full", fill ? "" : p.color)}
+                  title={`${p.label}: ${money(p.cents, cur)}`}
+                >
+                  {w >= 8 && (
+                    <span className={cn("tnum px-1.5 text-[10px] font-semibold leading-none", p.key === "essentials" ? "text-background" : "text-foreground/70")}>
+                      {Math.round(w)}%
+                    </span>
+                  )}
+                </motion.div>
+              );
+            })}
           </div>
           <ul className={cn("mt-5 grid gap-x-4 gap-y-5 sm:gap-x-6", flowParts.length === 3 ? "grid-cols-3" : flowParts.length >= 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2")}>
             {flowParts.map((p) => {
