@@ -95,7 +95,26 @@ def _queue(p):
     return ''.join(result) + '</tbody></table></section>'
 
 
-def _saved_checks(checks):
+def _variance_candidates(c, rows):
+    # Entries in the ledger that could explain part of a nonzero difference: still pending, or debits the
+    # system could not classify. They never prove anything about the bank's books — they are leads,
+    # and the sheet says so in both languages.
+    curr, upto = c['currency'], c['closing_date']
+    leads = [r for r in rows if r.get('currency') == curr and r['bucket'] in ('pending', 'unclassified_out') and
+             type(r.get('amount_cents')) is int and r['date'] <= upto]
+    leads.sort(key=lambda r: -abs(r['amount_cents']))
+    if not leads:
+        return ''
+    out = ['<p>'+bi('Ledger entries that may explain part of the difference — leads, not proof:',
+                    '流水中有可能解释部分差额的条目——仅是线索，不是证明：')+'</p>',
+           '<table class="queue"><thead><tr><th scope="col">'+bi('Entry','流水')+'</th><th scope="col">'+bi('Why flagged','列入原因')+'</th><th scope="col" class="amount">'+bi('Signed amount','带符号金额')+'</th></tr></thead><tbody>']
+    for r in leads[:3]:
+        why = CHECK['pending'] if r['bucket'] == 'pending' else CHECK['unclassified_out']
+        out.append(f'<tr><th scope="row">{text(r["date"])} · {text(r["description"])}<br><small>{text(r["institution"])} · {text(r["account"])}</small></th><td>{bi(*why)}</td><td class="amount">{amount(r["amount_cents"],curr)}</td></tr>')
+    return ''.join(out)+'</tbody></table>'
+
+
+def _saved_checks(checks, rows=()):
     if not checks:
         return ''
     out = [f'<section class="newpage"><h2>{bi("Saved closing balances", "已保存的期末余额")}</h2>',
@@ -114,6 +133,8 @@ def _saved_checks(checks):
             out.append('<p>'+bi('Comparison withheld: linked accounts may overlap.', '已暂缓比较：关联账户可能重复。')+'</p>')
         elif c['comparison'] == 'unavailable':
             out.append('<p>'+bi('No reliable estimate for this date.', '此日期没有可靠的估算值。')+'</p>')
+        if c.get('variance_cents'):
+            out.append(_variance_candidates(c, rows))
         out.append('</article>')
     return ''.join(out)+'</section>'
 
@@ -160,7 +181,7 @@ def render(p, account_rows, checks=()):
         out.append('</section>')
     if not p['currencies']:
         out.append('<p>'+bi('No activity could be totalled for this month. This does not establish a zero balance.', '本月没有可汇总的流水，这不代表账户余额为零。')+'</p>')
-    out.append(_saved_checks(checks))
+    out.append(_saved_checks(checks, p['rows']))
     out.append(_queue(p))
     out.append(f'<footer>{label} · {bi("Private worksheet","私人工作表")} · v{text(p["version"])}</footer></main></body></html>')
     return ''.join(out)

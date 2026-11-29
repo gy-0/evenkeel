@@ -205,3 +205,45 @@ def test_unfiled_export_shows_no_confirmation_line(client):
     with ZipFile(io.BytesIO(monthclose.package(p))) as z:
         sheet = z.read('summary.html').decode()
         assert 'Of which you confirmed' not in sheet and '其中您已确认' not in sheet
+
+
+def test_variance_candidates_are_leads_not_proof(client):
+    # A nonzero difference lists the ledger entries that could explain part of it — flagged as leads,
+    # never as established facts about the bank's books.
+    rows = [
+        make_row(amount_cents=-45000, bucket='unclassified_out', description='WIRE OUT', date='2026-11-04'),
+        make_row(amount_cents=8000, bucket='pending', description='HOTEL PENDING', date='2026-11-06'),
+        make_row(amount_cents=500000, bucket='income', category='INCOME'),
+    ]
+    p = close_projection(rows)
+    p['statement_checks'] = [dict(account_name='Account 1', closing_date='2026-11-09', currency='USD', statement_cents=100000,
+                                  estimate_cents=150000, variance_cents=-50000, comparison='difference')]
+    with ZipFile(io.BytesIO(monthclose.package(p))) as z:
+        sheet = z.read('summary.html').decode()
+        assert 'may explain part of the difference' in sheet and '仅是线索，不是证明' in sheet
+        assert 'WIRE OUT' in sheet and 'HOTEL PENDING' in sheet
+        # income rows are never candidates; the wire appears once in the queue and once as a lead
+        assert 'WIRE OUT' in sheet.split('Saved closing balances')[-1].split('Entries to check')[0]
+
+
+def test_zero_difference_lists_no_candidates(client):
+    # A matching balance means nothing to explain — the sheet must not invent doubts.
+    rows = [make_row(amount_cents=-45000, bucket='unclassified_out', description='WIRE OUT', date='2026-11-04')]
+    p = close_projection(rows)
+    p['statement_checks'] = [dict(account_name='Account 1', closing_date='2026-11-09', currency='USD', statement_cents=150000,
+                                  estimate_cents=150000, variance_cents=0, comparison='matches_estimate')]
+    with ZipFile(io.BytesIO(monthclose.package(p))) as z:
+        sheet = z.read('summary.html').decode()
+        section = sheet.split('Saved closing balances')[-1].split('Entries to check')[0]
+        assert 'may explain part of the difference' not in section
+        # the wire stays in the review queue but never appears as a variance lead
+        assert 'WIRE OUT' not in section
+
+
+def test_candidates_after_closing_date_excluded(client):
+    rows = [make_row(amount_cents=-45000, bucket='unclassified_out', description='LATE WIRE', date='2026-11-20')]
+    p = close_projection(rows)
+    p['statement_checks'] = [dict(account_name='Account 1', closing_date='2026-11-09', currency='USD', statement_cents=100000,
+                                  estimate_cents=150000, variance_cents=-50000, comparison='difference')]
+    with ZipFile(io.BytesIO(monthclose.package(p))) as z:
+        assert 'LATE WIRE' not in z.read('summary.html').decode().split('Saved closing balances')[-1].split('Entries to check')[0]
