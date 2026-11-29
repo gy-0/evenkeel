@@ -25,6 +25,8 @@ type CurrencyBook = {
   card_payment_out_cents: number;
   pending_in_cents: number;
   pending_out_cents: number;
+  confirmed_income_cents?: number;
+  confirmed_spend_cents?: number;
 };
 type Entry = {
   date: string;
@@ -367,6 +369,7 @@ function CurrencySheet({ c }: { c: CurrencyBook }) {
         {line(L("Transfers", "账户转账"), c.transfer_in_cents, c.transfer_out_cents)}
         {line(L("Card settlements", "信用卡还款"), c.card_payment_in_cents, c.card_payment_out_cents)}
         {line(L("All posted activity", "已入账合计"), c.posted_in_cents, c.posted_out_cents, true)}
+        {(c.confirmed_income_cents || c.confirmed_spend_cents) ? line(L("Of which you confirmed", "其中您已确认"), c.confirmed_income_cents ?? 0, c.confirmed_spend_cents ?? 0) : null}
         {line(L("Pending · not in total", "待入账 · 未计入合计"), c.pending_in_cents, c.pending_out_cents)}
       </tbody>
     </table>
