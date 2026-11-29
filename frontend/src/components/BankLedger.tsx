@@ -57,9 +57,14 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
           // The account name usually already carries its bank ("Total Checking" under Chase); repeat it only when it does not.
           const acctNamed = t.account_name && bank && t.account_name.toLowerCase().includes(bank.name.toLowerCase().split(" ")[0]);
           const stripMask = (s: string) => s.replace(/\s*••\s*\S+\s*$/, "");
-          const source = [bank && !acctNamed && bankName(bank.name), csv && zh ? "导入账户" : t.account_name && stripMask(t.account_name)].filter(Boolean).join(" · ");
+          const acct = csv && zh ? "导入账户" : t.account_name && stripMask(t.account_name);
+          const instName = bank && !acctNamed && bankName(bank.name);
+          const source = [instName, acct].filter(Boolean).join(" · ");
+          // Mobile width can't carry both halves: the account type ("Blue Cash Preferred") tells the reader
+          // which card it was far better than the bank does, so the institution drops out first.
+          const sourceMobile = [acct && acct.length > 14 ? "" : instName, acct].filter(Boolean).join(" · ");
           return <li key={JSON.stringify([t.account_id,t.id])}><button type="button" className={row} onClick={() => onTransaction(t.id, t.account_id)}>
-            <time dateTime={t.date} className="tnum w-12 shrink-0 whitespace-nowrap text-xs text-muted-foreground sm:w-14">{day(t.date,false)}</time><MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground">{source}</span></span>
+            <time dateTime={t.date} className="tnum w-12 shrink-0 whitespace-nowrap text-xs text-muted-foreground sm:w-14">{day(t.date,false)}</time><MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground"><span className="sm:hidden">{sourceMobile}</span><span className="hidden sm:inline">{source}</span></span></span>
             <span className="max-w-[45%] text-right"><span className={"tnum block text-sm font-semibold " + (t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
               <span className="block text-xs text-muted-foreground">{t.pending && (zh ? "待入账" : "Pending")}</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></button></li>;
         })}</ul>{!recent.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无交易记录。" : "No transactions yet."}</p>}
