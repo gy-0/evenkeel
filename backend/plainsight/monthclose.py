@@ -88,6 +88,7 @@ def project(rows, month, today, source, cov):
         curr, amt = t['currency'], t['amount_cents']
         _accumulate(groups, curr, bucket, curr, amt)
     return dict(version=VERSION, month=month, as_of=as_of, source=source,
+                period_state='month_to_date' if month == as_of[:7] else 'future' if month > as_of[:7] else 'past',
                 available_months=sorted({as_of[:7], *(d[:7] for d in dates)}, reverse=True),
                 coverage={**cov, 'first_date': min(dates, default=None), 'last_date': max(dates, default=None)},
                 currencies=[groups[k] for k in sorted(groups)], rows=sorted(ledger, key=lambda r:r['date'], reverse=True))
@@ -140,7 +141,7 @@ def _statement_checks(p):
 def package(p):
     buf = io.BytesIO()
     label = 'synthetic demo sample' if p['source'] == 'demo' else 'member stored ledger (see row_source)'
-    meta = dict(version=VERSION, month=p['month'], as_of=p['as_of'], source=label)
+    meta = dict(version=VERSION, month=p['month'], as_of=p['as_of'], source=label, period_state=p['period_state'])
     cov = p['coverage']
     accounts = {}
     for r in p['rows']:

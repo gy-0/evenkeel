@@ -35,17 +35,18 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
   const cur = d.currency;
   const rev = d.review;
   const months = rev?.months ?? [];
-  const [selected, setSelected] = useState(0);
+  const [period, setPeriod] = useState(() => months[0]?.month ?? d.as_of.slice(0, 7));
+  const selected = months.findIndex(m => m.month === period);
   const [shareOpen, setShareOpen] = useState(false);
-  const active = months[Math.min(selected, Math.max(0, months.length - 1))];
+  const active = months[selected];
 
-  const studio = <MonthlyCloseStudio key={d.source.kind + (d.source.persona?.id ?? d.member?.id ?? "")} d={d} onLedger={onLedger} />;
+  const studio = <MonthlyCloseStudio key={d.source.kind + (d.source.persona?.id ?? d.member?.id ?? "")} d={d} period={period} onPeriod={setPeriod} onLedger={onLedger} />;
   if (!rev || !active) {
     return (
       <div className="space-y-8">
         <PageHeader title={zh ? "月度简报" : "Monthly brief"} description={zh ? "核对各账户的月度流水，再查看开支变化。" : "Check the month’s ledger, then look at what changed in your spending."} />
         {studio}
-        <p className="surface px-5 py-12 text-center text-sm text-muted-foreground">{zh ? "交易记录还不够多，暂时无法生成月度简报。" : "Not enough transaction history yet for a monthly brief."}</p>
+        <p className="surface px-5 py-12 text-center text-sm text-muted-foreground">{months.length ? (zh ? `${month(period, false)}暂无收支趋势。其他月份的趋势不会计入本月。` : `No spending trend is available for ${month(period, false)}.`) : (zh ? "交易记录还不够多，暂时无法生成月度简报。" : "Not enough transaction history yet for a monthly brief.")}</p>
       </div>
     );
   }
@@ -89,7 +90,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
             key={m.month}
             type="button"
             aria-pressed={idx === selected}
-            onClick={() => setSelected(idx)}
+            onClick={() => setPeriod(m.month)}
             className={cn(
               "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition-colors sm:h-9",
               idx === selected

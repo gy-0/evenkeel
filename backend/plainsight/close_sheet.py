@@ -132,6 +132,10 @@ def render(p, account_rows, checks=()):
 <p class="meta">{bi('First and last visible entries across all months','全部可见流水的起止日期')}:
 {text(cov['first_date'] or '—')} / {text(cov['last_date'] or '—')}. {bi('Unlinked accounts and missing entries are not included.', '不包含未连接账户或缺失流水。')}</p>''']
     flags = []
+    if p.get('period_state') == 'month_to_date':
+        flags.append(bi('Month to date. Activity can change before month-end.', '本月尚未结束，后续流水仍可能变化。'))
+    if p.get('period_state') == 'future':
+        flags.append(bi('This month has not started.', '该月份尚未开始。'))
     if cov['truncated'] or cov['history_days']:
         flags.append(bi('History window limits this view.', '此视图受历史记录范围限制。'))
     if cov['syncing']:

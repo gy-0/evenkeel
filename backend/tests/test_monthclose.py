@@ -17,6 +17,18 @@ def test_no_normalization(client, month):
         assert client.post('/api/month-close'+suffix,json={'persona_id':'maya','month':month}).status_code == 422
 
 
+def test_current_calendar_month_is_explicitly_unfinished_on_screen_and_in_archive(client):
+    day = clock.server_today().isoformat()
+    body = {'persona_id':'maya', 'month':day[:7]}
+    overview = client.post('/api/month-close', json=body).json()
+    assert overview['period_state'] == 'month_to_date'
+    with ZipFile(io.BytesIO(client.post('/api/month-close/export', json=body).content)) as package:
+        assert 'Month to date.' in package.read('summary.html').decode()
+        row = next(csv.DictReader(io.StringIO(package.read('ledger.csv').decode('utf-8-sig'))), None)
+        if row:
+            assert row['period_state'] == 'month_to_date'
+
+
 def test_sample_only_and_calendar(client):
     local = (clock.server_today() - timedelta(days=1)).isoformat()
     previous = date.fromisoformat(local).replace(day=1) - timedelta(days=1)

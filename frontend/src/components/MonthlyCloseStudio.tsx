@@ -42,6 +42,8 @@ type Close = {
   month: string;
   source: "member" | "demo";
   available_months: string[];
+  period_state?: "month_to_date" | "future" | "past";
+  as_of?: string;
   currencies: CurrencyBook[];
   rows: Entry[];
   coverage: {
@@ -74,7 +76,8 @@ const bucketNames: Record<string, [string, string]> = {
   card_payment_out: ["Card settlements out", "还款出账"],
 };
 
-export default function MonthlyCloseStudio({ d, onLedger }: { d: Overview; onLedger?: () => void }) {
+type PeriodControl = {period: string; onPeriod: (value: string) => void};
+export default function MonthlyCloseStudio({ d, period, onPeriod, onLedger }: PeriodControl & { d: Overview; onLedger?: () => void }) {
   const { L } = useLang();
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -115,17 +118,17 @@ export default function MonthlyCloseStudio({ d, onLedger }: { d: Overview; onLed
           )}
         </div>
       ) : (
-        <CloseBook d={d} />
+        <CloseBook d={d} period={period} onPeriod={onPeriod} />
       )}
     </section>
   );
 }
 
-function CloseBook({ d }: { d: Overview }) {
+function CloseBook({ d, period: ym, onPeriod: setYm }: { d: Overview } & PeriodControl) {
   const { L } = useLang();
   const demo = d.source.kind === "demo",
     persona = d.source.persona?.id;
-  const [ym, setYm] = useState(() => d.review?.months[0]?.month ?? d.as_of.slice(0, 7));
+  // One selected month drives the worksheet, trend figures, and download.
   const [book, setBook] = useState<Close | null>(null);
   const opened = useRef(false);
   useEffect(() => {
@@ -165,6 +168,7 @@ function CloseBook({ d }: { d: Overview }) {
       active = false;
     };
   }, [demo, persona, ym, retry, d]);
+  useEffect(() => { setStep(0); }, [ym]);
   const labels = [L("Check totals", "核对收支"), L("Review entries", "复核明细"), L("Export", "导出归档")];
   const queue = book?.rows.filter((r) => !r.filing && Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket)) ?? [];
   return (
@@ -275,6 +279,7 @@ function Coverage({ book }: { book: Close }) {
   return (
     <div className="text-sm leading-relaxed">
       <h3 className="mb-1 font-semibold">{L("Ledger coverage", "流水覆盖范围")}</h3>
+      {book.period_state === "month_to_date" && <p>{L("Month to date", "本月至今")} · {day(book.as_of ?? null)}. {L("More transactions may still post.", "月底前仍可能有新交易入账。")}</p>}
       <p className="text-muted-foreground">
         {L("Available records", "可见记录")} · {day(c.first_date)} — {day(c.last_date)}
         {c.history_days != null && L(` · ${c.history_days}-day history window`, ` · 可查近 ${c.history_days} 天`)}
