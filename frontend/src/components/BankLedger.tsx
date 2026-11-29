@@ -12,7 +12,7 @@ function ListHeading({ title, action, go }: { title: string; action: string; go:
 }
 
 export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTransaction }: {
-  d: Overview; zh: boolean; unknown: boolean; onTab: (tab: Tab) => void; onInstitution: (id: string) => void; onTransaction: (id: string) => void;
+  d: Overview; zh: boolean; unknown: boolean; onTab: (tab: Tab) => void; onInstitution: (id: string) => void; onTransaction: (id: string, account: string) => void;
 }) {
   const cur = d.currency, csv = d.source.kind === "csv", missing = d.source.missing ?? [];
   const banks = d.institutions.filter(i => !i.duplicate);
@@ -55,7 +55,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
         <ul className="divide-y">{recent.map(t => {
           const a = accountMap.get(t.account_id), bank = a && banks.find(i => i.id === bankId(a));
           const source = [bank && bankName(bank.name), csv && zh ? "导入账户" : t.account_name].filter(Boolean).join(" · ");
-          return <li key={t.id}><button type="button" className={row} onClick={() => onTransaction(t.id)}>
+          return <li key={JSON.stringify([t.account_id,t.id])}><button type="button" className={row} onClick={() => onTransaction(t.id, t.account_id)}>
             <MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground">{source}</span></span>
             <span className="text-right"><span className={"tnum block text-sm font-semibold " + (t.amount_cents > 0 ? "text-positive" : "")}>{t.amount_cents > 0 && "+"}{money(t.amount_cents,t.currency || a?.currency || cur,true)}</span>
               <span className="block text-xs text-muted-foreground">{t.pending && (zh ? "待入账 · " : "Pending · ")}{day(t.date,false)}</span></span></button></li>;

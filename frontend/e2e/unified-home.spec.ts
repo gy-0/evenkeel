@@ -37,6 +37,12 @@ test("an institution opens its accounts and a recent transaction opens its own d
   await expect(page.getByRole("dialog")).toContainText(name!);
 });
 
+test("a reused transaction id opens the selected account rather than the first match", async ({page}) => {
+  await openHome(page, d=>{d.transactions = d.accounts.slice(0,2).map((a,n)=>({...d.transactions[0], id:'overlap', account_id:a.id, display_name:'Purchase '+n}));});
+  await page.getByTestId('home-recent').getByRole('button',{name:/Purchase 1/}).click();
+  await expect(page.getByRole('dialog')).toContainText('Purchase 1');
+});
+
 test("a balance-less CSV shows its activity, not a zero net worth or a planning forecast", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));

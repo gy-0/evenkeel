@@ -61,7 +61,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
   const [editingId, setEditingId] = useState<string | null>(null);
   const review = useTransactionReview(d, onReview);
   const rowKey = (t: Txn) => review.key(t) ?? JSON.stringify([t.account_id, t.id]);
-  const editing = d.transactions.find(t => editingId ? rowKey(t) === editingId : t.id === initialTxnId) ?? null;
+  const editing = d.transactions.find(t => editingId ? rowKey(t) === editingId : t.id === initialTxnId && (!initialAccount || t.account_id === initialAccount)) ?? null;
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(() => review.enabled && !initialAccount && !initialQuery && !initialCategory && !initialKind && !initialTxnId && d.transactions.some(review.reviewed));
   const [q, setQ] = useState(initialQuery ?? "");
   const [cat, setCat] = useState(initialCategory ?? ALL);

@@ -19,6 +19,11 @@ test("refresh requests new provider data once; partial success never claims ever
   await expect(page.getByText('Some banks couldn’t update. Check their connection status.')).toBeVisible();
 });
 
+test("a public checkout return flag does not activate Plus",async({page})=>{
+  await page.goto('/?demo=maya&billing=success'); await expect(page.getByTestId('home-position')).toBeVisible();
+  await expect(page.getByText(/Welcome to Plus|Plus is active on your account/)).toHaveCount(0);
+});
+
 test("demo overview never offers a live bank sync",async({page})=>{
   await page.goto('/?demo=maya'); await expect(page.getByTestId('home-position')).toBeVisible();
   await expect(page.getByRole('button',{name:'Check for bank updates'})).toHaveCount(0);

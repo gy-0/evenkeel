@@ -630,7 +630,7 @@ export default function App() {
           {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate || i.stale) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           <PageFade k={`${tab}/${tab === "money" ? moneyView : tab === "plan" ? planView : ""}`}>
-          {tab === "home" && <Home onInstitution={openInstitution} onTransaction={(txn) => showTransactions({ txn })} d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} checkingBanks={checkingBanks} onRefresh={source ? refreshSource : undefined}
+          {tab === "home" && <Home onInstitution={openInstitution} onTransaction={(txn, account) => showTransactions({ txn, account })} d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} checkingBanks={checkingBanks} onRefresh={source ? refreshSource : undefined}
             onSyncDismissed={src.kind === "account" ? (keys) => savePrefs({ dismissed_attention: keys }) : undefined}
             onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })} onMoneyIn={() => showTransactions({ kind: "income" })} />}
           {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}

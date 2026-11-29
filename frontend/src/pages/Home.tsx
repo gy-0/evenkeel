@@ -20,7 +20,7 @@ const MONTH_CARD = "plainsight.month-card.v1";
 const ASK_EXAMPLES = ["Can I afford a $1,199 iPhone right now?", "What bills are due in the next 2 weeks?", "What am I paying for subscriptions?", "How am I doing financially?"];
 
 export default function Home({ d, safe, onTab, onInstitution, onTransaction, hidden, onAsk, onCategory, onRecurring, onMoneyIn, onSyncDismissed, checkingBanks = false, onRefresh }: {
-  onInstitution: (id: string) => void; onTransaction: (id: string) => void;
+  onInstitution: (id: string) => void; onTransaction: (id: string, account: string) => void;
   d: Overview; safe: SafeToSpend; onTab: (t: Tab) => void; hidden: string[]; onAsk: (q: string) => void; checkingBanks?: boolean; onRefresh?: () => Promise<unknown>;
   onCategory?: (catName: string) => void; onRecurring?: (key: string) => void; onMoneyIn?: () => void; onSyncDismissed?: (keys: string[]) => void;
 }) {
@@ -49,6 +49,10 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
     <div className="space-y-7 sm:space-y-10">
       {d.source.kind === "account" && onRefresh && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"><span className="text-muted-foreground">{zh ? "银行提供的数据可能有延迟。" : "Your bank may report changes with a delay."}</span><Button variant="outline" size="sm" disabled={checkingBanks} onClick={onRefresh}>{checkingBanks ? (zh ? "正在检查…" : "Checking…") : (zh ? "检查银行更新" : "Check for bank updates")}</Button></div>}
       <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
+      {d.source.kind !== "csv" && d.transactions.length > 0 && <section className="flex flex-wrap items-center justify-between gap-4 border-t pt-5" aria-labelledby="close-link-title">
+        <div><h2 id="close-link-title" className="text-lg font-semibold">{zh ? "跨行月结" : "Monthly close"}</h2><p className="mt-1 text-sm text-muted-foreground">{zh ? "按月核对流水，把消费、转账和信用卡还款分开。" : "Review a month across banks, with spending, transfers and card payments kept separate."}</p></div>
+        <Button variant="outline" onClick={() => onTab("money/months")}>{zh ? "打开月结工作台" : "Open monthly close"}<ArrowRight aria-hidden="true" /></Button>
+      </section>}
       {!unknown && <details className="group/planning border-t pt-2" data-testid="cash-planning">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded py-3 [&::-webkit-details-marker]:hidden">
           <span><span className="block text-lg font-semibold">{zh ? "现金规划" : "Cash planning"}</span>
