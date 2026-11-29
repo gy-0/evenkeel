@@ -1,6 +1,6 @@
-import { BRAND, DEFAULT_MEMBER_NAME } from "@/brand";
+import { BRAND } from "@/brand";
 import { useState } from "react";
-import { ArrowRight, ArrowUp, BookOpenText, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpenText, ChevronDown, Sparkles, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
 import { PullToRefresh } from "@/components/fx/PullToRefresh";
 import NeedsYou, { attentionItems, type NeedItem } from "@/components/NeedsYou";
@@ -8,7 +8,8 @@ import { DayRibbon, SafeBreakdown, useSheetSide } from "@/components/Today";
 import SafeHero from "@/components/SafeHero";
 import { openMove } from "@/components/ActionPlanCard";
 import { Button } from "@/components/ui/button";
-import { today, type Tab } from "@/components/AppShell";
+import BankLedger from "@/components/BankLedger";
+import { type Tab } from "@/components/AppShell";
 import { money, month } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -16,19 +17,10 @@ import { cn } from "@/lib/utils";
 const recurringKey = (r: Recurring) => `${r.account_id}|${r.merchant}`;
 const MONTH_CARD = "plainsight.month-card.v1";
 
-function greeting(zh: boolean) {
-  const h = new Date().getHours();
-  const en = h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-  return zh ? ({ "Good morning": "早上好", "Good afternoon": "下午好", "Good evening": "晚上好" } as Record<string, string>)[en] : en;
-}
-
 const ASK_EXAMPLES = ["Can I afford a $1,199 iPhone right now?", "What bills are due in the next 2 weeks?", "What am I paying for subscriptions?", "How am I doing financially?"];
 
-/**
- * Today: one number (what's safe to spend before money comes in next), the next two weeks, at most three
- * things that want a decision, and a way to ask. Everything else lives in Money and Plan.
- */
-export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecurring, onMoneyIn, onSyncDismissed, onRefresh }: {
+export default function Home({ d, safe, onTab, onInstitution, onTransaction, hidden, onAsk, onCategory, onRecurring, onMoneyIn, onSyncDismissed, onRefresh }: {
+  onInstitution: (id: string) => void; onTransaction: (id: string) => void;
   d: Overview; safe: SafeToSpend; onTab: (t: Tab) => void; hidden: string[]; onAsk: (q: string) => void; onRefresh?: () => Promise<unknown>;
   onCategory?: (catName: string) => void; onRecurring?: (key: string) => void; onMoneyIn?: () => void; onSyncDismissed?: (keys: string[]) => void;
 }) {
@@ -36,13 +28,9 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   const zh = lang === "zh";
   const cur = d.currency;
   const upcoming = d.upcoming.filter((r) => !hidden.includes(recurringKey(r)));
-  const missing = d.source.missing ?? [];
-  const unknown = (d.source.kind === "csv" && !d.source.balance_known) || (missing.length > 0 && d.counts.accounts === 0);
+  const unknown = (d.source.kind === "csv" && !d.source.balance_known) || !d.accounts.some(a => a.group !== "other" && a.currency === cur);
   const [sheet, setSheet] = useState(false);
   const side = useSheetSide();
-  const who = (d.source.kind === "account" ? d.member?.name : (zh ? d.source.persona?.name_zh : undefined) ?? d.source.persona?.name)?.split(/[,，]/)[0]?.trim();
-  const name = who && who !== DEFAULT_MEMBER_NAME ? who : null;
-
   const onCta = (cta: string) => {
     if (cta === "review_income") onMoneyIn?.();   // Activity filtered to money in: confirm each one in its sheet
   };
@@ -58,16 +46,15 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   ];
 
   const body = (
-    <div className="space-y-5 sm:space-y-10">
-      <p className="kicker">{today()}<span className="px-1.5">·</span>{greeting(zh)}{name ? (zh ? `，${name}` : `, ${name}`) : ""}</p>
-
-      {unknown ? (
-        <div>
-          <h1 className="font-display text-[40px] leading-none">{zh ? "暂时拿不到余额。" : "Balances aren't available right now."}</h1>
-          <p className="mt-3 text-muted-foreground">{zh ? "银行恢复连接后，这里会显示能放心花多少。" : "Once your bank answers again, what's safe to spend shows here."}</p>
-        </div>
-      ) : (
-        <div className="-mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-x-14">
+    <div className="space-y-7 sm:space-y-10">
+      <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
+      {!unknown && <details className="group/planning border-t pt-2" data-testid="cash-planning">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded py-3 [&::-webkit-details-marker]:hidden">
+          <span><span className="block text-lg font-semibold">{zh ? "现金规划" : "Cash planning"}</span>
+            <span className="text-sm text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · View assumptions") : (zh ? "可支配金额、近期账单和待办事项" : "Safe to spend, upcoming bills and decisions")}</span></span>
+          <ChevronDown aria-hidden="true" className="size-5 group-open/planning:rotate-180" />
+        </summary>
+        <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
           <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-1"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>
           <div className="order-3 lg:order-none lg:col-span-2 lg:row-start-2">
             <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/track")}
@@ -78,9 +65,8 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
             <NeedsYou items={needs} cur={cur} memberDismissed={d.member ? (d.prefs as { dismissed_attention?: string[] } | undefined)?.dismissed_attention : undefined} onSyncDismissed={onSyncDismissed} />
           </div>
         </div>
-      )}
-
-      {!unknown && <AskEntry zh={zh} onAsk={onAsk} />}
+        <div className="mt-6"><AskEntry zh={zh} onAsk={onAsk} /></div>
+      </details>}
 
       {!unknown && <SafeBreakdown s={safe} cur={cur} zh={zh} open={sheet} onOpenChange={setSheet} side={side}
         onPlan={() => { setSheet(false); onTab("plan/whatif"); }} onBills={() => { setSheet(false); onTab("money/bills"); }} />}

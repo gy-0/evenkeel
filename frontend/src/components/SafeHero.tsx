@@ -36,15 +36,15 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
       className="surface relative overflow-hidden p-5 sm:p-7">
       <div className="relative">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="flex items-center gap-2 text-[15px] font-medium text-foreground/80 sm:text-base">
+          <h2 className="flex items-center gap-2 text-[15px] font-medium text-foreground/80 sm:text-base">
             <span className={cn("size-1.5 rounded-full", over ? "bg-[var(--warning)]" : "bg-[var(--positive)]")} aria-hidden="true" />
             {safeHeading(s, zh)}
-          </h1>
+          </h2>
           {s.provisional && <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground" title={note ?? undefined}>{zh ? "估算" : "estimate"}</span>}
         </div>
         <button type="button" onClick={onOpen}
           aria-label={zh ? `能放心花 ${money(s.cents, cur)}，查看怎么算的` : `Safe to spend ${money(s.cents, cur)}. See how it's worked out`}
-          className={cn("figure -ml-1 mt-2 block rounded-xl px-1 text-left text-[68px] leading-[0.95] tracking-[-0.03em] transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[92px]",
+          className={cn("figure -ml-1 mt-2 block rounded-xl px-1 text-left text-[48px] leading-[0.95] tracking-[-0.03em] transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[60px]",
             over ? "text-foreground/70" : "text-foreground")}>
           <span data-testid="safe-figure"><Odometer value={money(s.cents, cur)} /></span>
         </button>
