@@ -5,23 +5,17 @@ import { BRAND, SUPPORT_EMAIL } from "@/brand";
 import { Brand } from "@/components/Brand";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
-import SilkRibbon from "@/components/SilkRibbon";
+import BankStatementPreview from "@/components/BankStatementPreview";
 import { HoverArrow } from "@/components/motion";
-import AskDemo, { HERO_TURNS, ZH_TURNS } from "@/components/AskDemo";
-import HeroSafeCard from "@/components/HeroAccounts";
 import SafeCalculator from "@/components/FreeTools";
-import { COPY, type Copy, type Lang } from "@/copy";
+import { COPY, type Lang } from "@/copy";
 import { setAppLang, getAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const DEMO_IDS = ["maya", "diego", "priya"];
 const LINE = "border-border";
 
-/**
- * The public landing page: one story, top to bottom.
- * Know what's safe to spend → how it works → ask before you buy → try the formula → privacy → pricing → FAQ.
- * Nothing here waits for a scroll to become visible, so screenshots, crawlers and link previews see the whole page.
- */
+/** Public entry points and an illustrative, read-only account statement. */
 export default function Welcome(p: {
   linked: number; onResume: () => void; onForget: () => void; personas: Persona[]; plaid: PlaidStatus | null; busy: string | null; error: ApiError | null;
   onDismiss: () => void; onDemo: (id: string) => void; onLink: () => void; onSandbox: (id: string, name: string) => void; onCsv: (t: string) => void;
@@ -44,7 +38,7 @@ export default function Welcome(p: {
     if (f.size > 2_000_000) return setFileError(c.demos.big);
     f.text().then(p.onCsv);
   };
-  const canLink = !!p.plaid?.enabled;
+  const canLink = !!p.plaid?.enabled && (p.accountsOn || !!p.member);
   const demo = (id = "maya") => { setPendingDemo(id); p.onDemo(id); };
   const demoIds = p.personas.length ? p.personas.map((x) => x.id) : DEMO_IDS;
   const switchLang = () => {
@@ -53,7 +47,6 @@ export default function Welcome(p: {
     setAppLang(next);
     window.history.replaceState(null, "", next === "zh" ? "/zh" : "/");
   };
-  const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
   const display = zh ? "font-semibold tracking-[-0.01em]" : "tracking-[-0.015em]";
   // Plus is only offered for sale when checkout really works; until then the page says so plainly.
   const [plusLive, setPlusLive] = useState(false);
@@ -66,7 +59,6 @@ export default function Welcome(p: {
           <a href={zh ? "/zh" : "/"} aria-label={`${BRAND}`}><Brand /></a>
           <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex">
             <a href="#product" className="hover:text-foreground">{c.nav.how}</a>
-            <a href="#calculator" className="hover:text-foreground">{c.nav.calc}</a>
             <a href={lang === "zh" ? "/zh/cards" : "/cards"} className="hover:text-foreground">{c.nav.cards}</a>
             <a href="#security" className="hover:text-foreground">{c.nav.security}</a>
             <a href="#pricing" className="hover:text-foreground">{c.nav.pricing}</a>
@@ -83,17 +75,17 @@ export default function Welcome(p: {
       </header>
 
       <main>
-        {/* 1. Hero: the promise, and the number itself */}
-        <section className="relative">
-          <Ribbon />
-          <div className={cn("relative mx-auto grid max-w-6xl items-center gap-9 border-x px-5 pb-10 pt-8 sm:px-8 lg:grid-cols-[1.08fr_1fr] lg:gap-14 lg:pb-16 lg:pt-14", LINE)}>
-            <div className="relative z-10">
-              <h1 className={cn("text-balance font-display", display, zh ? "text-[38px] !leading-[1.18] sm:text-[60px]" : "text-[44px] !leading-[1.02] sm:text-[80px]")}>
+        <section className="mx-auto max-w-6xl border-x border-border px-5 py-8 sm:px-8 lg:py-12">
+          <div className="grid items-end gap-4 md:grid-cols-[1.05fr_1fr] md:gap-12">
+            <div>
+              <h1 className={cn("text-balance font-display", display, zh ? "text-[38px] !leading-[1.18] sm:text-[60px]" : "text-[clamp(3.6rem,7vw,6rem)] !leading-[0.99]")}>
                 {/* Chinese has no spaces to wrap at, so keep each half of the headline whole. */}
                 {zh ? c.hero.h.split(/(?<=，)/).map((part) => <span key={part} className="inline-block">{part}</span>) : c.hero.h}
               </h1>
-              <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-muted-foreground sm:text-[19px]">{c.hero.sub1}</p>
-              <p className="mt-2 max-w-[34rem] text-[17px] leading-relaxed text-foreground sm:text-[19px]">{c.hero.sub2}</p>
+            </div>
+            <div>
+              <p className="max-w-[34rem] text-[17px] leading-relaxed text-muted-foreground sm:text-[19px]">{c.hero.sub1}</p>
+              <p className="mt-2 max-w-[34rem] text-sm leading-relaxed text-muted-foreground">{c.hero.sub2}</p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 {canLink && <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>{p.busy ? <><Loader2 className="size-4 animate-spin" />{p.busy}</> : <>{c.hero.connect} <HoverArrow /></>}</Button>}
                 <Button size="lg" variant={canLink ? "outline" : "default"} className={cn("h-11 rounded-full px-6 text-[15px]", canLink && "backdrop-blur")} disabled={!!p.busy} onClick={() => demo()}>
@@ -101,20 +93,20 @@ export default function Welcome(p: {
                 </Button>
                 {!canLink && <Button size="lg" variant="outline" className="h-11 rounded-full px-6 text-[15px] backdrop-blur" disabled onClick={p.onLink}>{c.hero.connect}</Button>}
               </div>
-              <p className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+              {p.plaid && !canLink && <p className="mt-2 text-xs text-muted-foreground">{c.hero.off}</p>}
+            </div>
+          </div>
+          <div className="mt-6 md:mt-9"><BankStatementPreview c={c.preview} lang={lang} /></div>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-4">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
                 {c.hero.meta.map((m, i) => <span key={m} className="flex items-center gap-2">{i > 0 && <span className="size-1 rounded-full bg-foreground/15" aria-hidden="true" />}{m}</span>)}
               </p>
-              <p className="mt-3 text-[13.5px] text-muted-foreground">
-                <a href={zh ? "/zh/cards" : "/cards"} className="inline-flex items-center gap-1 font-medium text-foreground underline decoration-foreground/25 underline-offset-[3px] transition-colors hover:decoration-foreground">
-                  {zh ? "先看看哪张信用卡最适合你的消费 →" : "Or start with a free answer: which credit card fits your spending →"}
-                </a>
-              </p>
-              <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
                 <span>{c.hero.more}</span>
                 {demoIds.map((id, i) => (
                   <span key={id} className="flex items-center gap-1.5">
                     {i > 0 && <span aria-hidden="true">·</span>}
-                    <button type="button" disabled={!!p.busy} onClick={() => demo(id)} title={p.personas.find((x) => x.id === id)?.tagline}
+                    <button type="button" disabled={!!p.busy} onClick={() => demo(id)}
                       className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground disabled:opacity-60">
                       {c.hero.names[id] ?? p.personas.find((x) => x.id === id)?.name ?? id}
                     </button>
@@ -126,7 +118,7 @@ export default function Welcome(p: {
                 <button type="button" disabled={!!p.busy} onClick={() => fileRef.current?.click()} className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground disabled:opacity-60">{c.hero.csv}</button>
                 <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />
               </p>
-              {p.plaid && !canLink && <p className="mt-3 text-xs text-muted-foreground">{c.hero.off}</p>}
+          </div>
               <div className="mt-5 max-w-lg space-y-3 empty:hidden">
                 {p.member && <Notice>{c.hero.signedIn(p.member.name)}</Notice>}
                 {p.busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{p.busy}</p>}
@@ -136,9 +128,6 @@ export default function Welcome(p: {
                   <Notice action={<span className="flex shrink-0 gap-2"><Button size="sm" disabled={!!p.busy} onClick={p.onResume}>{c.hero.open}</Button><Button size="sm" variant="ghost" disabled={!!p.busy} onClick={p.onForget}>{c.hero.forget}</Button></span>}>{c.hero.linked(p.linked)}</Notice>
                 )}
               </div>
-            </div>
-            <div className="relative z-10 w-full max-w-[440px] justify-self-center lg:justify-self-end"><HeroSafeCard c={c.card} /></div>
-          </div>
         </section>
 
         {/* 2. How it works */}
@@ -157,20 +146,11 @@ export default function Welcome(p: {
           </div>
         </section>
 
-        {/* 3. Ask, limited to the "can I afford it?" questions */}
-        <AskSection c={c.ask} lang={lang} />
+        <details id="calculator" className="group mx-auto max-w-6xl scroll-mt-16 border-x border-t border-border px-5 py-4 sm:px-8">
+          <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 font-medium">{c.calc.h}<ChevronDown className="size-4 group-open:rotate-180" /></summary>
+          <SafeCalculator heading={<p className="mb-6 mt-2 text-muted-foreground">{c.calc.p}</p>} c={c.calc} onCta={canLink ? p.onLink : () => demo()} ctaLabel={canLink ? c.calc.connect : c.calc.demo} />
+        </details>
 
-        {/* 4. The one free tool: the same formula, on your own numbers */}
-        <section id="calculator" className={cn("scroll-mt-16 border-t", LINE)}>
-          <div className={cn("mx-auto max-w-6xl border-x px-5 py-9 sm:px-8 lg:py-12", LINE)}>
-            <SafeCalculator heading={<>
-              <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.calc.h}</h2>
-              <p className="mb-6 mt-2 max-w-xl text-muted-foreground">{c.calc.p}</p>
-            </>} c={c.calc} onCta={canLink ? p.onLink : () => demo()} ctaLabel={canLink ? c.calc.connect : c.calc.demo} />
-          </div>
-        </section>
-
-        {/* 5. Trust */}
         <section id="security" className={cn("scroll-mt-16 border-t", LINE)}>
           <div className={cn("mx-auto grid max-w-6xl gap-8 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.35fr] lg:gap-14 lg:py-12", LINE)}>
             <div>
@@ -264,40 +244,10 @@ export default function Welcome(p: {
             <p className="mt-3 max-w-xs text-muted-foreground">{c.footer.blurb}</p>
           </div>
           <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.product}</p><a href="#product" className="block hover:text-foreground">{c.nav.how}</a><a href="#pricing" className="block hover:text-foreground">{c.nav.pricing}</a><a href="#faq" className="block hover:text-foreground">{c.nav.faq}</a></div>
-          <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.explore}</p><button type="button" onClick={toTop} className="block hover:text-foreground">{c.footer.demo}</button><a href="#calculator" className="block hover:text-foreground">{c.nav.calc}</a><a href={lang === "zh" ? "/zh/cards" : "/cards"} className="block hover:text-foreground">{c.nav.cards}</a></div>
+          <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.explore}</p><button type="button" disabled={!!p.busy} onClick={() => demo()} className="block hover:text-foreground">{c.footer.demo}</button><a href={lang === "zh" ? "/zh/cards" : "/cards"} className="block hover:text-foreground">{c.nav.cards}</a></div>
           <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.legal}</p><a href={zh ? "/zh/privacy" : "/privacy"} className="block hover:text-foreground">{c.footer.privacy}</a><a href={zh ? "/zh/terms" : "/terms"} className="block hover:text-foreground">{c.footer.terms}</a><a href={`mailto:${SUPPORT_EMAIL}`} className="block hover:text-foreground">{c.footer.contact}</a></div>
         </div>
       </footer>
     </div>
-  );
-}
-
-/** The one bold visual: a live silk ribbon sweeping diagonally behind the hero. */
-function Ribbon() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      {/* On phones the ribbon would sit under the copy; there it stays a quiet wash at the bottom of the hero. */}
-      <div className="absolute inset-0 opacity-30 [mask-image:linear-gradient(to_bottom,transparent_55%,black_90%)] lg:opacity-90 lg:[mask-image:none]"><SilkRibbon /></div>
-      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-background" />
-    </div>
-  );
-}
-
-/** Ask, on a dark stage: the copy on the left, the product answering real "can I afford it?" questions on the right. */
-function AskSection({ c, lang }: { c: Copy["ask"]; lang: Lang }) {
-  const zh = lang === "zh";
-  return (
-    <section className={cn("relative border-t bg-muted/50", LINE)}>
-      <div className={cn("relative mx-auto grid max-w-6xl items-center gap-8 border-x px-5 py-10 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:py-14", LINE)}>
-        <div>
-          <p className="flex items-center gap-2 text-sm font-medium text-foreground"><span className="ai-orb size-4" />{c.eyebrow}</p>
-          <h2 className={cn("mt-4 font-display", zh ? "text-[38px] font-medium !leading-[1.2] sm:text-[48px]" : "text-[44px] !leading-[1.04] tracking-[-0.01em] sm:text-[56px]")}>{c.h}</h2>
-          <p className="mt-5 max-w-md text-[17px] leading-relaxed text-foreground">{c.p1}</p>
-          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted-foreground">{c.p2}</p>
-          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted-foreground">{c.p3}</p>
-        </div>
-        <AskDemo key={lang} turns={zh ? ZH_TURNS : HERO_TURNS} lang={lang} count={3} />
-      </div>
-    </section>
   );
 }
