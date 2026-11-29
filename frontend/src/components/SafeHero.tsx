@@ -21,8 +21,8 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
   const parts = [
     { key: "safe", label: zh ? "能放心花" : "Safe to spend", cents: Math.max(0, s.cents), color: "bg-[var(--chart-1)]", dot: "bg-[var(--chart-1)]" },
     { key: "bills", label: zh ? "账单" : "Bills", cents: s.bills_cents, color: "bg-[var(--chart-3)]", dot: "bg-[var(--chart-3)]" },
-    ...(s.tax_cents > 0 ? [{ key: "tax", label: zh ? "税" : "Taxes", cents: s.tax_cents, color: "bg-[var(--chart-2)]", dot: "bg-[var(--chart-2)]" }] : []),
-    ...(s.cushion_cents > 0 ? [{ key: "cushion", label: zh ? "安全垫" : "Cushion", cents: s.cushion_cents, color: "bg-[var(--chart-5)]", dot: "bg-[var(--chart-5)]" }] : []),
+    ...(s.tax_cents > 0 ? [{ key: "tax", label: zh ? "税" : "Taxes", cents: s.tax_cents, color: "bg-[var(--chart-5)]", dot: "bg-[var(--chart-5)]" }] : []),
+    ...(s.cushion_cents > 0 ? [{ key: "cushion", label: zh ? "安全垫" : "Cushion", cents: s.cushion_cents, color: "bg-[var(--chart-2)]", dot: "bg-[var(--chart-2)]" }] : []),
   ];
   const total = Math.max(1, parts.reduce((t, p) => t + p.cents, 0), s.cash_cents);
   return (

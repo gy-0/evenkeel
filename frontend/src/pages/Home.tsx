@@ -74,7 +74,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
             <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/credit")}
               onBill={(label) => { const r = upcoming.find((u) => u.merchant === label); if (r && onRecurring) onRecurring(recurringKey(r)); else onTab("money/bills"); }} />
           </Reveal>
-          <div className="space-y-4 lg:col-start-2 lg:row-start-1 lg:pt-1">
+          <div className="order-first space-y-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:pt-1">
             <MonthCard d={d} zh={zh} onOpen={() => onTab("money/months")} />
             <NeedsYou items={needs} cur={cur} memberDismissed={d.member ? (d.prefs as { dismissed_attention?: string[] } | undefined)?.dismissed_attention : undefined} onSyncDismissed={onSyncDismissed} />
           </div>
