@@ -43,6 +43,14 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 
 **Deferred (documented)**: MorphingDialog for buoy details (in-place expansion kept); buoy ProgressiveBlur is secondary. Mobile transaction account lines still truncate long bank names at small width (mask digits are gone; bank prefix could drop further). Full-suite parallel runs flake 1-4 random tests per round (shared-server load, passes in isolation — documented class).
 
+
+### Shipped at 07:20 (live, dpl_8MFuSoNYdi9L7EfaVmNDYbp2Fq7n)
+
+- **Safe-to-spend bar drains in ink greys** (`c84ec14`, subagent safedrain): audit P0 #1. Only the safe segment carries --chart-1; bills/taxes/cushion are ink at 45%/25%/12% — coloured is yours, grey is spoken for. The redundant "Safe to spend $X" legend row is gone; each reserved segment carries its real-data why ("Riverside Properties + 5 more", "25% of income", "2 months of essentials"). Equation rows now carry matching colour squares. Drain animation: segments slide in staggered (full per-pixel tide deferred, noted in the commit).
+- **Mobile rows keep the account type, drop the bank** (`70489db`): phone-width transaction rows no longer read "Blue Ca…" — the account type survives, the institution drops first.
+
+**Carried over (next session)**: MoneyDrain visceral component (audit item 4/5), SpendingCard mini-bars, buoy MorphingDialog, per-pixel drain tide, Dodo production checkout + affiliate registrations (owner sitting, needs legal name/address/DOB/SIN for W-8BEN + payout banking, 1–2h, agent can drive the browser). Ports 19995/19740 occasionally have stale playwright servers — kill strays before new runs.
+
 ### Shipped in `dfb704a` (committed, awaiting deploy)
 
 - **Reason lines carry their cap**: "your groceries spending earns 6%, up to $500/month" — the headline rate ends at the cap and the sentence now says so, both languages. `value_card`'s by_bucket rows carry `cap_annual_cents` when the household's pace runs past it.
