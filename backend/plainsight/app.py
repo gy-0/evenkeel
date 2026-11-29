@@ -73,6 +73,7 @@ async def security_middleware(request: Request, call_next):
     elif request.url.path.startswith("/assets/"):
         # Vite content-hashes every asset filename: the URL is the version, so the bytes may be cached forever.
         resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        resp.headers["CDN-Cache-Control"] = "public, max-age=31536000"
     return resp
 
 
