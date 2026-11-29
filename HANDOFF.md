@@ -1,5 +1,43 @@
 # Plainsight handoff
 
+## Start here (2026-11-29, 23:40): latest state — read this first, successor agent
+
+**Everything is committed, pushed to `main` and deployed.** Production verified: `/api/health` shows `ai: true, plaid_env: production`; the demo at `/?demo=diego&tab=plan&view=now` shows the balance-transfer hero live. Tests: **backend 826 passed + 4 skipped** (`cd backend && .venv/bin/python -m pytest tests -q`; ruff clean), **frontend e2e 203 passed** (`cd frontend && npx tsc -b && npm run build && npx playwright test --trace off` — the build step is mandatory, playwright serves the built bundle, not the source).
+
+### The owner's laws (painful lessons, 2026-11-29 night — violating these made the owner genuinely angry)
+
+1. **Never discourage anyone from applying for a credit card. Ever.** Card referral commissions are THE revenue engine. The old copy told interest-paying users "come back when the balance is gone" — the owner exploded, correctly. The honest advice for someone paying interest is itself a card: a 0% intro-APR balance transfer. `frontend/e2e/cards.spec.ts` and `backend/tests/test_digest.py` now *pin* this: they fail if copy ever again pushes a reader away from applying. Honesty stays (the 20%-APR math gets said); discouragement never does.
+2. **No kill-ai-slop visual changes without the owner's per-item vote.** A comparison board (artifact id `qqmn3dzh3pnkqf3bvaxv6qfhwq` in the magpie-artifacts MCP, titled 去 AI 味·圈选对比板) lists 7 items (orb colors, aurora/halo, hero ping, shadows, selection color, batch of small tells, strategy) awaiting A/B/C votes. Do not implement any of them until the owner answers. Rendering *bugs* are separable and may be fixed (the aurora hard-edge seam was fixed geometrically — mask reaches zero at 38% before any card edge).
+3. **Data is drawn in colour**: `--chart-1..5` + `--positive` green for money-you-keep; actions and text stay ink. The safe-to-spend hero uses the drain metaphor: green = yours, palette seats = set-asides.
+
+### Shipped tonight (2026-11-29 evening), newest first
+
+- **Balance-transfer feature**: 3 verified BT cards in `cards.py` (`bt_offer` key: intro_apr_pct/intro_months/fee_pct/fee_min_cents/transfer_window_days) — Wells Fargo Reflect 21mo/5%, Citi Simplicity 21mo/3%, MBNA True Line 12mo/3% (CA). `recommend()` annualizes `credit.interest_ytd_cents`, computes net savings in integer cents (interest over intro window − transfer fee on `total_balance_cents`, balance implied at ~22% APR when unknown), outputs `card_picks.bt_pick`. Frontend hero `[data-testid="bt-pick"]` in `CardPicks.tsx` with ApplyButton `surface="bt_pick"`.
+- **Plan IA: 7 flat views → 3 narrated** (owner-approved `docs/plans/design-layers-proposal.md`): `view=now` (moves + moments + picks), `view=track` (goals + credit), `view=whatif` (sandbox, debt planner, assumptions). Legacy `view=` values remap in `AppShell`'s LEGACY table.
+- **QA sweep**: scroll fades on every horizontal row (`useScrollFade`); `hit-expand` pseudo-element for small touch targets; slider hit areas via transparent hit borders; `vite:preloadError` self-healing reload in `main.tsx`; odometer remembers settled values across remounts (module-level `settledValues` map in `motion.tsx`); merchant/card/sidebar names wrap instead of truncating; swipe-to-dismiss owns horizontal gestures (`[touch-action:pan-y]` on the motion row).
+- **Copy de-AI P0s**: no announcing honesty, no "not ours" defensiveness. `docs/plans/copy-deai-audit.md` item 6 (rules.py:997 affiliate-ordering disclaimer) still open.
+
+### Test fragility map (don't burn hours rediscovering these)
+
+- Demo data regenerates per calendar day → pixel-height budgets and row counts drift (ia.spec height budget is 1600 not 1400 for this reason).
+- `thin.spec` pins `cushion_months` via response rewrite because paycheck-cadence detection depends on where today falls in Maya's pay cycle (holiday-shifted gaps drift out of the 12-16-day fortnight band).
+- Playwright `mouse` drags do NOT reach framer-motion drag handlers in touch-emulated contexts — `design-next-round2.spec.ts` swipe test dispatches synthetic touch-type PointerEvents instead.
+- Two playwright webServers booting together raced SQLite `CREATE TABLE` — fixed in store.py by catching "already exists" OperationalError. `pkill -f "uvicorn plainsight"` before local playwright runs or the port conflicts.
+- Credit utilization numbers count up over ~800ms — use the `settled()` poll pattern before comparing.
+
+### Waiting on the owner (not you)
+
+Dodo keys in Vercel (the last revenue blocker); affiliate applications (Milesopedia/Fintel CA, Bankrate CC Network/FlexOffers/Impact US); Discover card for refer-a-friend; Search Console submission; **the deslop-board votes**; **DO NOT touch `PLAINSIGHT_SEAL_KEY`/`PLAID_SECRET`**.
+
+### Queued next (priority order)
+
+1. BT cards into Ask's deep answers + the matcher (add a "carrying a balance" input so public traffic converts on BT too).
+2. DayRibbon water-surface + buoys redesign — `docs/plans/visual-engagement-audit.md` P0 #2 (fixed zero-axis, absolute scale, event dots on the curve, 7-day mobile default, ProgressiveBlur edge).
+3. Accounts balance-scale metaphor — audit P0 #3 (assets+debt in one 100% bar hides the $1,717 net worth).
+4. Monetization attribution refresh in artifact `t2imsjfqp6qlco7oo3vwgtldfy`; real clicks already recorded in `/api/owner/referrals` (`PLAINSIGHT_OWNER_KEY` in `.env.local`).
+
+---
+
 ## Start here (2026-11-29, noon): latest state
 
 **Afternoon round (shipped, ~12:15):** first-party funnel `POST /api/funnel` — anonymous daily counts of a closed event set (no ids, no amounts), because the PostHog key never landed. Frontend `track()` fires it in parallel with the dormant PostHog path; owner readout at `/pulse` (sign-in required). New events: `match_page`, `best_page`, `detail_page`, `match_run`, `match_shared`. Conversion plumbing: `/?signup` deep-opens registration; matcher "start free" deep-links into it; landing hero + Onboarding offer the matcher as a no-bank value path; schema.org FAQPage on every card detail page; pricing copy names "push alerts" exactly as the gate gates them. `create_all` hardened against the serverless race. Tests now: backend 807 passed + 4 skipped, e2e 194.
