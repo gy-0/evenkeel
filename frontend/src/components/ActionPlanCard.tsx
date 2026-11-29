@@ -69,7 +69,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
                     <span className="tnum whitespace-nowrap text-[15px] font-semibold text-positive">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">/{zh ? "年" : "yr"}</span></span>
                     {/* The bar under the amount is the ranking made visible: $872 against $60 is a length
                         difference before it is a number, and length is read by people who don't read. */}
-                    <span className="h-[3px] w-20 overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
+                    <span className="h-[3px] w-14 overflow-hidden rounded-full bg-foreground/8 sm:w-20" aria-hidden="true">
                       <span className="block h-full rounded-full bg-positive/70" style={{ width: `${Math.max(6, (a.yearly_cents / maxYearly) * 100)}%` }} />
                     </span>
                   </span>
