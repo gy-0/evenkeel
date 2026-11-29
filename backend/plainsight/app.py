@@ -35,7 +35,7 @@ STATIC = Path(config.get("PLAINSIGHT_STATIC") or next(
 ))
 
 from . import auth as _auth, billing as _billing, jobs as _jobs, me as _me  # noqa: E402
-from . import overview
+from . import card_offers, overview
 from . import safe
 from .errors import error
 from .review import build as build_review
@@ -425,18 +425,9 @@ def card_click(req: CardClick, request: Request):
     return {"ok": True}
 
 
-# Sub-ID parameter names per publisher network, keyed by network slug when contracts land.
-# (impact: subId1 · CJ: sid · FlexOffers: fobs · Awin: clickref · Rakuten Advertising: u1 — documented in
-# docs/plans/monetization-attribution.md §7.) Issuer-direct hops fall back to the neutral `sid`.
-SUB_ID_PARAM: dict[str, str] = {}
-
-
 @app.get("/api/cards/go/{card_id}")
 def card_go(card_id: str, request: Request, surface: str = ""):
-    """Every apply click passes through here — the affiliate industry's standard hop. Today the redirect
-    target is the issuer's own page (or the card's referral_url when one exists); the day a network program
-    is live, this one function is where sub-ID attribution, interstitials and link management plug in —
-    and every link users already have keeps working. The token riding along in `t` is the ledger key."""
+    """Record the click and select its reviewed card-specific offer or catalogue fallback."""
     known = None
     for country in ("us", "ca"):
         for c in cards.cards_for(country):
@@ -447,20 +438,17 @@ def card_go(card_id: str, request: Request, surface: str = ""):
             break
     if not known:
         return error(404, "not_found", "Unknown card.")
-    dest = cards.apply_url_for(known)
-    if not dest:
+    offer = card_offers.active().get(card_id)
+    if offer is None and (dest := cards.apply_url_for(known)):
+        offer = card_offers.Offer(dest, "sid")
+    if not offer:
         return error(404, "not_found", "This card has no public application page on record.")
     token = secrets.token_urlsafe(9)[:12]
     sess = _auth.current_user(request)
     store.referral_record(token, sess["id"] if sess else None, card_id, surface, clock.server_today().isoformat())
     store.funnel_bump("card_apply_clicked", clock.server_today().isoformat(), surface[:40] or "")
-    # The token rides the destination as a sub-ID: without it, a network's conversion report can never be
-    # reconciled back to our click ledger. Per-network parameter names (impact subId1, CJ sid, FlexOffers
-    # fobs, Awin clickref, Rakuten u1) live in SUB_ID_PARAM; today, before any network contract, we attach
-    # the neutral `sid` — harmless on issuer pages, ready the day a network link replaces the destination.
-    param = SUB_ID_PARAM.get((known.get("domain") or "").split(".")[-2] if known.get("domain") else "", "sid")
-    sep = "&" if "?" in dest else "?"
-    return RedirectResponse(f"{dest}{sep}{param}={token}", status_code=302)
+    return RedirectResponse(card_offers.tracked_url(offer, token), status_code=302,
+                            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
 @app.get("/api/cards/versus/{a}/{b}")

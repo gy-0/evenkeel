@@ -1,0 +1,16 @@
+# Activate a card offer after acceptance
+
+Today the reviewed mapping is empty. Applicants reach the catalogue’s issuer product page; a click is not an approval or commission. Offer configuration never changes card rankings or public card terms.
+
+## Review and stage
+
+1. Wait for written publisher approval for Plainsight’s public placement, exact card, country and offer. Confirm disclosure, dates, allowed traffic and the network’s sub-ID policy. A generic referral hub, personal invite prohibited from public display, or link for a different card is not a substitute.
+2. In a private browser, verify the publisher-issued public click URL resolves to the exact issuer product in that market. Review any nested destination parameters and the entire redirect chain. The validator is offline: it cannot verify a contract, landing page or payout. Never include portal links, credentials, bearer tokens, personal data, payout details or private contract documents. A click URL and its query are visible to applicants.
+3. In a reviewed branch, add the independently confirmed **exact lower-case hostname** to `APPROVED_HOSTS` in `backend/plainsight/card_offers.py`. No wildcard or suffix matches. Edit `backend/plainsight/card_offers.json`: the top-level object maps each catalogue card ID to one object with exactly `url` (the unmodified HTTPS public offer link) and `sub_id` (one of `sid`, `subId1`, `fobs`, `clickref`, `u1`, `cid`, or JSON `null`). Use the parameter the partner documents; use null if appending a token is not permitted, including signed links where extra parameters break the signature. Never reserve the sub-ID in the URL itself. No links are synthesized from request parameters.
+4. From `backend/`, run `python -m plainsight.card_offers /path/to/proposal.json` and then `python -m plainsight.card_offers` against the staged manifest. Read each card’s routing type and the totals. A nonzero exit means do not release. Run `python -m pytest tests/test_card_offers.py tests/test_owner_referrals.py -q`. The release owner reviews and deploys the revision; no production env change is needed.
+
+## Verify and retire
+
+Use the approved partner’s test procedure and a preview deployment; do not simulate real applications. Inspect the 302 from `/api/cards/go/{card_id}` without following it. Check the exact host/path, existing parameters and configured sub-ID. Check one unmapped card still goes to the issuer with a neutral `sid`. The owner ledger should contain the click token and surface; null sub-ID still records a local click but does not support token-level partner reconciliation. The CLI reports current destination coverage, **not** historical monetized clicks. Only a partner report establishes a conversion or payable amount.
+
+When terms expire, the destination changes or authorization is withdrawn, remove the card entry and release; remove unused approved hosts. For a full rollback, restore the empty object or redeploy the last known-good revision. A missing or invalid manifest disables the entire override set and logs a generic error; catalogue destinations and click counting remain available. The manifest is cached per process and changes take effect on release, not through a public API.

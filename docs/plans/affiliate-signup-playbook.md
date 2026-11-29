@@ -4,6 +4,8 @@
 gates are: a real live product, audience in the issuers' countries, per-brand approval, and — for
 refer-a-friend — already holding the card. All income is personal self-employment income from dollar one.
 
+After written approval for a specific card, follow the [card offer activation and rollback procedure](card-offer-operations.md).
+
 ## Before sitting down (20 min prep)
 
 - Legal name exactly as on passport/licence, CA address, DOB, phone, domain email (support@gaoyuan.work — free email adds friction at Fintel).
