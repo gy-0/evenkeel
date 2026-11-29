@@ -55,6 +55,13 @@ test("a balance-less CSV shows its activity, not a zero net worth or a planning 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
+test("potentially overlapping logins show both account feeds and warn before using totals", async ({page})=>{
+  await openHome(page,d=>{ d.institutions.forEach(i=>{i.possible_overlap=true;}); });
+  await expect(page.getByText(/balances and activity may be double-counted/)).toBeVisible();
+  await page.getByRole('button',{name:'Check accounts'}).click();
+  await expect(page.getByRole('heading',{name:'Accounts',exact:true}).first()).toBeVisible();
+});
+
 test("partial balances and provisional planning are qualified separately", async ({ page }) => {
   await openHome(page, d => { d.source.missing = ["Unavailable bank"]; d.other_currencies = ["CAD"]; d.cash.safe!.provisional = true; });
   await expect(page.getByTestId("home-position")).toContainText("Total excludes: Unavailable bank");

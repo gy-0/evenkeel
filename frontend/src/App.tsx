@@ -598,6 +598,9 @@ export default function App() {
             : busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
           
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={["sync_rate_limited", "revocation_unconfirmed"].includes(error.code) ? undefined : failedRefresh.current === error ? refreshSource : source ? () => load(source) : undefined} />}
+          {data.institutions.some(i => i.possible_overlap) && <Notice tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("money/accounts")}>{zh ? "核查账户" : "Check accounts"}</Button>}>
+            {zh ? "同一家银行的两个连接可能包含相同账户。两份余额和流水均已保留，合计可能偏高。请核查账户后再使用月结。" : "Two connections at one bank may include the same account. Both are shown, so balances and activity may be double-counted. Check the accounts before using the month close."}
+          </Notice>}
           {data.institutions.filter((i) => i.duplicate).map((i) => (
             <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "移除" : "Remove it"}</Button>}>
               {zh ? <><b>{i.name}</b> 连接了两次。第二次连接不计入，避免重复计算。</> : <><b>{i.name}</b> is linked twice. The second link is left out so nothing is counted twice.</>}
