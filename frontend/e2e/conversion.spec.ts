@@ -18,7 +18,7 @@ test("the reveal still leads with today: the primary button is See today", async
   await page.getByText(/Maya/).first().click();
   await expect(page.getByTestId("reveal-figure")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "See today" }).click();
-  await expect(page.getByText(/Safe to spend|能放心花/).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible({ timeout: 10_000 });
 });
 
 test("connecting a bank narrates the wait instead of showing a bare spinner", async ({ page }) => {

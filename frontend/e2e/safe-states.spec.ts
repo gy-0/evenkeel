@@ -14,6 +14,7 @@ test("a cushion that cash can't fill reads $0 with progress, not a negative numb
   await page.route("**/api/overview", withSafe({ cents: 0, cash_cents: 14000, bills_cents: 0, tax_cents: 0, cushion_cents: 14000,
     cushion_target_cents: 160000, shortfall: false, per_day_cents: 0 }));
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-figure")).toHaveText("$0");
   const box = page.getByTestId("safe-cushion-building");
   await expect(box).toContainText("$140 left goes toward your $1,600 cushion");
@@ -25,6 +26,7 @@ test("a real shortfall says what's short and why", async ({ page }) => {
   await page.route("**/api/overview", withSafe({ cents: -146000, cash_cents: 14000, bills_cents: 160000, tax_cents: 0, cushion_cents: 0,
     cushion_target_cents: 160000, shortfall: true, per_day_cents: 0 }));
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-figure")).toHaveText("−$1,460");
   await expect(page.getByTestId("safe-shortfall")).toContainText("$1,460 more than your cash");
   await expect(page.getByText(/coming out of your cushion/)).toHaveCount(0);
@@ -35,5 +37,6 @@ test("in Chinese the filling cushion is explained in Chinese", async ({ page }) 
   await page.route("**/api/overview", withSafe({ cents: 0, cash_cents: 14000, bills_cents: 0, tax_cents: 0, cushion_cents: 14000,
     cushion_target_cents: 160000, shortfall: false, per_day_cents: 0 }));
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-cushion-building")).toContainText("目标是 $1,600");
 });

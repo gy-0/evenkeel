@@ -31,5 +31,5 @@ test("Chinese mobile onboarding explains sync and privacy using a keyboard discl
   await expect(page.getByLabel("选择 CSV 文件")).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("button", { name: "先看看演示" }).click();
-  await expect(page.getByTestId("safe-hero")).toBeVisible();
+  await expect(page.getByTestId("home-position")).toBeVisible();
 });

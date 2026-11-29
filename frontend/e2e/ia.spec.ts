@@ -48,11 +48,9 @@ test.describe("phone", () => {
     for (const lang of ["en", "zh"]) {
       await page.addInitScript((l) => localStorage.setItem("plainsight.lang", l), lang);
       await page.goto("/?demo=maya");
-      await expect(page.getByTestId("safe-hero")).toBeVisible();
-      await page.waitForTimeout(600);
-      // The budget is structural, not pixel-exact: Maya's demo regenerates per calendar day, and the number
-      // of needs-you rows (each ~110-140px) swings the page by hundreds of pixels across the month. What
-      // must not regress is the one-screen-plus-a-bit shape — three full phone screens would be a wall.
+      await expect(page.getByTestId("home-position")).toBeVisible();
+      await expect(page.getByTestId("cash-planning")).toHaveJSProperty("open", false);
+      // Keep both bank and activity summaries compact in either language.
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       expect(height, `${lang} Today height`).toBeLessThanOrEqual(1600);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -61,6 +59,7 @@ test.describe("phone", () => {
 
   test("the two-week ribbon scrolls sideways and never breaks an amount across lines", async ({ page }) => {
     await page.goto("/?demo=maya");
+    await page.getByTestId("cash-planning").locator(":scope > summary").click();
     const scroller = page.getByTestId("ribbon-scroll");
     await expect(scroller).toBeVisible();
     expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
@@ -86,7 +85,7 @@ test("every old tab link redirects to its new home", async ({ page }) => {
     ["accounts", /tab=money&view=accounts/, "Accounts"],
     ["activity", /tab=money&view=transactions/, "Transactions"],
     ["smoothing", /tab=plan&view=whatif/, "What if…"],
-    ["home", /tab=home/, /^Safe to spend/],
+    ["home", /tab=home/, "Total net position"],
   ];
   for (const [old, url, heading] of cases) {
     await page.goto(`/?demo=maya&tab=${old}`);
@@ -100,6 +99,7 @@ test("Today's number is the backend's, and the breakdown adds up to the cent", a
   const safe = o.cash.safe;
   expect(safe.cents).toBe(safe.cash_cents - safe.bills_cents - safe.tax_cents - safe.cushion_cents);
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-figure")).toHaveText(money(safe.cents));
   await page.getByRole("button", { name: /^Safe to spend .*See how it's worked out/ }).click();
   const sheet = page.getByRole("dialog");
@@ -134,6 +134,7 @@ test("short before payday, Today stays calm; an estimate says so", async ({ page
     await route.fulfill({ response: res, json: o });
   });
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const hero = page.getByTestId("safe-hero");
   await expect(hero).toContainText(/due before .+ are \$180 more than your cash\. Pay the essentials first/);
   await expect(hero.getByText("estimate", { exact: true })).toBeVisible();
@@ -149,11 +150,13 @@ test("on the first days of a month, Today offers last month in review", async ({
     await route.fulfill({ response: res, json: o });
   });
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const card = page.getByTestId("month-card");
   await expect(card).toHaveText(/Your November in review/);
   await card.click();
   await expect(page.getByRole("heading", { level: 1, name: "Monthly brief" })).toBeVisible();
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await page.getByRole("button", { name: "Dismiss the month in review" }).click();
   await expect(page.getByTestId("month-card")).toHaveCount(0);
 });
@@ -206,6 +209,7 @@ test("a per-day figure shows only when the next income date is predicted", async
   const maya = (await (await request.post("/api/overview", { data: { source: "demo", persona_id: "maya" } })).json()).cash.safe;
   expect(maya.until_kind).toBe("income");
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-figure")).toBeVisible();
   if (maya.days >= 5) {
     await expect(page.getByText(/ a day/).first()).toBeVisible();
@@ -216,6 +220,7 @@ test("a per-day figure shows only when the next income date is predicted", async
   expect(priya.until_kind).toBe("income");
   expect(priya.days).toBeGreaterThanOrEqual(1);
   await page.goto("/?demo=priya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-figure")).toBeVisible();
   // A daily pace reads naturally only when the window is long enough for one: five days or more.
   // Over a shorter window the total is the honest, intuitive frame — not an absurd-sounding daily rate.

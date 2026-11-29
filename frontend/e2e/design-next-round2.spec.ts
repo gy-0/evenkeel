@@ -6,7 +6,7 @@ const IPHONE = { viewport: { width: 390, height: 664 }, deviceScaleFactor: 1, is
 
 test("every page's code is fetched in the background once the app shows, so switching never waits", async ({ page }) => {
   await page.goto("/?demo=maya");
-  await expect(page.getByTestId("safe-hero")).toBeVisible();
+  await expect(page.getByTestId("home-position")).toBeVisible();
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name).filter((n) => /\/assets\/(Plan|Activity|AskPage|Settings)-/.test(n)).length), { timeout: 15000 }).toBe(4);
 });
 
@@ -36,8 +36,10 @@ test("credit (next) in Chinese", async ({ page }) => {
 
 test("safe to spend (next): the same number, with cash split into safe, bills, taxes and cushion", async ({ page }) => {
   await page.goto("/?demo=maya&design=classic");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const figure = await page.getByTestId("safe-hero").getByRole("button").first().getAttribute("aria-label");
   await page.goto("/?demo=maya&design=next");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const hero = page.getByTestId("safe-hero");
   await expect(hero).toBeVisible();
   await expect(hero.getByRole("button").first()).toHaveAttribute("aria-label", figure!);
@@ -218,6 +220,7 @@ test("needs you (next): items show the merchant and the figure that matters, not
     await route.fulfill({ response: res, json: o });
   });
   await page.goto("/?demo=maya&design=next");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const needs = page.locator('section[aria-label="Needs you"]');
   await expect(needs).toBeVisible();
   const price = needs.locator('[data-need="price_up"]');
@@ -274,6 +277,7 @@ test.describe("phone, gestures (next)", () => {
 
   test("swiping a needs-you row to the left dismisses it", async ({ page }) => {
     await page.goto("/?demo=maya&design=next");
+    await page.getByTestId("cash-planning").locator(":scope > summary").click();
     const row = page.locator('[data-need="price_up"] [data-swipe-row]');
     await row.scrollIntoViewIfNeeded();
     // in a touch-emulated context Playwright's mouse never becomes a touch pointer, so the drag library
@@ -300,7 +304,7 @@ test.describe("phone, gestures (next)", () => {
 
   test("pulling down at the top of Today refreshes the data", async ({ page }) => {
     await page.goto("/?demo=maya&design=next");
-    await expect(page.getByTestId("safe-hero")).toBeVisible();
+    await expect(page.getByTestId("home-position")).toBeVisible();
     const before = { n: 0 };
     page.on("request", (r) => { if (r.url().includes("/api/overview") || r.url().includes("/api/demo")) before.n += 1; });
     await page.evaluate(() => {
@@ -347,6 +351,7 @@ test("data is drawn in the data palette: each part of the safe-to-spend split ha
   // the safe part wears positive green (money you keep is money in); the set-asides take calm palette seats
   // Owner decision (2026-11-28): ink carries actions; charts, splits and groups use the calm --chart-1..5 palette.
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const bar = page.getByTestId("safe-split-bar").locator("> span");
   await expect(bar.first()).toBeVisible();
   const colours = await bar.evaluateAll((spans) => spans.map((s) => getComputedStyle(s).backgroundColor));

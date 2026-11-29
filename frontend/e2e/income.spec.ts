@@ -8,7 +8,7 @@ freshVisitor();
 
 test("a deposit's sheet explains what it counts as and offers the income correction", async ({ page }) => {
   await page.goto("/?demo=maya");
-  await expect(page.getByTestId("safe-hero")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("home-position")).toBeVisible({ timeout: 15_000 });
   // Open Activity filtered to income and click the first deposit.
   await page.getByRole("button", { name: "Money" }).first().click();
   await page.getByRole("button", { name: "Transactions" }).first().click();
@@ -25,7 +25,7 @@ test("a deposit's sheet explains what it counts as and offers the income correct
 test("the money-in section is honest in Chinese too", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
   await page.goto("/?demo=maya");
-  await expect(page.getByTestId("safe-hero")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("home-position")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "钱" }).first().click();
   await page.getByRole("button", { name: "交易" }).first().click();
   await page.getByRole("button", { name: "收入", exact: true }).first().click();

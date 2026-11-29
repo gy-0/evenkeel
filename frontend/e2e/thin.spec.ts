@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 test("a thin first link counts estimated fixed bills instead of showing everything as spendable", async ({ page }) => {
   await page.goto(THIN + "/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const hero = page.getByTestId("safe-hero");
   await expect(hero).toBeVisible({ timeout: 15_000 });
   // The regression this guards: bills used to read $0 and nearly all cash showed as safe to spend.
@@ -22,6 +23,7 @@ test("a thin first link counts estimated fixed bills instead of showing everythi
 
 test("thin data labels estimated bills in the ribbon and explains the asterisk", async ({ page }) => {
   await page.goto(THIN + "/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByText(/fixed costs estimated from a single charge/)).toBeVisible({ timeout: 15_000 });
   // Rent shows in the next two weeks as an estimate, not a blank month.
   await expect(page.locator("[data-amount]", { hasText: "−$1,850*" }).first()).toBeVisible();
@@ -30,12 +32,14 @@ test("thin data labels estimated bills in the ribbon and explains the asterisk",
 test("thin data in Chinese: estimate copy is Chinese", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
   await page.goto(THIN + "/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-hero")).toContainText("保守计入", { timeout: 15_000 });
   await expect(page.getByText(/按单次扣款保守估计的固定开支/)).toBeVisible();
 });
 
 test("thin data never offers to move idle cash out of checking", async ({ page }) => {
   await page.goto(THIN + "/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-hero")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Put idle checking cash to work")).toHaveCount(0);
   await expect(page.getByText("让活期闲置现金开始生息")).toHaveCount(0);
@@ -56,6 +60,7 @@ test("the safe breakdown explains which bills are estimates", async ({ page }) =
     await route.fulfill({ response: res, json: o });
   });
   await page.goto(THIN + "/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await page.getByTestId("safe-figure").click();
   await expect(page.getByText(/of this is fixed costs estimated from single charges/).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Too little history to tell how steady income is/).first()).toBeVisible();

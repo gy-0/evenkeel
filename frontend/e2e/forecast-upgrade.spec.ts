@@ -21,6 +21,7 @@ async function forecast(page: Page, rows: Forecast["days"]) {
     await route.fulfill({ response, json: overview });
   });
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
 }
 
 test("inspect the first closing low, all events and the opening balance by keyboard", async ({ page }) => {

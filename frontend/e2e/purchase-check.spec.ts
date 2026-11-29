@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("purchase check preserves exact cents and rejects ambiguous prices", async ({ page }) => {
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const hero = page.getByTestId("safe-hero");
   await hero.getByRole("button").first().click();
   const cents = Number(await page.locator('[data-part="safe"]').getAttribute("data-cents"));
