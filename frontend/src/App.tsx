@@ -103,6 +103,20 @@ function loadPlaidScript(): Promise<void> {
   });
 }
 
+type LinkSession = { owner: string; token: string; expires: number; repair?: { id: string; proof: string } };
+const LINK_SESSION = "plainsight.link-session.v2";
+function clearLinkSession() {
+  try { sessionStorage.removeItem(LINK_SESSION); sessionStorage.removeItem("plainsight-link-token"); } catch { /* storage unavailable */ }
+}
+function resumeSession(): LinkSession | null {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(LINK_SESSION) || "null");
+    if (s && typeof s.owner === "string" && typeof s.token === "string" && s.token && s.expires > Date.now() && s.expires <= Date.now()+1800000 &&
+        (!s.repair || (typeof s.repair.id === "string" && typeof s.repair.proof === "string"))) return s;
+  } catch { /* malformed, expired or inaccessible */ }
+  return null;
+}
+
 function savedConnections(): string[] {
   try { return JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { return []; }
 }
@@ -164,6 +178,9 @@ export default function App() {
   const [checkingBanks, setCheckingBanks] = useState(false);
   const failedRefresh = useRef<ApiError | null>(null);
   const booted = useRef(false);
+  const bootStarted = useRef(false);
+  const linkSeq = useRef(0);
+  const activeLink = useRef<{destroy: () => void} | null>(null);
   // Someone arriving with a demo link, saved banks or a past sign-in is headed for the app: show its frame while
   // their money loads, instead of flashing the marketing page first.
   const [booting, setBooting] = useState(() => {
@@ -249,21 +266,27 @@ export default function App() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    if (bootStarted.current) return;
+    bootStarted.current = true;
     const t = q.get("tab"), v = q.get("view");
     if (t) setTab(v ? `${t}/${v}` : t);
     const demo = q.get("demo");
-    const token = sessionStorage.getItem("plainsight-link-token");
+    const session = resumeSession();
+    clearLinkSession();
     // The checkout return URL is public and never a receipt. Only the current server entitlement counts.
     // q.has, not q.get: a bare ?signup arrives with an empty-string value, which is falsy.
     if (q.has("signup") && !memberRef.current) { track("signup_started", { deep_link: true }); setAuthOpen({ mode: "signup" }); window.history.replaceState(null, "", window.location.pathname); }
-    if (q.get("oauth_state_id") && token) {
+    if (q.get("oauth_state_id")) {
       const uri = window.location.href;
       window.history.replaceState(null, "", window.location.pathname);
-      fetchMe().then((r) => {
+      fetchMe().then(async (r) => {
         setMember(r.user); setAccountsOn(r.accounts_enabled);
-        booted.current = true;
-        setBooting(false);
-        openLink({ token, uri });
+        if (r.user) await loadAccount();
+        booted.current = true; setBooting(false);
+        if (r.user && session?.owner === r.user.id && session.expires > Date.now()) {
+          if (session.repair) setTab("money/accounts");
+          void openLink(session.repair?.id, { session, uri });
+        } else setError({code:"link_session", message:zh ? "银行登录已过期。请从自己的账户重新开始。" : "This bank sign-in has expired. Start again from your own account.", details:[]});
       });
       return;
     }
@@ -309,8 +332,10 @@ export default function App() {
       setAuthOpen({ mode: "signup", reason: LINK_REASON, reasonZh: LINK_REASON_ZH });
       return;
     }
+    const owner = memberRef.current.id;
     try {
-      const o = await postJson<Overview>("/api/me/connect", payload);
+      const o = await postJson<Overview>("/api/me/connect", {...payload,expected_member_id:owner});
+      if (memberRef.current?.id !== owner || o.member?.id !== owner) return;
       setData(o); setSource({ kind: "account" }); setTab("home"); setReveal(name);
       track("bank_linked");
       setConnecting(null);
@@ -327,27 +352,52 @@ export default function App() {
     void openLink();
   };
 
-  const openLink = async (resume?: { token: string; uri: string }) => {
-    setBusy(resume ? "Finishing your bank sign-in…" : "Opening Plaid…");
-    setError(null);
+  const cancelLink = () => {
+    ++linkSeq.current; clearLinkSession(); activeLink.current?.destroy(); activeLink.current = null;
+  };
+  const openLink = async (repairId?: string, resume?: { session: LinkSession; uri: string }) => {
+    const owner = memberRef.current?.id;
+    if (!owner || (resume && resume.session.owner !== owner)) return;
+    cancelLink();
+    const seq = linkSeq.current;
+    const current = () => linkSeq.current === seq && memberRef.current?.id === owner;
+    setBusy(zh ? "正在打开银行登录…" : "Opening bank sign-in…"); setError(null);
     try {
-      const [{ link_token }] = resume ? [{ link_token: resume.token }, await loadPlaidScript()] : await Promise.all([postJson<{ link_token: string }>("/api/plaid/link_token", {}), loadPlaidScript()]);
-      // OAuth banks leave this page for their own sign-in and come back; Link resumes with the same token.
-      sessionStorage.setItem("plainsight-link-token", link_token);
+      const path = repairId ? "/api/me/items/" + encodeURIComponent(repairId) + "/repair" : "/api/plaid/link_token";
+      const [s] = await Promise.all([resume ? Promise.resolve(resume.session) : postJson<{link_token:string; proof:string; expires_at:number}>(path, {}).then(r=>({
+        token:r.link_token, owner, expires:Math.min(Date.now()+1800000,(r.expires_at || Infinity)*1000),
+        ...(repairId ? {repair:{id:repairId,proof:r.proof}} : {})
+      })), loadPlaidScript()]);
+      if (!current()) return;
+      sessionStorage.setItem(LINK_SESSION,JSON.stringify(s));
       setBusy(null);
-      const h = window.Plaid!.create({
-        token: link_token,
-        ...(resume ? { receivedRedirectUri: resume.uri } : {}),
-        onSuccess: (public_token: string, meta: { institution?: { name?: string } }) => { h.destroy(); addConnection({ public_token }, meta?.institution?.name || "your bank"); },
-        onExit: (err: { display_message?: string; error_message?: string } | null) => {
-          h.destroy();
-          if (err) setError({ code: "plaid_link", message: err.display_message || err.error_message || "The bank connection didn't finish. Try again.", details: [] });
+      let ended = false;
+      const h = window.Plaid!.create({token:s.token, ...(resume ? {receivedRedirectUri:resume.uri} : {}),
+        onSuccess: async (public_token:string, meta:{institution?:{name?:string}}) => {
+          if (!current() || ended) return;
+          ended = true; clearLinkSession(); activeLink.current = null; h.destroy();
+          if (!s.repair) { void addConnection({public_token}, meta?.institution?.name || "your bank"); return; }
+          setBusy(zh ? "正在验证银行更新…" : "Checking the bank for updates…");
+          try {
+            // Update mode never exchanges a public token or creates a new bank.
+            const r = await postJson<{status:string;overview:Overview}>(path + "/verify", {proof:s.repair.proof});
+            if (!current() || r.overview.member?.id !== owner) return;
+            ++loadSeq.current; setData(r.overview); setSource({kind:"account"});
+            if (r.status === "updated") notify(zh ? "已重新授权，银行数据已更新。" : "Bank reauthorized and updated.");
+            else if (r.status === "syncing") notify(zh ? "银行已响应，交易记录仍在同步。" : "The bank responded. Transaction history is still syncing.");
+            else setError({code:"repair_unconfirmed",message:zh ? "银行尚未确认更新。已保存的记录仍可查看，请稍后再检查。" : "The bank hasn’t confirmed an update. Your saved history is still available. Check again later.", details:[]});
+          } catch (e) { if (current()) setError(e as ApiError); }
+          finally { if (current()) setBusy(null); }
+        },
+        onExit: (err: unknown) => {
+          if (!current() || ended) return;
+          ended = true; clearLinkSession(); activeLink.current = null; h.destroy();
+          if (err) setError({code:"plaid_link",message:zh ? "银行登录未完成，请重试。" : "Bank sign-in did not finish. Try again.",details:[]});
         },
       });
-      h.open();
+      activeLink.current = h; h.open();
     } catch (e) {
-      setError(e as ApiError);
-      setBusy(null);
+      if (current()) { cancelLink(); setBusy(null); setError((e as ApiError)?.code ? e as ApiError : {code:"plaid_link",message:zh ? "无法开始银行登录，请重试。" : "Could not start bank sign-in. Try again.",details:[]}); }
     }
   };
 
@@ -451,9 +501,11 @@ export default function App() {
   };
 
   const loadAccount = async () => {
+    const owner = memberRef.current?.id;
     setBusy("Loading your money…"); setError(null);
     try {
       const o = await getJson<Overview>("/api/me/overview");
+      if (!owner || owner !== memberRef.current?.id || (o.member && o.member.id !== owner)) return;
       setPlusInterest(!!o.prefs?.plus_interest);
       if (o.institutions.length) { setData(o); setSource({ kind: "account" }); } else { setData(null); setSource(null); }
     } catch (e) { setError(e as ApiError); } finally { setBusy(null); }
@@ -501,7 +553,7 @@ export default function App() {
     }
     await loadAccount();
   };
-  const doSignOut = async () => { setPlusInterest(false); ++loadSeq.current; await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
+  const doSignOut = async () => { cancelLink(); setPlusInterest(false); ++loadSeq.current; await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
 
   const disconnectOne = async (index: number, name: string) => {
     ++loadSeq.current;
@@ -580,6 +632,9 @@ export default function App() {
     if (r?.money === "bills") setOpenRecurring(null);
     setTab(t);
   };
+  const bankAction = (i: Overview["institutions"][number]) => src.kind === "account" && i.repair_id
+    ? <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void openLink(i.repair_id)}>{zh ? "重新授权" : "Reauthorize bank"}</Button>
+    : <Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "管理" : "Manage"}</Button>;
   return (
     <TooltipProvider>
       <AppShell tab={navTab} onTab={(t) => navigate(t === "money" ? `money/${moneyView}` : t === "plan" ? `plan/${planView}` : t)}
@@ -608,8 +663,11 @@ export default function App() {
               {zh ? <><b>{i.name}</b> 连接了两次。第二次连接不计入，避免重复计算。</> : <><b>{i.name}</b> is linked twice. The second link is left out so nothing is counted twice.</>}
             </Notice>
           ))}
+          {src.kind === "account" && data.institutions.filter(i => i.repair_id && !i.error && !i.stale).map(i => <Notice key={i.id} tone="warn" action={bankAction(i)}>
+            <b>{i.name}</b>{zh ? " 的只读授权即将到期。请重新授权，保留现有银行连接。" : " needs renewed read-only consent soon. Reauthorize to keep the existing connection."}
+          </Notice>)}
           {data.institutions.filter((i) => i.error).map((i) => (
-            <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "管理" : "Manage"}</Button>}>
+            <Notice key={i.id} tone="warn" action={bankAction(i)}>
               {zh
                 ? <><b>{i.name}</b> 没能刷新{i.error!.code === "ITEM_LOGIN_REQUIRED" ? "：银行需要你重新登录" : ""}。其他银行照常显示。</>
                 : <><b>{i.name}</b> couldn't be refreshed{i.error!.code === "ITEM_LOGIN_REQUIRED" ? ": the bank needs you to sign in again" : `: ${i.error!.message}`}. Your other banks are shown.</>}
@@ -620,7 +678,7 @@ export default function App() {
             const since = i.synced_at ? new Date(i.synced_at * 1000).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "short", day: "numeric" }) : null;
             const login = i.stale!.code === "ITEM_LOGIN_REQUIRED";
             return (
-              <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "管理" : "Manage"}</Button>}>
+              <Notice key={i.id} tone="warn" action={bankAction(i)}>
                 {zh
                   ? <><b>{i.name}</b> {since ? `从 ${since} 起就没有更新过` : "没能更新"}{login ? "：银行需要你重新登录" : ""}。这家银行的余额和交易停在那一天，能放心花的数字也可能因此不准。</>
                   : <><b>{i.name}</b> {since ? `hasn't updated since ${since}` : "couldn't be updated"}{login ? ": the bank needs you to sign in again" : ""}. Its balances and transactions are from then, so what's safe to spend may be off.</>}
@@ -672,7 +730,7 @@ export default function App() {
               // Deleting means deleting: nothing about the account or its money stays in this browser either.
               // Only the interface language and the light/dark choice are kept.
               try { for (const k of Object.keys(localStorage)) if ((k.startsWith("plainsight.") || k.startsWith("plainsight-")) && k !== "plainsight.lang" && k !== "plainsight.theme") localStorage.removeItem(k); sessionStorage.clear(); } catch { /* ignore */ }
-              setMember(null); setData(null); setSource(null); setTab("home");
+              cancelLink(); setMember(null); setData(null); setSource(null); setTab("home");
               setBanner(unconfirmed.length
                 ? (zh ? `账户和账本已删除。Plaid 没有确认断开 ${unconfirmed.join("、")}；请在 my.plaid.com 或银行连接设置中核查并撤销。` : `Your account and ledger are deleted. Plaid didn't confirm disconnecting ${unconfirmed.join(", ")}. Check my.plaid.com or your bank’s connection settings.`)
                 : (zh ? "账户、账本和银行连接已删除。" : "Your account, ledger and bank links are deleted."));

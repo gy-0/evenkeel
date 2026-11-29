@@ -57,5 +57,6 @@ Demo-only review marks use `ps.demo.reviews.<persona>` in tab session storage; n
 | `plainsight.safe-settings.v1` | a visitor's tax and cushion settings (members: `ps_prefs`) | `safe.ts` |
 | `plainsight.card-profile.v1` | a visitor's own answers about their credit standing (members: `ps_prefs`) | `cards.ts` |
 | `plainsight.aid` | the anonymous analytics id | `analytics.ts` |
-| `plainsight-link-token` (sessionStorage) | a Plaid Link token across a bank's OAuth redirect | `App.tsx` |
+| `plainsight.link-session.v2` (sessionStorage) | only during bank sign-in: ephemeral Link token, member ID, deadline, and for update mode an owner/item-scoped verification proof. Never an access token. Cleared on completion, exit, sign-out or fresh non-callback boot. | `App.tsx` |
+| `plainsight-link-token` (sessionStorage, retired) | removed on boot, never resumed without a bound member | `App.tsx` |
 | `plainsight-web` | not stored: the analytics event source name | `analytics.ts` |

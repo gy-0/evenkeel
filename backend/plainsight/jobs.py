@@ -181,7 +181,16 @@ async def plaid_webhook(request: Request):
                 sync_item(row)
                 refresh_user(row["user_id"], sync=False)
             elif msg.get("webhook_code") in ("ERROR", "PENDING_EXPIRATION", "PENDING_DISCONNECT", "USER_PERMISSION_REVOKED"):
-                store.run(update(store.items).where(store.items.c.id == row["id"]).values(status="error", error=json.dumps(msg.get("error") or msg.get("webhook_code"))[:500]))
+                code = msg["webhook_code"]
+                if code == "ERROR":
+                    details = msg.get("error")
+                    code = details.get("error_code") if isinstance(details, dict) else None
+                code = code if isinstance(code, str) and len(code) <= 64 and code.replace("_", "").isalnum() else "item_error"
+                if code in ("PENDING_EXPIRATION", "PENDING_DISCONNECT"):
+                    # A renewal deadline is not a failed bank pull; don't mask an existing real error.
+                    store.run(update(store.items).where(store.items.c.id == row["id"], store.items.c.status != "error").values(error=code))
+                else:
+                    store.run(update(store.items).where(store.items.c.id == row["id"]).values(status="error", error=code))
     return {"ok": True}
 
 

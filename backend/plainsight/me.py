@@ -7,7 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -29,6 +29,22 @@ router = APIRouter()
 # Explicit full-household refreshes make several provider calls per bank. Webhook and cron pulls are separate.
 MANUAL_SYNC_LIMIT = HourlyLimit(per_key=12, total=2400)
 
+REPAIR_LIMIT = HourlyLimit(per_key=8, total=1600)
+VERIFY_LIMIT = HourlyLimit(per_key=12, total=2400)
+REPAIR_CODES = {"ITEM_LOGIN_REQUIRED", "PENDING_EXPIRATION", "PENDING_DISCONNECT"}
+
+
+def _item_error(row):
+    raw = str(row.get("error") or "item_error")
+    # Earlier signed webhook deliveries stored a JSON object/string; sync failures used CODE: detail.
+    try:
+        obj = json.loads(raw)
+    except ValueError:
+        obj = None
+    code = obj.get("error_code") if isinstance(obj, dict) else obj if isinstance(obj, str) else raw.split(":", 1)[0]
+    return code if isinstance(code, str) and code.replace("_", "").isalnum() and len(code) <= 64 else "item_error"
+
+
 FREE_BANKS = 2
 FREE_DAYS = 90
 FREE_ASKS = 10
@@ -48,7 +64,7 @@ def _meta(row: dict) -> dict:
     return {"item_id": row["id"], "status": row["status"], "i": i["id"], "inst": i.get("plaid_id"), "n": i["name"], "c": i.get("color"), "w": i.get("website"), "s": i.get("synthetic", False)}
 
 
-def sync_item(row: dict) -> None:
+def sync_item(row: dict, *, renewal_verified: bool = False) -> None:
     """Apply a delta only to the snapshot it was read from; webhooks, cron and a member may overlap."""
     conn = vault.unseal(row["sealed"])
     access = conn["a"]
@@ -66,10 +82,13 @@ def sync_item(row: dict) -> None:
             # The bills the bank already told us about are still bills: one failed call must not wipe them (and
             # quietly raise safe to spend). A first sync with nothing stored yet simply has none.
             streams = row.get("streams") or []
+        due = _item_error(row)
+        # Updating transactions does not renew bank consent. Preserve its warning across routine pulls.
+        pending = due if due in ("PENDING_EXPIRATION", "PENDING_DISCONNECT") and not renewal_verified else None
         values = {"cursor": cursor, "transactions": txns, "accounts": accts, "streams": streams, "synced_at": time.time(),
-                  "status": "ok" if status in (None, "HISTORICAL_UPDATE_COMPLETE") else "syncing", "error": None}
+                  "status": "ok" if status in (None, "HISTORICAL_UPDATE_COMPLETE") else "syncing", "error": pending}
     except plaid.PlaidError as exc:
-        values = {"status": "error", "error": f"{exc.code}: {exc}"}
+        values = {"status": "error", "error": exc.code}
     # Never rewind a newer cursor/balance or clear a connection error reported while the pull was in flight.
     c = store.items.c
     store.run(update(store.items).where(c.id == row["id"], c.cursor == row.get("cursor"),
@@ -114,7 +133,7 @@ def build(u: dict) -> dict:
     fetched = []
     for r in rows:
         if r["status"] == "error" and not r.get("accounts"):
-            fetched.append((_meta(r), plaid.PlaidError("item_error", r.get("error") or "This bank needs attention.")))
+            fetched.append((_meta(r), plaid.PlaidError(_item_error(r), "This bank needs attention.")))
             continue
         raw = list((r.get("transactions") or {}).values())
         if not plus:
@@ -123,7 +142,8 @@ def build(u: dict) -> dict:
     # When each bank last answered, and which ones have stopped: their last known balances are still shown, but never
     # as if they were fresh.
     freshness = {r["institution"]["id"]: {"synced_at": r.get("synced_at"),
-                                          **({"stale": {"code": str(r.get("error") or "item_error").split(":")[0]}} if r["status"] == "error" else {})}
+                                          **({"stale": {"code": _item_error(r)}} if r["status"] == "error" else {}),
+                                          **({"repair_id": r["id"]} if _item_error(r) in REPAIR_CODES else {})}
                  for r in rows}
     settings = {"hidden": prefs.get("hidden", []), "tax": safe.clean_tax(prefs.get("tax")), "cushion_months": safe.clean_cushion_months(prefs.get("cushion_months")),
                 "card_profile": cards.clean_profile(prefs.get("card_profile"))}
@@ -260,7 +280,84 @@ def my_sync(request: Request):
     return build(u)
 
 
+class VerifyRepair(BaseModel):
+    proof: str = Field(min_length=1, max_length=2048)
+
+
+def _repair_item(uid, item_id):
+    return store.one(select(store.items).where(store.items.c.id == item_id, store.items.c.user_id == uid))
+
+
+def _access(row):
+    conn = vault.unseal(row["sealed"])
+    # Don't bind a malformed/legacy connection to an unrelated provider Item.
+    if not (isinstance(conn, dict) and row.get("plaid_item_id") and conn.get("i") == row["plaid_item_id"]
+            and isinstance(conn.get("a"), str) and conn["a"]):
+        raise vault.SealError("Invalid bank connection")
+    return conn["a"]
+
+
+@router.post("/api/me/items/{item_id}/repair")
+def repair_item(item_id: str, request: Request):
+    u = signed_in_member(request)
+    if not u:
+        return error(401, "signed_out", "Sign in first.")
+    row = _repair_item(u["id"], item_id)
+    if not row:
+        return error(404, "not_found", "Bank connection not found.")
+    code = _item_error(row)
+    if code not in REPAIR_CODES or (code == "ITEM_LOGIN_REQUIRED" and row["status"] != "error"):
+        return error(409, "repair_unavailable", "This bank does not currently need reauthorization.", zh={"message_zh":"这家银行目前不需要重新授权。"})
+    if not REPAIR_LIMIT.allow(u["id"]):
+        return error(429, "repair_limit", "Too many attempts. Try again later.", zh={"message_zh":"尝试次数过多，请稍后再试。"})
+    try:
+        token = plaid.link_token(u["id"], update_access=_access(row))
+        expires = int(time.time()) + 1800
+        proof = vault.seal({"purpose":"repair", "uid":u["id"], "item":item_id, "reason":code, "exp":expires})
+    except (vault.SealError, plaid.PlaidError):
+        return error(502, "repair_unavailable", "Could not start reauthorization. Your saved history is unchanged.", zh={"message_zh":"暂时无法开始重新授权，已保存的记录不受影响。"})
+    return {"link_token":token, "proof":proof, "expires_at":expires}
+
+
+@router.post("/api/me/items/{item_id}/repair/verify")
+def verify_repair(item_id: str, req: VerifyRepair, request: Request):
+    u = signed_in_member(request)
+    if not u:
+        return error(401, "signed_out", "Sign in first.")
+    row = _repair_item(u["id"], item_id)
+    if not row:
+        return error(404, "not_found", "Bank connection not found.")
+    try:
+        proof = vault.unseal(req.proof)
+    except vault.SealError:
+        proof = {}
+    if not (isinstance(proof, dict) and proof.get("purpose") == "repair" and proof.get("uid") == u["id"]
+            and proof.get("item") == item_id and proof.get("exp", 0) > time.time()):
+        return error(409, "repair_expired", "Start reauthorization again.", zh={"message_zh":"请重新开始授权。"})
+    if not VERIFY_LIMIT.allow(u["id"]):
+        return error(429, "repair_limit", "Too many attempts. Try again later.", zh={"message_zh":"尝试次数过多，请稍后再试。"})
+    status = "unconfirmed"
+    if row["status"] == "error" and _item_error(row) not in REPAIR_CODES:
+        return {"status":status, "overview":build(u)}  # e.g. permission revoked after Link opened
+    try:
+        info = plaid.call("/item/get", {"access_token": _access(row)}).get("item") or {}
+        # A completed Link window is not proof of renewed consent or fresh bank data.
+        valid = info.get("item_id") == row["plaid_item_id"] and not info.get("error")
+        expiration = info.get("consent_expiration_time")
+        if proof["reason"] in ("PENDING_EXPIRATION", "PENDING_DISCONNECT") or expiration:
+            valid = valid and bool(expiration) and datetime.fromisoformat(expiration.replace("Z", "+00:00")).timestamp() > time.time() + 7 * 86400
+        if valid:
+            sync_item(row, renewal_verified=True)
+            current = _repair_item(u["id"], item_id)
+            if current and not current.get("error") and current.get("synced_at") and current["synced_at"] > (row.get("synced_at") or 0):
+                status = {"ok":"updated", "syncing":"syncing"}.get(current["status"], "unconfirmed")
+    except (plaid.PlaidError, vault.SealError, ValueError):
+        pass  # Never forward provider diagnostics or secrets; preserve the last known ledger.
+    return {"status":status, "overview":build(u)}
+
+
 class Connect(BaseModel):
+    expected_member_id: str | None = Field(default=None, max_length=36)
     public_token: str | None = Field(default=None, max_length=200)
     institution_id: str | None = Field(default=None, max_length=40)
     sealed: str | None = Field(default=None, max_length=4000)      # a connection made before signing in, to keep
@@ -271,6 +368,8 @@ def my_connect(req: Connect, request: Request):
     u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
+    if req.expected_member_id and req.expected_member_id != u["id"]:
+        return error(409, "member_changed", "Start bank linking again from your own account.")
     existing = store.all_(select(store.items).where(store.items.c.user_id == u["id"]))
     if not is_plus(u) and len(existing) >= FREE_BANKS:
         return error(402, "plan_limit", f"The free plan links {FREE_BANKS} banks. Plus links as many as you have.")

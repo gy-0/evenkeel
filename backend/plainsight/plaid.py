@@ -58,7 +58,7 @@ def call(path: str, body: dict, timeout: float = 30) -> dict:
     return data
 
 
-def link_token(user_id: str) -> str:
+def link_token(user_id: str, *, update_access: str | None = None) -> str:
     # Banks that sign in on their own site (Chase, Bank of America, Wells Fargo, Capital One, ...) send the user back to
     # this address with ?oauth_state_id=…; it must be registered under Allowed redirect URIs in the Plaid dashboard.
     redirect = config.get("PLAID_REDIRECT_URI")
@@ -70,8 +70,9 @@ def link_token(user_id: str) -> str:
         "language": "en",
         "country_codes": ["US", "CA"],
         "user": {"client_user_id": user_id},
-        "products": ["transactions"],
-        "transactions": {"days_requested": 730},
+        # https://plaid.com/docs/link/update-mode/ — existing Item, no new products or account selection.
+        **({"access_token": update_access} if update_access is not None else
+           {"products": ["transactions"], "transactions": {"days_requested": 730}}),
     })["link_token"]
 
 

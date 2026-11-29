@@ -64,7 +64,7 @@ export type Overview = {
   balance_coverage?: { total: number; counted: number; status: "complete" | "partial" | "unavailable" };
   corrections?: boolean;  // members may confirm and correct income
   as_of: string; currency: string;
-  institutions: { id: string; name: string; color: string | null; logo?: string | null; website?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; duplicate?: boolean; possible_overlap?: boolean; error?: { code: string; message: string };
+  institutions: { id: string; name: string; color: string | null; logo?: string | null; website?: string | null; accounts: number; synthetic?: boolean; connection_index?: number; repair_id?: string; duplicate?: boolean; possible_overlap?: boolean; error?: { code: string; message: string };
     /** When this bank last answered (seconds), and set when it has stopped: its figures are from then. */
     synced_at?: number | null; stale?: { code: string } }[];
   accounts: Account[];
