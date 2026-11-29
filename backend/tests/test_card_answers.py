@@ -137,3 +137,15 @@ def test_the_model_pipeline_carries_the_balance_transfer_card():
         bt = res.get("balance_transfer_card")
         assert bt and bt["name"] and bt["interest_saved"].startswith("$")
         assert bt["intro_months"] > 0
+
+
+def test_method_line_never_promises_no_affiliate_links():
+    """The method line must never claim there are no affiliate links: referral links are the planned revenue and
+    will arrive — what never changes is the per-card math. The old copy asserted no-affiliate-links,
+    which would have become a lie the day the first network approved us."""
+    o, txns = _overview()
+    q = parse_rules("Which credit card is best for my spending?", txns)
+    res = respond("Which credit card is best for my spending?", q, "rules", o, txns, set())
+    method = " ".join(res["method"]) if isinstance(res["method"], list) else str(res["method"])
+    assert "no affiliate links" not in method.lower()
+    assert "没有 affiliate" not in method

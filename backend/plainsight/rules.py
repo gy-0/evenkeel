@@ -998,8 +998,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         ]
         if foregone >= 2500:
             res["facts"].append({"label": "普通 1% 卡每年少拿" if zh else "A 1% card leaves behind", "value": m(foregone) + ("/年" if zh else "/yr")})
-        res["method"] = [("每张卡都按你的真实消费逐类计算返现，扣除年费；积分按保守现金价值。排序不受任何商业关系影响——我们没有 affiliate 链接。批卡和条款以发卡行为准。" if zh else
-                          "Every card is valued bucket by bucket on your real spending, fees deducted, points at conservative cash values. Nothing commercial touches the ordering — there are no affiliate links. Approval and exact terms are the issuer's.")]
+        res["method"] = [("每张卡都按你的真实消费逐类计算返现，扣除年费；积分按保守现金价值。如果某个申请链接将来带来推荐费，卡片页上会写明——但每张卡的算法不变。批卡和条款以发卡行为准。" if zh else
+                          "Every card is valued bucket by bucket on your real spending, fees deducted, points at conservative cash values. If an apply link ever earns a referral fee it says so on the card page — the math per card never changes. Approval and exact terms are the issuer's.")]
         res["_ctx"] = {"card_picks": picks}
         return res
 
