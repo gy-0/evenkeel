@@ -16,7 +16,8 @@ for (const zh of [false, true]) {
     const winner = result.cards.find(c => c.id === result.best_ongoing)!;
     const label = results.getByText(zh ? "之后每年净值" : "ongoing yearly net value", { exact: true });
     await expect(label.locator("..")).toContainText("$" + (winner.value_annual_cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 }));
-    const alternatives = result.cards.filter(c => c.id !== winner.id).sort((a,b) => b.value_annual_cents - a.value_annual_cents).slice(0,5);
+    // Every computed card appears — the list shows the whole answer, never a quiet top-five.
+    const alternatives = result.cards.filter(c => c.id !== winner.id).sort((a,b) => b.value_annual_cents - a.value_annual_cents);
     await expect(results.getByRole("listitem").locator('a[href^="' + prefix + '"]')).toHaveText(alternatives.map(c => c.name));
     await results.getByRole("radio", { checked: true }).press("ArrowLeft");
     await expect(links.first()).toHaveAttribute("href", prefix + result.best_year1);

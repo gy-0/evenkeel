@@ -77,7 +77,7 @@ test("compact phone filters show the matched count and preserve row provenance",
 
 test("an empty history does not present an ineffective filter reset", async ({ page }) => {
   await openLedger(page, true);
-  await expect(page.getByText("No transactions in this history yet.")).toBeVisible();
+  await expect(page.getByText("No transactions yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reset filters" })).toHaveCount(0);
   await expect(page.getByTestId("txn-summary")).toHaveCount(0);
 });

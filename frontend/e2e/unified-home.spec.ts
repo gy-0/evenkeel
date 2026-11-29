@@ -11,9 +11,9 @@ async function openHome(page: Page, patch: (d: Overview) => void = () => {}) {
   await page.goto("/?demo=maya");
 }
 
-test("the net position leads; the planning tools remain keyboard accessible", async ({ page }) => {
+test("the net worth leads; the planning tools remain keyboard accessible", async ({ page }) => {
   await openHome(page, d => { d.net_worth.net_cents = 112355; d.net_worth.assets_cents = 312355; d.net_worth.liabilities_cents = 200000; });
-  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net worth" })).toBeVisible();
   const position = page.getByTestId("home-position");
   for (const figure of ["$1,123.55", "$3,123.55", "$2,000", "USD"]) await expect(position).toContainText(figure);
   const plan = page.getByTestId("cash-planning");

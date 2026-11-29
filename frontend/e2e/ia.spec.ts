@@ -85,7 +85,7 @@ test("every old tab link redirects to its new home", async ({ page }) => {
     ["accounts", /tab=money&view=accounts/, "Accounts"],
     ["activity", /tab=money&view=transactions/, "Transactions"],
     ["smoothing", /tab=plan&view=whatif/, "What if…"],
-    ["home", /tab=home/, "Total net position"],
+    ["home", /tab=home/, "Total net worth"],
   ];
   for (const [old, url, heading] of cases) {
     await page.goto(`/?demo=maya&tab=${old}`);

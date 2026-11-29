@@ -13,7 +13,7 @@ function bankTiming(d: Overview, banks: Overview["institutions"], zh: boolean) {
   if (d.source.kind === "csv") return zh ? "CSV 导入 · 不自动同步" : "CSV import · no live bank sync";
   const delayed = banks.filter(i => i.stale || i.error).length;
   if (delayed) return zh ? `${delayed} 家机构未能更新` : `${delayed} ${delayed === 1 ? 'institution' : 'institutions'} not updated`;
-  if (!banks.length || banks.some(i => !i.synced_at)) return zh ? "同步时间不详" : "Sync time unavailable";
+  if (!banks.length || banks.some(i => !i.synced_at)) return zh ? "同步时间不详" : "Sync time unknown";
   const oldest = Math.min(...banks.map(i => i.synced_at!));
   const date = new Date(oldest * 1000).toLocaleString(zh ? "zh-CN" : "en-US", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return (banks.length === 1 ? (zh ? "上次同步：" : "Last bank sync: ") : (zh ? "最早的银行同步：" : "Oldest bank sync: ")) + date;
@@ -37,7 +37,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
   const other = d.accounts.some(a => a.currency === cur && a.group === "other");
   return <>
     <section aria-labelledby="net-position" className="border-y border-t-foreground/80 py-4 sm:py-5" data-testid="home-position">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-sm"><h1 id="net-position" className="text-lg font-semibold">{c.status === "partial" ? (zh ? "已知净资产" : "Partial net position") : (zh ? "总净资产" : "Total net position")}</h1>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-sm"><h1 id="net-position" className="text-lg font-semibold">{c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "总净资产" : "Total net worth")}</h1>
         <time className="text-muted-foreground" dateTime={d.as_of}>{day(d.as_of)}</time></div>
       {unknown ? <div><p className="font-display text-3xl">{zh ? "暂无余额" : "Balances unavailable"}</p>
         <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p></div> :
@@ -48,7 +48,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       </div>}
       <p className="mt-3 text-xs text-muted-foreground" data-testid="bank-timing">{bankTiming(d,banks,zh)}{d.source.kind === "account" && banks.length > 0 && <> · <a className="inline-block py-1 font-medium text-foreground underline underline-offset-4" href="#ledger-banks" onClick={e => { e.preventDefault(); document.getElementById("ledger-banks")?.focus(); }}>{zh ? "查看各家机构" : "View institutions"}</a></>}</p>
       {!unknown && missing.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{zh ? "合计不含：" : "Total excludes: "}{missing.join(zh ? "、" : ", ")}</p>}
-      {other && <p className="mt-2 text-sm text-muted-foreground">{zh ? "未分类的账户不计入净资产。" : "Unclassified accounts are excluded from net position."}</p>}
+      {other && <p className="mt-2 text-sm text-muted-foreground">{zh ? "未分类的账户不计入净资产。" : "Unclassified accounts are excluded from net worth."}</p>}
     </section>
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,.7fr)] lg:gap-10">
       <section data-testid="home-recent"><ListHeading title={zh ? "最近交易" : "Recent transactions"} action={zh ? "所有交易" : "All activity"} go={() => onTab("money/transactions")} />

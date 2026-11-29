@@ -23,7 +23,7 @@ test("partial positions count true zero and keep signed subtotals separate by cu
   await bankFeed(page,false);
   await page.goto("/?demo=maya");
   const position = page.getByTestId("home-position");
-  await expect(position).toContainText("Partial net position");
+  await expect(position).toContainText("Partial net worth");
   await expect(position).toContainText("Includes 1 of 3 accounts");
   await expect(page.getByTestId("position-amount")).toHaveText("$0");
   await expect(position.locator("dl > div").filter({hasText:"Liabilities"})).not.toContainText("$0");

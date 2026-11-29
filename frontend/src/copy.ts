@@ -10,7 +10,7 @@ const en = {
     "payment": "Credit card payment",
     "paymentNote": "The purchases already count when they post. Paying the card settles the balance without adding to spending.",
     "refund": "Amazon refund",
-    "refundNote": "Amazon returned money from a purchase. The deposit is an “other credit” rather than pay for work.",
+    "refundNote": "Amazon returned money from a purchase. The deposit is a refund, not earned income.",
     "income": "Earned income",
     "spend": "Spending",
     "outcome": "Download the sample ZIP for a printable worksheet, account totals and the underlying transactions as CSV.",

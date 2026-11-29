@@ -316,7 +316,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
       <div className={"space-y-5"}>
         {groups.length === 0 && (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            <p>{onlyUnreviewed && matches.length ? L("You’ve reviewed every matching transaction.", "符合条件的交易都已核对。") : d.transactions.length ? L("No transactions match.", "没有符合条件的交易。") : L("No transactions in this history yet.", "当前记录中还没有交易。")}</p>
+            <p>{onlyUnreviewed && matches.length ? L("You’ve reviewed every matching transaction.", "符合条件的交易都已核对。") : d.transactions.length ? L("No transactions match.", "没有符合条件的交易。") : L("No transactions yet.", "还没有交易记录。")}</p>
             {d.transactions.length > 0 && filtered && <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={clearFilters}>{L("Reset filters", "重置筛选")}</Button>}
           </div>
         )}

@@ -53,7 +53,7 @@ test("bank sections preserve currencies, unassigned accounts and each bank's upd
   await expect(mixed.getByText("−C$25", {exact:true})).toHaveCount(2);
   await expect(mixed.getByText("$10", {exact:true})).toHaveCount(2);
   await expect(mixed).not.toContainText("Last updated");
-  await expect(page.locator("#inst-offline")).toContainText("Excluded from totals");
+  await expect(page.locator("#inst-offline")).toContainText("excluded from totals");
   await page.getByRole("button",{name:/Unassigned savings/}).click();
   await expect(page.getByRole("dialog").getByText("Unassigned savings")).toBeVisible();
 });

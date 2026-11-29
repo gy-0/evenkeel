@@ -39,7 +39,7 @@ const noCsvBalance = (d: Overview) => d.source.kind === "csv" && !d.source.balan
 const csvNotice = (zh: boolean) => zh ? "导入的 CSV 只有交易记录，没有余额。" : "This CSV includes transactions but no balance.";
 function bankStatus(bank: Bank | undefined, zh: boolean) {
   if (!bank) return null;
-  if (bank.error) return zh ? "连接不可用，未计入合计" : "Connection unavailable · Excluded from totals";
+  if (bank.error) return zh ? "连接不可用，未计入合计" : "Connection unavailable, excluded from totals";
   const when = bank.synced_at ? new Date(bank.synced_at * 1000).toLocaleString(zh ? "zh-CN" : "en-US", { dateStyle: "medium", timeStyle: "short" }) : null;
   return [bank.stale && (zh ? "上次已知余额" : "Last known balances"), when && (zh ? "上次更新：" : "Last updated: ") + when].filter(Boolean).join(" · ");
 }
