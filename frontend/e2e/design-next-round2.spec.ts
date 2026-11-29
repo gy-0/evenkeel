@@ -43,9 +43,12 @@ test("safe to spend (next): the same number, with cash split into safe, bills, t
   const hero = page.getByTestId("safe-hero");
   await expect(hero).toBeVisible();
   await expect(hero.getByRole("button").first()).toHaveAttribute("aria-label", figure!);
-  // the drain metaphor speaks the set-asides in lowercase prose; the amounts are what matter
-  for (const label of ["Safe to spend", "for bills", "for taxes", "the cushion"]) await expect(hero.getByText(label, { exact: true })).toBeVisible();
-  await expect(hero.getByText(/Your \$[\d,]+ cash — green is yours/)).toBeVisible();
+  // the drain metaphor: the big number IS the safe part, so the legend never repeats it; each set-aside
+  // carries its own why, and grey — not green — is what's already spoken for.
+  await expect(hero.getByText("bills", { exact: true })).toBeVisible();
+  await expect(hero.getByText("cushion", { exact: true })).toBeVisible();
+  await expect(hero.getByText(/Your \$[\d,]+ cash — grey is already spoken for/)).toBeVisible();
+  await expect(hero.getByText(/of income|months? of essentials/)).toBeVisible();
 });
 
 test.describe("phone", () => {
@@ -347,18 +350,24 @@ test("the tab bar spaces its five tabs evenly at every width", async ({ page }) 
   }
 });
 
-test("data is drawn in the data palette: each part of the safe-to-spend split has its own colour", async ({ page }) => {
-  // the safe part wears positive green (money you keep is money in); the set-asides take calm palette seats
-  // Owner decision (2026-11-28): ink carries actions; charts, splits and groups use the calm --chart-1..5 palette.
+test("the safe-to-spend split drains in ink greys: only the safe part carries colour", async ({ page }) => {
+  // Owner decision evolution (2026-11-30, audit P0 #1): the drain metaphor — coloured means yours, grey means
+  // spoken for. Only the safe segment wears --chart-1; bills, taxes and the cushion are ink at 45/25/12%.
+  // The audit found the old palette seats read as "four equal claims", hiding the causal drain.
   await page.goto("/?demo=maya");
   await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const bar = page.getByTestId("safe-split-bar").locator("> span");
   await expect(bar.first()).toBeVisible();
   const colours = await bar.evaluateAll((spans) => spans.map((s) => getComputedStyle(s).backgroundColor));
   expect(colours.length).toBeGreaterThanOrEqual(2);
-  expect(new Set(colours).size).toBe(colours.length);                      // every part distinct
+  const alpha = (c: string) => { const m = /([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : 1; };
+  // the first segment is the chromatic safe part; the rest are ink greys in descending alpha
   const chroma = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+)/.exec(c); return m ? Number(m[2]) : NaN; };
-  for (const c of colours) expect(chroma(c)).toBeGreaterThan(0.05);         // a colour, not a grey
+  expect(chroma(colours[0])).toBeGreaterThan(0.05);                        // safe is the one colour
+  for (const c of colours.slice(1)) {
+    expect(chroma(c)).toBeLessThan(0.02);                                   // set-asides are ink
+    expect(alpha(c)).toBeLessThan(1);                                       // at greyless-than-full alpha
+  }
   const primary = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--primary)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
   expect(chroma(primary)).toBeLessThan(0.02);                               // actions stay ink
 });
