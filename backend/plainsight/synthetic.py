@@ -87,8 +87,11 @@ def generate(persona_id: str, as_of: date) -> list[Txn]:
                 add(d, "NEW SEASONS MARKET", -rng.uniform(80, 160), "expense")
             if rng.random() < 0.22:
                 add(d, rng.choice(["STUMPTOWN COFFEE", "PINE STATE BISCUITS", "POWELLS BOOKS", "TRIMET HOP FASTPASS", "AMAZON MKTPLACE"]), -rng.uniform(6, 70), "expense")
+            if (d.toordinal() % 14) == 5:
+                # The anchor client: a fortnightly retainer, steady enough for the forecast to see the next one.
+                add(d, "STRIPE TRANSFER - NORTHWIND STUDIO RETAINER", 2400, "self_employment_income")
             if dow in (1, 3) and rng.random() < 0.16 * season:
-                client = rng.choice(["NORTHWIND STUDIO", "LUMEN HEALTH", "ACME ROBOTICS", "BRIGHTLINE FOODS", "OAK & IRON"])
+                client = rng.choice(["LUMEN HEALTH", "ACME ROBOTICS", "BRIGHTLINE FOODS", "OAK & IRON"])
                 amt = rng.choice([1800, 2400, 3200, 4500, 6200, 8800]) * rng.uniform(0.9, 1.1)
                 desc = rng.choice([f"STRIPE TRANSFER - {client}", f"ACH CREDIT {client} INV {rng.randint(1000, 9999)}"])
                 add(d, desc, amt, "self_employment_income")

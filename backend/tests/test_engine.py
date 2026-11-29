@@ -131,7 +131,11 @@ def test_tax_hold_covers_next_instalment():
     r = service.run("demo", "priya", None, None, None, today=AS_OF)
     assert r["taxes"]["reserve_cents"] >= r["taxes"]["due_by_next_cents"] == 275000
     m = service.run("demo", "maya", None, None, None, today=AS_OF)
-    assert m["taxes"]["reserve_cents"] == 730000
+    # The reserve is whichever is larger: what's accrued since the year's first payment, or what the next
+    # instalment still needs. Her retainer accrues faster than quarterly instalments drain it.
+    t = m["taxes"]
+    assert t["reserve_cents"] == max(t["accrued_cents"], t["due_by_next_cents"]) > 0
+    assert t["accrued_cents"] == t["set_aside_ytd_cents"] - t["paid_ytd_cents"]
 
 
 def test_buffer_seeded_from_statement_and_runway_never_rises_when_short():

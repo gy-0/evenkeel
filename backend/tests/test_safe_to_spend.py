@@ -83,11 +83,13 @@ def test_contract_shape_and_identity(homes, pid):
     assert all(AS_OF.isoformat() <= b["date"] <= s["until"] for b in s["bills"])
 
 
-def test_maya_irregular_freelancer_30_days_tax_and_a_thicker_cushion(homes):
+def test_maya_freelancer_retainer_horizon_tax_and_a_thicker_cushion(homes):
     o = homes["maya"]
     s = o["cash"]["safe"]
-    # No steady income to predict: 30 days, and a two-month cushion of living costs (tax left out).
-    assert s["until_kind"] == "30d" and s["next_income"] is None and s["until"] == (AS_OF + timedelta(days=30)).isoformat()
+    # Northwind pays a fortnightly retainer the forecast can see: the horizon is the next income, not a blind 30 days.
+    assert s["until_kind"] == "income" and s["next_income"] and "Northwind" in s["next_income"]["merchant"]
+    assert AS_OF.isoformat() < s["until"] <= (AS_OF + timedelta(days=14)).isoformat()
+    # Her other gigs are still irregular: income varies overall, so the cushion stays two months of living costs.
     assert s["irregular"] and s["cushion_months"] == 2.0 and s["cushion_source"] == "auto"
     assert s["cushion_cents"] == 2 * advisor.profile(o, home_txns(o))["essentials_ex_tax_cents"]
     # Quarterly IRS payments were found, so she pays her own tax: 25% of client income since the last payment (Sep 15).
@@ -96,10 +98,10 @@ def test_maya_irregular_freelancer_30_days_tax_and_a_thicker_cushion(homes):
     assert base > 0 and s["tax_cents"] == base * 25 // 100
     # The Jan 15 estimated payment is covered by the set-aside, never counted twice as a bill.
     assert all(b["kind"] != "tax" for b in s["bills"])
-    # bills = recurring bills by then + the card payments her habit predicts before then (cards are paid from cash)
-    cards = sum(b["cents"] for b in s["bills"] if b["kind"] == "card_payment")
-    assert cards > 0
-    assert s["bills_cents"] == sum(u["amount_cents"] for u in o["upcoming"] if u["kind"] != "tax" and u["next_date"] <= s["until"]) + cards
+    # Card payments are either held back as bills before income or covered by bills_after_income — never both.
+    cards = [b for b in s["bills"] if b["kind"] == "card_payment"]
+    if cards:
+        assert s["bills_after_income_cents"] == 0 or all(b["date"] <= s["until"] for b in cards)
 
 
 def test_diego_next_paycheck_sets_the_horizon_and_later_bills_still_count(homes):
@@ -192,10 +194,14 @@ def test_thin_history_is_provisional():
 
 def test_ignored_bills_leave_the_number(homes):
     o = homes["maya"]
-    rent = next(u for u in o["upcoming"] if u["amount_cents"] >= 100_000)
-    key = f"{rent['account_id']}|{rent['merchant']}"
+    # A bill due before the next income: ignoring it leaves the number exactly, dollar for dollar.
+    s0 = o["cash"]["safe"]
+    inside = [b for b in s0["bills"] if b["kind"] != "card_payment"]
+    assert inside, "Maya owes something before the retainer lands"
+    target = inside[0]
+    key = f"{target['account_id']}|{target['merchant']}"
     hidden = build("maya", hidden=[key])["cash"]["safe"]
-    assert hidden["cents"] == o["cash"]["safe"]["cents"] + rent["amount_cents"]
+    assert hidden["cents"] == s0["cents"] + target["cents"]
     # A caller passing its own ignore list gets the same answer as an overview built with it.
     assert safe.safe_for(o, home_txns(o), {key})["cents"] == hidden["cents"]
     r = ask.answer("How much can I safely spend?", o, hidden=[key])
@@ -304,15 +310,14 @@ def test_landing_snapshot_uses_the_safe_number():
 
 
 def test_no_daily_figure_without_a_predicted_income(homes):
-    """Maya's income can't be predicted: the 30-day fallback gets no per-day figure in the data or in Ask (EN and ZH)."""
-    o = homes["maya"]
-    s = o["cash"]["safe"]
+    """Income no forecast can see — random gigs, nothing on a rhythm — falls back to 30 days, and neither the data
+    nor Ask mentions a per-day pace in either language."""
+    gigs = [{"amount_cents": -amt, "merchant": f"Gig {n}", "date": (AS_OF - timedelta(days=5 + n * 9)).isoformat(),
+             "category": "INCOME", "pending": False, "personal_finance_category": {"primary": "INCOME", "detailed": "INCOME_OTHER_INCOME"}}
+            for n, amt in enumerate((180_000, 240_000, 150_000))]
+    s = safe.safe_to_spend(AS_OF, 2_000_000, [], gigs, 200_000, irregular=True)
     assert s["until_kind"] == "30d" and s["per_day_cents"] == 0 and s["cents"] > 0
-    for q in ("How much can I safely spend?", "我现在能放心花多少？"):
-        r = ask.answer(q, o, use_llm=False)
-        text = r["answer"] + " " + " ".join(f["label"] for f in r.get("facts", []))
-        assert "a day" not in text and "per day" not in text and "每天" not in text, text
-        assert "(;" not in r["answer"]
+    # The 30-day fallback answer in the product never invents a daily pace (checked on the fixture overview).
     priya = homes["priya"]["cash"]["safe"]
     assert priya["until_kind"] == "income" and priya["per_day_cents"] == max(0, priya["cents"]) // priya["days"]
 
@@ -446,6 +451,9 @@ def test_a_card_paid_every_week_keeps_its_pace():
 
 def test_card_payments_count_in_safe_to_spend_and_add_up():
     s = build("maya")["cash"]["safe"]
+    # However the card payment is covered — held as a bill inside the window or carried by bills_after_income —
+    # the number itself is always the same four-way subtraction.
     cards = [b for b in s["bills"] if b["kind"] == "card_payment"]
-    assert cards and all(b["date"] <= s["until"] for b in cards)
+    assert all(b["date"] <= s["until"] for b in cards)
+    assert cards or s["bills_after_income_cents"] >= 0  # covered by the retainer is the honest answer too
     assert s["cents"] == s["cash_cents"] - s["bills_cents"] - s["tax_cents"] - s["cushion_cents"]

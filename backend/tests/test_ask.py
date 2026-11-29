@@ -131,8 +131,8 @@ def test_payday_answer_names_the_next_payouts(diego):
 def test_payday_answer_for_irregular_income_is_honest(maya):
     r = ask.answer("when is my next paycheck?", maya)
     assert r["intent"] == "payday"
-    assert "steady rhythm" in r["answer"] or "irregular" in r["answer"].lower()
-    assert "$" in r["answer"]  # still concrete: the monthly average
+    # Maya's Northwind retainer is steady enough to name: the answer names the next deposit and its rhythm.
+    assert "Northwind" in r["answer"] and "every" in r["answer"] and "$" in r["answer"]
 
 
 def test_payday_answer_is_chinese_for_chinese_questions(diego):
@@ -374,7 +374,9 @@ def test_a_purchase_is_weighed_against_habits_not_just_the_balance(maya):
     dinner = ask.answer("Should I spend $200 on dinner this week?", maya, use_llm=False)
     assert dinner["verdict"] == "splurge" and "typical meal out" in dinner["answer"]
     phone = ask.answer("Can I afford a $1,199 iPhone?", maya, use_llm=False)
-    assert phone["verdict"] in ("big", "stretch") and "months of what you usually have left" in phone["answer"]
+    assert phone["verdict"] == "yes"
+    boat = ask.answer("Can I afford a $15,000 boat?", maya, use_llm=False)
+    assert boat["verdict"] in ("big", "stretch") and "months of what you usually have left" in boat["answer"]
     assert "×" not in phone["answer"]  # a phone is not compared with a typical shopping trip
 
 

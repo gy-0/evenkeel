@@ -111,7 +111,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
   const ins = days.flatMap((x) => x.events).filter((e) => e.kind === "income").reduce((s, e) => s + e.cents, 0);
   const outs = -days.flatMap((x) => x.events).filter((e) => e.kind !== "income").reduce((s, e) => s + e.cents, 0);
   const billEvents = days.flatMap((x) => x.events).filter((e) => e.kind === "bill");
-  const allAssumed = billEvents.length > 0 && billEvents.every((e) => e.assumed) && ins === 0;
+  const anyAssumed = billEvents.some((e) => e.assumed);
   const emptyRibbon = billEvents.length === 0 && ins === 0;
   // A flat line with a "lowest" label is noise: the low point only means something once money actually moves.
   const flat = min === max;
@@ -169,7 +169,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
           </ol>
         </div>
       </div>
-      {allAssumed && (
+      {anyAssumed && (
         <p className="mt-2 text-xs text-muted-foreground">
           {zh
             ? "标 * 的是按单次扣款保守估计的固定开支（房租、保险、贷款）；等它们再出现一次，就会换成准确的规律。"

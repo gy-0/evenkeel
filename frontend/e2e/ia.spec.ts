@@ -197,11 +197,15 @@ test.describe("screenshots", () => {
 });
 
 test("a per-day figure shows only when the next income date is predicted", async ({ page, request }) => {
+  // Maya's retainer is on a fortnightly rhythm now, so her demo anchors on the next income — the flagship path.
+  // The 30-day fallback (no per-day figure) is still covered in backend/tests/test_safe_to_spend.py.
   const maya = (await (await request.post("/api/overview", { data: { source: "demo", persona_id: "maya" } })).json()).cash.safe;
-  expect(maya.until_kind).toBe("30d");
+  expect(maya.until_kind).toBe("income");
   await page.goto("/?demo=maya");
   await expect(page.getByTestId("safe-figure")).toBeVisible();
-  await expect(page.getByText(/a day/)).toHaveCount(0);
+  if (maya.days >= 5) {
+    await expect(page.getByText(/ a day/).first()).toBeVisible();
+  }
   await expect(page.getByTestId("safe-hero")).toContainText(/Bills\s*\$[\d,]+/);
 
   const priya = (await (await request.post("/api/overview", { data: { source: "demo", persona_id: "priya" } })).json()).cash.safe;

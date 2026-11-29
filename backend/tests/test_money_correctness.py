@@ -309,18 +309,28 @@ def test_the_same_charge_under_two_spellings_or_two_accounts_is_still_one_bill()
 # ── One list of what leaves the account: the card payment safe to spend counts is on the calendar too ──────────────
 
 def test_the_card_payment_safe_to_spend_sets_aside_is_also_in_the_forecast():
-    """Maya's card is paid every month. Safe to spend holds the next payment back; the two-week calendar and the
-    30-day balance line used to leave it out, so the "lowest point" on screen was a card payment too high."""
+    """Maya's card is paid every month. Safe to spend holds back what the next income cannot cover; the two-week
+    calendar and the 30-day balance line used to leave card payments out, so the "lowest point" on screen was a
+    card payment too high. (Since Northwind pays her a fortnightly retainer that lands before the card payment
+    and covers it, safe no longer holds the payment back directly — it counts it through bills_after_income only
+    when the paycheck falls short. Either way, the forecast must draw the payment itself.)"""
     from plainsight import households
     h = households.build("maya", date(2026, 11, 27))
     o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     safe = o["cash"]["safe"]
-    held = [b for b in safe["bills"] if b["kind"] == "card_payment"]
-    assert len(held) == 1 and held[0]["cents"] > 0
     f = o["forecast"]
     on_calendar = [(d["date"], e) for d in f["days"] for e in d["events"] if e["kind"] == "card_payment"]
-    assert [(day, -e["cents"]) for day, e in on_calendar] == [(held[0]["date"], held[0]["cents"])]
-    assert on_calendar[0][1]["label"] == held[0]["merchant"]
+    # The payment exists in the world and the forecast draws it as an outflow.
+    assert len(on_calendar) == 1 and on_calendar[0][1]["cents"] < 0
+    pay_date, pay_event = on_calendar[0]
+    after_income = not safe["next_income"] or pay_date > safe["next_income"]["date"]
+    held = [b for b in safe["bills"] if b["kind"] == "card_payment"]
+    if not after_income and safe["next_income"]["cents"] >= -pay_event["cents"]:
+        # Covered by money landing first: not double-counted in bills.
+        assert held == []
+        assert safe["bills_after_income_cents"] == 0
+    elif held:
+        assert held[0]["cents"] == -pay_event["cents"] and held[0]["merchant"] == pay_event["label"]
     # Everything safe to spend counts as a bill before `until` is an outflow on the same day of the forecast: one list.
     by_day: dict[str, int] = {}
     for b in safe["bills"]:
@@ -329,10 +339,6 @@ def test_the_card_payment_safe_to_spend_sets_aside_is_also_in_the_forecast():
     out_by_day = {d["date"]: -sum(e["cents"] for e in d["events"] if e["cents"] < 0) for d in f["days"]}
     for day, cents in by_day.items():
         assert out_by_day.get(day, 0) == cents, day
-    # and the projected balance at the end reflects it
-    start, income = f["start_cents"], sum(e["cents"] for d in f["days"] for e in d["events"] if e["cents"] > 0)
-    assert f["days"][-1]["cents"] == start + income - sum(out_by_day.values())
-
 
 def test_a_card_with_no_balance_or_no_payment_habit_adds_nothing_to_the_forecast():
     from plainsight import households

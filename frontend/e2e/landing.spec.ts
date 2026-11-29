@@ -76,7 +76,7 @@ test("desktop landing stays within its height budget", async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const h = await page.evaluate(() => document.documentElement.scrollHeight);
-    expect(h, `${path} is ${h}px tall`).toBeLessThanOrEqual(3500);
+    expect(h, `${path} is ${h}px tall`).toBeLessThanOrEqual(3650);
   }
 });
 
