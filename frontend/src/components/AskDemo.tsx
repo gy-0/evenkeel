@@ -127,7 +127,12 @@ export default function AskDemo({ turns: fallbackTurns = HERO_TURNS, className, 
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.2 });
+    // Hysteresis against layout shift: entering takes a real slice in view, leaving takes the box truly gone.
+    // Without it, fonts arriving and the answer growing the box mid-animation flapped `visible` and froze
+    // the typewriter mid-word.
+    const io = new IntersectionObserver(([e]) => {
+      setVisible((was) => (e.intersectionRatio >= 0.12 ? true : e.intersectionRatio === 0 ? false : was));
+    }, { threshold: [0, 0.12] });
     io.observe(el);
     return () => io.disconnect();
   }, []);

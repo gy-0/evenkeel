@@ -70,6 +70,9 @@ async def security_middleware(request: Request, call_next):
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     if _private(request.url.path):
         resp.headers["Cache-Control"] = "no-store"
+    elif request.url.path.startswith("/assets/"):
+        # Vite content-hashes every asset filename: the URL is the version, so the bytes may be cached forever.
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return resp
 
 

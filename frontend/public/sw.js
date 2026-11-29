@@ -1,6 +1,6 @@
 // Plainsight service worker: static-shell caching for installability/offline launch, plus push notifications.
 // API responses are deliberately never cached: account data must always come from the live read-only API.
-const STATIC_CACHE = "plainsight-static-v1";
+const STATIC_CACHE = "plainsight-static-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 async function shellUrls() {
@@ -36,10 +36,31 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then((response) => {
+    // Every page is the same app shell, so the cache story is "/" plus its assets — but they must move as a unit:
+    // caching the HTML before its assets means the offline fallback can reference chunks that were never stored,
+    // and a soft refresh then paints nothing. Assets first, the shell only once they are all in.
+    event.respondWith(fetch(request).then(async (response) => {
       if (response.ok) {
         const copy = response.clone();
-        caches.open(STATIC_CACHE).then((cache) => cache.put("/", copy));
+        const forCache = copy.clone();
+        copy.text().then(async (html) => {
+          try {
+            const cache = await caches.open(STATIC_CACHE);
+            const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+            const results = await Promise.allSettled(assets.map(async (u) => {
+              if (!(await cache.match(u))) {
+                const r = await fetch(u);
+                if (r.ok) await cache.put(u, r);
+                else throw new Error("asset fetch failed");
+              }
+            }));
+            if (results.every((r) => r.status === "fulfilled")) {
+              const stale = (await cache.keys()).filter((req) => req.pathname.startsWith("/assets/") && !assets.includes(req.pathname));
+              await Promise.all(stale.map((req) => cache.delete(req)));
+              await cache.put("/", forCache);
+            }
+          } catch { /* a half-written shell is worse than none */ }
+        });
       }
       return response;
     }).catch(() => caches.match(request).then((hit) => hit || caches.match("/"))));
