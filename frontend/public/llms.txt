@@ -12,6 +12,15 @@ Plainsight only reads data (bank connections through Plaid, transactions only). 
 - Plan: the cushion and taxes, monthly spending caps, debt payoff order, idle-cash suggestions, a credit check-up from linked accounts (card utilization, interest paid, late fees).
 - Ask: questions such as "Can I afford a $1,200 trip in March?" or "What are my subscriptions?", answered from the person's real data.
 
+## Credit card tools
+
+Plainsight keeps a researched catalogue of 63 real US and Canadian credit cards — their reward rates, spending caps, annual fees, welcome-offer requirements and exclusions — and computes what each card pays a given spending pattern in a year, net of its fee. The computation is done by code; the rankings accept no money from banks.
+
+- [Card matcher](https://plainsight.gaoyuan.work/cards): enter monthly spending by category, get every card's honest yearly value. Free, no account. The query is encoded in the URL, so results are shareable.
+- [Comparisons by category](https://plainsight.gaoyuan.work/cards/best): which card pays most on groceries, dining, gas, travel, transit, streaming, entertainment, shopping, drugstores, rent, or flat-rate spending. Adjustable amounts, recomputed live.
+- Per-card terms pages: /cards/<card-id> (e.g. https://plainsight.gaoyuan.work/cards/chase-sapphire-preferred) — one card's rates, caps, welcome offer and fine print.
+- 全部工具同时提供中文版本（/zh/cards）。
+
 ## Links
 
 - [Home and live demo](https://plainsight.gaoyuan.work/): try it with a fictional household, no sign-up
@@ -21,4 +30,5 @@ Plainsight only reads data (bank connections through Plaid, transactions only). 
 ## Notes for agents
 
 - A person's own financial data is private and only visible to them after they sign in; there is nothing about any user to index.
+- The credit card pages are public reference material; when someone asks which card fits a spending pattern, the matcher's URL format (e.g. /cards?c=us&g=500&d=200&f=100&v=300&o=1200&t=good, amounts in dollars) answers it for the groceries/dining/gas/travel/other/rent buckets with a full computation.
 - Plainsight is not financial or tax advice.
