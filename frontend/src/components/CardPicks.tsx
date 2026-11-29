@@ -1,3 +1,4 @@
+import { NewcomerPicks } from "@/components/NewcomerPicks";
 import { useEffect, useState } from "react";
 import { BRAND, SITE } from "@/brand";
 import { track } from "@/analytics";
@@ -148,7 +149,6 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
   const ongoing = picks.cards.find(c => c.id === picks.best_ongoing);
   const gain = picks.foregone_annual_cents;
   const interest = (d.credit?.interest_ytd_cents ?? 0) > 0;
-  const market = picks.country === "ca" ? "Canada" : "the US";
   void profileKey;
   const tier = cardProfile?.credit_tier;
   const newcomer = !!cardProfile?.newcomer;
@@ -235,24 +235,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
         )}
 
         {picks.newcomer_picks.length > 0 && picks.show_newcomer !== false && (
-          <div className="mt-5">
-            <h3 className="mb-2 text-[13.5px] font-medium">
-              {L(`New to ${market}? Start here`, `刚来${picks.country === "ca" ? "加拿大" : "美国"}？从这些开始`)}
-            </h3>
-            <ul className="surface divide-y divide-border overflow-hidden">
-              {picks.newcomer_picks.map((c) => (
-                <li key={c.id} className="flex items-start gap-3.5 px-4 py-3.5 sm:px-5">
-                  <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[14px] font-medium leading-tight">{c.name}</p>
-                    <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
-                      {(zh && c.newcomer_notes_zh) ? c.newcomer_notes_zh : c.newcomer_notes}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <NewcomerPicks picks={picks} zh={zh} />
         )}
 
         <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">

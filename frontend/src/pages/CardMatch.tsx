@@ -1,3 +1,4 @@
+import { NewcomerPicks } from "@/components/NewcomerPicks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowUpRight, Plane, Share2 } from "lucide-react";
@@ -26,6 +27,7 @@ type MatchResult = {
   best_ongoing: string | null;
   best_no_fee: string | null;
   monthly_buckets: Record<string, number>;
+  newcomer_picks: CardPick[];
   bt_pick?: { id: string; name: string; issuer: string; intro_months: number; fee_pct: number; fee_cents: number;
     savings_cents: number; note: string; note_zh?: string; logo: string | null; apply_url: string | null } | null;
 };
@@ -351,6 +353,10 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                     </li>
                   ))}
                 </ul>
+
+                {(out?.newcomer_picks?.length ?? 0) > 0 && tier === "limited" && (
+                  <NewcomerPicks picks={out!} zh={zh} heading={zh ? "信用记录较短？这些卡更愿意批" : "Shorter credit history? These cards are the easiest yes"} />
+                )}
 
                 <div className="mt-6 rounded-2xl border bg-foreground p-5 text-background sm:p-6" data-testid="match-cta">
                   <p className="font-display text-xl leading-snug">
