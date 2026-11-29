@@ -1,7 +1,7 @@
 import { CalendarCheck2, CreditCard, Nfc, Gauge as GaugeIcon, Info, Landmark, Percent, RotateCw, type LucideIcon } from "lucide-react";
 import type { CreditHealth as Credit, Overview } from "@/api";
 import { BlurFade } from "@/components/fx/BlurFade";
-import { Gauge } from "@/components/fx/Gauge";
+import { PerCardBars, UtilizationArc } from "@/components/UtilizationArc";
 import { Chip, TiltCard, type Finish } from "@/components/fx/TiltCard";
 import { money } from "@/format";
 import { cn } from "@/lib/utils";
@@ -44,7 +44,7 @@ export default function CreditHealth({ d, zh, onAsk }: {
         <BlurFade>
           <section aria-label={L("Card limits used", "信用卡额度使用率")}
             className="surface relative overflow-hidden px-6 pb-7 pt-7 sm:px-10 sm:pt-9">
-            <div className="relative grid items-center gap-8 sm:grid-cols-[1fr_minmax(0,280px)]">
+            <div className="relative grid items-start gap-8 sm:grid-cols-[1fr_minmax(0,300px)]">
               <div className="order-2 sm:order-1">
                 <p className="text-[13px] text-muted-foreground">{L("Card limits used", "信用卡额度用了")}</p>
                 <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.01em]">
@@ -52,22 +52,24 @@ export default function CreditHealth({ d, zh, onAsk }: {
                     : <>{utilLabel(c.utilization, zh)}. {money(c.total_balance_cents, cur)} owed on {money(c.total_limit_cents, cur)} of limits.</>}
                 </p>
                 <dl className="mt-6 grid max-w-sm grid-cols-3 border-t pt-4 text-[12px]">
-                  {[["0–10%", L("Best", "最好")], ["10–30%", L("Fine", "还行")], ["30%+", L("Weighs on a score", "拉低信用分")]].map(([r, t], i) => {
+                  {[["0–10%", L("Best", "最好"), "var(--positive)"], ["10–30%", L("Fine", "还行"), "var(--chart-4)"], ["30%+", L("Weighs on a score", "拉低信用分"), "var(--warning)"]].map(([r, t, col], i) => {
                     const here = i === (c.utilization! < 0.1 ? 0 : c.utilization! < 0.3 ? 1 : 2);
                     return (
-                      <div key={r} className={cn("pr-3", !here && "opacity-45")}>
-                        <dt className="tnum font-medium">{r}</dt>
+                      <div key={r as string} className={cn("pr-3", !here && "opacity-45")}>
+                        <dt className="tnum flex items-center gap-1.5 font-medium">
+                          <span className="size-1.5 rounded-full" style={{ backgroundColor: col as string }} aria-hidden />{r}
+                        </dt>
                         <dd className="mt-0.5 leading-snug text-muted-foreground">{t}</dd>
                       </div>
                     );
                   })}
                 </dl>
-              </div>
-              <div className="relative order-1 mx-auto w-full max-w-[280px] text-foreground sm:order-2">
-                <Gauge value={c.utilization} zones={[{ to: 1.0001, color: "var(--foreground)" }]} track="var(--muted)" marks={[0.1, 0.3]} glow={false} />
-                <div className="absolute inset-x-0 bottom-0 text-center">
-                  <p className="figure text-[60px] leading-none" data-testid="credit-utilization">{pct(c.utilization)}</p>
+                <div className="mt-6 border-t pt-4">
+                  <PerCardBars cards={c.cards} cur={cur} zh={zh} />
                 </div>
+              </div>
+              <div className="relative order-1 mx-auto w-full max-w-[300px] text-foreground sm:order-2 sm:pt-4">
+                <UtilizationArc value={c.utilization} />
               </div>
             </div>
           </section>

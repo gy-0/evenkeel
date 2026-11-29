@@ -176,6 +176,9 @@
     @apply font-sans;
     overscroll-behavior: none;
     -webkit-font-smoothing: antialiased;
+    /* Views differ in height across subnav switches; without a reserved gutter the scrollbar's
+       arrival shifts the whole page sideways and reads as a flicker. */
+    scrollbar-gutter: stable;
     }
   body { overscroll-behavior: none; }
   ::selection { background: rgba(16,185,129,.24); color: #06243d; }

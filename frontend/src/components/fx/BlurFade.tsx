@@ -6,12 +6,14 @@ import { EASE_OUT } from "@/lib/motion";
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 
-export function BlurFade({ children, className, delay = 0, y = 8, duration = 0.45 }: { children: ReactNode; className?: string; delay?: number; y?: number; duration?: number }) {
+export function BlurFade({ children, className, delay = 0, y = 6, duration = 0.3 }: { children: ReactNode; className?: string; delay?: number; y?: number; duration?: number }) {
   const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
+  if (reduce) return <div className={className}>{children}</div>
+  // No blur pass: sections remount on every subnav switch, and a defocus-to-sharp sweep reads as a flash
+  // each time. A short opacity-and-drift entrance keeps the softness without the flicker.
   return (
-    <motion.div className={className} initial={{ opacity: 0, y, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      transition={{ delay: 0.04 + delay, duration, ease: EASE_OUT }}>
+    <motion.div className={className} initial={{ opacity: 0, y }} animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.03 + delay, duration, ease: EASE_OUT }}>
       {children}
     </motion.div>
   );

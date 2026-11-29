@@ -125,7 +125,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               <div key={n.id} className="flex flex-col">
                 <button onClick={() => onTab(n.id)} data-dest={n.id} aria-current={on ? "page" : undefined}
                   className={cn("group flex h-9 items-center gap-3 rounded-[10px] px-3 text-[14px] transition-colors duration-150",
-                    on ? "bg-card font-medium text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.06)]" : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}>
+                    on ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.06)]" : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}>
                   {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className="size-4" strokeWidth={on ? 2.2 : 1.8} />}
                   <span className="flex-1 text-left">{zh ? n.zh : n.label}</span>
                 </button>
