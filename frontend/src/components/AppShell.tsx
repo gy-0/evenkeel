@@ -1,5 +1,5 @@
 import { BRAND } from "@/brand";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
@@ -109,6 +109,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   }, [tab]);
   return (
     <div className="min-h-dvh bg-background">
+      <a href="#ledger-main" onClick={e => {e.preventDefault(); document.getElementById("ledger-main")?.focus();}}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-foreground focus:px-4 focus:py-3 focus:text-background">{zh ? "跳到主要内容" : "Skip to main content"}</a>
       {/* Desktop sidebar: a paper column, a shade deeper than the page, with a hairline edge. */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-sidebar text-foreground lg:flex">
         <div className="flex h-16 items-center justify-between pl-5 pr-3">
@@ -189,7 +191,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       </aside>
 
       {/* Mobile top bar */}
-      <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl transition-transform duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
+      <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl transition-transform motion-reduce:transition-none focus-within:translate-y-0 duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
         <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`}><Brand /></button>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="xs" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="px-2 text-xs text-muted-foreground">
@@ -204,7 +206,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         </div>
       </header>
 
-      <main className="lg:pl-60">
+      <main id="ledger-main" tabIndex={-1} className="outline-none lg:pl-60">
         <div className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</div>
       </main>
 
@@ -285,6 +287,15 @@ export function SubNav<T extends string>({ label, items, value, onChange }: { la
   const [picked, setPicked] = useState(value);
   useEffect(() => setPicked(value), [value]);
   const { ref, fadeClass } = useScrollFade<HTMLElement>();
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    // Reveal a deep-linked section without moving the document's vertical position.
+    const el = ref.current, active = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el || !active || el.scrollWidth <= el.clientWidth) return;
+    const r = active.getBoundingClientRect(), box = el.getBoundingClientRect();
+    const dx = r.right > box.right - 12 ? r.right - box.right + 12 : Math.min(0, r.left - box.left - 12);
+    if (dx) el.scrollBy({left:dx, behavior:reduce ? "instant" : "smooth"});
+  }, [picked, reduce, ref]);
   return (
     <nav ref={ref} aria-label={label} className={cn("-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden", fadeClass)}>
       <ul className="inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
@@ -293,9 +304,9 @@ export function SubNav<T extends string>({ label, items, value, onChange }: { la
           const full = zh ? it.zh : it.label, short = (zh ? it.shortZh : it.short) ?? full;
           return (
             <li key={it.id} className="relative">
-              {on && <motion.span layoutId={`subnav-${label}`} className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+              {on && <motion.span layoutId={reduce ? undefined : `subnav-${label}`} className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
               <button onClick={() => { setPicked(it.id); onChange(it.id); }} aria-current={on ? "page" : undefined}
-                className={cn("relative flex h-8 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("relative flex h-11 sm:h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span>
               </button>
             </li>
