@@ -6,7 +6,7 @@ import MerchantLogo from "@/components/MerchantLogo";
 import { day, money } from "@/format";
 import { txnName } from "@/lib/zh";
 
-const row = "group flex min-h-14 w-full items-center gap-2.5 rounded-sm px-1 py-3 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 active:bg-border motion-safe:transition-colors motion-safe:duration-100";
+const row = "group flex min-h-12 sm:min-h-14 w-full items-center gap-2.5 rounded-sm px-1 py-2 sm:py-3 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 active:bg-border motion-safe:transition-colors motion-safe:duration-100";
 
 function bankTiming(d: Overview, banks: Overview["institutions"], zh: boolean) {
   if (d.source.kind === "demo") return zh ? "示例数据 · 未连接银行" : "Sample data · no live bank sync";
