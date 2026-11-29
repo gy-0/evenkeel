@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .explain import day, money as fmt
-from .money import CATEGORY_NAMES_ZH, counts_as_flow, is_income, merchant_key
+from .money import CATEGORY_NAMES_ZH, counts_as_flow, is_income, merchant_key, pretty_merchant
 
 
 
@@ -49,9 +49,9 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
     # Large bills due tomorrow.
     for u in upcoming:
         if u["next_date"] == (today + timedelta(days=1)).isoformat() and u["amount_cents"] >= 5000:
-            out.append({"kind": "bill_tomorrow", "title": f"{u['merchant'][:40]} is due tomorrow",
+            out.append({"kind": "bill_tomorrow", "title": f"{pretty_merchant(u['merchant'])[:40]} is due tomorrow",
                         "body": f"{'About ' if u.get('variable') else ''}{m(u['amount_cents'])} from your linked account.",
-                        "title_zh": f"{u['merchant'][:40]} 明天扣款",
+                        "title_zh": f"{pretty_merchant(u['merchant'])[:40]} 明天扣款",
                         "body_zh": f"{'约 ' if u.get('variable') else ''}{m(u['amount_cents'])}，从你关联的账户扣。",
                         "dedupe": f"due:{u['merchant']}:{u['next_date']}", "merchant": u["merchant"], "logo": u.get("logo"), "cents": u["amount_cents"]})
 
@@ -63,9 +63,9 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
         pc = r.get("price_change")
         if pc and pc["date"] >= (today - timedelta(days=90)).isoformat():
             mult = yearly_mult.get(r.get("cadence") or "", 1)
-            out.append({"kind": "price_up", "title": f"{r['merchant'][:40]} went up",
+            out.append({"kind": "price_up", "title": f"{pretty_merchant(r['merchant'])[:40]} went up",
                         "body": f"From {m(pc['from_cents'])} to {m(pc['to_cents'])} a charge, about {m((pc['to_cents'] - pc['from_cents']) * mult)} more a year.",
-                        "title_zh": f"{r['merchant'][:40]} 涨价了",
+                        "title_zh": f"{pretty_merchant(r['merchant'])[:40]} 涨价了",
                         "body_zh": f"每次从 {m(pc['from_cents'])} 涨到 {m(pc['to_cents'])}，一年大约多花 {m((pc['to_cents'] - pc['from_cents']) * mult)}。",
                         "dedupe": f"price:{r['merchant']}:{pc['date']}",
                         # for the card: who, and the two prices

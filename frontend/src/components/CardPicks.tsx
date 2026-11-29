@@ -24,9 +24,11 @@ const TIER_LABEL: Record<string, { en: string; zh: string }> = {
 };
 
 function ApplicationNote({ zh }: { zh: boolean }) {
+  // Honest as of today: no issuer pays us anything, so there is nothing to hide — only what a click does.
+  // The day a referral link exists this sentence must change before the link does.
   return <p className="text-xs leading-relaxed text-muted-foreground">{zh
-    ? "通过推荐链接申请并获批后，" + BRAND + " 可能获得佣金。点开链接不会提交申请，也不代表获批。"
-    : BRAND + " may earn a commission if you’re approved through a referral link. Opening a link does not submit an application or mean you’re approved."}</p>;
+    ? "申请在发卡行自己的官网完成；点开链接不会提交申请，也不代表获批。点击仅用于计数，" + BRAND + " 目前不从任何申请获得收入；若未来某个链接产生推荐费，会在这里标明，排序从不跟着钱走。"
+    : "You apply on the issuer’s own site; opening a link does not submit an application or mean you’re approved. Clicks are counted, and " + BRAND + " earns nothing from any application today; if a link ever earns a referral fee it will say so here, and money never moves the ranking."}</p>;
 }
 
 function MatcherInvite({ zh }: { zh: boolean }) {

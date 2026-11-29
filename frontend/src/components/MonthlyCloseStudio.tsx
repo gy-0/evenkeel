@@ -93,7 +93,7 @@ export default function MonthlyCloseStudio({ d, period, onPeriod, step, onStep, 
     >
       <div className="px-5 pt-5 sm:px-7 sm:pt-7">
         <h2 id="close-title" className="font-display text-3xl tracking-tight">
-          {L("Monthly close", "月末对账")}
+          {L("Monthly close", "跨行月结")}
         </h2>
         <p className="mb-5 mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           {L(

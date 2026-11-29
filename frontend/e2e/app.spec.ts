@@ -183,7 +183,7 @@ test("demo household loads and every section renders", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
   await nav(page, "Ask").click();
-  await expect(page.getByText("What would you like to know?")).toBeVisible();
+  await expect(page.getByText("What would you like to know about your money?")).toBeVisible();
   await page.getByRole("button", { name: /^Me: settings and privacy/ }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();

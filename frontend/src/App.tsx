@@ -8,7 +8,7 @@ import { Button } from "./components/ui/button";
 import { TooltipProvider } from "./components/ui/tooltip";
 import Welcome from "./pages/Welcome";
 import AccountDialog from "./components/AccountDialog";
-import { useLang } from "./i18n";
+import { getAppLang, useLang } from "./i18n";
 import AppSkeleton from "./components/AppSkeleton";
 import Onboarding from "./pages/Onboarding";
 import NotificationBell from "./components/Notifications";
@@ -216,7 +216,7 @@ export default function App() {
     getJson<PlaidStatus>("/api/plaid/status").then(setPlaid).catch(() => setPlaid({ enabled: false, env: "sandbox", sandbox_banks: [] }));
   }, []);
 
-  const load = useCallback(async (src: Source, label: string | null = "Loading your money…") => {
+  const load = useCallback(async (src: Source, label: string | null = getAppLang() === "zh" ? "正在加载你的账户…" : "Loading your accounts…") => {
     const seq = ++loadSeq.current;
     setBusy(label);
     setError(null);
@@ -263,7 +263,7 @@ export default function App() {
     const persona = personas.find((p) => p.id === id);
     const name = persona?.name ?? "the demo household";
     track("demo_opened", { persona: id });
-    const o = await load({ kind: "demo", persona_id: id }, `Reading ${name}'s money…`);
+    const o = await load({ kind: "demo", persona_id: id }, zh ? `正在打开 ${name} 的演示…` : `Opening ${name}'s demo…`);
     if (o) setReveal(persona?.name ?? "Demo household");
   }, [load, personas]);
 
@@ -327,7 +327,7 @@ export default function App() {
   const [plusInterest, setPlusInterest] = useState(false);
   const addConnection = async (payload: { public_token?: string; institution_id?: string }, name: string) => {
     setConnecting(name);
-    setBusy(`Connecting ${name}…`);
+    setBusy(zh ? `正在连接 ${name}…` : `Connecting ${name}…`);
     setError(null);
     if (!memberRef.current) {
       setBusy(null);
@@ -407,7 +407,7 @@ export default function App() {
   const disconnect = async (all: boolean) => {
     ++loadSeq.current;
     const conns = savedConnections();
-    setBusy(all ? "Disconnecting and deleting…" : null);
+    setBusy(all ? (zh ? "正在断开连接并删除…" : "Disconnecting and deleting…") : null);
     const failed: string[] = [];
     for (const c of conns) {
       try { await postJson("/api/plaid/remove", { connection: c }); } catch { failed.push(c); }
@@ -505,7 +505,7 @@ export default function App() {
 
   const loadAccount = async () => {
     const owner = memberRef.current?.id;
-    setBusy("Loading your money…"); setError(null);
+    setBusy(zh ? "正在加载你的账户…" : "Loading your accounts…"); setError(null);
     try {
       const o = await getJson<Overview>("/api/me/overview");
       if (!owner || owner !== memberRef.current?.id || (o.member && o.member.id !== owner)) return;
@@ -526,7 +526,7 @@ export default function App() {
     track("signed_up");
     const saved = savedConnections();
     if (saved.length) {
-      setBusy("Moving your banks into your account…");
+      setBusy(zh ? "正在把你的银行迁移到账户里…" : "Moving your banks into your account…");
       for (const sealed of saved) { try { await postJson("/api/me/connect", { sealed }); } catch { /* duplicates and plan limits are fine */ } }
       localStorage.removeItem(STORE);
     }
@@ -563,7 +563,7 @@ export default function App() {
     if (source?.kind === "account") {
       const inst = data?.institutions[index];
       if (!inst) return;
-      setBusy(`Disconnecting ${name}…`);
+      setBusy(zh ? `正在断开 ${name}…` : `Disconnecting ${name}…`);
       try {
         const o = await postJson<Overview & { plaid_unconfirmed?: string[] }>(`/api/me/items/${encodeURIComponent(inst.id)}`, {}, "DELETE");
         if (o.institutions.length) setData(o); else { setData(null); setSource(null); setTab("home"); }

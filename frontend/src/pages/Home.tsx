@@ -58,7 +58,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
       {planningKnown && <details className="group/planning border-t pt-2" data-testid="cash-planning">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded py-3 [&::-webkit-details-marker]:hidden">
           <span><span className="block text-lg font-semibold">{zh ? "现金规划" : "Cash planning"}</span>
-            <span className="text-sm text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · View assumptions") : (zh ? "可支配金额、近期账单和待办事项" : "Safe to spend, upcoming bills and decisions")}</span></span>
+            <span className="text-sm text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · view assumptions") : (zh ? "可支配金额、近期账单和待办事项" : "Safe to spend, upcoming bills and decisions")}</span></span>
           <ChevronDown aria-hidden="true" className="size-5 group-open/planning:rotate-180" />
         </summary>
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">

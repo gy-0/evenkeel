@@ -4,7 +4,7 @@ import { ArrowUpRight, Plane } from "lucide-react";
 import { getJson } from "@/api";
 import { track } from "@/analytics";
 import { BUCKET_LABEL, pct, TIER_LABEL, type CardTerms } from "@/cardlib";
-import ApplyButton from "@/components/ApplyButton";
+import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { money } from "@/format";
@@ -202,6 +202,7 @@ export default function CardVersus({ lang, pair }: { lang: "en" | "zh"; pair: [s
           {zh
             ? "返现比例、年度上限、开卡奖励和除外条款取自发行方公开条款，可能随发行方调整而变化。本站不收银行任何推荐费，对比没有倾向。"
             : "Rates, caps, welcome offers and exclusions follow the issuers' published terms and can change when issuers change them. This site takes no placement fees from banks — the comparison has no thumb on the scale."}
+          <ApplyDisclosure zh={zh} className="mt-2" />
           {a.fx_fee_pct === 0 && b.fx_fee_pct !== 0 && (
             <span className="mt-1 flex items-center gap-1"><Plane className="size-3" />{zh ? `${a.name} 境外刷卡不加价。` : `${a.name} charges nothing extra abroad.`}</span>
           )}

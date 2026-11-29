@@ -4,8 +4,9 @@ import { ArrowUpRight, Plane } from "lucide-react";
 import { postJson, type CardPick } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
-import ApplyButton from "@/components/ApplyButton";
+import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
 import CardShell from "@/components/CardShell";
+import CountrySwitch from "@/components/CountrySwitch";
 import MerchantLogo from "@/components/MerchantLogo";
 import { money } from "@/format";
 import { cn } from "@/lib/utils";
@@ -53,13 +54,19 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
 
   useEffect(() => {
     if (!bucket || !b) return;
+    // Zero or empty input means "no question asked", not an error: keep whatever answer is on screen.
+    if (amount <= 0) return;
+    // Debounce keystrokes into one question: a burst of digits is one amount, and the public rate
+    // limit is finite. Mid-edit the previous answer stays visible rather than vanishing.
     let cancelled = false;
-    setBusy(true);
-    postJson<MatchResult>("/api/cards/match", { country, buckets: { [bucket]: amount }, credit_tier: null, newcomer: false })
-      .then((r) => { if (!cancelled) setOut(r); })
-      .catch(() => { if (!cancelled) setOut(null); })
-      .finally(() => { if (!cancelled) setBusy(false); });
-    return () => { cancelled = true; };
+    const t = setTimeout(() => {
+      setBusy(true);
+      postJson<MatchResult>("/api/cards/match", { country, buckets: { [bucket]: amount }, credit_tier: null, newcomer: false })
+        .then((r) => { if (!cancelled) setOut(r); })
+        .catch(() => { /* keep the last good answer on screen; a transient failure is not a wipe */ })
+        .finally(() => { if (!cancelled) setBusy(false); });
+    }, 500);
+    return () => { cancelled = true; clearTimeout(t); };
   }, [bucket, country, amount, b]);
 
   const ranked = useMemo(() => {
@@ -103,15 +110,7 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
       </motion.div>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <div className="flex gap-2">
-          {(["us", "ca"] as const).map((c) => (
-            <button key={c} type="button" onClick={() => setCountry(c)}
-              className={cn("h-9 rounded-full px-4 text-sm font-medium transition-colors",
-                country === c ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
-              {c === "us" ? (zh ? "美国" : "United States") : (zh ? "加拿大" : "Canada")}
-            </button>
-          ))}
-        </div>
+        <CountrySwitch country={country} onChange={setCountry} zh={zh} />
         <label className="flex items-center gap-2 rounded-xl border bg-card px-3 py-1.5">
           <span className="text-sm text-muted-foreground">{zh ? "每月这类消费" : "Monthly spend"}</span>
           <span className="text-muted-foreground/70">$</span>
@@ -169,6 +168,7 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
                 ? `按每月 $${amount.toLocaleString("en-US")} 的${b.zh}消费计算，展示每张卡扣掉年费后的年度净值。返现比例、年度上限和细则取自发行方公开条款。排名不收银行任何费用。`
                 : `Computed at $${amount.toLocaleString("en-US")}/mo of ${b.en}, showing each card's yearly net after its fee. Rates, caps and exclusions follow the issuers' published terms. The ranking takes no money from banks.`}
             </p>
+            <ApplyDisclosure zh={zh} className="mt-2" />
           </>
         )}
       </div>

@@ -6,12 +6,11 @@ test.use({ viewport: { width: 390, height: 844 } });
 test("no horizontal overflow on the card surfaces", async ({ page }) => {
   for (const path of ["/cards", "/cards/best/groceries", "/cards/amex-gold", "/cards/best"]) {
     await page.goto(path);
-    await page.waitForTimeout(700);
+    // The results arrive over the network after a deliberate debounce: wait for the page to be
+    // genuinely full rather than racing a fixed timeout against the dev server.
+    await expect.poll(() => page.evaluate(() => document.body.innerText.length), { timeout: 8_000 }).toBeGreaterThan(300);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflow, `horizontal overflow on ${path}`).toBe(false);
-    // and the content is genuinely present, not an empty shell
-    const text = await page.evaluate(() => document.body.innerText.length);
-    expect(text, `empty page at ${path}`).toBeGreaterThan(300);
   }
 });
 

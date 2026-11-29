@@ -96,7 +96,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
       {synthetic.length > 0 && <div className="mb-4"><Notice>{zh ? `${synthetic.map((i) => i.name).join("、")}：Plaid 沙盒测试银行，里面是 ${BRAND} 生成的演示数据。` : `${synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test ${synthetic.length === 1 ? "bank" : "banks"} filled with ${BRAND}'s synthetic demo data.`}</Notice></div>}
 
       {/* A CSV without balances (or a bank that failed before any account loaded) has no net worth to show. */}
-      {unknown ? <p className="mb-6 text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : (zh ? "目前没有可计入净资产的余额。" : "No balances available for this net position.")}</p> : <>
+      {unknown ? <p className="mb-6 text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p> : <>
       {c.status === "partial" && <p className="mb-2 text-sm text-muted-foreground">{coverageText(c.counted,c.total,zh)}</p>}
       <BalanceHeader id="networth" label={c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "净资产" : "Net worth")} cents={net} currency={cur} asOf={d.as_of}
         series={(d.net_worth.daily ?? []).map((p) => ({ date: p.date, cents: p.net_cents }))} />

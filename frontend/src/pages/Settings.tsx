@@ -65,9 +65,9 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
                 : `Plus is active${signedIn.plan_until ? ` until ${dateFmt(signedIn.plan_until)}` : ""}: unlimited banks, full history and unlimited Ask.`)
               : m?.limits
                 ? (zh
-                  ? `免费版：最多 ${m.limits.banks} 家银行、${m.limits.days} 天历史记录、每月 ${m.limits.asks} 次 AI 回答（本月还剩 ${Math.max(0, m.limits.asks - m.asks_used)} 次）。`
-                  : `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} AI answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`)
-                : (zh ? "用 Plus 汇总多家银行的数据，导出每月的跨行对账材料。" : "Plus brings more banks into your ledger and exports a month-end reconciliation package.")}
+                  ? `免费版：最多 ${m.limits.banks} 家银行、${m.limits.days} 天历史记录、每月 ${m.limits.asks} 次提问（本月还剩 ${Math.max(0, m.limits.asks - m.asks_used)} 次）。`
+                  : `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`)
+                : (zh ? "用 Plus 汇总多家银行的数据，带走每月一份跨行月结。" : "Plus brings more banks into your ledger and exports your monthly close.")}
             below={Boolean(forSale || manage || open)}
             note={open && !plus ? (zh ? "Plus 权益当前未生效。请查看已有订阅，无需再次购买。" : "Plus access is not active. Check your existing subscription rather than buying another.") : undefined}
           >

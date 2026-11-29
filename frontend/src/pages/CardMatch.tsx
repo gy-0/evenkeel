@@ -6,7 +6,8 @@ import { track } from "@/analytics";
 import { BRAND } from "@/brand";
 import { Brand } from "@/components/Brand";
 import PurchaseWallet from "@/components/PurchaseWallet";
-import ApplyButton from "@/components/ApplyButton";
+import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
+import CountrySwitch from "@/components/CountrySwitch";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Button } from "@/components/ui/button";
 import { money } from "@/format";
@@ -111,23 +112,41 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
   };
 
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+  const firstRun = useRef(true);
+  const runSeq = useRef(0);
   const run = async () => {
+    const seq = ++runSeq.current;
     setBusy(true); setErr("");
     try {
       const buckets = Object.fromEntries(Object.entries(spend).filter(([, v]) => v > 0));
       const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer: false, balance_dollars: balance || null });
+      if (seq !== runSeq.current) return; // a newer question is already in flight
       track("match_run", { country });
+      const wasFirst = firstRun.current;
+      firstRun.current = false;
       setOut(res);
       writeUrl();
+      // On a phone the results land below the form: the first reveal scrolls to them,
+      // and an explicit button press always does. Live re-runs while editing stay silent —
+      // scrolling the page out from under the visitor's thumbs would be the worse sin.
+      if (wasFirst && window.innerWidth < 768 && initial.asked) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch (e) {
-      setErr(zh ? "暂时算不出来，请稍后再试。" : "The matcher couldn't answer just now. Try again in a moment.");
-    } finally { setBusy(false); }
+      if (seq === runSeq.current) setErr(zh ? "暂时算不出来，请稍后再试。" : "The matcher couldn't answer just now. Try again in a moment.");
+    } finally { if (seq === runSeq.current) setBusy(false); }
   };
 
-  const autoRan = useRef(false);
+  // The match is live: editing any input re-asks the question after a short pause, so the answer
+  // can never go silently stale behind the visitor's back. The debounce keeps one keystroke burst
+  // to one request, well inside the public rate limit.
+  const runRef = useRef(run);
+  runRef.current = run;
   useEffect(() => {
-    if (initial.asked && !autoRan.current) { autoRan.current = true; void run(); }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const total = Object.values(spend).reduce((a, b) => a + b, 0);
+    if (total <= 0) { setOut(null); return; }
+    const t = setTimeout(() => void runRef.current(), firstRun.current ? 250 : 700);
+    return () => clearTimeout(t);
+  }, [spend, country, tier, balance]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const share = async () => {
     // Phones share into apps, not clipboards: the native sheet reaches WeChat/iMessage/WhatsApp in one tap.
@@ -193,15 +212,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
               phone viewport (448px on a 390px screen) — flex items inside can truncate, but only
               once the track itself is allowed to shrink. */}
           <div className="surface h-fit min-w-0 p-5 sm:p-7">
-            <div className="flex gap-2" role="group" aria-label={zh ? "市场" : "Market"}>
-              {(["us", "ca"] as const).map((c) => (
-                <button key={c} type="button" onClick={() => { setCountry(c); setOut(null); }}
-                  className={cn("h-9 rounded-full px-4 text-sm font-medium transition-colors",
-                    country === c ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
-                  {c === "us" ? (zh ? "美国" : "United States") : (zh ? "加拿大" : "Canada")}
-                </button>
-              ))}
-            </div>
+            <CountrySwitch country={country} onChange={setCountry} zh={zh} />
 
             <div className="mt-5 grid grid-cols-2 gap-4">
               {BUCKETS.map((b) => (
@@ -256,7 +267,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
             </p>
           </div>
 
-          <div className="min-w-0">
+          <div className="min-w-0 scroll-mt-20" ref={resultsRef}>
             {out && best ? (
               <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} data-testid="match-results">
                 {out.bt_pick && (
@@ -378,7 +389,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                       : `Connect your bank and ${BRAND} does this math on your real transactions — exact to each spending category, with your bills, taxes and cushion worked out too. Read-only, deletable anytime.`}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <a href={`${home}?signup`} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
+                    <a href={`${home}?signup`} onClick={() => track("match_signup_clicked")} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
                       {zh ? "免费开始" : "Start free"}<ArrowUpRight className="size-4" />
                     </a>
                     <button type="button" onClick={share} data-testid="match-share"
@@ -393,6 +404,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                     ? "数字按卡片公开条款计算：返现比例、年度上限、年费和当前的开卡奖励。开卡奖励按你填的消费速度判断能否拿到。我们不收银行的推荐费——排名只看哪张卡对你最划算。"
                     : "Figures follow each card's published terms: reward rates, annual caps, fees and the current welcome offer, with the bonus counted only when your typed-in pace reaches it. We take no placement fees from banks — the ranking is only about what pays you most."}
                 </p>
+                <ApplyDisclosure zh={zh} className="mt-2" />
               </motion.div>
             ) : (
               <div className="flex h-full min-h-40 items-center justify-center rounded-2xl border border-dashed text-center">

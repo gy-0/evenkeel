@@ -1,9 +1,11 @@
 /** What a returning visitor sees for the second it takes to fetch their money: the app's own frame, quietly
  *  shimmering, never a flash of the marketing page. */
+import { getAppLang } from "@/i18n";
+
 export default function AppSkeleton() {
   const bar = "rounded-md bg-muted/80 animate-pulse";
   return (
-    <div className="min-h-dvh bg-background" aria-busy="true" aria-label="Loading your money">
+    <div className="min-h-dvh bg-background" aria-busy="true" aria-label={getAppLang() === "zh" ? "正在加载你的账户" : "Loading your accounts"}>
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-3 border-r bg-sidebar p-5 lg:flex">
         <div className="mb-4 h-7 w-32 rounded-md bg-foreground/[0.07]" />
         {Array.from({ length: 4 }, (_, i) => <div key={i} className="h-6 rounded-md bg-foreground/[0.05]" style={{ width: `${55 + ((i * 17) % 30)}%` }} />)}

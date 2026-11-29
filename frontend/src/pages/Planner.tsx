@@ -381,11 +381,11 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
   // A preset reads as selected for as long as the sliders still say exactly what it set.
   const isOn = (v: Scenario) => incomePct === (v.incomePct ?? 0) && fixedDelta === (v.fixedDelta ?? 0) && oneTime === (v.oneTime ?? 0) && gapMonths === (v.gapMonths ?? 0) && trimFlexPct === (v.trimFlexPct ?? 0);
   const presets: { label: string; v: Scenario }[] = [
-    { label: zh ? "换更好公寓 (+$600/月)" : "Upgrade rent (+$600/mo)", v: { fixedDelta: 600 } },
+    { label: zh ? "升级租房 (+$600/月)" : "Upgrade rent (+$600/mo)", v: { fixedDelta: 600 } },
     { label: zh ? "停薪休假 3 个月" : "3-month sabbatical", v: { gapMonths: 3 } },
     { label: zh ? "涨薪 20%" : "20% raise", v: { incomePct: 20 } },
     { label: zh ? "买车 ($5k 首付 + $650/月)" : "Car ($5k down + $650/mo)", v: { oneTime: 5000, fixedDelta: 650 } },
-    { label: zh ? "弹性开支砍 25%" : "Cut flexible 25%", v: { trimFlexPct: 25 } },
+    { label: zh ? "弹性开支砍 25%" : "Trim flexible spending 25%", v: { trimFlexPct: 25 } },
   ];
 
   const sim = useMemo(() => {
@@ -458,7 +458,7 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
               min={-1000} max={2500} step={100} current={fixedDelta} onChange={(n) => { noteUse(); setFixedDelta(n); }} />
             <SliderRow label={zh ? "一次性开销 / 首付" : "One-time cost / down payment"} value={money(oneTime * 100, cur)}
               min={0} max={40000} step={1000} current={oneTime} onChange={(n) => { noteUse(); setOneTime(n); }} />
-            <SliderRow label={zh ? "无收入休假月数" : "Unpaid gap / sabbatical"} value={`${gapMonths} ${zh ? "个月" : "mo"}`}
+            <SliderRow label={zh ? "无收入休假月数" : "Months without pay"} value={`${gapMonths} ${zh ? "个月" : "mo"}`}
               min={0} max={6} step={1} current={gapMonths} onChange={(n) => { noteUse(); setGapMonths(n); }} />
             <SliderRow label={zh ? "削减弹性消费" : "Trim flexible spending"} value={`−${trimFlexPct}%`}
               min={0} max={40} step={5} current={trimFlexPct} onChange={(n) => { noteUse(); setTrimFlexPct(n); }} />
@@ -489,7 +489,7 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
               <p>
                 {zh
                   ? `现金预警：按这个方案，你的可用现金会在第 ${sim.firstNegativeMonth} 个月跌破 0（最低 ${money(sim.lowestCash, cur)}），建议提前准备缓冲或缩小开支。`
-                  : `Cash runway warning: under this scenario your spendable cash runs out in month ${sim.firstNegativeMonth} (lowest point ${money(sim.lowestCash, cur)}).`}
+                  : `Cash runway warning: under this scenario your spendable cash runs out in month ${sim.firstNegativeMonth} (lowest point ${money(sim.lowestCash, cur)}). Plan a bigger buffer or trim costs before then.`}
               </p>
             </div>
           )}

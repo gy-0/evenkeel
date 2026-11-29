@@ -5,7 +5,7 @@ const HOST = ((import.meta.env.VITE_POSTHOG_HOST as string | undefined) || "http
 const EVENTS = [
   "landing_viewed", "demo_opened", "signup_started", "signed_up", "link_intent", "bank_linked",
   "plus_intent", "ask_asked", "page_viewed", "csv_imported", "card_picks_viewed", "whatif_used", "move_opened",
-  "match_run", "match_shared", "match_page", "best_page", "detail_page", "versus_page", "card_apply_clicked",
+  "match_run", "match_shared", "match_page", "match_signup_clicked", "best_page", "detail_page", "versus_page", "card_apply_clicked",
   "sample_open", "sample_download", "member_close_open", "member_close_download",
 ] as const;
 export type EventName = typeof EVENTS[number];

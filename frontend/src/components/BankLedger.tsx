@@ -40,7 +40,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-sm"><h1 id="net-position" className="text-lg font-semibold">{c.status === "partial" ? (zh ? "已知净资产" : "Partial net position") : (zh ? "总净资产" : "Total net position")}</h1>
         <time className="text-muted-foreground" dateTime={d.as_of}>{day(d.as_of)}</time></div>
       {unknown ? <div><p className="font-display text-3xl">{zh ? "暂无余额" : "Balances unavailable"}</p>
-        <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入的账户余额。" : "No account balances are available for this total.")}</p></div> :
+        <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p></div> :
       <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10">
         <div><p data-testid="position-amount" className="figure break-words text-[clamp(3.2rem,7vw,5.5rem)] leading-none tracking-tight">{money(net,cur,true)}</p>
           <p className="mt-2 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : csv ? (zh ? "按导入余额计算" : "From imported balances") : (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p></div>

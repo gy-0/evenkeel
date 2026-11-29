@@ -29,7 +29,10 @@ for (const zh of [false, true]) {
     await expect(comparison).toContainText("$321");
     await expect(comparison).toContainText("$123");
     await expect(comparison).toContainText("1%");
-    await expect(comparison).toContainText(zh ? "可能获得佣金" : "may earn a commission");
+    // The disclosure tells the truth as it is today: no issuer pays us anything, and the sentence
+    // promises the page will say so the day a referral link exists — before the link does.
+    await expect(comparison).toContainText(zh ? "目前不从任何申请获得收入" : "earns nothing from any application today");
+    await expect(comparison).toContainText(zh ? "排序从不跟着钱走" : "money never moves the ranking");
     await expect(comparison).toContainText(zh ? "不代表获批" : "does not submit an application");
     await expect(comparison.getByRole("link")).toHaveAttribute("href", `/api/cards/go/${ongoingId}?surface=picks_ongoing`);
     await page.getByRole("button", { name: zh ? "复制邀请" : "Copy invitation" }).click();

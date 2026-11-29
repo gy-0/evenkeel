@@ -4,7 +4,7 @@ import { ArrowUpRight, BadgeCheck, Plane, ShieldAlert } from "lucide-react";
 import { getJson } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
-import { applyClick, applyHref } from "@/components/ApplyButton";
+import { applyClick, applyHref, ApplyDisclosure } from "@/components/ApplyButton";
 import { BUCKET_LABEL, pct, TIER_LABEL, type CardTerms } from "@/cardlib";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -166,9 +166,9 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
               </a>
             )}
           </div>
-          <p className="mt-4 text-xs opacity-60">
-            {zh ? "我们不收银行的推荐费。去发行方官网申请——顺序只按对你的划算程度排。" : "We take no placement fees. Apply on the issuer's own site — the order here is only about what pays you most."}
-          </p>
+          <div className="mt-4">
+            <ApplyDisclosure zh={zh} invert />
+          </div>
         </section>
 
         {(t.versus?.length ?? 0) > 0 && (
@@ -193,7 +193,7 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
         <p className="mt-8 text-xs leading-relaxed text-muted-foreground">
           {zh
             ? `条款为发卡方公开信息，截至我们最近一次核对。数字按公开规则计算，不构成申请建议；最终条款以发行方为准。${BRAND} 是只读应用，无法替你申请任何卡。`
-            : `Terms are the issuer's public information as of our last check. Figures follow published rules and are no application advice; the issuer's own terms govern. ${BRAND} is read-only and cannot apply for anything.`}
+            : `Terms are the issuer's public information as of our last check. Figures follow published rules and are not application advice; the issuer's own terms govern. ${BRAND} is read-only and cannot apply for anything.`}
         </p>
       </div>
     </CardShell>

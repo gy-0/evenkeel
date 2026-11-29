@@ -202,7 +202,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
   );
   const reviewFilters = (review.enabled && <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
         <label className="inline-flex min-h-9 items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-foreground" checked={onlyUnreviewed} onChange={e => { setOnlyUnreviewed(e.target.checked); setLimit(60); }} />{L("Only unreviewed", "只看未核对")}</label>
-        <p className="text-xs text-muted-foreground">{d.source.kind === "demo" ? L("Demo marks stay in this tab.", "演示中的核对记录仅保留在此标签页。") : L("Review a transaction in its details.", "打开交易详情即可核对。")}</p>
+        <p className="text-xs text-muted-foreground">{d.source.kind === "demo" ? L("In the demo, review marks aren't saved.", "演示中的核对记录不会保存。") : L("Review a transaction in its details.", "打开交易详情即可核对。")}</p>
       </div>);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = [bank !== ALL, cat !== ALL, acct !== ALL, tf !== "all", onlyUnreviewed].filter(Boolean).length;
@@ -340,7 +340,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
                         <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{txnName(t, zh)}{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
-                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
+                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground"><span className="sm:hidden">{t.account_name || sources.get(t.account_id)?.label || L("Account unavailable", "账户未知")}</span><span className="hidden sm:inline">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}</span>{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
                         <span className={cn("tnum shrink-0 text-sm font-semibold", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</span>
                       </button>
