@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getJson, postJson, type Overview } from "@/api";
+import { getJson, postJson, type Member, type Overview } from "@/api";
 import { Button } from "@/components/ui/button";
 import { money } from "@/format";
 import { useLang } from "@/i18n";
@@ -7,7 +7,7 @@ import { goPlus } from "@/plus";
 
 type Interval = "month" | "year";
 type Offer = { enabled: boolean; prices: Record<Interval, number> };
-type State = { kind: "loading" | "error" } | { kind: "live"; prices: Offer["prices"] } | { kind: "closed"; saved: boolean };
+type State = { kind: "loading" | "error" | "manage" } | { kind: "live"; prices: Offer["prices"] } | { kind: "closed"; saved: boolean };
 
 /** Only mounted for a member whose close ZIP is gated. Never request checkout just to discover availability. */
 export default function CloseUpgradeChoice({ month }: { month: string }) {
@@ -19,6 +19,8 @@ export default function CloseUpgradeChoice({ month }: { month: string }) {
   useEffect(() => {
     let active = true;
     async function read(): Promise<State> {
+      const { user } = await getJson<{ user: Member | null }>("/api/me");
+      if (user?.billing_subscription_open || user?.plan === "plus") return { kind: "manage" };
       const offer = await getJson<Offer>("/api/billing/status");
       if (offer.enabled === false) {
         // Re-read persisted interest when returning to this step, including after a lost save response.
@@ -51,6 +53,7 @@ export default function CloseUpgradeChoice({ month }: { month: string }) {
       <p role="alert" className="text-sm">{L("Couldn’t load your Plus options.", "未能读取 Plus 选项。")}</p>
       <Button variant="outline" onClick={() => { setState({ kind: "loading" }); setAttempt(n => n + 1); }}>{L("Try again", "重试")}</Button>
     </>}
+    {state.kind === "manage" && <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="/?tab=settings">{L("Review your existing subscription in Settings", "前往设置查看已有订阅")}</a>}
     {state.kind === "live" && <>
       <h4 className="font-semibold">{L("Choose a Plus subscription", "选择 Plus 订阅周期")}</h4>
       <p className="text-sm text-muted-foreground">{L("Billed in USD. Review the subscription at checkout before you pay.", "以美元计费。付款前可在结账页核对订阅详情。")}</p>

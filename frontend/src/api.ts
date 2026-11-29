@@ -148,7 +148,7 @@ export type ReviewData = {
   highlights?: ReviewHighlights;
   fx_per_usd?: Record<string, number>;
 };
-export type Member = { id: string; name: string; plan: "free" | "plus"; plan_until: number | null; created_at: number };
+export type Member = { can_manage_billing?: boolean; billing_subscription_open?: boolean; id: string; name: string; plan: "free" | "plus"; plan_until: number | null; created_at: number };
 export type Rule = { match: string; category?: string; merchant?: string };
 export type GoalSpec = { id?: string; kind: "cap"; category: string | null; subcategory: string | null; cents: number; label: string };
 export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over" };
