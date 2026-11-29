@@ -31,9 +31,10 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
   const institutions = inst ? [inst] : d.institutions.filter((i) => !i.duplicate);
   const accts = inst ? d.accounts.filter((a) => a.institution_id === inst.id) : d.accounts;
   const when = day(safe.until, false);
+  const [planning, setPlanning] = useState(false);
   const [answer, setAnswer] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) setAnswer(null); }, [open]);
+  useEffect(() => { if (open) { setAnswer(null); setPlanning(false); } }, [open]);
   const asked = selfEmployed !== null && answer === null;  // already answered earlier: don't ask again
   const reply = async (yes: boolean) => { setBusy(true); setAnswer(yes); await onTaxes(yes); setBusy(false); };
   const over = safe.cents < 0;
@@ -54,13 +55,13 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
     const ids = rows.slice(1).map((_, k) => window.setTimeout(() => setStage(k + 2), 520 + k * 420));
     return () => ids.forEach(window.clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced, open, safe.cash_cents, rows.length]);
+  }, [reduced, open, planning, safe.cash_cents, rows.length]);
   const shown = rows.slice(0, stage).reduce((sum, [, , c]) => sum + c, 0);
   const lead = safe.until_kind === "income" ? (zh ? `${when}下一笔钱进来前，你能放心花` : `Until ${when}, you can safely spend`)
     : (zh ? `到${when}，你能放心花` : `Through ${when}, you can safely spend`);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="overflow-hidden p-0 max-sm:bottom-3 max-sm:top-auto max-sm:w-[calc(100%-1.5rem)] max-sm:translate-y-0 max-sm:rounded-3xl sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-0 max-sm:bottom-3 max-sm:top-auto max-sm:w-[calc(100%-1.5rem)] max-sm:translate-y-0 max-sm:rounded-3xl sm:max-w-lg">
         <div className="px-6 pb-3 pt-6 sm:px-8">
           <DialogHeader className="gap-0 text-left">
             <div className="flex items-center justify-between gap-4">
@@ -72,15 +73,16 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
             <DialogDescription className="mt-5 text-[13px] text-muted-foreground">
               {zh ? `读完了 ${accts.length} 个账户、${d.counts.transactions.toLocaleString()} 笔交易。` : `Read ${accts.length} ${accts.length === 1 ? "account" : "accounts"} and ${d.counts.transactions.toLocaleString()} transactions.`}
             </DialogDescription>
-            <DialogTitle className="mt-1.5 text-[17px] font-medium leading-snug text-foreground">{lead}</DialogTitle>
-            <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-muted-foreground" : "text-foreground")} data-testid="reveal-figure" data-cents={safe.cents}>
+            <DialogTitle className="mt-1.5 text-[17px] font-medium leading-snug text-foreground">{planning ? lead : zh ? "账户总览" : "Your accounts at a glance"}</DialogTitle>
+            {!planning && <div data-testid="reveal-position"><p className="mt-3 text-sm text-muted-foreground">{zh ? "已计入的净资产" : "Net position"} · {cur}</p><p className="figure text-[48px] leading-tight">{d.counts.accounts ? money(d.net_worth.net_cents, cur, true) : "—"}</p><p className="mt-1 text-sm text-muted-foreground">{zh ? "资产减去负债；不同币种不混算。" : "Assets minus liabilities, without combining currencies."}</p></div>}
+            {planning && <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-muted-foreground" : "text-foreground")} data-testid="reveal-figure" data-cents={safe.cents}>
               <Odometer value={money(shown, cur)} />
-            </p>
-            {showPerDay(safe) && <p className="mt-2 text-sm text-muted-foreground">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
+            </p>}
+            {planning && showPerDay(safe) && <p className="mt-2 text-sm text-muted-foreground">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
           </DialogHeader>
         </div>
 
-        <ol className="mx-6 border-t pt-1 sm:mx-8" aria-label={zh ? "算式" : "How it's worked out"}>
+        {planning && <ol className="mx-6 border-t pt-1 sm:mx-8" aria-label={zh ? "算式" : "How it's worked out"}>
           {rows.map(([k, label, cents], i) => (
             <motion.li key={k} data-part={k} data-cents={cents} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.12, duration: 0.3, ease: EASE_OUT }}
               className="flex items-baseline gap-3 border-b py-2.5 text-sm last:border-b-0">
@@ -89,10 +91,11 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               <span className="tnum whitespace-nowrap font-medium">{money(Math.abs(cents), cur)}</span>
             </motion.li>
           ))}
-        </ol>
+        </ol>}
 
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 + rows.length * 0.12 }} className="space-y-4 px-6 pb-6 pt-4 sm:px-8">
-          {!asked && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="space-y-4 px-6 pb-6 pt-4 sm:px-8">
+          {!planning && <button type="button" onClick={() => setPlanning(true)} className="min-h-10 text-sm font-medium underline underline-offset-4">{zh ? "现金规划" : "Cash planning"}</button>}
+          {planning && !asked && (
             <div className="rounded-2xl bg-muted/60 p-4" data-testid="reveal-question">
               {answer === null ? (
                 <>
@@ -121,9 +124,9 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               {zh ? "连接我的银行，算我自己的数" : "Link my bank and see my own number"}
             </Button>
           )}
-          <button type="button" onClick={onDetails} className="block w-full text-center text-xs font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground">
+          {planning && <button type="button" onClick={onDetails} className="block w-full text-center text-xs font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground">
             {zh ? "调整安全垫和税" : "Change the cushion or taxes"}
-          </button>
+          </button>}
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
             {demo ? (zh ? "虚构家庭的模拟数据。计算是真的，人是虚构的。" : "Synthetic data for a fictional household. Calculations are real; the person is not.") : (zh ? `只读权限，${BRAND} 永远不会动你的钱。` : `Read-only access. ${BRAND} never moves money.`)}
           </p>

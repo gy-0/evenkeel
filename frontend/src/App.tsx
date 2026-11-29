@@ -123,6 +123,7 @@ export default function App() {
   const [safeLocal, setSafeLocal] = useState<SafeSettings>(localSafeSettings);
   const [profileTick, setProfileTick] = useState(0);  // bump after a card-profile save so the screen re-reads it
   const [hidden, setHidden] = useState<string[]>(hiddenRecurring);
+  const [activityTxn, setActivityTxn] = useState<string | null>(null);
   const [activityAccount, setActivityAccount] = useState<string | null>(null);
   const [activityQuery, setActivityQuery] = useState<string | null>(null);
   const [activityKind, setActivityKind] = useState<string | null>(null);
@@ -516,15 +517,16 @@ export default function App() {
   const safe = safeOf(data, safeSettings);
   // Every "ask about this" button lands on the Ask page with the question already asked.
   const askAbout = (q: string) => { setAskPrefill({ q, n: Date.now() }); setTab("ask"); };
-  const showTransactions = (f: { account?: string | null; query?: string | null; category?: string | null; kind?: string | null }) => {
-    setActivityAccount(f.account ?? null); setActivityQuery(f.query ?? null); setActivityCategory(f.category ?? null); setActivityKind(f.kind ?? null); setTab("money/transactions");
+  const showTransactions = (f: { txn?: string; account?: string | null; query?: string | null; category?: string | null; kind?: string | null }) => {
+    setActivityTxn(f.txn ?? null); setActivityAccount(f.account ?? null); setActivityQuery(f.query ?? null); setActivityCategory(f.category ?? null); setActivityKind(f.kind ?? null); setTab("money/transactions");
   };
   const openRecurringKey = (k: string) => { setOpenRecurring(k); setTab("money/bills"); };
+  const openInstitution = (id: string) => { setAccountsGroup("institution"); setFocusInstitution(id); setOpenAccount(null); setTab("money/accounts"); };
   const openAccountId = (id: string) => { setOpenAccount(id); setTab("money/accounts"); };
   // Arriving at a section from the nav starts it clean; arriving from a link keeps the filter that link set.
   const navigate = (t: Tab | string) => {
     const r = route(t);
-    if (r?.money === "transactions") { setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); setActivityKind(null); }
+    if (r?.money === "transactions") { setActivityTxn(null); setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); setActivityKind(null); }
     if (r?.money === "accounts") { setOpenAccount(null); setFocusInstitution(null); }
     if (r?.money === "bills") setOpenRecurring(null);
     setTab(t);
@@ -533,7 +535,7 @@ export default function App() {
     <TooltipProvider>
       <AppShell tab={navTab} onTab={(t) => navigate(t === "money" ? `money/${moneyView}` : t === "plan" ? `plan/${planView}` : t)}
         currency={data.currency} onSearch={() => setPalette(true)}
-        onInstitution={(instId) => { setAccountsGroup("institution"); setFocusInstitution(instId); setOpenAccount(null); setTab("money/accounts"); }}
+        onInstitution={openInstitution}
         institutions={data.institutions.filter((i) => !i.duplicate).map((i) => ({ id: i.id, name: i.name, logo: i.logo, cents: data.accounts.filter((a) => a.institution_id === i.id && a.currency === data.currency).reduce((t, a) => t + (a.group === "credit" || a.group === "loans" ? -a.balance_cents : a.balance_cents), 0) }))} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "account" ? "add" : "switch"}
         onAction={() => { if (src.kind === "account") { linkBank(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
@@ -579,13 +581,13 @@ export default function App() {
           {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate || i.stale) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           <PageFade k={`${tab}/${tab === "money" ? moneyView : tab === "plan" ? planView : ""}`}>
-          {tab === "home" && <Home d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} onRefresh={source ? () => load(source, null) : undefined}
+          {tab === "home" && <Home onInstitution={openInstitution} onTransaction={(txn) => showTransactions({ txn })} d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} onRefresh={source ? () => load(source, null) : undefined}
             onSyncDismissed={src.kind === "account" ? (keys) => savePrefs({ dismissed_attention: keys }) : undefined}
             onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })} onMoneyIn={() => showTransactions({ kind: "income" })} />}
           {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}
             accounts={<Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
               onShowTransactions={(id) => showTransactions({ account: id })} onSearchTxn={(q) => showTransactions({ query: q })} />}
-            transactions={<Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory} initialKind={activityKind as never}
+            transactions={<Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} initialAccount={activityAccount} initialQuery={activityQuery} initialCategory={activityCategory} initialKind={activityKind as never} initialTxnId={activityTxn} onCloseTxn={() => setActivityTxn(null)}
               onEdit={src.kind === "account" ? (edit) => savePrefs({ edit }) : undefined} onRule={src.kind === "account" ? (rule) => savePrefs({ rule }) : undefined}
               onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined, accountsOn ? "创建免费账户，给交易改名、重新分类、加备注。你的银行数据会跟过来。" : undefined)}
               onAsk={askAbout} />}

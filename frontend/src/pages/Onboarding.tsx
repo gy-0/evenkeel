@@ -45,7 +45,7 @@ export default function Onboarding({ member, canLink, busy, connecting, error, p
         <h1 className="mt-2 break-words font-display text-5xl leading-tight sm:text-6xl">{zh ? `欢迎${name ? `，${name}` : ""}。` : `Welcome${name ? `, ${name}` : ""}.`}</h1>
         <section aria-labelledby="first-bank" className="mt-7 rounded-2xl border bg-card p-5 sm:p-7">
           <h2 id="first-bank" className="flex items-center gap-3 font-display text-3xl"><Landmark aria-hidden="true" className="size-5 shrink-0" />{zh ? "连接第一家银行" : "Link your first bank"}</h2>
-          <p className="mt-3 max-w-prose leading-relaxed text-muted-foreground">{zh ? "通过 Plaid 授权读取余额和交易，看扣除账单和安全垫后还能花多少。此授权不能付款或转账。" : "Share balances and transactions through Plaid to see what’s left after bills and a cushion. This connection can’t make payments or move money."}</p>
+          <p className="mt-3 max-w-prose leading-relaxed text-muted-foreground">{zh ? "把余额和交易集中到一个界面，从第一家银行开始。通过 Plaid 授权，只读取你选择的账户。此授权不能付款或转账。" : "Start with one bank. Choose the accounts to share through Plaid, then see their balances and transactions together. This connection can’t make payments or move money."}</p>
           <Button size="lg" className="mt-5 min-h-11 rounded-full" disabled={blocked || !canLink} onClick={onLink}>{zh ? "连接我的银行" : "Link my first bank"}<ArrowRight aria-hidden="true" /></Button>
           {!canLink && <p className="mt-2 text-sm text-muted-foreground">{zh ? "暂时无法连接银行。你仍可使用下方的演示或导入 CSV。" : "Bank linking is unavailable here. You can still try the demo or import a CSV below."}</p>}
           <details className="mt-4 border-t">

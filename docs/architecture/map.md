@@ -28,6 +28,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `api.ts` | the wire contract (types for every response) and the request helpers; with `auth.ts` (passkeys) and `analytics.ts` (its own endpoint), the only code that calls `fetch` |
 | `useScrollFade.ts` | watches a horizontal scroller and reports which edges can scroll further, driving the .fade-l/.fade-r masks — hidden-scrollbar rows always signal more content |
 | `pages/` · `components/` | one file per destination section; product components, `components/ui/` shadcn primitives, `components/fx/` motion primitives (adapted from MIT libraries, credited in each file). The overview comes from `App`; a panel may load its own small data (settings, notifications, a merchant's details) through `api.ts` |
+| `components/LedgerExport.tsx` · `components/BankLedger.tsx` · `components/BankStatementPreview.tsx` | Local filtered statement export, bank-first account overview, and explicitly fictional landing preview. |
 | `components/PurchaseWallet.tsx` | Anonymous purchase reward comparison across user-selected cards; only public catalogue terms are fetched. |
 | `components/PurchaseCheck.tsx` | Local one-purchase scenario against the server’s safe-to-spend value. |
 | `components/DayRibbon.tsx` | Two-week cash forecast; daily events and low-point inspection. |

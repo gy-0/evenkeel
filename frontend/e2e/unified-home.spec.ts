@@ -17,9 +17,9 @@ test("the net position leads; the planning tools remain keyboard accessible", as
   const position = page.getByTestId("home-position");
   for (const figure of ["$1,123.55", "$3,123.55", "$2,000", "USD"]) await expect(position).toContainText(figure);
   const plan = page.getByTestId("cash-planning");
-  await expect(plan.locator("summary")).toContainText("Cash planning");
+  await expect(plan.locator(":scope > summary")).toContainText("Cash planning");
   await expect(page.getByTestId("safe-hero")).toBeHidden();
-  await plan.locator("summary").focus();
+  await plan.locator(":scope > summary").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("safe-hero")).toBeVisible();
 });
@@ -53,5 +53,5 @@ test("partial balances and provisional planning are qualified separately", async
   await openHome(page, d => { d.source.missing = ["Unavailable bank"]; d.other_currencies = ["CAD"]; d.cash.safe!.provisional = true; });
   await expect(page.getByTestId("home-position")).toContainText("Total excludes: Unavailable bank");
   await expect(page.getByTestId("home-position")).toContainText("USD only; other currencies excluded");
-  await expect(page.getByTestId("cash-planning").locator("summary")).toContainText("Planning estimates");
+  await expect(page.getByTestId("cash-planning").locator(":scope > summary")).toContainText("Planning estimates");
 });
