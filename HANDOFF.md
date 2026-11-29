@@ -339,6 +339,15 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - Product strategy and freemium plan: `docs/strategy.md`.
 
 
+## Impeccable critique + flagship demo round (Nov 29 afternoon)
+
+- **Maya's income changed**: she now has a fortnightly "STRIPE TRANSFER - NORTHWIND STUDIO RETAINER" ($2,400, deterministic — deliberately zero rng consumption so the rest of the random stream never drifts). The demo now anchors on income: `until_kind` is "income", the hero reads "safe through <next payday>", and a per-day pace shows. Backend tests that froze her numbers were rewritten as structural invariants (four-way subtraction, reserve = max(accrued, due_by_next), bills-inside-forecast).
+- **The 30-day fallback path is still test-covered** via a synthetic gigs-only fixture in `test_safe_to_spend.py::test_no_daily_figure_without_a_predicted_income`.
+- **Mobile composition order**: hero → attention items → ribbon (CSS order 1/2/3; desktop grid unchanged). Do not regress this; the first cut put attention above the hero and was corrected.
+- **Split-bar hues**: tax moved from chart-2 (cyan-teal, hue 190) to chart-5 because hue 190 reads within a glance of money-in green (hue 160). Cushion now wears chart-2. The mapping is semantic-adjacent, not arbitrary.
+- **Thin-data ribbon**: the asterisk footnote shows whenever ANY assumed row is visible (`anyAssumed`), not only in the all-estimated desperate state.
+- **Outreach**: `docs/outreach/cold-start-kit.md` holds archetype deep links (`/cards?c=us&g=…`) with matcher-computed numbers. The matcher route is `/cards` — `/cards/match` does NOT exist.
+
 ## Overnight product pass (Nov 25)
 
 - Read `docs/overnight-log.md` first for the batch-by-batch owner summary and screenshot paths.
