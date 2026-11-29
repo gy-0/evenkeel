@@ -28,6 +28,7 @@ function book(month: string, source = "demo") {
       last_date: month + "-03",
       truncated: true,
       syncing: false,
+      possible_overlap_banks: ["Granite Bank"],
       stale_banks: ["River Bank"],
       missing_banks: [],
       excluded_count: 0,
@@ -67,6 +68,7 @@ test("month selector, per-currency worksheet, exception queue and sample downloa
   await expect(studio.getByRole("table")).toHaveCount(2);
   await expect(studio.getByRole("table").first()).toContainText("C$123.45");
   await expect(studio.getByText("Not refreshed: River Bank")).toBeVisible();
+  await expect(studio.getByText(/Check the logins for Granite Bank/)).toBeVisible();
   expect(await studio.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await studio.getByRole("button", { name: /Review 1 flagged/ }).click();
   await expect(studio.getByText("Metro ticket")).toBeVisible();
@@ -86,7 +88,7 @@ test("real sample ZIP contains the account worksheet, ledger, summary and readme
   await studio.getByRole("button", { name: "Download sample ZIP" }).click();
   const bytes = await readFile((await (await wait).path())!);
   expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
-  for (const filename of ["account-activity.csv", "statement-summary.csv", "ledger.csv", "README.txt"])
+  for (const filename of ["summary.html", "account-activity.csv", "statement-summary.csv", "ledger.csv", "README.txt"])
     expect(bytes.includes(filename)).toBe(true);
 });
 

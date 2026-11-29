@@ -46,6 +46,7 @@ type Close = {
     last_date: string | null;
     syncing: boolean;
     truncated: boolean;
+    possible_overlap_banks?: string[];
     stale_banks: string[];
     missing_banks: string[];
     excluded_count: number;
@@ -295,6 +296,10 @@ function Coverage({ book }: { book: Close }) {
         </p>
       )}
       {c.syncing && <p>{L("Bank history is still syncing.", "银行历史记录仍在同步。")}</p>}
+      {!!c.possible_overlap_banks?.length && <p>{L(
+        `Check the logins for ${c.possible_overlap_banks.join(", ")}. An account may be counted twice in these totals.`,
+        `请核对 ${c.possible_overlap_banks.join("、")} 的登录连接。这些合计可能重复计入同一个账户。`,
+      )}</p>}
       {!!c.stale_banks.length && (
         <p>
           {L("Not refreshed: ", "尚未更新：")}
