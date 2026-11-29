@@ -1,6 +1,6 @@
 import { EASE_OUT } from "@/lib/motion";
 import { useScrollFade } from "@/useScrollFade";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Landmark, Percent, Repeat2, Share2 } from "lucide-react";
 import type { Overview, SilentLeak } from "@/api";
@@ -20,7 +20,8 @@ const LEAK_ICON = { interest: Percent, price_up: Repeat2, fees: Landmark };
 const ROW = "group flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-muted/40";
 const CHEVRON = "size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5";
 
-export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, onSearchTxn, onLedger }: {
+export default function Review({ d, place, onAsk, onAccount, onRecurring, onCategory, onSearchTxn, onLedger }: {
+  place: { period: string | null; step: number };
   onLedger?: () => void;
   d: Overview;
   onAsk: (q: string) => void;
@@ -35,12 +36,16 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
   const cur = d.currency;
   const rev = d.review;
   const months = rev?.months ?? [];
-  const [period, setPeriod] = useState(() => months[0]?.month ?? d.as_of.slice(0, 7));
+  const [period, selectPeriod] = useState(() => place.period ?? months[0]?.month ?? d.as_of.slice(0, 7));
+  const [step, selectStep] = useState(() => place.step);
+  // Only copy navigation coordinates. Returning to this tab always loads fresh worksheet data.
+  useEffect(() => { place.period = period; place.step = step; }, [place, period, step]);
+  const setPeriod = (next: string) => { if (next !== period) { selectPeriod(next); selectStep(0); } };
   const selected = months.findIndex(m => m.month === period);
   const [shareOpen, setShareOpen] = useState(false);
   const active = months[selected];
 
-  const studio = <MonthlyCloseStudio key={d.source.kind + (d.source.persona?.id ?? d.member?.id ?? "")} d={d} period={period} onPeriod={setPeriod} onLedger={onLedger} />;
+  const studio = <MonthlyCloseStudio key={d.source.kind + (d.source.persona?.id ?? d.member?.id ?? "")} d={d} period={period} onPeriod={setPeriod} step={step} onStep={selectStep} onLedger={onLedger} />;
   if (!rev || !active) {
     return (
       <div className="space-y-8">

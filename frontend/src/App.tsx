@@ -1,5 +1,5 @@
 import { BRAND } from "@/brand";
-import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
 import AppShell, { route, type Dest, type MoneyView, type PlanView, type Tab } from "./components/AppShell";
@@ -151,6 +151,9 @@ export default function App() {
   const [askPrefill, setAskPrefill] = useState<{ q: string; n: number } | null>(null);
   const [palette, setPalette] = useState(false);
   const [member, setMemberState] = useState<Member | null>(null);
+  // Session-only worksheet bookmark. Drop it on source/member changes; never keep rows, balances, or drafts.
+  const closeScope = JSON.stringify([data?.source.kind, data?.source.persona?.id, data?.member?.id, member?.id]);
+  const closePlace = useMemo(() => ({ period: null as string | null, step: 0 }), [closeScope]);
   // Callbacks made before sign-up finishes (Plaid's onSuccess, an OAuth return) must see the member too.
   const memberRef = useRef<Member | null>(null);
   const setMember = useCallback((m: Member | null) => { memberRef.current = m; setMemberState(m); }, []);
@@ -712,7 +715,7 @@ export default function App() {
               onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined, accountsOn ? "创建免费账户，给交易改名、重新分类、加备注。你的银行数据会跟过来。" : undefined)}
               onAsk={askAbout} />}
             bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
-            months={<Review d={data} onLedger={() => showTransactions({})} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
+            months={<Review key={closeScope} place={closePlace} d={data} onLedger={() => showTransactions({})} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
               onCategory={(cat) => showTransactions({ category: cat })} onSearchTxn={(q) => showTransactions({ query: q })} />} />}
           {tab === "plan" && <Plan d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
             onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
