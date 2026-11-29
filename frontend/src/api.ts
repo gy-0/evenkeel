@@ -48,6 +48,7 @@ export type Account = {
 export type Txn = {
   id: string; account_id: string; account_name: string; date: string; name: string; merchant: string | null; display_name?: string | null; amount_cents: number;
   category: string; category_name: string; subcategory: string | null; pending: boolean; logo?: string | null; currency?: string;
+  review_key?: string; reviewed?: boolean; // Member-only, scoped to the bank connection and transaction version.
   income?: boolean;           // money in: whether it counts as income earned (bank filing plus any correction)
   income_override?: boolean;  // the member's own answer, when they confirmed or corrected it
 };

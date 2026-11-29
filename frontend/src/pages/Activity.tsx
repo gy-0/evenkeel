@@ -15,6 +15,7 @@ import TxnSheet from "@/components/TxnSheet";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { txnName } from "@/lib/zh";
+import { useTransactionReview, type SaveReview } from "@/lib/transactionReview";
 
 const ALL = "__all";
 type KindFilter = "all" | "spending" | "income" | "large" | "transfers";
@@ -48,8 +49,8 @@ const KIND_CHIPS: { id: KindFilter; label: string; zh: string }[] = [
   { id: "transfers", label: "Transfers", zh: "转账" },
 ];
 
-export default function Activity({ d, initialAccount, initialQuery, initialCategory, initialKind, initialTxnId, onCloseTxn, onEdit, onRule, onSignUp, onAsk }: {
-  d: Overview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null; initialKind?: KindFilter | null;
+export default function Activity({ d, onReview, initialAccount, initialQuery, initialCategory, initialKind, initialTxnId, onCloseTxn, onEdit, onRule, onSignUp, onAsk }: {
+  d: Overview; onReview?: SaveReview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null; initialKind?: KindFilter | null;
   initialTxnId?: string | null; onCloseTxn?: () => void;
   onEdit?: (edit: { id: string; category?: string; merchant?: string; note?: string; income?: boolean | null }) => Promise<void>;
   onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: (reason?: string) => void; onAsk?: (q: string) => void;
@@ -58,7 +59,10 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   const { zh, L } = useLang();
   const chipFade = useScrollFade<HTMLDivElement>();
   const [editingId, setEditingId] = useState<string | null>(null);
-  const editing = d.transactions.find(t => t.id === (editingId ?? initialTxnId)) ?? null;
+  const review = useTransactionReview(d, onReview);
+  const rowKey = (t: Txn) => review.key(t) ?? JSON.stringify([t.account_id, t.id]);
+  const editing = d.transactions.find(t => editingId ? rowKey(t) === editingId : t.id === initialTxnId) ?? null;
+  const [onlyUnreviewed, setOnlyUnreviewed] = useState(() => review.enabled && !initialAccount && !initialQuery && !initialCategory && !initialKind && !initialTxnId && d.transactions.some(review.reviewed));
   const [q, setQ] = useState(initialQuery ?? "");
   const [cat, setCat] = useState(initialCategory ?? ALL);
   const [acct, setAcct] = useState(initialAccount ?? ALL);
@@ -78,7 +82,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   const cats = useMemo(() => Array.from(new Set(d.transactions.map((t) => t.category_name))).sort(), [d]);
   const [startDate, endDate] = useMemo(() => timeRange(tf, d.as_of), [tf, d.as_of]);
 
-  const rows = useMemo(() => {
+  const matches = useMemo(() => {
     const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
     return d.transactions.filter((t) => {
       const source = sources.get(t.account_id);
@@ -99,6 +103,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       return true;
     });
   }, [d, q, cat, acct, bank, sources, zh, kind, startDate, endDate]);
+
+  const rows = onlyUnreviewed && review.enabled ? matches.filter(t => !review.reviewed(t)) : matches;
 
   const groups: [string, Txn[]][] = [];
   for (const t of rows.slice(0, limit)) {
@@ -128,8 +134,8 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
   const netCur = rows[0]?.currency || cur;
   const mixedCurrencies = rows.some(t => (t.currency || cur) !== netCur);
   const latestYear = rows[0]?.date.slice(0, 4);
-  const filtered = Boolean(bank !== ALL || q.trim() || cat !== ALL || acct !== ALL || kind !== "all" || tf !== "all");
-  const clearFilters = () => { setQ(""); setBank(ALL); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); };
+  const filtered = Boolean(onlyUnreviewed || bank !== ALL || q.trim() || cat !== ALL || acct !== ALL || kind !== "all" || tf !== "all");
+  const clearFilters = () => { setOnlyUnreviewed(false); setQ(""); setBank(ALL); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); };
 
   const stats = useMemo(() => {
     const matching = rows.filter((t) => (t.currency || cur) === netCur);
@@ -245,6 +251,10 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
         )}
       </div>
 
+      {review.enabled && <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <label className="inline-flex min-h-9 items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-foreground" checked={onlyUnreviewed} onChange={e => { setOnlyUnreviewed(e.target.checked); setLimit(60); }} />{L("Only unreviewed", "只看未核对")}</label>
+        <p className="text-xs text-muted-foreground">{d.source.kind === "demo" ? L("Demo marks stay in this tab.", "演示中的核对记录仅保留在此标签页。") : L("Review a transaction in its details.", "打开交易详情即可核对。")}</p>
+      </div>}
       {/* The attention item lands here: confirm the new deposits in one tap instead of one sheet at a time.
           Only in the money-in view, only for members (corrections), and honest about what it does. */}
       {kind === "income" && unreviewed.length > 0 && onEdit && (
@@ -282,7 +292,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
       <div className={"space-y-5"}>
         {groups.length === 0 && (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            <p>{d.transactions.length ? L("No transactions match.", "没有符合条件的交易。") : L("No transactions in this history yet.", "当前记录中还没有交易。")}</p>
+            <p>{onlyUnreviewed && matches.length ? L("You’ve reviewed every matching transaction.", "符合条件的交易都已核对。") : d.transactions.length ? L("No transactions match.", "没有符合条件的交易。") : L("No transactions in this history yet.", "当前记录中还没有交易。")}</p>
             {d.transactions.length > 0 && filtered && <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={clearFilters}>{L("Reset filters", "重置筛选")}</Button>}
           </div>
         )}
@@ -299,13 +309,13 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
                 {ts.map((t) => {
                   const neutral = isNeutral(t);
                   return (
-                    <li key={t.id} className="transition-colors hover:bg-muted/40">
-                      <button type="button" onClick={() => setEditingId(t.id)} aria-describedby={`source-${t.id}`} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
+                    <li key={rowKey(t)} className="transition-colors hover:bg-muted/40">
+                      <button type="button" onClick={() => { review.clearError(); setEditingId(rowKey(t)); }} aria-describedby={`source-${encodeURIComponent(rowKey(t))}`} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
                         className={cn("flex w-full items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", "px-4 active:bg-muted/60")}>
                         <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{txnName(t, zh)}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
-                          <span id={`source-${t.id}`} className="block break-words text-xs text-muted-foreground">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
+                          <span className="block truncate text-sm font-medium">{txnName(t, zh)}{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
+                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="block break-words text-xs text-muted-foreground">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
                         <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground",
                           "font-semibold", t.amount_cents > 0 && !neutral && "text-positive")}>{t.amount_cents > 0 ? "+" : t.amount_cents < 0 ? "−" : ""}{money(Math.abs(t.amount_cents), t.currency || cur, true)}</span>
@@ -319,8 +329,12 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
         })}
         {rows.length > limit && <div className={"p-1 text-center"}><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>{L("Show more", "显示更多")}</Button></div>}
       </div>
-      <TxnSheet t={editing} d={d} onClose={() => { setEditingId(null); onCloseTxn?.(); }} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} onAsk={onAsk}
-        onSearch={(text) => { setQ(text); setBank(ALL); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+      <TxnSheet reviewAction={editing && review.enabled && review.key(editing) && <div className="mt-3 space-y-1 text-left">
+        <Button size="sm" variant="outline" disabled={review.busy} onClick={() => review.toggle(editing)}>{review.busy ? L("Saving…", "保存中…") : review.reviewed(editing) ? L("Mark unreviewed", "标为未核对") : L("Mark reviewed", "标为已核对")}</Button>
+        {editing.pending && <p className="text-xs text-muted-foreground">{L("When this posts, it will need review again.", "入账后需重新核对。")}</p>}
+        {review.failed && <p role="alert" className="text-xs">{L("Couldn’t save the review. Refresh and try again.", "未能保存核对记录，请刷新后重试。")}</p>}
+      </div>} t={editing} d={d} onClose={() => { setEditingId(null); onCloseTxn?.(); }} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} onAsk={onAsk}
+        onSearch={(text) => { setOnlyUnreviewed(false); setQ(text); setBank(ALL); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
     </div>
   );
 }

@@ -33,7 +33,8 @@ export function merchantInfo(name: string, logo?: string | null): Promise<Mercha
 
 /** One transaction, opened: who the merchant is, how to reach them or manage the subscription, what you usually spend there,
  *  and what you can do about it. */
-export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAsk, onSearch }: {
+export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, onSignUp, onAsk, onSearch }: {
+  reviewAction?: React.ReactNode;
   t: Txn | null; d: Overview; onClose: () => void; onSignUp: (reason?: string) => void; onAsk?: (q: string) => void; onSearch: (q: string) => void;
   onEdit?: (e: Edit) => Promise<void>; onRule?: (r: Rule) => Promise<void>;
 }) {
@@ -96,6 +97,7 @@ export default function TxnSheet({ t, d, onClose, onEdit, onRule, onSignUp, onAs
               </div>
               {(t as Txn & { note?: string }).note && !flagged && <p className="mt-2 text-sm text-muted-foreground">“{(t as Txn & { note?: string }).note}”</p>}
               <p className="mt-2 text-xs text-muted-foreground">{L("On your statement:", "账单上显示：")} {t.name}</p>
+              {reviewAction}
             </BS.Header>
 
             <div className="space-y-6 px-6 py-6">

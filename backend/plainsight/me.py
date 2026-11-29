@@ -4,6 +4,8 @@ lifts all three.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import time
 from datetime import date, timedelta
 
@@ -40,7 +42,7 @@ def is_plus(u: dict) -> bool:
 def _meta(row: dict) -> dict:
     """The connection metadata the overview expects, without the access token."""
     i = row["institution"]
-    return {"i": i["id"], "inst": i.get("plaid_id"), "n": i["name"], "c": i.get("color"), "w": i.get("website"), "s": i.get("synthetic", False)}
+    return {"item_id": row["id"], "i": i["id"], "inst": i.get("plaid_id"), "n": i["name"], "c": i.get("color"), "w": i.get("website"), "s": i.get("synthetic", False)}
 
 
 def sync_item(row: dict) -> dict:
@@ -121,6 +123,13 @@ def build(u: dict) -> dict:
                 "card_profile": cards.clean_profile(prefs.get("card_profile"))}
     o = plaid_overview(fetched, edit=lambda rows: apply_edits(rows, prefs), settings=settings, limit_key=u["id"]) if fetched else \
         overview.build([], [], [], "USD", clock.today(), settings=settings)
+    # Look up only the visible ledger window, not a member's lifetime of marks.
+    keys = [t["review_key"] for t in o["transactions"] if "review_key" in t]
+    review_table = store.transaction_reviews
+    reviewed = {r["key"] for r in store.all_(select(review_table.c.key).where(
+        review_table.c.user_id == u["id"], review_table.c.key.in_(keys)))} if keys else set()
+    for t in o["transactions"]:
+        t["reviewed"] = t.get("review_key") in reviewed
     for i in o.get("institutions", []):
         i.update(freshness.get(i["id"], {}))
     o["source"] = {**o.get("source", {}), "kind": "account", "env": plaid.env(),
@@ -193,6 +202,14 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
         a, t = money.from_plaid(acct_resp, raw)
         for x in a:
             x["institution_id"] = conn["i"]
+        if conn.get("item_id"):
+            currency = {acct["id"]: acct["currency"] for acct in a}
+            for row in t:
+                # Before member edits or enrichment: changes to the bank's charge need a fresh review.
+                version = [row["account_id"], row["id"], row["pending"], row["date"], row["amount_cents"],
+                           currency.get(row["account_id"]), row["name"], row["merchant"]]
+                digest = hashlib.sha256(json.dumps(version).encode()).hexdigest()
+                row["review_key"] = f"{conn['item_id']}.{digest}"
         accounts += a
         rows += t
         insts.append({**base, "accounts": len(a)})
@@ -296,8 +313,29 @@ def my_remove(item_id: str, request: Request):
             plaid.remove(vault.unseal(r["sealed"])["a"])
         except (plaid.PlaidError, vault.SealError):
             pass
-        store.run(delete(store.items).where(store.items.c.id == r["id"]))
+        store.run(delete(store.transaction_reviews).where(store.transaction_reviews.c.user_id == u["id"],
+                                                          store.transaction_reviews.c.key.startswith(r["id"] + ".")),
+                  delete(store.items).where(store.items.c.id == r["id"]))
     return build(u)
+
+
+class TransactionReview(BaseModel):
+    key: str = Field(pattern=r"^[a-f0-9-]{36}\.[a-f0-9]{64}$", max_length=101)
+    reviewed: bool = Field(strict=True)
+
+
+@router.post("/api/me/transaction-review")
+def my_transaction_review(req: TransactionReview, request: Request):
+    u = _user(request)
+    if not u:
+        return error(401, "signed_out", "Sign in first.")
+    o = build(u)
+    t = next((t for t in o["transactions"] if t.get("review_key") == req.key), None)
+    if not t:
+        return error(404, "transaction_changed", "This transaction is no longer in your ledger. Refresh to see the latest version.")
+    store.set_transaction_review(u["id"], req.key, req.reviewed)
+    t["reviewed"] = req.reviewed
+    return o
 
 
 class Prefs(BaseModel):

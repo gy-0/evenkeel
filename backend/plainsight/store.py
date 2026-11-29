@@ -68,6 +68,12 @@ prefs = Table("ps_prefs", meta,
     Column("user_id", String(36), primary_key=True),
     Column("data", JSON, nullable=False),                 # hidden recurring, transaction edits, rules, goals, settings
 )
+# One explicit mark per version of a bank row. Unlike the prefs JSON blob,
+# independent writes from two devices cannot overwrite each other.
+transaction_reviews = Table("ps_transaction_reviews", meta,
+    Column("user_id", String(36), primary_key=True),
+    Column("key", String(101), primary_key=True),
+)
 notifications = Table("ps_notifications", meta,
     Column("id", String(36), primary_key=True),
     Column("user_id", String(36), nullable=False, index=True),
@@ -267,6 +273,15 @@ def set_prefs(user_id: str, data: dict) -> None:
             c.execute(insert(prefs).values(user_id=user_id, data=data))
 
 
+def set_transaction_review(user_id: str, key: str, reviewed: bool) -> None:
+    with engine().begin() as c:
+        if reviewed:
+            ins = pg_insert if c.dialect.name == "postgresql" else sqlite_insert
+            c.execute(ins(transaction_reviews).values(user_id=user_id, key=key).on_conflict_do_nothing())
+        else:
+            c.execute(delete(transaction_reviews).where(transaction_reviews.c.user_id == user_id, transaction_reviews.c.key == key))
+
+
 def delete_user(user_id: str) -> None:
-    run(*[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, items, prefs, notifications, push_subs, usage)],
+    run(*[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, items, prefs, transaction_reviews, notifications, push_subs, usage)],
         delete(users).where(users.c.id == user_id))
