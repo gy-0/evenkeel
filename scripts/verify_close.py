@@ -33,6 +33,7 @@ def verify(origin):
         body = {'persona_id': persona, 'month': period}
         with get('/api/month-close', body) as r: view = json.load(r)
         assert view['source'] == 'demo' and view['month'] == period and view['as_of'] == today.isoformat()
+        assert view['period_state'] == 'past'
         assert view['rows'] and currency in {g['currency'] for g in view['currencies']}
         with get('/api/month-close/export', body) as r:
             assert r.headers.get_content_type() == 'application/zip' and 'no-store' in r.headers['Cache-Control']
@@ -45,6 +46,13 @@ def verify(origin):
                     assert sum(n for n in posted if n > 0) == g['posted_in_cents']
                     assert -sum(n for n in posted if n < 0) == g['posted_out_cents']
         print(f'{persona}: {period}, synthetic {currency} close matched the exported ledger')
+    current = {'persona_id': 'maya', 'month': today.strftime('%Y-%m')}
+    with get('/api/month-close', current) as r:
+        assert json.load(r)['period_state'] == 'month_to_date'
+    with get('/api/month-close/export', current) as r, ZipFile(BytesIO(r.read())) as z:
+        assert b'Month to date.' in z.read('summary.html')
+        assert all(row['period_state'] == 'month_to_date' for row in csv.DictReader(StringIO(z.read('ledger.csv').decode('utf-8-sig'))))
+    print('Current month marked unfinished in the screen data and archive.')
     print('Private routes rejected anonymous access. No real bank or purchase was used.')
 
 
