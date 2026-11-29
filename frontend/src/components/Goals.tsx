@@ -28,7 +28,7 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
     </span>
   );
   return (
-    <div className={cn("space-y-5", className)}>
+    <div className={cn("space-y-5", className)} data-testid="goals">
       {goals.length === 0 && (
         <BlurFade>
           <section className="relative overflow-hidden rounded-3xl bg-card p-6 [box-shadow:var(--shadow-card)]">
@@ -59,7 +59,7 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
                       <p className="tnum text-sm text-muted-foreground"><b className="font-semibold text-foreground">{money(g.spent_cents, cur)}</b> {zh ? "/" : "of"} {money(g.cents, cur)}</p>
                     </div>
                     {onRemove && <button type="button" onClick={() => onRemove(i)} aria-label={zh ? `删除 ${catName(g.label, zh)} 目标` : `Remove ${catName(g.label, zh)} goal`}
-                      className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X className="size-4" /></button>}
+                      className="hit-expand grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X className="size-4" /></button>}
                   </div>
                   <div className="relative mt-4 h-1.5 rounded-full bg-muted">
                     <div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: color }} />
@@ -88,7 +88,7 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
                       <span className="block truncate text-sm font-semibold">{catName(s.label, zh)}</span>
                       <span className="tnum mt-0.5 block text-xs text-muted-foreground">{money(s.cents, cur)}{zh ? "/月" : "/mo"}</span>
                     </span>
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-foreground transition-colors group-hover:bg-foreground group-hover:text-background"><Plus className="size-4" /></span>
+                    <span className="hit-expand grid size-8 shrink-0 place-items-center rounded-full bg-muted text-foreground transition-colors group-hover:bg-foreground group-hover:text-background"><Plus className="size-4" /></span>
                   </button>
                 </li>
               ))}

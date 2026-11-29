@@ -7,6 +7,11 @@ import "./index.css";
 
 rememberLinkLang();
 
+/* A deploy retires every hashed chunk; a tab open since before it then fails its next lazy import with a 404
+   and the page would hang on a half-loaded shell forever. Vite signals exactly this on window — reloading
+   picks up the fresh manifest and the new chunks with it. */
+window.addEventListener("vite:preloadError", () => window.location.reload());
+
 const Legal = lazy(() => import("./pages/Legal"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 // The matcher is the front door every shared link walks through — a 14KB chunk behind a lazy boundary costs

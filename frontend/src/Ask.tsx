@@ -1,4 +1,5 @@
 import { EASE_OUT } from "@/lib/motion";
+import { useScrollFade } from "@/useScrollFade";
 import { BRAND } from "@/brand";
 import { track } from "@/analytics";
 import { goPlus } from "@/plus";
@@ -42,8 +43,10 @@ type Turn = { id: number; question: string; state: "loading" | "done" | "error";
 const examplesFor = (cur: string) => {
   const d = symbol(cur);
   return [
-    `Should I spend ${d}200 on dinner this week?`,
-    `Can I afford a ${d}1,199 iPhone right now?`,
+    // short questions first: the typewriter loops these in a 266px-wide input, and a sentence that never
+    // finishes reads as broken rather than alive — the longer ones still appear as chips below
+    "How am I doing financially?",
+    `Can I afford a ${d}1,199 iPhone?`,
     "How am I doing financially?",
     "What am I paying for subscriptions?",
     "How can I save more each month?",
@@ -95,6 +98,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
     () => (zh ? ASK_EXAMPLES_ZH.map((x) => x.replace(/\$(?=\d)/g, symbol(cur))) : examplesFor(cur)),
     [zh, cur],
   );
+  const chipsFade = useScrollFade<HTMLDivElement>();
   const [q, setQ] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -226,7 +230,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 
       <div className={cn("relative space-y-3 px-4 pb-5 pt-4 sm:px-6 sm:pb-6", slim && "max-sm:space-y-2 max-sm:px-0 max-sm:pb-2 max-sm:pt-2")}>
         {chips.length > 0 && (
-          <div className={cn("chips flex items-center gap-2", (page && turns.length === 0) || slim ? "-mx-4 flex-nowrap overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" : "flex-wrap")}>
+          <div ref={chipsFade.ref} className={cn("chips flex items-center gap-2", chipsFade.fadeClass, (page && turns.length === 0) || slim ? "-mx-4 flex-nowrap overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" : "flex-wrap")}>
             {turns.length > 0 && <span className={cn("text-xs text-muted-foreground", slim && "max-sm:hidden")}>{zh ? "接着问" : "Ask next"}</span>}
             {chips.map((s) => (
               <button key={s} onClick={() => ask(s)}

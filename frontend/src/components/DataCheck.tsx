@@ -68,11 +68,15 @@ export default function DataCheck({ d, zh }: { d: Overview; zh: boolean }) {
           <div>
             <p className="mb-2 text-sm font-medium">{L("Missing a website or logo, by spend", "缺官网或 logo 的商户（按花费排序）")}</p>
             <ul className="divide-y rounded-xl border">
+              {/* two lines per row: the whole point of this list is recognising the merchant, so the name
+                  gets the first line to itself and the missing-data badges move below it */}
               {r.missing.slice(0, 12).map((m) => (
                 <li key={m.name} className="flex items-center gap-3 px-3 py-2.5 text-sm">
                   <MerchantLogo name={m.name} logo={m.logo} size="sm" />
-                  <span className="min-w-0 flex-1 truncate">{m.name}</span>
-                  <span className={cn("shrink-0 text-xs", m.site ? "text-muted-foreground" : "text-[var(--negative,#df1b41)]")}>{m.site ? "" : L("no website", "无官网")}{!m.site && !m.logo ? " · " : ""}{m.logo ? "" : L("no logo", "无 logo")}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{m.name}</span>
+                    <span className={cn("mt-0.5 block text-xs", m.site ? "text-muted-foreground" : "text-[var(--negative,#df1b41)]")}>{m.site ? "" : L("no website", "无官网")}{!m.site && !m.logo ? " · " : ""}{m.logo ? "" : L("no logo", "无 logo")}</span>
+                  </span>
                   <span className="tnum w-20 shrink-0 text-right text-xs text-muted-foreground">{money(m.out, d.currency)}</span>
                 </li>
               ))}

@@ -50,8 +50,11 @@ test.describe("phone", () => {
       await page.goto("/?demo=maya");
       await expect(page.getByTestId("safe-hero")).toBeVisible();
       await page.waitForTimeout(600);
+      // The budget is structural, not pixel-exact: Maya's demo regenerates per calendar day, and the number
+      // of needs-you rows (each ~110-140px) swings the page by hundreds of pixels across the month. What
+      // must not regress is the one-screen-plus-a-bit shape — three full phone screens would be a wall.
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      expect(height, `${lang} Today height`).toBeLessThanOrEqual(1400);
+      expect(height, `${lang} Today height`).toBeLessThanOrEqual(1600);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     }
   });

@@ -161,8 +161,10 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                   className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] p-1.5 text-left transition-colors hover:bg-foreground/[0.04]", inMe && "bg-foreground/[0.05]")}>
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/[0.07] text-sm font-semibold text-foreground">{initial}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{sourceLabel}</span>
-                    {sourceNote && <span className="block truncate text-xs text-muted-foreground">{sourceNote}</span>}
+                    {/* who this is carries the whole demo's empathy — "Diego, delivery rider" truncated to
+                        "delivery ride…" reads as a typo, so the name gets two lines before any clamping */}
+                    <span className="block text-sm font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">{sourceLabel}</span>
+                    {sourceNote && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{sourceNote}</span>}
                   </span>
                   <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
                 </button>

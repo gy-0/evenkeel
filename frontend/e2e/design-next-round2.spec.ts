@@ -105,7 +105,9 @@ test("goals (next): an empty state that invites a goal, and a tapped suggestion 
   await expect(page.getByRole("button", { name: "Ask for a goal" })).toBeVisible();
   await page.getByRole("button", { name: /Food & drink/ }).click();
   await expect(page.getByRole("button", { name: "Remove Food & drink goal" })).toBeVisible();
-  await expect(page.getByText(/On track|On pace for|Over by/).first()).toBeVisible();
+  // several goal states can exist at once since goals moved into the "on track" view with credit — .first()
+  // can land on a hidden duplicate, so assert within the goals region instead
+  await expect(page.getByTestId("goals").getByText(/On track|On pace for|Over by/).first()).toBeVisible();
 });
 
 test("cushion & taxes (next): settings sit in cards and the slider still moves the number", async ({ page }) => {

@@ -1,4 +1,5 @@
 import { EASE_OUT } from "@/lib/motion";
+import { useScrollFade } from "@/useScrollFade";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Landmark, Percent, Repeat2, Share2 } from "lucide-react";
@@ -26,6 +27,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
   onCategory: (catName: string) => void;
   onSearchTxn: (query: string) => void;
 }) {
+  const monthFade = useScrollFade<HTMLDivElement>();
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const cur = d.currency;
@@ -75,7 +77,7 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
       />
 
       {/* Month chips */}
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label={zh ? "选择月份" : "Select month"}>
+      <div ref={monthFade.ref} className={cn("-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden", monthFade.fadeClass)} role="group" aria-label={zh ? "选择月份" : "Select month"}>
         {months.map((m, idx) => (
           <button
             key={m.month}

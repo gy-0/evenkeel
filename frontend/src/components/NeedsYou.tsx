@@ -110,7 +110,7 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
                     : <div className="flex items-start gap-3.5 px-5 py-4 pr-12">{body}</div>}
                   </motion.div>
                   <button type="button" onClick={() => dismiss(a.key)} aria-label={zh ? `忽略：${a.title}` : `Dismiss ${a.title}`}
-                    className="absolute right-3 top-3.5 grid size-7 place-items-center rounded-full text-muted-foreground/50 transition-colors hover:bg-muted hover:text-foreground">
+                    className="hit-expand absolute right-3 top-3.5 grid size-7 place-items-center rounded-full text-muted-foreground/50 transition-colors hover:bg-muted hover:text-foreground">
                     <X className="size-3.5" />
                   </button>
                 </motion.li>

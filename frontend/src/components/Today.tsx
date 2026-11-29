@@ -1,4 +1,5 @@
 import { EASE_OUT } from "@/lib/motion";
+import { useScrollFade } from "@/useScrollFade";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, CreditCard , ArrowDownLeft } from "lucide-react";
@@ -99,6 +100,7 @@ export function useSheetSide(): "right" | "bottom" {
 
 /** The next two weeks as a ribbon: each day, what leaves and what arrives, under a line of the cash you'll have. */
 export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh: boolean; onBills: () => void; onBill?: (label: string) => void; onCard?: () => void }) {
+  const ribbonFade = useScrollFade<HTMLDivElement>();
   const days = (d.forecast?.days ?? []).slice(0, 14);
   if (days.length < 7) return null;
   const cur = d.currency;
@@ -127,7 +129,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
         </p>
       </div>
       {/* Wide enough that "−$1,850" always fits its day; on a phone the ribbon scrolls sideways instead of squeezing. */}
-      <div className="-mx-4 overflow-x-auto overscroll-x-contain px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" data-testid="ribbon-scroll">
+      <div ref={ribbonFade.ref} className={cn("-mx-4 overflow-x-auto overscroll-x-contain px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden", ribbonFade.fadeClass)} data-testid="ribbon-scroll">
         <div className="relative min-w-[868px] rounded-2xl border bg-card">
           <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-x-0 top-[52px] h-12 w-full" preserveAspectRatio="none" aria-hidden="true">
             <motion.path d={path} fill="none" stroke="var(--color-emerald-500)" style={{ stroke: "var(--ribbon-line, #10b981)" }} strokeOpacity="0.55" strokeWidth="1.6" vectorEffect="non-scaling-stroke"

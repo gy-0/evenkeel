@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useScrollFade } from "@/useScrollFade";
 import { Download, Search, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Overview, Txn } from "@/api";
@@ -85,6 +86,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
 }) {
   const cur = d.currency;
   const { zh, L } = useLang();
+  const chipFade = useScrollFade<HTMLDivElement>();
   const [editing, setEditing] = useState<Txn | null>(null);
   const [q, setQ] = useState(initialQuery ?? "");
   const [cat, setCat] = useState(initialCategory ?? ALL);
@@ -234,7 +236,7 @@ export default function Activity({ d, initialAccount, initialQuery, initialCateg
         </div>
       )}
       {/* Quick filter chips */}
-      <div className="-mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label={L("Quick transaction filters", "快速筛选")}>
+      <div ref={chipFade.ref} className={cn("-mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden", chipFade.fadeClass)} role="group" aria-label={L("Quick transaction filters", "快速筛选")}>
         {KIND_CHIPS.map((c) => (
           <button
             key={c.id}

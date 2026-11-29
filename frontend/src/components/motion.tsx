@@ -17,11 +17,15 @@ const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(p
  * A money figure that counts up into place, like Stripe's live GDP counter.
  * Screen readers always get the final value; intermediate frames are decorative.
  */
+/* View switches remount every figure, and a ref dies with the component — so the roll-from-zero replayed
+   on every tab hop and rapid switching read as constant flicker. The last settled value is kept per-string
+   at module level instead: a remount with the same value simply appears at it, while a genuinely changed
+   figure still animates from where the person last saw it. */
+const settledValues = new Map<string, number>();
+
 export function Odometer({ value, instant = false, className }: { value: string; instant?: boolean; className?: string }) {
   const [shown, setShown] = useState(value);
-  // The last numeric value actually displayed, so a change animates from where the
-  // number really is — never restarting from zero. First mount still rolls up from nothing.
-  const last = useRef<number | null>(null);
+  const last = useRef<number | null>(settledValues.get(value) ?? null);
   useEffect(() => {
     const parsed = value.match(/^([^0-9+\-−]*)([+\-−]?)([\d,]+(?:\.\d+)?)(.*)$/);
     if (!parsed || reduced()) { setShown(value); return; }
@@ -29,16 +33,17 @@ export function Odometer({ value, instant = false, className }: { value: string;
     const target = Number(number.replace(/,/g, "")) * (sign === "-" || sign === "−" ? -1 : 1);
     const decimals = number.includes(".") ? number.split(".")[1].length : 0;
     const format = (n: number) => prefix + (n < 0 ? "−" : sign === "+" ? "+" : "") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
-    if (instant) { setShown(value); last.current = target; return; }
+    if (instant) { setShown(value); last.current = target; settledValues.set(value, target); return; }
+    if (last.current === null && settledValues.has(value)) { setShown(value); last.current = target; return; }
     const from = last.current ?? 0;
-    if (from === target) { setShown(value); return; }
+    if (from === target) { setShown(value); settledValues.set(value, target); return; }
     let raf = 0;
     const start = performance.now(), ms = 760;
     const step = (now: number) => {
       const k = Math.min(1, (now - start) / ms), eased = 1 - Math.pow(1 - k, 4);
       const v = from + (target - from) * eased;
       setShown(format(v));
-      if (k < 1) raf = requestAnimationFrame(step); else { setShown(value); last.current = target; }
+      if (k < 1) raf = requestAnimationFrame(step); else { setShown(value); last.current = target; settledValues.set(value, target); }
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);

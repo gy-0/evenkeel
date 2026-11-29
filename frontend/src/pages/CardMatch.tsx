@@ -263,7 +263,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                     <li key={c.id} className={cn("flex items-center gap-3.5 px-4 py-3.5 sm:px-5", (c.ineligible?.length ?? 0) > 0 && "opacity-55")}>
                       <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-medium">
+                        <p className="text-[15px] font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">
                           <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="hover:underline underline-offset-2">{c.name}</a>
                           {c.id === out.best_no_fee && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "最佳免年费" : "best no-fee"}</span>}
                           {c.ineligible?.includes("income") && <span className="ml-2 text-[11px] text-[var(--warning)]">{zh ? "收入要求未达" : "income requirement"}</span>}

@@ -284,11 +284,22 @@
    so there is never a hard edge — least of all on a phone, where the card spans the screen and a clipped
    rainbow read as two vertical seams. */
 .ask-aurora { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .5s; }
+/* the wash must reach true zero before the card's own edge, or the clip line is visible no matter how soft
+   the blur: on a phone the horizontal edge sits at 47% of the ellipse radius, so the old transparent-at-74%
+   mask still held 54% ink there and the seam was geometrically guaranteed. Zero by 38% keeps a comfortable
+   margin on every aspect ratio, at the cost of a slightly tighter bloom — the colour still bleeds to the
+   corners because the blur spreads past the mask's own falloff. */
 .ask-aurora::before { content: ""; position: absolute; inset: -42%; filter: blur(70px); opacity: .2;
   background: conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399); animation: ask-spin 7s linear infinite;
-  mask-image: radial-gradient(ellipse 58% 54% at 50% 50%, black 24%, transparent 74%);
-  -webkit-mask-image: radial-gradient(ellipse 58% 54% at 50% 50%, black 24%, transparent 74%); }
+  mask-image: radial-gradient(ellipse 58% 54% at 50% 50%, black 8%, transparent 38%);
+  -webkit-mask-image: radial-gradient(ellipse 58% 54% at 50% 50%, black 8%, transparent 38%); }
 .ask-aurora.on { opacity: 1; }
+
+/* Small visual targets still get a 44px touch area: an invisible pseudo-element stretches the hit zone
+   past the drawn button, the way Apple's own small nav buttons cheat their way to the HIG minimum.
+   Applied to icon buttons, dismiss crosses and chip rows; never to dense text rows where overlap matters. */
+.hit-expand { position: relative; }
+.hit-expand::after { content: ""; position: absolute; inset: -8px; }
 
 /* Chinese landing page: Instrument Serif has no Chinese glyphs, so display type uses the system's Chinese sans. */
 .lang-zh .font-display { font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "PingFang SC", serif; letter-spacing: -0.01em; }
@@ -302,7 +313,11 @@
 @utility kicker { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted-foreground); }
 
 /* A slider with a filled track and a raised thumb. Set --fill to the value's percentage. */
-.range-next { height: 8px; background: linear-gradient(to right, #10b981 var(--fill, 0%), var(--muted) var(--fill, 0%)); }
+/* the drawn track stays 8px slim, but a transparent border stretches the input's own box to 32px so a thumb
+   drag starts from a forgiving touch target — the border is hit-testable yet invisible, unlike a margin,
+   which would push the layout apart */
+.range-next { height: 8px; background: linear-gradient(to right, #10b981 var(--fill, 0%), var(--muted) var(--fill, 0%));
+  border-block: 12px solid transparent; background-clip: padding-box; box-sizing: content-box; margin-block: -12px; }
 .range-next::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 9999px; background: #fff;
   border: 0; box-shadow: 0 0 0 1px rgba(10,37,64,.08), 0 4px 10px -2px rgba(10,37,64,.3), inset 0 0 0 6px #10b981; transition: transform .15s; }
 .range-next:active::-webkit-slider-thumb { transform: scale(1.12); }
