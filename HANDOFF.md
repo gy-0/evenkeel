@@ -29,6 +29,20 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 - **Test honesty**: the sabbatical test used to pass by matching the word "gap" in a slider label — rewritten to assert the honest divergence; commission tests now pin the true zero-commission disclosure; mobile-smoke waits on content with expect.poll instead of racing a fixed 700ms.
 - `CountrySwitch` extracted (the US/CA switch was duplicated across CardBest/CardMatch — the architecture test caught it).
 
+
+### Shipped in the 06:00–07:00 visual batch (live, dpl_6VB3412fYWN1q5GtykZYGbR598df)
+
+- **Two-week forecast redrawn as water and buoys** (`02c1675`, subagent dayribbon): absolute-scale water surface (no min-max lying), 1px dashed safety threshold with negative tint only where the surface truly dips, events ride the surface as sized buoys (income green, out ink, estimated dashed ring), lowest point carries a cents-exact flag, mobile shows 7 days with ProgressiveBlur on the 8th, net in/out as proportional bars. ProgressiveBlur gained right/left directions.
+- **Credit-utilization severity escalates** (`1b18c2d`, subagent utilarc): four tiers instead of one amber — ink <30%, warning 30–50%, negative ≥50%; the 50% tick added; "0–10% Best" legend no longer green (green is only money-in).
+- **Net worth scale reads as eating** (`1b46b03`): the composition bar no longer stacks assets+debts to a fake 100%. The full length is everything owned, debts consume from the right, and the surviving asset stretch IS the net worth, with tick and label at the boundary. `accounts.spec.ts` pins it.
+- **Money-flow bar greys told apart by texture** (`23e841f`): essentials solid ink, flexible hatched, taxes dotted; percentages inline in segments ≥8%.
+- **Small-base percentages no longer speak** (`dcc1afa`): climbing out of the red stops reading "+1,240%"; the percentage joins the absolute change only when the base is solidly positive.
+- **The method line stops promising no affiliate links** (`9e45916`): referral links are the planned revenue; the line now says the per-card math never changes and any fee is disclosed on the card page. Regression test pins the denial can't return.
+- **Newcomers can declare it** (`27cb276`): "I'm new to this country" checkbox on the public matcher; excellent-file newcomers get the starting-cards answer that credit-tier chips alone couldn't give.
+- **Monthly caps bind monthly** (`5888a0d`): cap_cadence "month" entries simulate uniform monthly spending against the per-month cap instead of annualizing (Cobalt, BMO pair, National Bank etc). Two exact-cent tests pin it.
+
+**Deferred (documented)**: MorphingDialog for buoy details (in-place expansion kept); buoy ProgressiveBlur is secondary. Mobile transaction account lines still truncate long bank names at small width (mask digits are gone; bank prefix could drop further). Full-suite parallel runs flake 1-4 random tests per round (shared-server load, passes in isolation — documented class).
+
 ### Shipped in `dfb704a` (committed, awaiting deploy)
 
 - **Reason lines carry their cap**: "your groceries spending earns 6%, up to $500/month" — the headline rate ends at the cap and the sentence now says so, both languages. `value_card`'s by_bucket rows carry `cap_annual_cents` when the household's pace runs past it.
