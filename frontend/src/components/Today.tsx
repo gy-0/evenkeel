@@ -1,7 +1,7 @@
 import { EASE_OUT } from "@/lib/motion";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, CreditCard } from "lucide-react";
+import { ArrowRight, CreditCard , ArrowDownLeft } from "lucide-react";
 import type { Overview, SafeToSpend } from "@/api";
 import MerchantLogo from "./MerchantLogo";
 import { Button } from "@/components/ui/button";
@@ -154,7 +154,11 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
                           className="flex w-full flex-col items-center gap-0.5 rounded-lg py-1 transition-colors enabled:hover:bg-muted">
                           {e.kind === "card_payment"
                             ? <span className="grid size-6 place-items-center rounded-full bg-muted text-foreground/70" title={zh ? "信用卡还款" : "Card payment"}><CreditCard className="size-3.5" strokeWidth={1.75} /></span>
-                            : <MerchantLogo name={e.label} logo={e.logo} size="sm" className={cn("size-6 text-[9px]", e.assumed && "opacity-70")} />}
+                            : e.kind === "income"
+                              /* Money in wears the one green: an income event is not a merchant, so no random
+                                 brand-hash tile arguing with the green amount beneath it. */
+                              ? <span className="grid size-6 place-items-center rounded-full bg-[var(--positive)]/15 text-[var(--positive)]" title={zh ? "进账" : "Income"}><ArrowDownLeft className="size-3.5" strokeWidth={2} /></span>
+                              : <MerchantLogo name={e.label} logo={e.logo} size="sm" className={cn("size-6 text-[9px]", e.assumed && "opacity-70")} />}
                           <span data-amount className={cn("tnum whitespace-nowrap text-[11px] leading-none tracking-[-0.01em]", e.cents > 0 ? "font-medium text-positive" : "text-foreground/80", e.assumed && "italic opacity-75")}>
                             {e.cents > 0 ? "+" : "−"}{whole(Math.abs(e.cents))}{e.assumed ? "*" : ""}
                           </span>

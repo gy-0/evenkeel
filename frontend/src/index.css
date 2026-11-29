@@ -201,7 +201,7 @@
 .ask-glow::before {
   content: ""; position: absolute; inset: -1.5px; border-radius: inherit; z-index: -1;
   background: conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399);
-  animation: ask-spin 6s linear infinite; opacity: .55; transition: opacity .3s;
+  animation: ask-spin 6s linear infinite; opacity: .38; transition: opacity .3s;
 }
 .ask-glow::after {
   /* The haze stays close: at -10px + 18px blur it washed a third of a phone screen in rainbow and fought

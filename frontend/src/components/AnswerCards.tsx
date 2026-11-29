@@ -173,7 +173,9 @@ function Meter({ c, live, zh }: { c: Extract<Card, { type: "meter" }>; live: boo
   );
 }
 
-const SPLIT = ["bg-foreground", "bg-foreground/45", "bg-positive", "bg-foreground/20"];
+/* Categorical data wears the data palette (owner 2026-11-28): the whole point of a split is that the
+   parts are different things — four shades of one ink said the opposite. */
+const SPLIT = ["bg-[var(--chart-1)]", "bg-[var(--chart-2)]", "bg-[var(--chart-5)]", "bg-[var(--chart-3)]"];
 function Split({ c, cur, live, zh }: { c: Extract<Card, { type: "split" }>; cur: string; live: boolean; zh: boolean }) {
   const sum = Math.max(c.parts.reduce((s, p) => s + Math.max(0, p.cents), 0), c.total, 1);
   return (
