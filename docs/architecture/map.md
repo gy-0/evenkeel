@@ -28,6 +28,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `api.ts` | the wire contract (types for every response) and the request helpers; with `auth.ts` (passkeys) and `analytics.ts` (its own endpoint), the only code that calls `fetch` |
 | `useScrollFade.ts` | watches a horizontal scroller and reports which edges can scroll further, driving the .fade-l/.fade-r masks — hidden-scrollbar rows always signal more content |
 | `pages/` · `components/` | one file per destination section; product components, `components/ui/` shadcn primitives, `components/fx/` motion primitives (adapted from MIT libraries, credited in each file). The overview comes from `App`; a panel may load its own small data (settings, notifications, a merchant's details) through `api.ts` |
+| `lib/billCalendar.ts` | Private, local iCalendar export of predicted bill days. |
 | `format.ts` · `lib/zh.ts` | money (`symbol`, `money`, `compact`) and dates as text; category names in Chinese (matched to the backend by a test); Chinese for data values such as cadences and account types (cadences matched to the backend by a test) |
 | `i18n.ts` · `copy.ts` | the interface language; the landing page's copy |
 | `cardlib.ts` | the card-terms wire shape and the bilingual bucket/tier labels every card surface shares — detail and versus never drift apart on what a tier is called |

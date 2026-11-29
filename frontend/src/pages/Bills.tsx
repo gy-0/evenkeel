@@ -1,3 +1,4 @@
+import { downloadBillCalendar } from "@/lib/billCalendar";
 import { BRAND } from "@/brand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, CalendarDays, Check, EllipsisVertical, EyeOff, Phone, RotateCcw, Scissors, Search, TrendingUp, X } from "lucide-react";
@@ -182,6 +183,10 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
           ))}
         </ul>
       )}
+      {selected && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{zh ? "只导出预计扣款日期，不含商家或金额。导出后不会自动更新。" : "Export predicted dates without merchant names or amounts. The file won’t update after import."}</p>
+        <Button variant="outline" size="sm" onClick={() => downloadBillCalendar(days.filter(d => d.items.length).map(d => d.iso), zh)}><CalendarDays />{zh ? "导出账单日期" : "Export bill dates"}</Button>
+      </div>}
     </section>
   );
 }
