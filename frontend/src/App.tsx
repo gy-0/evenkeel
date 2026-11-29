@@ -473,6 +473,11 @@ export default function App() {
     }
   };
 
+  const importCsv = (text: string) => {
+    track("csv_imported");
+    return load({ kind: "csv", csv_text: text }, zh ? "正在读取文件…" : "Reading your file…");
+  };
+
   if (!data && booting) return <AppSkeleton />;
 
   // A signed-in member with no bank yet gets one clear next step, not the marketing page.
@@ -482,7 +487,7 @@ export default function App() {
         <Onboarding member={member} canLink={!!plaid?.enabled} busy={busy} connecting={connecting} error={error}
           plusInterested={plusInterest} onPlusInterest={() => { setPlusInterest(true); void savePrefs({ plus_interest: true }); }}
           onDismiss={() => setError(null)}
-          onLink={linkBank} onDemo={() => startDemo(personas[0]?.id ?? "maya")} onSignOut={doSignOut} />
+          onCsv={importCsv} onLink={linkBank} onDemo={() => startDemo(personas[0]?.id ?? "maya")} onSignOut={doSignOut} />
       </TooltipProvider>
     );
   }
@@ -493,7 +498,7 @@ export default function App() {
       <TooltipProvider>
         <Welcome personas={personas} plaid={plaid} busy={busy} error={error} onDismiss={() => setError(null)} onDemo={startDemo}
           linked={member ? 0 : saved.length} onResume={() => setAuthOpen({ mode: "signup", reason: LINK_REASON, reasonZh: LINK_REASON_ZH })} onForget={() => disconnect(true)}
-          onLink={linkBank} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={(t) => { track("csv_imported"); load({ kind: "csv", csv_text: t }, "Reading your file…"); }}
+          onLink={linkBank} onSandbox={(id, name) => addConnection({ institution_id: id }, name)} onCsv={importCsv}
           member={member} accountsOn={accountsOn} onSignIn={() => setAuthOpen({ mode: "signin" })} onSignUp={() => setAuthOpen({ mode: "signup" })} onSignOut={doSignOut} />
         {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
       </TooltipProvider>

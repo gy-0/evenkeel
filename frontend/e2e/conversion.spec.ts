@@ -48,9 +48,10 @@ test("connecting a bank narrates the wait instead of showing a bare spinner", as
   await page.getByRole("button", { name: "Switch" }).click();
   await page.getByRole("button", { name: /Link my first bank|Connect your bank/ }).first().click();
   await expect(page.getByTestId("connect-progress")).toBeVisible({ timeout: 8_000 });
-  await expect(page.getByText(/handing over accounts and balances/)).toBeVisible();
-  await expect(page.getByText(/Transactions are arriving/)).toBeVisible({ timeout: 8_000 });
-  await expect(page.getByText(/bills, subscriptions/)).toBeVisible({ timeout: 12_000 });
+  const progress = page.getByTestId("connect-progress");
+  await expect(progress).toContainText("Connecting Test Bank");
+  await expect(progress).toContainText("Keep this page open");
+  await expect(progress).toContainText("as transaction history arrives");
 });
 
 test("the Plus dead end offers a way in instead of a wall", async ({ page }) => {
