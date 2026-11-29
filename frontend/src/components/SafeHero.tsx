@@ -8,7 +8,7 @@ import { BlurFade } from "@/components/fx/BlurFade";
 import { day, money } from "@/format";
 import { provisionalNote, safeHeading, showPerDay } from "@/safe";
 import { cn } from "@/lib/utils";
-import { cushionShort } from "./Today";
+import { cushionShort, payer } from "./Today";
 
 /**
  * "Safe to spend": the number and the server figures behind it, in a card,
@@ -19,16 +19,27 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
   const when = day(s.until, false);
   const over = s.cents < 0;
   const note = provisionalNote(s, zh);
-  // The drain metaphor with the owner's colour law reconciled: data is drawn in the calm palette
-  // (owner, 2026-11-28) — but the part that is truly the household's wears the positive green, because
-  // money you can spend is money in. The set-asides sit behind it in the quieter palette seats, and the
-  // bar reads as what it is: colour you keep, then what the month has already spoken for. The legend
-  // repeats the amount only for the parts the big number doesn't already say.
+  // The drain metaphor: one thick cash bar where the three reservations peel away — bills first,
+  // then tax, then the cushion — and what remains solid IS the big number itself. Only the part that
+  // is truly the household's wears the data highlight --chart-1; the reservations are the three ink
+  // greys the Review money-flow bar already uses, so colour = yours, grey = spoken for. The legend
+  // never repeats the safe amount (the big number says it); each reservation carries its own why.
+  const bills = s.bills ?? [];
+  const biggest = [...bills].sort((a, b) => b.cents - a.cents)[0];
+  const who = biggest ? payer(biggest.merchant) : "";
+  const billWhy = !bills.length
+    ? (zh ? "按过去的规律预计" : "from their past rhythm")
+    : bills.length === 1
+      ? who
+      : (zh ? `${who}，另 ${bills.length - 1} 笔` : `${who} + ${bills.length - 1} more`);
   const parts = [
-    { key: "safe", label: zh ? "能放心花" : "Safe to spend", cents: Math.max(0, s.cents), color: "bg-[var(--positive)]", dot: "bg-[var(--positive)]", ink: false },
-    { key: "bills", label: zh ? "账单" : "for bills", cents: s.bills_cents, color: "bg-[var(--chart-3)]", dot: "bg-[var(--chart-3)]", ink: true },
-    ...(s.tax_cents > 0 ? [{ key: "tax", label: zh ? "税" : "for taxes", cents: s.tax_cents, color: "bg-[var(--chart-5)]", dot: "bg-[var(--chart-5)]", ink: true }] : []),
-    ...(s.cushion_cents > 0 ? [{ key: "cushion", label: zh ? "安全垫" : "the cushion", cents: s.cushion_cents, color: "bg-[var(--chart-2)]", dot: "bg-[var(--chart-2)]", ink: true }] : []),
+    { key: "safe", cents: Math.max(0, s.cents), color: "bg-[var(--chart-1)]", ink: false },
+    { key: "bills", cents: s.bills_cents, color: "bg-foreground/45", ink: true,
+      label: zh ? "账单" : "bills", why: billWhy },
+    ...(s.tax_cents > 0 ? [{ key: "tax", cents: s.tax_cents, color: "bg-foreground/25", ink: true,
+      label: zh ? "税" : "taxes", why: zh ? `收入的 ${s.tax_rate_pct}%` : `${s.tax_rate_pct}% of income` }] : []),
+    ...(s.cushion_cents > 0 ? [{ key: "cushion", cents: s.cushion_cents, color: "bg-foreground/12", ink: true,
+      label: zh ? "安全垫" : "cushion", why: zh ? `${s.cushion_months} 个月必需开支` : `${s.cushion_months} ${s.cushion_months === 1 ? "month" : "months"} of essentials` }] : []),
   ];
   const total = Math.max(1, parts.reduce((t, p) => t + p.cents, 0), s.cash_cents);
   return (
@@ -71,21 +82,22 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
           </div>
         ) : (
           <BlurFade delay={0.15} className="mt-5">
-            <p className="mb-2.5 text-xs font-medium text-muted-foreground">{zh ? `现在的现金 ${money(s.cash_cents, cur)}，绿色是你的` : `Your ${money(s.cash_cents, cur)} cash — green is yours`}</p>
-            <div className="flex h-3.5 items-stretch overflow-hidden rounded-full" aria-hidden="true" data-testid="safe-split-bar">
+                        <p className="mb-2.5 text-xs font-medium text-muted-foreground">{zh ? `现在的现金 ${money(s.cash_cents, cur)}，灰色已另有安排` : `Your ${money(s.cash_cents, cur)} cash — grey is already spoken for`}</p>
+            <div className="flex h-4 items-stretch gap-0.5 overflow-hidden rounded-full" aria-hidden="true" data-testid="safe-split-bar">
               {parts.filter((p) => p.cents > 0).map((p, i) => (
                 <motion.span key={p.key} className={cn("h-full first:rounded-l-full last:rounded-r-full", p.color)}
                   style={{ borderRadius: i === 0 && parts.filter((q) => q.cents > 0).length === 1 ? "999px" : undefined }}
-                  initial={{ width: reduce ? `${(p.cents / total) * 100}%` : 0 }}
-                  animate={{ width: `${(p.cents / total) * 100}%` }} transition={{ duration: 0.8, ease: EASE_OUT, delay: 0.2 + i * 0.08 }} />
+                  initial={reduce ? { width: `${(p.cents / total) * 100}%` } : p.ink ? { width: `${(p.cents / total) * 100}%`, y: "-110%", opacity: 0 } : { width: `${(p.cents / total) * 100}%` }}
+                  animate={reduce ? undefined : p.ink ? { y: 0, opacity: 1 } : undefined}
+                  transition={{ duration: 0.45, ease: EASE_OUT, delay: 0.35 + i * 0.18 }} />
               ))}
             </div>
-            <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
-              {parts.map((p) => (
-                <li key={p.key} className="min-w-0">
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={cn("size-2 shrink-0 rounded-[3px]", p.dot)} aria-hidden="true" />{p.label}</span>
-                  {/* the safe amount is already the giant number above; repeating it here taught nothing */}
-                  {p.key !== "safe" && <span className="tnum mt-0.5 block text-[15px] font-semibold">{money(p.cents, cur)}</span>}
+            <ul className="mt-3 grid gap-x-4 gap-y-2.5 sm:grid-cols-3">
+              {parts.filter((p) => p.key !== "safe").map((p) => (
+                <li key={p.key} className="min-w-0" data-legend={p.key}>
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={cn("size-2 shrink-0 rounded-[3px]", p.color)} aria-hidden="true" />{p.label}</span>
+                  <span className="tnum mt-0.5 block text-[15px] font-semibold">{money(p.cents, cur)}</span>
+                  <span className="mt-px block truncate text-xs text-muted-foreground" title={typeof p.why === "string" ? p.why : undefined}>{p.why}</span>
                 </li>
               ))}
             </ul>

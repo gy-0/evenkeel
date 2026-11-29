@@ -29,6 +29,8 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
 }) {
   const when = day(s.until, false);
   const m = (c: number) => money(c, cur, true);
+  // Squares wear the same colours as the hero bar, so the arithmetic reads as the graphic drained: ink grey = spoken for, highlight = yours.
+  const swatch: Record<string, string> = { cash: "bg-foreground/70", bills: "bg-foreground/45", tax: "bg-foreground/25", cushion: "bg-foreground/12", safe: "bg-[var(--chart-1)]" };
   const rows: { key: string; label: string; hint: string; cents: number; action?: { label: string; on: () => void } }[] = [
     { key: "cash", label: zh ? "现在能用的现金" : "Cash you can use today", hint: zh ? "支票和储蓄账户的可用余额" : "Available in checking and savings", cents: s.cash_cents },
     { key: "bills", label: zh ? `${when}前要付的账单` : `Bills due before ${when}`,
@@ -61,7 +63,7 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
               <li key={r.key} data-part={r.key} data-cents={r.cents} className="flex items-start gap-3 py-3.5">
                 <span className="tnum mt-0.5 w-4 shrink-0 text-center text-muted-foreground" aria-hidden="true">{i === 0 ? "" : "−"}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{r.label}</p>
+                  <p className="flex items-center gap-1.5 text-sm font-medium"><span className={cn("size-2 shrink-0 rounded-[3px]", swatch[r.key])} aria-hidden="true" />{r.label}</p>
                   <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{r.hint}</p>
                   {r.action && <button type="button" onClick={r.action.on} className="mt-1 text-xs font-medium text-positive underline-offset-4 hover:underline">{r.action.label} →</button>}
                 </div>
@@ -70,7 +72,7 @@ export function SafeBreakdown({ s, cur, zh, open, onOpenChange, onPlan, onBills,
             ))}
             <li data-part="safe" data-cents={s.cents} className="flex items-baseline gap-3 py-4">
               <span className="tnum w-4 shrink-0 text-center text-muted-foreground" aria-hidden="true">=</span>
-              <p className="flex-1 text-sm font-semibold">{zh ? "能放心花" : "Safe to spend"}</p>
+              <p className="flex flex-1 items-center gap-1.5 text-sm font-semibold"><span className={cn("size-2 shrink-0 rounded-[3px]", swatch.safe)} aria-hidden="true" />{zh ? "能放心花" : "Safe to spend"}</p>
               <span className={cn("figure whitespace-nowrap text-[34px]", s.cents < 0 && "text-foreground/70")}>{s.cents < 0 ? "−" : ""}{m(Math.abs(s.cents))}</span>
             </li>
           </ol>
