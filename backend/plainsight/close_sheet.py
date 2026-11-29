@@ -90,19 +90,45 @@ def _queue(p):
     return ''.join(result) + '</tbody></table></section>'
 
 
-def render(p, account_rows):
+def _saved_checks(checks):
+    if not checks:
+        return ''
+    out = [f'<section class="newpage"><h2>{bi("Saved closing balances", "已保存的期末余额")}</h2>',
+           '<p class="notes">'+bi('Each reference is a closing balance you entered for one account and date, not a total of the month’s receipts or payments.',
+                                 '每笔参考值均为您填写的单个账户在指定日期的期末余额，并非本月收支合计。')+'</p>',
+           '<p>'+bi('Difference = your closing balance minus the reconstructed estimate. A zero difference does not confirm every transaction.',
+                    '差额＝您填写的期末余额减去重建估算值。差额为零不能证明每笔流水均无误。')+'</p>']
+    for c in checks:
+        curr = c['currency']
+        out.append(f'<article class="account"><h3>{text(c["account_name"])} · {text(curr)}</h3><p>{bi("Closing date", "结账日期")}: {text(c["closing_date"])}</p><table><tbody>')
+        for en, zh, key in [('Your statement balance','您填写的对账单余额','statement_cents'), ('Estimated balance','重建的估算余额','estimate_cents'),
+                            ('Signed difference','有符号差额','variance_cents')]:
+            out.append(f'<tr><th scope="row">{bi(en,zh)}</th><td class="amount">{amount(c[key],curr)}</td></tr>')
+        out.append('</tbody></table>')
+        if c['comparison'] == 'possible_overlap':
+            out.append('<p>'+bi('Comparison withheld: linked accounts may overlap.', '已暂缓比较：关联账户可能重复。')+'</p>')
+        elif c['comparison'] == 'unavailable':
+            out.append('<p>'+bi('No reliable estimate for this date.', '此日期没有可靠的估算值。')+'</p>')
+        out.append('</article>')
+    return ''.join(out)+'</section>'
+
+
+def render(p, account_rows, checks=()):
     cov = p['coverage']
     demo = p['source'] == 'demo'
     label = bi('Synthetic sample', '模拟示例') if demo else bi('Member ledger','会员流水')
     if not demo and any(r['row_source'] == 'member_sandbox' for r in p['rows']):
         label += ' · ' + bi('Includes sandbox data', '含沙盒数据')
+    intro = (bi('Compare account activity over the same dates. Saved closing balances below are references you entered, not bank-verified balances.',
+                '请核对相同日期范围的账户流水。下方保存的期末余额由您填写，未经银行验证。') if checks else
+             bi('Compare each account with its bank statement for the same dates. This worksheet has no opening or closing balances.',
+                '请逐个账户与相同日期范围的银行对账单核对。本表不提供期初或期末余额。'))
     out = [f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Month close worksheet</title><style>{STYLE}</style></head>
 <body><aside class="printline" aria-hidden="true">{text(p['month'])} · {label}</aside><main><header><p><b>{text(BRAND)}</b><span class="tag">{label}</span></p><h1>{bi('Month close','月结核对表')}</h1>
 <p>{bi(explain.month(p['month']), explain.month(p['month'],zh=True))} · {bi('As of','截至')} {text(p['as_of'])}</p></header>
-<p class="notes">{bi('Compare each account with its bank statement for the same dates. This worksheet has no opening or closing balances.',
-'请逐个账户与相同日期范围的银行对账单核对。本表不提供期初或期末余额。')}</p>
+<p class="notes">{intro}</p>
 <p class="meta">{bi('First and last visible entries across all months','全部可见流水的起止日期')}:
 {text(cov['first_date'] or '—')} / {text(cov['last_date'] or '—')}. {bi('Unlinked accounts and missing entries are not included.', '不包含未连接账户或缺失流水。')}</p>''']
     flags = []
@@ -110,8 +136,9 @@ def render(p, account_rows):
         flags.append(bi('History window limits this view.', '此视图受历史记录范围限制。'))
     if cov['syncing']:
         flags.append(bi('A bank is still syncing.', '有银行仍在同步。'))
-    for key, en, zh in [('stale_banks','Last known data','数据可能已过期'),('missing_banks','Unavailable banks','不可用银行')]:
-        if cov[key]:
+    for key, en, zh in [('stale_banks','Last known data','数据可能已过期'),('missing_banks','Unavailable banks','不可用银行'),
+                        ('possible_overlap_banks','Possible overlap: ledger totals may count an entry twice','账户可能重复，流水合计可能重复计算')]:
+        if cov.get(key):
             flags.append(bi(en,zh)+': '+text(', '.join(cov[key])))
     flags.append(bi('Excluded this month / undated across history', '本月未计入／历史中无有效日期')+f": {text(cov['excluded_count'])} / {text(cov['undated_count'])}")
     out.append('<p class="meta">'+'<br>'.join(flags)+'</p>')
@@ -124,6 +151,7 @@ def render(p, account_rows):
         out.append('</section>')
     if not p['currencies']:
         out.append('<p>'+bi('No activity could be totalled for this month. This does not establish a zero balance.', '本月没有可汇总的流水，这不代表账户余额为零。')+'</p>')
+    out.append(_saved_checks(checks))
     out.append(_queue(p))
     out.append(f'<footer>{label} · {bi("Private worksheet","私人工作表")} · v{text(p["version"])}</footer></main></body></html>')
     return ''.join(out)

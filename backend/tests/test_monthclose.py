@@ -114,3 +114,35 @@ def test_empty_printable_retains_limits_and_identity(client):
         sheet = z.read('summary.html').decode()
         assert 'No activity could be totalled' in sheet and 'Synthetic sample' in sheet
         assert 'No visible entries were flagged' in sheet and 'opening or closing balances' in sheet
+
+
+def test_saved_balance_checks_csv_and_printable_scope():
+    p = monthclose.project([], '2026-11', date(2026,11,30), 'member',
+                           {**monthclose.coverage(), 'possible_overlap_banks':['Overlap bank']})
+    base = dict(account_name='Account 1', closing_date='2026-11-09', currency='CAD', statement_cents=-5000,
+                estimate_cents=-2500, variance_cents=-2500, comparison='difference', item_id='hidden-item')
+    p['statement_checks'] = [base, {**base, 'account_name':'Account 2', 'currency':'USD', 'estimate_cents':-5000,
+                             'variance_cents':0, 'comparison':'matches_estimate'},
+                             {**base, 'closing_date':'2026-10-09'}, {**base, 'closing_date':'2026-11-32'},
+                             {**base, 'account_name':'=Bank <redacted> · Checking (2)', 'comparison':'possible_overlap', 'mask':'4444'},
+                             {**base, 'account_name':'Account 3', 'comparison':'unavailable'},
+                             {**base, 'account_name':'Account 4', 'variance_cents':555}]
+    with ZipFile(io.BytesIO(monthclose.package(p))) as z:
+        raw = z.read('statement-checks.csv')
+        assert raw.startswith(codecs.BOM_UTF8)
+        rows = list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
+        by = {r['account_name']: r for r in rows}
+        assert len(rows) == 5 and by['Account 1']['variance_cents'] == '-2500'
+        assert by['Account 2']['variance_cents'] == '0' and by['Account 2']['currency'] == 'USD'
+        assert '=Bank &lt;redacted&gt;' in z.read('summary.html').decode()
+        for alias in ("'=Bank <redacted> · Checking (2)", 'Account 3','Account 4'):
+            assert by[alias]['statement_cents'] == '-5000' and not by[alias]['estimate_cents'] and not by[alias]['variance_cents']
+        sheet = z.read('summary.html').decode()
+        for label in ['Saved closing balances', '−C$50.00', '−C$25.00', '$0.00', 'Comparison withheld', 'Overlap bank', '流水合计可能重复计算']:
+            assert label in sheet
+        for secret in ('<redacted>', '4444', 'hidden-item', 'matches_estimate', '2026-10-09'):
+            assert secret not in sheet
+        assert b'4444' not in raw and b'hidden-item' not in raw
+    with ZipFile(io.BytesIO(monthclose.package({**p, 'source':'demo'}))) as demo:
+        assert 'statement-checks.csv' not in demo.namelist()
+        assert b'Saved closing balances' not in demo.read('summary.html') and b'50.00' not in demo.read('summary.html')

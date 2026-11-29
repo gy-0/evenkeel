@@ -101,6 +101,38 @@ def csv_bytes(fields, rows):
     return buf.getvalue().encode('utf-8-sig')
 
 
+CHECK_FIELDS = ('account_name', 'closing_date', 'currency', 'statement_cents', 'estimate_cents', 'variance_cents', 'comparison')
+
+
+def _statement_checks(p):
+    # Server projections only. Never allow demo exports to carry a member's saved reference, even on a caller error.
+    if p['source'] != 'member':
+        return []
+    checks = []
+    for row in p.get('statement_checks') or ():
+        d = row.get('closing_date')
+        if not valid_date(d) or d[:7] != p['month'] or d > p['as_of']:
+            continue
+        currency, reference = row.get('currency'), row.get('statement_cents')
+        if type(reference) is not int or not isinstance(currency, str) or not re.fullmatch('[A-Z]{3}', currency):
+            continue
+        # export_rows provides a redacted display label. Never copy the underlying item/account keys.
+        alias = row.get('account_name')
+        alias = alias if isinstance(alias, str) and alias.strip() else 'Account'
+        state = row.get('comparison')
+        estimate, delta = row.get('estimate_cents'), row.get('variance_cents')
+        if state not in ('possible_overlap', 'unavailable') and not (
+            state in ('matches_estimate', 'difference') and type(estimate) is int and type(delta) is int
+            and reference - estimate == delta and (state == 'matches_estimate') == (delta == 0)
+        ):
+            state = 'unavailable'
+        if state in ('unavailable', 'possible_overlap'):
+            estimate = delta = None
+        checks.append(dict(account_name=alias, closing_date=d, currency=currency, statement_cents=reference,
+                           estimate_cents=estimate, variance_cents=delta, comparison=state))
+    return sorted(checks, key=lambda c: (c['closing_date'], c['account_name'], c['currency']))
+
+
 def package(p):
     buf = io.BytesIO()
     label = 'synthetic demo sample' if p['source'] == 'demo' else 'member stored ledger (see row_source)'
@@ -113,14 +145,19 @@ def package(p):
             _accumulate(accounts, key, r['bucket'], r['currency'], r['amount_cents'])
     account_rows = [dict(institution=k[0], account=k[1], row_source=k[2], **g) for k, g in sorted(accounts.items())]
     with ZipFile(buf, 'w', ZIP_DEFLATED) as z:
-        z.writestr('summary.html', close_sheet.render(p, account_rows))
+        checks = _statement_checks(p)
+        z.writestr('summary.html', close_sheet.render(p, account_rows, checks))
+        if checks:
+            check_meta = {**meta, 'row_source': 'member_entered_reference'}
+            z.writestr('statement-checks.csv', csv_bytes((*check_meta, *CHECK_FIELDS),
+                       ({**check_meta, **c} for c in checks)))
         account_fields = ('institution', 'account', 'row_source', *SUMMARY)
         z.writestr('account-activity.csv', csv_bytes((*meta, *account_fields), ({**meta, **r} for r in account_rows)))
         for filename, fields, rows in [('statement-summary.csv', SUMMARY, p['currencies']), ('ledger.csv', LEDGER, p['rows'])]:
             z.writestr(filename, csv_bytes((*meta, *fields), ({**meta, **r} for r in rows)))
         z.writestr('README.txt', f'''Month close v{VERSION} | {label} | {p['month']} | As of {p['as_of']}
 This is an activity worksheet, not an official statement. Compare each account against its bank statement.
-No opening or closing balance is inferred. A quiet day does not prove that all transactions arrived.
+Activity totals do not establish opening or closing balances. A quiet day does not prove that all transactions arrived.
 Open summary.html locally to print a worksheet and enter statement totals by hand.
 Use account-activity.csv to compare gross posted receipts and payments for each bank/account label and currency.
 Amounts are integer cents in the indicated currency. No exchange rate is applied. Summary totals are magnitudes;
@@ -134,9 +171,9 @@ Sync in progress: {cov['syncing']}. Stale banks: {len(cov['stale_banks'])}. Unav
 Possible account overlap: {len(cov.get('possible_overlap_banks', []))} bank connections. If flagged, totals may count an account twice.
 若多个登录可能包含同一账户，合计可能重复计入，请与银行核对。
 Selected month excluded rows: {cov['excluded_count']}. Undated rows not assignable to any month: {cov['undated_count']}.
-Spreadsheet formula-like text is prefixed with an apostrophe. Keep these files private.
+{('Saved statement checks: statement_cents is the member-entered closing balance on closing_date. Estimate is reconstructed, not bank-certified. Signed variance = statement minus estimate, in the stated currency. Blank estimates and variances mean comparison withheld. A zero difference does not verify individual transactions.' + chr(10)) if checks else ''}Spreadsheet formula-like text is prefixed with an apostrophe. Keep these files private.
 
-月结工作表仅包括已获取的流水，不是银行对账单，也不推算期初或期末余额。
+月结工作表仅包括已获取的流水，不是银行对账单，收支合计不能证明期初或期末余额。
 请按机构、账户和币种核对已入账的收支，待入账单列。金额以分为单位；负数是支出方向。
 退款等其他入账不等于收入。转账和信用卡还款的两端分别列示，不计入收入或消费。
 请核查未分类和未计入的交易，并与银行对账单核对缺失记录。示例家庭和沙盒数据均为模拟数据。
