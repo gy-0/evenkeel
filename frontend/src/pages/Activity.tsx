@@ -62,6 +62,14 @@ const KIND_CHIPS: { id: KindFilter; label: string; zh: string }[] = [
   { id: "transfers", label: "Transfers", zh: "转账" },
 ];
 
+
+/** Mobile width can't carry the institution name, the account label AND the mask digits. The mask is the
+ *  least informative part — the bank and account type are what orient the reader — so it goes first. */
+function mobileAcctLabel(accountName: string | undefined, fallback: string | undefined): string {
+  const raw = accountName || fallback || "";
+  return raw.replace(/\s*[·•]\s*[·•]?\s*\d+\s*$/, "").replace(/\s*••\s*\S+\s*$/, "");
+}
+
 export default function Activity({ d, initialMonth, onReview, initialAccount, initialQuery, initialCategory, initialKind, initialTxnId, onCloseTxn, onEdit, onRule, onSignUp, onAsk }: {
   d: Overview; initialMonth?: string | null; onReview?: SaveReview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null; initialKind?: KindFilter | null;
   initialTxnId?: string | null; onCloseTxn?: () => void;
@@ -340,7 +348,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
                         <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{txnName(t, zh)}{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
-                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground"><span className="sm:hidden">{t.account_name || sources.get(t.account_id)?.label || L("Account unavailable", "账户未知")}</span><span className="hidden sm:inline">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}</span>{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
+                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground"><span className="sm:hidden">{mobileAcctLabel(t.account_name, sources.get(t.account_id)?.label) || L("Account unavailable", "账户未知")}</span><span className="hidden sm:inline">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}</span>{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
                         <span className={cn("tnum shrink-0 text-sm font-semibold", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</span>
                       </button>

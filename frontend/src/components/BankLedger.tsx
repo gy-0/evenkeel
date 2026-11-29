@@ -56,7 +56,8 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
           const a = accountMap.get(t.account_id), bank = a && banks.find(i => i.id === bankId(a));
           // The account name usually already carries its bank ("Total Checking" under Chase); repeat it only when it does not.
           const acctNamed = t.account_name && bank && t.account_name.toLowerCase().includes(bank.name.toLowerCase().split(" ")[0]);
-          const source = [bank && !acctNamed && bankName(bank.name), csv && zh ? "导入账户" : t.account_name].filter(Boolean).join(" · ");
+          const stripMask = (s: string) => s.replace(/\s*••\s*\S+\s*$/, "");
+          const source = [bank && !acctNamed && bankName(bank.name), csv && zh ? "导入账户" : t.account_name && stripMask(t.account_name)].filter(Boolean).join(" · ");
           return <li key={JSON.stringify([t.account_id,t.id])}><button type="button" className={row} onClick={() => onTransaction(t.id, t.account_id)}>
             <time dateTime={t.date} className="tnum w-12 shrink-0 whitespace-nowrap text-xs text-muted-foreground sm:w-14">{day(t.date,false)}</time><MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground">{source}</span></span>
             <span className="max-w-[45%] text-right"><span className={"tnum block text-sm font-semibold " + (t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
