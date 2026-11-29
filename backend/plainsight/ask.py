@@ -16,12 +16,14 @@ from .rules import respond, chinese, followups, parse_llm, parse_rules
 
 
 def answer(question: str, o: dict, hidden: list[str] | None = None, history: list[dict] | None = None, use_llm: bool = True,
-           memory: list[dict] | None = None) -> dict:
+           memory: list[dict] | None = None, plus: bool = True) -> dict:
     """Answer one question from an overview dict (overview.build output).
 
     With a language model configured, the tool-calling agent answers; if it fails, the model only routes the
     question; without a model, rules do. Every number comes from the same calculations either way.
     `memory` is the list the user asked Plainsight to remember (visible and editable, see memory.py).
+    `plus` is whether Plus features are open for this ask. The caller decides: a member on the free plan
+    loses the projection engine only once billing is on sale and they haven't subscribed; the demo never gates.
     """
 
     # "Remember that…" isn't a money question: it produces a save proposal, never a lookup.
@@ -62,13 +64,28 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
     memories = [m["text"] for m in (memory or []) if isinstance(m, dict) and m.get("text") and mem.storable_fact(m["text"])][:20]
     router = "rules"
     q = None
+    gated_plus = not plus
+    is_plus_user = plus
     if use_llm and ai.enabled():
         res = agent.run(question, o, txns, set(hidden or []), history, memory=memories)
         if res is not None:
-            return res
+            if res.get("intent") == "what_if" and gated_plus and not is_plus_user:
+                pass  # fall through to the gate below, which reuses the same honest answer
+            else:
+                return res
         q = parse_llm(question, txns)
         router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
+    if q.intent == "what_if" and gated_plus and not is_plus_user:
+        zh = chinese(question)
+        return {"question": question, "intent": "what_if", "router": router, "currency": o["currency"], "as_of": o["as_of"],
+                "headline": "模拟推演属于 Plus" if zh else "What-if projections are part of Plus",
+                "answer": ("Plus 的 24 个月推演引擎会算清这笔变化对你现金的每一步影响——包括最低点出现在哪个月。免费计划里，你仍然可以问我现在能放心花多少。"
+                           if zh else
+                           "Plus runs the 24-month projection engine: exactly how this change moves your cash, month by month, including where the low point lands. On the free plan I can still tell you what's safe to spend today."),
+                "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [], "widgets": [],
+                "plus_gate": "what_if",
+                "followups": (["我现在能放心花多少？"] if zh else ["How much can I safely spend?"])}
     res = respond(question, q, router, o, txns, set(hidden or []))
     # Memory is context for judgement, never input to a calculation. In a rules answer nothing computes with it,
     # so it is never implied that it changed the figure; for decisions that live context genuinely bears on, the

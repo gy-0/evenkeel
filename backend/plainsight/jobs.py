@@ -17,7 +17,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, select, update
 
-from . import alerts, plaid, store, webpush
+from . import alerts, billing, plaid, store, webpush
 from .auth import current_user
 from .me import build, sync_item
 from .errors import error
@@ -25,6 +25,14 @@ from . import config
 
 log = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _may_receive_push(u: dict) -> bool:
+    """Push is the paid knock on the door: once Plus is on sale, it reaches Plus members. While billing is off
+    nobody can subscribe, so nobody loses the knocks they already had. The in-app notification centre is never gated."""
+    if not billing.enabled():
+        return True
+    return u.get("plan") == "plus" and (u.get("plan_until") or 0) > time.time()
 
 
 def refresh_user(user_id: str, sync: bool = True) -> list[dict]:
@@ -42,7 +50,7 @@ def refresh_user(user_id: str, sync: bool = True) -> list[dict]:
         a["id"] = store.new_id()
         store.run(insert(store.notifications).values(id=a["id"], user_id=user_id, kind=a["kind"], title=a["title"], body=a["body"],
                                                      dedupe=a["dedupe"], created_at=time.time(), read=False, pushed=False))
-    if new and webpush.enabled():
+    if new and webpush.enabled() and _may_receive_push(u):
         subs = store.all_(select(store.push_subs).where(store.push_subs.c.user_id == user_id))
         for a in new[:3]:  # never more than three buzzes at once
             for s in subs:

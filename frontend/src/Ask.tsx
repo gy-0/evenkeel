@@ -32,6 +32,8 @@ export type AskAnswer = {
   goal?: GoalSpec;
   asks_left?: number | null;
   memory?: { fact: string; duplicate: boolean };
+  /** When a Plus feature answered with the gate instead of the engine: which feature, so the upsell can name it. */
+  plus_gate?: string;
   memory_note?: { facts: string[]; text: string };
 };
 
@@ -384,6 +386,19 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
       {res.tip && <Tip text={res.tip} />}
       {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} currency={cur} />}
       {res.memory && !res.memory.duplicate && onMemory && <MemoryChip fact={res.memory.fact} zh={!!zh} onSave={onMemory} />}
+      {res.plus_gate && (
+        <div className="mt-4 rounded-xl border border-dashed px-4 py-3.5" data-testid="ask-plus-gate">
+          <p className="text-sm text-muted-foreground">
+            {zh ? "24 个月推演引擎是 Plus 的一部分。" : "The 24-month projection engine is part of Plus."}
+          </p>
+          {member && (
+            <button type="button" onClick={() => { void goPlus("year"); }} data-testid="ask-gate-plus"
+              className="mt-2 inline-flex h-9 items-center rounded-full bg-foreground px-4 text-sm font-medium text-background transition-transform hover:scale-[1.02]">
+              {zh ? "了解 Plus" : "See Plus"}
+            </button>
+          )}
+        </div>
+      )}
       {typeof res.asks_left === "number" && res.asks_left <= 3 && (
         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{zh ? `本月免费额度还剩 ${res.asks_left} 次 AI 回答。` : `${res.asks_left} AI answers left this month on the free plan.`}</span>

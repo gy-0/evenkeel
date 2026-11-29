@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, or_, select, update
 
 from . import clock
-from . import ai, alerts, ask, cards, enrich, money, plaid, store, vault
+from . import ai, alerts, ask, billing, cards, enrich, money, plaid, store, vault
 from .auth import current_user, public_user
 from . import overview
 from . import safe
@@ -419,7 +419,8 @@ def my_ask(req: MyAsk, request: Request):
     o = build(u)
     used = _asks_used(u["id"])
     use_llm = ai.enabled() and (is_plus(u) or used < FREE_ASKS)
-    res = ask.answer(req.question.strip(), o, o["prefs"]["hidden"], req.history, use_llm=use_llm, memory=o["prefs"].get("memory"))
+    res = ask.answer(req.question.strip(), o, o["prefs"]["hidden"], req.history, use_llm=use_llm, memory=o["prefs"].get("memory"),
+                     plus=is_plus(u) or not billing.enabled())
     if res.get("router") == "llm":
         _count_ask(u["id"])
     res["asks_left"] = None if is_plus(u) else max(0, FREE_ASKS - used - (1 if res.get("router") == "llm" else 0))
