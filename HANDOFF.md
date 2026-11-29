@@ -1,6 +1,20 @@
 # Plainsight handoff
 
-## Start here (2026-11-28, night): latest state
+## Start here (2026-11-29, noon): latest state
+
+**Where things are.** The working branch is `feat/card-recommender` (NOT main — production deploys ship the working tree directly via `vercel deploy --prod`). Production health green. Tests: backend 803 passed (+4 skipped), frontend e2e 191, ruff and check-architecture clean.
+
+**Shipped on 2026-11-29 (monetization + acquisition day, owner goal window ~10h):**
+- The credit card surface is the acquisition engine: public matcher `/cards` (no account; shareable URLs encode the query), 64 per-card terms pages `/cards/<id>`, 44 comparison pages `/cards/best/<bucket>` (adjustable amounts, live-recomputed), all bilingual. Server-injected per-route OG meta in `app.py`'s catchall (crawlers never run JS). sitemap.xml 160 URLs; llms.txt documents the matcher's URL grammar for AI search.
+- Plus gates (owner decision): what-if projections and push knocks are genuinely Plus — gated ONLY when `billing.enabled()`; until Dodo keys land nobody loses anything. Composition lives in `me.py` (`plus=is_plus(u) or not billing.enabled()`) and `jobs.py::_may_receive_push`; `ask.answer` takes a `plus` parameter and must NEVER import billing (layer violation).
+- Catalogue frozen after final sweep: 64 cards (US 37, CA 27). Robinhood Gold prices its $50/yr membership as the honest cost of entry. `test_the_sitemap_covers_every_card` guards sitemap coverage.
+- Funnel events live: csv_imported / card_picks_viewed / whatif_used / move_opened; plus_interest waitlist in prefs.
+
+**Owner decisions today:** pricing stays $7.99/$79.99 (revisit later); paywall fixed by changing product not copy; owner registers Dodo himself. **The single remaining blocker to first revenue: Dodo account + 4 env vars** (`DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`, `DODO_PRODUCT_MONTHLY`, `DODO_PRODUCT_YEARLY`). Everything else in billing.py is built and tested.
+
+**Still open:** email provider for digest delivery; Search Console sitemap submission (needs owner); cold-start distribution. Execution log in `docs/plans/monetization.md`.
+
+## Previous state (2026-11-28, night)
 Read this section, then `AGENTS.md`, then `docs/architecture/progress.md`.
 
 **Where things are.** `main` is pushed. Production runs `a2c17be`, the last code change (the commits after it only
