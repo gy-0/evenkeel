@@ -60,6 +60,8 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 
 **The visual audit's P0s are now all shipped.** Remaining: buoy MorphingDialog, per-pixel drain tide, CardPicks value bar + fee-gap line (P2), FlowCompare unification (P2), Goals ring/bar split (P3), Dodo + affiliate registrations (owner sitting).
 
+
+- Dark-mode spot check after the visual batch (07:52): drain greys invert correctly, scale boundary and tick readable in both modes.
 ### Shipped in `dfb704a` (committed, awaiting deploy)
 
 - **Reason lines carry their cap**: "your groceries spending earns 6%, up to $500/month" — the headline rate ends at the cap and the sentence now says so, both languages. `value_card`'s by_bucket rows carry `cap_annual_cents` when the household's pace runs past it.
