@@ -28,10 +28,17 @@ test("card picks explain themselves in Chinese", async ({ page }) => {
   await expect(picks.getByText(/批卡和具体条款以发卡行为准/)).toBeVisible();
 });
 
-test("a household paying card interest is told to clear it first", async ({ page }) => {
+test("a household paying card interest sees the balance-transfer fix with its savings", async ({ page }) => {
   await page.goto("/?demo=diego&tab=plan&view=now");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15_000 });
-  // Diego carries interest on a card; the honest answer is that no rewards card beats paying that off.
-  await expect(picks.getByText(/interest/).first()).toBeVisible();
+  // Diego carries interest. Owner law: nobody is ever told to wait for a card — the answer IS a card.
+  // The hero names the best balance-transfer card for him, with server-computed savings and a way to apply.
+  const hero = page.getByTestId("bt-pick");
+  await expect(hero).toBeVisible({ timeout: 10_000 });
+  await expect(hero.getByText(/0% interest for \d+ months/)).toBeVisible();
+  await expect(hero.getByText(/of interest saved/)).toBeVisible();
+  await expect(hero.getByRole("link", { name: /apply/i }).or(hero.getByRole("button", { name: /apply/i }))).toBeVisible();
+  // and nothing anywhere on the picks surface pushes him away from applying
+  await expect(picks.getByText(/come back|wait until|余额清零|还清欠款再来看/i)).toHaveCount(0);
 });

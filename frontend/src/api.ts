@@ -226,6 +226,10 @@ export type CardPicks = {
   cards: CardPick[];
   best_year1: string | null; best_ongoing: string | null; best_no_fee: string | null;
   newcomer_picks: CardPick[];
+  /** The balance-transfer answer for a household paying interest: the single best card for stopping it,
+   *  with server-computed net savings in cents. Null when no interest is being paid. */
+  bt_pick?: { id: string; name: string; issuer: string; intro_months: number; fee_pct: number; fee_cents: number;
+    savings_cents: number; note: string; logo: string | null; apply_url: string | null } | null;
 };
 
 /** A credit check-up from linked accounts (backend credit.py): no score, nothing guessed. */

@@ -142,6 +142,9 @@ CARDS: list[dict] = [
 
     {'id': 'penfed-platinum-rewards', 'name': 'PenFed Platinum Rewards Visa Signature® Card', 'issuer': 'PenFed Credit Union', 'country': 'us', 'network': 'visa', 'annual_fee_cents': 0, 'fx_fee_pct': 0, 'reward_kind': 'points', 'point_value_cents': 0.85, 'base_rate_pct': 0.85, 'credit_tier': 'good', 'min_income_cents': None, 'domain': 'penfed.org', 'earn': [{'bucket': 'gas', 'rate_pct': 4.25, 'cap_annual_cents': None, 'note': '5x on gas paid at the pump and EV charging, NO cap — rare uncapped fuel rate. Warehouse-club fuel may not code as fuel.'}, {'bucket': 'groceries', 'rate_pct': 2.55, 'cap_annual_cents': None, 'note': '3x at supermarkets; issuer footnote says INCLUDES most Target and Walmart locations (unusually broad)'}, {'bucket': 'dining', 'rate_pct': 2.55, 'cap_annual_cents': None, 'note': '3x at restaurants, uncapped'}, {'bucket': 'streaming', 'rate_pct': 2.55, 'cap_annual_cents': None, 'note': '3x on TV, radio, cable and streaming services'}], 'welcome': {'bonus_cents': 12750, 'spend_cents': 150000, 'months': 3, 'fee_waived_year1': False, 'note': '15,000 points after $1,500 in first 90 days, valued at the 0.85cpp gift-card floor ($127.50); travel redemptions can reach ~0.93cpp'}, 'newcomer_notes': 'PenFed membership required but open to anyone of legal age since 2019 — no military affiliation needed, join with a $5 savings deposit. Requires good credit (~690-700+), so not a thin-file card.', 'notes': 'Points CANNOT be redeemed for cash — travel, gift cards and merchandise only. Conservative floor 0.85cpp (gift cards/merchandise); travel ~0.87-0.93cpp. Effective rates: 5x=4.25%, 3x=2.55%, base 1x=0.85% — worse than a plain 1% cash card outside bonus categories. 0% intro APR 12 months on balance transfers made in first 60 days (not purchases). No foreign transaction fee.', 'confidence': 'high', 'sources': [{'url': 'https://www.penfed.org/credit-cards/platinum-rewards-visa.content', 'fact': 'Issuer page: 5X fuel/EV charging, 3X supermarkets (incl. most Target/Walmart) and restaurants, 3X TV/radio/cable/streaming, annual fee None, no rotating categories'}, {'url': 'https://www.penfed.org/credit-cards/platinum-rewards-visa/comparison', 'fact': "PenFed's own comparison table: Foreign Transaction Fees None (current as of June 2026)"}, {'url': 'https://www.swipecaddy.com/en/cards/penfed-platinum-rewards', 'fact': 'Independent 2026 verification: uncapped 5x gas/EV, 3x groceries/dining/streaming, no fee, no FX fee, 15k/$1,500/90d bonus, points ~0.85cpp gift cards, no cash redemption (verified Nov 1 2026)'}, {'url': 'https://wallethub.com/answers/rp/penfed-platinum-rewards-points-value-2140725479/', 'fact': 'Point values: 0.85cpp gift cards, ~0.87-0.93cpp travel, no cash-out (updated 09/15/26)'}, {'url': 'https://www.nerdwallet.com/credit-cards/reviews/penfed-platinum-rewards', 'fact': 'Recommended credit score 690-850 (good-excellent)'}]},
     {'id': 'wells-autograph-journey', 'name': 'Wells Fargo Autograph Journey Card', 'issuer': 'Wells Fargo', 'country': 'us', 'network': 'visa', 'annual_fee_cents': 9500, 'fx_fee_pct': 0, 'reward_kind': 'points', 'point_value_cents': 1, 'base_rate_pct': 1, 'credit_tier': 'good', 'min_income_cents': None, 'domain': 'wellsfargo.com', 'earn': [{'bucket': 'travel', 'rate_pct': 5, 'cap_annual_cents': None, 'note': '5x hotels (MCC hotel/motel), booked anywhere, unlimited'}, {'bucket': 'travel', 'rate_pct': 4, 'cap_annual_cents': None, 'note': '4x airlines/air carriers MCC, unlimited'}, {'bucket': 'travel', 'rate_pct': 3, 'cap_annual_cents': None, 'note': '3x other travel: car rentals, cruise lines, travel agencies, timeshares'}, {'bucket': 'dining', 'rate_pct': 3, 'cap_annual_cents': None, 'note': '3x restaurants/fast food/bars/caterers, unlimited'}], 'welcome': {'bonus_cents': 60000, 'spend_cents': 400000, 'months': 3, 'fee_waived_year1': False, 'note': '60k pts after $4k in 3 months = $600 cash redemption value per issuer; points post within 60 days of being earned'}, 'newcomer_notes': '', 'notes': '$50 annual statement credit with a $50 minimum airline purchase effectively drops the fee to $45 for anyone who flies once a year. Points worth 1cpp as cash or travel, transferable 1:1 to partners (incl JetBlue TrueBlue, Choice Privileges). No gas/EV/streaming multipliers unlike the no-fee Autograph. Unusually strong protections for a $95 card: $1M common-carrier travel accident insurance, $3k lost-baggage reimbursement, trip cancellation/interruption up to $15k, up to $1k cell phone protection ($25 deductible). Issuer math: $600 bonus + $50 credit + ~$270 rewards on $7.5k travel spend - $95 fee = $825 first-year value.', 'confidence': 'high', 'sources': [{'url': 'https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/', 'fact': '$95 fee; 60k pts after $4k/3mo; unlimited 5x hotels, 4x airlines, 3x restaurants and other travel, 1x base; $50 annual statement credit with $50 minimum airline purchase; no foreign transaction fee (verified Nov 29 2026)'}, {'url': 'https://wallethub.com/edu/cc/is-the-wells-fargo-autograph-journey-card-worth-it/135561', 'fact': 'corroborates unlimited 5x/4x/3x structure, 60k/$4k/3mo bonus, cell phone protection up to $1k as of 2026'}, {'url': 'https://www.moneycrashers.com/wells-fargo-autograph-journey-review/', 'fact': 'points worth 1 cent each as cash or travel, transferable 1:1 to airline partners such as JetBlue TrueBlue'}]},
+    {'id': 'wells-fargo-reflect', 'name': 'Wells Fargo Reflect® Card', 'issuer': 'Wells Fargo', 'country': 'us', 'network': 'visa', 'annual_fee_cents': 0, 'fx_fee_pct': 3, 'reward_kind': 'cash', 'point_value_cents': 0, 'base_rate_pct': 0, 'credit_tier': 'good', 'min_income_cents': None, 'domain': 'wellsfargo.com', 'bt_offer': {'intro_apr_pct': 0, 'intro_months': 21, 'fee_pct': 5, 'fee_min_cents': 500, 'transfer_window_days': 120, 'note': 'transfers within 120 days qualify for the intro APR'}, 'earn': [], 'welcome': None, 'newcomer_notes': '', 'notes': 'The longest 0% runway widely available: 21 months on both purchases and qualifying balance transfers, $0 annual fee. No rewards — this card exists to kill interest, not to earn. After the intro, 17.74%-28.49% variable APR. Cell phone protection. Transfer fee is 5% (min $5) — on a $5,000 transfer that is $250 up front against roughly $1,750 of interest avoided, still a clear win.', 'confidence': 'high', 'sources': [{'url': 'https://www.forbes.com/advisor/credit-cards/best/longest-0-apr-cards-for-balance-transfer/', 'fact': '0% intro APR 21 months purchases and qualifying BT, 5% BT fee min $5, transfers within 120 days, verified Oct 2026'}]},
+    {'id': 'citi-simplicity', 'name': 'Citi Simplicity® Card', 'issuer': 'Citi', 'country': 'us', 'network': 'mastercard', 'annual_fee_cents': 0, 'fx_fee_pct': 3, 'reward_kind': 'cash', 'point_value_cents': 0, 'base_rate_pct': 0, 'credit_tier': 'good', 'min_income_cents': None, 'domain': 'citi.com', 'bt_offer': {'intro_apr_pct': 0, 'intro_months': 21, 'fee_pct': 3, 'fee_min_cents': 500, 'transfer_window_days': 120, 'note': '3% intro BT fee (min $5) on transfers in the first 4 months, then 5%'}, 'earn': [], 'welcome': None, 'newcomer_notes': '', 'notes': 'The forgiving balance-transfer card: no late fees and no penalty APR ever — unique when the whole point is climbing out. 21 months of 0% on balance transfers (12 on purchases). No rewards by design. Terms shift year to year; the 3% intro transfer fee window is worth confirming on the application page.', 'confidence': 'medium', 'sources': [{'url': 'https://www.bankrate.com/credit-cards/reviews/citi-simplicity-card-review/', 'fact': '21-month 0% BT, no late fees, no penalty APR; exact fee window varies by offer'}]},
+    {'id': 'mbna-true-line-mastercard', 'name': 'MBNA True Line® Mastercard®', 'issuer': 'MBNA (TD Bank)', 'country': 'ca', 'network': 'mastercard', 'annual_fee_cents': 0, 'fx_fee_pct': 2.5, 'reward_kind': 'cash', 'point_value_cents': 0, 'base_rate_pct': 0, 'credit_tier': 'good', 'min_income_cents': None, 'domain': 'mbna.ca', 'bt_offer': {'intro_apr_pct': 0, 'intro_months': 12, 'fee_pct': 3, 'fee_min_cents': 0, 'transfer_window_days': 90, 'note': '0% promotional AIR 12 months on transfers within 90 days of opening; 3% transfer fee; NOT available in Quebec'}, 'earn': [], 'welcome': None, 'newcomer_notes': '', 'notes': "Canada's standard answer to card debt: 12 months at 0% with a $0 annual fee, and a 12.99% purchase rate afterwards — half of a normal card. The offer is not available to Quebec residents. No rewards: it exists to stop interest. Watch for the offer reverting to 10 months or disappearing entirely; verify on the application page.", 'confidence': 'high', 'sources': [{'url': 'https://www.ratehub.ca/credit-cards/todays-best-balance-transfer-credit-cards', 'fact': '0% promotional AIR 12 months on BTs completed within 90 days, 3% fee, not available in Quebec, $0 fee, verified 2026'}]},
 ]
 
 
@@ -299,13 +302,21 @@ def recommend(o: dict, txns: list[dict], profile: dict | None = None) -> dict | 
     monthly, months_seen = spend_buckets(txns, as_of)
     if not sum(monthly.values()):
         return None
+    credit = o.get("credit") or {}
+    interest_ytd = credit.get("interest_ytd_cents") or 0
+    # ytd interest → annualized pace: the card's APR does not care what month it is
+    months_in = max(1.0, as_of.timetuple().tm_yday / 30.44)
+    interest_annual = int(round(interest_ytd * 12.0 / min(12.0, months_in))) if interest_ytd else 0
     return recommend_for_buckets(country, monthly, months_seen, as_of, profile,
                                  monthly_income_cents=o.get("income", {}).get("monthly_avg_cents") or 0,
-                                 has_card=bool(o.get("credit", {}).get("cards")))
+                                 has_card=bool(credit.get("cards")),
+                                 interest_annual_cents=interest_annual,
+                                 revolved_balance_cents=credit.get("total_balance_cents") or 0)
 
 
 def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: int, as_of: date, profile: dict | None = None,
-                          monthly_income_cents: int = 0, has_card: bool = True) -> dict | None:
+                          monthly_income_cents: int = 0, has_card: bool = True,
+                          interest_annual_cents: int = 0, revolved_balance_cents: int = 0) -> dict | None:
     """The recommendation maths without transactions: the same engine the overview uses, on buckets given directly.
     The public card matcher feeds it what a visitor types in; the overview feeds it what the bank showed."""
     catalogue = cards_for(country)
@@ -368,6 +379,33 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
     flat1 = int(round(sum(monthly.values()) * 12 * 1.0 / 100.0))
     foregone = max(0, (best_ongoing["value_annual_cents"] if best_ongoing else 0) - flat1)
 
+    # The balance-transfer answer: for a household paying interest, the most valuable card is the one that
+    # stops it. Savings are computed in integer cents — interest at the pace already being paid, pro-rated
+    # over the intro window, minus the transfer fee on the balance that would move. The fee uses the
+    # revolving balance when known, else the balance implied by the interest itself at a typical ~22% APR.
+    bt_pick = None
+    if interest_annual_cents > 0:
+        implied_balance = revolved_balance_cents or int(round(interest_annual_cents * 100.0 / 22.0))
+        best_bt = None
+        for card in catalogue:
+            offer = card.get("bt_offer")
+            if not offer or card["country"] != country:
+                continue
+            months = offer["intro_months"]
+            window_interest = int(round(interest_annual_cents * (months / 12.0) * (1 - offer["intro_apr_pct"] / 22.0)))
+            fee = max(offer.get("fee_min_cents") or 0, int(round(implied_balance * offer["fee_pct"] / 100.0)))
+            net = window_interest - fee
+            if net > 0 and (best_bt is None or net > best_bt["savings_cents"]):
+                best_bt = {
+                    "id": card["id"], "name": card["name"], "issuer": card["issuer"],
+                    "intro_months": months, "fee_pct": offer["fee_pct"], "fee_cents": fee,
+                    "savings_cents": net,
+                    "note": offer.get("note") or "",
+                    "logo": f"/api/logo/{card['domain']}" if card.get("domain") else None,
+                    "apply_url": card.get("referral_url") or (f"https://{card['domain']}" if card.get("domain") else None),
+                }
+        bt_pick = best_bt
+
     return {
         "country": country,
         "foregone_annual_cents": foregone,
@@ -379,6 +417,7 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
         "best_year1": best["id"] if best else None,
         "best_ongoing": best_ongoing["id"] if best_ongoing else None,
         "best_no_fee": best_no_fee["id"] if best_no_fee else None,
+        "bt_pick": bt_pick,
         "newcomer_picks": newcomer_rows[:3],
         "thin_history": months_seen < 3,
         "profiled": bool(profile),

@@ -154,13 +154,43 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
           </div>
         )}
 
-        {interest && (
+        {interest && picks.bt_pick && (
+          <div className="surface mb-4 overflow-hidden" data-testid="bt-pick">
+            <div className="px-5 py-4">
+              <div className="flex items-start gap-4">
+                <MerchantLogo name={picks.bt_pick.issuer} logo={picks.bt_pick.logo} size="md" />
+                <div className="min-w-0 flex-1">
+                  {/* the savings figure leads: this is the one card whose entire purpose is the reader's exact
+                      situation, and its value is server-computed from the interest they already pay */}
+                  <p className="text-[13px] font-medium text-muted-foreground">
+                    {zh ? "先把利息停下" : "First, stop the interest"}
+                  </p>
+                  <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                    <span className="tnum figure text-[26px] leading-none text-positive">{money(picks.bt_pick.savings_cents, cur)}</span>
+                    <span className="text-[12.5px] text-muted-foreground">
+                      {zh ? `省下利息（已扣除转账手续费）` : `of interest saved, after the transfer fee`}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <p className="mt-2.5 text-[13px] leading-snug">
+                {zh
+                  ? `把欠款转到 ${picks.bt_pick.name}：0% 利息 ${picks.bt_pick.intro_months} 个月，利息立刻停下，欠款按自己的节奏还。新消费照常刷下面的卡、每月全额还清即可。`
+                  : `Move the balance to the ${picks.bt_pick.name}: 0% interest for ${picks.bt_pick.intro_months} months — the interest stops today and the balance shrinks on your schedule. The picks below still earn on new spending you clear each month.`}
+              </p>
+              {picks.bt_pick.note && (
+                <p className="mt-1 text-[12px] text-muted-foreground">{picks.bt_pick.note}</p>
+              )}
+              <div className="mt-3">
+                <ApplyButton cardId={picks.bt_pick.id} surface="bt_pick" zh={zh} />
+              </div>
+            </div>
+          </div>
+        )}
+        {interest && !picks.bt_pick && (
           <p className="mb-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] px-3.5 py-2.5 text-[13px] leading-relaxed">
-            {/* never "wait until you're debt-free": the right answer for interest is a card too — a 0%
-                balance-transfer card stops the bleeding today, and rewards cards still earn on new
-                spending paid in full. Discouraging applications helps nobody, least of all the reader. */}
-            {L("You paid card interest this year — the fastest fix is a card too: a 0% intro-APR balance-transfer card stops the interest while you pay the balance down, and the picks below still earn on new spending you clear each month.",
-               "你今年付过信用卡利息——最快的止血办法也是一张卡：0% 余额转账卡能让利息立刻停下，欠款慢慢还；下面的卡照常为你的日常新消费赚钱（每月全额还清即可）。")}
+            {L("You paid card interest this year — a 0% intro-APR balance-transfer card stops the interest while you pay the balance down, and the picks below still earn on new spending you clear each month.",
+               "你今年付过信用卡利息——0% 余额转账卡能让利息立刻停下，欠款慢慢还；下面的卡照常为你的日常新消费赚钱（每月全额还清即可）。")}
           </p>
         )}
 
