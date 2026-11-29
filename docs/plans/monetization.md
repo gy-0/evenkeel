@@ -62,3 +62,31 @@ US cards pay **$50–$200+ per approved application** (Amex premium reported up 
 - RevenueCat State of Subscription Apps 2026: https://www.revenuecat.com/blog/growth/subscription-app-trends-benchmarks-2026
 - Monarch pricing: https://www.monarch.com/pricing · YNAB: https://www.ynab.com/pricing
 - DeepSeek pricing: https://api-docs.deepseek.com/quick_start/pricing
+
+---
+
+## Execution log — 2026-11-29 (goal window, ~10h)
+
+The 30-day sprint planned this morning was largely completed in one day:
+
+**Shipped and live (all verified in production):**
+- Public card matcher `/cards` — no account needed; full rules of 63 cards (now 64); shareable URLs encode the query; share button + auto-recompute
+- 64 per-card terms pages `/cards/<id>` — rates, caps, welcome-offer requirements, exclusions, honest verdicts
+- 11×2×2 comparison pages `/cards/best/<bucket>` — adjustable amounts, recomputed live; honest methodology
+- Server-injected per-route OG/title meta — crawlers never run JS, so previews are written server-side
+- sitemap.xml: 160 URLs; robots.txt references it; llms.txt indexes the card surface for AI search engines, including the matcher's URL grammar
+- Plus gates per owner decision: what-if projections and push knocks become genuinely Plus — gated **only once billing is enabled**, so nothing is taken from anyone before they can buy (no rug-pull)
+- First-connect narration, funnel events (csv_imported / card_picks_viewed / whatif_used / move_opened), plus_interest waitlist signal
+- Demo opening chips now offer the what-if question — the storefront shows its best work
+- Catalogue freeze sweep: Robinhood Gold Card added (flat-rate leader, membership cost priced in honestly, July 2026 FX-fee landmine documented); Apple Card issuer transition noted; CSP Global Entry credit noted
+- 803 backend + 191 e2e tests green; sitemap coverage regression test guards forever
+
+**Owner decisions taken today:**
+1. Pricing stays $7.99/mo, $79.99/yr — reconsider later
+2. Paywall honesty fixed by changing the product (done above), not the copy
+3. Dodo registration: owner does it himself — **the single remaining blocker to first revenue** (then: 4 env vars, ~10 minutes to live checkout)
+
+**Not done (next windows):**
+- Email delivery for the weekly digest (digest.py renders; no provider chosen — owner decision)
+- Google Search Console submission of the sitemap (needs owner's Search Console)
+- Cold-start distribution: sharing the matcher in communities where card questions live
