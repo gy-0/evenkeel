@@ -973,8 +973,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["headline"] = best["name"] if len(best["name"]) <= 30 else best["issuer"]
         parts = []
         if interest:
-            parts.append((f"先说实话：你今年付了 {m(interest)} 信用卡利息，还清欠款比任何返现卡都重要。") if zh else
-                         (f"The honest part first: you paid {m(interest)} of card interest this year, and clearing that beats any rewards card."))
+            parts.append((f"你今年付了 {m(interest)} 信用卡利息。把它还清，省下的比任何返现卡给的都多，所以它排第一。") if zh else
+                         (f"You paid {m(interest)} of card interest this year. Clearing that balance saves more than any rewards card earns, so it comes first."))
         if zh:
             parts.append(f"按你最近 {picks.get('months_observed', 0)} 个月的真实消费，{best['name']} 长期最划算：扣除年费后每年约 {m(best['value_annual_cents'])}"
                          + (f"，第一年算上开卡奖励约 {m(first_year_best['value_year1_cents'])}（{first_year_best['name']}）" if first_year_best["id"] != best["id"] else f"，第一年算上开卡奖励约 {m(best['value_year1_cents'])}")
@@ -1270,7 +1270,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["headline"] = f"{m(yearly)}/yr" if not zh else f"{m(yearly)}/年"
         pc = hit.get("price_change")
         if zh:
-            res["answer"] = f"{hit['merchant']} 每月 {m(monthly)}，一年 {m(yearly)}。取消后这些钱全部留在你手里"
+            res["answer"] = f"{hit['merchant']} 每月 {m(monthly)}，一年 {m(yearly)}。取消后这笔钱就省下了"
             if nxt:
                 res["answer"] += f"；下次扣款是{day(nxt, zh=True)}，在那之前取消就不会再扣"
             if pc:
@@ -1282,7 +1282,7 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["method"] = ["周期性扣款按稳定节奏和同一名称的重复扣款识别；年度金额是月金额乘以十二，取消后不再发生。"]
         else:
             pretty = hit["merchant"]
-            res["answer"] = f"{pretty} costs you {m(monthly)} a month — {m(yearly)} a year. Cancel it and every cent of that stays with you"
+            res["answer"] = f"{pretty} costs you {m(monthly)} a month — {m(yearly)} a year. Cancel it and that money stays with you"
             if nxt:
                 res["answer"] += f"; the next charge is {day(nxt)}, so cancelling before then means it never lands"
             if pc:

@@ -18,11 +18,16 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
   const when = day(s.until, false);
   const over = s.cents < 0;
   const note = provisionalNote(s, zh);
+  // The drain metaphor with the owner's colour law reconciled: data is drawn in the calm palette
+  // (owner, 2026-11-28) — but the part that is truly the household's wears the positive green, because
+  // money you can spend is money in. The set-asides sit behind it in the quieter palette seats, and the
+  // bar reads as what it is: colour you keep, then what the month has already spoken for. The legend
+  // repeats the amount only for the parts the big number doesn't already say.
   const parts = [
-    { key: "safe", label: zh ? "能放心花" : "Safe to spend", cents: Math.max(0, s.cents), color: "bg-[var(--chart-1)]", dot: "bg-[var(--chart-1)]" },
-    { key: "bills", label: zh ? "账单" : "Bills", cents: s.bills_cents, color: "bg-[var(--chart-3)]", dot: "bg-[var(--chart-3)]" },
-    ...(s.tax_cents > 0 ? [{ key: "tax", label: zh ? "税" : "Taxes", cents: s.tax_cents, color: "bg-[var(--chart-5)]", dot: "bg-[var(--chart-5)]" }] : []),
-    ...(s.cushion_cents > 0 ? [{ key: "cushion", label: zh ? "安全垫" : "Cushion", cents: s.cushion_cents, color: "bg-[var(--chart-2)]", dot: "bg-[var(--chart-2)]" }] : []),
+    { key: "safe", label: zh ? "能放心花" : "Safe to spend", cents: Math.max(0, s.cents), color: "bg-[var(--positive)]", dot: "bg-[var(--positive)]", ink: false },
+    { key: "bills", label: zh ? "账单" : "for bills", cents: s.bills_cents, color: "bg-[var(--chart-3)]", dot: "bg-[var(--chart-3)]", ink: true },
+    ...(s.tax_cents > 0 ? [{ key: "tax", label: zh ? "税" : "for taxes", cents: s.tax_cents, color: "bg-[var(--chart-5)]", dot: "bg-[var(--chart-5)]", ink: true }] : []),
+    ...(s.cushion_cents > 0 ? [{ key: "cushion", label: zh ? "安全垫" : "the cushion", cents: s.cushion_cents, color: "bg-[var(--chart-2)]", dot: "bg-[var(--chart-2)]", ink: true }] : []),
   ];
   const total = Math.max(1, parts.reduce((t, p) => t + p.cents, 0), s.cash_cents);
   return (
@@ -65,18 +70,21 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
           </div>
         ) : (
           <BlurFade delay={0.15} className="mt-5">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">{zh ? `现在的现金 ${money(s.cash_cents, cur)}，这样分` : `Your ${money(s.cash_cents, cur)} of cash, split`}</p>
-            <div className="flex h-2 gap-[3px] overflow-hidden rounded-full" aria-hidden="true">
+            <p className="mb-2.5 text-xs font-medium text-muted-foreground">{zh ? `现在的现金 ${money(s.cash_cents, cur)}，绿色是你的` : `Your ${money(s.cash_cents, cur)} cash — green is yours`}</p>
+            <div className="flex h-3.5 items-stretch overflow-hidden rounded-full" aria-hidden="true" data-testid="safe-split-bar">
               {parts.filter((p) => p.cents > 0).map((p, i) => (
-                <motion.span key={p.key} className={cn("h-full rounded-full", p.color)} initial={{ width: reduce ? `${(p.cents / total) * 100}%` : 0 }}
+                <motion.span key={p.key} className={cn("h-full first:rounded-l-full last:rounded-r-full", p.color)}
+                  style={{ borderRadius: i === 0 && parts.filter((q) => q.cents > 0).length === 1 ? "999px" : undefined }}
+                  initial={{ width: reduce ? `${(p.cents / total) * 100}%` : 0 }}
                   animate={{ width: `${(p.cents / total) * 100}%` }} transition={{ duration: 0.8, ease: EASE_OUT, delay: 0.2 + i * 0.08 }} />
               ))}
             </div>
-            <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+            <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
               {parts.map((p) => (
                 <li key={p.key} className="min-w-0">
                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={cn("size-2 shrink-0 rounded-[3px]", p.dot)} aria-hidden="true" />{p.label}</span>
-                  <span className="tnum mt-0.5 block text-[15px] font-semibold">{money(p.cents, cur)}</span>
+                  {/* the safe amount is already the giant number above; repeating it here taught nothing */}
+                  {p.key !== "safe" && <span className="tnum mt-0.5 block text-[15px] font-semibold">{money(p.cents, cur)}</span>}
                 </li>
               ))}
             </ul>

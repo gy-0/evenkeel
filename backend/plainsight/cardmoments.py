@@ -48,8 +48,8 @@ def moments(o: dict, as_of: date | None = None) -> list[dict]:
                 "days_left": days_left,
                 "title_en": f"The {fmt(bonus, cur)} welcome offer on {best['name']} ends in {days_left} days",
                 "title_zh": f"{best['name']} 的 {fmt(bonus, cur)} 开卡奖励还剩 {days_left} 天截止",
-                "detail_en": "The deadline is the issuer's own, not ours. On your spending this is your best-valued card right now.",
-                "detail_zh": "截止日期是发卡行官方条款里的，不是我们编的。按你的消费，它目前是最划算的一张。",
+                "detail_en": "This is the deadline in the issuer's own terms. On your spending, this is your best-value card right now.",
+                "detail_zh": "这是发卡行条款里的截止日期。按你的消费，这张卡目前最划算。",
             })
 
     # Moment: the gap between a plain card and their best match, stated once as money they already
@@ -64,7 +64,7 @@ def moments(o: dict, as_of: date | None = None) -> list[dict]:
             "title_en": f"Your spending pattern is worth about {fmt(foregone, cur)} more a year",
             "title_zh": f"你现在的消费模式，每年其实可以多拿回约 {fmt(foregone, cur)}",
             "detail_en": f"Same spending, same you — the {best['name']} just pays more for it. Valued on your real transactions.",
-            "detail_zh": f"消费不变、习惯不变——{best['name']} 只是为同样的消费付得更多。按你的真实交易计算。",
+            "detail_zh": f"消费习惯不用变——{best['name']} 只是为同样的消费付得更多。按你的真实交易计算。",
         })
 
     # Moment M3 — the interest-first truth. While interest is being paid, rewards are arithmetic noise,

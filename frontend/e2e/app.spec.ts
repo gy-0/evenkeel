@@ -42,9 +42,9 @@ test("pricing only promises the planned Free and Plus differences", async ({ pag
   await expect(page.locator("#pricing")).not.toContainText("Share with a partner");
   await expect(page.locator("#product")).not.toContainText("Plus");
 
-  // The old Paycheck link now lands on Plan → Cushion & taxes, with no upsell in the page.
+  // The old Paycheck link now lands inside Plan → What if (the cushion settings moved there), with no upsell in the page.
   await page.goto("/?demo=maya&tab=smoothing");
-  await expect(page.getByRole("heading", { level: 1, name: "Cushion & taxes" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "What if…" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("PLUS");
 });
 
@@ -181,7 +181,7 @@ test("demo household loads and every section renders", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
   await nav(page, "Plan").click();
-  for (const [name, heading] of [["Cushion & taxes", "Cushion & taxes"], ["Goals", "Goals"], ["Debt & idle cash", "Debt & idle cash"], ["All moves", "All moves"]]) {
+  for (const [name, heading] of [["What to do now", "What to do now"], ["How you're doing", "How you're doing"], ["What if…", "What if…"]]) {
     await page.getByRole("navigation", { name: "Plan sections" }).getByRole("button", { name }).click();
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
@@ -199,9 +199,11 @@ test("Plan and its debt planner stay reachable from the phone tab bar", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?demo=maya");
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Plan", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Cushion & taxes" })).toBeVisible();
-  // on a phone the segmented control uses short labels
-  await page.getByRole("navigation", { name: "Plan sections" }).getByRole("button", { name: "Debt", exact: true }).click();
+  // the plan landing is the moves story now — the product's most valuable content is the door face
+  await expect(page.getByRole("heading", { level: 1, name: "What to do now" })).toBeVisible();
+  // on a phone the three narrated views fit without scrolling; the simulators live in What if
+  await page.getByRole("navigation", { name: "Plan sections" }).getByRole("button", { name: "What if", exact: false }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "What if…" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Debt & idle cash" })).toBeVisible();
 });
 
@@ -494,7 +496,7 @@ test("Plan ranks every money move; Today shows only the first", async ({ page })
   await expect(needs.locator("[data-need=move]")).toHaveCount(1);
   await expect(page.getByLabel("Next best money moves")).toHaveCount(0);
 
-  await page.goto("/?demo=maya&tab=plan&view=moves");
+  await page.goto("/?demo=maya&tab=plan&view=now");
   const panel = page.getByLabel("Next best money moves");
   await expect(panel).toContainText("Your next best money moves");
   await expect(panel).toContainText("Put idle checking cash to work");
@@ -618,9 +620,9 @@ test("Today's safe-to-spend sets bills and a cushion aside first", async ({ page
   await page.goto("/?demo=maya");
   const hero = page.getByTestId("safe-hero");
   // The cash is shown split: what's safe, and what is set aside first.
-  await expect(hero).toContainText(/Your \$[\d,]+ of cash, split/);
-  await expect(hero).toContainText(/Bills\s*\$[\d,]+/);
-  await expect(hero).toContainText(/Cushion\s*\$[\d,]+/);
+  await expect(hero).toContainText(/Your \$[\d,]+ cash — green is yours/);
+  await expect(hero).toContainText(/for bills\s*\$[\d,]+/);
+  await expect(hero).toContainText(/the cushion\s*\$[\d,]+/);
 });
 
 test("the Chinese home is Chinese all the way down", async ({ page }) => {

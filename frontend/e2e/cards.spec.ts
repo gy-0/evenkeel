@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { freshVisitor } from "./fresh";
 
-/** Card recommendations on the credit screen: valued on the demo household's real spending. */
+/** Card recommendations in "What to do now": valued on the demo household's real spending.
+ *  They moved with the 2026-11-29 IA restructure (7 flat views to 3 narrated ones) — cards are
+ *  something you DO, so they live in "now" rather than the old credit screen, which redirected to track. */
 
 freshVisitor();
 
 test("credit screen shows card recommendations with values in cents", async ({ page }) => {
-  await page.goto("/?demo=maya&tab=plan&view=credit");
+  await page.goto("/?demo=maya&tab=plan&view=now");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15_000 });
   // The best-value card is flagged, carries a first-year value, and the list is honest about its basis.
@@ -19,7 +21,7 @@ test("credit screen shows card recommendations with values in cents", async ({ p
 
 test("card picks explain themselves in Chinese", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
-  await page.goto("/?demo=maya&tab=plan&view=credit");
+  await page.goto("/?demo=maya&tab=plan&view=now");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15_000 });
   await expect(picks.getByText("按你的消费更划算的信用卡")).toBeVisible();
@@ -27,7 +29,7 @@ test("card picks explain themselves in Chinese", async ({ page }) => {
 });
 
 test("a household paying card interest is told to clear it first", async ({ page }) => {
-  await page.goto("/?demo=diego&tab=plan&view=credit");
+  await page.goto("/?demo=diego&tab=plan&view=now");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15_000 });
   // Diego carries interest on a card; the honest answer is that no rewards card beats paying that off.

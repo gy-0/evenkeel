@@ -9,7 +9,7 @@ import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { MorphingDialog, MorphingDialogContainer, MorphingDialogContent, MorphingDialogReveal, MorphingDialogTrigger, useMorphingDialogClose } from "@/components/fx/MorphingDialog";
 
-const SURFACE_TAB: Record<string, Tab> = { planner: "plan/debt", recurring: "money/bills", activity: "money/transactions", review: "money/months" };
+const SURFACE_TAB: Record<string, Tab> = { planner: "plan/whatif", recurring: "money/bills", activity: "money/transactions", review: "money/months" };
 
 export type MoveHandlers = { onTab: (t: Tab) => void; onRecurring?: (key: string) => void; onCategory?: (catName: string) => void };
 
@@ -17,8 +17,8 @@ export type MoveHandlers = { onTab: (t: Tab) => void; onRecurring?: (key: string
 export function openMove(a: MoneyAction, { onTab, onRecurring, onCategory }: MoveHandlers) {
   if (a.surface === "recurring" && onRecurring) { onRecurring(a.target); return; }
   if (a.kind === "bank_fees" && onCategory) { onCategory(a.target); return; }
-  if (a.kind === "card_switch") { onTab("plan/cards"); return; }
-  onTab(SURFACE_TAB[a.surface] ?? "plan/debt");
+  if (a.kind === "card_switch") { onTab("plan/now"); return; }
+  onTab(SURFACE_TAB[a.surface] ?? "plan/whatif");
   if (a.surface === "planner") {
     const id = a.kind === "debt" ? "planner-debt" : "planner-idle-cash";
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })));

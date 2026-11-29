@@ -71,7 +71,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
         <div className="-mt-4 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-x-14">
           <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-1"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>
           <Reveal delay={60} className="order-3 lg:order-none lg:col-span-2 lg:row-start-2">
-            <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/credit")}
+            <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/track")}
               onBill={(label) => { const r = upcoming.find((u) => u.merchant === label); if (r && onRecurring) onRecurring(recurringKey(r)); else onTab("money/bills"); }} />
           </Reveal>
           <div className="order-2 space-y-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:pt-1">
@@ -84,7 +84,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
       {!unknown && <AskEntry zh={zh} onAsk={onAsk} />}
 
       {!unknown && <SafeBreakdown s={safe} cur={cur} zh={zh} open={sheet} onOpenChange={setSheet} side={side}
-        onPlan={() => { setSheet(false); onTab("plan/cushion"); }} onBills={() => { setSheet(false); onTab("money/bills"); }} />}
+        onPlan={() => { setSheet(false); onTab("plan/whatif"); }} onBills={() => { setSheet(false); onTab("money/bills"); }} />}
     </div>
   );
   return onRefresh ? <PullToRefresh onRefresh={onRefresh} label={zh ? "正在刷新" : "Refreshing"}>{body}</PullToRefresh> : body;

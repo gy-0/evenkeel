@@ -118,7 +118,7 @@ export default function App() {
   // on screen (instead of a spinner) until the new one is ready.
   const [navTab, setNavTab] = useState<Dest>("home");
   const [moneyView, setMoneyView] = useState<MoneyView>("accounts");
-  const [planView, setPlanView] = useState<PlanView>("cushion");
+  const [planView, setPlanView] = useState<PlanView>("now");
   const [askOpened, setAskOpened] = useState(false);
   const [safeLocal, setSafeLocal] = useState<SafeSettings>(localSafeSettings);
   const [profileTick, setProfileTick] = useState(0);  // bump after a card-profile save so the screen re-reads it
@@ -607,7 +607,7 @@ export default function App() {
                 ? (zh ? `账户和所有记录已删除。Plaid 没有确认断开 ${unconfirmed.join("、")}；这个连接会自行失效，也可以在 my.plaid.com 撤销。` : `Your account and every record are deleted. Plaid didn't confirm disconnecting ${unconfirmed.join(", ")}; that link expires on its own, and you can also revoke it at my.plaid.com.`)
                 : (zh ? "账户、所有记录和银行连接都已删除。" : "Your account, every record and every bank link are deleted."));
             }}
-            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/cushion")} onPlanner={() => setTab("plan/debt")}
+            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/whatif")} onPlanner={() => setTab("plan/whatif")}
             memory={memory} onForgetMemory={removeMemory} onEditMemory={editMemory} />}
           </PageFade>
           </Suspense>
@@ -615,7 +615,7 @@ export default function App() {
         <RevealDialog d={data} safe={safe} bank={reveal ?? ""} open={!!reveal} onClose={() => setReveal(null)}
           selfEmployed={safeSettings.tax ? safeSettings.tax.self_employed : null}
           onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
-          onDetails={() => { setReveal(null); setTab("plan/cushion"); }}
+          onDetails={() => { setReveal(null); setTab("plan/whatif"); }}
           onSignUp={member ? undefined : () => { pendingLink.current = true; track("link_intent", { signed_in: false, from: "reveal" }); signUp("Link your bank and this number becomes yours, with bills, taxes and a cushion already set aside. It keeps itself up to date.", "连接你的银行，这个数字就变成你自己的：账单、税和安全垫都已留好，之后自动更新。"); }} />
         {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}

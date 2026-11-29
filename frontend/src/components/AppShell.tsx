@@ -1,7 +1,7 @@
 import { BRAND } from "@/brand";
 import { motion } from "motion/react";
 import { createContext, useContext, useEffect, useState } from "react";
-import { ArrowLeftRight, BookOpenText, CreditCard, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Umbrella, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { getAppLang, useAppLang, useLang } from "@/i18n";
@@ -16,7 +16,10 @@ import { Brand } from "./Brand";
 /** Four places to go, as the product spec has it, plus the two that live under "me". */
 export type Dest = "home" | "money" | "plan" | "ask" | "settings" | "privacy";
 export type MoneyView = "accounts" | "transactions" | "bills" | "months";
-export type PlanView = "cards" | "cushion" | "credit" | "goals" | "debt" | "whatif" | "moves";
+/* Plan reads as time, not as a feature list (owner 2026-11-29, design-layers-proposal): what to do now,
+   how the household is doing, and what happens if. The seven old flat views folded into these three —
+   the LEGACY map keeps every old link alive. */
+export type PlanView = "now" | "track" | "whatif";
 /** Anywhere the app can jump to: a destination, or a section inside Money or Plan. */
 export type Tab = Dest | `money/${MoneyView}` | `plan/${PlanView}`;
 
@@ -34,13 +37,9 @@ export const MONEY_VIEWS: Item<MoneyView>[] = [
   { id: "months", label: "Months", zh: "按月回顾", icon: BookOpenText, shortZh: "月报" },
 ];
 export const PLAN_VIEWS: Item<PlanView>[] = [
-  { id: "cards", label: "Card offers", zh: "卡优惠", icon: CreditCard, short: "Cards", shortZh: "卡优惠" },
-  { id: "cushion", label: "Cushion & taxes", zh: "安全垫与税", icon: Umbrella, short: "Cushion" },
-  { id: "credit", label: "Credit", zh: "信用", icon: CreditCard },
-  { id: "goals", label: "Goals", zh: "目标", icon: Goal },
-  { id: "debt", label: "Debt & idle cash", zh: "还债与闲钱", icon: Landmark, short: "Debt", shortZh: "还债" },
-  { id: "whatif", label: "What if…", zh: "假如…", icon: Compass },
-  { id: "moves", label: "All moves", zh: "全部建议", icon: ListOrdered, short: "Moves", shortZh: "建议" },
+  { id: "now", label: "What to do now", zh: "现在怎么办", icon: ListOrdered, short: "Do now", shortZh: "行动" },
+  { id: "track", label: "How you're doing", zh: "进展怎么样", icon: Goal, short: "On track", shortZh: "进展" },
+  { id: "whatif", label: "What if…", zh: "假如…", icon: Compass, shortZh: "假如" },
 ];
 const ME: Item<"settings" | "privacy">[] = [
   { id: "settings", label: "Settings", zh: "设置", icon: Settings2 },
@@ -61,8 +60,14 @@ export const NAV: { id: Tab; label: string; icon: LucideIcon }[] = (() => {
 
 /** Old tab ids (bookmarks, alerts, the palette) mapped onto the four destinations. */
 const LEGACY: Record<string, Tab> = {
-  overview: "home", review: "money/months", planner: "plan/debt", recurring: "money/bills", accounts: "money/accounts",
-  activity: "money/transactions", smoothing: "plan/cushion", paycheck: "plan/cushion", money: "money/accounts", plan: "plan/cushion", credit: "plan/credit",
+  overview: "home", review: "money/months", recurring: "money/bills", accounts: "money/accounts",
+  activity: "money/transactions", money: "money/accounts",
+  // The seven flat plan views fold into the three narrated ones; old bookmarks and alerts land where the
+  // content moved. Cards and moves are the "now" story; credit and goals are how you're doing; the
+  // cushion settings and both simulators live in what-if.
+  planner: "plan/whatif", "plan/debt": "plan/whatif", smoothing: "plan/whatif", paycheck: "plan/whatif", "plan/cushion": "plan/whatif",
+  plan: "plan/now", "plan/cards": "plan/now", "plan/moves": "plan/now",
+  credit: "plan/track", "plan/credit": "plan/track", "plan/goals": "plan/track",
 };
 export function route(t: string | null | undefined): { dest: Dest; money?: MoneyView; plan?: PlanView } | null {
   if (!t) return null;

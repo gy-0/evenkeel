@@ -78,11 +78,11 @@ test.describe("phone", () => {
 test("every old tab link redirects to its new home", async ({ page }) => {
   const cases: [string, RegExp, string | RegExp][] = [
     ["review", /tab=money&view=months/, "Monthly brief"],
-    ["planner", /tab=plan&view=debt/, "Debt & idle cash"],
+    ["planner", /tab=plan&view=whatif/, "What if…"],
     ["recurring", /tab=money&view=bills/, "Bills & subscriptions"],
     ["accounts", /tab=money&view=accounts/, "Accounts"],
     ["activity", /tab=money&view=transactions/, "Transactions"],
-    ["smoothing", /tab=plan&view=cushion/, "Cushion & taxes"],
+    ["smoothing", /tab=plan&view=whatif/, "What if…"],
     ["home", /tab=home/, /^Safe to spend/],
   ];
   for (const [old, url, heading] of cases) {
@@ -106,7 +106,8 @@ test("Today's number is the backend's, and the breakdown adds up to the cent", a
   expect(parts.filter(([k]) => k !== "safe").reduce((s, [, c]) => s + c, 0)).toBe(byKey.safe);
   expect(Number.isInteger(byKey.safe)).toBe(true);
   await sheet.getByRole("button", { name: "Change cushion or taxes" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Cushion & taxes" })).toBeVisible();
+  // the cushion settings live inside What if now — the assumption block at its foot
+  await expect(page.getByRole("heading", { level: 1, name: "What if…" })).toBeVisible();
 });
 
 test("no Paycheck anywhere in the four destinations", async ({ page }) => {
@@ -206,7 +207,7 @@ test("a per-day figure shows only when the next income date is predicted", async
   if (maya.days >= 5) {
     await expect(page.getByText(/ a day/).first()).toBeVisible();
   }
-  await expect(page.getByTestId("safe-hero")).toContainText(/Bills\s*\$[\d,]+/);
+  await expect(page.getByTestId("safe-hero")).toContainText(/for bills\s*\$[\d,]+/);
 
   const priya = (await (await request.post("/api/overview", { data: { source: "demo", persona_id: "priya" } })).json()).cash.safe;
   expect(priya.until_kind).toBe("income");

@@ -42,6 +42,19 @@ test("thin data never offers to move idle cash out of checking", async ({ page }
 });
 
 test("the safe breakdown explains which bills are estimates", async ({ page }) => {
+  // The copy this guards is tied to cushion_source "auto" at 1.5 months — the undecided-history state.
+  // Whether thin history lands there depends on where today falls inside Maya's pay cycle (a confirmed
+  // paycheck rhythm needs a median gap inside the fortnight band, and holiday-shifted gaps drift out),
+  // so the test pins the state itself and asserts the rendering. The backend's own calendar arithmetic
+  // is covered in backend/tests/test_safe_to_spend.py.
+  await page.route("**/api/overview", async (route) => {
+    const res = await route.fetch();
+    const o = await res.json();
+    const s = o.cash.safe;
+    if (!(s.assumed_cents > 0)) s.assumed_cents = Math.round(s.bills_cents * 0.6);
+    s.cushion_months = 1.5; s.cushion_source = "auto"; s.irregular = false;
+    await route.fulfill({ response: res, json: o });
+  });
   await page.goto(THIN + "/?demo=maya");
   await page.getByTestId("safe-figure").click();
   await expect(page.getByText(/of this is fixed costs estimated from single charges/).first()).toBeVisible({ timeout: 15_000 });

@@ -23,7 +23,7 @@ const TIER_LABEL: Record<string, { en: string; zh: string }> = {
   student: { en: "Student", zh: "学生卡" },
 };
 
-function CardRow({ c, cur, zh, highlight }: { c: CardPick; cur: string; zh: boolean; highlight?: boolean }) {
+function CardRow({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: string; zh: boolean; highlight?: boolean; maxYear1?: number }) {
   const year1 = c.value_year1_cents;
   const blocked = c.ineligible ?? [];
   return (
@@ -81,10 +81,17 @@ function CardRow({ c, cur, zh, highlight }: { c: CardPick; cur: string; zh: bool
         )}
       </div>
       <div className="shrink-0 text-right">
-        <p className={cn("tnum text-[17px] font-semibold", year1 > 0 ? "text-foreground" : "text-muted-foreground")} data-testid={`card-value-${c.id}`}>
+        <p className={cn("tnum text-[17px] font-semibold", year1 > 0 ? "text-positive" : "text-muted-foreground")} data-testid={`card-value-${c.id}`}>
           {year1 > 0 ? `+${money(year1, cur)}` : money(year1, cur)}
         </p>
-        <p className="text-[11px] text-muted-foreground">{zh ? "第一年" : "first year"}</p>
+        {/* the comparison is a length before it is a number: +$1,749 against +$1,190 shows as a longer bar
+            before either figure is read */}
+        {maxYear1 > 0 && year1 > 0 && (
+          <span className="ml-auto mt-1 block h-[3px] w-20 overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
+            <span className="block h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${Math.max(8, (year1 / maxYear1) * 100)}%` }} />
+          </span>
+        )}
+        <p className="mt-1 text-[11px] text-muted-foreground">{zh ? "第一年" : "first year"}</p>
         <p className="tnum mt-1 text-[12.5px] text-muted-foreground">
           {c.value_annual_cents > 0 ? `+${money(c.value_annual_cents, cur)}` : money(c.value_annual_cents, cur)}
           <span className="text-[11px]">{zh ? "／以后每年" : "/yr after"}</span>
@@ -135,11 +142,16 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
         </div>
 
         {(picks.foregone_annual_cents ?? 0) > 2500 && (
-          <p className="mb-3 text-[13px] leading-relaxed">
-            {L(
-              `On a plain 1% card this spending leaves about ${money(picks.foregone_annual_cents!, cur)} a year on the table.`,
-              `如果只用普通的 1% 返现卡，这样的消费每年会少拿约 ${money(picks.foregone_annual_cents!, cur)}。`)}
-          </p>
+          <div className="surface mb-4 flex items-center gap-4 px-5 py-4">
+            {/* money being left on the table is the one thing here worth a small amber emphasis — it is a
+                quiet loss happening right now, and the whole section exists to stop it */}
+            <p className="tnum figure shrink-0 text-[30px] leading-none text-[var(--warning)]">{money(picks.foregone_annual_cents!, cur)}</p>
+            <p className="text-[13px] leading-snug text-muted-foreground">
+              {L(
+                "a year, left on the table by a plain 1% card on this exact spending",
+                "——如果只用普通的 1% 返现卡，同样的消费每年就少拿这些")}
+            </p>
+          </div>
         )}
 
         {interest && (
@@ -173,7 +185,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
 
         <ul className="surface divide-y divide-border overflow-hidden">
           {(showAll ? picks.cards : picks.cards.slice(0, 4)).map((c) => (
-            <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} />
+            <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents), 1)} />
           ))}
         </ul>
         {picks.cards.length > 4 && (

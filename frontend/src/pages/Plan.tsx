@@ -48,55 +48,57 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
   return (
     <div>
       <SubNav label={zh ? "规划的分类" : "Plan sections"} items={PLAN_VIEWS} value={view} onChange={onView} />
-      {view === "cushion" && (
+      {view === "now" && (
         <>
+          {/* The answer-first landing: the year's impact is the hero, the ranked moves are the substance,
+              and the card offers follow as the moves' most valuable destination — commercial content behind
+              real data, never ahead of it. */}
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
-            description={zh ? "先留出该留的，剩下的才算能放心花。这里的改动会马上反映到“今天”的数字上。" : "Set aside what has to be, and what's left is safe to spend. Changes here update the number on Today."} />
-          <CushionTaxes d={d} safe={safe} settings={settings} onSettings={onSettings} zh={zh} />
+            description={zh ? "按一年能省下或多赚的钱排序，全部来自你的真实余额、利率和账单。点开任意一条，看它背后的数字。"
+              : "Ranked by what each is worth in a year, using only your real balances, rates and bills. Open one to see the numbers behind it."} />
+          <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />
+          {!d.review?.actions?.items.length && <p className="mb-8 text-sm text-muted-foreground">{zh ? "暂时没有值得做的调整。" : "No moves worth making right now."}</p>}
+          <div className="mt-10 border-t pt-8">
+            <CardMoments d={d} zh={zh} />
+            <CardPicks d={d} zh={zh} cardProfile={cardProfile} profileKey={profileKey} onCardProfile={onCardProfile} />
+          </div>
         </>
       )}
-      {view === "cards" && (
+      {view === "track" && (
         <>
+          {/* The report card: are the month's caps holding, and what does the credit file look like —
+              both are the same question, "how am I doing". */}
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
-            description={zh
-              ? "按你的真实消费逐卡算出的年度价值——开卡奖励、返现、年费，一分不差。看到合适的就去申请，奖励是你的。"
-              : "Every card valued on your real spending — welcome offers, rewards, fees, exact to the cent. When one fits, apply and the bonus is yours."} />
-          <CardMoments d={d} zh={zh} />
-          <CardPicks d={d} zh={zh} cardProfile={cardProfile} profileKey={profileKey} onCardProfile={onCardProfile} />
-        </>
-      )}
-      {view === "credit" && (
-        <>
-          <PageHeader kicker={kicker} title={zh ? item.zh : item.label} />
-          <CreditHealth d={d} zh={zh} onAsk={onAsk} />
-        </>
-      )}
-      {view === "goals" && (
-        <>
-          <PageHeader kicker={kicker} title={zh ? item.zh : item.label} description={zh ? "给容易超支的类别设一个每月上限，进度每天更新。" : "Monthly caps for the categories that run away, with progress every day."} />
+            description={zh ? "目标进度和信用体检——这个月做得怎么样，一眼两清。" : "Goals and credit, the month's report card at a glance."} />
           <Goals className="max-w-2xl" goals={d.goals ?? []} suggestions={suggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal}
             onAsk={() => onAsk(zh ? "帮我给外出吃饭设一个每月上限" : "Help me set a monthly cap for eating out")} />
+          <div className="mt-10 border-t pt-8">
+            <CreditHealth d={d} zh={zh} onAsk={onAsk} />
+          </div>
         </>
-      )}
-      {view === "debt" && (
-        <PageHeaderOverride.Provider value={{ kicker, title: zh ? item.zh : item.label,
-          description: zh ? "闲在支票账户里的钱放到哪里更值，先还哪笔债最省利息。" : "Where idle checking cash earns more, and which debt to pay first to save the most interest." }}>
-          {planner}
-        </PageHeaderOverride.Provider>
       )}
       {view === "whatif" && (
         <>
+          {/* The future tense: the life sandbox first (answers before knobs), then the two payoff tools,
+              and the cushion-and-tax assumptions at the bottom where settings belong — they are the baseline
+              every simulation starts from. */}
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
-            description={zh ? "把一个人生决定摊开 24 个月看：换房、买车、休假、涨薪。基于你真实的收支，不是拍脑袋的假设。"
-              : "A life decision, stretched over 24 months: the move, the car, the sabbatical, the raise. Built on your real income and spending, not guesses."} />
+            description={zh ? "把一个人生决定摊开 24 个月看：换房、买车、休假、涨薪；再看看债怎么还最省。基于你真实的收支，不是拍脑袋的假设。"
+              : "A life decision stretched over 24 months — the move, the car, the sabbatical — then the fastest way out of debt. Built on your real income and spending, not guesses."} />
           <WhatIf d={d} onAsk={onAsk} zh={zh} />
-        </>
-      )}
-      {view === "moves" && (
-        <>
-          <PageHeader kicker={kicker} title={zh ? item.zh : item.label} description={zh ? "按一年能省下或多赚的钱排序。点开任意一条，看它背后的数字。" : "Every move, ranked by what it's worth in a year. Open one to see the numbers behind it."} />
-          <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />
-          {!d.review?.actions?.items.length && <p className="text-sm text-muted-foreground">{zh ? "暂时没有值得做的调整。" : "No moves worth making right now."}</p>}
+          <div className="mt-10 border-t pt-8">
+            <PageHeaderOverride.Provider value={{ kicker, title: zh ? "还债与闲钱" : "Debt & idle cash",
+              description: zh ? "闲在支票账户里的钱放到哪里更值，先还哪笔债最省利息。" : "Where idle checking cash earns more, and which debt to pay first to save the most interest." }}>
+              {planner}
+            </PageHeaderOverride.Provider>
+          </div>
+          <div className="mt-10 border-t pt-8">
+            <h2 className="mb-1 text-[15px] font-semibold">{zh ? "你的假设" : "Your assumptions"}</h2>
+            <p className="mb-6 max-w-xl text-sm leading-6 text-muted-foreground">
+              {zh ? "安全垫和自雇税是所有计算的基线——这里改了，“今天”的数字和上面的模拟都会跟着变。" : "The cushion and self-employment tax are the baseline every number above starts from — change them and Today changes too."}
+            </p>
+            <CushionTaxes d={d} safe={safe} settings={settings} onSettings={onSettings} zh={zh} />
+          </div>
         </>
       )}
     </div>

@@ -78,6 +78,6 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
 <p style='font-size:15px;line-height:1.7'>{lines[2]}</p>
 <table style='width:100%;border-collapse:collapse;font-size:14px;margin:12px 0 24px'>{rows}</table>
 {f"<p style='font-size:15px;line-height:1.7;border-left:3px solid #2b2b28;padding-left:12px'>{card_line}</p>" if card_line else ""}
-<p style='font-size:12px;color:#8896a8;border-top:1px solid #e3eaf2;padding-top:16px'>{"数字由你的真实交易算出，未经过任何模型。退订或删除数据在应用内设置。" if zh else "Every figure is computed from your real transactions — nothing here was written by a model. Unsubscribe or erase everything in Settings."}</p>
+<p style='font-size:12px;color:#8896a8;border-top:1px solid #e3eaf2;padding-top:16px'>{"所有数字都由程序根据你的交易算出。退订或删除数据在应用内设置。" if zh else "Every figure is computed from your transactions. Unsubscribe or erase everything in Settings."}</p>
 </div></body></html>"""
     return {"subject": subject, "text": text, "html": html}

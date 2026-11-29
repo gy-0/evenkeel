@@ -11,8 +11,19 @@ test("every page's code is fetched in the background once the app shows, so swit
 });
 
 test("credit (next): a gauge, a tile per factor and each card drawn as a card, from the same check-up", async ({ page }) => {
+  // the arc number counts up from zero on mount, so a bare textContent read catches it mid-animation —
+  // the flake that made "the same number" read 4% one load and 8% the next. Settle first, then compare.
+  const settled = async () => {
+    await expect.poll(async () => {
+      const a = await page.getByTestId("credit-utilization").textContent();
+      await page.waitForTimeout(250);
+      const b = await page.getByTestId("credit-utilization").textContent();
+      return a === b;
+    }, { timeout: 8000 }).toBe(true);
+    return (await page.getByTestId("credit-utilization").textContent())!;
+  };
   await page.goto("/?demo=maya&tab=plan/credit&design=classic");
-  const classic = (await page.getByTestId("credit-utilization").textContent())!;
+  const classic = await settled();
   await page.goto("/?demo=maya&tab=plan/credit&design=next");
   const credit = page.getByTestId("credit-health");
   await expect(credit).toBeVisible();
@@ -20,7 +31,7 @@ test("credit (next): a gauge, a tile per factor and each card drawn as a card, f
   await expect(credit.getByText(/^Excellent\./)).toBeVisible();
   await expect(credit.locator("li[data-status]")).toHaveCount(3);
   await expect(credit.getByText("On track").first()).toBeVisible();
-  await expect(credit.getByText("Blue Cash Preferred")).toBeVisible();
+  await expect(credit.getByText("Blue Cash Preferred").first()).toBeVisible();
   await expect(credit.getByRole("button", { name: "Ask about my credit" })).toBeVisible();
 });
 
@@ -40,8 +51,9 @@ test("safe to spend (next): the same number, with cash split into safe, bills, t
   const hero = page.getByTestId("safe-hero");
   await expect(hero).toBeVisible();
   await expect(hero.getByRole("button").first()).toHaveAttribute("aria-label", figure!);
-  for (const label of ["Safe to spend", "Bills", "Taxes", "Cushion"]) await expect(hero.getByText(label, { exact: true })).toBeVisible();
-  await expect(hero.getByText(/Your \$[\d,]+ of cash, split/)).toBeVisible();
+  // the drain metaphor speaks the set-asides in lowercase prose; the amounts are what matter
+  for (const label of ["Safe to spend", "for bills", "for taxes", "the cushion"]) await expect(hero.getByText(label, { exact: true })).toBeVisible();
+  await expect(hero.getByText(/Your \$[\d,]+ cash — green is yours/)).toBeVisible();
 });
 
 test.describe("phone", () => {
@@ -272,11 +284,25 @@ test.describe("phone, gestures (next)", () => {
     await page.goto("/?demo=maya&design=next");
     const row = page.locator('[data-need="price_up"] [data-swipe-row]');
     await row.scrollIntoViewIfNeeded();
-    const b = (await row.boundingBox())!;
-    await page.mouse.move(b.x + b.width - 40, b.y + b.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(b.x + b.width - 260, b.y + b.height / 2, { steps: 12 });
-    await page.mouse.up();
+    // in a touch-emulated context Playwright's mouse never becomes a touch pointer, so the drag library
+    // (which listens for pointer events) sees nothing — the drag has to be driven as touch-type pointer
+    // events. Verified manually: on a mouse-driven desktop viewport the same row drags with the mouse.
+    await row.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const startX = r.right - 40, y = r.top + r.height / 2;
+      const fire = (type: string, x: number) => el.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7, pointerType: "touch", isPrimary: true, buttons: type === "pointerup" ? 0 : 1,
+      }));
+      fire("pointerdown", startX);
+      let x = startX;
+      const step = () => {
+        x -= 24;
+        fire("pointermove", Math.max(x, r.left - 40));
+        if (x > r.left - 30) requestAnimationFrame(step);
+        else fire("pointerup", x);
+      };
+      requestAnimationFrame(step);
+    });
     await expect(page.locator('[data-need="price_up"]')).toHaveCount(0);
   });
 
@@ -326,9 +352,10 @@ test("the tab bar spaces its five tabs evenly at every width", async ({ page }) 
 });
 
 test("data is drawn in the data palette: each part of the safe-to-spend split has its own colour", async ({ page }) => {
+  // the safe part wears positive green (money you keep is money in); the set-asides take calm palette seats
   // Owner decision (2026-11-28): ink carries actions; charts, splits and groups use the calm --chart-1..5 palette.
   await page.goto("/?demo=maya");
-  const bar = page.getByTestId("safe-hero").locator("div.flex.h-2 > span");
+  const bar = page.getByTestId("safe-split-bar").locator("> span");
   await expect(bar.first()).toBeVisible();
   const colours = await bar.evaluateAll((spans) => spans.map((s) => getComputedStyle(s).backgroundColor));
   expect(colours.length).toBeGreaterThanOrEqual(2);

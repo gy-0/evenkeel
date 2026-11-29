@@ -100,9 +100,11 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
                   className="group relative overflow-hidden border-b border-border last:border-b-0">
                   {/* swipe left to dismiss, as in Mail: the row slides over a "Dismiss" backing */}
                   <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end bg-[var(--negative)] px-5 text-sm font-medium text-white">{zh ? "忽略" : "Dismiss"}</div>
+                  {/* pan-y: vertical scrolling stays native, but a horizontal gesture belongs to the drag —
+                      without this the browser can claim the swipe as scroll before motion ever sees it */}
                   <motion.div drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.7, right: 0 }} dragSnapToOrigin
                     onDragEnd={(_, info) => { if (info.offset.x < -96 || info.velocity.x < -600) dismiss(a.key); }}
-                    className="relative bg-card" data-swipe-row>
+                    className="relative bg-card [touch-action:pan-y]" data-swipe-row>
                   {a.onOpen
                     ? <button type="button" onClick={a.onOpen} className="press flex w-full items-start gap-3.5 px-5 py-4 pr-12 text-left transition-colors hover:bg-muted/40">{body}</button>
                     : <div className="flex items-start gap-3.5 px-5 py-4 pr-12">{body}</div>}

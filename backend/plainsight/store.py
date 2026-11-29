@@ -16,7 +16,7 @@ from functools import lru_cache
 from sqlalchemy import (JSON, Boolean, Column, Float, Integer, LargeBinary, MetaData, String, Table, Text, create_engine,
                         delete, insert, select, update)
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from . import clock
 from sqlalchemy.pool import NullPool
@@ -150,6 +150,13 @@ def _engine(u: str) -> Engine:
         meta.create_all(e)
     except IntegrityError:
         pass
+    except OperationalError as exc:
+        # SQLite's catalogue is not transactional across connections: two processes starting together both pass
+        # the existence check, one wins the CREATE, and the loser gets "table already exists". As with the
+        # Postgres race above, the table now exists — the loser's correct move is to carry on. Any other
+        # OperationalError (a locked file, a bad path) still surfaces.
+        if "already exists" not in str(exc):
+            raise
     return e
 
 
