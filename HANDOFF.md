@@ -348,6 +348,15 @@ Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 hol
 - **Thin-data ribbon**: the asterisk footnote shows whenever ANY assumed row is visible (`anyAssumed`), not only in the all-estimated desperate state.
 - **Outreach**: `docs/outreach/cold-start-kit.md` holds archetype deep links (`/cards?c=us&g=…`) with matcher-computed numbers. The matcher route is `/cards` — `/cards/match` does NOT exist.
 
+## Performance round (Nov 29, 13:00–13:30) — owner-reported pains
+
+- **Never cache the app shell before its assets.** `frontend/public/sw.js` (v2 cache generation) writes the HTML to cache only after every asset it references is stored; stale chunks are swept in the same unit of work. The old order (shell first) left a broken pairing in long-lived browsers and soft refreshes painted a blank page — reproduce only in a browser with prior-visit state, never in a fresh profile.
+- **`/assets/*` is immutable** (year-long browser cache + `CDN-Cache-Control` for the edge): Vite hashes make the URL the version. Before this, every refresh re-downloaded ~300KB of JS through the serverless function.
+- **The API cold start is overlapped, not removed**: `main.tsx` fires `getJson("/api/health")` at boot so the ~1s serverless wake happens during script evaluation. Do not remove it.
+- **IntersectionObserver visibility gates need hysteresis.** AskDemo's typewriter froze mid-word because threshold 0.2 flapped under layout shift. The pattern now in the code: enter at ratio ≥ 0.12, exit only at ratio 0 — reuse it anywhere else visibility gates playback.
+- **The matcher chunk is prefetched on `/cards` routes** (parallel with boot); it's 14KB and every shared link depends on it.
+- Measured after the round: shared matcher link cold 9.0s → **2.2s**; warm reload **0.26s**.
+
 ## Overnight product pass (Nov 25)
 
 - Read `docs/overnight-log.md` first for the batch-by-batch owner summary and screenshot paths.
