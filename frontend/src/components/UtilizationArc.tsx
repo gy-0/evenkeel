@@ -17,7 +17,7 @@ const arc = (a: number, b: number) => { const [x1, y1] = pt(a), [x2, y2] = pt(b)
 
 const BANDS: { to: number; color: string }[] = [
   { to: 0.1, color: "var(--positive)" },
-  { to: 0.3, color: "var(--chart-4)" },
+  { to: 0.3, color: "var(--chart-2)" },
   { to: 1.0001, color: "var(--warning)" },
 ];
 
@@ -47,8 +47,8 @@ export function UtilizationArc({ value }: { value: number }) {
           <linearGradient id="util-track" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="var(--positive)" stopOpacity="0.28" />
             <stop offset="10%" stopColor="var(--positive)" stopOpacity="0.28" />
-            <stop offset="10.5%" stopColor="var(--chart-4)" stopOpacity="0.3" />
-            <stop offset="30%" stopColor="var(--chart-4)" stopOpacity="0.3" />
+            <stop offset="10.5%" stopColor="var(--chart-2)" stopOpacity="0.3" />
+            <stop offset="30%" stopColor="var(--chart-2)" stopOpacity="0.3" />
             <stop offset="30.5%" stopColor="var(--warning)" stopOpacity="0.3" />
             <stop offset="100%" stopColor="var(--warning)" stopOpacity="0.3" />
           </linearGradient>

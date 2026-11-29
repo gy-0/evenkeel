@@ -52,7 +52,7 @@ export default function CreditHealth({ d, zh, onAsk }: {
                     : <>{utilLabel(c.utilization, zh)}. {money(c.total_balance_cents, cur)} owed on {money(c.total_limit_cents, cur)} of limits.</>}
                 </p>
                 <dl className="mt-6 grid max-w-sm grid-cols-3 border-t pt-4 text-[12px]">
-                  {[["0–10%", L("Best", "最好"), "var(--positive)"], ["10–30%", L("Fine", "还行"), "var(--chart-4)"], ["30%+", L("Weighs on a score", "拉低信用分"), "var(--warning)"]].map(([r, t, col], i) => {
+                  {[["0–10%", L("Best", "最好"), "var(--positive)"], ["10–30%", L("Fine", "还行"), "var(--chart-2)"], ["30%+", L("Weighs on a score", "拉低信用分"), "var(--warning)"]].map(([r, t, col], i) => {
                     const here = i === (c.utilization! < 0.1 ? 0 : c.utilization! < 0.3 ? 1 : 2);
                     return (
                       <div key={r as string} className={cn("pr-3", !here && "opacity-45")}>

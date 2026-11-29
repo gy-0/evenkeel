@@ -27,7 +27,8 @@ OTHER_ACCOUNTS = {
              ("sep", "SEP IRA", "investment", "ira", "3307", 3215000, None, "fidelity", {}),
              ("brokerage", "Individual Brokerage", "investment", "brokerage", "3310", 860000, None, "fidelity", {}),
              ("student", "Direct Loan", "loan", "student", "0915", 1420000, None, "nelnet", {"apr": 5.5})],
-    "diego": [("card", "Platinum Secured", "credit", "credit card", "5520", None, 100000, "capitalone", {"apr": 29.99}),
+    "diego": [("card", "Platinum Secured", "credit", "credit card", "5520", None, 50000, "capitalone", {"apr": 29.99}),
+              ("card2", "QuicksilverOne", "credit", "credit card", "7716", None, 150000, "capitalone", {"apr": 29.74}),
               ("savings", "Savings", "depository", "savings", "1180", 64000, None, "chime", {"apy": 2.0}),
               ("invest", "Investing", "investment", "brokerage", "7044", 118000, None, "robinhood", {}),
               ("auto", "Auto Loan", "loan", "auto", "7731", 980000, None, "capitalone", {"apr": 8.9})],
@@ -45,6 +46,10 @@ INSTITUTIONS = {
     "td": ("TD Canada Trust", "#34A853", "td.com"), "wealthsimple": ("Wealthsimple", "#32302F", "wealthsimple.com"), "eq": ("EQ Bank", "#C8102E", "eqbank.ca"),
 }
 CHECKING_BANK = {"maya": "chase", "diego": "capitalone", "priya": "td"}
+
+# How much of each month's statement the household's autopay actually pays. Full payment is the quiet
+# ideal; Diego carries a slice of every statement, which is why his check-up has something real to say.
+PAYMENT_RATIO = {"maya": 1.0, "diego": 0.3, "priya": 1.0}
 
 
 def market_history(current_cents: int, as_of: date, seed: str, days: int = 400, drift: float = 0.00035, vol: float = 0.0085) -> list[dict]:
@@ -87,25 +92,49 @@ def build(persona_id: str, as_of: date | None = None) -> dict:
                 card.append((d, name, -int(round((new if months_ago <= 1 else old) * 100)), cat))
         d += timedelta(days=1)
     card.sort()
-    # Autopay clears the previous month's statement on the 20th; what is left is this cycle's balance.
+    # Autopay pays the previous month's statement on the 20th. Not every household clears it in full:
+    # PAYMENT_RATIO is the share of the statement that gets paid — Maya and Priya pay in full, Diego
+    # pays most of it and carries the rest, which is what the interest on his card is honest arithmetic on.
     by_month: dict[str, int] = {}
     for d, _, cents, _ in card:
         by_month[d.isoformat()[:7]] = by_month.get(d.isoformat()[:7], 0) - cents
     rows = [(d, n, c, cat) for d, n, c, cat in card]
-    for ym, total in by_month.items():
+    ratio = PAYMENT_RATIO[persona_id]
+    carried = 0
+    for ym, total in sorted(by_month.items()):
         y, m = map(int, ym.split("-"))
         pay = date(y + (m == 12), m % 12 + 1, 20)
         if pay <= as_of:
-            rows.append((pay, "AUTOPAY PAYMENT - THANK YOU", total, "LOAN_PAYMENTS"))
+            statement = total + carried
+            paid = int(statement * ratio) if ratio < 1 else statement
+            rows.append((pay, "AUTOPAY PAYMENT - THANK YOU", paid, "LOAN_PAYMENTS"))
+            carried = statement - paid
+            # Interest on what carries: the card's APR as a monthly charge, in integer cents.
+            if carried > 0 and ratio < 1:
+                card_apr = next((ex.get("apr") for _k, _n, t, _s, _m2, b, lim, _i, ex in OTHER_ACCOUNTS[persona_id] if t == "credit" and b is None), None)
+                if card_apr:
+                    interest = round(carried * card_apr / 100 / 12)
+                    if interest >= 100:
+                        iday = pay + timedelta(days=4)
+                        if iday <= as_of:
+                            rows.append((iday, "PURCHASE INTEREST CHARGE", -interest, "BANK_FEES"))
+    rows.sort()
     card_balance = -sum(c for _, _, c, _ in rows)
     for d, name, cents, cat in rows:
         i += 1
         txns.append({"id": f"{persona_id}-card-{i:04d}", "account_id": f"{persona_id}-card", "date": d.isoformat(), "name": name, "merchant": name if cat != "LOAN_PAYMENTS" else None,
                      "amount_cents": cents, "category": cat, "subcategory": "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" if cat == "LOAN_PAYMENTS" else None, "pending": d == as_of})
 
-    for key, name, typ, sub, mask, bal, limit, inst_key, extra in OTHER_ACCOUNTS[persona_id]:
+    # A household's card balance lives on its cards together: when there is more than one, the spend
+    # concentrates on the first (the everyday card) and the rest sits where a balance transfer left it.
+    shared = [i for i, a in enumerate(OTHER_ACCOUNTS[persona_id]) if a[5] is None]
+    weights = [60, 40][: len(shared)] or [100]
+    weights = [w * 100 // sum(weights) for w in weights]
+    shares = {i: card_balance * w // 100 for i, w in zip(shared, weights, strict=True)}
+    for idx, (key, name, typ, sub, mask, bal, limit, inst_key, extra) in enumerate(OTHER_ACCOUNTS[persona_id]):
+        balance = shares.get(idx, card_balance) if bal is None else bal
         acct = {"id": f"{persona_id}-{key}", "name": name, "mask": mask, "type": typ, "subtype": sub,
-                "balance_cents": card_balance if bal is None else bal, "available_cents": None, "limit_cents": limit, "currency": p.currency,
+                "balance_cents": balance, "available_cents": None, "limit_cents": limit, "currency": p.currency,
                 "institution_id": f"demo-{inst_key}", **{k: v for k, v in extra.items()}}
         if typ == "investment":
             acct["history"] = market_history(acct["balance_cents"], as_of, f"{persona_id}:{key}:{as_of.isoformat()}")
