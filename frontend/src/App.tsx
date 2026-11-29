@@ -157,6 +157,8 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState<null | { mode: "signup" | "signin"; reason?: string; reasonZh?: string }>(null);
   const [reveal, setReveal] = useState<string | null>(null);
   const loadSeq = useRef(0);
+  const pendingBankSync = useRef(false);
+  const [checkingBanks, setCheckingBanks] = useState(false);
   const booted = useRef(false);
   // Someone arriving with a demo link, saved banks or a past sign-in is headed for the app: show its frame while
   // their money loads, instead of flashing the marketing page first.
@@ -210,6 +212,28 @@ export default function App() {
       if (seq === loadSeq.current) setBusy(null);
     }
   }, []);
+
+  // Passive polling reads our cache; only a member's deliberate refresh requests new provider data.
+  const refreshSource = async () => {
+    if (!source || pendingBankSync.current) return;
+    if (source.kind !== "account") return load(source, null);
+    pendingBankSync.current = true;
+    setCheckingBanks(true);
+    const seq = ++loadSeq.current;
+    setError(null);
+    try {
+      const next = await postJson<Overview>("/api/me/sync", {});
+      if (seq !== loadSeq.current) return;
+      setData(next);
+      const partial = next.institutions.some(i => i.error || i.stale);
+      notify(partial ? (zh ? "部分银行暂未更新，请查看连接状态。" : "Some banks couldn’t update. Check their connection status.") : (zh ? "已检查银行连接" : "Bank connections checked"));
+    } catch (err) {
+      if (seq === loadSeq.current) setError(err as ApiError);
+    } finally {
+      pendingBankSync.current = false;
+      setCheckingBanks(false);
+    }
+  };
 
   const startDemo = useCallback(async (id: string) => {
     const persona = personas.find((p) => p.id === id);
@@ -318,6 +342,7 @@ export default function App() {
   };
 
   const disconnect = async (all: boolean) => {
+    ++loadSeq.current;
     const conns = savedConnections();
     setBusy(all ? "Disconnecting and deleting…" : null);
     const failed: string[] = [];
@@ -338,7 +363,7 @@ export default function App() {
   useEffect(() => {
     if (!data?.source.syncing || !source) { syncTries.current = 0; return; }
     if (syncTries.current >= 6) return;
-    const t = setTimeout(() => { syncTries.current += 1; load(source, null); }, 8000);
+    const t = setTimeout(() => { if (!pendingBankSync.current) { syncTries.current += 1; load(source, null); } }, 8000);
     return () => clearTimeout(t);
   }, [data, source, load]);
 
@@ -458,9 +483,10 @@ export default function App() {
     }
     await loadAccount();
   };
-  const doSignOut = async () => { await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
+  const doSignOut = async () => { ++loadSeq.current; await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
 
   const disconnectOne = async (index: number, name: string) => {
+    ++loadSeq.current;
     if (source?.kind === "account") {
       const inst = data?.institutions[index];
       if (!inst) return;
@@ -579,14 +605,14 @@ export default function App() {
               ? `${data.other_currencies!.join("、")} 的账户列在“账户”里，但不计入 ${data.currency} 合计，因为 ${BRAND} 不做货币换算。`
               : `Accounts in ${data.other_currencies!.join(", ")} are listed under Accounts but left out of ${data.currency} totals, because ${BRAND} doesn't convert currencies.`}</Notice>
           )}
-          {src.syncing && <Notice action={<Button size="sm" variant="outline" onClick={() => source && load(source)}>{zh ? "立即刷新" : "Refresh now"}</Button>}>
+          {src.syncing && <Notice action={<Button size="sm" variant="outline" disabled={checkingBanks} onClick={refreshSource}>{zh ? "立即刷新" : "Refresh now"}</Button>}>
             {zh ? "Plaid 还在拉取这家银行的历史记录。余额是最新的；账单和消费会随着交易到达逐步补齐。" : "Plaid is still pulling this bank's history. Balances are current; bills and spending fill in as transactions arrive."}</Notice>}
         </div>
         <div className={busy ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!!busy}>
           {(error || busy || src.syncing || data.institutions.some((i) => i.error || i.duplicate || i.stale) || (data.other_currencies?.length ?? 0) > 0) && <div className="h-6" />}
           <Suspense fallback={<div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}>
           <PageFade k={`${tab}/${tab === "money" ? moneyView : tab === "plan" ? planView : ""}`}>
-          {tab === "home" && <Home onInstitution={openInstitution} onTransaction={(txn) => showTransactions({ txn })} d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} onRefresh={source ? () => load(source, null) : undefined}
+          {tab === "home" && <Home onInstitution={openInstitution} onTransaction={(txn) => showTransactions({ txn })} d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} checkingBanks={checkingBanks} onRefresh={source ? refreshSource : undefined}
             onSyncDismissed={src.kind === "account" ? (keys) => savePrefs({ dismissed_attention: keys }) : undefined}
             onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })} onMoneyIn={() => showTransactions({ kind: "income" })} />}
           {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}
@@ -611,6 +637,7 @@ export default function App() {
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}
           {tab === "settings" && <Settings d={data} member={member} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={(unconfirmed) => {
+              ++loadSeq.current;
               // Deleting means deleting: nothing about the account or its money stays in this browser either.
               // Only the interface language and the light/dark choice are kept.
               try { for (const k of Object.keys(localStorage)) if ((k.startsWith("plainsight.") || k.startsWith("plainsight-")) && k !== "plainsight.lang" && k !== "plainsight.theme") localStorage.removeItem(k); sessionStorage.clear(); } catch { /* ignore */ }
