@@ -94,6 +94,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
   const initial = useMemo(readUrl, []);
   const [country, setCountry] = useState<"us" | "ca">(initial.country);
   const [tier, setTier] = useState(initial.tier);
+  const [newcomer, setNewcomer] = useState(false);
   const [spend, setSpend] = useState<Record<string, number>>(initial.spend);
   const [balance, setBalance] = useState(initial.balance);
   const [copied, setCopied] = useState(false);
@@ -123,7 +124,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
     setBusy(true); setErr("");
     try {
       const buckets = Object.fromEntries(Object.entries(spend).filter(([, v]) => v > 0));
-      const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer: false, balance_dollars: balance || null });
+      const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer, balance_dollars: balance || null });
       if (seq !== runSeq.current) return; // a newer question is already in flight
       track("match_run", { country });
       const wasFirst = firstRun.current;
@@ -238,6 +239,11 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                   </button>
                 ))}
               </div>
+              <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[13px] text-muted-foreground">
+                <input type="checkbox" checked={newcomer} onChange={(e) => setNewcomer(e.target.checked)}
+                  className="size-3.5 accent-foreground" data-testid="match-newcomer" />
+                {zh ? "我刚来到这个国家" : "I'm new to this country"}
+              </label>
             </div>
 
             {/* The balance question is what lets a visitor carrying debt meet the card that stops the
@@ -354,8 +360,8 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                   ))}
                 </ul>
 
-                {(out?.newcomer_picks?.length ?? 0) > 0 && tier === "limited" && (
-                  <NewcomerPicks picks={out!} zh={zh} heading={zh ? "信用记录较短？这些卡更愿意批" : "Shorter credit history? These cards are the easiest yes"} />
+                {(out?.newcomer_picks?.length ?? 0) > 0 && (newcomer || tier === "limited") && (
+                  <NewcomerPicks picks={out!} zh={zh} heading={newcomer ? undefined : (zh ? "信用记录较短？这些卡更愿意批" : "Shorter credit history? These cards are the easiest yes")} />
                 )}
 
                 <div className="mt-6 rounded-2xl border bg-foreground p-5 text-background sm:p-6" data-testid="match-cta">

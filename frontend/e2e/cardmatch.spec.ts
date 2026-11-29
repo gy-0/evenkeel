@@ -94,3 +94,13 @@ test("a strong file is never shown newcomer cards", async ({ page }) => {
   await expect(page.getByTestId("match-results")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId("newcomer-picks")).toHaveCount(0);
 });
+
+test("a declared newcomer with a strong file still meets the starting cards", async ({ page }) => {
+  // Newcomers often arrive with excellent credit history back home — none of it transfers.
+  // Declaring it surfaces the cards whose programs actually take them.
+  await page.goto("/cards?c=us&t=excellent&g=500&o=800");
+  await page.getByTestId("match-newcomer").check();
+  await page.getByTestId("match-run").click();
+  await expect(page.getByTestId("newcomer-picks")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/New to the US/)).toBeVisible();
+});
