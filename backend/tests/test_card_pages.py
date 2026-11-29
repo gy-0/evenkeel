@@ -107,3 +107,26 @@ def test_the_gateway_writes_the_attribution_ledger(client):
     client.get("/api/cards/go/amex-gold?surface=detail", follow_redirects=False)
     after = store.referral_stats(1)["clicks"]
     assert after == before + 1
+
+
+def test_the_gateway_lands_on_the_cards_own_application_page(client):
+    """An apply click must land where the card can actually be applied for — the product page on the
+    issuer's site — not the issuer's homepage, where the applicant is dropped to hunt for themselves."""
+    r = client.get("/api/cards/go/chase-sapphire-preferred?surface=test", follow_redirects=False)
+    assert r.status_code == 302
+    loc = r.headers["location"]
+    assert "creditcards.chase.com/rewards-credit-cards/sapphire/preferred" in loc
+
+
+def test_every_catalogue_card_has_a_real_application_page():
+    """Coverage pin: a card without apply_url drops the applicant on a homepage — a leak in the funnel
+    the business cannot afford. New catalogue entries must carry the deep link."""
+    from plainsight import cards as mod
+    for c in mod.CARDS:
+        assert c.get("apply_url") or c.get("referral_url"), f"{c['id']} has no deep application page"
+        url = c.get("apply_url") or ""
+        if url:
+            host = url.split("/")[2]
+            root = c["domain"].split(".")[-2]
+            assert root in host or c["domain"] in host, f"{c['id']} apply_url {host} is not on the issuer's own domain"
+            assert url.rstrip("/") != f"https://{c['domain']}", f"{c['id']} apply_url is just the homepage"

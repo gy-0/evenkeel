@@ -56,3 +56,28 @@ def test_match_needs_no_account(client, monkeypatch):
     # no sign-in at all: the matcher is public by design
     r = client.post("/api/cards/match", json={"country": "us", "buckets": {"other": 2000}})
     assert r.status_code == 200
+
+
+def test_a_declared_balance_brings_the_balance_transfer_answer(client):
+    """Public traffic carrying debt must meet the card that stops the interest — the owner law applies
+    to the matcher too: nobody is told to wait, everyone is shown a card they can apply for."""
+    r = client.post("/api/cards/match", json={
+        "country": "us", "buckets": {"groceries": 500, "other": 1000}, "balance_dollars": 4000,
+    })
+    assert r.status_code == 200
+    bt = r.json()["bt_pick"]
+    assert bt and bt["savings_cents"] > 0 and bt["intro_months"] > 0
+    assert bt["apply_url"] and "http" in bt["apply_url"]
+    # the reward rows are still there: the bt card stops interest, the picks earn on new spending
+    assert len(r.json()["cards"]) >= 8
+
+
+def test_no_balance_means_no_balance_transfer_answer(client):
+    r = client.post("/api/cards/match", json={"country": "us", "buckets": {"groceries": 500, "other": 1000}})
+    assert r.json()["bt_pick"] is None
+
+
+def test_the_balance_transfer_answer_is_market_correct(client):
+    r = client.post("/api/cards/match", json={"country": "ca", "buckets": {"groceries": 500}, "balance_dollars": 3000})
+    bt = r.json()["bt_pick"]
+    assert bt and "MBNA" in bt["issuer"]  # the Canadian catalogue's bt card, never a US one

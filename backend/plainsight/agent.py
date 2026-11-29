@@ -278,8 +278,14 @@ def _card_match(o: dict, bucket: str | None) -> dict:
         return out
 
     facts = []
-    if interest:
-        facts.append({"label": "the honest first answer", "value": f"{fmt(interest, cur)} of card interest paid this year — clearing the balance beats any rewards card"})
+    bt = picks.get("bt_pick")
+    if interest and bt:
+        facts.append({"label": "the honest first answer",
+                      "value": f"{fmt(interest, cur)} of card interest paid this year — the card that answers it is the {bt['name']}: "
+                               f"0% interest for {bt['intro_months']} months on the transferred balance, saving {fmt(bt['savings_cents'], cur)} "
+                               f"after the transfer fee. New spending still earns on the picks below, paid in full each month."})
+    elif interest:
+        facts.append({"label": "the honest first answer", "value": f"{fmt(interest, cur)} of card interest paid this year — a 0% intro-APR balance-transfer card stops the interest while the balance is paid down, and new spending paid in full each month can still earn"})
     if picks.get("foregone_annual_cents"):
         facts.append({"label": "what a plain 1% card leaves on the table", "value": fmt(picks["foregone_annual_cents"], cur) + " per year"})
     details = []
@@ -299,6 +305,10 @@ def _card_match(o: dict, bucket: str | None) -> dict:
            "method": ["Card values come from the card engine's arithmetic on the household's real spending; no affiliate relationship touches the ordering. Approval and exact terms are the issuer's."]}
     if newcomer and picks.get("show_newcomer") and not bucket:
         res["newcomer_starting_points"] = [{"name": c["name"], "note": c.get("newcomer_notes", "")} for c in newcomer]
+    if bt:
+        res["balance_transfer_card"] = {"name": bt["name"], "issuer": bt["issuer"], "intro_months": bt["intro_months"],
+                                        "transfer_fee_pct": bt["fee_pct"], "interest_saved": fmt(bt["savings_cents"], cur),
+                                        "note": bt.get("note") or ""}
     return res
 
 

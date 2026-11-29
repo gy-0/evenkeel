@@ -972,7 +972,11 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         foregone = picks.get("foregone_annual_cents") or 0
         res["headline"] = best["name"] if len(best["name"]) <= 30 else best["issuer"]
         parts = []
-        if interest:
+        bt = picks.get("bt_pick")
+        if interest and bt:
+            parts.append((f"你今年付了 {m(interest)} 信用卡利息——最快的止血也是一张卡：把欠款转到 {bt['name']}，0% 利息 {bt['intro_months']} 个月，扣掉转账手续费还能省约 {m(bt['savings_cents'])}；欠款按自己的节奏还，新消费照常刷卡、每月全额还清就行。") if zh else
+                         (f"You paid {m(interest)} of card interest this year — and the fastest fix is a card too: moving the balance to the {bt['name']} stops it, 0% interest for {bt['intro_months']} months, saving about {m(bt['savings_cents'])} after the transfer fee. The balance shrinks on your schedule while new spending, paid in full each month, still earns."))
+        elif interest:
             parts.append((f"你今年付了 {m(interest)} 信用卡利息——最快的止血也是一张卡：先办一张 0% 余额转账卡，把欠款挪过去慢慢还；新消费照常刷卡、每月全额还清就行。") if zh else
                          (f"You paid {m(interest)} of card interest this year — and the fastest fix is a card too: a 0% intro-APR balance-transfer card stops that interest while you pay the balance down, with new spending paid in full each month."))
         if zh:

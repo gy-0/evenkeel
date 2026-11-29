@@ -400,6 +400,9 @@ class CardMatchRequest(BaseModel):
     credit_tier: str | None = Field(default=None, pattern="^(excellent|good|fair|limited)$")
     newcomer: bool = False
     annual_income_dollars: float | None = Field(default=None, ge=0, le=10_000_000)
+    # The balance carried month to month, in whole dollars, when the visitor says they revolve one.
+    # A balance means the most valuable card is the one that stops the interest — the bt answer.
+    balance_dollars: float | None = Field(default=None, ge=0, le=1_000_000)
 
 
 class CardClick(BaseModel):
@@ -444,7 +447,7 @@ def card_go(card_id: str, request: Request, surface: str = ""):
             break
     if not known:
         return error(404, "not_found", "Unknown card.")
-    dest = known.get("referral_url") or (f"https://{known['domain']}" if known.get("domain") else None)
+    dest = cards.apply_url_for(known)
     if not dest:
         return error(404, "not_found", "This card has no public application page on record.")
     token = secrets.token_urlsafe(9)[:12]
@@ -552,7 +555,7 @@ def card_terms(card_id: str):
                     # in the catalogue (refer-a-friend links are legitimate today; network affiliate
                     # links land here the day a program accepts us); the issuer's plain site otherwise.
                     # Either way the click is counted through /api/cards/click — the pipe is the business.
-                    "apply_url": c.get("referral_url") or (f"https://{c['domain']}" if c.get("domain") else None),
+                    "apply_url": cards.apply_url_for(c),
                     "confidence": c.get("confidence", "medium"),
                     # The curated fights this card is in — the detail page links them, and the crawler
                     # following those links is how the versus pages earn their place in the index.
@@ -577,8 +580,13 @@ def cards_match(req: CardMatchRequest, request: Request):
         return error(422, "no_spending", "Tell the matcher at least one month's real spending.", zh={"message_zh": "至少填一项每月的真实消费。"})
     profile = cards.clean_profile({"credit_tier": req.credit_tier, "newcomer": req.newcomer or None})
     income_cents = int(round(req.annual_income_dollars / 12 * 100)) if req.annual_income_dollars else 0
+    # A declared revolving balance implies the interest it costs at the typical APR — the same constant
+    # the engine uses in reverse — so the balance-transfer answer can speak to public traffic too.
+    balance_cents = int(round(req.balance_dollars * 100)) if req.balance_dollars else 0
+    interest_annual = int(round(balance_cents * cards.TYPICAL_APR_PCT / 100.0)) if balance_cents else 0
     out = cards.recommend_for_buckets(req.country, monthly, 0, clock.today(), profile,
-                                      monthly_income_cents=income_cents, has_card=True)
+                                      monthly_income_cents=income_cents, has_card=True,
+                                      interest_annual_cents=interest_annual, revolved_balance_cents=balance_cents)
     if out is None:
         return error(422, "no_catalogue", "No card catalogue for that market yet.")
     # What the visitor declared is an estimate: months_observed is 0 and the rows say so.

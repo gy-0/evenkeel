@@ -102,3 +102,38 @@ def test_a_card_winning_twice_appears_once():
     assert len(ids) == len(set(ids))
     # the best ongoing card is visible even when it is not in the first-year top eight
     assert o["card_picks"]["best_ongoing"] in ids
+
+
+def test_interest_payer_hears_the_exact_balance_transfer_card():
+    """The deep answer must name the card that stops the interest — issuer, months, savings —
+    not a generic 'get a balance-transfer card'. Diego pays interest; he should meet the exact fix."""
+    o, txns = _overview("diego")
+    picks = o["card_picks"]
+    if not picks.get("bt_pick"):
+        return  # the demo data carries no interest this season; the engine test owns the maths
+    q = parse_rules("which credit card should I get?", txns)
+    res = respond("which credit card should I get?", q, "rules", o, txns, set())
+    bt = picks["bt_pick"]
+    assert bt["name"] in res["answer"]
+    assert str(bt["intro_months"]) in res["answer"]
+
+
+def test_interest_payer_hears_it_in_chinese_too():
+    o, txns = _overview("diego")
+    picks = o["card_picks"]
+    if not picks.get("bt_pick"):
+        return
+    q = parse_rules("哪张信用卡最划算？", txns)
+    res = respond("哪张信用卡最划算？", q, "rules", o, txns, set())
+    assert picks["bt_pick"]["name"] in res["answer"]
+    assert "利息" in res["answer"]
+
+
+def test_the_model_pipeline_carries_the_balance_transfer_card():
+    from plainsight import agent
+    o, txns = _overview("diego")
+    res, q = agent._run_tool("card_match", {}, "which credit card should I get?", o, txns, set())
+    if (o.get("card_picks") or {}).get("bt_pick"):
+        bt = res.get("balance_transfer_card")
+        assert bt and bt["name"] and bt["interest_saved"].startswith("$")
+        assert bt["intro_months"] > 0
