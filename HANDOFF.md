@@ -62,6 +62,11 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 
 
 - Dark-mode spot check after the visual batch (07:52): drain greys invert correctly, scale boundary and tick readable in both modes.
+
+### Shipped at ~07:55 — flagship close batch 1 (live, dpl_DLC4L9LSCyoASDBh4gxeTXxieQvu)
+
+- **Confirmed vs inferred enters the export** (`monthclose.py` + `close_sheet.py`): `confirmed_income_cents`/`confirmed_spend_cents` accumulate from member filings into account and currency totals. The printable sheet shows "Of which you confirmed / 其中您已确认" in the monthly totals and per-account tables — **only when filings exist** (the sheet never implies a review that did not happen). `account-activity.csv` carries the two columns; README explains them bilingually. Gap-spec: [flagship-close-gaps.md](docs/plans/flagship-close-gaps.md). Next: batch 2 — variance explanation candidates (which entries explain a nonzero statement difference); batch 3 — reuse loop (prior filings carry into the next month) + export filename with month.
+
 ### Shipped in `dfb704a` (committed, awaiting deploy)
 
 - **Reason lines carry their cap**: "your groceries spending earns 6%, up to $500/month" — the headline rate ends at the cap and the sentence now says so, both languages. `value_card`'s by_bucket rows carry `cap_annual_cents` when the household's pace runs past it.
