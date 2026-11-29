@@ -18,3 +18,9 @@
 2. 差额解释候选列表（monthclose.py 已有分类合计，导出时在差额非零账户下附 top 候选）
 3. 复用闭环验证 + 文件名
 每步配 e2e + verify_close.py 扩展断言。部署走标准管线。
+
+## 交付物实测（2026-11-30 07:50，生产环境 demo 导出）
+- ZIP 五件齐全，CSV 带 BOM，月份/版本在文件名与每行元数据中（`month-close-v1-demo-sample-2026-10.zip`）
+- summary.html 打印排版交付级：双语分层、点线填空、汇总行加粗、transfer/card payment 分录语义注记、模拟示例标签醒目
+- 确认无误：card payment in/out 按账户视角方向正确（信用卡账户收到还款记流入），README 已明确解释
+- 新观察：demo 导出无 filing 数据属预期（复核是会员功能），确认行按设计不出现——与测试一致
