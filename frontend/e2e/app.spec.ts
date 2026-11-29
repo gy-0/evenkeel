@@ -1,24 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const nav = (page: Page, name: string) => page.getByRole("navigation", { name: "Sections" }).first().getByRole("button", { name: new RegExp(`^${name}`) });
+const openCashPlanning = (page: Page) => page.getByTestId("cash-planning").locator(":scope > summary").click();
 
 test("welcome screen offers the demo households", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Know what's safe to spend." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All your banks, one ledger." })).toBeVisible();
   await expect(page.getByText("Maya", { exact: false }).first()).toBeVisible();
 });
 
 
-test("landing hero shows one safe-to-spend number whose breakdown adds up", async ({ page }) => {
+test("the example distinguishes money owed from available balances", async ({ page }) => {
   await page.goto("/");
-  const hero = page.getByTestId("hero-safe");
-  await expect(hero).toContainText("$1,132");
-  const cents = (s: string) => Math.round(Number(s.replace(/[^0-9.]/g, "")) * 100);
-  const lines = await page.locator('[aria-label^="Safe to spend before money comes in next"] dd').allTextContents();
-  const [cash, ...rest] = lines.map(cents);
-  const total = rest.pop()!;
-  expect(cash - rest.reduce((s, x) => s + x, 0)).toBe(total);
-  expect(Number(await hero.getAttribute("data-cents"))).toBe(total);
+  const preview = page.getByTestId("bank-preview");
+  const owed = preview.locator("dt").filter({ hasText: "Credit card · owed" });
+  await expect(owed).toContainText("TD");
+  await expect(owed.locator("+ dd")).toContainText("C$382.75");
+  await expect(preview).toContainText("Amounts stay in their original currency");
 });
 
 
@@ -55,21 +53,21 @@ test("the landing page has no competitor comparison table", async ({ page }) => 
   await expect(page.locator("main")).not.toContainText(/Monarch|Rocket Money|Official pricing pages/);
 });
 
-test("the landing Ask demo loads live calculated examples", async ({ page }) => {
-  const responsePromise = page.waitForResponse((r) => r.url().includes("/api/demo_ask_examples/maya") && r.status() === 200);
+test("visitors can explore the example ledger when bank linking is offline", async ({ page }) => {
+  await page.route("**/api/plaid/status", route => route.fulfill({ json: { enabled: false } }));
   await page.goto("/");
-  const response = await responsePromise;
-  const data = await response.json();
-  expect(data.examples).toHaveLength(4);
-  expect(data.examples[0].answer).toMatch(/\$[\d,]+\.\d{2}/);  // real figures; the wording shifts with the demo's date
-  // The third example is the memory promise: a proposal, never a silent save, no numbers needed.
-  expect(data.examples[2].q).toMatch(/^[Rr]emember/);
-  expect(data.examples[2].answer).toMatch(/confirm/);
-  await expect(page.getByLabel("Ask Plainsight, playing example questions")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect your bank" })).toBeDisabled();
+  await expect(page.getByText(/Bank linking is unavailable here/)).toBeVisible();
+  await page.getByLabel("Filter transactions by bank").selectOption("Chase");
+  const postings = page.getByTestId("bank-preview").getByRole("listitem");
+  await expect(postings).toHaveCount(2);
+  await expect(postings.first()).toContainText("Payroll deposit");
+  await expect(postings.last()).toContainText("Corner Coffee");
 });
 
 test("the safe-to-spend calculator formats money and explains its arithmetic", async ({ page }) => {
   await page.goto("/");
+  await page.locator("#calculator > summary").click();
   const cash = page.getByLabel("Cash in checking and savings");
   await expect(cash).toHaveValue("9,400");
   await cash.fill("2000");
@@ -91,7 +89,10 @@ test("health answers render as a clear visual report", async ({ page }) => {
 test("the FAQ opens with the bank-safety answer visible", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(/bank login goes to Plaid, never to us/)).toBeVisible();
-  await expect(page.getByText(/keeps no copy of the conversation/)).toBeHidden();
+  const ai = page.locator("#faq details").filter({ hasText: "What does the AI see?" });
+  await expect(ai.locator("p")).toBeHidden();
+  await ai.locator("summary").click();
+  await expect(ai.locator("p")).toContainText("never sees account numbers or bank logins");
   await page.goto("/zh");
   await expect(page.getByText("连接银行安全吗？")).toBeVisible();
 });
@@ -103,14 +104,8 @@ test("every footer link resolves to a real destination", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy");
   await expect(page.getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");
   await expect(page.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "mailto:support@gaoyuan.work");
-  const bottom = await page.evaluate(() => {
-    window.scrollTo(0, document.body.scrollHeight);
-    return window.scrollY;
-  });
-  await page.getByRole("button", { name: "Demo" }).last().click();
-  // Headless Chromium throttles long smooth-scroll animations, so assert the wiring
-  // (scroll moving toward the demos section) rather than the finished animation.
-  await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeLessThan(bottom - 400);
+  await page.getByRole("contentinfo").getByRole("button", { name: "Demo" }).click();
+  await expect(page).toHaveURL(/\?demo=maya/);
 });
 
 test("interest questions answer with per-account costs and their method", async ({ page }) => {
@@ -155,26 +150,28 @@ test("the app is installable as a PWA shell without caching account data", async
   expect(cachedPaths.some((path: string) => path.startsWith("/api/"))).toBe(false);
   await page.context().setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Know what's safe to spend." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All your banks, one ledger." })).toBeVisible();
   await page.context().setOffline(false);
 });
 
-test("opening a demo reveals what's safe to spend, with the formula, before Today", async ({ page }) => {
+test("opening a demo reveals the accounts first, with cash planning one click away", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button").filter({ hasText: "Maya" }).first().click();
-  const dialog = page.getByRole("dialog").filter({ hasText: "you can safely spend" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText(/\d+ transactions/)).toBeVisible();
+  await page.getByRole("button", { name: "Maya", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Your accounts at a glance" })).toBeVisible();
+  await expect(dialog.getByTestId("reveal-position")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cash planning" }).click();
+  await expect(dialog.getByTestId("reveal-figure")).toBeVisible();
   await expect(dialog.getByText("Do you pay your own taxes?")).toBeVisible();
   await page.getByRole("button", { name: "See today" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /^Safe to spend (until|through) / })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
 });
 
 test("demo household loads and every section renders", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?demo=maya");
-  await expect(page.getByTestId("safe-hero")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
   await nav(page, "Money").click();
   for (const [name, heading] of [["Accounts", "Accounts"], ["Transactions", "Transactions"], ["Bills & subscriptions", "Bills & subscriptions"], ["Months", "Monthly brief"]]) {
     await page.getByRole("navigation", { name: "Money sections" }).getByRole("button", { name }).click();
@@ -191,7 +188,7 @@ test("demo household loads and every section renders", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   await nav(page, "Today").click();
-  await expect(page.getByRole("heading", { level: 1, name: /^Safe to spend/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -337,7 +334,7 @@ test("CSV import works end to end", async ({ page, request }) => {
 
 test("⌘K palette opens, finds an account and hands a question to Ask", async ({ page }) => {
   await page.goto("/?demo=maya");
-  await expect(page.getByTestId("safe-hero")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByPlaceholder(/Ask a question/)).toBeVisible();
@@ -366,11 +363,12 @@ test("create an account with a passkey, sign out and back in", async ({ page }) 
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome, Ana.");
   await page.getByRole("button", { name: "Look around a demo first" }).click();
-  await expect(page.getByTestId("safe-hero")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
 });
 
 test("demo Today shows the two weeks ahead, and transactions prompt to edit", async ({ page }) => {
   await page.goto("/?demo=diego");
+  await openCashPlanning(page);
   await expect(page.getByText("The next two weeks", { exact: true })).toBeVisible();
   await expect(page.getByTestId("safe-hero")).toBeVisible();
   await nav(page, "Money").click();
@@ -439,6 +437,7 @@ test("goal caps, month spending bars and upcoming bills work interactively", asy
 
   // An upcoming bill on Today opens its detail sheet directly
   await nav(page, "Today").click();
+  await openCashPlanning(page);
   const ribbon = page.getByRole("region", { name: "The next two weeks" });
   await ribbon.getByRole("button", { name: /Riverside/ }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Why Plainsight counts it");
@@ -459,14 +458,7 @@ test("mobile users can open global search and reach Settings and Privacy from Me
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 });
 
-test("sidebar institution jump and AskDemo interactive dots work", async ({ page }) => {
-  await page.goto("/");
-  // The example dots, plus the pause control WCAG asks of auto-playing animation.
-  const dots = page.getByRole("group", { name: "Example questions" }).getByRole("button");
-  await expect(dots).toHaveCount(4);
-  await dots.nth(2).click();
-  await expect(dots.nth(2)).toHaveAttribute("aria-pressed", "true");
-
+test("the sidebar institution jump opens accounts grouped by bank", async ({ page }) => {
   await page.goto("/?demo=maya");
   await page.locator("aside").getByRole("button", { name: /Chase/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeAttached();
@@ -492,6 +484,7 @@ test("monthly brief shows dollar allocation, month switching and silent leaks", 
 
 test("Plan ranks every money move; Today shows only the first", async ({ page }) => {
   await page.goto("/?demo=maya");
+  await openCashPlanning(page);
   const needs = page.getByRole("region", { name: "Needs you" });
   await expect(needs.locator("[data-need=move]")).toHaveCount(1);
   await expect(page.getByLabel("Next best money moves")).toHaveCount(0);
@@ -511,6 +504,7 @@ test("Plan ranks every money move; Today shows only the first", async ({ page })
 
 test("Today hands a question to the Ask page, and has no purchase slider", async ({ page }) => {
   await page.goto("/?demo=maya");
+  await openCashPlanning(page);
   await expect(page.getByLabel("Before you buy simulator")).toHaveCount(0);
   const entry = page.getByRole("region", { name: "Ask from Today" });
   await entry.getByLabel("Ask a question").fill("Can I afford $1,200 for a new phone?");
@@ -589,13 +583,15 @@ test("app supports in-app Chinese language toggle and opt-in FX reference view",
   await expect(page.getByText(/CNY/).first()).toBeVisible();
   await expect(page.locator("aside")).toContainText("规划");
   await page.locator("aside").getByRole("button", { name: /^今天/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /能放心花$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "总净资产" })).toBeVisible();
+  await openCashPlanning(page);
+  await expect(page.getByRole("heading", { level: 2, name: /能放心花/ })).toBeVisible();
   await expect(page.getByText("Ask Plainsight").first()).toBeVisible();
 });
 
 test("the landing page sells Plainsight without naming competitors", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Built to be trusted." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What you share" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/ask ChatGPT|Grok|Perplexity|OpenAI/);
 });
 
@@ -618,6 +614,7 @@ test("Ask sends real data and promises no aliases anywhere", async ({ page }) =>
 
 test("Today's safe-to-spend sets bills and a cushion aside first", async ({ page }) => {
   await page.goto("/?demo=maya");
+  await openCashPlanning(page);
   const hero = page.getByTestId("safe-hero");
   // The cash is shown split: what's safe, and what is set aside first.
   await expect(hero).toContainText(/Your \$[\d,]+ cash — green is yours/);
@@ -628,7 +625,9 @@ test("Today's safe-to-spend sets bills and a cushion aside first", async ({ page
 test("the Chinese home is Chinese all the way down", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
   await page.goto("/?demo=maya");
-  await expect(page.getByRole("heading", { level: 1, name: /能放心花/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "总净资产" })).toBeVisible();
+  await openCashPlanning(page);
+  await expect(page.getByRole("heading", { level: 2, name: /能放心花/ })).toBeVisible();
   await expect(page.getByText("需要你处理")).toBeVisible();
   await expect(page.getByTestId("safe-hero")).toContainText(/账单\s*\$[\d,]+/);
   await expect(page.getByTestId("safe-hero")).toContainText(/安全垫\s*\$[\d,]+/);

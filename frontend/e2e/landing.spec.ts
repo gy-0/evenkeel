@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 const BANNED = /Monarch|Copilot|YNAB|Rocket Money|ChatGPT|OpenAI|Grok|Perplexity|DeepSeek/i;
 
 async function renderedText(page: Page) {
-  // Let the live Ask examples load, so their text is checked too.
+  await page.getByRole("heading", { level: 1 }).waitFor();
   await page.waitForLoadState("networkidle");
   return page.evaluate(() => document.body.innerText + "\n" + document.title + "\n" +
     Array.from(document.querySelectorAll("meta[content]")).map((m) => m.getAttribute("content")).join("\n"));
@@ -25,13 +25,14 @@ for (const path of ["/", "/zh"]) {
 test("the old paycheck-smoothing story is gone from the landing page", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("body")).not.toContainText(/paycheck smoothing|pay yourself a paycheck|steady paycheck/i);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Know what's safe to spend.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All your banks, one ledger.");
   await page.goto("/zh");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("能花多少，一眼就知道。");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("多家银行，一本明细账。");
 });
 
 test("the calculator is integer-cent cash − bills − tax − cushion", async ({ page }) => {
   await page.goto("/");
+  await page.locator("#calculator > summary").click();
   const set = async (label: string, v: string) => { const f = page.getByLabel(label, { exact: true }); await f.fill(v); await f.blur(); };
   await set("Cash in checking and savings", "12345");
   await set("Bills due before your next income", "1234");
@@ -63,11 +64,19 @@ test("the calculator is integer-cent cash − bills − tax − cushion", async 
   await expect(result).toContainText(`short. Your cushion is covering the gap.`);
 });
 
-test("the hero and the calculator share one formula", async ({ page }) => {
+test("cash planning is optional and retains input when the calculator closes", async ({ page }) => {
   await page.goto("/");
-  const ledger = page.locator('[aria-label^="Safe to spend before money comes in next"] dd');
-  await expect(ledger).toHaveText(["$17,804.36", "− $2,668.20", "− $7,300.00", "− $6,704.00", "$1,132.16"]);
-  await expect(page.getByText("About $226 a day for the next 5 days")).toBeVisible();
+  const toggle = page.locator("#calculator > summary");
+  const cash = page.getByLabel("Cash in checking and savings");
+  await expect(toggle).toHaveText("How much is safe to spend?");
+  await expect(cash).toBeHidden();
+  await toggle.click();
+  await cash.fill("8765");
+  await cash.blur();
+  await toggle.click();
+  await expect(cash).toBeHidden();
+  await toggle.click();
+  await expect(cash).toHaveValue("8,765");
 });
 
 test("desktop landing stays within its height budget", async ({ page }) => {
@@ -87,8 +96,8 @@ test("nothing on the landing page waits for a scroll to appear", async ({ page }
     .filter((e) => !e.closest("[aria-hidden=\"true\"]") && (Number(getComputedStyle(e).opacity) < 0.99 || e.classList.contains("reveal")))
     .map((e) => e.outerHTML.slice(0, 80)));
   expect(hidden).toEqual([]);
-  // The Ask demo opens on a finished answer, not an empty frame.
-  await expect(page.getByLabel("Ask Plainsight, playing example questions")).toContainText(/\$[\d,]+/);
+  // Visitors can read the example before interacting with the page.
+  await expect(page.getByTestId("bank-preview").getByText("Maple Market", { exact: false })).toBeVisible();
 });
 
 test("the Chinese landing has no stray English paragraphs", async ({ page }) => {
@@ -115,8 +124,8 @@ test("the demo CTA opens the Maya demo", async ({ page }) => {
 
 test("link previews describe the new positioning", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle("Plainsight · Know what's safe to spend");
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Plainsight · Know what's safe to spend");
+  await expect(page).toHaveTitle("Plainsight · All your banks, one ledger");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Plainsight · All your banks, one ledger");
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/og\.png$/);
   const png = await page.request.get("/og.png");
   expect(png.ok()).toBeTruthy();

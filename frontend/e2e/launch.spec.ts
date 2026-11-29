@@ -29,9 +29,9 @@ test("the legal pages name no competitor or AI vendor", async ({ page }) => {
 test("an address that isn't a page says so instead of showing the landing page", async ({ page }) => {
   await page.goto("/this-page-does-not-exist");
   await expect(page.getByRole("heading", { level: 1, name: "There's no page here." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Know what's safe to spend." })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "All your banks, one ledger." })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to the start" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Know what's safe to spend." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "All your banks, one ledger." })).toBeVisible();
 });
 
 test("the landing page gives a way to reach a person, and quotes nobody anonymous", async ({ page }) => {
@@ -59,10 +59,10 @@ for (const zone of ["Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
       const asOf = (await (await overview).json()).as_of as string;
       const local = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
       expect(asOf).toBe(local);
-      // The greeting's date and the two-week calendar's "Today" are the same day.
+      await expect(page.getByTestId("home-position").locator("time")).toHaveAttribute("datetime", local);
+      await page.getByTestId("cash-planning").locator(":scope > summary").click();
       const dayOfMonth = String(Number(local.slice(8)));
-      await expect(page.getByText(new RegExp(`\\b${dayOfMonth}\\b`)).first()).toBeVisible();
-      const todayCell = page.locator("main").getByText("Today", { exact: true }).locator("..");
+      const todayCell = page.getByTestId("ribbon-scroll").getByText("Today", { exact: true }).locator("..");
       await expect(todayCell).toContainText(dayOfMonth);
     });
   });
@@ -87,7 +87,7 @@ test("banks left in a browser from before accounts were needed are not opened: t
   await page.route("**/api/plaid/remove", (r) => r.fulfill({ json: { removed: true } }));
   await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("plainsight.connections.v1", JSON.stringify(["sealed-old-connection"])); sessionStorage.setItem("seeded", "1"); } });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Know what's safe to spend." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "All your banks, one ledger." })).toBeVisible();
   await expect(page.getByText(/1 bank is linked in this browser from before accounts were needed/)).toBeVisible();
   expect(overviewWithConnections).toBe(0);                                    // the sealed connection is never sent to read data
   await page.getByRole("button", { name: "Remove", exact: true }).click();
@@ -129,6 +129,7 @@ test("the card payment that safe to spend sets aside is on the calendar too, as 
     await route.fulfill({ response: res, json: o });
   });
   await page.goto("/?demo=maya");
+  await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const pay = page.getByRole("button", { name: /^Blue Cash Preferred payment \$892\.64 on / });
   await expect(pay).toBeVisible();
   await expect(pay).toContainText("−$893");                                    // the calendar shows whole dollars; the exact figure is in its name
