@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowUpRight, BadgeCheck, Plane, ShieldAlert } from "lucide-react";
 import { getJson } from "@/api";
+import { track } from "@/analytics";
 import { BRAND } from "@/brand";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -39,6 +40,7 @@ const TIER_LABEL: Record<string, { en: string; zh: string }> = {
 };
 
 export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId: string }) {
+  useEffect(() => { track("detail_page"); }, []);
   const zh = lang === "zh";
   const [t, setT] = useState<Terms | null>(null);
   const [missing, setMissing] = useState(false);

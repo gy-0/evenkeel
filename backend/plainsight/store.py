@@ -154,7 +154,7 @@ def now() -> float:
 FUNNEL_EVENTS = frozenset({
     "landing_viewed", "demo_opened", "signup_started", "signed_up", "link_intent", "bank_linked",
     "plus_intent", "ask_asked", "page_viewed", "csv_imported", "card_picks_viewed", "whatif_used", "move_opened",
-    "match_run", "match_shared",
+    "match_run", "match_shared", "match_page", "best_page", "detail_page",
 })
 
 

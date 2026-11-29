@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowUpRight, Plane } from "lucide-react";
 import { postJson, type CardPick } from "@/api";
+import { track } from "@/analytics";
 import { BRAND } from "@/brand";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -36,6 +37,7 @@ const BUCKETS: Record<string, { en: string; zh: string; def: number; note_en: st
 };
 
 export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: string | null }) {
+  useEffect(() => { track("best_page"); }, []);
   const zh = lang === "zh";
   const [country, setCountry] = useState<"us" | "ca">("us");
   const [amount, setAmount] = useState<number>(bucket ? BUCKETS[bucket]?.def ?? 500 : 500);

@@ -76,6 +76,7 @@ function readUrl(): { country: "us" | "ca"; tier: string; spend: Record<string, 
 }
 
 export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
+  useEffect(() => { track("match_page"); }, []);
   const zh = lang === "zh";
   const initial = useMemo(readUrl, []);
   const [country, setCountry] = useState<"us" | "ca">(initial.country);
