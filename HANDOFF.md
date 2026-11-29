@@ -1,5 +1,68 @@
 # Plainsight handoff
 
+## Start here (2026-11-30, 01:20): latest state — read this first, successor agent
+
+**Everything is committed, pushed to `main` and deployed** (CLI deploy, `vercel deploy --prod --yes` — the GitHub
+connector does NOT auto-deploy pushes; deploy manually every time). Production verified: `/api/health` shows
+`ai: true, plaid_env: production`; apply clicks redirect to deep application pages; the matcher answers a
+declared balance with the MBNA True Line bt_pick. Tests: **backend 834 passed + 4 skipped**, **frontend e2e
+204/206** — see the flake note below.
+
+### Shipped tonight (2026-11-30, very late), newest first
+
+- **Every apply click lands on the card's own application page.** All 69 catalogue cards carry a researched
+  `apply_url` (issuer-hosted product/apply page, evidence-checked by research agents, spot-verified with curl).
+  One chain decides the destination everywhere: `cards.apply_url_for` = referral/affiliate link when a real one
+  exists → apply_url → issuer homepage (last resort). The catalogue test pins coverage AND on-issuer-domain.
+  **The 16 generic refer-a-friend hub URLs were removed** — amex.com/en-us/referral, chase refer-a-friend,
+  discover sharediscover are cardholder-only tools, dead ends for a clicking visitor. When real personalized
+  referral/network links arrive they go back into `referral_url` and automatically win the chain.
+- **The matcher asks the balance question.** Public visitors carrying debt type the balance they revolve;
+  the engine implies interest at the same `TYPICAL_APR_PCT` (22%) it uses in reverse, and the bt hero leads
+  their results. Balance rides shared links as `b=`. e2e pins all of it (`match-bt-pick`).
+- **Ask names the exact BT card** in both paths: rules copy cites name/months/net-savings in EN+ZH; the model
+  pipeline carries a structured `balance_transfer_card` in the card_match tool result.
+- **The first money move keeps its seat in Needs-you** every day: when 3+ alerts would crowd it out, the third
+  alert yields (dismissal-aware, in NeedsYou.tsx). Fixed the pinned intent in app.spec:493, which broke at
+  midnight when rent-due-tomorrow alerts appeared — a product bug the calendar exposed, not just a test flake.
+- **`docs/plans/affiliate-signup-playbook.md`** — the full signup execution plan for a Canadian individual:
+  no company needed, ordered by ROI (Milesopedia inquiry → Fintel → impact+Credit Karma → FlexOffers; CJ/Awin/
+  Rakuten as inventory scans; Bankrate LAST, only with real conversion evidence). Includes the Milesopedia
+  inquiry email text, W-8BEN/SIN notes, payout thresholds, refer-a-friend red lines (Amex links never public).
+
+### The git reset incident (2026-11-30 ~00:15) — read before working alongside other agents
+
+Another agent (DeepSeek Harness) ran `git reset --hard` in this repo MID-SESSION and wiped this branch's entire
+uncommitted working tree while it was being written. Everything was rebuilt from the session transcript and
+re-pushed within the hour — zero permanent loss — but only because the edits were replayable. **Rules henceforth:**
+1. Commit and push every logical chunk immediately, never carry hours of uncommitted work.
+2. NEVER let two agents share one working tree — separate clones or worktrees, or one agent at a time.
+3. `git reset --hard` is forbidden in this repo unless the owner explicitly types the words.
+
+### Test flake map additions
+
+- conversion.spec.ts:67 (Plus launch signup) and design-next-round2.spec.ts:13 (credit gauge, count-up animation
+  racing the assertion — 'Expected 9%, Received 10%') flake non-deterministically on BOTH main and feature
+  branches; conversion passed in some identical runs. Pre-existing, unrelated to any current work. The sqlite
+  `no such table: ps_funnel` webserver errors appear when uvicorn processes are killed mid-boot or race startup;
+  the per-run TMPDIR db means a fresh full run usually heals it. Worth a real fix when someone has a quiet hour.
+
+### Still waiting on the owner (unchanged + updated)
+
+Dodo keys in Vercel; **the affiliate signups themselves — the playbook is ready, owner must supply legal name,
+address, DOB, SMS codes, SIN for W-8BEN, payout banking; book a 1-2h sitting and an agent can drive the browser
+through every form**; Search Console; the deslop-board votes; DO NOT touch `PLAINSIGHT_SEAL_KEY`/`PLAID_SECRET`.
+
+### Queued next (priority order)
+
+1. Run the affiliate signup sitting (playbook above) — the only path to first revenue now that clicks convert.
+2. BT moments in the weekly digest already land; next: DayRibbon water-surface redesign (audit P0 #2),
+   Accounts balance-scale metaphor (audit P0 #3) — see the 23:40 section below.
+3. Monetization attribution refresh in artifact `t2imsjfqp6qlco7oo3vwgtldfy`.
+
+---
+
+
 ## Start here (2026-11-29, 23:40): latest state — read this first, successor agent
 
 **Everything is committed, pushed to `main` and deployed.** Production verified: `/api/health` shows `ai: true, plaid_env: production`; the demo at `/?demo=diego&tab=plan&view=now` shows the balance-transfer hero live. Tests: **backend 826 passed + 4 skipped** (`cd backend && .venv/bin/python -m pytest tests -q`; ruff clean), **frontend e2e 203 passed** (`cd frontend && npx tsc -b && npm run build && npx playwright test --trace off` — the build step is mandatory, playwright serves the built bundle, not the source).
