@@ -40,7 +40,9 @@ function NumberField({ label, value, onChange, prefix = "$", suffix, max = 999_9
   }, [value]);
   return (
     <label className={cn("block text-sm", className)}>
-      <span className="text-muted-foreground">{label}</span>
+      {/* two lines reserved whether or not the label wraps: side-by-side fields with unequal labels used
+          to push their inputs out of alignment, and the grid read as broken rather than dense */}
+      <span className="block min-h-10 text-muted-foreground">{label}</span>
       <div className="mt-1 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
         {prefix && <span className="text-muted-foreground/70">{prefix}</span>}
         <input ref={input} aria-label={label} type="text" inputMode="numeric" autoComplete="off" defaultValue={grouped(value)}

@@ -16,6 +16,9 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
   onAsk: (q: string) => void; onSearchTransactions: (q: string) => void; onAccount: (id: string) => void;
 }) {
   const { zh, L } = useLang();
+  // the full teaching placeholder fits desktop widths; on a phone it clips mid-word,
+  // so narrow screens get the compact version that still names both modes
+  const [narrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
   const [q, setQ] = useState("");
   const inst = Object.fromEntries(d.institutions.map((i) => [i.id, i]));
   const run = (fn: () => void) => { onOpenChange(false); setQ(""); fn(); };
@@ -23,7 +26,7 @@ export default function CommandPalette({ open, onOpenChange, d, onTab, onAsk, on
   return (
     <CommandDialog className="sm:max-w-xl" open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQ(""); }} title={L(`Search ${BRAND}`, `搜索 ${BRAND}`)} description={L("Jump to a page or account, search transactions, or ask a question.", "跳到某个页面或账户，搜索交易，或者直接提问。")}>
       <Command className="**:data-[slot=command-input-wrapper]:h-12">
-      <CommandInput placeholder={L("Ask a question, find an account, search transactions…", "提个问题、找账户或搜索交易…")} value={q} onValueChange={setQ} />
+      <CommandInput placeholder={narrow ? L("Ask or search…", "提问或搜索…") : L("Ask a question, find an account, search transactions…", "提个问题、找账户或搜索交易…")} value={q} onValueChange={setQ} />
       <CommandList>
         <CommandEmpty>{L("Nothing found.", "没有找到。")}</CommandEmpty>
         {text && (

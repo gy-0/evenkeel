@@ -448,7 +448,7 @@ test("mobile users can open global search and reach Settings and Privacy from Me
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?demo=maya");
   await page.getByRole("button", { name: "Search or ask" }).click();
-  await expect(page.getByPlaceholder(/Ask a question, find an account/)).toBeVisible();
+  await expect(page.getByPlaceholder(/Ask or search|Ask a question, find an account/)).toBeVisible();
   await page.keyboard.press("Escape");
 
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Me", exact: true }).click();
