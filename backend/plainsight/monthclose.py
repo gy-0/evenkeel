@@ -5,7 +5,7 @@ import re
 from datetime import date
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from . import money
+from . import close_sheet, money
 
 VERSION = 1
 CATEGORIES = ('income', 'spend', 'other_in', 'transfer_in', 'transfer_out', 'card_payment_in',
@@ -113,6 +113,7 @@ def package(p):
             _accumulate(accounts, key, r['bucket'], r['currency'], r['amount_cents'])
     account_rows = [dict(institution=k[0], account=k[1], row_source=k[2], **g) for k, g in sorted(accounts.items())]
     with ZipFile(buf, 'w', ZIP_DEFLATED) as z:
+        z.writestr('summary.html', close_sheet.render(p, account_rows))
         account_fields = ('institution', 'account', 'row_source', *SUMMARY)
         z.writestr('account-activity.csv', csv_bytes((*meta, *account_fields), ({**meta, **r} for r in account_rows)))
         for filename, fields, rows in [('statement-summary.csv', SUMMARY, p['currencies']), ('ledger.csv', LEDGER, p['rows'])]:
@@ -120,6 +121,7 @@ def package(p):
         z.writestr('README.txt', f'''Month close v{VERSION} | {label} | {p['month']} | As of {p['as_of']}
 This is an activity worksheet, not an official statement. Compare each account against its bank statement.
 No opening or closing balance is inferred. A quiet day does not prove that all transactions arrived.
+Open summary.html locally to print a worksheet and enter statement totals by hand.
 Use account-activity.csv to compare gross posted receipts and payments for each bank/account label and currency.
 Amounts are integer cents in the indicated currency. No exchange rate is applied. Summary totals are magnitudes;
 ledger debits are negative. Posted receipts = income + other credits + transfers in + card settlements in.

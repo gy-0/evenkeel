@@ -1,0 +1,129 @@
+"""Private, offline worksheet for the close archive. No scripts, assets, fonts or network requests."""
+from html import escape
+
+from . import explain
+from .brand import BRAND
+
+
+STYLE = '''
+*{box-sizing:border-box}html{font:16px/1.45 system-ui,sans-serif;color:#20211e;background:#f3f1eb}
+body{max-width:54rem;margin:1.75rem auto;padding:clamp(1rem,5vw,3.75rem);background:#fffef9}
+header{border-top:4px solid;padding-top:.75rem}header p:first-child{display:flex;justify-content:space-between;gap:1rem}
+h1,h2,h3,p{margin:.5em 0}h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.16}
+h1{font-size:clamp(2.25rem,6vw,3.35rem);margin:.35em 0}h2{font-size:1.8rem;margin-top:1.5em}h3{font-size:1.1rem}
+.zh{color:#52534d;font-size:.84em;font-weight:400}h1 .zh,h2 .zh{font-family:system-ui,sans-serif}
+.tag{border:1.5px solid;padding:.2rem .6rem;font-weight:650;display:inline-block}.meta,footer{font-size:.87rem}
+section{margin:1.5rem 0}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+caption{text-align:left;margin:.7em 0;font-weight:650}th,td{border-bottom:1px solid #bcbcb4;text-align:left;vertical-align:top;padding:.55rem .3rem;overflow-wrap:anywhere}
+thead th{border-bottom:1.5px solid}tbody th{font-weight:500}.amount{text-align:right}.total th,.total td{font-weight:700;border-top:2px solid}
+.notes{border-left:2px solid;padding-left:.9rem}.account{margin:1.25rem 0}.blank{border-bottom:1px dotted;display:inline-block;min-width:4em}
+footer{border-top:1px solid;padding-top:.75rem;margin-top:2rem}.muted{color:#52534d}.mark{font-weight:600}
+.printline{display:none}@page{margin:17mm 15mm} @media print{html,body{margin:0;padding:0;max-width:none;background:white;color:black;font-size:10pt}
+section{margin:9pt 0}.newpage{break-before:page}h1,h2,h3,caption,thead{break-after:avoid}tr,.account,.totals,.notes{break-inside:avoid}
+.printline{display:block;position:fixed;top:-11mm;right:0;font-size:8pt;color:#555;border-bottom:1px solid}thead{display:table-header-group}h2{margin-top:.5em}p{orphans:3;widows:3}th,td{padding:4pt}}
+@media(max-width:30rem){body{margin:0}.zh{display:block}.queue{font-size:.85rem}.blank{min-width:2em}}
+'''
+
+
+def text(value):
+    return escape(str(value), quote=True)
+
+
+def bi(en, zh):
+    return f'{text(en)} <span class="zh" lang="zh-Hans">{text(zh)}</span>'
+
+
+def amount(cents, currency):
+    if type(cents) is not int or not currency:
+        return '—'
+    return text(explain.money(cents, currency, 'cents'))
+
+
+SOURCES = {'demo_sample': ('Demo sample', '模拟示例'), 'member_bank': ('Linked bank', '已连接银行'),
+           'member_sandbox': ('Sandbox sample', '沙盒示例')}
+CHECK = {'pending': ('Pending', '待入账'), 'excluded': ('Excluded', '未计入'),
+         'other_in': ('Other credit', '其他入账'), 'unclassified_out': ('Unclassified debit', '未分类支出')}
+
+
+def _totals(g):
+    rows = []
+    for en, zh, incoming, outgoing in [
+        ('Income / spending', '收入／消费', 'income', 'spend'),
+        ('Other credits / unclassified debits', '其他入账／未分类支出', 'other_in', 'unclassified_out'),
+        ('Transfer entries', '转账分录', 'transfer_in', 'transfer_out'),
+        ('Card payment entries', '信用卡还款分录', 'card_payment_in', 'card_payment_out'),
+        ('Posted total', '已入账合计', 'posted_in', 'posted_out'),
+        ('Pending · outside totals', '待入账，不计入合计', 'pending_in', 'pending_out')]:
+        cls = ' class="total"' if incoming == 'posted_in' else ''
+        rows.append(f'<tr{cls}><th scope="row">{bi(en,zh)}</th>'
+                    + ''.join(f'<td class="amount">{amount(g[k+"_cents"], g["currency"])}</td>' for k in (incoming,outgoing)) + '</tr>')
+    return f'''<table class="totals"><caption>{bi('Monthly activity', '本月流水')}</caption><thead><tr>
+<th scope="col">{bi('Category','类别')}</th><th scope="col" class="amount">{bi('Money in','入账方向')}</th>
+<th scope="col" class="amount">{bi('Money out','出账方向')}</th></tr></thead><tbody>{''.join(rows)}</tbody></table>'''
+
+
+def _account(a):
+    def numbers(record, zh, cells):
+        return f'<tr><th scope="row">{bi(record, zh)}</th>' + ''.join('<td class="amount">'+c+'</td>' for c in cells) + '</tr>'
+    blank = '<span class="blank">&nbsp;</span>'
+    return f'''<article class="account"><h3>{text(a['institution'])} · {text(a['account'])}</h3>
+<p class="meta">{bi(*SOURCES[a['row_source']])} · {text(a['currency'])}</p><table><thead><tr><th scope="col">{bi('Record','记录')}</th>
+<th scope="col" class="amount">{bi('Posted in','已入账流入')}</th><th scope="col" class="amount">{bi('Posted out','已入账流出')}</th></tr></thead><tbody>
+{numbers('Worksheet','本工作表',[amount(a[k+'_cents'],a['currency']) for k in ('posted_in','posted_out')])}
+{numbers('Your bank statement','填写对账单金额',[blank,blank])}{numbers('Difference','填写差额',[blank,blank])}</tbody></table></article>'''
+
+
+def _queue(p):
+    flagged = [r for r in p['rows'] if r['bucket'] in CHECK]
+    page = "newpage" if flagged else ""
+    result = [f'<section class="{page}"><h2>{bi("Entries to check", "待核对流水")}</h2>']
+    if not flagged:
+        return ''.join(result) + '<p>' + bi('No visible entries were flagged. Check the statement for missing entries.', '可见流水中没有待核对项，请仍与银行对账单核查遗漏。') + '</p></section>'
+    result += [f'<p>{bi("Check other credits against refunds or reimbursements. Revisit pending entries after they post.","核实其他入账是否为退款或报销；待入账交易请在入账后复查。")}</p>',
+               '<table class="queue"><caption>'+bi(f'{len(flagged)} entries', f'{len(flagged)} 笔')+'</caption><thead><tr>']
+    for en, zh in [('Entry','流水'),('Check','核对项'),('Signed amount','带符号金额')]:
+        result.append('<th scope="col">'+bi(en,zh)+'</th>')
+    result.append('</tr></thead><tbody>')
+    for r in flagged:
+        result.append(f'''<tr><th scope="row">{text(r['date'])} · {text(r['description'])}<br><small>{text(r['institution'])} · {text(r['account'])}</small></th>
+<td>{bi(*CHECK[r['bucket']])}</td><td class="amount">{amount(r['amount_cents'],r['currency'])}</td></tr>''')
+    return ''.join(result) + '</tbody></table></section>'
+
+
+def render(p, account_rows):
+    cov = p['coverage']
+    demo = p['source'] == 'demo'
+    label = bi('Synthetic sample', '模拟示例') if demo else bi('Member ledger','会员流水')
+    if not demo and any(r['row_source'] == 'member_sandbox' for r in p['rows']):
+        label += ' · ' + bi('Includes sandbox data', '含沙盒数据')
+    out = [f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Month close worksheet</title><style>{STYLE}</style></head>
+<body><aside class="printline" aria-hidden="true">{text(p['month'])} · {label}</aside><main><header><p><b>{text(BRAND)}</b><span class="tag">{label}</span></p><h1>{bi('Month close','月结核对表')}</h1>
+<p>{bi(explain.month(p['month']), explain.month(p['month'],zh=True))} · {bi('As of','截至')} {text(p['as_of'])}</p></header>
+<p class="notes">{bi('Compare each account with its bank statement for the same dates. This worksheet has no opening or closing balances.',
+'请逐个账户与相同日期范围的银行对账单核对。本表不提供期初或期末余额。')}</p>
+<p class="meta">{bi('First and last visible entries across all months','全部可见流水的起止日期')}:
+{text(cov['first_date'] or '—')} / {text(cov['last_date'] or '—')}. {bi('Unlinked accounts and missing entries are not included.', '不包含未连接账户或缺失流水。')}</p>''']
+    flags = []
+    if cov['truncated'] or cov['history_days']:
+        flags.append(bi('History window limits this view.', '此视图受历史记录范围限制。'))
+    if cov['syncing']:
+        flags.append(bi('A bank is still syncing.', '有银行仍在同步。'))
+    for key, en, zh in [('stale_banks','Last known data','数据可能已过期'),('missing_banks','Unavailable banks','不可用银行')]:
+        if cov[key]:
+            flags.append(bi(en,zh)+': '+text(', '.join(cov[key])))
+    flags.append(bi('Excluded this month / undated across history', '本月未计入／历史中无有效日期')+f": {text(cov['excluded_count'])} / {text(cov['undated_count'])}")
+    out.append('<p class="meta">'+'<br>'.join(flags)+'</p>')
+    for i,g in enumerate(p['currencies']):
+        currency = g['currency']
+        out.append(f'<section class="{"newpage" if i else "currency"}"><h2>{text(currency)} · {bi("Activity","流水")}</h2>'+_totals(g))
+        out.append('<p class="meta">'+bi('Transfer and card payment entries show each visible leg, not unique movements.', '转账和还款按可见的收支两端分别列示，不代表独立转账次数。')+'</p>')
+        out.append('<h2>'+bi('Statement comparison','逐户核对')+'</h2>')
+        out.extend(_account(a) for a in account_rows if a['currency']==currency)
+        out.append('</section>')
+    if not p['currencies']:
+        out.append('<p>'+bi('No activity could be totalled for this month. This does not establish a zero balance.', '本月没有可汇总的流水，这不代表账户余额为零。')+'</p>')
+    out.append(_queue(p))
+    out.append(f'<footer>{label} · {bi("Private worksheet","私人工作表")} · v{text(p["version"])}</footer></main></body></html>')
+    return ''.join(out)

@@ -2,6 +2,7 @@ import codecs
 import csv
 import io
 from datetime import date, timedelta
+from html.parser import HTMLParser
 from zipfile import ZipFile
 
 import pytest
@@ -18,7 +19,8 @@ def test_no_normalization(client, month):
 
 def test_sample_only_and_calendar(client):
     local = (clock.server_today() - timedelta(days=1)).isoformat()
-    body = {'persona_id':'priya','month':local[:7]}
+    previous = date.fromisoformat(local).replace(day=1) - timedelta(days=1)
+    body = {'persona_id':'priya','month':previous.isoformat()[:7]}
     for extra in [{'source':'account'}, {'transactions':[]}, {'persona_id':'other'}]:
         assert client.post('/api/month-close',json={**body, **extra}).status_code == 422
     j = client.post('/api/month-close',json=body,headers={'X-Client-Date':local}).json()
@@ -26,8 +28,11 @@ def test_sample_only_and_calendar(client):
     r = client.post('/api/month-close/export',json=body,headers={'X-Client-Date':local})
     assert 'demo-sample' in r.headers['Content-Disposition']
     with ZipFile(io.BytesIO(r.content)) as z:
-        assert set(z.namelist()) == {'statement-summary.csv','account-activity.csv','ledger.csv','README.txt'}
+        assert set(z.namelist()) == {'statement-summary.csv','account-activity.csv','ledger.csv','README.txt','summary.html'}
         assert b'synthetic demo sample' in z.read('README.txt')
+        sheet = z.read('summary.html').decode()
+        assert all(label in sheet for label in ['Synthetic sample','月结核对表','@media print','Statement comparison','C$','Your bank statement'])
+        assert j['as_of'] in sheet and j['rows'][0]['institution'] in sheet
         assert all(z.read(f).startswith(codecs.BOM_UTF8) for f in z.namelist() if f.endswith('.csv'))
         out = list(csv.DictReader(io.StringIO(z.read('ledger.csv').decode('utf-8-sig'))))
         assert len(out) == len(j['rows']) and all(r['source'] == 'synthetic demo sample' for r in out)
@@ -80,3 +85,32 @@ def test_native_currency_buckets_and_archive_privacy():
         grouped = list(csv.DictReader(io.StringIO(z.read('account-activity.csv').decode('utf-8-sig'))))
         assert len(grouped) == 2 and {x['currency'] for x in grouped} == {'CAD','USD'}
         assert 'secret-acct' not in data and '0055' not in data and "'=1+1" in data and '-2000' in data
+        html = z.read('summary.html').decode()
+        assert all(s in html for s in ('Posted total', '$111.00', '$39.00', 'C$2.00', 'Other credit','未分类支出','Excluded','A bank is still syncing.'))
+        assert '0055' not in html and 'secret-acct' not in html
+
+
+def test_sheet_escapes_all_bank_text_and_never_requests_resources():
+    payload = '<img src="//invalid"><script>bad()</script>&'
+    day = date(2026, 11, 4)
+    row = dict(date=day.isoformat(),known_account=True, institution=payload, account=payload, description=payload,
+               amount_cents=-1234, pending=True,currency='USD',row_source='member_sandbox',category='OTHER')
+    cov = {**monthclose.coverage(), 'stale_banks':[payload]}
+    p = monthclose.project([row],'2026-11',day,'member',cov)
+    with ZipFile(io.BytesIO(monthclose.package(p))) as z:
+        html = z.read('summary.html').decode()
+    class Offline(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            assert tag not in ('script','img','link','iframe','object','embed','form','a','base')
+            assert not any(k.startswith('on') or k in ('src','href','srcset','action') for k,_ in attrs)
+    Offline().feed(html)
+    assert html.count('&lt;img') >= 5 and payload not in html
+    assert 'Includes sandbox data' in html and '−$12.34' in html
+
+
+def test_empty_printable_retains_limits_and_identity(client):
+    res = client.post('/api/month-close/export',json={'month':'0001-01','persona_id':'maya'})
+    with ZipFile(io.BytesIO(res.content)) as z:
+        sheet = z.read('summary.html').decode()
+        assert 'No activity could be totalled' in sheet and 'Synthetic sample' in sheet
+        assert 'No visible entries were flagged' in sheet and 'opening or closing balances' in sheet
