@@ -103,6 +103,9 @@ def test_billing_is_on_only_when_dodo_is_configured(monkeypatch):
     assert not billing.enabled()
     for k, v in {"DODO_PAYMENTS_API_KEY": "k", "DODO_PRODUCT_MONTHLY": "pdt_m", "DODO_PRODUCT_YEARLY": "pdt_y"}.items():
         monkeypatch.setenv(k, v)
+    monkeypatch.delenv("DODO_PAYMENTS_WEBHOOK_KEY", raising=False)
+    assert not billing.enabled()  # checkout before verifiable fulfillment would strand a paying customer
+    use_dodo_secret(monkeypatch)
     assert billing.enabled()
 
 

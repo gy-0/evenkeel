@@ -10,13 +10,13 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | Layer | Modules | Owns |
 |---|---|---|
 | Foundation | `brand` · `config` · `errors` · `clock` · `limits` · `models` · `logos` · `memory` · `ai` · `store` · `vault` · `webpush` | the product's name and site, settings, the one error-response shape, hourly caps, "today", shared types, logo lookup, remembered facts, the LLM client, persistence, token sealing, push |
-| Primitives | `money` · `merchants` · `classify` · `explain` · `engine` · `credit` · `cards` | categories (with `CATEGORY_NAMES_ZH`), accounts, recurring bills, Plaid conversion; merchant sites; money and date text; the paycheck engine; the credit check-up; the card catalogue and its valuation on real spending |
+| Primitives | `money` · `merchants` · `classify` · `explain` · `engine` · `credit` · `cards` · `card_offers` | categories (with `CATEGORY_NAMES_ZH`), accounts, recurring bills, Plaid conversion; merchant sites; money and date text; the paycheck engine; the credit check-up; the card catalogue and its valuation on real spending |
 | Sources | `plaid` · `csvimport` · `synthetic` · `households` · `enrich` | turning a bank feed, a CSV or a demo household into accounts and transactions (demo households are categorised by `money`); looking up clean display names and site icons for unrecognised outflow merchants |
-| Analyses | `advisor` · `plan` · `review` · `alerts` · `digest` · `service` · `evals` · `widgets` · `whatif` · `cardmoments` | spending profile and purchase judgement, paychecks and the 30-day forecast, monthly review and moves, alerts, the weekly email, the demo/CSV paycheck pipeline and its evals, answer cards, 24-month what-if scenarios, card-offer timing moments |
+| Analyses | `advisor` · `plan` · `review` · `alerts` · `digest` · `service` · `evals` · `widgets` · `whatif` · `cardmoments` · `monthclose` | spending profile and purchase judgement, paychecks and the 30-day forecast, monthly review and moves, alerts, the weekly email, the demo/CSV paycheck pipeline and its evals, answer cards, 24-month what-if scenarios, card-offer timing moments |
 | Safe to spend | `safe` | **the** definition of safe to spend (AGENTS.md); everything reads it, nothing recomputes it |
 | Overview | `overview` | `overview.build`: one screen's data for a household, the only place that knows how the modules fit |
 | Ask | `rules` · `agent` · `ask` | the deterministic rules engine, the tool-calling agent, and `ask.answer`, the one entry that picks between them |
-| Members and HTTP | `auth` · `billing` · `me` · `jobs` · `app` | passkeys, Plus billing, member routes, webhooks and cron, and `app` (the HTTP entry; nothing imports it) |
+| Members and HTTP | `auth` · `billing` · `me` · `jobs` · `close_routes` · `app` | passkeys, Plus billing, member routes, webhooks and cron, and `app` (the HTTP entry; nothing imports it) |
 
 ## Frontend (`frontend/src/`)
 `check-architecture.mjs` fails if a top-level module or a `lib/` module exists that this table doesn't name.
@@ -28,6 +28,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `api.ts` | the wire contract (types for every response) and the request helpers; with `auth.ts` (passkeys) and `analytics.ts` (its own endpoint), the only code that calls `fetch` |
 | `useScrollFade.ts` | watches a horizontal scroller and reports which edges can scroll further, driving the .fade-l/.fade-r masks — hidden-scrollbar rows always signal more content |
 | `pages/` · `components/` | one file per destination section; product components, `components/ui/` shadcn primitives, `components/fx/` motion primitives (adapted from MIT libraries, credited in each file). The overview comes from `App`; a panel may load its own small data (settings, notifications, a merchant's details) through `api.ts` |
+| `lib/transactionReview.ts` · `components/AccountChangeReview.tsx` · `components/MonthlyCloseStudio.tsx` | Explicit reviewed state, reconstructed balance comparisons and the month-close review and export workspace. |
 | `components/LedgerExport.tsx` · `components/BankLedger.tsx` · `components/BankStatementPreview.tsx` | Local filtered statement export, bank-first account overview, and explicitly fictional landing preview. |
 | `components/PurchaseWallet.tsx` | Anonymous purchase reward comparison across user-selected cards; only public catalogue terms are fetched. |
 | `components/PurchaseCheck.tsx` | Local one-purchase scenario against the server’s safe-to-spend value. |

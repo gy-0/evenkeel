@@ -281,7 +281,8 @@ export default function App() {
     if (!booted.current && !data) return;
     const where = `tab=${tab}${tab === "money" ? `&view=${moneyView}` : tab === "plan" ? `&view=${planView}` : ""}`;
     const url = source?.kind === "demo" && data ? `?demo=${source.persona_id}&${where}` : data ? `?${where}` : window.location.pathname;
-    window.history.replaceState(null, "", url);
+    const keepClose = tab === "money" && moneyView === "months" && window.location.hash === "#close";
+    window.history.replaceState(null, "", url + (keepClose ? "#close" : ""));
   }, [source, data, tab, moneyView, planView]);
 
   useEffect(() => { if (data?.prefs?.plus_interest) setPlusInterest(true); }, [data?.prefs?.plus_interest]);

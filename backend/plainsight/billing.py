@@ -35,8 +35,8 @@ PRICES = {"month": 799, "year": 7999}
 
 
 def enabled() -> bool:
-    """Plus is on sale once Dodo's key and both products are configured."""
-    return bool(config.get("DODO_PAYMENTS_API_KEY") and config.get("DODO_PRODUCT_MONTHLY") and config.get("DODO_PRODUCT_YEARLY"))
+    """Don't sell a plan if we can't verify the event that activates it."""
+    return all(config.get(k) for k in ("DODO_PAYMENTS_API_KEY", "DODO_PRODUCT_MONTHLY", "DODO_PRODUCT_YEARLY", "DODO_PAYMENTS_WEBHOOK_KEY"))
 
 
 def _dodo(method: str, path: str, data: dict | None = None) -> dict:

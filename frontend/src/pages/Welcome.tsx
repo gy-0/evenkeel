@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, EyeOff, Loader2, Lock, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, EyeOff, Loader2, Lock, ShieldCheck, Trash2, X } from "lucide-react";
 import { getJson, type ApiError, type Member, type Persona, type PlaidStatus } from "@/api";
 import { BRAND, SUPPORT_EMAIL } from "@/brand";
 import { Brand } from "@/components/Brand";
@@ -188,6 +188,7 @@ export default function Welcome(p: {
             <div>
               <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.pricing.h}</h2>
               <p className="mt-3 max-w-xl text-muted-foreground">{c.pricing.p}</p>
+              <a href={`${zh ? "/zh" : "/"}?demo=maya&tab=money/months#close`} className="mt-4 inline-flex min-h-11 items-center gap-2 font-medium underline underline-offset-4" data-testid="pricing-sample-close">{zh ? "打开示例月结单" : "Open a sample monthly close"}<ArrowRight className="size-4" /></a>
               <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground" data-testid="pricing-note">{plusLive ? c.pricing.cancel : c.pricing.soonNote}</p>
             </div>
             <div className="grid gap-4 md:grid-cols-2">

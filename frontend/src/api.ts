@@ -9,6 +9,19 @@ export function clientDate(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Save a private, server-generated ZIP without caching it or putting it in browser storage. */
+export async function downloadApiFile(url: string, filename: string, body?: unknown): Promise<void> {
+  const target = new URL(url, location.origin);
+  if (target.origin !== location.origin || !target.pathname.startsWith("/api/")) throw new Error("Unexpected download URL");
+  const res = await fetch(target, { method: body === undefined ? "GET" : "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
+    headers: { "X-Client-Date": clientDate(), ...(body === undefined ? {} : {"Content-Type":"application/json"}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!res.ok) throw (await res.json().catch(() => null))?.error ?? { code: "http_" + res.status };
+  if (!res.headers.get("content-type")?.includes("application/zip")) throw new Error("Unexpected export format");
+  const objectUrl = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a"); a.href = objectUrl; a.download = filename;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+}
+
 export async function getJson<T>(path: string): Promise<T> {
   let res: Response;
   try {
