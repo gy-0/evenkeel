@@ -95,7 +95,9 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [out, setOut] = useState<MatchResult | null>(null);
-  const cur = country === "us" ? "USD" : "CAD";
+  const [horizon, setHorizon] = useState<"first" | "ongoing">("first");
+  const ongoing = horizon === "ongoing";
+  const cur = (out?.country ?? country) === "us" ? "USD" : "CAD";
   const total = Object.values(spend).reduce((a, b) => a + b, 0);
 
   const writeUrl = () => {
@@ -148,7 +150,9 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
     } catch { /* clipboard is a courtesy; the url in the bar already carries the question */ }
   };
 
-  const best = out?.cards.find((c) => c.id === out.best_year1) ?? out?.cards[0];
+  const best = out?.cards.find((c) => c.id === (ongoing ? out.best_ongoing : out.best_year1)) ?? out?.cards[0];
+  const alternatives = (out?.cards ?? []).filter((card) => card.id !== best?.id);
+  if (ongoing) alternatives.sort((a, b) => b.value_annual_cents - a.value_annual_cents);
   const home = zh ? "/zh" : "/";
 
   return (
@@ -284,7 +288,24 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                   </div>
                 )}
                 <div className="rounded-2xl border bg-card p-5 sm:p-6">
-                  <p className="text-sm text-muted-foreground">{zh ? "按你的消费，第一年最划算" : "On your spending, the best first year"}</p>
+                  <fieldset>
+                    <legend className="text-base font-medium">{zh ? "你想比较哪段时间？" : "When do you want the most value?"}</legend>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {(["first", "ongoing"] as const).map((period) => (
+                        <label key={period} className="cursor-pointer">
+                          <input type="radio" name="reward-period" value={period} checked={horizon === period}
+                            onChange={() => setHorizon(period)} className="peer sr-only" />
+                          <span className="inline-flex min-h-10 items-center rounded-full bg-muted px-4 text-sm peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
+                            {period === "first" ? (zh ? "第一年" : "First year") : (zh ? "之后每年" : "Later years")}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <p className="mt-4 text-sm text-muted-foreground" role="status">
+                    {ongoing ? (zh ? "不含开卡奖励，按每年扣除年费后的价值排名。" : "Ranked by yearly value after fees, without welcome bonuses.")
+                      : (zh ? "按首年净值排名，计入按你的消费可拿到的开卡奖励。" : "Ranked by first-year value, including welcome bonuses your spending qualifies for.")}
+                  </p>
                   <div className="mt-3 flex items-start gap-3.5">
                     <MerchantLogo name={best.issuer} logo={best.logo} size="lg" />
                     <div className="min-w-0 flex-1">
@@ -296,39 +317,44 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                         {best.fx_fee_pct === 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle"><Plane className="size-3" />{zh ? "无外币手续费" : "no FX fee"}</span>}
                       </p>
                       <p className="mt-1 text-[13px] text-muted-foreground">{zh ? best.reason_zh : best.reason_en}</p>
+                      <p className="mt-2 text-xs text-muted-foreground">{ongoing
+                        ? (zh ? `首年 ${money(best.value_year1_cents, cur)}` : `First year: ${money(best.value_year1_cents, cur)}`)
+                        : (zh ? `之后每年 ${money(best.value_annual_cents, cur)}` : `Later years: ${money(best.value_annual_cents, cur)}/yr`)}
+                      </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="figure text-[34px] leading-none">{money(best.value_year1_cents, cur)}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{zh ? "第一年净值" : "first-year net value"}</p>
+                      <p className="figure text-[34px] leading-none">{money(ongoing ? best.value_annual_cents : best.value_year1_cents, cur)}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{ongoing ? (zh ? "之后每年净值" : "ongoing yearly net value") : (zh ? "第一年净值" : "first-year net value")}</p>
                       <div className="mt-2.5 flex justify-end">
-                        <ApplyButton cardId={best.id} surface="match-hero" zh={zh} size="sm" />
+                        {best.ineligible?.length ? <span className="max-w-28 text-xs text-muted-foreground">{zh ? "可能不符合申请条件" : "May not meet requirements"}</span> : <ApplyButton cardId={best.id} surface="match-hero" zh={zh} size="sm" />}
                       </div>
                     </div>
                   </div>
                   {out.foregone_annual_cents > 100 && (
                     <p className="mt-4 rounded-xl bg-muted/60 px-4 py-3 text-sm leading-relaxed" data-testid="match-foregone">
                       {zh
-                        ? `继续用普通的 1% 卡，你每年少拿约 ${money(out.foregone_annual_cents, cur)}。`
-                        : `Staying on a plain 1% card costs you about ${money(out.foregone_annual_cents, cur)} a year.`}
+                        ? `不含开卡奖励，长期净值最高的卡比普通 1% 返现卡每年多约 ${money(out.foregone_annual_cents, cur)}。`
+                        : `Without welcome bonuses, the best ongoing card beats a flat 1% card by about ${money(out.foregone_annual_cents, cur)} a year.`}
                     </p>
                   )}
                 </div>
 
                 <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card">
-                  {out.cards.slice(1, 6).map((c) => (
+                  {alternatives.slice(0, 5).map((c) => (
                     <li key={c.id} className={cn("flex items-center gap-3.5 px-4 py-3.5 sm:px-5", (c.ineligible?.length ?? 0) > 0 && "opacity-55")}>
                       <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">
                           <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="hover:underline underline-offset-2">{c.name}</a>
                           {c.id === out.best_no_fee && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "最佳免年费" : "best no-fee"}</span>}
+                          {c.ineligible?.includes("credit") && <span className="ml-2 text-[11px] text-[var(--warning)]">{zh ? "信用要求可能不符" : "credit requirement"}</span>}
                           {c.ineligible?.includes("income") && <span className="ml-2 text-[11px] text-[var(--warning)]">{zh ? "收入要求未达" : "income requirement"}</span>}
                         </p>
                         <p className="text-xs text-muted-foreground">{zh ? c.reason_zh : c.reason_en}</p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="tnum text-[15px] font-medium">{money(c.value_year1_cents, cur)}</p>
-                        <p className="text-[11px] text-muted-foreground">{zh ? `之后每年 ${money(c.value_annual_cents, cur)}` : `then ${money(c.value_annual_cents, cur)}/yr`}</p>
+                        <p className="tnum text-[15px] font-medium">{money(ongoing ? c.value_annual_cents : c.value_year1_cents, cur)}</p>
+                        <p className="text-[11px] text-muted-foreground">{ongoing ? (zh ? `首年 ${money(c.value_year1_cents, cur)}` : `first year ${money(c.value_year1_cents, cur)}`) : (zh ? `之后每年 ${money(c.value_annual_cents, cur)}` : `then ${money(c.value_annual_cents, cur)}/yr`)}</p>
                         {(c.ineligible?.length ?? 0) === 0 && (
                           <div className="mt-1.5 flex justify-end">
                             <ApplyButton cardId={c.id} surface="match" zh={zh} size="sm" />
