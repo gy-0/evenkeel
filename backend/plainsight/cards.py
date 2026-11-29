@@ -350,6 +350,9 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
             "exclusions": card.get("exclusions") or "",
             "logo": f"/api/logo/{card['domain']}" if card.get("domain") else None,
             "website": f"https://{card['domain']}" if card.get("domain") else None,
+            # The apply pipe: referral or affiliate link when the catalogue has one, the issuer's plain
+            # site otherwise. Every surface that shows this row can offer the same tracked button.
+            "apply_url": card.get("referral_url") or (f"https://{card['domain']}" if card.get("domain") else None),
         })
     rows.sort(key=lambda r: (-r["value_year1_cents"], -r["value_annual_cents"]))
 

@@ -118,9 +118,60 @@ The 30-day sprint planned this morning was largely completed in one day:
 - **Dynamic sitemap**: `/sitemap.xml` is generated from the catalogue itself (198 URLs) — the static copy it replaced would have rotted with the very next card addition.
 - **Per-route url identity** (earlier same day): og:url + canonical per page — the crawler no longer sees fifty card pages as one page with fifty faces.
 
+### Card affiliate — the owner's strategic correction (16:55, in progress)
+
+The owner's call: card referral commissions ($25–$200+ per approved application) dwarf the subscription
+(<$10/mo) as the revenue engine. The product must stop treating recommendations as a side feature.
+Direction accepted with one hard boundary: we never shame or gatekeep users away from cards — the
+catalogue already avoids this; factual eligibility notes (income requirements published by the issuer)
+stay because they're the issuer's rules, not our judgment, and they *increase* approval rates which is
+what programs pay on.
+
+**What the research says** (sources verified 2026-11-29):
+- Payouts are CPA on *approved* applications: typically **$50–$200+ per approval** for US cards;
+  Capital One publicly ranges $10–$200+ by product ([UpPromote/Capital One](https://uppromote.com/affiliate-directory/capitalone/)).
+- Access routes, easiest first:
+  1. **Refer-a-friend links** — the owner can generate these TODAY for cards they hold (Chase, Amex,
+     Capital One…). No approval needed. The catalogue's `referral_url` field now carries them.
+  2. **FlexOffers / CJ Affiliate** — carry Discover (~$40), Experian, Credit.com and rotating issuer
+     campaigns; approval is easier for new publishers ([affne finance programs](https://affne.com/blog/finance-affiliate-programs)).
+  3. **Bankrate Credit Card Network / impact.com** — the premium payouts ($200+) but they vet for
+     trust assets: content history, traffic, compliance pages. Our SEO surface (66 detail + 11 bucket
+     + 17 versus pages, ×2 languages) is exactly the asset they're vetting for — every week it ages helps.
+  4. **Direct issuer programs** — mostly invite-only at scale; the click-through data we now collect
+     (`card_apply_clicked` per surface) is the negotiation evidence.
+- **GCR/ cashback-share model** (owner's idea, validated): Great Canadian Rebates passes *most* of the
+  commission back to the user as a rebate, payout after ~45 days, plus 15% referral-on-referral
+  ([GCR about](https://greatcanadianrebates.ca/mobile/about.php)). Rakuten/Honey prove the scale
+  ($4B acquisition, 17M users). The user's rebate makes our link strictly better than applying direct —
+  the answer to "why not just go to the bank". Design notes for when a program lands: rebate ledger per
+  user, payout threshold honesty (no breakage-as-strategy — it corrodes the trust that is our entire
+  differentiation), CPA networks usually prohibit incentivized clicks UNLESS disclosed as cashback
+  sharing, so the rebate model must be declared in the program application, not smuggled.
+- **Compliance load-bearing facts**: FTC endorsement rules require clear disclosure when links are
+  compensated; card CTAs in-app already route to issuers honestly, and the disclosure line ships with
+  the first compensated link, not before (disclosing compensation you don't receive is its own confusion).
+
+**Shipped this round**:
+- `/api/cards/click` — every apply click counted per surface (match-hero/match/picks/best/versus/detail).
+  This is the conversion evidence and the activation pipe: links are per-card `referral_url` in the
+  catalogue, so adding a program is a data change, not a deploy.
+- **Apply buttons everywhere**: match hero + rows, best pages, versus contenders, detail page,
+  in-app picks. Before this there was literally no way to act on a recommendation — the engine had no driveshaft.
+- **Card offers is now a first-class Plan view** (first position) instead of a strip buried mid-credit-health.
+  Move cards ("switch cards") now land there.
+
 ### Remaining owner-only moves (nothing here is blocked on code)
 
-1. **Dodo Payments account** — the one revenue blocker. Keys into Vercel env: `DODO_PAYMENTS_API_KEY`, `DODO_PRODUCT_MONTHLY`, `DODO_PRODUCT_YEARLY` (+ webhook secret). The gates activate themselves.
-2. **Google Search Console** — verify the domain, submit `https://plainsight.gaoyuan.work/sitemap.xml` (160 URLs).
-3. **Cold-start distribution** — share a personal matcher link in the communities the owner actually inhabits. The best posts lead with the number the matcher gives, not the tool.
-4. **Email provider decision** — for weekly digest delivery beyond push.
+1. **Refer-a-friend links — revenue this week, zero approval needed.** For every card the owner holds
+   (or family holds), generate the refer-a-friend link and hand it over (paste into `cards.py` as
+   `referral_url` or tell the agent). Chase/Amex/C1 typically pay the referrer $50–$200 per approval
+   and often give the applicant a better bonus than the public offer — a genuine win-win the copy can say honestly.
+2. **Apply to FlexOffers + CJ Affiliate** — the realistic first networks for a new publisher; carries
+   Discover, Experian, rotating issuer campaigns. Use the live site as the application property.
+3. **Dodo Payments account** — keys into Vercel env: `DODO_PAYMENTS_API_KEY`, `DODO_PRODUCT_MONTHLY`,
+   `DODO_PRODUCT_YEARLY` (+ webhook secret). The gates activate themselves.
+4. **Google Search Console** — verify the domain, submit `https://plainsight.gaoyuan.work/sitemap.xml` (now 198 URLs, generated live).
+   The Bankrate/impact applications later will look for exactly this organic surface.
+5. **Cold-start distribution** — share a personal matcher link in the communities the owner actually inhabits.
+6. **Email provider decision** — for weekly digest delivery beyond push.

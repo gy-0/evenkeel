@@ -9,6 +9,8 @@ export type CardTerms = {
   welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string } | null;
   notes: string; exclusions: string; newcomer_notes: string;
   logo: string | null; website: string | null; confidence: string;
+  /** Where the apply button sends people: the catalogue's referral link when one exists, else the issuer's site. */
+  apply_url?: string | null;
 };
 
 /** Percentages print the way the issuer writes them: 3.75 keeps its decimals, 4 stays 4. */

@@ -1,7 +1,5 @@
 import { CalendarCheck2, CreditCard, Nfc, Gauge as GaugeIcon, Info, Landmark, Percent, RotateCw, type LucideIcon } from "lucide-react";
 import type { CreditHealth as Credit, Overview } from "@/api";
-import type { CardProfile } from "@/cards";
-import CardPicks from "@/components/CardPicks";
 import { BlurFade } from "@/components/fx/BlurFade";
 import { Gauge } from "@/components/fx/Gauge";
 import { Chip, TiltCard, type Finish } from "@/components/fx/TiltCard";
@@ -32,9 +30,8 @@ function utilLabel(u: number, zh: boolean) {
   return zh ? "很高" : "Very high";
 }
 
-export default function CreditHealth({ d, zh, onAsk, cardProfile, profileKey, onCardProfile }: {
+export default function CreditHealth({ d, zh, onAsk }: {
   d: Overview; zh: boolean; onAsk: (q: string) => void;
-  cardProfile?: CardProfile; profileKey?: number; onCardProfile?: (p: CardProfile) => Promise<void> | void;
 }) {
   const c: Credit | undefined = d.credit;
   const cur = d.currency;
@@ -173,7 +170,6 @@ export default function CreditHealth({ d, zh, onAsk, cardProfile, profileKey, on
         </BlurFade>
       )}
 
-      <CardPicks d={d} zh={zh} cardProfile={cardProfile} profileKey={profileKey} onCardProfile={onCardProfile} />
 
       <BlurFade delay={0.16}>
         <div className="flex gap-3 border-t pt-5 text-[13px] leading-relaxed text-muted-foreground">

@@ -5,6 +5,7 @@ import { postJson, type CardPick } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
 import { Brand } from "@/components/Brand";
+import ApplyButton from "@/components/ApplyButton";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Button } from "@/components/ui/button";
 import { money } from "@/format";
@@ -240,9 +241,12 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                       </p>
                       <p className="mt-1 text-[13px] text-muted-foreground">{zh ? best.reason_zh : best.reason_en}</p>
                     </div>
-                    <div className="text-right">
+                    <div className="shrink-0 text-right">
                       <p className="figure text-[34px] leading-none">{money(best.value_year1_cents, cur)}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{zh ? "第一年净值" : "first-year net value"}</p>
+                      <div className="mt-2.5 flex justify-end">
+                        <ApplyButton cardId={best.id} url={best.apply_url} surface="match-hero" zh={zh} size="sm" />
+                      </div>
                     </div>
                   </div>
                   {out.foregone_annual_cents > 100 && (
@@ -266,9 +270,14 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                         </p>
                         <p className="text-xs text-muted-foreground">{zh ? c.reason_zh : c.reason_en}</p>
                       </div>
-                      <div className="text-right">
+                      <div className="shrink-0 text-right">
                         <p className="tnum text-[15px] font-medium">{money(c.value_year1_cents, cur)}</p>
                         <p className="text-[11px] text-muted-foreground">{zh ? `之后每年 ${money(c.value_annual_cents, cur)}` : `then ${money(c.value_annual_cents, cur)}/yr`}</p>
+                        {(c.ineligible?.length ?? 0) === 0 && (
+                          <div className="mt-1.5 flex justify-end">
+                            <ApplyButton cardId={c.id} url={c.apply_url} surface="match" zh={zh} size="sm" />
+                          </div>
+                        )}
                       </div>
                     </li>
                   ))}

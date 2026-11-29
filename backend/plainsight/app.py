@@ -399,6 +399,26 @@ class CardMatchRequest(BaseModel):
     annual_income_dollars: float | None = Field(default=None, ge=0, le=10_000_000)
 
 
+class CardClick(BaseModel):
+    card_id: str = Field(min_length=1, max_length=80)
+    surface: str = Field(default="", max_length=40)
+
+
+@app.post("/api/cards/click")
+def card_click(req: CardClick, request: Request):
+    """The moment a visitor leaves for the issuer: anonymous, but counted, because this click is the
+    business. Today the destination is always the issuer's own public page; the day an affiliate or
+    refer-a-friend relationship exists, the card's referral_url carries it — and this same count becomes
+    the conversion rate every program negotiation starts from."""
+    if not FUNNEL_LIMIT.allow(client_ip(request)):
+        return error(429, "rate_limited", "Too many for now.")
+    known = any(c["id"] == req.card_id for country in ("us", "ca") for c in cards.cards_for(country))
+    if not known:
+        return error(404, "not_found", "Unknown card.")
+    store.funnel_bump("card_apply_clicked", clock.server_today().isoformat(), req.surface[:40] or "")
+    return {"ok": True}
+
+
 @app.get("/api/cards/versus/{a}/{b}")
 def versus_validate(a: str, b: str):
     """Whether two cards are a curated fight. The detail terms stay unconditional — they're public facts —
@@ -430,6 +450,11 @@ def card_terms(card_id: str):
                     "newcomer_notes": c.get("newcomer_notes") or "",
                     "logo": f"/api/logo/{c['domain']}" if c.get("domain") else None,
                     "website": f"https://{c['domain']}" if c.get("domain") else None,
+                    # Where the apply button sends people. A referral or affiliate link when one exists
+                    # in the catalogue (refer-a-friend links are legitimate today; network affiliate
+                    # links land here the day a program accepts us); the issuer's plain site otherwise.
+                    # Either way the click is counted through /api/cards/click — the pipe is the business.
+                    "apply_url": c.get("referral_url") or (f"https://{c['domain']}" if c.get("domain") else None),
                     "confidence": c.get("confidence", "medium"),
                     # The curated fights this card is in — the detail page links them, and the crawler
                     # following those links is how the versus pages earn their place in the index.

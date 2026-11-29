@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { track } from "@/analytics";
 import { ArrowUpRight, BadgeCheck, ChevronDown, Plane, Sparkles } from "lucide-react";
 import type { CardPick, Overview } from "@/api";
+import ApplyButton from "@/components/ApplyButton";
 import type { CardProfile } from "@/cards";
 import { BlurFade } from "@/components/fx/BlurFade";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -88,6 +89,11 @@ function CardRow({ c, cur, zh, highlight }: { c: CardPick; cur: string; zh: bool
           {c.value_annual_cents > 0 ? `+${money(c.value_annual_cents, cur)}` : money(c.value_annual_cents, cur)}
           <span className="text-[11px]">{zh ? "／以后每年" : "/yr after"}</span>
         </p>
+        {blocked.length === 0 && (
+          <div className="mt-2 flex justify-end">
+            <ApplyButton cardId={c.id} url={c.apply_url} surface="picks" zh={zh} size="sm" />
+          </div>
+        )}
       </div>
     </li>
   );

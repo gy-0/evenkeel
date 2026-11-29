@@ -207,7 +207,7 @@ export type CardPick = {
   notes: string; newcomer_notes: string; newcomer_notes_zh?: string; exclusions: string;
   /** Why this card is unlikely for this household: "income" below the card's requirement, "credit" file too thin. */
   ineligible?: string[];
-  logo?: string | null; website?: string | null;
+  logo?: string | null; website?: string | null; apply_url?: string | null;
 };
 export type CardPicks = {
   country: "us" | "ca"; months_observed: number; thin_history: boolean; profiled?: boolean; show_newcomer?: boolean;

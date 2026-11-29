@@ -4,6 +4,7 @@ import { ArrowUpRight, Plane } from "lucide-react";
 import { postJson, type CardPick } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
+import ApplyButton from "@/components/ApplyButton";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { money } from "@/format";
@@ -140,9 +141,14 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
                       {c.fx_fee_pct === 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle"><Plane className="size-3" />{zh ? "无外币手续费" : "no FX fee"}</span>}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <p className="tnum text-lg font-medium">{money(c.value_annual_cents, cur)}</p>
                     <p className="text-[11px] text-muted-foreground">{zh ? `每年净值${c.annual_fee_cents ? `（已扣年费）` : ""}` : "net per year"}</p>
+                    {(c.ineligible?.length ?? 0) === 0 && (
+                      <div className="mt-1.5 flex justify-end">
+                        <ApplyButton cardId={c.id} url={c.apply_url} surface="best" zh={zh} size="sm" />
+                      </div>
+                    )}
                   </div>
                 </li>
               ))}

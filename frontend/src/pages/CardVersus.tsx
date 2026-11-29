@@ -4,6 +4,7 @@ import { ArrowUpRight, Plane } from "lucide-react";
 import { getJson } from "@/api";
 import { track } from "@/analytics";
 import { BUCKET_LABEL, pct, TIER_LABEL, type CardTerms } from "@/cardlib";
+import ApplyButton from "@/components/ApplyButton";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { money } from "@/format";
@@ -102,14 +103,19 @@ export default function CardVersus({ lang, pair }: { lang: "en" | "zh"; pair: [s
         {/* The two contenders, linked through to their full terms. */}
         <div className="mt-8 grid grid-cols-2 gap-3">
           {[a, b].map((c) => (
-            <a key={c.id} href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="group rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/25 sm:p-5">
-              <MerchantLogo name={c.issuer} logo={c.logo} size="md" />
-              <p className="mt-3 text-[14.5px] font-medium leading-snug group-hover:underline underline-offset-2">{c.name}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {c.issuer}
-                {c.annual_fee_cents ? ` · ${zh ? "年费" : "fee"} ${money(c.annual_fee_cents, cur)}` : ` · ${zh ? "免年费" : "no fee"}`}
-              </p>
-            </a>
+            <div key={c.id} className="group rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/25 sm:p-5">
+              <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="block">
+                <MerchantLogo name={c.issuer} logo={c.logo} size="md" />
+                <p className="mt-3 text-[14.5px] font-medium leading-snug group-hover:underline underline-offset-2">{c.name}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {c.issuer}
+                  {c.annual_fee_cents ? ` · ${zh ? "年费" : "fee"} ${money(c.annual_fee_cents, cur)}` : ` · ${zh ? "免年费" : "no fee"}`}
+                </p>
+              </a>
+              <div className="mt-3">
+                <ApplyButton cardId={c.id} url={c.apply_url} surface="versus" zh={zh} size="sm" />
+              </div>
+            </div>
           ))}
         </div>
 

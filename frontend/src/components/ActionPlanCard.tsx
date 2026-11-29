@@ -17,7 +17,7 @@ export type MoveHandlers = { onTab: (t: Tab) => void; onRecurring?: (key: string
 export function openMove(a: MoneyAction, { onTab, onRecurring, onCategory }: MoveHandlers) {
   if (a.surface === "recurring" && onRecurring) { onRecurring(a.target); return; }
   if (a.kind === "bank_fees" && onCategory) { onCategory(a.target); return; }
-  if (a.kind === "card_switch") { onTab("plan/credit"); return; }
+  if (a.kind === "card_switch") { onTab("plan/cards"); return; }
   onTab(SURFACE_TAB[a.surface] ?? "plan/debt");
   if (a.surface === "planner") {
     const id = a.kind === "debt" ? "planner-debt" : "planner-idle-cash";

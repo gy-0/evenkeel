@@ -4,6 +4,7 @@ import { ArrowUpRight, BadgeCheck, Plane, ShieldAlert } from "lucide-react";
 import { getJson } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
+import { applyClick } from "@/components/ApplyButton";
 import { BUCKET_LABEL, pct, TIER_LABEL, type CardTerms } from "@/cardlib";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -158,9 +159,10 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
             <a href={matcher} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
               {zh ? "算一算" : "Run my numbers"}<ArrowUpRight className="size-4" />
             </a>
-            {t.website && (
-              <a href={t.website} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-full border border-background/30 px-5 text-sm opacity-90 transition-opacity hover:opacity-100">
-                {zh ? "发行方官网" : "Issuer's site"}<ArrowUpRight className="size-4" />
+            {t.apply_url && (
+              <a href={t.apply_url} target="_blank" rel="noreferrer" onClick={() => applyClick(t.id, "detail")}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-background/30 px-5 text-sm opacity-90 transition-opacity hover:opacity-100" data-testid="apply-detail">
+                {zh ? "去发行方申请" : "Apply on the issuer's site"}<ArrowUpRight className="size-4" />
               </a>
             )}
           </div>
