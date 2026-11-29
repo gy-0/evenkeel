@@ -58,7 +58,8 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
 
     cur = o["currency"]
     home_ids = {a["id"] for a in o["accounts"] if a["currency"] == cur}
-    txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
+    txns = [t for t in o["transactions"] if t.get("currency", cur if t["account_id"] in home_ids else None) == cur]
+    incomplete = o.get("balance_coverage", {}).get("status") in ("partial", "unavailable")
     # The same gate as saving: an entry that looks like a secret (kept on a visitor's device, or saved before the gate
     # existed) stays where the user put it, but is never passed to a model or quoted back in an answer.
     memories = [m["text"] for m in (memory or []) if isinstance(m, dict) and m.get("text") and mem.storable_fact(m["text"])][:20]
@@ -66,7 +67,7 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
     q = None
     gated_plus = not plus
     is_plus_user = plus
-    if use_llm and ai.enabled():
+    if not incomplete and use_llm and ai.enabled():
         res = agent.run(question, o, txns, set(hidden or []), history, memory=memories)
         if res is not None:
             if res.get("intent") == "what_if" and gated_plus and not is_plus_user:
@@ -76,6 +77,15 @@ def answer(question: str, o: dict, hidden: list[str] | None = None, history: lis
         q = parse_llm(question, txns)
         router = "llm" if q else "rules"
     q = q or parse_rules(question, txns)
+    # Balance-sensitive tools cannot present a subtotal as a complete answer. The
+    # deterministic ledger tools still work, without a model picking a different tool.
+    if incomplete and q.intent not in ("spending", "income", "cash_flow", "bills", "subscriptions", "top_categories", "deposit_pattern", "readonly"):
+        zh = chinese(question)
+        return {"question": question, "intent": q.intent, "router": router, "currency": cur, "as_of": o["as_of"],
+                "headline": "账户余额不完整" if zh else "Account balances are incomplete",
+                "answer": ("银行未提供部分账户的余额或币种。你仍可查看已收到的交易。" if zh else
+                           "Your bank hasn’t reported a balance or currency for every account. You can still review the transactions it sent."),
+                "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [], "widgets": [], "followups": []}
     if q.intent == "what_if" and gated_plus and not is_plus_user:
         zh = chinese(question)
         return {"question": question, "intent": "what_if", "router": router, "currency": o["currency"], "as_of": o["as_of"],

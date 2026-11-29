@@ -69,7 +69,7 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
     income, spending, essentials = sum(inc) // n, sum(out) // n, sum(ess) // n
     cash = o["cash"]["available_cents"]
     debts = [{"name": a["name"], "balance_cents": abs(a["balance_cents"]), "apr": a.get("apr")} for a in o["accounts"]
-             if a.get("group") == "credit" and a.get("apr") and a["apr"] >= HIGH_APR and abs(a["balance_cents"]) > 0 and a["currency"] == cur]
+             if a.get("group") == "credit" and a.get("apr") and a["apr"] >= HIGH_APR and a.get("balance_cents") is not None and abs(a["balance_cents"]) > 0 and a["currency"] == cur]
     zero = sum(1 for v in inc if v == 0)
     return {
         "months": n, "income_cents": income, "spending_cents": spending, "essentials_cents": essentials,
@@ -78,7 +78,7 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
         # Living costs without tax payments: the safety cushion is sized on these (tax is set aside on its own).
         "essentials_ex_tax_cents": max(0, essentials - sum(tax) // n), "surplus_cents": income - spending,
         "savings_rate": round((income - spending) / income * 100) if income > 0 else None,
-        "cash_cents": cash, "cushion_months": round(cash / essentials, 1) if essentials > 0 else None,
+        "cash_cents": cash, "cushion_months": round(cash / essentials, 1) if cash is not None and essentials > 0 else None,
         "high_apr_debt": debts, "irregular": bool(o.get("income", {}).get("irregular")), "months_without_income": zero,
         "currency": cur,
     }

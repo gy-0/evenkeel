@@ -155,8 +155,7 @@ def build(u: dict) -> dict:
                   # Whether this member asked to hear when Plus opens. The launch list lives in the same store.
                   "plus_interest": bool(prefs.get("plus_interest"))}
     if o["prefs"]["hidden"]:
-        home_ids = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
-        home_txns = [t for t in o["transactions"] if t["account_id"] in home_ids]
+        home_txns = [t for t in o["transactions"] if t["currency"] == o["currency"]]
         hidden_set = set(o["prefs"]["hidden"])
         o["forecast"] = _forecast(o, home_txns, hidden=hidden_set)
         o["review"] = _review(o, home_txns, hidden=hidden_set)
@@ -225,7 +224,7 @@ def plaid_overview(fetched: list, as_of: date | None = None, edit=None, settings
     enrich.apply(rows, limit_key=limit_key)
     if edit:
         edit(rows)
-    o = overview.build(accounts, rows, insts, money.primary_currency(accounts), as_of or clock.today(), streams, settings=settings)
+    o = overview.build(accounts, rows, insts, money.primary_currency(accounts, rows), as_of or clock.today(), streams, settings=settings)
     o["source"] = {"kind": "account", "env": plaid.env(), "syncing": syncing, "missing": [i["name"] for i in insts if i.get("error")]}
     return o
 

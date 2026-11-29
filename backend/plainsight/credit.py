@@ -34,6 +34,8 @@ def health(o: dict, txns: list[dict]) -> dict:
     cards = [a for a in home if a["group"] == "credit"]
     rows = []
     for a in cards:
+        if a["balance_cents"] is None:
+            continue
         bal, lim = max(0, a["balance_cents"]), a.get("limit_cents")
         u = bal / lim if lim else None
         rows.append({
@@ -55,10 +57,11 @@ def health(o: dict, txns: list[dict]) -> dict:
     late = [t for t in out if t["date"] >= since_12m and LATE.search(t.get("name") or "")]
     nsf = [t for t in out if t["date"] >= since_12m and _is(t, ("BANK_FEES_INSUFFICIENT_FUNDS", "BANK_FEES_OVERDRAFT_FEES"), NSF)]
     interest_cents = -sum(t["amount_cents"] for t in interest)
-    overdrawn = [a for a in home if a["group"] == "cash" and a["balance_cents"] < 0]
+    overdrawn = [a for a in home if a["group"] == "cash" and a["balance_cents"] is not None and a["balance_cents"] < 0]
 
     factors = []
-    if not cards:
+    linked_cards = [a for a in o["accounts"] if a["group"] == "credit" and a.get("currency", cur) in (cur, None)]
+    if not linked_cards:
         factors.append({"id": "no_card", "status": "act",
                         "title": "No credit card linked", "title_zh": "没有连接信用卡",
                         "detail": "A score is built by a card used lightly and paid in full every month. New to the country? Most people start with a secured card or a bank's newcomer card.",
@@ -108,7 +111,8 @@ def health(o: dict, txns: list[dict]) -> dict:
     order = {"act": 0, "watch": 1, "good": 2}
     factors.sort(key=lambda f: order[f["status"]])
     return {
-        "cards": rows, "total_balance_cents": total_bal, "total_limit_cents": total_lim,
+        "cards": rows, "total_balance_cents": total_bal if rows or not linked_cards else None,
+        "total_limit_cents": total_lim if rows or not linked_cards else None,
         "utilization": round(overall, 4) if overall is not None else None,
         "interest_ytd_cents": interest_cents, "late_fees_12m": len(late), "nsf_fees_12m": len(nsf),
         "factors": factors, "actions": actions[:4],

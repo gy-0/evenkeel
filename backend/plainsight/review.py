@@ -209,7 +209,7 @@ def _actions(o: dict, leaks: dict, optimize: dict) -> dict:
     # Moving money out of checking is only sound advice once bills are actually known. While the number is
     # provisional (a thin first link), the move stays out of the ranking: the surprise rent it can't see yet
     # is exactly what the checking balance is for.
-    provisional = bool((o.get("cash", {}).get("safe") or {}).get("provisional"))
+    provisional = o.get("cash", {}).get("planning_available") is False or bool((o.get("cash", {}).get("safe") or {}).get("provisional"))
     idle = optimize.get("idle_cash", {})
     if not provisional and idle.get("missed_yearly_cents", 0) >= 5000 and idle.get("excess_cents", 0) > 0:
         out.append({
@@ -330,7 +330,7 @@ def build(o: dict, txns: list[dict], hidden: set[str] | None = None) -> dict:
     hidden = hidden or set()
     cur = o["currency"]
     home_ids = {a["id"] for a in o.get("accounts", []) if a.get("currency") == cur}
-    home_txns = [t for t in txns if t["account_id"] in home_ids]
+    home_txns = [t for t in txns if t.get("currency", cur if t["account_id"] in home_ids else None) == cur]
 
     prof = profile(o, home_txns)
     cash_flow = o.get("cash_flow", [])

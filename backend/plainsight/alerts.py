@@ -26,7 +26,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
     soon = [u for u in upcoming if today.isoformat() <= u["next_date"] <= (today + timedelta(days=3)).isoformat()]
     due = sum(u["amount_cents"] for u in soon)
     cash = o["cash"]["available_cents"]
-    if soon and due > cash:
+    if soon and o["cash"].get("planning_available", True) and due > cash:
         out.append({"kind": "low_balance", "title": "Not enough cash for bills due soon",
                     "body": f"{len(soon)} bills totalling {m(due)} are due by {day(today + timedelta(days=3))}, and you have {m(cash)} available.",
                     "title_zh": "现金不够付马上到期的账单",
@@ -88,7 +88,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
     out.extend(a for _, a in sorted(pace_alerts, reverse=True)[:1])
 
     # Unusual charges in the last two days: far above what that merchant usually costs, or big and new.
-    txns = [t for t in o.get("transactions", []) if t["amount_cents"] < 0 and counts_as_flow(t) and not t.get("pending") and (t.get("currency") or cur) == cur]
+    txns = [t for t in o.get("transactions", []) if t["amount_cents"] < 0 and counts_as_flow(t) and not t.get("pending") and t.get("currency", cur) == cur]
     by = defaultdict(list)
     for t in txns:
         by[merchant_key(t.get("merchant") or t["name"])].append(-t["amount_cents"])
@@ -109,7 +109,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
 
     # Paycheck (or client payment) landed.
     for t in o.get("transactions", []):
-        if t["amount_cents"] >= 50_000 and is_income(t) and (t.get("currency") or cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():
+        if t["amount_cents"] >= 50_000 and is_income(t) and t.get("currency", cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():
             out.append({"kind": "income", "title": "Money in", "body": f"{m(t['amount_cents'])} from {(t.get('merchant') or t['name'])[:40]} landed.",
                         "title_zh": "钱到账了", "body_zh": f"{(t.get('merchant') or t['name'])[:40]} 的 {m(t['amount_cents'])} 已到账。",
                         "dedupe": f"income:{t['id']}", "merchant": t.get("merchant") or t["name"], "logo": t.get("logo"), "cents": t["amount_cents"]})
@@ -121,7 +121,7 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
         cutoff = (today - timedelta(days=60)).isoformat()
         unreviewed = [t for t in o.get("transactions", [])
                       if t["amount_cents"] >= 2_000 and t["category"] == "INCOME" and "_income" not in t and not t.get("pending")
-                      and (t.get("currency") or cur) == cur and t["date"] >= cutoff]
+                      and t.get("currency", cur) == cur and t["date"] >= cutoff]
         if unreviewed:
             total = sum(t["amount_cents"] for t in unreviewed)
             out.append({"kind": "income_review", "title": f"Confirm {len(unreviewed)} deposit{'s' if len(unreviewed) != 1 else ''}",

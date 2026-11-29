@@ -221,6 +221,8 @@ def deposit_patterns(
 
 
 def forecast(o: dict, txns: list[dict], hidden: set[str] | None = None, days: int = 30) -> dict:
+    if o["cash"].get("planning_available") is False:
+        return {"days": [], "low": None, "income_counted": [], "start_cents": None, "safe_cents": None, "safe_until": None}
     as_of = date.fromisoformat(o["as_of"])
     hidden = hidden or set()
     events: dict[str, list[dict]] = {}
@@ -238,7 +240,7 @@ def forecast(o: dict, txns: list[dict], hidden: set[str] | None = None, days: in
     # whose next payment falls later in the window is added by the same rule, each card's own payment habit.
     cur = o["currency"]
     held = [b for b in (o["cash"].get("safe") or {}).get("bills", []) if b.get("kind") == "card_payment"]
-    cards = [a for a in o.get("accounts", []) if (a.get("currency") or cur) == cur and a["id"] not in {b["account_id"] for b in held}]
+    cards = [a for a in o.get("accounts", []) if a.get("currency", cur) == cur and a["id"] not in {b["account_id"] for b in held}]
     later = card_payments_due(cards, [t for t in txns if not t.get("pending")], as_of, end)
     for c in held + later:
         if as_of.isoformat() < c["date"] <= end.isoformat():
@@ -267,7 +269,7 @@ def goals(o: dict, txns: list[dict], goal_list: list[dict]) -> list[dict]:
     """Monthly spending caps: spent so far, the cap, and whether the current pace lands under it."""
     as_of = date.fromisoformat(o["as_of"])
     home = {a["id"] for a in o["accounts"] if a["currency"] == o["currency"]}
-    txns = [t for t in txns if t["account_id"] in home]
+    txns = [t for t in txns if t.get("currency", o["currency"] if t["account_id"] in home else None) == o["currency"]]
     start, end = month_bounds(as_of, 0)
     days_in, day = (end - start).days + 1, as_of.day
     out = []

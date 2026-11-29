@@ -91,7 +91,7 @@ def safe_to_spend(as_of: date, available_cents: int, recurring_items: list[dict]
 
     hidden = set(hidden or ())
     if currency:
-        accounts = [a for a in accounts or [] if (a.get("currency") or currency) == currency]
+        accounts = [a for a in accounts or [] if a.get("currency", currency) == currency]
     tax = clean_tax(tax) or {"self_employed": None, "rate_pct": DEFAULT_TAX_RATE_PCT}
     posted = [t for t in txns if not t.get("pending")]
 
@@ -261,7 +261,7 @@ def profile_prudence(o: dict, txns: list[dict]) -> tuple[int, bool, bool]:
     prof = profile(o, txns)
     essentials = prof["essentials_ex_tax_cents"]
     as_of = date.fromisoformat(o["as_of"])
-    posted = [t for t in txns if counts_as_flow(t) and not t.get("pending") and (t.get("currency") or o["currency"]) == o["currency"]]
+    posted = [t for t in txns if counts_as_flow(t) and not t.get("pending") and t.get("currency", o["currency"]) == o["currency"]]
     if posted:
         first = min(date.fromisoformat(t["date"]) for t in posted)
         span_days = max(1, (as_of - first).days + 1)

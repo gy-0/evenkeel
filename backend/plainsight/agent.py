@@ -237,16 +237,16 @@ def _accounts(o: dict) -> dict:
     cur = o["currency"]
     inst = {i["id"]: i["name"] for i in o["institutions"]}
     debt = lambda a: a.get("group") in ("credit", "loans")  # noqa: E731
-    rows = [{"merchant": f'{a["name"]} ({inst.get(a.get("institution_id", ""), "")})'.replace(" ()", ""), "amount_cents": a["balance_cents"], "logo": None} for a in o["accounts"]]
+    rows = [{"merchant": f'{a["name"]} ({inst.get(a.get("institution_id", ""), "")})'.replace(" ()", ""), "amount_cents": a["balance_cents"], "logo": None} for a in o["accounts"] if a["currency"] == cur and a["balance_cents"] is not None]
     by_inst: dict[str, int] = {}
     for a in o["accounts"]:
-        if a["currency"] == cur:
+        if a["currency"] == cur and a["balance_cents"] is not None:
             name = inst.get(a.get("institution_id", ""), "Other")
             by_inst[name] = by_inst.get(name, 0) + (-a["balance_cents"] if debt(a) else a["balance_cents"])
     facts = [{"label": f"Total at {k}", "value": fmt(v, cur)} for k, v in by_inst.items()]
-    return {"question": "accounts", "intent": "accounts", "currency": cur, "as_of": o["as_of"], "headline": f'{len(rows)} accounts',
-            "answer": f'{len(rows)} accounts at {len(o["institutions"])} institutions.', "facts": facts, "items": rows, "transactions": [],
-            "method": ["Listed every linked account with today's balance, and each institution's total (debts count as negative)."], "suggestions": []}
+    return {"question": "accounts", "intent": "accounts", "currency": cur, "as_of": o["as_of"], "headline": f'{len(o["accounts"])} accounts',
+            "answer": f'{len(o["accounts"])} accounts at {len(o["institutions"])} institutions.', "facts": facts, "items": rows, "transactions": [],
+            "method": ["Only reported balances in the displayed currency are included in amounts. Debts count as negative."], "suggestions": []}
 
 
 def _card_match(o: dict, bucket: str | None) -> dict:

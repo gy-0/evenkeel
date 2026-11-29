@@ -21,6 +21,14 @@ from .review import build as build_review
 from .safe import apply_safe
 
 
+def _coverage(accounts: list[dict]) -> dict:
+    """Known zeros count; a reported number without a unit does not."""
+    counted = sum(a["balance_cents"] is not None and bool(a["currency"]) for a in accounts)
+    total = len(accounts)
+    return {"counted": counted, "total": total,
+            "status": "complete" if counted == total else "partial" if counted else "unavailable"}
+
+
 def build(accounts: list[dict], txns: list[dict], institutions: list[dict], currency: str, as_of: date | None = None,
              streams: list[dict] | None = None, settings: dict | None = None) -> dict:
     """Totals cover only accounts in `currency`; accounts in another currency are listed but never summed or converted.
@@ -28,12 +36,12 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     `settings` carries the user's own choices for the safe-to-spend number: {"hidden": [bill keys], "tax": {...},
     "cushion_months": float}. Anything missing is worked out from the data (see `safe_to_spend`)."""
     as_of = as_of or max((date.fromisoformat(t["date"]) for t in txns), default=clock.today())
-    all_accts = {a["id"]: {**a, "group": group_of(a), "currency": a.get("currency") or currency} for a in accounts}
+    all_accts = {a["id"]: {**a, "group": group_of(a), "currency": a.get("currency", currency)} for a in accounts}
     for t in txns:
         t["category_name"] = CATEGORY_NAMES.get(t["category"], "Other")
         a = all_accts.get(t["account_id"])
         t["account_name"] = f'{a["name"]} •• {a["mask"]}' if a and a.get("mask") else (a["name"] if a else "")
-        t["currency"] = a["currency"] if a else currency
+        t["currency"] = t.get("currency", a["currency"] if a else currency)
         t["on_credit"] = bool(a and a["group"] == "credit")
         t["logo"] = t.get("logo") or logos.url(logos.merchant_domain(t.get("merchant") or t["name"]))
         if t["amount_cents"] > 0:
@@ -49,13 +57,18 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
             a = all_accts.get(t["account_id"])
             t["logo"] = inst_logo.get((a or {}).get("institution_id") or (institutions[0]["id"] if len(institutions) == 1 else ""))
     all_txns = txns
-    accts = {k: a for k, a in all_accts.items() if a["currency"] == currency}
-    txns = [t for t in all_txns if t["account_id"] in accts]
-    foreign = sorted({a["currency"] for a in all_accts.values() if a["currency"] != currency})
+    usable = {k: a for k, a in all_accts.items() if a["balance_cents"] is not None and a["currency"]}
+    accts = {k: a for k, a in usable.items() if a["currency"] == currency}
+    relevant = [a for a in all_accts.values() if a["currency"] in (None, currency)]
+    coverage = _coverage(relevant)
+    cash_coverage = _coverage([a for a in relevant if a["group"] == "cash"])
+    planning_ready = coverage["status"] != "unavailable" and all(a["id"] in usable for a in relevant if a["group"] in ("cash", "credit"))
+    txns = [t for t in all_txns if t["account_id"] in all_accts and t["currency"] == currency]
+    foreign = sorted({a["currency"] for a in all_accts.values() if a["currency"] and a["currency"] != currency})
     # Paycheck runs on checking accounts in one currency, chosen by where the checking accounts are, not by the overview total.
-    checking = [a for a in all_accts.values() if a["type"] == "depository" and a.get("subtype") in ("checking", "chequing", None)]
+    checking = [a for a in usable.values() if a["type"] == "depository" and a.get("subtype") in ("checking", "chequing", None)]
     paycheck_currency = paycheck_currency_for(checking, all_txns) if checking else currency
-    paycheck_accts = [a for a in all_accts.values() if a["currency"] == paycheck_currency]
+    paycheck_accts = [a for a in usable.values() if a["currency"] == paycheck_currency]
 
     assets = sum(a["balance_cents"] for a in accts.values() if not is_liability(a) and a["group"] != "other")
     liabilities = sum(a["balance_cents"] for a in accts.values() if is_liability(a))
@@ -69,21 +82,22 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     # Daily balances for every account, replayed back from today's balances; net worth is their daily sum.
     first = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
     months = months_between(max(first, date(as_of.year - 1, as_of.month, 1)), as_of)
-    days, series = daily_balances(accts, txns, as_of)
+    anchored_rows = [t for t in all_txns if t["account_id"] in usable and t["currency"] == usable[t["account_id"]]["currency"]]
+    days, series = daily_balances(accts, [t for t in anchored_rows if t["currency"] == currency], as_of)
     # Account history stays in each account's currency; net worth below keeps its home-only calendar.
-    account_days, account_series = daily_balances(all_accts, all_txns, as_of) if foreign else (days, series)
+    account_days, account_series = daily_balances(usable, anchored_rows, as_of) if foreign else (days, series)
     # A shared chart axis is not evidence of coverage for every account. Before its
     # first posted entry, replay merely carries a balance backwards. Investment
     # prices and loan principal cannot be inferred from account cash movements.
     review_from: dict[str, str] = {}
-    for t in all_txns:  # newest first; last assignment is the earliest posted entry
+    for t in anchored_rows:  # newest first; last assignment is the earliest posted entry
         a = all_accts.get(t["account_id"])
         if a and a["group"] in ("cash", "credit") and not a.get("comparison_unavailable") and not t.get("pending"):
             review_from[a["id"]] = t["date"]
     nw_now = assets - liabilities
     counted = [a for a in accts.values() if a["group"] != "other"]
     daily = []
-    for i, d in enumerate(days):
+    for i, d in enumerate(days if counted else []):
         v = sum((-series[a["id"]][i] if is_liability(a) else series[a["id"]][i]) for a in counted)
         daily.append({"date": d, "net_cents": v})
     if daily:
@@ -125,7 +139,7 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
 
     rec = recurring(txns, as_of)
     if streams:
-        home = {a["id"] for a in accounts if (a.get("currency") or currency) == currency}
+        home = {a["id"] for a in accounts if a.get("currency", currency) == currency}
         rec = merge_recurring(rec, [r for r in from_plaid_streams(streams, txns, as_of) if r["account_id"] in home])
     assumed = assumed_monthly_bills(txns, as_of, rec)
     for r in rec:
@@ -146,7 +160,7 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     cv = (statistics.pstdev(incomes) / mean_inc) if mean_inc > 0 and len(incomes) >= 3 else 0.0
 
     insights = []
-    if due_30 > available:
+    if planning_ready and due_30 > available:
         insights.append({"tone": "bad", "title": "Bills due soon exceed your cash", "body": f"{len(upcoming)} recurring payments due in the next 30 days add up to more than the cash available in your linked accounts."})
     for r in rec:
         if r["price_change"]:
@@ -167,18 +181,25 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     subs = [r for r in rec if r["kind"] == "subscription"]
     if subs:
         insights.append({"tone": "info", "title": f"{len(subs)} subscription{'s' if len(subs) != 1 else ''}, {fmt(abs(sum(r['monthly_cents'] for r in subs)), currency, places="whole")} a month", "body": "Listed under Bills, with the next charge date for each."})
-    home_ids = {a["id"] for a in all_accts.values() if a["currency"] == currency}
-    home_txns = [t for t in txns if t["account_id"] in home_ids]
+    home_txns = txns
+    assets_known = _coverage([a for a in relevant if not is_liability(a) and a["group"] != "other"])["status"] != "unavailable"
+    liabilities_known = _coverage([a for a in relevant if is_liability(a)])["status"] != "unavailable"
     result = {
         "as_of": as_of.isoformat(),
         "assumed_bills": assumed,
         "currency": currency,
         "institutions": [{**i, "logo": i.get("logo") or logos.url(logos.domain_from_url(i.get("website")) or logos.bank_domain(i.get("name") or ""))} for i in institutions],
-        "accounts": sorted(({k: v for k, v in a.items() if k != "history"} for a in all_accts.values()), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
+        "accounts": sorted(({k: v for k, v in a.items() if k != "history"} for a in all_accts.values()), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), a["balance_cents"] is None, -(a["balance_cents"] or 0))),
+        "balance_coverage": coverage,
         "balances": {"days": account_days, "series": account_series, "review_from": review_from},
-        "net_worth": {"assets_cents": assets, "liabilities_cents": liabilities, "net_cents": nw_now, "history": history, "daily": daily,
-                      "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else 0},
-        "cash": {"balance_cents": cash, "available_cents": available, "reserved_cents": reserved, "due_30_cents": due_30},
+        "net_worth": {"assets_cents": assets if assets_known and coverage["status"] != "unavailable" else None,
+                      "liabilities_cents": liabilities if liabilities_known and coverage["status"] != "unavailable" else None,
+                      "net_cents": nw_now if coverage["status"] != "unavailable" else None, "history": history, "daily": daily,
+                      "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else (None if coverage["status"] == "unavailable" else 0)},
+        "cash": {"balance_status": cash_coverage["status"], "planning_available": planning_ready,
+                 "balance_cents": cash if cash_coverage["status"] != "unavailable" else None,
+                 "available_cents": available if cash_coverage["status"] != "unavailable" else None,
+                 "reserved_cents": reserved if cash_coverage["status"] != "unavailable" else None, "due_30_cents": due_30},
         "cash_flow": cash_flow,
         "spending": {"month": cur_m, "total_cents": flows[cur_m]["spending"], "prior_months": prior, "categories": categories,
                      # What the prior months had spent by this same day of the month: a fair "usual by now" (rent on the 1st included).
@@ -188,15 +209,18 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
         "income": {"monthly_avg_cents": int(mean_inc), "variability": round(cv, 2), "irregular": cv >= 0.25},
         "insights": insights,
         "transactions": all_txns[:1500],
-        "smoothing_rows": smoothing_rows(paycheck_accts, [t for t in all_txns if t["account_id"] in {a["id"] for a in paycheck_accts}]),
+        "smoothing_rows": smoothing_rows(paycheck_accts, [t for t in all_txns if t["currency"] == paycheck_currency and t["account_id"] in {a["id"] for a in paycheck_accts}]),
         "smoothing_currency": paycheck_currency,
         "other_currencies": foreign,
-        "counts": {"transactions": len(txns), "accounts": len(accts)},
+        "counts": {"transactions": len(txns), "accounts": sum(a["currency"] == currency for a in all_accts.values())},
     }
     # Safe to spend: the one number every screen, Ask, the purchase check and alerts read. Computed before the
     # forecast and the review so both can quote it.
     settings = settings or {}
-    apply_safe(result, home_txns, hidden=settings.get("hidden"), tax=settings.get("tax"), cushion_months=settings.get("cushion_months"))
+    if not planning_ready:
+        result["cash"].update(safe=None, free_cents=None, cushion_cents=None, cushion_months=None)
+    else:
+        apply_safe(result, home_txns, hidden=settings.get("hidden"), tax=settings.get("tax"), cushion_months=settings.get("cushion_months"))
     result["forecast"] = forecast(result, home_txns)
     # Credit health and the card picks come before the review: the review's money moves can then weigh interest
     # paid against what a better-matched card would earn, and never suggest a card to someone paying interest.

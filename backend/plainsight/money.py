@@ -596,10 +596,19 @@ def merge_recurring(found: list[dict], streams: list[dict]) -> list[dict]:
     return sorted(found + extra, key=lambda r: -r["monthly_cents"])
 
 
-def primary_currency(accounts: list[dict]) -> str:
+def primary_currency(accounts: list[dict], transactions: list[dict] | None = None) -> str:
+    """Pick a display unit, never a substitute unit for an unknown bank amount.
+
+    With no account denomination, use known transaction units for the ledger analytics.
+    """
     counts: dict[str, int] = defaultdict(int)
     for a in accounts:
-        counts[a.get("currency") or "USD"] += 1
+        if a.get("currency"):
+            counts[a["currency"]] += 1
+    if not counts:
+        for t in transactions or []:
+            if t.get("currency"):
+                counts[t["currency"]] += 1
     return max(sorted(counts), key=lambda c: (counts[c], c == "USD")) if counts else "USD"
 
 
@@ -662,7 +671,7 @@ def card_payments_due(accounts: list[dict], txns: list[dict], as_of: date, until
     out = []
     since = as_of - timedelta(days=92)
     for a in accounts:
-        if a.get("group") != "credit" or a.get("balance_cents", 0) <= 0:
+        if a.get("group") != "credit" or (a.get("balance_cents") or 0) <= 0:
             continue
         pays = sorted((t for t in txns if t["account_id"] == a["id"] and t["amount_cents"] > 0
                        and since < date.fromisoformat(t["date"]) <= as_of
@@ -740,22 +749,28 @@ def smoothing_rows(accounts: list[dict], txns: list[dict]) -> list[dict]:
 
 
 
+def _iso_unit(value: str | None) -> str | None:
+    return value if isinstance(value, str) and re.fullmatch("[A-Z]{3}", value) else None
+
+
 def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict]]:
     accounts = []
+    units = {}
     for a in acct_resp.get("accounts", []):
-        b = a.get("balances", {})
+        b = a.get("balances") or {}
+        unit = _iso_unit(b.get("iso_currency_code"))
+        units[a["account_id"]] = unit
         cents = lambda v: None if v is None else int(round(v * 100))  # noqa: E731
         # Plaid's `limit` means a credit limit only on credit accounts; on a chequing or savings account it is the
         # overdraft limit — money the bank would lend, never cash and never a "credit used" ratio.
         depository = a.get("type") == "depository"
         accounts.append({
             "id": a["account_id"], "name": a.get("name") or a.get("official_name") or "Account", "mask": a.get("mask"),
-            "type": a.get("type"), "subtype": a.get("subtype"), "balance_cents": cents(b.get("current")) or 0,
-            # The legacy totals use defaults; do not use a default as a history anchor.
-            **({"comparison_unavailable": True} if b.get("current") is None or not b.get("iso_currency_code") else {}),
-            "available_cents": cents(b.get("available")), "limit_cents": None if depository else cents(b.get("limit")),
-            **({"overdraft_cents": cents(b.get("limit"))} if depository and b.get("limit") else {}),
-            "currency": b.get("iso_currency_code") or "USD",
+            "type": a.get("type"), "subtype": a.get("subtype"), "balance_cents": cents(b.get("current")) if unit else None,
+            **({"comparison_unavailable": True} if b.get("current") is None or not unit else {}),
+            "available_cents": cents(b.get("available")) if unit else None, "limit_cents": cents(b.get("limit")) if unit and not depository else None,
+            **({"overdraft_cents": cents(b.get("limit"))} if unit and depository and b.get("limit") else {}),
+            "currency": unit,
         })
     rows = []
     for t in txns:
@@ -765,6 +780,7 @@ def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict
         rows.append({
             "id": t["transaction_id"], "account_id": t["account_id"], "date": t.get("date"), "name": t.get("name") or "",
             "merchant": complete_merchant(t.get("merchant_name"), t.get("name")), "amount_cents": amt, "category": primary,
+            "currency": _iso_unit(t.get("iso_currency_code")) if t.get("iso_currency_code") or t.get("unofficial_currency_code") else units.get(t["account_id"]),
             "subcategory": pfc.get("detailed"), "pending": bool(t.get("pending")),
             # Plaid's own logos first (the transaction's, then a counterparty's), then the merchant's site icon
             "logo": t.get("logo_url") or next((c.get("logo_url") for c in t.get("counterparties") or [] if c.get("logo_url") and c.get("type") != "financial_institution"), None)

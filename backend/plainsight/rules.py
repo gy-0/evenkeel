@@ -1177,8 +1177,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
 
     if q.intent == "cash" and re.search(r"credit card|信用卡", question.lower()):
         # a card balance is owed money, not cash — the answer is the debt across cards
-        cards = [a for a in o.get("accounts", []) if a.get("type") == "credit"]
-        owed = sum(max(0, -a.get("balance_cents", 0) if a.get("balance_cents", 0) < 0 else a.get("balance_cents", 0)) for a in cards)
+        cards = [a for a in o.get("accounts", []) if a.get("type") == "credit" and a.get("currency", cur) == cur and a.get("balance_cents") is not None]
+        owed = sum(abs(a["balance_cents"]) for a in cards)
         zh = chinese(question)
         res["headline"] = m(owed)
         if zh:
