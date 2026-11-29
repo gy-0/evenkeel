@@ -16,6 +16,6 @@
 
 在已安装前端依赖及 Playwright Chromium 的工作树根目录运行：
 
-`node scripts/audit-release.cjs` — 检查两站四组主路径，并记录往返的实际月份与步骤。
+`node scripts/audit-release.cjs` — 默认检查正式站的中文手机与英文桌面；在命令后附一个或多个 HTTPS origin，即可检查指定预部署站点。脚本也记录往返的实际月份与步骤。
 
 `node scripts/audit-release.cjs --strict-return` — 同一流程，但月份/步骤不保持则退出 1。没有固定日期、金额或商户的断言。
