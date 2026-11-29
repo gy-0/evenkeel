@@ -10,11 +10,14 @@ from __future__ import annotations
 import os
 import time
 import uuid
+from datetime import timedelta
 from functools import lru_cache
 
 from sqlalchemy import (JSON, Boolean, Column, Float, Integer, LargeBinary, MetaData, String, Table, Text, create_engine,
                         delete, insert, select, update)
 from sqlalchemy.engine import Engine
+
+from . import clock
 from sqlalchemy.pool import NullPool
 from . import config
 
@@ -80,6 +83,12 @@ push_subs = Table("ps_push", meta,
     Column("auth", String(100), nullable=False),
     Column("created_at", Float, nullable=False),
 )
+funnel = Table("ps_funnel", meta,
+              Column("day", String(10), primary_key=True),
+              Column("event", String(40), primary_key=True),
+              Column("lang", String(4), primary_key=True),
+              Column("count", Integer, nullable=False, default=0))
+
 usage = Table("ps_usage", meta,
     Column("user_id", String(36), primary_key=True),
     Column("month", String(7), primary_key=True),
@@ -135,6 +144,37 @@ def now() -> float:
 
 
 # ---- small helpers used by the routes ---------------------------------------------------------------------------
+
+FUNNEL_EVENTS = frozenset({
+    "landing_viewed", "demo_opened", "signup_started", "signed_up", "link_intent", "bank_linked",
+    "plus_intent", "ask_asked", "page_viewed", "csv_imported", "card_picks_viewed", "whatif_used", "move_opened",
+    "match_run", "match_shared",
+})
+
+
+def funnel_bump(event: str, day: str, lang: str = "") -> None:
+    """One anonymous tick. The event names are a closed set, the day is a date string, the language is en/zh —
+    nothing about who or what, only that it happened."""
+    if event not in FUNNEL_EVENTS:
+        return
+    lang = lang if lang in ("en", "zh") else ""
+    with engine().begin() as c:
+        row = c.execute(select(funnel.c.count).where(
+            funnel.c.day == day, funnel.c.event == event, funnel.c.lang == lang)).first()
+        if row:
+            c.execute(update(funnel).where(
+                funnel.c.day == day, funnel.c.event == event, funnel.c.lang == lang).values(count=row[0] + 1))
+        else:
+            c.execute(insert(funnel).values(day=day, event=event, lang=lang, count=1))
+
+
+def funnel_read(days: int = 30) -> list[dict]:
+    """The owner-facing shape: rows of day/event/lang/count, newest first."""
+    since = (clock.server_today() - timedelta(days=days)).isoformat()
+    rows = all_(select(funnel.c.day, funnel.c.event, funnel.c.lang, funnel.c.count)
+                .where(funnel.c.day >= since).order_by(funnel.c.day.desc(), funnel.c.event))
+    return [dict(r._mapping) for r in rows] if rows and isinstance(rows[0], dict) is False else rows
+
 
 def one(stmt):
     with engine().connect() as c:

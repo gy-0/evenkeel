@@ -411,6 +411,14 @@ class MyAsk(BaseModel):
     history: list[dict] = Field(default_factory=list, max_length=12)
 
 
+@router.get("/api/me/funnel")
+def my_funnel(request: Request, days: int = 30):
+    u = _user(request)
+    if not u:
+        return error(401, "signed_out", "Sign in first.")
+    return {"rows": store.funnel_read(max(1, min(days, 90)))}
+
+
 @router.post("/api/me/ask")
 def my_ask(req: MyAsk, request: Request):
     u = _user(request)

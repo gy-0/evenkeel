@@ -12,7 +12,8 @@ const HOST = ((import.meta.env.VITE_POSTHOG_HOST as string | undefined) || "http
 
 export type EventName =
   | "landing_viewed" | "demo_opened" | "signup_started" | "signed_up" | "link_intent" | "bank_linked"
-  | "plus_intent" | "ask_asked" | "page_viewed" | "csv_imported" | "card_picks_viewed" | "whatif_used" | "move_opened";
+  | "plus_intent" | "ask_asked" | "page_viewed" | "csv_imported" | "card_picks_viewed" | "whatif_used" | "move_opened"
+  | "match_run" | "match_shared";
 type Props = Record<string, string | number | boolean | null | undefined>;
 
 const optedOut = () => {
@@ -32,6 +33,12 @@ function browserId(): string {
 }
 
 function send(event: string, properties: Record<string, unknown>) {
+  // First-party funnel: one anonymous tick to our own backend. No id, no properties beyond the language —
+  // it answers "did anyone reach this step today", never "who". It never blocks and never breaks the app.
+  try {
+    fetch("/api/funnel", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ event, lang: document.documentElement.lang?.startsWith("zh") ? "zh" : "en" }) }).catch(() => {});
+  } catch { /* analytics never breaks the app */ }
   if (!analyticsOn()) return;
   const body = JSON.stringify({
     api_key: KEY, event, distinct_id: browserId(), timestamp: new Date().toISOString(),

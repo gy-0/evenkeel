@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowUpRight, Plane, Share2 } from "lucide-react";
 import { postJson, type CardPick } from "@/api";
+import { track } from "@/analytics";
 import { BRAND } from "@/brand";
 import { Brand } from "@/components/Brand";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -117,6 +118,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopied(true);
+      track("match_shared");
       setTimeout(() => setCopied(false), 2000);
     } catch { /* clipboard is a courtesy; the url in the bar already carries the question */ }
   };

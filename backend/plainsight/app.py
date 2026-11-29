@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 import uuid
 
-from . import ai, alerts, cards, config, clock, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, synthetic, vault
+from . import ai, alerts, cards, config, clock, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, store, synthetic, vault
 
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
@@ -383,6 +383,7 @@ class AskRequest(OverviewRequest):
 # The public card matcher: a visitor types in their spending, the catalogue answers. Rate-limited like Ask —
 # no model involved, but each call is real arithmetic over the full catalogue.
 CARD_MATCH_LIMIT = HourlyLimit(per_key=60, total=1200)
+FUNNEL_LIMIT = HourlyLimit(per_key=120, total=20000)
 
 
 class CardMatchRequest(BaseModel):
@@ -515,6 +516,21 @@ def merchant(name: str = Query(min_length=1, max_length=120), logo: str | None =
 @app.get("/api/evals")
 def get_evals():
     return evals.run()
+
+
+class FunnelTick(BaseModel):
+    event: str = Field(min_length=1, max_length=40)
+    lang: str | None = None
+
+
+@app.post("/api/funnel")
+def funnel_tick(req: FunnelTick, request: Request):
+    """The product's own first-party analytics: an anonymous count that something happened. Nothing about who,
+    nothing about money — the event names are a closed set and anything outside it is silently dropped."""
+    if not FUNNEL_LIMIT.allow(client_ip(request)):
+        return error(429, "rate_limited", "Too many for now.")
+    store.funnel_bump(req.event, clock.server_today().isoformat(), req.lang or "")
+    return {"ok": True}
 
 
 @app.get("/api/sample.csv")
