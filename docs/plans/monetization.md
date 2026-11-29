@@ -103,6 +103,14 @@ The 30-day sprint planned this morning was largely completed in one day:
 - **create_all hardened** against the serverless table-creation race (loser's duplicate-key violation treated as success).
 - **Pricing copy aligned** with the exact gate: "push alerts", since in-app notices stay free.
 
+### Impeccable design review round (12:20–13:00, shipped)
+
+- **P0-1 fixed — the flagship demo now says the flagship sentence.** Maya's income was seeded as pure noise, so the demo could never anchor on a paycheck: no "through Dec 11", no per-day pace. Her Northwind Studio retainer ($2,400/fortnight, deterministic — no rng stream drift) now lands on the calendar; every demo visitor sees the product's whole promise in one number. Nine backend tests rewritten from frozen numbers to structural invariants.
+- **P0-2 fixed — mobile reads hero → attention → ribbon.** Rent due Thursday no longer waits behind 31 days of bars.
+- **P1 fixed — tax leaves the green-adjacent teal** (hue 190 vs money-in 160) for blue-violet: money held back never wears the hue of money coming in.
+- **Honest rejections**: several critique hits were false positives (the ribbon always had weekday+date discs and a "lowest" callout; letter tiles are the merchant-logo fallback; muted contrast measured fine at ~7:1). No changes made on those.
+- **Open questions carried to the owner**: the rainbow AI-input glow vs the sanctioned orb (two colourful objects on one screen?); whether richer Maya undermines demo relatability.
+
 ### Remaining owner-only moves (nothing here is blocked on code)
 
 1. **Dodo Payments account** — the one revenue blocker. Keys into Vercel env: `DODO_PAYMENTS_API_KEY`, `DODO_PRODUCT_MONTHLY`, `DODO_PRODUCT_YEARLY` (+ webhook secret). The gates activate themselves.
