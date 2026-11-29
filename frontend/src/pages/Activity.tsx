@@ -62,8 +62,8 @@ const KIND_CHIPS: { id: KindFilter; label: string; zh: string }[] = [
   { id: "transfers", label: "Transfers", zh: "转账" },
 ];
 
-export default function Activity({ d, onReview, initialAccount, initialQuery, initialCategory, initialKind, initialTxnId, onCloseTxn, onEdit, onRule, onSignUp, onAsk }: {
-  d: Overview; onReview?: SaveReview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null; initialKind?: KindFilter | null;
+export default function Activity({ d, initialMonth, onReview, initialAccount, initialQuery, initialCategory, initialKind, initialTxnId, onCloseTxn, onEdit, onRule, onSignUp, onAsk }: {
+  d: Overview; initialMonth?: string | null; onReview?: SaveReview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null; initialKind?: KindFilter | null;
   initialTxnId?: string | null; onCloseTxn?: () => void;
   onEdit?: (edit: { id: string; category?: string; merchant?: string; note?: string; income?: boolean | null }) => Promise<void>;
   onRule?: (rule: { match: string; category?: string; merchant?: string }) => Promise<void>; onSignUp: (reason?: string) => void; onAsk?: (q: string) => void;
@@ -75,7 +75,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
   const review = useTransactionReview(d, onReview);
   const rowKey = (t: Txn) => review.key(t) ?? JSON.stringify([t.account_id, t.id]);
   const editing = d.transactions.find(t => editingId ? rowKey(t) === editingId : t.id === initialTxnId && (!initialAccount || t.account_id === initialAccount)) ?? null;
-  const [tf, setTf] = useState<TimeFilter>(initialTimeframe);
+  const [tf, setTf] = useState<TimeFilter>(() => initialMonth && isMonth(initialMonth) ? initialMonth : initialTimeframe());
   useEffect(() => { usedCloseLink = true; }, []);
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(() => tf === "all" && review.enabled && !initialAccount && !initialQuery && !initialCategory && !initialKind && !initialTxnId && d.transactions.some(review.reviewed));
   const [q, setQ] = useState(initialQuery ?? "");

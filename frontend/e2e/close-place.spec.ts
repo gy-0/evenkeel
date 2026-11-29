@@ -27,3 +27,17 @@ for (const lang of ["en", "zh"]) test("keep close month and step across Money na
   await page.reload();
   await expect(selector).toHaveValue(first); await expect(totals).toHaveAttribute("aria-current","step");
 });
+
+test("switching away from a household clears its old bookmark even when reopening the same demo", async ({page})=>{
+  await page.goto("/?demo=maya&tab=money/months#close");
+  const studio = page.getByTestId("monthly-close"), selector = studio.getByLabel("Close month");
+  await expect(studio.getByRole("table").first()).toBeVisible();
+  const first = await selector.inputValue(); await selector.selectOption({index:1});
+  await studio.getByRole("button",{name:"Export",exact:true}).click();
+  await page.getByRole("button",{name:"Switch",exact:true}).click();
+  await page.getByRole("button",{name:"Maya",exact:true}).click();
+  await expect(page.getByRole("dialog")).toBeVisible();await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Money",exact:true}).first().click();
+  await page.getByRole("navigation",{name:"Money sections"}).getByRole("button",{name:"Months",exact:true}).click();
+  await expect(selector).toHaveValue(first);await expect(studio.getByRole("button",{name:"Check totals",exact:true})).toHaveAttribute("aria-current","step");
+});

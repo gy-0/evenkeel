@@ -153,7 +153,7 @@ export default function App() {
   const [member, setMemberState] = useState<Member | null>(null);
   // Session-only worksheet bookmark. Drop it on source/member changes; never keep rows, balances, or drafts.
   const closeScope = JSON.stringify([data?.source.kind, data?.source.persona?.id, data?.member?.id, member?.id]);
-  const closePlace = useMemo(() => ({ period: null as string | null, step: 0 }), [closeScope]);
+  const closePlace = useMemo(() => ({ period: null as string | null, step: 0, ledgerMonth: null as string | null }), [closeScope]);
   // Callbacks made before sign-up finishes (Plaid's onSuccess, an OAuth return) must see the member too.
   const memberRef = useRef<Member | null>(null);
   const setMember = useCallback((m: Member | null) => { memberRef.current = m; setMemberState(m); }, []);
@@ -621,7 +621,8 @@ export default function App() {
   const safe = safeOf(data, safeSettings);
   // Every "ask about this" button lands on the Ask page with the question already asked.
   const askAbout = (q: string) => { setAskPrefill({ q, n: Date.now() }); setTab("ask"); };
-  const showTransactions = (f: { txn?: string; account?: string | null; query?: string | null; category?: string | null; kind?: string | null }) => {
+  const showTransactions = (f: { month?: string; txn?: string; account?: string | null; query?: string | null; category?: string | null; kind?: string | null }) => {
+    closePlace.ledgerMonth = f.month ?? null;
     setActivityTxn(f.txn ?? null); setActivityAccount(f.account ?? null); setActivityQuery(f.query ?? null); setActivityCategory(f.category ?? null); setActivityKind(f.kind ?? null); setTab("money/transactions");
   };
   const openRecurringKey = (k: string) => { setOpenRecurring(k); setTab("money/bills"); };
@@ -630,7 +631,7 @@ export default function App() {
   // Arriving at a section from the nav starts it clean; arriving from a link keeps the filter that link set.
   const navigate = (t: Tab | string) => {
     const r = route(t);
-    if (r?.money === "transactions") { setActivityTxn(null); setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); setActivityKind(null); }
+    if (r?.money === "transactions") { closePlace.ledgerMonth = null; setActivityTxn(null); setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); setActivityKind(null); }
     if (r?.money === "accounts") { setOpenAccount(null); setFocusInstitution(null); }
     if (r?.money === "bills") setOpenRecurring(null);
     setTab(t);
@@ -706,7 +707,7 @@ export default function App() {
           {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}
             accounts={<Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
               onShowTransactions={(id) => showTransactions({ account: id })} onSearchTxn={(q) => showTransactions({ query: q })} />}
-            transactions={<Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} onReview={src.kind === "account" ? async (key, reviewed) => {
+            transactions={<Activity initialMonth={closePlace.ledgerMonth} key={`${closeScope}|${closePlace.ledgerMonth ?? "all"}|${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} onReview={src.kind === "account" ? async (key, reviewed) => {
               const seq = ++loadSeq.current;
               const next = await postJson<Overview>("/api/me/transaction-review", {key, reviewed});
               if (seq === loadSeq.current) setData(next);
@@ -715,7 +716,7 @@ export default function App() {
               onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined, accountsOn ? "创建免费账户，给交易改名、重新分类、加备注。你的银行数据会跟过来。" : undefined)}
               onAsk={askAbout} />}
             bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
-            months={<Review key={closeScope} place={closePlace} d={data} onLedger={() => showTransactions({})} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
+            months={<Review key={closeScope} place={closePlace} d={data} onLedger={(month) => showTransactions({ month })} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
               onCategory={(cat) => showTransactions({ category: cat })} onSearchTxn={(q) => showTransactions({ query: q })} />} />}
           {tab === "plan" && <Plan d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
             onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}

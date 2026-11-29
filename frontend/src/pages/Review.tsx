@@ -22,7 +22,7 @@ const CHEVRON = "size-4 shrink-0 text-muted-foreground/60 transition-transform d
 
 export default function Review({ d, place, onAsk, onAccount, onRecurring, onCategory, onSearchTxn, onLedger }: {
   place: { period: string | null; step: number };
-  onLedger?: () => void;
+  onLedger?: (month?: string) => void;
   d: Overview;
   onAsk: (q: string) => void;
   onAccount: (id: string) => void;
