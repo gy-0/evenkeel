@@ -1,0 +1,82 @@
+import codecs
+import csv
+import io
+from datetime import date, timedelta
+from zipfile import ZipFile
+
+import pytest
+
+from plainsight import clock, close_routes, monthclose
+from tests.fakes import fake_plaid, sign_in
+
+
+@pytest.mark.parametrize('month', ['2026-00','2026-13','0000-01','2026-1','2026-01 ','202601','２０２６-０１'])
+def test_no_normalization(client, month):
+    for suffix in ['', '/export']:
+        assert client.post('/api/month-close'+suffix,json={'persona_id':'maya','month':month}).status_code == 422
+
+
+def test_sample_only_and_calendar(client):
+    local = (clock.server_today() - timedelta(days=1)).isoformat()
+    body = {'persona_id':'priya','month':local[:7]}
+    for extra in [{'source':'account'}, {'transactions':[]}, {'persona_id':'other'}]:
+        assert client.post('/api/month-close',json={**body, **extra}).status_code == 422
+    j = client.post('/api/month-close',json=body,headers={'X-Client-Date':local}).json()
+    assert j['as_of'] == local and j['source'] == 'demo' and j['currencies'][0]['currency'] == 'CAD'
+    r = client.post('/api/month-close/export',json=body,headers={'X-Client-Date':local})
+    assert 'demo-sample' in r.headers['Content-Disposition']
+    with ZipFile(io.BytesIO(r.content)) as z:
+        assert set(z.namelist()) == {'statement-summary.csv','account-activity.csv','ledger.csv','README.txt'}
+        assert b'synthetic demo sample' in z.read('README.txt')
+        assert all(z.read(f).startswith(codecs.BOM_UTF8) for f in z.namelist() if f.endswith('.csv'))
+        out = list(csv.DictReader(io.StringIO(z.read('ledger.csv').decode('utf-8-sig'))))
+        assert len(out) == len(j['rows']) and all(r['source'] == 'synthetic demo sample' for r in out)
+
+
+def test_member_scope_and_gates(client, monkeypatch):
+    base = '/api/me/month-close'
+    params = {'month':'2026-11'}
+    assert client.get(base, params=params).status_code == 401
+    assert client.get(base+'/export', params=params).status_code == 401
+    fake_plaid(monkeypatch)
+    sign_in(client,plan='plus')
+    client.post('/api/me/connect', json={'institution_id':'ins_109508'}).raise_for_status()
+    monkeypatch.setattr(clock,'today', lambda:date(2026,11,30))
+    j = client.get(base,params=params).json()
+    assert len(j['rows']) == 3 and j['source'] == 'member'
+    assert client.get(base+'/export',params=params).headers['cache-control'] == 'no-store'
+    sign_in(client)
+    assert client.get(base,params=params).json()['rows'] == []
+    r = client.get(base+'/export',params={**params,'plan':'plus'})
+    assert r.status_code == 402 and r.json()['error']['code'] == 'plan_limit'
+
+
+def test_native_currency_buckets_and_archive_privacy():
+    today = date(2026, 11, 25)
+    def tx(name, amount, primary=None, **kw):
+        return dict(account_id='secret-acct',date='2026-11-02',name=name,amount=amount,pending=False,
+                    personal_finance_category={'primary':primary}, **kw)
+    txns = [tx('Pay',-100,'INCOME'), tx('Refund',-5,'INCOME'), tx('Card payment',5,'LOAN_PAYMENTS'),
+            tx('Move',-1,'TRANSFER_IN'), tx('Move',4,'TRANSFER_OUT'), tx('=1+1',20,'TRAVEL'),
+            tx('Other',10), tx('Foreign',2,'MEDICAL',iso_currency_code='CAD'),
+            {**tx('Hold',99,'TRAVEL'),'pending':True}, tx('No currency',8,unofficial_currency_code='points'),
+            tx('Unknown',None), {**tx('Unlinked',1),'account_id':'orphan'},
+            {**tx('Bad date',1),'date':'2026-02-30'}, {**tx('Old',1),'date':'2025-02-01'},
+            {**tx('Future',1),'date':'2026-11-26'}, tx('Unknown inflow',-2), tx('Fix',-3)]
+    source = {'status':'syncing','institution':{'name':'Local bank'},'transactions':dict(enumerate(txns)),
+              'accounts':{'accounts':[{'account_id':'secret-acct','name':'Checking xxxx0055','mask':'0055',
+                                       'balances':{'iso_currency_code':'USD'}}]}}
+    rows,cov = close_routes.stored_rows([source], {'edits':{16:{'income':True}}}, today, False)
+    p = close_routes._project(rows,'2026-11',today,'member',cov)
+    cad,usd = p['currencies']
+    assert cad['spend_cents'] == 200
+    assert (usd['income_cents'],usd['other_in_cents'],usd['transfer_in_cents'],usd['posted_in_cents']) == (10300,700,100,11100)
+    assert (usd['spend_cents'],usd['card_payment_out_cents'],usd['transfer_out_cents'],usd['unclassified_out_cents'],usd['posted_out_cents']) == (2000,500,400,1000,3900)
+    assert usd['pending_out_cents'] == 9900 and usd['pending_count'] == 1
+    assert p['coverage']['excluded_count'] == 3 and p['coverage']['truncated'] and p['coverage']['syncing']
+    assert p['coverage']['undated_count'] == 1
+    with ZipFile(io.BytesIO(monthclose.package(p))) as z:
+        data = z.read('ledger.csv').decode('utf-8-sig')
+        grouped = list(csv.DictReader(io.StringIO(z.read('account-activity.csv').decode('utf-8-sig'))))
+        assert len(grouped) == 2 and {x['currency'] for x in grouped} == {'CAD','USD'}
+        assert 'secret-acct' not in data and '0055' not in data and "'=1+1" in data and '-2000' in data

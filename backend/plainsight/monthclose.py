@@ -1,0 +1,140 @@
+"""Calendar-month projection over visible ledger activity. Never a bank statement balance."""
+import csv
+import io
+import re
+from datetime import date
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from . import money
+
+VERSION = 1
+CATEGORIES = ('income', 'spend', 'other_in', 'transfer_in', 'transfer_out', 'card_payment_in',
+              'card_payment_out', 'unclassified_out')
+TOTALS = tuple(k + '_cents' for k in (*CATEGORIES, 'posted_in', 'posted_out', 'pending_in', 'pending_out'))
+SUMMARY = ('currency', 'posted_count', 'pending_count', *TOTALS)
+LEDGER = ('date', 'institution', 'account', 'description', 'currency', 'amount_cents', 'bucket', 'category', 'row_source')
+
+
+def valid_month(value):
+    return bool(re.fullmatch(r'[0-9]{4}-(?:0[1-9]|1[0-2])', value) and not value.startswith('0000'))
+
+
+def valid_date(value):
+    try:
+        return isinstance(value, str) and date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
+
+
+def coverage(history_days=None):
+    return dict(truncated=False, syncing=False, stale_banks=[], missing_banks=[], history_days=history_days,
+                excluded_count=0, undated_count=0, scope='available_ledger_only')
+
+
+def classify(t):
+    amount = t['amount_cents']
+    if type(amount) is not int or not t.get('currency') or type(t.get('pending')) is not bool or not t.get('known_account'):
+        return 'excluded'
+    if t['pending']:
+        return 'pending'
+    direction = 'in' if amount >= 0 else 'out'
+    if money.is_card_payment(t):
+        return 'card_payment_' + direction
+    if t['category'] in money.NEUTRAL:
+        return 'transfer_' + direction
+    if money.is_income(t):
+        return 'income'
+    if amount >= 0:
+        return 'other_in'
+    return 'spend' if t['category'] in money.CATEGORY_NAMES.keys() - {'OTHER', 'INCOME'} else 'unclassified_out'
+
+
+def _accumulate(groups, key, bucket, curr, amt):
+    if key not in groups:
+        groups[key] = {**dict.fromkeys(SUMMARY, 0), 'currency': curr}
+    group = groups[key]
+    status = 'pending' if bucket == 'pending' else 'posted'
+    group[status + '_count'] += 1
+    group[status + ('_in_cents' if amt >= 0 else '_out_cents')] += abs(amt)
+    if status == 'posted':
+        group[bucket + '_cents'] += abs(amt)
+
+
+def project(rows, month, today, source, cov):
+    if not valid_month(month):
+        raise ValueError('Invalid month')
+    dates, ledger, groups = [], [], {}
+    as_of = today.isoformat()
+    cov = dict(cov)
+    for t in rows:
+        day = t.get('date')
+        if not valid_date(day):
+            cov['undated_count'] += 1
+            continue
+        if day > as_of:
+            continue
+        dates.append(day)
+        if day[:7] != month:
+            continue
+        bucket = classify(t)
+        ledger.append({**{k: t.get(k) for k in LEDGER}, 'bucket': bucket})
+        if bucket == 'excluded':
+            cov['excluded_count'] += 1
+            continue
+        curr, amt = t['currency'], t['amount_cents']
+        _accumulate(groups, curr, bucket, curr, amt)
+    return dict(version=VERSION, month=month, as_of=as_of, source=source,
+                available_months=sorted({as_of[:7], *(d[:7] for d in dates)}, reverse=True),
+                coverage={**cov, 'first_date': min(dates, default=None), 'last_date': max(dates, default=None)},
+                currencies=[groups[k] for k in sorted(groups)], rows=sorted(ledger, key=lambda r:r['date'], reverse=True))
+
+
+def csv_bytes(fields, rows):
+    def cell(v):
+        if isinstance(v, str) and (v.startswith(('\t', '\r', '\n')) or v.lstrip().startswith(('=', '+', '-', '@', '＝', '＋', '－', '＠'))):
+            return "'" + v
+        return v
+    buf = io.StringIO(newline='')
+    writer = csv.writer(buf)
+    writer.writerow(fields)
+    writer.writerows([cell(row.get(k)) for k in fields] for row in rows)
+    return buf.getvalue().encode('utf-8-sig')
+
+
+def package(p):
+    buf = io.BytesIO()
+    label = 'synthetic demo sample' if p['source'] == 'demo' else 'member stored ledger (see row_source)'
+    meta = dict(version=VERSION, month=p['month'], as_of=p['as_of'], source=label)
+    cov = p['coverage']
+    accounts = {}
+    for r in p['rows']:
+        if r['bucket'] != 'excluded':
+            key = (r['institution'], r['account'], r['row_source'], r['currency'])
+            _accumulate(accounts, key, r['bucket'], r['currency'], r['amount_cents'])
+    account_rows = [dict(institution=k[0], account=k[1], row_source=k[2], **g) for k, g in sorted(accounts.items())]
+    with ZipFile(buf, 'w', ZIP_DEFLATED) as z:
+        account_fields = ('institution', 'account', 'row_source', *SUMMARY)
+        z.writestr('account-activity.csv', csv_bytes((*meta, *account_fields), ({**meta, **r} for r in account_rows)))
+        for filename, fields, rows in [('statement-summary.csv', SUMMARY, p['currencies']), ('ledger.csv', LEDGER, p['rows'])]:
+            z.writestr(filename, csv_bytes((*meta, *fields), ({**meta, **r} for r in rows)))
+        z.writestr('README.txt', f'''Month close v{VERSION} | {label} | {p['month']} | As of {p['as_of']}
+This is an activity worksheet, not an official statement. Compare each account against its bank statement.
+No opening or closing balance is inferred. A quiet day does not prove that all transactions arrived.
+Use account-activity.csv to compare gross posted receipts and payments for each bank/account label and currency.
+Amounts are integer cents in the indicated currency. No exchange rate is applied. Summary totals are magnitudes;
+ledger debits are negative. Posted receipts = income + other credits + transfers in + card settlements in.
+Posted payments = spending + unclassified debits + transfers out + card settlements out. Transfers and card
+settlements are ledger legs, not unique transfers. Pending activity is separate and can change or disappear.
+Review unclassified and excluded rows. Rows without reliable account, amount, currency or posting status do not count.
+First / last visible activity (across all months): {cov['first_date']} / {cov['last_date']}
+History window (days): {cov['history_days'] or 'stored history only'}. History truncated: {cov['truncated']}.
+Sync in progress: {cov['syncing']}. Stale banks: {len(cov['stale_banks'])}. Unavailable banks: {len(cov['missing_banks'])}.
+Selected month excluded rows: {cov['excluded_count']}. Undated rows not assignable to any month: {cov['undated_count']}.
+Spreadsheet formula-like text is prefixed with an apostrophe. Keep these files private.
+
+月结工作表仅包括已获取的流水，不是银行对账单，也不推算期初或期末余额。
+请按机构、账户和币种核对已入账的收支，待入账单列。金额以分为单位；负数是支出方向。
+退款等其他入账不等于收入。转账和信用卡还款的两端分别列示，不计入收入或消费。
+请核查未分类和未计入的交易，并与银行对账单核对缺失记录。示例家庭和沙盒数据均为模拟数据。
+''')
+    return buf.getvalue()

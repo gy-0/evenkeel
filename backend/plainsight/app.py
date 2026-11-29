@@ -39,6 +39,8 @@ from . import card_offers, overview
 from . import safe
 from .errors import error
 from .review import build as build_review
+from . import close_routes
+app.include_router(close_routes.router)
 app.include_router(_auth.router)
 app.include_router(_me.router)
 app.include_router(_jobs.router)
