@@ -30,3 +30,23 @@ test("the page speaks chinese at /zh/cards", async ({ page }) => {
   await expect(page.getByTestId("match-results")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(/第一年净值/)).toBeVisible();
 });
+
+test("no horizontal overflow on a phone, with results rendered, in both languages", async ({ browser }) => {
+  // Regression: field hints and the price column stretched both grid tracks past a 390px phone.
+  // Guard it in both languages because Chinese hints are wider than English ones.
+  for (const path of ["/cards?c=us&g=400&d=350&o=1400", "/zh/cards?c=us&g=400&d=350&o=1400"]) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await page.goto("http://localhost:8765" + path);
+    await expect(page.getByTestId("match-results")).toBeVisible({ timeout: 10_000 });
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, `horizontal overflow at ${path}`).toBeLessThanOrEqual(392);
+    // and the hints keep all their words: nothing truncated away
+    const hidden = await page.evaluate(() => {
+      const labels = Array.from(document.querySelectorAll("label span"));
+      return labels.filter((el) => el.scrollWidth > el.clientWidth + 2 && !el.closest("input")).length;
+    });
+    expect(hidden, `clipped label text at ${path}`).toBe(0);
+    await ctx.close();
+  }
+});
