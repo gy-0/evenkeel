@@ -22,7 +22,8 @@ for (const [lang, width, state] of [["en",1280,"syncing"], ["zh",375,"syncing"],
     await page.route("https://cdn.plaid.com/**", r => r.fulfill({contentType:"application/javascript",body:"window.Plaid={create(o){return {destroy(){},open(){o.onSuccess('test',{institution:{name:'Harbor Bank'}})}}}}"}));
     let release!: () => void;
     const hold = new Promise<void>(r=>{ release=r; });
-    await page.route("**/api/me/connect", async r=>{await hold; await r.fulfill({json:o});});
+    // The real connect response includes the member block; the app discards anything that does not belong to the signed-in owner.
+    await page.route("**/api/me/connect", async r=>{await hold; await r.fulfill({json:{...o, member:{id:"new-member", name:"Ana", plan:"free"}}});});
     await page.goto("/?lang=" + lang);
     await page.getByRole("button",{name:zh ? "连接我的银行" : "Link my first bank"}).click();
     try {

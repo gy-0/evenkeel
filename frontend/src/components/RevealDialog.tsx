@@ -2,12 +2,13 @@ import { coverage, coverageText, planningAvailable } from "@/lib/balanceCoverage
 import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import type { Overview, SafeToSpend } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import MerchantLogo from "./MerchantLogo";
+import { Odometer } from "./motion";
 import { day, money } from "@/format";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -53,6 +54,18 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
     ["cushion", (zh ? `安全垫（${safe.cushion_months} 个月）` : `Cushion (${safe.cushion_months} mo)`)
       + ((safe.cushion_target_cents ?? safe.cushion_cents) > safe.cushion_cents ? (zh ? ` · 目标 ${money(safe.cushion_target_cents!, cur)}` : ` · of ${money(safe.cushion_target_cents!, cur)}`) : ""), -safe.cushion_cents],
   ];
+  // The figure tells the same story as the rows: it starts at cash and steps down as each set-aside lands,
+  // settling exactly on the safe number. Reduced motion skips the theatre.
+  const reduced = useReducedMotion();
+  const [stage, setStage] = useState(rows.length);
+  useEffect(() => {
+    if (reduced || !planning) { setStage(rows.length); return; }
+    setStage(1);
+    const ids = rows.slice(1).map((_, k) => window.setTimeout(() => setStage(k + 2), 520 + k * 420));
+    return () => ids.forEach(window.clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced, open, planning, safe?.cash_cents, rows.length]);
+  const shown = rows.slice(0, stage).reduce((sum, [, , c]) => sum + c, 0);
   const lead = safe?.until_kind === "income" ? (zh ? `${when}下一笔钱进来前，你能放心花` : `Until ${when}, you can safely spend`)
     : (zh ? `到${when}，你能放心花` : `Through ${when}, you can safely spend`);
   return (
@@ -75,8 +88,8 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               <p className="text-muted-foreground">{history ? (zh ? `账本已有 ${d.transactions.length.toLocaleString()} 笔交易可查看。` : `Your ledger has ${d.transactions.length.toLocaleString()} ${d.transactions.length === 1 ? "entry" : "entries"} to view.`) : (zh ? "账本中尚无流水。稍后可在首页刷新。" : "Your ledger has no entries yet. Check again from Today.")}</p>
             </div>}
             {!planning && <div data-testid="reveal-position"><p className="mt-3 text-sm text-muted-foreground">{zh ? "已计入的净资产" : "Net position"}{hasPosition && ` · ${cur}`}</p>{hasPosition && <p className="figure text-[48px] leading-tight">{money(d.net_worth.net_cents, cur, true)}</p>}<p className="mt-1 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : !hasPosition ? (zh ? "目前没有可计入的余额。" : "No balances available for this total.") : zh ? "资产减去负债；不同币种不混算。" : "Assets minus liabilities, without combining currencies."}</p></div>}
-            {planning && <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over ? "text-muted-foreground" : "text-foreground")} data-testid="reveal-figure" data-cents={safe.cents}>
-              {money(safe.cents, cur)}
+            {planning && <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-muted-foreground" : "text-foreground")} data-testid="reveal-figure" data-cents={safe.cents}>
+              <Odometer value={money(shown, cur)} />
             </p>}
             {planning && showPerDay(safe) && <p className="mt-2 text-sm text-muted-foreground">{zh ? `每天约 ${money(safe.per_day_cents, cur)}` : `About ${money(safe.per_day_cents, cur)} a day`}</p>}
           </DialogHeader>
