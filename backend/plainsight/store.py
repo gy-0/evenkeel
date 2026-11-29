@@ -215,6 +215,12 @@ def referral_update(token: str, **fields) -> None:
     run(update(referral_clicks).where(referral_clicks.c.token == token).values(**fields))
 
 
+def referral_rows_since(since_iso: str) -> list[dict]:
+    """Every ledger row since a date, oldest first — the reconciliation export's raw material."""
+    return all_(select(referral_clicks).where(referral_clicks.c.day >= since_iso)
+                .order_by(referral_clicks.c.day, referral_clicks.c.token))
+
+
 def referral_stats(days: int = 30) -> dict:
     """The pipe's vital signs: clicks by state, and by card, newest first — the conversion evidence."""
     since = (clock.server_today() - timedelta(days=days)).isoformat()

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import csv
+import io
 import json
 import logging
 import re
@@ -420,6 +422,12 @@ def card_click(req: CardClick, request: Request):
     return {"ok": True}
 
 
+# Sub-ID parameter names per publisher network, keyed by network slug when contracts land.
+# (impact: subId1 · CJ: sid · FlexOffers: fobs · Awin: clickref · Rakuten Advertising: u1 — documented in
+# docs/plans/monetization-attribution.md §7.) Issuer-direct hops fall back to the neutral `sid`.
+SUB_ID_PARAM: dict[str, str] = {}
+
+
 @app.get("/api/cards/go/{card_id}")
 def card_go(card_id: str, request: Request, surface: str = ""):
     """Every apply click passes through here — the affiliate industry's standard hop. Today the redirect
@@ -443,7 +451,13 @@ def card_go(card_id: str, request: Request, surface: str = ""):
     sess = _auth.current_user(request)
     store.referral_record(token, sess["id"] if sess else None, card_id, surface, clock.server_today().isoformat())
     store.funnel_bump("card_apply_clicked", clock.server_today().isoformat(), surface[:40] or "")
-    return RedirectResponse(dest, status_code=302)
+    # The token rides the destination as a sub-ID: without it, a network's conversion report can never be
+    # reconciled back to our click ledger. Per-network parameter names (impact subId1, CJ sid, FlexOffers
+    # fobs, Awin clickref, Rakuten u1) live in SUB_ID_PARAM; today, before any network contract, we attach
+    # the neutral `sid` — harmless on issuer pages, ready the day a network link replaces the destination.
+    param = SUB_ID_PARAM.get((known.get("domain") or "").split(".")[-2] if known.get("domain") else "", "sid")
+    sep = "&" if "?" in dest else "?"
+    return RedirectResponse(f"{dest}{sep}{param}={token}", status_code=302)
 
 
 @app.get("/api/cards/versus/{a}/{b}")
@@ -456,6 +470,63 @@ def versus_validate(a: str, b: str):
         return error(404, "not_found", "Not a comparison the catalogue stands behind.")
     first, second = pair
     return {"pair": [first["id"], second["id"]]}
+
+
+# ---- Owner operations: the referral ledger's reading and writing surfaces ----
+# Gated by PLAINSIGHT_OWNER_KEY as a bearer token; without the env var the surface doesn't exist.
+# This is the owner-only operations layer the attribution playbook (docs/plans/monetization-attribution.md §7)
+# calls the missing third leg: network conversion reports reconcile here, states get录入 here,
+# and the monthly CSV for the accountant comes from here.
+
+
+def _owner_ok(request: Request) -> bool:
+    key = config.get("PLAINSIGHT_OWNER_KEY") or ""
+    if not key:
+        return False
+    return secrets.compare_digest(request.headers.get("authorization", "").removeprefix("Bearer ").strip(), key)
+
+
+@app.get("/api/owner/referrals")
+def owner_referrals(request: Request, days: int = 30):
+    """The pipe's vital signs: clicks by state and by card over a window — the conversion evidence
+    a network application will ask for."""
+    if not _owner_ok(request):
+        return error(404, "not_found", "Not found.")
+    return store.referral_stats(days)
+
+
+@app.post("/api/owner/referrals/{token}")
+def owner_referral_update(token: str, request: Request, body: dict):
+    """Write what the network report said: state (approved/payable/paid/forfeited), commission_cents,
+    rebate_cents, notes. The state machine the schema designed finally has a hand to move it."""
+    if not _owner_ok(request):
+        return error(404, "not_found", "Not found.")
+    row = store.referral_lookup(token)
+    if not row:
+        return error(404, "not_found", "No click carries that token.")
+    fields = {k: v for k, v in body.items() if k in ("state", "commission_cents", "rebate_cents", "notes")}
+    if not fields:
+        return error(400, "bad_request", "Nothing updatable in the body.")
+    store.referral_update(token, **fields)
+    return store.referral_lookup(token)
+
+
+@app.get("/api/owner/referrals.csv")
+def owner_referrals_csv(request: Request, days: int = 90):
+    """The raw ledger as CSV — for reconciliation against a network's conversion report, and for the
+    accountant when the first 1099-MISC or T4A arrives."""
+    if not _owner_ok(request):
+        return error(404, "not_found", "Not found.")
+    since = (clock.server_today() - timedelta(days=days)).isoformat()
+    rows = store.referral_rows_since(since)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["token", "day", "card_id", "surface", "state", "commission_cents", "rebate_cents", "notes"])
+    for r in rows:
+        w.writerow([r.get("token"), r.get("day"), r.get("card_id"), r.get("surface"), r.get("state"),
+                    r.get("commission_cents") or "", r.get("rebate_cents") or "", (r.get("notes") or "").replace("\n", " ")])
+    return PlainTextResponse(buf.getvalue(), media_type="text/csv",
+                             headers={"content-disposition": "attachment; filename=referrals.csv"})
 
 
 @app.get("/api/cards/terms/{card_id}")

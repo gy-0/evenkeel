@@ -30,6 +30,7 @@ SETTINGS: dict[str, str] = {
     "VERCEL": "set by Vercel; without a real database, accounts stay off there",
     "PLAINSIGHT_PLUS_USERS": "comma-separated user ids treated as Plus (or * for everyone)",
     # Billing
+    "PLAINSIGHT_OWNER_KEY": "bearer key for the owner-only referral ledger endpoints (/api/owner/*); unset means the surface does not exist",
     "DODO_PAYMENTS_API_KEY": "Dodo Payments key (Plus checkout)",
     "DODO_PAYMENTS_ENV": "live (default) or test",
     "DODO_PAYMENTS_WEBHOOK_KEY": "verifies Dodo webhooks",
