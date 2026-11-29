@@ -5,6 +5,7 @@ import { postJson, type CardPick } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
 import { Brand } from "@/components/Brand";
+import PurchaseWallet from "@/components/PurchaseWallet";
 import ApplyButton from "@/components/ApplyButton";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Button } from "@/components/ui/button";
@@ -183,6 +184,8 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
               : "Type in your rough monthly spending. We run the full rules of every real card — reward rates, annual caps, fees, welcome offers — and show what each one would pay you back in a year."}
           </motion.p>
         </section>
+
+        <PurchaseWallet zh={zh} initialCountry={initial.country} />
 
         <section className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.1fr]">
           {/* min-w-0 on both tracks: without it a grid item refuses to shrink below its content's

@@ -532,6 +532,15 @@ def owner_referrals_csv(request: Request, days: int = 90):
                              headers={"content-disposition": "attachment; filename=referrals.csv"})
 
 
+@app.get("/api/cards/wallet/{country}")
+def wallet_catalogue(country: str):
+    """Send public earn terms in bulk so a visitor's wallet and purchase never leave the page."""
+    if country not in ("us", "ca"):
+        return error(404, "unknown_market", "No catalogue for that market.")
+    fields = ("id", "name", "earn", "base_rate_pct", "reward_kind", "point_value_cents", "notes")
+    return [{key: card.get(key) for key in fields} for card in cards.cards_for(country)]
+
+
 @app.get("/api/cards/terms/{card_id}")
 def card_terms(card_id: str):
     """One card's published terms for the public detail pages: everything here is issuer-public information
