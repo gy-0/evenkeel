@@ -51,7 +51,7 @@ const en = {
       ["Read-only", "We connect through Plaid with transactions access only. Nothing can move money."],
       ["Specific answers", "Ask sees your real accounts and transactions, so it names the merchant and the charge. Never your account numbers or bank logins."],
       ["Never sold", "We do not sell your account or transaction data."],
-      ["Delete anytime", "One tap disconnects every bank at Plaid and erases every record."],
+      ["Delete anytime", "Remove a bank or delete your account from Settings. We tell you if Plaid can’t confirm disconnection."],
     ] as [string, string][],
     canH: "What we can see", can: ["Balances and transactions", "Account names and the last four digits"],
     cantH: "What we can't", cant: ["Your bank password", "Move, send or borrow money"], contact: "Questions about your data?",
@@ -71,7 +71,7 @@ const en = {
   faq: {
     h: "Questions, answered",
     items: [
-      ["Is it safe to connect my bank?", `${BRAND} connects through Plaid, a bank-connection network used by finance apps across the US and Canada. Your bank login goes to Plaid, never to us, and the access is read-only: nothing can move money. Disconnect a bank or delete your account and the access ends.`],
+      ["Is it safe to connect my bank?", `${BRAND} connects through Plaid, a bank-connection network used by finance apps across the US and Canada. Your bank login goes to Plaid, never to us, and the access is read-only: nothing can move money. You can remove a bank at any time and check its access at my.plaid.com.`],
       ["How is “safe to spend” worked out?", "Cash in checking and savings, minus bills due before your next income, minus tax set aside if you pay your own, minus a cushion for essentials. The cushion grows when your income is uneven. Tap the number in the app to see every line."],
       ["What does the AI see?", `A third-party AI model writes Ask's replies. It sees your question and the accounts, merchants and transactions it needs to answer well, so it can tell you exactly where the money went. It never sees account numbers or bank logins, and ${BRAND} does the arithmetic and checks every figure in the reply.`],
       ["Which banks work?", "Search for your institution in Plaid when you connect. Availability depends on the bank and the account."],
@@ -131,7 +131,7 @@ const zh: typeof en = {
       ["只读", "通过 Plaid 连接，只开通交易数据权限。任何人都动不了你的钱。"],
       ["回答具体", "Ask 看得到你真实的账户和交易，所以能说出是哪家商家、哪一笔。账号和银行登录信息从不发出。"],
       ["从不出售", "我们不会出售你的账户信息或交易数据。"],
-      ["随时删除", "一键断开所有银行连接，所有记录全部清除。"],
+      ["随时删除", "可以移除单家银行，也可在设置中删除账户。若 Plaid 未确认断开，会明确提示。"],
     ],
     canH: "我们能看到", can: ["余额和交易记录", "账户名称和尾号后四位"],
     cantH: "我们做不到", cant: ["看到你的银行密码", "转账、付款或借钱"], contact: "对你的数据有疑问？",
@@ -151,7 +151,7 @@ const zh: typeof en = {
   faq: {
     h: "常见问题",
     items: [
-      ["连接银行安全吗？", `${BRAND} 通过 Plaid 连接，这是美国和加拿大许多理财 App 使用的银行连接网络。你的银行登录信息只交给 Plaid，不经过我们；权限是只读的，任何人都无法动你的钱。断开银行或删除账户，权限立即终止。`],
+      ["连接银行安全吗？", `${BRAND} 通过 Plaid 连接，这是美国和加拿大许多理财 App 使用的银行连接网络。你的银行登录信息只交给 Plaid，不经过我们；权限是只读的，任何人都无法动你的钱。可随时移除银行，并在 my.plaid.com 核查访问权限。`],
       ["“能放心花”是怎么算的？", "支票和储蓄账户里的现金，减去下次进账前要付的账单，减去要留的税（如果你自己交税），再减去必要开支的安全垫。收入越不稳定，安全垫留得越厚。在 App 里点一下这个数字，就能看到每一行。"],
       ["AI 能看到什么？", `Ask 的回答由第三方 AI 模型撰写。它能看到你的问题，以及回答所需的账户、商家和交易明细，所以能告诉你钱具体花在了哪里。账号和银行登录信息从不发出；所有计算由 ${BRAND} 完成，回答里的每个数字都会核对`],
       ["支持哪些银行？", "连接时可以在 Plaid 中搜索你的金融机构。是否支持取决于银行和账户类型。"],

@@ -20,11 +20,14 @@ from .auth import current_user, public_user
 from . import overview
 from . import safe
 from .errors import error
+from .limits import HourlyLimit
 from .memory import SECRET_REFUSAL, SECRET_REFUSAL_ZH, clean_fact, clean_list, storable_fact
 from .plan import forecast as _forecast, goals as _goals
 from .review import build as _review
 
 router = APIRouter()
+# Explicit full-household refreshes make several provider calls per bank. Webhook and cron pulls are separate.
+MANUAL_SYNC_LIMIT = HourlyLimit(per_key=12, total=2400)
 
 FREE_BANKS = 2
 FREE_DAYS = 90
@@ -247,6 +250,9 @@ def my_sync(request: Request):
     u = _user(request)
     if not u:
         return error(401, "signed_out", "Sign in to see your accounts.")
+    if not MANUAL_SYNC_LIMIT.allow(u["id"]):
+        return error(429, "sync_rate_limited", "Too many bank refreshes this hour. Your saved ledger is still available.",
+                     zh={"message_zh": "本小时已多次检查银行更新。已保存的账本仍然可用，请稍后再试。"})
     for r in store.all_(select(store.items).where(store.items.c.user_id == u["id"])):
         sync_item(r)
     return build(u)

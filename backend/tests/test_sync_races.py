@@ -18,6 +18,17 @@ def test_late_provider_response_never_rewinds_newer_ledger(client, monkeypatch):
     assert store.one(select(store.items))['transactions'] == {}
 
 
+def test_refresh_cap_does_not_block_reading_or_charge_anonymous_visitors(client, monkeypatch):
+    from plainsight.limits import HourlyLimit
+    limit = HourlyLimit(per_key=1, total=10)
+    monkeypatch.setattr(me, 'MANUAL_SYNC_LIMIT', limit)
+    assert client.post('/api/me/sync').status_code == 401 and limit.count() == 0
+    sign_in(client)
+    client.post('/api/me/sync').raise_for_status()
+    assert client.post('/api/me/sync').status_code == 429
+    assert client.get('/api/me/overview').status_code == 200
+
+
 def test_delayed_success_does_not_erase_new_connection_warning(client, monkeypatch):
     fake_plaid(monkeypatch)
     sign_in(client)

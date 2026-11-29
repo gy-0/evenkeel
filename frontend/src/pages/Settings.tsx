@@ -155,7 +155,7 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
             {m && (
               <Row
                 title={<span className="text-negative">{zh ? "删除账户" : "Delete account"}</span>}
-                description={zh ? "会在 Plaid 断开所有银行，并清除你的账户、交易、规则、目标和提醒。删除后无法恢复。" : "Disconnects every bank at Plaid and erases your account, transactions, rules, goals and alerts. This can't be undone."}
+                description={zh ? "删除账户、交易、规则、目标和提醒，并要求 Plaid 撤销所有银行连接。此操作无法撤销。" : "Erases your account, transactions, rules, goals and alerts, and asks Plaid to revoke each connection. This can't be undone."}
                 below={confirm}
               >
                 {confirm

@@ -161,6 +161,7 @@ export default function App() {
   const loadSeq = useRef(0);
   const pendingBankSync = useRef(false);
   const [checkingBanks, setCheckingBanks] = useState(false);
+  const failedRefresh = useRef<ApiError | null>(null);
   const booted = useRef(false);
   // Someone arriving with a demo link, saved banks or a past sign-in is headed for the app: show its frame while
   // their money loads, instead of flashing the marketing page first.
@@ -230,7 +231,7 @@ export default function App() {
       const partial = next.institutions.some(i => i.error || i.stale);
       notify(partial ? (zh ? "部分银行暂未更新，请查看连接状态。" : "Some banks couldn’t update. Check their connection status.") : (zh ? "已检查银行连接" : "Bank connections checked"));
     } catch (err) {
-      if (seq === loadSeq.current) setError(err as ApiError);
+      if (seq === loadSeq.current) { failedRefresh.current = err as ApiError; setError(err as ApiError); }
     } finally {
       pendingBankSync.current = false;
       setCheckingBanks(false);
@@ -362,7 +363,7 @@ export default function App() {
     setData(null);
     setSource(null);
     setTab("home");
-    if (failed.length) setError({ code: "plaid_remove", message: "Removed from this browser, but Plaid didn't confirm the disconnect. It will expire on its own; you can also revoke it at my.plaid.com.", details: [] });
+    if (failed.length) setError({ code: "plaid_remove", message: "Removed from this browser, but Plaid didn't confirm the disconnect. Check my.plaid.com or your bank’s connection settings to revoke access.", details: [] });
   };
 
   useEffect(() => { window.scrollTo({ top: 0 }); if (tab === "ask") setAskOpened(true); }, [tab, moneyView, planView]);
@@ -508,8 +509,11 @@ export default function App() {
       if (!inst) return;
       setBusy(`Disconnecting ${name}…`);
       try {
-        const o = await postJson<Overview>(`/api/me/items/${encodeURIComponent(inst.id)}`, {}, "DELETE");
+        const o = await postJson<Overview & { plaid_unconfirmed?: string[] }>(`/api/me/items/${encodeURIComponent(inst.id)}`, {}, "DELETE");
         if (o.institutions.length) setData(o); else { setData(null); setSource(null); setTab("home"); }
+        if (o.plaid_unconfirmed?.length) setError({ code:"revocation_unconfirmed", details:[],
+          message:`${name} was removed from Plainsight. Plaid didn’t confirm revocation. Check my.plaid.com or your bank’s connection settings.`,
+          message_zh:`${name} 已从 Plainsight 移除。Plaid 未确认撤销访问，请在 my.plaid.com 或银行的连接设置中核查。` });
       } catch (e) { setError(e as ApiError); }
       setBusy(null);
       return;
@@ -593,7 +597,7 @@ export default function App() {
           {connecting ? <ConnectProgress bank={connecting} />
             : busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}
           
-          {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={source ? () => load(source) : undefined} />}
+          {error && <ErrorBanner error={error} onDismiss={() => setError(null)} onRetry={["sync_rate_limited", "revocation_unconfirmed"].includes(error.code) ? undefined : failedRefresh.current === error ? refreshSource : source ? () => load(source) : undefined} />}
           {data.institutions.filter((i) => i.duplicate).map((i) => (
             <Notice key={i.id} tone="warn" action={<Button size="sm" variant="outline" onClick={() => setTab("privacy")}>{zh ? "移除" : "Remove it"}</Button>}>
               {zh ? <><b>{i.name}</b> 连接了两次。第二次连接不计入，避免重复计算。</> : <><b>{i.name}</b> is linked twice. The second link is left out so nothing is counted twice.</>}
@@ -665,8 +669,8 @@ export default function App() {
               try { for (const k of Object.keys(localStorage)) if ((k.startsWith("plainsight.") || k.startsWith("plainsight-")) && k !== "plainsight.lang" && k !== "plainsight.theme") localStorage.removeItem(k); sessionStorage.clear(); } catch { /* ignore */ }
               setMember(null); setData(null); setSource(null); setTab("home");
               setBanner(unconfirmed.length
-                ? (zh ? `账户和所有记录已删除。Plaid 没有确认断开 ${unconfirmed.join("、")}；这个连接会自行失效，也可以在 my.plaid.com 撤销。` : `Your account and every record are deleted. Plaid didn't confirm disconnecting ${unconfirmed.join(", ")}; that link expires on its own, and you can also revoke it at my.plaid.com.`)
-                : (zh ? "账户、所有记录和银行连接都已删除。" : "Your account, every record and every bank link are deleted."));
+                ? (zh ? `账户和账本已删除。Plaid 没有确认断开 ${unconfirmed.join("、")}；请在 my.plaid.com 或银行连接设置中核查并撤销。` : `Your account and ledger are deleted. Plaid didn't confirm disconnecting ${unconfirmed.join(", ")}. Check my.plaid.com or your bank’s connection settings.`)
+                : (zh ? "账户、账本和银行连接已删除。" : "Your account, ledger and bank links are deleted."));
             }}
             onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/whatif")} onPlanner={() => setTab("plan/whatif")}
             memory={memory} onForgetMemory={removeMemory} onEditMemory={editMemory} />}

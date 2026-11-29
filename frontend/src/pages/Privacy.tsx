@@ -71,7 +71,7 @@ export default function Privacy({ d, onDisconnect, onDisconnectOne, onForget, on
         <section>
           <SectionHead
             title={isAccount ? (zh ? "已连接的银行" : "Linked banks") : (zh ? "当前会话" : "This session")}
-            description={isAccount ? (zh ? "断开连接会同时撤销 Plaid 的访问权限，而不只是删掉这里的链接。" : "Disconnecting removes Plaid's access too, not just the link here.") : undefined}
+            description={isAccount ? (zh ? "移除银行会删除已保存的银行数据，并要求 Plaid 撤销连接。未确认撤销时会提示你。" : "Removing a bank deletes its stored bank data and asks Plaid to revoke the link. You’ll see a warning if Plaid doesn’t confirm.") : undefined}
           />
           {isAccount ? (
             <ul className="surface divide-y divide-border overflow-hidden">
