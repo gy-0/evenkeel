@@ -93,7 +93,9 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
     const banks = new Map(d.institutions.map(i => [i.id, i]));
     return new Map(d.accounts.map(a => {
       const institution = a.institution_id ? banks.get(a.institution_id) : d.institutions.length === 1 ? d.institutions[0] : undefined;
-      return [a.id, { bank: institution, label: [institution?.name, a.name, a.mask && `•• ${a.mask}`].filter(Boolean).join(" · ") }];
+      // Institution first, but skip it when the account name already carries it ("Chase · Total Checking" + "Total Checking").
+    const already = institution && a.name && a.name.toLowerCase().includes(institution.name.toLowerCase().split(" ")[0]);
+    return [a.id, { bank: institution, label: [already ? null : institution?.name, a.name, a.mask && `•• ${a.mask}`].filter(Boolean).join(" · ") }];
     }));
   }, [d.accounts, d.institutions]);
   const cats = useMemo(() => Array.from(new Set(d.transactions.map((t) => t.category_name))).sort(), [d]);
@@ -301,15 +303,15 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
       {mixedCurrencies && <p className="mb-4 text-sm text-muted-foreground">{L("Totals are hidden for results in multiple currencies.", "结果包含多种币种，不合并计算总额。")}</p>}
       {rows.length > 0 && !netCur && !mixedCurrencies && <p className="text-sm text-muted-foreground">{L("Currency unknown; totals unavailable.", "币种未知，无法合计。")}</p>}
       {rows.length > 0 && netCur && !mixedCurrencies && (
-        <div className="mb-5 grid grid-cols-3 gap-2" aria-live="polite" data-testid="txn-summary">
-          {[[L("Spent", "支出"), money(stats.spent, netCur), "text-foreground", "bg-[var(--negative)]", money(stats.spent, netCur, true)], [L("In", "收入"), `+${money(stats.earned, netCur)}`, "text-[var(--positive)]", "bg-[var(--positive)]", `+${money(stats.earned, netCur, true)}`],
-            [L("Net", "净额"), `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}`, "text-foreground", "bg-foreground/40", `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur, true)}`]].map(([k, v, tone, dot, exact]) => (
-            <div key={k} className="rounded-2xl bg-card px-3.5 py-3 [box-shadow:var(--shadow-card)]">
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={cn("size-1.5 rounded-full", dot)} />{k}</span>
-              <b className={cn("tnum mt-1 block truncate text-[15px] font-semibold sm:text-base", tone)} title={exact}><span className="sm:hidden">{v}</span><span className="hidden sm:inline">{exact}</span></b>
+        <dl className="mb-5 flex items-end justify-between gap-3 border-y border-border/70 py-2.5" aria-live="polite" data-testid="txn-summary">
+          {[[L("Spent", "支出"), money(stats.spent, netCur), "text-foreground", money(stats.spent, netCur, true)], [L("In", "收入"), `+${money(stats.earned, netCur)}`, "text-positive", `+${money(stats.earned, netCur, true)}`],
+            [L("Net", "净额"), `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}`, "text-foreground", `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur, true)}`]].map(([k, v, tone, exact]) => (
+            <div key={k as string} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{k}</dt>
+              <dd className={cn("tnum mt-0.5 truncate text-base font-semibold tabular-nums sm:text-lg", tone)} title={exact as string}><span className="sm:hidden">{v}</span><span className="hidden sm:inline">{exact}</span></dd>
             </div>
           ))}
-        </div>
+        </dl>
       )}
       <div className={"space-y-5"}>
         {groups.length === 0 && (
@@ -338,10 +340,9 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
                         <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{txnName(t, zh)}{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
-                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="block break-words text-xs text-muted-foreground">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
+                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
-                        <span className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground",
-                          "font-semibold", t.amount_cents > 0 && !neutral && "text-positive")}>{txnAmount(t,d,zh)}</span>
+                        <span className={cn("tnum shrink-0 text-sm font-semibold", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</span>
                       </button>
                     </li>
                   );
