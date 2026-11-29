@@ -56,7 +56,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
           const a = accountMap.get(t.account_id), bank = a && banks.find(i => i.id === bankId(a));
           const source = [bank && bankName(bank.name), csv && zh ? "导入账户" : t.account_name].filter(Boolean).join(" · ");
           return <li key={JSON.stringify([t.account_id,t.id])}><button type="button" className={row} onClick={() => onTransaction(t.id, t.account_id)}>
-            <time dateTime={t.date} className="tnum w-14 shrink-0 whitespace-nowrap text-xs text-muted-foreground sm:w-16">{day(t.date,false)}</time><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground">{source}</span></span>
+            <time dateTime={t.date} className="tnum w-12 shrink-0 whitespace-nowrap text-xs text-muted-foreground sm:w-14">{day(t.date,false)}</time><MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground">{source}</span></span>
             <span className="max-w-[45%] text-right"><span className={"tnum block text-sm font-semibold " + (t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
               <span className="block text-xs text-muted-foreground">{t.pending && (zh ? "待入账" : "Pending")}</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></button></li>;
         })}</ul>{!recent.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无交易记录。" : "No transactions yet."}</p>}

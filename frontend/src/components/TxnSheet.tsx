@@ -108,8 +108,8 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
             <BS.Header className="gap-0 px-6 pb-0 pt-5 sm:px-8 sm:pt-9">
               <div ref={heading} tabIndex={-1} style={{ outline: "none" }}>
                 <BS.Description className="mb-3 text-xs font-medium">{L("Transaction details", "交易明细")}</BS.Description>
-                <div className="flex items-center gap-2.5">
-                  <MerchantLogo name={shown} logo={t.logo} size="sm" className="grayscale" />
+                <div className="flex items-center gap-3">
+                  <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="lg" />
                   <BS.Title className="min-w-0 break-words text-xl font-medium leading-tight">{shown}</BS.Title>
                 </div>
               </div>
