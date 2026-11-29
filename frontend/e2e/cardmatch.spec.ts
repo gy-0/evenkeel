@@ -50,3 +50,32 @@ test("no horizontal overflow on a phone, with results rendered, in both language
     await ctx.close();
   }
 });
+
+test("a visitor carrying a balance meets the card that stops the interest", async ({ page }) => {
+  // The owner law, on the public surface: nobody in debt is told to wait — they are shown a card
+  // they can apply for today, with the savings figure the server computed.
+  await page.goto("http://localhost:8765/cards?c=us&g=400&d=200&o=900&b=4000");
+  await expect(page.getByTestId("match-results")).toBeVisible({ timeout: 10_000 });
+  const bt = page.getByTestId("match-bt-pick");
+  await expect(bt).toBeVisible();
+  await expect(bt.getByText(/First, stop the interest/)).toBeVisible();
+  await expect(bt.getByText(/of interest saved/)).toBeVisible();
+  // and the apply button is right there — the click the business exists for
+  await expect(bt.getByTestId("apply-match-bt")).toBeVisible();
+  // the reward picks still follow, for new spending paid in full
+  await expect(page.getByTestId("match-foregone")).toBeVisible();
+});
+
+test("without a balance there is no balance-transfer pitch", async ({ page }) => {
+  await page.goto("http://localhost:8765/cards?c=us&g=400&d=200&o=900");
+  await expect(page.getByTestId("match-results")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("match-bt-pick")).toHaveCount(0);
+});
+
+test("the balance rides the shared link", async ({ page }) => {
+  await page.goto("http://localhost:8765/cards");
+  await page.getByTestId("match-balance").fill("3000");
+  await page.getByTestId("match-run").click();
+  await expect(page.getByTestId("match-bt-pick")).toBeVisible({ timeout: 10_000 });
+  expect(page.url()).toContain("b=3000");
+});

@@ -23,6 +23,8 @@ type MatchResult = {
   best_ongoing: string | null;
   best_no_fee: string | null;
   monthly_buckets: Record<string, number>;
+  bt_pick?: { id: string; name: string; issuer: string; intro_months: number; fee_pct: number; fee_cents: number;
+    savings_cents: number; note: string; logo: string | null; apply_url: string | null } | null;
 };
 
 const BUCKETS: { key: string; en: string; zh: string; hint_en: string; hint_zh: string }[] = [
@@ -65,8 +67,8 @@ function BucketField({ label, hint, value, onChange, zh }: { label: string; hint
   );
 }
 
-/** The whole question lives in the URL (?c=us&g=500&d=200&o=1200&t=good) so a shared link re-asks it. */
-function readUrl(): { country: "us" | "ca"; tier: string; spend: Record<string, number>; asked: boolean } {
+/** The whole question lives in the URL (?c=us&g=500&d=200&o=1200&t=good&b=3000) so a shared link re-asks it. */
+function readUrl(): { country: "us" | "ca"; tier: string; spend: Record<string, number>; balance: number; asked: boolean } {
   const q = new URLSearchParams(window.location.search);
   const spend: Record<string, number> = { groceries: 500, dining: 200, other: 1200 };
   let asked = false;
@@ -76,7 +78,9 @@ function readUrl(): { country: "us" | "ca"; tier: string; spend: Record<string, 
     if (v > 0 && v < 100000) { spend[bucket] = Math.round(v); asked = true; }
   }
   const tier = TIERS.some((t) => t.key === q.get("t")) ? (q.get("t") ?? "") : "";
-  return { country: q.get("c") === "ca" ? "ca" : "us", tier, spend, asked };
+  const b = Number(q.get("b"));
+  const balance = b > 0 && b <= 1000000 ? Math.round(b) : 0;
+  return { country: q.get("c") === "ca" ? "ca" : "us", tier, spend, balance, asked };
 }
 
 export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
@@ -86,6 +90,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
   const [country, setCountry] = useState<"us" | "ca">(initial.country);
   const [tier, setTier] = useState(initial.tier);
   const [spend, setSpend] = useState<Record<string, number>>(initial.spend);
+  const [balance, setBalance] = useState(initial.balance);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -98,6 +103,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
     const q = new URLSearchParams();
     q.set("c", country);
     if (tier) q.set("t", tier);
+    if (balance > 0) q.set("b", String(balance));
     for (const [bucket, short] of Object.entries(keys)) if (spend[bucket] > 0) q.set(short, String(spend[bucket]));
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
   };
@@ -106,7 +112,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
     setBusy(true); setErr("");
     try {
       const buckets = Object.fromEntries(Object.entries(spend).filter(([, v]) => v > 0));
-      const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer: false });
+      const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer: false, balance_dollars: balance || null });
       track("match_run", { country });
       setOut(res);
       writeUrl();
@@ -213,6 +219,25 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
               </div>
             </div>
 
+            {/* The balance question is what lets a visitor carrying debt meet the card that stops the
+                interest — the most valuable answer the catalogue has for them, and the apply click the
+                business most needs. Empty means pays in full, and nothing about the reward maths changes. */}
+            <div className="mt-5">
+              <label className="block">
+                <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 text-sm">
+                  <span className="font-medium">{zh ? "每月还不完的欠款" : "A balance you carry month to month"}</span>
+                  <span className="min-w-0 max-w-full break-words text-right text-xs text-muted-foreground">{zh ? "全额还清就留空" : "leave empty if you pay in full"}</span>
+                </span>
+                <div className="mt-1.5 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
+                  <span className="text-muted-foreground/70">$</span>
+                  <input aria-label={zh ? "每月还不完的欠款" : "A balance you carry month to month"} type="text" inputMode="numeric" autoComplete="off"
+                    value={balance ? fmtDollars(balance) : ""} placeholder="0" data-testid="match-balance"
+                    onChange={(e) => setBalance(Number(e.target.value.replace(/[^0-9]/g, "").slice(0, 7) || 0))}
+                    className="tnum h-11 w-full bg-transparent px-1.5 text-base outline-none" />
+                </div>
+              </label>
+            </div>
+
             <Button className="mt-6 h-12 w-full rounded-full text-[15px]" disabled={busy || total <= 0} onClick={run} data-testid="match-run">
               {busy ? (zh ? "正在计算…" : "Running the numbers…") : (zh ? "算出我的卡" : "Match my cards")}
             </Button>
@@ -227,6 +252,37 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
           <div className="min-w-0">
             {out && best ? (
               <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} data-testid="match-results">
+                {out.bt_pick && (
+                  <div className="mb-4 rounded-2xl border bg-card" data-testid="match-bt-pick">
+                    <div className="px-5 py-4">
+                      <div className="flex items-start gap-4">
+                        <MerchantLogo name={out.bt_pick.issuer} logo={out.bt_pick.logo} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-medium text-muted-foreground">
+                            {zh ? "先把利息停下" : "First, stop the interest"}
+                          </p>
+                          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                            <span className="tnum figure text-[26px] leading-none text-positive">{money(out.bt_pick.savings_cents, cur)}</span>
+                            <span className="text-[12.5px] text-muted-foreground">
+                              {zh ? "省下利息（已扣除转账手续费）" : "of interest saved, after the transfer fee"}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-2.5 text-[13px] leading-snug">
+                        {zh
+                          ? `把欠款转到 ${out.bt_pick.name}：0% 利息 ${out.bt_pick.intro_months} 个月，利息立刻停下，欠款按自己的节奏还。新消费照常刷下面的卡、每月全额还清即可。`
+                          : `Move the balance to the ${out.bt_pick.name}: 0% interest for ${out.bt_pick.intro_months} months — the interest stops today and the balance shrinks on your schedule. The picks below still earn on new spending you clear each month.`}
+                      </p>
+                      {out.bt_pick.note && (
+                        <p className="mt-1 text-[12px] text-muted-foreground">{out.bt_pick.note}</p>
+                      )}
+                      <div className="mt-3">
+                        <ApplyButton cardId={out.bt_pick.id} surface="match-bt" zh={zh} />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <div className="rounded-2xl border bg-card p-5 sm:p-6">
                   <p className="text-sm text-muted-foreground">{zh ? "按你的消费，第一年最划算" : "On your spending, the best first year"}</p>
                   <div className="mt-3 flex items-start gap-3.5">

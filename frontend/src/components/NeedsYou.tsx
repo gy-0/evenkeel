@@ -29,7 +29,17 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
   const { zh } = useLang();
   const [localGone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
   const gone = memberDismissed ? Array.from(new Set([...memberDismissed, ...localGone])) : localGone;
-  const shown = items.filter((a) => !gone.includes(a.key)).slice(0, max);
+  const visible = items.filter((a) => !gone.includes(a.key));
+  // The money move keeps its seat every day. On alert-heavy days (rent due tomorrow, a price rise,
+  // spending running hot) `max` alerts would otherwise crowd it out of the list entirely — yet the
+  // move is the one row that pays the reader every year, and the surface the business earns from.
+  // So when slicing would drop it, the third alert yields instead. Dismissal filtering happens first,
+  // so a dismissed alert still reveals the ones behind it.
+  let shown = visible.slice(0, max);
+  const firstMove = visible.find((a) => a.kind === "move");
+  if (firstMove && !shown.some((a) => a.kind === "move")) {
+    shown = [...visible.filter((a) => a.kind !== "move").slice(0, max - 1), firstMove];
+  }
   const dismiss = (k: string) => {
     const next = [...gone, k].slice(-200);
     setGone(next);
