@@ -2,7 +2,13 @@
 const { chromium } = require(require.resolve('playwright', { paths: [require('node:path').resolve(__dirname, '../frontend'), __dirname] }));
 const assert = require('node:assert/strict');
 const {readFile} = require('node:fs/promises');
-const targets = ['https://plainsight.gaoyuan.work', 'https://plainsight-nub4nlfn1-realgaoyuans-projects.vercel.app'];
+// Pass one or more release origins to validate a staged deployment before promotion.
+const targets = process.argv.slice(2).filter(arg => !arg.startsWith('--')).map(arg => {
+  const u = new URL(arg);
+  if (u.protocol !== 'https:' || u.username || u.password || u.origin !== arg) throw Error('Expected a bare HTTPS origin');
+  return u.origin;
+});
+if (!targets.length) targets.push('https://plainsight.gaoyuan.work');
 async function run(browser, origin, zh) {
   const width = zh ? 375 : 1440;
   const ctx = await browser.newContext({locale:zh?'zh-CN':'en-US', viewport:{width,height:zh?812:900}, isMobile:zh, hasTouch:zh, serviceWorkers:'block', extraHTTPHeaders:{DNT:'1'}});
