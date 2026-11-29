@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, insert, or_, select, update
+from sqlalchemy import insert, or_, select, update
 
 from . import account_identity, clock, config
 from . import ai, alerts, ask, billing, cards, enrich, money, plaid, store, vault
@@ -321,22 +321,30 @@ def my_connect(req: Connect, request: Request):
         return error(exc.status, exc.code, str(exc))
 
 
+def _revoke_item(row: dict) -> list[str]:
+    """Return the bank name when remote revocation was not confirmed; never expose the token or provider error."""
+    try:
+        plaid.remove(vault.unseal(row["sealed"])["a"])
+        return []
+    except plaid.PlaidError as exc:
+        if exc.code == "ITEM_NOT_FOUND":  # Provider confirmed the item no longer exists.
+            return []
+    except vault.SealError:
+        pass
+    return [str((row.get("institution") or {}).get("name") or "a bank")]
+
+
 @router.delete("/api/me/items/{item_id}")
 def my_remove(item_id: str, request: Request):
     u = _user(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
     r = store.one(select(store.items).where(store.items.c.user_id == u["id"], or_(store.items.c.id == item_id, store.items.c.plaid_item_id == item_id)))
-    if r:
-        try:
-            plaid.remove(vault.unseal(r["sealed"])["a"])
-        except (plaid.PlaidError, vault.SealError):
-            pass
-        store.run(delete(store.statement_refs).where(store.statement_refs.c.user_id == u["id"], store.statement_refs.c.item_id == r["id"]),
-                  delete(store.transaction_reviews).where(store.transaction_reviews.c.user_id == u["id"],
-                                                          store.transaction_reviews.c.key.startswith(r["id"] + ".")),
-                  delete(store.items).where(store.items.c.id == r["id"]))
-    return build(u)
+    if not r:
+        return error(404, "not_found", "Bank connection not found.")
+    unconfirmed = _revoke_item(r)
+    store.delete_item(u["id"], r["id"])
+    return {**build(u), "plaid_unconfirmed": unconfirmed}
 
 
 class TransactionReview(BaseModel):
@@ -510,13 +518,7 @@ def delete_me(request: Request):
     # silence: the records are erased either way, and the person is told which link to check.
     unconfirmed: list[str] = []
     for r in store.all_(select(store.items).where(store.items.c.user_id == u["id"])):
-        try:
-            plaid.remove(vault.unseal(r["sealed"])["a"])
-        except plaid.PlaidError as exc:
-            if exc.code not in ("ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN"):   # already gone at Plaid is a success
-                unconfirmed.append(str((r.get("institution") or {}).get("name") or "a bank"))
-        except vault.SealError:
-            unconfirmed.append(str((r.get("institution") or {}).get("name") or "a bank"))
+        unconfirmed.extend(_revoke_item(r))
     store.delete_user(u["id"])
     resp = JSONResponse({"deleted": True, "plaid_unconfirmed": unconfirmed})
     resp.delete_cookie("ps_session", path="/")

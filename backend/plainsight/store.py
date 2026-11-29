@@ -220,6 +220,9 @@ def referral_record(token: str, user_id: str | None, card_id: str, surface: str,
     """One row per click through the gateway. The token is the attribution primitive: networks that
     support sub-IDs get it appended to the destination, and reconciliation later is a lookup, not a guess."""
     with engine().begin() as c:
+        # A session resolved just before account deletion must not recreate a member link.
+        if user_id and not _lock_member(c, user_id):
+            user_id = None
         c.execute(insert(referral_clicks).values(
             token=token, user_id=user_id, card_id=card_id, surface=surface[:40],
             day=day, created_at=now(), state="clicked"))
@@ -274,8 +277,25 @@ def get_prefs(user_id: str) -> dict:
     return dict(r["data"]) if r else {}
 
 
+def _live_edits(c, user_id: str, edits: dict) -> dict:
+    """Legacy edit keys are bank transaction IDs, not item IDs. Preserve only still-linked rows."""
+    live = set()
+    for txns in c.execute(select(items.c.transactions).where(items.c.user_id == user_id)).scalars():
+        live.update(edits.keys() & (txns or {}).keys())
+    return {k: v for k, v in edits.items() if k in live}
+
+
+def _lock_member(c, user_id: str) -> bool:
+    return c.execute(select(users.c.id).where(users.c.id == user_id).with_for_update()).first() is not None
+
+
 def set_prefs(user_id: str, data: dict) -> None:
     with engine().begin() as c:
+        if not _lock_member(c, user_id):
+            return
+        # A prefs request started before unlink must not write a deleted note back afterwards.
+        if data.get("edits"):
+            data = {**data, "edits": _live_edits(c, user_id, data["edits"])}
         if c.execute(select(prefs.c.user_id).where(prefs.c.user_id == user_id)).first():
             c.execute(update(prefs).where(prefs.c.user_id == user_id).values(data=data))
         else:
@@ -285,12 +305,32 @@ def set_prefs(user_id: str, data: dict) -> None:
 def set_transaction_review(user_id: str, key: str, reviewed: bool) -> None:
     with engine().begin() as c:
         if reviewed:
+            if not c.execute(select(items.c.id).where(items.c.id == key.partition(".")[0],
+                                                      items.c.user_id == user_id).with_for_update()).first():
+                return
             ins = pg_insert if c.dialect.name == "postgresql" else sqlite_insert
             c.execute(ins(transaction_reviews).values(user_id=user_id, key=key).on_conflict_do_nothing())
         else:
             c.execute(delete(transaction_reviews).where(transaction_reviews.c.user_id == user_id, transaction_reviews.c.key == key))
 
 
+def delete_item(user_id: str, item_id: str) -> None:
+    """Forget the snapshots and their row-specific corrections together; global preferences survive."""
+    with engine().begin() as c:
+        if not _lock_member(c, user_id):
+            return
+        c.execute(delete(statement_refs).where(statement_refs.c.user_id == user_id, statement_refs.c.item_id == item_id))
+        c.execute(delete(items).where(items.c.user_id == user_id, items.c.id == item_id))
+        c.execute(delete(transaction_reviews).where(transaction_reviews.c.user_id == user_id,
+                                                    transaction_reviews.c.key.startswith(item_id + ".")))
+        data = c.execute(select(prefs.c.data).where(prefs.c.user_id == user_id)).scalar_one_or_none()
+        if data and data.get("edits"):
+            c.execute(update(prefs).where(prefs.c.user_id == user_id).values(
+                data={**data, "edits": _live_edits(c, user_id, data["edits"])}))
+
+
 def delete_user(user_id: str) -> None:
-    run(*[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, statement_refs, items, prefs, transaction_reviews, notifications, push_subs, usage)],
+    run(select(users.c.id).where(users.c.id == user_id).with_for_update(),
+        update(referral_clicks).where(referral_clicks.c.user_id == user_id).values(user_id=None, notes=None),
+        *[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, statement_refs, items, prefs, transaction_reviews, notifications, push_subs, usage)],
         delete(users).where(users.c.id == user_id))
