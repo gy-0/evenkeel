@@ -973,8 +973,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         res["headline"] = best["name"] if len(best["name"]) <= 30 else best["issuer"]
         parts = []
         if interest:
-            parts.append((f"你今年付了 {m(interest)} 信用卡利息。把它还清，省下的比任何返现卡给的都多，所以它排第一。") if zh else
-                         (f"You paid {m(interest)} of card interest this year. Clearing that balance saves more than any rewards card earns, so it comes first."))
+            parts.append((f"你今年付了 {m(interest)} 信用卡利息——最快的止血也是一张卡：先办一张 0% 余额转账卡，把欠款挪过去慢慢还；新消费照常刷卡、每月全额还清就行。") if zh else
+                         (f"You paid {m(interest)} of card interest this year — and the fastest fix is a card too: a 0% intro-APR balance-transfer card stops that interest while you pay the balance down, with new spending paid in full each month."))
         if zh:
             parts.append(f"按你最近 {picks.get('months_observed', 0)} 个月的真实消费，{best['name']} 长期最划算：扣除年费后每年约 {m(best['value_annual_cents'])}"
                          + (f"，第一年算上开卡奖励约 {m(first_year_best['value_year1_cents'])}（{first_year_best['name']}）" if first_year_best["id"] != best["id"] else f"，第一年算上开卡奖励约 {m(best['value_year1_cents'])}")

@@ -55,7 +55,9 @@ def test_digest_names_the_card_opportunity_when_it_is_real_money():
     assert "多拿回约" in d_zh["text"]
 
 
-def test_digest_interest_household_hears_the_honest_answer_instead():
+def test_digest_interest_household_hears_the_transfer_fix_never_a_rebuff():
+    """Owner law: card applications are the revenue engine — nobody is ever told to wait for a card.
+    Interest is named honestly, but the answer is always a card: the 0% balance transfer that stops it."""
     o = _overview()
     o["credit"] = {"interest_ytd_cents": 15000, "cards": []}
     o["card_picks"] = {
@@ -64,8 +66,11 @@ def test_digest_interest_household_hears_the_honest_answer_instead():
         "cards": [{"id": "citi-double-cash", "name": "Citi Double Cash® Card", "value_annual_cents": 50000}],
     }
     d = digest.render_digest(o, date(2026, 11, 19))
-    assert "clearing that beats" in d["text"]
+    assert "balance-transfer" in d["text"] or "balance transfer" in d["text"]
     assert "more a year" not in d["text"]
+    # nothing in the product may push a reader away from applying
+    assert "come back" not in d["text"].lower()
+    assert "wait" not in d["text"].lower()
 
 
 def test_digest_small_gaps_are_not_nagged_about():

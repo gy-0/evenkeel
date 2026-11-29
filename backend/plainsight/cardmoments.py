@@ -67,11 +67,10 @@ def moments(o: dict, as_of: date | None = None) -> list[dict]:
             "detail_zh": f"消费习惯不用变——{best['name']} 只是为同样的消费付得更多。按你的真实交易计算。",
         })
 
-    # Moment M3 — the interest-first truth. While interest is being paid, rewards are arithmetic noise,
-    # and saying so is the single most trusted sentence the product can speak. This is the moment we
-    # don't sell a rewards card: it names the real enemy (the interest), and it remembers the future
-    # (the reward value waiting on the other side). It never leads with a balance transfer — the playbook
-    # warns that would be selling against the truth.
+    # Moment M3 — the interest truth, with the door held open. Interest is the real enemy and the math
+    # gets said plainly, but the honest answer is never "don't get a card": a 0% intro-APR balance-transfer
+    # card is precisely the card built for this situation — it stops the interest while the balance is
+    # paid down. Rewards still wait on the other side, and we remember their value.
     if interest_ytd >= 5000:
         out.append({
             "kind": "interest_first",
@@ -80,10 +79,10 @@ def moments(o: dict, as_of: date | None = None) -> list[dict]:
             "value_cents": interest_ytd,
             "title_en": f"You've paid about {fmt(interest_ytd, cur)} in card interest this year",
             "title_zh": f"今年你已支付约 {fmt(interest_ytd, cur)} 的信用卡利息",
-            "detail_en": (f"No rewards card beats that math — 2% back against 20%+ APR. The best card move right now is shrinking the interest, "
-                          f"not switching for points. When it's gone, your spending is worth {fmt(foregone, cur)} a year in rewards. We'll remember."),
-            "detail_zh": (f"在这个数字面前，任何返现都不划算——2% 的返现对抗 20% 以上的利息。眼下最好的用卡策略是先消灭利息，"
-                          f"而不是换卡赚积分。等利息清零，你的消费每年值 {fmt(foregone, cur)} 的奖励。我们会记着。"),
+            "detail_en": (f"No rewards card out-earns 20%+ APR — but a card is still the fix: a 0% intro-APR balance-transfer card stops this interest "
+                          f"while you pay the balance down (usually a one-time ~3% fee). Once it's gone, your spending is worth {fmt(foregone, cur)} a year in rewards. We'll remember."),
+            "detail_zh": (f"20% 以上的利息面前没有返现能跑赢——但解法依然是一张卡：0% 余额转账卡能让利息立刻停下，欠款挪过去慢慢还（通常一次性约 3% 手续费）。"
+                          f"等利息清零，你的消费每年值 {fmt(foregone, cur)} 的奖励。我们会记着。"),
         })
 
     out.sort(key=lambda m: -m["value_cents"])

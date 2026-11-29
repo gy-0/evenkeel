@@ -60,8 +60,8 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
         top = next((c for c in picks["cards"] if c["id"] == picks.get("best_ongoing")), picks["cards"][0])
         interest = (o.get("credit") or {}).get("interest_ytd_cents") or 0
         if interest:
-            card_line = ("你今年付了信用卡利息——先还清欠款，比换任何返现卡都划算。" if zh else
-                         "You paid card interest this year — clearing that beats switching to any rewards card.")
+            card_line = ("你今年付了信用卡利息——一张 0% 余额转账卡能让利息立刻停下，比硬还省得多。" if zh else
+                         "You paid card interest this year — a 0% balance-transfer card stops it right away, far cheaper than grinding it down at 20%+.")
         else:
             card_line = (f"按你的消费，{top['name']} 每年能比普通的 1% 卡多拿回约 {_m(foregone, cur)}。" if zh else
                          f"On your spending, the {top['name']} would earn about {_m(foregone, cur)} more a year than a plain 1% card.")

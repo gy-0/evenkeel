@@ -156,8 +156,11 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
 
         {interest && (
           <p className="mb-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] px-3.5 py-2.5 text-[13px] leading-relaxed">
-            {L("You paid card interest this year — paying that off beats any rewards card. Come back to these once the balance is gone.",
-               "你今年付过信用卡利息——先把欠款还清，比任何返现卡都划算。等余额清零了再来看这些卡。")}
+            {/* never "wait until you're debt-free": the right answer for interest is a card too — a 0%
+                balance-transfer card stops the bleeding today, and rewards cards still earn on new
+                spending paid in full. Discouraging applications helps nobody, least of all the reader. */}
+            {L("You paid card interest this year — the fastest fix is a card too: a 0% intro-APR balance-transfer card stops the interest while you pay the balance down, and the picks below still earn on new spending you clear each month.",
+               "你今年付过信用卡利息——最快的止血办法也是一张卡：0% 余额转账卡能让利息立刻停下，欠款慢慢还；下面的卡照常为你的日常新消费赚钱（每月全额还清即可）。")}
           </p>
         )}
 
