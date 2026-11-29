@@ -279,10 +279,15 @@
 @keyframes orb-breathe { 50% { transform: scale(1.12); } }
 .ai-shimmer { color: var(--foreground); animation: ai-thinking-pulse 1.5s ease-in-out infinite; }
 @keyframes ai-thinking-pulse { 0%, 100% { opacity: .48; } 50% { opacity: 1; } }
-/* While a question is being worked on, the whole Ask card picks up a slow aurora. */
-.ask-aurora { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .5s; }
-.ask-aurora::before { content: ""; position: absolute; inset: -40%; filter: blur(60px); opacity: .22;
-  background: conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399); animation: ask-spin 7s linear infinite; }
+/* While a question is being worked on, the whole Ask card picks up a slow aurora. The wash bleeds past
+   the card's own edges (-8% inset) and the blur dissolves through a radial mask long before any clip line,
+   so there is never a hard edge — least of all on a phone, where the card spans the screen and a clipped
+   rainbow read as two vertical seams. */
+.ask-aurora { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .5s; }
+.ask-aurora::before { content: ""; position: absolute; inset: -42%; filter: blur(70px); opacity: .2;
+  background: conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399); animation: ask-spin 7s linear infinite;
+  mask-image: radial-gradient(ellipse 58% 54% at 50% 50%, black 24%, transparent 74%);
+  -webkit-mask-image: radial-gradient(ellipse 58% 54% at 50% 50%, black 24%, transparent 74%); }
 .ask-aurora.on { opacity: 1; }
 
 /* Chinese landing page: Instrument Serif has no Chinese glyphs, so display type uses the system's Chinese sans. */
