@@ -70,6 +70,16 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     first = min((date.fromisoformat(t["date"]) for t in txns), default=as_of)
     months = months_between(max(first, date(as_of.year - 1, as_of.month, 1)), as_of)
     days, series = daily_balances(accts, txns, as_of)
+    # Account history stays in each account's currency; net worth below keeps its home-only calendar.
+    account_days, account_series = daily_balances(all_accts, all_txns, as_of) if foreign else (days, series)
+    # A shared chart axis is not evidence of coverage for every account. Before its
+    # first posted entry, replay merely carries a balance backwards. Investment
+    # prices and loan principal cannot be inferred from account cash movements.
+    review_from: dict[str, str] = {}
+    for t in all_txns:  # newest first; last assignment is the earliest posted entry
+        a = all_accts.get(t["account_id"])
+        if a and a["group"] in ("cash", "credit") and not a.get("comparison_unavailable") and not t.get("pending"):
+            review_from[a["id"]] = t["date"]
     nw_now = assets - liabilities
     counted = [a for a in accts.values() if a["group"] != "other"]
     daily = []
@@ -165,7 +175,7 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
         "currency": currency,
         "institutions": [{**i, "logo": i.get("logo") or logos.url(logos.domain_from_url(i.get("website")) or logos.bank_domain(i.get("name") or ""))} for i in institutions],
         "accounts": sorted(({k: v for k, v in a.items() if k != "history"} for a in all_accts.values()), key=lambda a: (["cash", "credit", "investments", "loans", "other"].index(a["group"]), -a["balance_cents"])),
-        "balances": {"days": days, "series": {k: v for k, v in series.items()}},
+        "balances": {"days": account_days, "series": account_series, "review_from": review_from},
         "net_worth": {"assets_cents": assets, "liabilities_cents": liabilities, "net_cents": nw_now, "history": history, "daily": daily,
                       "change_cents": nw_now - history[-2]["net_cents"] if len(history) > 1 else 0},
         "cash": {"balance_cents": cash, "available_cents": available, "reserved_cents": reserved, "due_30_cents": due_30},

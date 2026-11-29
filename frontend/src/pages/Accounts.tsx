@@ -17,6 +17,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { catName, day, money } from "@/format";
 import { cn } from "@/lib/utils";
+import AccountChangeReview from "@/components/AccountChangeReview";
 import BalanceHeader from "@/components/BalanceHeader";
 import { useLang } from "@/i18n";
 import { subtypeZh, txnName } from "@/lib/zh";
@@ -177,6 +178,8 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
           );
         })}
       </div>
+
+      <AccountChangeReview d={d} zh={zh} />
 
       <AccountSheet key={open?.id} a={open} d={d} zh={zh} institution={open ? instOf(open) : undefined} onClose={() => { setOpenId(null); onCloseOpen?.(); }}
         onShowTransactions={(id) => { setOpenId(null); onCloseOpen?.(); onShowTransactions(id); }} onSearch={onSearchTxn} />

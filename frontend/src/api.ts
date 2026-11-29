@@ -67,7 +67,7 @@ export type Overview = {
     synced_at?: number | null; stale?: { code: string } }[];
   accounts: Account[];
   net_worth: { assets_cents: number; liabilities_cents: number; net_cents: number; change_cents: number; history: { month: string; net_cents: number }[]; daily: { date: string; net_cents: number }[] };
-  balances: { days: string[]; series: Record<string, number[]> };
+  balances: { days: string[]; series: Record<string, number[]>; review_from?: Record<string, string> };
   // free_cents, cushion_cents and cushion_months mirror cash.safe (kept for older screens).
   cash: { balance_cents: number; available_cents: number; reserved_cents: number; due_30_cents: number; cushion_cents?: number; cushion_months?: number; free_cents?: number; safe?: SafeToSpend };
   cash_flow: { month: string; income_cents: number; spending_cents: number; net_cents: number; partial: boolean }[];

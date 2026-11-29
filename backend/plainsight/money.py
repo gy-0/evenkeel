@@ -751,6 +751,8 @@ def from_plaid(acct_resp: dict, txns: list[dict]) -> tuple[list[dict], list[dict
         accounts.append({
             "id": a["account_id"], "name": a.get("name") or a.get("official_name") or "Account", "mask": a.get("mask"),
             "type": a.get("type"), "subtype": a.get("subtype"), "balance_cents": cents(b.get("current")) or 0,
+            # The legacy totals use defaults; do not use a default as a history anchor.
+            **({"comparison_unavailable": True} if b.get("current") is None or not b.get("iso_currency_code") else {}),
             "available_cents": cents(b.get("available")), "limit_cents": None if depository else cents(b.get("limit")),
             **({"overdraft_cents": cents(b.get("limit"))} if depository and b.get("limit") else {}),
             "currency": b.get("iso_currency_code") or "USD",
