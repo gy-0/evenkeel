@@ -332,7 +332,8 @@ def my_remove(item_id: str, request: Request):
             plaid.remove(vault.unseal(r["sealed"])["a"])
         except (plaid.PlaidError, vault.SealError):
             pass
-        store.run(delete(store.transaction_reviews).where(store.transaction_reviews.c.user_id == u["id"],
+        store.run(delete(store.statement_refs).where(store.statement_refs.c.user_id == u["id"], store.statement_refs.c.item_id == r["id"]),
+                  delete(store.transaction_reviews).where(store.transaction_reviews.c.user_id == u["id"],
                                                           store.transaction_reviews.c.key.startswith(r["id"] + ".")),
                   delete(store.items).where(store.items.c.id == r["id"]))
     return build(u)

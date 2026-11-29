@@ -13,7 +13,7 @@ import uuid
 from datetime import timedelta
 from functools import lru_cache
 
-from sqlalchemy import (JSON, Boolean, Column, Float, Integer, LargeBinary, MetaData, String, Table, Text, create_engine,
+from sqlalchemy import (JSON, BigInteger, Boolean, Column, Float, ForeignKey, Integer, LargeBinary, MetaData, String, Table, Text, create_engine,
                         delete, insert, select, update)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -73,6 +73,14 @@ prefs = Table("ps_prefs", meta,
 transaction_reviews = Table("ps_transaction_reviews", meta,
     Column("user_id", String(36), primary_key=True),
     Column("key", String(101), primary_key=True),
+)
+statement_refs = Table("ps_statement_refs", meta,
+    Column("user_id", String(36), ForeignKey("ps_users.id", ondelete="CASCADE"), primary_key=True),
+    Column("item_id", String(36), ForeignKey("ps_items.id", ondelete="CASCADE"), primary_key=True),
+    Column("account_id", String(256), primary_key=True),
+    Column("day", String(10), primary_key=True),
+    Column("currency", String(3), primary_key=True),
+    Column("cents", BigInteger, nullable=False),
 )
 notifications = Table("ps_notifications", meta,
     Column("id", String(36), primary_key=True),
@@ -284,5 +292,5 @@ def set_transaction_review(user_id: str, key: str, reviewed: bool) -> None:
 
 
 def delete_user(user_id: str) -> None:
-    run(*[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, items, prefs, transaction_reviews, notifications, push_subs, usage)],
+    run(*[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, statement_refs, items, prefs, transaction_reviews, notifications, push_subs, usage)],
         delete(users).where(users.c.id == user_id))
