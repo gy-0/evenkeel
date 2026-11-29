@@ -161,7 +161,7 @@ def build(u: dict) -> dict:
     o["source"] = {**o.get("source", {}), "kind": "account", "env": plaid.env(),
                    "stale": [i["name"] for i in o.get("institutions", []) if i.get("stale")]}
     o["corrections"] = True  # members can confirm and correct income; attention items may ask them to
-    o["member"] = {**public_user(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
+    o["member"] = {**public_user(u), "billing_subscription_open": billing.has_open_subscription(u), "limits": None if plus else {"banks": FREE_BANKS, "days": FREE_DAYS, "asks": FREE_ASKS},
                    "asks_used": _asks_used(u["id"]), "banks": len(rows),
                    # As old as the oldest bank: "synced a minute ago" must be true of every balance on screen.
                    "synced_at": min((r.get("synced_at") or 0 for r in rows), default=None)}
@@ -256,7 +256,7 @@ def me(request: Request):
     if not store.configured():
         return {"user": None, "accounts_enabled": False}
     u = signed_in_member(request)
-    return {"user": public_user(u) if u else None, "accounts_enabled": True}
+    return {"user": {**public_user(u), "billing_subscription_open": billing.has_open_subscription(u)} if u else None, "accounts_enabled": True}
 
 
 @router.get("/api/me/overview")
@@ -609,7 +609,7 @@ def delete_me(request: Request):
         return error(401, "signed_out", "Sign in first.")
     # A paid plan is cancelled first, from Settings, while there is still an account to manage it from: deleting an
     # account must never leave a subscription that keeps charging with nowhere to stop it.
-    if u.get("stripe_customer") and u.get("plan") == "plus" and (u.get("plan_until") or 0) > time.time():
+    if billing.has_open_subscription(u):
         return error(409, "subscription_active", "Cancel Plus first (Settings, Manage plan), then delete your account. That way nothing keeps charging you.",
                      zh={"message_zh": "请先取消 Plus（设置里的“管理套餐”），再删除账户，这样就不会继续扣费。"})
     # Every bank is disconnected at Plaid. One Plaid doesn't confirm is reported by name instead of passed over in

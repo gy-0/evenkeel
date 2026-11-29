@@ -36,6 +36,14 @@ users = Table("ps_users", meta,
     Column("stripe_customer", String(64)),
     Column("email", String(200)),
 )
+billing_subscriptions = Table("ps_billing_subscriptions", meta,
+    Column("subscription_id", String(128), primary_key=True),
+    Column("user_id", String(36), ForeignKey("ps_users.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("customer", String(64), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("event_at", Float, nullable=False),
+    Column("access_until", Float, nullable=False),
+)
 passkeys = Table("ps_passkeys", meta,
     Column("id", String(512), primary_key=True),          # base64url credential id
     Column("user_id", String(36), nullable=False, index=True),
@@ -362,5 +370,5 @@ def delete_item(user_id: str, item_id: str) -> None:
 def delete_user(user_id: str) -> None:
     run(select(users.c.id).where(users.c.id == user_id).with_for_update(),
         update(referral_clicks).where(referral_clicks.c.user_id == user_id).values(user_id=None, notes=None),
-        *[delete(t).where(t.c.user_id == user_id) for t in (passkeys, sessions, statement_refs, close_filings, items, prefs, transaction_reviews, notifications, push_subs, usage)],
+        *[delete(t).where(t.c.user_id == user_id) for t in (billing_subscriptions, passkeys, sessions, statement_refs, close_filings, items, prefs, transaction_reviews, notifications, push_subs, usage)],
         delete(users).where(users.c.id == user_id))

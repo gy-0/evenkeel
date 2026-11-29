@@ -75,7 +75,7 @@ def dodo_post(http, event: dict, good: bool = True):
     import hashlib
     import hmac
     body = json.dumps(event).encode()
-    wid, ts = "msg_1", str(int(time.time()))
+    wid, ts = hashlib.sha256(body).hexdigest(), str(int(time.time()))
     sig = base64.b64encode(hmac.new(b"dodo-test-secret" if good else b"x", f"{wid}.{ts}.".encode() + body, hashlib.sha256).digest()).decode()
     return http.post("/api/dodo/webhook", content=body, headers={"webhook-id": wid, "webhook-timestamp": ts, "webhook-signature": f"v1,{sig}"})
 
@@ -88,13 +88,14 @@ def use_dodo_secret(monkeypatch):
 def test_dodo_webhook_turns_on_plus_and_off_again(client, monkeypatch):
     use_dodo_secret(monkeypatch)
     uid = sign_in(client)
-    active = {"type": "subscription.active", "data": {"payload_type": "Subscription", "subscription_id": "sub_1", "status": "active",
+    monkeypatch.setenv("DODO_PRODUCT_MONTHLY", "pdt_m")
+    active = {"timestamp": "2026-01-01T00:00:00Z", "type": "subscription.active", "data": {"product_id": "pdt_m", "payload_type": "Subscription", "subscription_id": "sub_1", "status": "active",
                                                       "customer": {"customer_id": "cus_d1", "email": "a@b.c"}, "metadata": {"user_id": uid},
-                                                      "next_billing_date": "2027-01-01T00:00:00Z"}}
+                                                      "next_billing_date": "2099-01-01T00:00:00Z"}}
     assert dodo_post(client, active, good=False).status_code == 400
     assert dodo_post(client, active).status_code == 200
     assert client.get("/api/me").json()["user"]["plan"] == "plus"
-    dodo_post(client, {"type": "subscription.cancelled", "data": {"subscription_id": "sub_1", "status": "cancelled", "customer": {"customer_id": "cus_d1"}}})
+    dodo_post(client, {"timestamp": "2026-01-02T00:00:00Z", "type": "subscription.cancelled", "data": {"product_id": "pdt_m", "subscription_id": "sub_1", "status": "cancelled", "customer": {"customer_id": "cus_d1"}}})
     assert client.get("/api/me").json()["user"]["plan"] == "free"
 
 
@@ -115,10 +116,12 @@ def test_dodo_webhook_ignores_missing_customer_and_handles_missing_billing_date(
     # Missing both metadata.user_id and customer must NEVER match a free member, whose customer id is NULL.
     assert dodo_post(client, {"type": "subscription.active", "data": {"status": "active"}}).status_code == 200
     assert client.get("/api/me").json()["user"]["plan"] == "free"
-    # An active subscription without next_billing_date still turns Plus on.
-    assert dodo_post(client, {"type": "subscription.active", "data": {"status": "active", "customer": {"customer_id": "cus_x"},
-                                                                      "metadata": {"user_id": uid}}}).status_code == 200
-    assert client.get("/api/me").json()["user"]["plan"] == "plus"
+    # A signed active event without a verified deadline cannot invent a paid month.
+    monkeypatch.setenv("DODO_PRODUCT_MONTHLY", "pdt_m")
+    assert dodo_post(client, {"timestamp": "2026-01-01T00:00:00Z", "type": "subscription.active",
+                              "data": {"status": "active", "customer": {"customer_id": "cus_x"}, "product_id": "pdt_m",
+                                       "subscription_id": "sub_x", "metadata": {"user_id": uid}}}).status_code == 200
+    assert client.get("/api/me").json()["user"]["plan"] == "free"
 
 
 def test_push_subscribe_blocks_ssrf_and_invalid_keys(client):

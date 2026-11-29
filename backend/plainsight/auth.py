@@ -117,7 +117,8 @@ def _plus_override(u: dict) -> bool:
 
 def public_user(u: dict) -> dict:
     plus = _plus_override(u) or (u["plan"] == "plus" and (u.get("plan_until") or 0) > time.time())
-    return {"id": u["id"], "name": u["name"], "plan": "plus" if plus else "free", "plan_until": u.get("plan_until"), "created_at": u["created_at"]}
+    return {"id": u["id"], "name": u["name"], "plan": "plus" if plus else "free", "plan_until": u.get("plan_until"),
+            "can_manage_billing": bool(u.get("stripe_customer")), "created_at": u["created_at"]}
 
 
 class RegisterStart(BaseModel):
