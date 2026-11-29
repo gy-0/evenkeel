@@ -10,6 +10,7 @@ storage key exists that this page doesn't list.
 |---|---|---|---|
 | `ps_users` | a member: name, plan, billing ids | `auth` (sign-up), `billing` (plan changes), `store.delete_user` | `auth`, `billing`, `jobs` |
 | `ps_passkeys` | a member's passkeys | `auth` | `auth` |
+| `ps_statement_refs` | member-entered official statement closing balances in integer cents, scoped by owner, linked item, account, currency and close date; erased on unlink/deletion | `statement_check` | member statement checks and authorized private month close export |
 | `ps_transaction_reviews` | member and linked item, reviewed row-version key only; deleted on unlink or account deletion | `me` explicit review/unreview | `me` |
 | `ps_sessions` | signed-in sessions (the `ps_session` cookie) | `auth` | `auth` |
 | `ps_items` | linked banks: the sealed Plaid token (`vault`), sync cursor, status | `me` (link, sync), `jobs` (a Plaid webhook marks an error) | `me`, `jobs` |

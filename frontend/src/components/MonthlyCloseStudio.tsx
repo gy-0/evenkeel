@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { track } from "@/analytics";
 import { day, money, month } from "@/format";
 import { useLang } from "@/i18n";
+import StatementCheck from "@/components/StatementCheck";
 import { goPlus } from "@/plus";
 import { cn } from "@/lib/utils";
 
@@ -232,6 +233,7 @@ function CloseBook({ d }: { d: Overview }) {
             {book.currencies.map((c) => (
               <CurrencySheet key={c.currency} c={c} />
             ))}
+            <StatementCheck d={d} month={ym} />
             {!book.rows.length && (
               <p className="text-sm">
                 {L(
@@ -475,6 +477,7 @@ function Package({ ym, demo, persona, plus }: { ym: string; demo: boolean; perso
           L("Summary CSV · totals by currency", "汇总 CSV · 分币种收支"),
           L("Ledger CSV · the month’s individual entries", "流水 CSV · 本月交易明细"),
           L("Account activity CSV · inflows and outflows by account", "账户 CSV · 每个账户的流入与流出"),
+          ...(!demo ? [L("Saved balance checks · included when entered for this month", "已保存的余额核对 · 仅收录本月已填写的记录")] : []),
           L("Readme · coverage and calculation notes", "说明文件 · 覆盖范围与计算口径"),
         ].map((s) => (
           <li className="py-2.5" key={s}>

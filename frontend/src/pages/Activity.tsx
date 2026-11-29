@@ -179,8 +179,12 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
           </SelectContent>
         </Select>
   );
+  const reviewFilters = (review.enabled && <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <label className="inline-flex min-h-9 items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-foreground" checked={onlyUnreviewed} onChange={e => { setOnlyUnreviewed(e.target.checked); setLimit(60); }} />{L("Only unreviewed", "只看未核对")}</label>
+        <p className="text-xs text-muted-foreground">{d.source.kind === "demo" ? L("Demo marks stay in this tab.", "演示中的核对记录仅保留在此标签页。") : L("Review a transaction in its details.", "打开交易详情即可核对。")}</p>
+      </div>);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const activeFilters = [bank !== ALL, cat !== ALL, acct !== ALL, tf !== "all"].filter(Boolean).length;
+  const activeFilters = [bank !== ALL, cat !== ALL, acct !== ALL, tf !== "all", onlyUnreviewed].filter(Boolean).length;
   const dayLabel = (iso: string) => {
     const asOf = new Date(d.as_of + "T00:00:00"), x = new Date(iso + "T00:00:00");
     const diff = Math.round((asOf.getTime() - x.getTime()) / 864e5);
@@ -216,6 +220,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
                 <label className="grid gap-1.5 text-xs text-muted-foreground">{L("Category", "类别")}{selCat}</label>
                 <label className="grid gap-1.5 text-xs text-muted-foreground">{L("Account", "账户")}{selAcct}</label>
                 <label className="grid gap-1.5 text-xs text-muted-foreground">{L("Dates", "时间")}{selTf}</label>
+                {reviewFilters}
               </div>
               <div className="mt-5 flex gap-2">
                 <Button variant="ghost" className="flex-1 rounded-full" onClick={clearFilters}>{L("Reset", "重置")}</Button>
@@ -251,10 +256,7 @@ export default function Activity({ d, onReview, initialAccount, initialQuery, in
         )}
       </div>
 
-      {review.enabled && <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <label className="inline-flex min-h-9 items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-foreground" checked={onlyUnreviewed} onChange={e => { setOnlyUnreviewed(e.target.checked); setLimit(60); }} />{L("Only unreviewed", "只看未核对")}</label>
-        <p className="text-xs text-muted-foreground">{d.source.kind === "demo" ? L("Demo marks stay in this tab.", "演示中的核对记录仅保留在此标签页。") : L("Review a transaction in its details.", "打开交易详情即可核对。")}</p>
-      </div>}
+      <div className="hidden sm:block">{reviewFilters}</div>
       {/* The attention item lands here: confirm the new deposits in one tap instead of one sheet at a time.
           Only in the money-in view, only for members (corrections), and honest about what it does. */}
       {kind === "income" && unreviewed.length > 0 && onEdit && (

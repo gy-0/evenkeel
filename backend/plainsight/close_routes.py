@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from . import account_identity, clock, households, me, money, monthclose, plaid, store, synthetic
+from . import statement_check
 from .auth import current_user
 from .errors import error
 
@@ -149,7 +150,11 @@ def _member(request, month, export):
     items = store.all_(select(store.items.c.institution, store.items.c.accounts, store.items.c.transactions,
                               store.items.c.status).where(store.items.c.user_id == user['id']).order_by(store.items.c.created_at, store.items.c.id))
     rows, cov = stored_rows(items, store.get_prefs(user['id']), today, plus)
-    return _response(_project(rows, month, today, 'member', cov), export)
+    projection = _project(rows, month, today, 'member', cov)
+    if export and store.one(select(store.statement_refs.c.day).where(store.statement_refs.c.user_id == user['id'],
+                            store.statement_refs.c.day.startswith(month + '-')).limit(1)):
+        projection['statement_checks'] = statement_check.export_rows(user['id'], month, me.build(user))
+    return _response(projection, export)
 
 
 @router.post('/api/month-close')
