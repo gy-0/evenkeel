@@ -11,19 +11,9 @@ test("every page's code is fetched in the background once the app shows, so swit
 });
 
 test("credit (next): a gauge, a tile per factor and each card drawn as a card, from the same check-up", async ({ page }) => {
-  // the arc number counts up from zero on mount, so a bare textContent read catches it mid-animation —
-  // the flake that made "the same number" read 4% one load and 8% the next. Settle first, then compare.
-  const settled = async () => {
-    await expect.poll(async () => {
-      const a = await page.getByTestId("credit-utilization").textContent();
-      await page.waitForTimeout(250);
-      const b = await page.getByTestId("credit-utilization").textContent();
-      return a === b;
-    }, { timeout: 8000 }).toBe(true);
-    return (await page.getByTestId("credit-utilization").textContent())!;
-  };
+  // Only the arc animates. The percentage is the real value from the first paint.
   await page.goto("/?demo=maya&tab=plan/credit&design=classic");
-  const classic = await settled();
+  const classic = await page.getByTestId("credit-utilization").innerText();
   await page.goto("/?demo=maya&tab=plan/credit&design=next");
   const credit = page.getByTestId("credit-health");
   await expect(credit).toBeVisible();

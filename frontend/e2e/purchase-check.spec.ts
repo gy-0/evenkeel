@@ -11,6 +11,7 @@ test("purchase check preserves exact cents and rejects ambiguous prices", async 
   const price = hero.getByLabel("Total price (USD)");
   await price.fill(((cents - 1) / 100).toFixed(2));
   await expect(hero.getByRole("status")).toContainText("$0.01 would remain");
+  await expect(hero.getByRole("link", { name: /Compare rewards/ })).toHaveAttribute("href", "/cards?c=us#wallet");
   await price.fill(((cents + 1) / 100).toFixed(2));
   await expect(hero.getByRole("status")).toContainText("$0.01 over");
   await price.fill("1.999");

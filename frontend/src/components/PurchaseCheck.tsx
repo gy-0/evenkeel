@@ -18,5 +18,6 @@ export function PurchaseCheck({ s, cur, zh }: { s: SafeToSpend; cur: string; zh:
       <input className="tnum mt-1 block min-h-11 w-full max-w-56 rounded-lg border bg-background px-3 text-base text-foreground" inputMode="decimal" autoComplete="off" placeholder="0.00" value={entry} onChange={e => setEntry(e.target.value)} />
     </label>
     <p role="status" className="mt-2 text-sm leading-relaxed">{!clean ? (zh ? "只试算，不会记账或付款。" : "Try an amount. Nothing is recorded or paid.") : !cents ? (zh ? "请输入正数金额，最多两位小数。" : "Enter a positive price with up to two decimal places.") : remaining >= 0 ? (zh ? `按目前估算，买完后到${when}还有 ${value} 能放心花。` : `After this purchase, an estimated ${value} would remain safe to spend through ${when}.`) : (zh ? `按目前估算，买完后会比到${when}能放心花的额度多用 ${value}。` : `After this purchase, you’d be ${value} over your estimated spending allowance through ${when}.`)}</p>
+    {!!cents && remaining >= 0 && ["USD", "CAD"].includes(cur) && <a className="mt-2 inline-block py-2 text-sm font-medium underline underline-offset-4" href={`${zh ? "/zh" : ""}/cards?c=${cur === "CAD" ? "ca" : "us"}#wallet`} target="_blank" rel="noopener noreferrer">{zh ? "比较已有卡的奖励（新窗口）" : "Compare rewards on cards I own (new tab)"}</a>}
   </details>;
 }

@@ -58,7 +58,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
   ];
 
   const body = (
-    <div className="space-y-10">
+    <div className="space-y-5 sm:space-y-10">
       <p className="kicker">{today()}<span className="px-1.5">·</span>{greeting(zh)}{name ? (zh ? `，${name}` : `, ${name}`) : ""}</p>
 
       {unknown ? (
@@ -67,7 +67,7 @@ export default function Home({ d, safe, onTab, hidden, onAsk, onCategory, onRecu
           <p className="mt-3 text-muted-foreground">{zh ? "银行恢复连接后，这里会显示能放心花多少。" : "Once your bank answers again, what's safe to spend shows here."}</p>
         </div>
       ) : (
-        <div className="-mt-4 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-x-14">
+        <div className="-mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-x-14">
           <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-1"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>
           <div className="order-3 lg:order-none lg:col-span-2 lg:row-start-2">
             <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/track")}

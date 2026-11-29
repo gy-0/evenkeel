@@ -38,7 +38,6 @@ export function UtilizationArc({ value }: { value: number }) {
   const offset = useTransform(p, (f) => LEN * (1 - Math.max(f, 0.008)));
   const kx = useTransform(p, (f) => pt(f)[0]);
   const ky = useTransform(p, (f) => pt(f)[1]);
-  const pctMv = useTransform(p, (f) => `${Math.round(f * 100)}%`);
   return (
     <div className="relative" data-testid="utilization-arc">
       <svg viewBox="0 0 200 112" className="w-full overflow-visible" aria-hidden="true">
@@ -60,7 +59,7 @@ export function UtilizationArc({ value }: { value: number }) {
         {!reduce && <motion.circle r="6.5" fill="var(--background)" stroke={color} strokeWidth="3" cx={kx} cy={ky} style={{ filter: `drop-shadow(0 1px 3px ${color}55)` }} />}
       </svg>
       <div className="absolute inset-x-0 bottom-1 text-center">
-        <motion.p className="figure text-[56px] leading-none" data-testid="credit-utilization">{reduce ? `${Math.round(v * 100)}%` : pctMv}</motion.p>
+        <p className="figure text-[56px] leading-none" data-testid="credit-utilization">{Math.round(value * 100)}%</p>
       </div>
     </div>
   );

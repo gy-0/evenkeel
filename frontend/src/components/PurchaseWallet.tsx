@@ -13,9 +13,9 @@ function cents(input: string) {
 }
 
 export default function PurchaseWallet({ zh, initialCountry }: { zh: boolean; initialCountry: Market }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => window.location.hash === "#wallet");
   const [market, setMarket] = useState(initialCountry);
-  return <details className="surface mt-7 px-5 sm:px-7" onToggle={e => setOpen(e.currentTarget.open)}>
+  return <details id="wallet" open={open} className="surface mt-7 px-5 sm:px-7" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary className="cursor-pointer py-4 font-medium">{zh ? "这笔消费，用我已有的哪张卡？" : "Which of my cards should I use for this purchase?"}</summary>
     {open && <section aria-label={zh ? "比较已有的卡" : "Compare my cards"} className="max-w-2xl space-y-4 pb-6 text-sm">
       <p className="text-muted-foreground">{zh ? "选择至少两张你已有的卡。卡片选择和消费金额只留在此页面，不会保存。" : "Choose at least two cards you already own. Your selections and purchase amount stay on this page and aren’t saved."}</p>

@@ -95,7 +95,7 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
         {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
       </div>
       {/* a quiet row at the foot of the card, the way a settings list opens its detail */}
-      <button type="button" onClick={onOpen} className="group relative -mx-5 -mb-5 mt-5 flex w-[calc(100%+2.5rem)] items-center justify-between border-t border-border px-5 py-3.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground sm:-mx-7 sm:-mb-7 sm:w-[calc(100%+3.5rem)] sm:px-7">
+      <button type="button" onClick={onOpen} className="group relative -mx-5 -mb-5 mt-2 flex w-[calc(100%+2.5rem)] items-center justify-between border-t border-border px-5 py-3.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground sm:-mx-7 sm:-mb-7 sm:w-[calc(100%+3.5rem)] sm:px-7">
         <span>{zh ? "看看怎么算的" : "How it's worked out"}</span>
         <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
       </button>
