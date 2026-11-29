@@ -113,7 +113,7 @@ export default function CardVersus({ lang, pair }: { lang: "en" | "zh"; pair: [s
                 </p>
               </a>
               <div className="mt-3">
-                <ApplyButton cardId={c.id} url={c.apply_url} surface="versus" zh={zh} size="sm" />
+                <ApplyButton cardId={c.id} surface="versus" zh={zh} size="sm" />
               </div>
             </div>
           ))}

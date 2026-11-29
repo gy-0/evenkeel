@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { GoalSpec, Overview, SafeSettings, SafeToSpend } from "@/api";
 import type { CardProfile } from "@/cards";
 import ActionPlanCard from "@/components/ActionPlanCard";
+import CardMoments from "@/components/CardMoments";
 import CardPicks from "@/components/CardPicks";
 import CreditHealth from "@/components/CreditHealth";
 import { PLAN_VIEWS, PageHeader, PageHeaderOverride, SubNav, type PlanView, type Tab } from "@/components/AppShell";
@@ -60,6 +61,7 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
             description={zh
               ? "按你的真实消费逐卡算出的年度价值——开卡奖励、返现、年费，一分不差。看到合适的就去申请，奖励是你的。"
               : "Every card valued on your real spending — welcome offers, rewards, fees, exact to the cent. When one fits, apply and the bonus is yours."} />
+          <CardMoments d={d} zh={zh} />
           <CardPicks d={d} zh={zh} cardProfile={cardProfile} profileKey={profileKey} onCardProfile={onCardProfile} />
         </>
       )}

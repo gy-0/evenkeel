@@ -91,7 +91,7 @@ function CardRow({ c, cur, zh, highlight }: { c: CardPick; cur: string; zh: bool
         </p>
         {blocked.length === 0 && (
           <div className="mt-2 flex justify-end">
-            <ApplyButton cardId={c.id} url={c.apply_url} surface="picks" zh={zh} size="sm" />
+            <ApplyButton cardId={c.id} surface="picks" zh={zh} size="sm" />
           </div>
         )}
       </div>

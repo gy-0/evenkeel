@@ -77,6 +77,9 @@ export type Overview = {
   credit?: CreditHealth;
   /** Card recommendations valued on this household's real spending (backend cards.py); every figure computed by code. */
   card_picks?: CardPicks | null;
+  /** Help-shaped card moments: at most two, server-computed, each justified by cents. */
+  card_moments?: CardMoment[];
+
   /** Each merchant's website and manage link, keyed by merchant name, so a transaction opens with them at once. */
   merchant_sites?: Record<string, { domain: string; website: string; name?: string; manage_url?: string; manage_label?: string; phone?: string; tip?: string }>;
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
@@ -191,6 +194,12 @@ export async function postJson<T>(url: string, body: unknown, method = "POST"): 
 export type SafeSettings = { tax?: { self_employed: boolean; rate_pct: number }; cushion_months?: number };
 
 /** One card's value on the household's real spending: rewards minus fees, in integer cents. */
+export type CardMoment = {
+  kind: "expiring_bonus" | "foregone";
+  card_id: string; card_name: string; value_cents: number; days_left?: number;
+  title_en: string; title_zh: string; detail_en: string; detail_zh: string;
+};
+
 export type CardPick = {
   id: string; name: string; issuer: string; network: string;
   annual_fee_cents: number; fx_fee_pct: number; reward_kind: "cash" | "points" | "hybrid"; credit_tier: string;

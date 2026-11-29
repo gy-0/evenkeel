@@ -146,7 +146,7 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
                     <p className="text-[11px] text-muted-foreground">{zh ? `每年净值${c.annual_fee_cents ? `（已扣年费）` : ""}` : "net per year"}</p>
                     {(c.ineligible?.length ?? 0) === 0 && (
                       <div className="mt-1.5 flex justify-end">
-                        <ApplyButton cardId={c.id} url={c.apply_url} surface="best" zh={zh} size="sm" />
+                        <ApplyButton cardId={c.id} surface="best" zh={zh} size="sm" />
                       </div>
                     )}
                   </div>

@@ -245,7 +245,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                       <p className="figure text-[34px] leading-none">{money(best.value_year1_cents, cur)}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{zh ? "第一年净值" : "first-year net value"}</p>
                       <div className="mt-2.5 flex justify-end">
-                        <ApplyButton cardId={best.id} url={best.apply_url} surface="match-hero" zh={zh} size="sm" />
+                        <ApplyButton cardId={best.id} surface="match-hero" zh={zh} size="sm" />
                       </div>
                     </div>
                   </div>
@@ -275,7 +275,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                         <p className="text-[11px] text-muted-foreground">{zh ? `之后每年 ${money(c.value_annual_cents, cur)}` : `then ${money(c.value_annual_cents, cur)}/yr`}</p>
                         {(c.ineligible?.length ?? 0) === 0 && (
                           <div className="mt-1.5 flex justify-end">
-                            <ApplyButton cardId={c.id} url={c.apply_url} surface="match" zh={zh} size="sm" />
+                            <ApplyButton cardId={c.id} surface="match" zh={zh} size="sm" />
                           </div>
                         )}
                       </div>

@@ -1,4 +1,3 @@
-import { postJson } from "@/api";
 import { track } from "@/analytics";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -9,24 +8,28 @@ import { cn } from "@/lib/utils";
  *  The day a referral or affiliate link lands in the catalogue, nothing here changes — the card's
  *  apply_url simply carries it. */
 
+/** The gateway href: every apply click passes through the server, which records the attribution token
+ *  (the affiliate industry's standard hop) and 302s to the issuer or referral page. Links users share
+ *  keep working forever because the destination logic lives server-side, not baked into the page. */
+export function applyHref(cardId: string, surface: string) {
+  return `/api/cards/go/${cardId}?surface=${surface}`;
+}
+
 export function applyClick(cardId: string, surface: string) {
-  // Fire and forget: the user is leaving either way, and the count must never hold the door.
-  postJson("/api/cards/click", { card_id: cardId, surface }).catch(() => {});
+  // The count is taken server-side by the gateway now; the beacon is just the product analytics copy.
   track("card_apply_clicked", { surface });
 }
 
-export default function ApplyButton({ cardId, url, surface, zh, size = "md", tone = "dark" }: {
+export default function ApplyButton({ cardId, surface, zh, size = "md", tone = "dark" }: {
   cardId: string;
-  url: string | null | undefined;
   surface: string;
   zh: boolean;
   size?: "sm" | "md";
   tone?: "dark" | "light";
 }) {
-  if (!url) return null;
   return (
     <a
-      href={url}
+      href={applyHref(cardId, surface)}
       target="_blank"
       rel="noreferrer"
       onClick={() => applyClick(cardId, surface)}

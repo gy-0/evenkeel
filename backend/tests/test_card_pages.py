@@ -87,3 +87,23 @@ def test_every_public_route_carries_its_own_url_identity(client):
     assert '<meta property="og:url" content="https://plainsight.gaoyuan.work/zh/cards"' in matcher
     best = client.get("/cards/best/groceries").text
     assert '<meta property="og:url" content="https://plainsight.gaoyuan.work/cards/best/groceries"' in best
+
+
+def test_the_gateway_redirects_to_the_catalogue_destination(client):
+    """The hop is the whole point: one server-side function decides where an apply click lands,
+    so shared links keep working when referral relationships change underneath them."""
+    r = client.get("/api/cards/go/chase-sapphire-preferred?surface=test", follow_redirects=False)
+    assert r.status_code == 302
+    assert "chase.com" in r.headers["location"]
+
+
+def test_the_gateway_refuses_unknown_cards(client):
+    assert client.get("/api/cards/go/not-a-card").status_code == 404
+
+
+def test_the_gateway_writes_the_attribution_ledger(client):
+    from plainsight import store
+    before = store.referral_stats(1)["clicks"]
+    client.get("/api/cards/go/amex-gold?surface=detail", follow_redirects=False)
+    after = store.referral_stats(1)["clicks"]
+    assert after == before + 1

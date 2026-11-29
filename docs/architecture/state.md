@@ -18,6 +18,7 @@ storage key exists that this page doesn't list.
 | `ps_usage` | Asks used per member per month (the Plus allowance) | `me` | `me` |
 | `ps_merchant_names` | cached clean display names and domains for unrecognised merchant descriptors (misses cached too) | `enrich` | `enrich` |
 | `ps_funnel` | anonymous daily counts of closed-set product events (no user ids, no amounts) | `app` | `store` |
+| `ps_referral_clicks` | one row per click through the card gateway: token (sub-ID attribution key), card, surface, state machine clicked→approved→payable→paid/forfeited; user_id only when the clicker was signed in | `app` | `store` |
 
 ## Server memory (per serverless instance; lost on a cold start, never shared)
 | What | Owner | Bound |

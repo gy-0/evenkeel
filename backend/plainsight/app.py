@@ -5,6 +5,7 @@ from datetime import timedelta
 import json
 import logging
 import re
+import secrets
 from pathlib import Path
 
 from fastapi import Query, FastAPI, Request
@@ -417,6 +418,32 @@ def card_click(req: CardClick, request: Request):
         return error(404, "not_found", "Unknown card.")
     store.funnel_bump("card_apply_clicked", clock.server_today().isoformat(), req.surface[:40] or "")
     return {"ok": True}
+
+
+@app.get("/api/cards/go/{card_id}")
+def card_go(card_id: str, request: Request, surface: str = ""):
+    """Every apply click passes through here — the affiliate industry's standard hop. Today the redirect
+    target is the issuer's own page (or the card's referral_url when one exists); the day a network program
+    is live, this one function is where sub-ID attribution, interstitials and link management plug in —
+    and every link users already have keeps working. The token riding along in `t` is the ledger key."""
+    known = None
+    for country in ("us", "ca"):
+        for c in cards.cards_for(country):
+            if c["id"] == card_id:
+                known = c
+                break
+        if known:
+            break
+    if not known:
+        return error(404, "not_found", "Unknown card.")
+    dest = known.get("referral_url") or (f"https://{known['domain']}" if known.get("domain") else None)
+    if not dest:
+        return error(404, "not_found", "This card has no public application page on record.")
+    token = secrets.token_urlsafe(9)[:12]
+    sess = _auth.current_user(request)
+    store.referral_record(token, sess["id"] if sess else None, card_id, surface, clock.server_today().isoformat())
+    store.funnel_bump("card_apply_clicked", clock.server_today().isoformat(), surface[:40] or "")
+    return RedirectResponse(dest, status_code=302)
 
 
 @app.get("/api/cards/versus/{a}/{b}")

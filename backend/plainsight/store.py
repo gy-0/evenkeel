@@ -90,6 +90,22 @@ funnel = Table("ps_funnel", meta,
               Column("lang", String(4), primary_key=True),
               Column("count", Integer, nullable=False, default=0))
 
+referral_clicks = Table("ps_referral_clicks", meta,
+    Column("token", String(24), primary_key=True),        # short random, rides along as sub-ID
+    Column("user_id", String(36), index=True),            # nullable: anonymous clicks matter too
+    Column("card_id", String(80), nullable=False),
+    Column("surface", String(40), nullable=False),
+    Column("day", String(10), nullable=False),
+    Column("created_at", Float, nullable=False),
+    # The state machine of a conversion: clicked is what we observe ourselves; approved/payable/paid
+    # arrive by manual reconciliation against network reports until a program API exists.
+    # 'forfeited' marks clicks the network declined or clawed back — the honest cost of the business.
+    Column("state", String(16), nullable=False, default="clicked"),
+    Column("commission_cents", Integer),                  # what the network says this approval is worth
+    Column("rebate_cents", Integer),                      # what the user was promised back, when sharing is live
+    Column("notes", Text),
+)
+
 usage = Table("ps_usage", meta,
     Column("user_id", String(36), primary_key=True),
     Column("month", String(7), primary_key=True),
@@ -180,6 +196,36 @@ def funnel_read(days: int = 30) -> list[dict]:
     rows = all_(select(funnel.c.day, funnel.c.event, funnel.c.lang, funnel.c.count)
                 .where(funnel.c.day >= since).order_by(funnel.c.day.desc(), funnel.c.event))
     return [dict(r._mapping) for r in rows] if rows and isinstance(rows[0], dict) is False else rows
+
+
+def referral_record(token: str, user_id: str | None, card_id: str, surface: str, day: str) -> None:
+    """One row per click through the gateway. The token is the attribution primitive: networks that
+    support sub-IDs get it appended to the destination, and reconciliation later is a lookup, not a guess."""
+    with engine().begin() as c:
+        c.execute(insert(referral_clicks).values(
+            token=token, user_id=user_id, card_id=card_id, surface=surface[:40],
+            day=day, created_at=now(), state="clicked"))
+
+
+def referral_lookup(token: str) -> dict | None:
+    return one(select(referral_clicks).where(referral_clicks.c.token == token))
+
+
+def referral_update(token: str, **fields) -> None:
+    run(update(referral_clicks).where(referral_clicks.c.token == token).values(**fields))
+
+
+def referral_stats(days: int = 30) -> dict:
+    """The pipe's vital signs: clicks by state, and by card, newest first — the conversion evidence."""
+    since = (clock.server_today() - timedelta(days=days)).isoformat()
+    rows = all_(select(referral_clicks.c.card_id, referral_clicks.c.surface, referral_clicks.c.state)
+                .where(referral_clicks.c.day >= since))
+    by_state: dict[str, int] = {}
+    by_card: dict[str, int] = {}
+    for r in rows:
+        by_state[r["state"]] = by_state.get(r["state"], 0) + 1
+        by_card[r["card_id"]] = by_card.get(r["card_id"], 0) + 1
+    return {"clicks": len(rows), "by_state": by_state, "by_card": by_card}
 
 
 def one(stmt):
