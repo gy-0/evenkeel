@@ -40,8 +40,19 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
   const { zh } = useLang();
   const all = d.spending.categories;
   const rest = all.slice(5);
-  const cats = rest.length > 1 ? [...all.slice(0, 5), { id: "_rest", name: "Everything else", cents: rest.reduce((s, c) => s + c.cents, 0), prior_avg_cents: rest.reduce((s, c) => s + c.prior_avg_cents, 0) }] : all;
-  const max = Math.max(1, ...cats.map((c) => Math.max(c.cents, c.prior_avg_cents)));
+  const cats = rest.length > 1 ? [...all.slice(0, 5), { id: "_rest", name: "Everything else", cents: rest.reduce((s, c) => s + c.cents, 0), prior_avg_cents: rest.reduce((s, c) => s + c.prior_avg_cents, 0), prior_to_date_cents: rest.reduce((s, c) => s + (c.prior_to_date_cents ?? 0), 0) }] : all;
+  // The race is "so far vs. a usual month at the same point", not the full month. The server computes
+  // what the prior months had spent by this same day (calendar-accurate: rent on the 1st lands in the
+  // pace whole); a linear pro-rate is the fallback when the field is missing.
+  const now = new Date();
+  const nowMonth = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+  const frac = nowMonth === d.spending.month ? now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() : 1;
+  const paceOf = (c: (typeof cats)[number]) => {
+    if (!c.prior_avg_cents) return null;
+    const v = c.prior_to_date_cents != null && frac < 1 ? c.prior_to_date_cents : Math.round(c.prior_avg_cents * frac);
+    return v > 0 ? v : null;
+  };
+  const max = Math.max(1, ...cats.map((c) => Math.max(c.cents, paceOf(c) ?? 0, Math.round(c.prior_avg_cents * frac))));
   return (
     <Card className="flat" aria-label={zh ? "本月支出" : "This month's spending"}>
       <CardHeader>
@@ -53,7 +64,8 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
         {cats.length === 0 && <p className="text-sm text-muted-foreground">{zh ? "这个月还没有支出。" : "No spending yet this month."}</p>}
         <ul className="-mx-2 space-y-1">
           {cats.map((c) => {
-            const over = c.prior_avg_cents > 0 && c.cents > c.prior_avg_cents * 1.15;
+            const pace = paceOf(c);
+            const over = pace != null && c.cents > pace * 1.15;
             const clickable = !!onCategory && c.id !== "_rest";
             const inner = (
               <>
@@ -66,7 +78,7 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
                 </div>
                 <div className="relative h-1.5 rounded-full bg-muted">
                   <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-warning" : "")} style={{ background: over ? undefined : cats.indexOf(c) < 5 ? `var(--chart-${cats.indexOf(c) + 1})` : "var(--grp-other)", width: `${(c.cents / max) * 100}%` }} />
-                  {c.prior_avg_cents > 0 && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/40" style={{ left: `${(c.prior_avg_cents / max) * 100}%` }} title={zh ? `平时一个月：${money(c.prior_avg_cents, cur)}` : `Usual month: ${money(c.prior_avg_cents, cur)}`} />}
+                  {pace != null && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/40" style={{ left: `${Math.min(100, (pace / max) * 100)}%` }} title={zh ? `平时到今天：${money(pace, cur)}` : `Usual pace by today: ${money(pace, cur)}`} />}
                 </div>
               </>
             );
@@ -83,7 +95,7 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
             );
           })}
         </ul>
-        {cats.length > 0 && <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><span className="inline-block h-3 w-0.5 rounded bg-foreground/40" /> {zh ? "平时一整个月（近 3 个月平均）" : "your usual full month (3-month average)"}</p>}
+        {cats.length > 0 && <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><span className="inline-block h-3 w-0.5 rounded bg-foreground/40" /> {frac < 1 ? (zh ? "平时同进度到今天（近 3 个月平均）" : "your usual spending by this day (3-month average)") : (zh ? "平时一整个月（近 3 个月平均）" : "your usual full month (3-month average)")}</p>}
       </CardContent>
     </Card>
   );

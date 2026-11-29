@@ -73,7 +73,7 @@ export type Overview = {
   // free_cents, cushion_cents and cushion_months mirror cash.safe (kept for older screens).
   cash: { planning_available?: boolean; balance_status?: "complete" | "partial" | "unavailable"; balance_cents: number | null; available_cents: number | null; reserved_cents: number | null; due_30_cents: number; cushion_cents?: number; cushion_months?: number; free_cents?: number | null; safe?: SafeToSpend | null };
   cash_flow: { month: string; income_cents: number; spending_cents: number; net_cents: number; partial: boolean }[];
-  spending: { month: string; total_cents: number; prior_months: string[]; usual_to_date_cents?: number; categories: { id: string; name: string; cents: number; prior_avg_cents: number }[] };
+  spending: { month: string; total_cents: number; prior_months: string[]; usual_to_date_cents?: number; categories: { id: string; name: string; cents: number; prior_avg_cents: number; prior_to_date_cents?: number | null }[] };
   recurring: Recurring[];
   upcoming: Recurring[];
   assumed_bills?: Recurring[];        // fixed essentials seen once in a thin history, projected monthly (estimates)

@@ -259,7 +259,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
       </div>
 
       <div className="grid gap-8 border-t p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-10">
-        <div>
+        <div className="order-2 lg:order-1">
           <SliderRow label={zh ? "每月额外多还" : "Extra monthly payment"} ariaLabel={zh ? "每月额外多还" : "Extra monthly debt payment"}
             value={`+${money(extraDollars * 100, cur)}${zh ? "/月" : "/mo"}`}
             min={0} max={1500} step={50} current={extraDollars} onChange={setExtraDollars} />
@@ -286,7 +286,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
           </dl>
         </div>
 
-        <div className="min-w-0">
+        <div className="order-1 min-w-0 lg:order-2">
           <ChartContainer config={config} className="aspect-auto h-56 w-full">
             <AreaChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
               <defs>
@@ -430,6 +430,13 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
 
   const chipsFade = useScrollFade<HTMLDivElement>();
   if (!sim) return <p>{zh ? "暂无可用于模拟的余额。" : "Balances unavailable for this projection."}</p>;
+  // Where the scenario line crosses zero, the fill below the axis fades into the negative colour: the
+  // "when do you run out" region reads as danger without a word. The zero axis itself is emphasised.
+  const lo = Math.min(0, ...sim.rows.map((r) => Math.min(r.baseline, r.scenario)));
+  const hi = Math.max(0, ...sim.rows.map((r) => Math.max(r.baseline, r.scenario)));
+  const zeroFrac = hi - lo > 0 ? hi / (hi - lo) : 1;
+  const crossesZero = lo < 0 && hi > 0;
+  const negativeOnly = hi <= 0 && lo < 0;
   return (
     <section aria-label={zh ? "人生决策沙盘" : "Life decision sandbox"} className="space-y-6">
       {/* Quick scenario presets */}
@@ -447,8 +454,8 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]">
-        {/* Controls */}
-        <div className="surface p-5 sm:p-6">
+        {/* Controls — the chart answers first on a phone (progressive disclosure: answer, then its knobs). */}
+        <div className="surface order-2 p-5 sm:p-6 lg:order-1">
           <h2 className={TITLE}>{zh ? "调整变量" : "Adjust variables"}</h2>
           <p className="tnum mt-1 text-[13px] text-muted-foreground">{zh ? `起点：月均入 ${money(baseInc, cur)} · 月均出 ${money(baseSpend, cur)}` : `Baseline: ${money(baseInc, cur)}/mo in · ${money(baseSpend, cur)}/mo out`}</p>
           <div className="mt-6 space-y-7">
@@ -466,7 +473,7 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
         </div>
 
         {/* Live 24-month trajectory */}
-        <div className="surface flex min-w-0 flex-col overflow-hidden">
+        <div className="surface order-1 flex min-w-0 flex-col overflow-hidden lg:order-2">
           <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-10 sm:p-6">
             <div className="min-w-0">
               <p className={LABEL}>{zh ? "24 个月后净资产预测" : "24-month net worth projection"}</p>
@@ -499,14 +506,25 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
               <AreaChart data={sim.rows} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
                 <defs>
                   <linearGradient id="life-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--color-scenario)" stopOpacity={0.12} />
-                    <stop offset="100%" stopColor="var(--color-scenario)" stopOpacity={0} />
+                    {negativeOnly ? (<>
+                      <stop offset="0%" stopColor="var(--negative)" stopOpacity={0.1} />
+                      <stop offset="100%" stopColor="var(--negative)" stopOpacity={0.22} />
+                    </>) : (<>
+                      <stop offset="0%" stopColor="var(--color-scenario)" stopOpacity={0.12} />
+                      {crossesZero ? (<>
+                        <stop offset={zeroFrac} stopColor="var(--color-scenario)" stopOpacity={0} />
+                        <stop offset={zeroFrac} stopColor="var(--negative)" stopOpacity={0.1} />
+                        <stop offset="100%" stopColor="var(--negative)" stopOpacity={0.22} />
+                      </>) : (
+                        <stop offset="100%" stopColor="var(--color-scenario)" stopOpacity={0} />
+                      )}
+                    </>)}
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={2} tickFormatter={axisMonth} />
                 <YAxis width={58} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, cur)} />
-                <ReferenceLine y={0} stroke="var(--border)" />
+                <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.35} strokeWidth={1.5} />
                 {moneyTooltip(config, cur)}
                 <Area dataKey="baseline" type="monotone" stroke="var(--color-baseline)" strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="4 4" fill="none" isAnimationActive={false} />
                 <Area dataKey="scenario" type="monotone" stroke="var(--color-scenario)" strokeWidth={2} fill="url(#life-fill)" isAnimationActive={false} />
