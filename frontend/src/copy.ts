@@ -4,6 +4,18 @@ import { BRAND } from "@/brand";
 export type Lang = "en" | "zh";
 
 const en = {
+  closeSample: {
+    "label": "Synthetic household · Maya",
+    "heading": "What counted in July?",
+    "payment": "Credit card payment",
+    "paymentNote": "The purchases already count when they post. Paying the card settles the balance without adding to spending.",
+    "refund": "Amazon refund",
+    "refundNote": "Amazon returned money from a purchase. The deposit is an “other credit” rather than pay for work.",
+    "income": "Earned income",
+    "spend": "Spending",
+    "outcome": "Download the sample ZIP for a printable worksheet, account totals and the underlying transactions as CSV.",
+    "open": "Open Maya’s latest sample month"
+  },
   preview: {
     label: "Example statement", date: "November 18",
     accounts: "Account balances", ledger: "Transaction ledger", all: "All banks", filter: "Filter transactions by bank",
@@ -84,6 +96,18 @@ const en = {
 };
 
 const zh: typeof en = {
+  closeSample: {
+    "label": "合成家庭样本 · Maya",
+    "heading": "七月的收支怎么算？",
+    "payment": "信用卡还款",
+    "paymentNote": "刷卡消费在入账时已经计入支出。还款是偿还欠款，不再算一笔消费。",
+    "refund": "亚马逊退款",
+    "refundNote": "这笔入账是商家退回的购物款。月结把它列为「其他入账」，不计入劳动收入。",
+    "income": "劳动收入",
+    "spend": "支出",
+    "outcome": "示例 ZIP 包含可打印的月结核对表，以及各账户汇总和逐笔交易的 CSV 文件。",
+    "open": "打开 Maya 最近一期的示例月结单"
+  },
   preview: {
     label: "示例对账单", date: "11 月 18 日",
     accounts: "账户余额", ledger: "交易明细", all: "所有银行", filter: "按银行筛选交易",
