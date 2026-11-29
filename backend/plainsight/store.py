@@ -16,6 +16,7 @@ from functools import lru_cache
 from sqlalchemy import (JSON, Boolean, Column, Float, Integer, LargeBinary, MetaData, String, Table, Text, create_engine,
                         delete, insert, select, update)
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 
 from . import clock
 from sqlalchemy.pool import NullPool
@@ -125,9 +126,14 @@ def configured() -> bool:
 
 @lru_cache(maxsize=4)
 def _engine(u: str) -> Engine:
-    # Serverless functions are short-lived: no pool, one connection per request.
+    # Serverless functions are short-lived: no pool, one connection per request. Instances race on a fresh table:
+    # one wins the CREATE, the losers get a duplicate-key violation from the system catalogue — which is fine,
+    # the table exists, so the race is treated as a success it always was.
     e = create_engine(u, poolclass=NullPool, future=True)
-    meta.create_all(e)
+    try:
+        meta.create_all(e)
+    except IntegrityError:
+        pass
     return e
 
 
