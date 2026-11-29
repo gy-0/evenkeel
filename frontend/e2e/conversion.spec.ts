@@ -6,7 +6,7 @@ import { virtualAuthenticator } from "./fresh";
 test("the demo reveal offers linking your own bank; the signup dialog opens", async ({ page }) => {
   await page.goto("/");
   await page.getByText(/Maya/).first().click();
-  await expect(page.getByTestId("reveal-figure")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("reveal-position")).toBeVisible({ timeout: 20_000 });
   const cta = page.getByRole("button", { name: "Link my bank and see my own number" });
   await expect(cta).toBeVisible();
   await cta.click();
@@ -16,7 +16,7 @@ test("the demo reveal offers linking your own bank; the signup dialog opens", as
 test("the reveal still leads with today: the primary button is See today", async ({ page }) => {
   await page.goto("/");
   await page.getByText(/Maya/).first().click();
-  await expect(page.getByTestId("reveal-figure")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("reveal-position")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "See today" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible({ timeout: 10_000 });
 });

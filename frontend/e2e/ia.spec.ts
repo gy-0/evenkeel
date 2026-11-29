@@ -164,7 +164,10 @@ test("on the first days of a month, Today offers last month in review", async ({
 test("the reveal's one question turns on taxes and the number follows", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button").filter({ hasText: "Maya" }).first().click();
-  const dialog = page.getByRole("dialog").filter({ hasText: "you can safely spend" });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Your accounts at a glance" })).toBeVisible();
+  await expect(dialog.getByTestId("reveal-question")).toBeHidden();
+  await dialog.getByRole("button", { name: "Cash planning", exact: true }).click();
   await expect(dialog.getByTestId("reveal-question")).toBeVisible();
   const sent = page.waitForRequest((r) => r.url().endsWith("/api/overview") && !!r.postDataJSON()?.tax);
   await dialog.getByRole("button", { name: "Yes, I do" }).click();
