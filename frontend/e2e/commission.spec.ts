@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+import { SITE } from "../src/brand";
+import type { Overview } from "../src/api";
+
+for (const zh of [false, true]) {
+  test(`Plan compares ongoing net value and copies only a public invitation (${zh ? "ZH" : "EN"})`, async ({ page }) => {
+    await page.addInitScript(zh => {
+      localStorage.setItem("plainsight.lang", zh ? "zh" : "en");
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async (s: string) => { document.documentElement.dataset.invitation = s; } } });
+    }, zh);
+    let ongoingId = "";
+    await page.route("**/api/overview", async route => {
+      const response = await route.fetch();
+      const data: Overview = await response.json();
+      const picks = data.card_picks!;
+      // Deliberately use a different winner than the first-year leader.
+      const ongoing = picks.cards[1];
+      ongoingId = ongoing.id;
+      ongoing.ineligible = [];
+      ongoing.name = "Ongoing test card";
+      ongoing.value_annual_cents = 32100;
+      picks.best_ongoing = ongoing.id;
+      picks.foregone_annual_cents = 12300;
+      await route.fulfill({ response, json: data });
+    });
+    await page.goto("/?demo=maya&tab=plan&view=now&b=4678&ref=private");
+    const comparison = page.getByTestId("ongoing-comparison");
+    await expect(comparison).toContainText("Ongoing test card");
+    await expect(comparison).toContainText("$321");
+    await expect(comparison).toContainText("$123");
+    await expect(comparison).toContainText("1%");
+    await expect(comparison).toContainText(zh ? "可能获得佣金" : "may earn a commission");
+    await expect(comparison).toContainText(zh ? "不代表获批" : "does not submit an application");
+    await expect(comparison.getByRole("link")).toHaveAttribute("href", `/api/cards/go/${ongoingId}?surface=picks_ongoing`);
+    await page.getByRole("button", { name: zh ? "复制邀请" : "Copy invitation" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-invitation", zh
+      ? "按自己的日常消费比较信用卡：" + SITE + "/zh/cards"
+      : "Compare cards for your own everyday spending: " + SITE + "/cards");
+  });
+}

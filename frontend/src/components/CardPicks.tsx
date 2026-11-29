@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BRAND, SITE } from "@/brand";
 import { track } from "@/analytics";
 import { ArrowUpRight, BadgeCheck, ChevronDown, Plane, Sparkles } from "lucide-react";
 import type { CardPick, Overview } from "@/api";
@@ -10,8 +11,7 @@ import { money } from "@/format";
 import { cn } from "@/lib/utils";
 
 /** Card recommendations valued on the household's real spending. Every figure comes from the server's arithmetic
- *  on their transactions; this component only lays it out. No affiliate links: applying happens on the issuer's
- *  own site, which the card links to. */
+ *  on their transactions; applications use the existing issuer/referral gateway. */
 
 const TIER_LABEL: Record<string, { en: string; zh: string }> = {
   excellent: { en: "Excellent credit", zh: "信用极好" },
@@ -22,6 +22,30 @@ const TIER_LABEL: Record<string, { en: string; zh: string }> = {
   secured: { en: "Secured", zh: "押金卡" },
   student: { en: "Student", zh: "学生卡" },
 };
+
+function ApplicationNote({ zh }: { zh: boolean }) {
+  return <p className="text-xs leading-relaxed text-muted-foreground">{zh
+    ? "通过推荐链接申请并获批后，" + BRAND + " 可能获得佣金。点开链接不会提交申请，也不代表获批。"
+    : BRAND + " may earn a commission if you’re approved through a referral link. Opening a link does not submit an application or mean you’re approved."}</p>;
+}
+
+function MatcherInvite({ zh }: { zh: boolean }) {
+  const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
+  // Never derive an invitation from the location: matcher queries can contain spend or debt.
+  const url = SITE + (zh ? "/zh/cards" : "/cards");
+  const text = (zh ? "按自己的日常消费比较信用卡：" : "Compare cards for your own everyday spending: ") + url;
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setState("copied"); }
+    catch { setState("manual"); }
+  }
+  return <aside className="mt-5 border-t pt-4 text-sm">
+    <p className="font-medium">{zh ? "邀请朋友自己配卡" : "Invite a friend to find their own card"}</p>
+    <p className="mt-1 text-xs text-muted-foreground">{zh ? "只分享公开配卡工具，不含推荐码、你的消费或配卡结果。" : "Share the public matcher without a referral code, your spending or your results."}</p>
+    <button type="button" onClick={copy} className="mt-2 rounded-full border px-3 py-1.5 font-medium">{zh ? "复制邀请" : "Copy invitation"}</button>
+    <span role="status" className="ml-2 text-xs">{state === "copied" ? (zh ? "已复制" : "Copied") : state === "manual" ? (zh ? "请手动复制下方邀请。" : "Copy the invitation below.") : ""}</span>
+    {state === "manual" && <p className="mt-2 select-all break-words">{text}</p>}
+  </aside>;
+}
 
 function CardRow({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: string; zh: boolean; highlight?: boolean; maxYear1?: number }) {
   const year1 = c.value_year1_cents;
@@ -34,7 +58,7 @@ function CardRow({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: st
           <p className="text-[15px] font-medium leading-tight">{c.name}</p>
           {highlight && !blocked.length && (
             <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-1.5 py-0.5 text-[10px] font-semibold text-background">
-              <BadgeCheck className="size-2.5" />{zh ? "最划算" : "best value"}
+              <BadgeCheck className="size-2.5" />{zh ? "首年最划算" : "first-year best value"}
             </span>
           )}
           {blocked.includes("income") && c.min_income_cents && (
@@ -118,6 +142,8 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
   const cur = d.currency;
   const L = (en: string, cn_: string) => (zh ? cn_ : en);
   const best = picks.cards[0];
+  const ongoing = picks.cards.find(c => c.id === picks.best_ongoing);
+  const gain = picks.foregone_annual_cents;
   const interest = (d.credit?.interest_ytd_cents ?? 0) > 0;
   const market = picks.country === "ca" ? "Canada" : "the US";
   void profileKey;
@@ -141,19 +167,6 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
           </p>
         </div>
 
-        {(picks.foregone_annual_cents ?? 0) > 2500 && (
-          <div className="surface mb-4 flex items-center gap-4 px-5 py-4">
-            {/* money being left on the table is the one thing here worth a small amber emphasis — it is a
-                quiet loss happening right now, and the whole section exists to stop it */}
-            <p className="tnum figure shrink-0 text-[30px] leading-none text-[var(--warning)]">{money(picks.foregone_annual_cents!, cur)}</p>
-            <p className="text-[13px] leading-snug text-muted-foreground">
-              {L(
-                "a year, left on the table by a plain 1% card on this exact spending",
-                "——如果只用普通的 1% 返现卡，同样的消费每年就少拿这些")}
-            </p>
-          </div>
-        )}
-
         {interest && picks.bt_pick && (
           <div className="surface mb-4 overflow-hidden" data-testid="bt-pick">
             <div className="px-5 py-4">
@@ -175,13 +188,14 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
               </div>
               <p className="mt-2.5 text-[13px] leading-snug">
                 {zh
-                  ? `把欠款转到 ${picks.bt_pick.name}：0% 利息 ${picks.bt_pick.intro_months} 个月，利息立刻停下，欠款按自己的节奏还。新消费照常刷下面的卡、每月全额还清即可。`
-                  : `Move the balance to the ${picks.bt_pick.name}: 0% interest for ${picks.bt_pick.intro_months} months — the interest stops today and the balance shrinks on your schedule. The picks below still earn on new spending you clear each month.`}
+                  ? `把欠款转到 ${picks.bt_pick.name}：0% 利息 ${picks.bt_pick.intro_months} 个月，是否获批及适用的转账条款以发卡行为准。新消费照常刷下面的卡、每月全额还清即可。`
+                  : `Move the balance to the ${picks.bt_pick.name}: 0% interest for ${picks.bt_pick.intro_months} months, subject to approval and the issuer’s transfer terms. The picks below still earn on new spending you clear each month.`}
               </p>
               {picks.bt_pick.note && (
                 <p className="mt-1 text-[12px] text-muted-foreground">{picks.bt_pick.note}</p>
               )}
               <div className="mt-3">
+                <ApplicationNote zh={zh} />
                 <ApplyButton cardId={picks.bt_pick.id} surface="bt_pick" zh={zh} />
               </div>
             </div>
@@ -192,6 +206,22 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
             {L("You paid card interest this year — a 0% intro-APR balance-transfer card stops the interest while you pay the balance down, and the picks below still earn on new spending you clear each month.",
                "你今年付过信用卡利息——0% 余额转账卡能让利息立刻停下，欠款慢慢还；下面的卡照常为你的日常新消费赚钱（每月全额还清即可）。")}
           </p>
+        )}
+
+        {ongoing && !ongoing.ineligible?.length && gain != null && (
+          <div className="surface mb-4 px-5 py-4" data-testid="ongoing-comparison">
+            <p className="text-sm font-medium">{ongoing.name}</p>
+            <p className="mt-1 text-[15px]">{L(
+              "Estimated yearly rewards after fees: " + money(ongoing.value_annual_cents, cur),
+              "预计每年扣除年费后的奖励：" + money(ongoing.value_annual_cents, cur))}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{gain > 0
+              ? L("About " + money(gain, cur) + " more per year than a flat 1% card, excluding welcome bonuses.", "不含开卡奖励，比固定 1% 返现卡每年约多 " + money(gain, cur) + "。")
+              : L("Without welcome bonuses, this does not beat a flat 1% card.", "不含开卡奖励，这张卡的净收益没有超过固定 1% 返现卡。")}</p>
+            {gain > 0 && <div className="mt-3 space-y-2">
+              <ApplicationNote zh={zh} />
+              <ApplyButton cardId={ongoing.id} surface="picks_ongoing" zh={zh} />
+            </div>}
+          </div>
         )}
 
         {onCardProfile && (
@@ -216,6 +246,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
           </div>
         )}
 
+        <div className="mb-2"><ApplicationNote zh={zh} /></div>
         <ul className="surface divide-y divide-border overflow-hidden">
           {(showAll ? picks.cards : picks.cards.slice(0, 4)).map((c) => (
             <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents), 1)} />
@@ -266,6 +297,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
             </a>
           )}
         </p>
+        <MatcherInvite zh={zh} />
       </section>
     </BlurFade>
   );
