@@ -27,7 +27,7 @@ async function forecast(page: Page, rows: Forecast["days"]) {
 test("inspect the first closing low, all events and the opening balance by keyboard", async ({ page }) => {
   await forecast(page, days);
   const region = page.getByRole("region", { name: "Cash forecast", exact: true });
-  const low = region.getByRole("button", { name: /Inspect lowest projected balance/ });
+  const low = region.getByRole("button", { name: /Lowest projected balance/ });
   await expect(low).toContainText("$190.01");
   await low.focus();
   await page.keyboard.press("Enter");

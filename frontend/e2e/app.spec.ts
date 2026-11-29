@@ -436,11 +436,12 @@ test("goal caps, month spending bars and upcoming bills work interactively", asy
   await clear.click();
   await expect(clear).toHaveCount(0);
 
-  // An upcoming bill on Today opens its detail sheet directly
+  // An upcoming bill on Today opens its detail sheet through its buoy and the day's rows
   await nav(page, "Today").click();
   await openCashPlanning(page);
   const ribbon = page.getByRole("region", { name: "The next two weeks" });
-  await ribbon.getByRole("button", { name: /Riverside/ }).first().click();
+  await ribbon.locator('[data-buoy][aria-label*="Riverside"]').first().click();
+  await ribbon.locator('[aria-live="polite"]').getByRole("button", { name: /Riverside/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Why Plainsight counts it");
 });
 
