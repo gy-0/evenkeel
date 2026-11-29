@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowUpRight, BadgeCheck, Plane, ShieldAlert } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Plane, ShieldAlert } from "lucide-react";
 import { getJson } from "@/api";
 import { BRAND } from "@/brand";
-import { Brand } from "@/components/Brand";
+import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { money } from "@/format";
-import { cn } from "@/lib/utils";
 
 /** One card's public terms, laid out honestly: what it earns, what it costs, the caps and traps
  *  the marketing page mentions in footnote 12. The answer to "is it right for me" is never generic —
@@ -48,7 +47,6 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
   }, [cardId]);
 
   const cur = t?.country === "ca" ? "CAD" : "USD";
-  const home = zh ? "/zh" : "/";
   const matcher = zh ? "/zh/cards" : "/cards";
 
   if (missing) {
@@ -67,18 +65,8 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
   const topRate = earns[0]?.rate_pct ?? t.base_rate_pct;
 
   return (
-    <div className={cn("min-h-dvh bg-background text-foreground", zh && "lang-zh")}>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-5 sm:px-8">
-          <a href={home} aria-label={BRAND}><Brand /></a>
-          <div className="flex items-center gap-4 text-sm">
-            <a href={zh ? `/cards/${t.id}` : `/zh/cards/${t.id}`} className="text-muted-foreground hover:text-foreground">{zh ? "EN" : "中文"}</a>
-            <a href={matcher} className="flex items-center gap-1 text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{zh ? "匹配器" : "Matcher"}</a>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-4xl px-5 pb-24 sm:px-8">
+    <CardShell zh={zh} langLink={zh ? `/cards/${t.id}` : `/zh/cards/${t.id}`}>
+      <div className="pt-10 sm:pt-14">
         <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="pt-10 sm:pt-14">
           <div className="flex items-start gap-4">
             <MerchantLogo name={t.issuer} logo={t.logo} size="xl" />
@@ -161,6 +149,20 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
           </section>
         )}
 
+        {earns.length > 0 && (
+          <p className="mt-8 text-sm text-muted-foreground">
+            {zh ? "对比：" : "Compare: "}
+            {earns.slice(0, 3).map((e, i) => (
+              <span key={e.bucket}>
+                {i > 0 && " · "}
+                <a href={`${zh ? "/zh" : ""}/cards/best/${e.bucket}`} className="underline decoration-foreground/25 underline-offset-2 hover:text-foreground">
+                  {zh ? `${BUCKET_LABEL[e.bucket]?.zh ?? e.bucket}最划算的卡` : `best for ${BUCKET_LABEL[e.bucket]?.en ?? e.bucket}`}
+                </a>
+              </span>
+            ))}
+          </p>
+        )}
+
         {t.fx_fee_pct === 0 && (
           <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
             <Plane className="size-4" />{zh ? "境外消费不收额外手续费，适合旅行。" : "No extra fee on foreign spending — travel-friendly."}
@@ -194,7 +196,7 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
             ? `条款为发卡方公开信息，截至我们最近一次核对。数字按公开规则计算，不构成申请建议；最终条款以发行方为准。${BRAND} 是只读应用，无法替你申请任何卡。`
             : `Terms are the issuer's public information as of our last check. Figures follow published rules and are no application advice; the issuer's own terms govern. ${BRAND} is read-only and cannot apply for anything.`}
         </p>
-      </main>
-    </div>
+      </div>
+    </CardShell>
   );
 }

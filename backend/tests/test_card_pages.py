@@ -30,3 +30,16 @@ def test_ampersand_names_do_not_break_the_tag(client):
     # escaping is structural: whatever the catalogue names a card, the meta tag stays well-formed
     r = client.get("/cards")
     assert 'content="' in r.text
+
+
+def test_best_pages_are_pages_and_junk_buckets_are_404(client):
+    assert client.get("/cards/best").status_code == 200
+    assert client.get("/cards/best/groceries").status_code == 200
+    assert client.get("/zh/cards/best/groceries").status_code == 200
+    assert client.get("/cards/best/not-a-bucket").status_code == 404
+
+
+def test_best_page_meta_is_honest_about_the_method(client):
+    r = client.get("/cards/best/groceries")
+    assert "Best credit card for groceries" in r.text
+    assert "no placement fees" in r.text.lower() or "placement" in r.text

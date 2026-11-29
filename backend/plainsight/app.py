@@ -561,7 +561,15 @@ if STATIC.exists():
         # a made-up slug is an honest 404 for people and crawlers alike.
         m = re.fullmatch(r"(zh/)?cards/([a-z0-9-]+)", p)
         detail = None
-        if m:
+        best_bucket = None
+        bm = re.fullmatch(r"(zh/)?cards/best(?:/([a-z]+))?", p)
+        if bm:
+            # /cards/best is the index of comparisons; /cards/best/groceries is one — both real pages,
+            # and a bucket the catalogue doesn't know is an honest 404 like an unknown card.
+            best_bucket = bm.group(2)
+            is_page = best_bucket is None or best_bucket in cards.BUCKET_NAMES
+            m = None
+        elif m:
             slug = m.group(2)
             detail = next((c for country in ("us", "ca") for c in cards.cards_for(country) if c["id"] == slug), None)
             is_page = detail is not None
@@ -579,6 +587,17 @@ if STATIC.exists():
             en_desc = (f"{'No annual fee' if not fee else '$' + str(fee // 100) + ' annual fee'}. "
                        f"The rates, caps and fine print, laid out honestly — and whether it fits your spending.")
             title, desc = (zh_title, zh_desc) if zh_page else (en_title, en_desc)
+            html = _meta(html, title, desc)
+        elif bm:
+            zh_page = bool(bm.group(1))
+            if best_bucket:
+                en_name = cards.BUCKET_NAMES[best_bucket]
+                zh_name = cards.BUCKET_NAMES_ZH[best_bucket]
+                title, desc = ((f"{zh_name}最划算的信用卡", f"按你的{zh_name}消费，哪张卡每年带回最多？用真实卡片的完整规则算，不收银行推荐费。") if zh_page else
+                               (f"Best credit card for {en_name}", f"Which card pays you most on {en_name}? Computed with every card's full rules — no placement fees, no sponsored order."))
+            else:
+                title, desc = (("各类消费最划算的信用卡", "买菜、吃饭、加油、旅行……每一类消费，哪张卡最划算？用真实规则算出来。") if zh_page else
+                               ("Best credit cards by spending category", "Groceries, dining, gas, travel — which card pays most for each, computed with the cards' full rules."))
             html = _meta(html, title, desc)
         elif p in ("cards", "zh/cards"):
             zh_page = p.startswith("zh")
