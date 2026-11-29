@@ -43,3 +43,19 @@ def test_best_page_meta_is_honest_about_the_method(client):
     r = client.get("/cards/best/groceries")
     assert "Best credit card for groceries" in r.text
     assert "no placement fees" in r.text.lower() or "placement" in r.text
+
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_the_sitemap_covers_every_card():
+    """The sitemap is a promise to crawlers: every card in the catalogue must have its page listed, in both languages."""
+    import re
+    from plainsight import cards as cards_module
+    xml = (ROOT / "frontend" / "public" / "sitemap.xml").read_text()
+    listed = set(re.findall(r"/cards/([a-z0-9-]+)<", xml))
+    for country in ("us", "ca"):
+        for c in cards_module.cards_for(country):
+            assert c["id"] in listed, f"{c['id']} missing from sitemap"
