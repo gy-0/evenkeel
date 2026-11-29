@@ -11,6 +11,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { compact, money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useScrollFade } from "@/useScrollFade";
 
 type Strategy = "avalanche" | "snowball";
 
@@ -414,10 +415,11 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
   } satisfies ChartConfig;
   const changed = incomePct !== 0 || fixedDelta !== 0 || oneTime !== 0 || gapMonths !== 0 || trimFlexPct !== 0;
 
+  const chipsFade = useScrollFade<HTMLDivElement>();
   return (
     <section aria-label={zh ? "人生决策沙盘" : "Life decision sandbox"} className="space-y-6">
       {/* Quick scenario presets */}
-      <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+      <div ref={chipsFade.ref} className={cn("-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden", chipsFade.fadeClass)}>
         {presets.map((p) => (
           <button key={p.label} type="button" aria-pressed={isOn(p.v)} onClick={() => apply(p.v)} className={pill(isOn(p.v))}>
             {p.label}

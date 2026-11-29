@@ -8,6 +8,7 @@ import { getAppLang, useAppLang, useLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useScrollFade } from "@/useScrollFade";
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 import { ProgressiveBlur } from "@/components/fx/ProgressiveBlur";
 import { Brand } from "./Brand";
@@ -274,8 +275,9 @@ export function SubNav<T extends string>({ label, items, value, onChange }: { la
   // Highlight the tapped section at once; the section itself follows a moment later in a transition.
   const [picked, setPicked] = useState(value);
   useEffect(() => setPicked(value), [value]);
+  const { ref, fadeClass } = useScrollFade<HTMLElement>();
   return (
-    <nav aria-label={label} className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+    <nav ref={ref} aria-label={label} className={cn("-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden", fadeClass)}>
       <ul className="inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
         {items.map((it) => {
           const on = it.id === picked;

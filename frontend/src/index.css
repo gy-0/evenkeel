@@ -212,6 +212,12 @@
 .ask-glow:focus-within::after { opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .ask-glow::before, .ask-glow::after { animation: none; } }
 
+/* Horizontal scrollers hide their scrollbar; the edge fades are the only sign more content exists.
+   Which edges fade follows the scroll position (utilities combined by useScrollFade). */
+.fade-r { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
+.fade-l { mask-image: linear-gradient(to left, black calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to left, black calc(100% - 28px), transparent); }
+.fade-l.fade-r { mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent); }
+
 /* ---- Motion and elevation, taken from how Stripe and Plaid build theirs ----
    Stripe's workhorse curve is cubic-bezier(.25,1,.5,1) at 300ms; Plaid's primary is a soft spring,
    cubic-bezier(.23,1.2,.32,1) at 350ms. Every animation below stops under prefers-reduced-motion. */
