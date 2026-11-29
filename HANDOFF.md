@@ -51,6 +51,15 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 
 **Carried over (next session)**: MoneyDrain visceral component (audit item 4/5), SpendingCard mini-bars, buoy MorphingDialog, per-pixel drain tide, Dodo production checkout + affiliate registrations (owner sitting, needs legal name/address/DOB/SIN for W-8BEN + payout banking, 1–2h, agent can drive the browser). Ports 19995/19740 occasionally have stale playwright servers — kill strays before new runs.
 
+
+### Shipped at 07:40 (live, dpl_uwDsc87tESa7rwcvRpBSXwLPiYAg)
+
+- **MoneyDrain draws the leak as time** (`0bfd4f0`, subagent moneydrain): audit component 3. 365-day sparse axis with month-end ticks and a today line; interest/price-rise/bank-fee rows grow by day, solid = leaked so far this year, faded = the rest of the year's leak; a weighted combined bar on top. Real-thing equivalences are template strings with cents-computed counts ("≈ 5 tanks of gas"). Cent-precision per-day ("8¢/day" beats rounding $30/yr to $0). Frontend-only derivation from the already-annualized estimates — assumption documented in the component.
+- **The spending race tick races today, not the full month** (`3771332`, subagent spendrace): audit P1. The pace tick now uses the server's calendar-exact `prior_to_date_cents` (falling back to linear pro-rating) — a $5k first week finally lights warning instead of hiding behind the full-month average. Legend: "your usual spending by this day". On the month's last day the wording reverts to "usual full month" because pace IS the month — honest either way.
+- **Mobile what-if/debt charts answer first** (same commit): phones see the 24-month answer and the zero-crossing negative mist before the sliders (visual reorder only); the scenario fill splits at zero — negative territory carries --negative mist; zero axis strengthened.
+
+**The visual audit's P0s are now all shipped.** Remaining: buoy MorphingDialog, per-pixel drain tide, CardPicks value bar + fee-gap line (P2), FlowCompare unification (P2), Goals ring/bar split (P3), Dodo + affiliate registrations (owner sitting).
+
 ### Shipped in `dfb704a` (committed, awaiting deploy)
 
 - **Reason lines carry their cap**: "your groceries spending earns 6%, up to $500/month" — the headline rate ends at the cap and the sentence now says so, both languages. `value_card`'s by_bucket rows carry `cap_annual_cents` when the household's pace runs past it.
