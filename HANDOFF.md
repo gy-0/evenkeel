@@ -16,6 +16,38 @@ Keep checking balances and exporting the ordinary transaction CSV free. The paid
 
 Release check: after tests and before promoting, run `python3 scripts/verify_close.py <deployment-origin>` and open the pricing sample link on mobile. Check both currencies, download, and confirm anonymous member endpoints deny access. The funnels in `docs/plans/operator-funnel.md` distinguish demo and member work; neither intent nor a download establishes revenue. A real household completing its second month, a paid invoice, and reconciliation against the provider's ledger are stronger evidence than test counts. Do not seed production with synthetic conversions. User is registering affiliates separately. Do not enable checkout without verifiable webhooks or touch production secrets.
 
+## Handoff (2026-11-30, 04:30): close-place redesign batch — read this first, successor agent
+
+**Everything is committed, pushed and live** on `origin/main` (tip `afa6ffd`; the `design/core-journey` batch fast-forwarded onto it). Production deployed via `vercel promote` of the exact validated revision. Tests: **backend 904 passed + 4 skipped**, **frontend e2e 302 passed** — including onboarding-progress (4 tests), notice-overflow and manage-billing. Parallel e2e lanes: `PW_BASE_PORT` picks each worktree's port pair; see `docs/parallel-e2e.md`.
+
+### Shipped tonight (2026-11-30, 03:15–04:07), newest first
+
+- **Copy fix** (`d386379`): first-link copy says history is still filling in instead of contradicting the count.
+- **Odometer count-up reveal restored** (`d86d800`): the settling count-up is back, first-link progress stays honest.
+- **First-link onboarding reveal** (`466a5fa`): after the first bank connect the product shows what data is already available and opens the existing ledger.
+- **Notice overflow fix** (`0221983`): long bank error text wraps inside narrow viewports; pinned by `e2e/notice-overflow.spec.ts`.
+- **Merchant logo restoration** (`a44108d`): full-colour merchant and bank marks are back in the ledger and transaction detail — repairing a regression where design agents had stripped the logos/greyscaled them. Now banned by the new AGENTS.md rule below.
+- **Phone-fit fixes** (`4d94b66`): bank rows fit phones; a test pins that already-gated members are never sold a second checkout.
+- **Redesign batch** (`a1f849b`, `17386e1`, `66d546f`, `ff279e8`, all 03:16): statement-check surface, ledger (recent transactions lead, honest bank timing) and transaction detail (bank identity, posting status forward) redesigned; billing management entry in Settings — recoverable subscriptions open billing management, not checkout (`e2e/manage-billing.spec.ts`).
+- **Close-place memory** (`1ff5c9e`, `e6c33ff`): navigating Transactions and back keeps the close month and step (`e2e/close-place.spec.ts`); the free month-scoped ledger CSV export link opens inside the app without leaving the active close session.
+- Backend (`75d52eb`): Plus access projected from ordered Dodo subscription snapshots; see `docs/plans/paid-lifecycle.md`.
+
+### Production acceptance gates
+
+`python3 scripts/verify_close.py <deployment-origin>` and `node scripts/audit-release.cjs --strict-return`. The audit drives the demo transaction-to-close flow and pins month memory return — Transactions→Months round trip keeps month and step, else exit 1 — and the October sample ZIP at exactly 6,208 bytes (see `docs/plans/month-close-acceptance.md`).
+
+### New AGENTS.md rule (owner enforced, `afa6ffd`)
+
+Never strip crafted visual identity in redesigns: merchant/bank logos and brand colours, the Odometer count-up and staged reveal motion, the Ask orb, the display figure type. Before shipping any visual change, screenshot before/after in **both languages at 375px and desktop**. Removing logos, colour or motion without the owner's explicit request is a release-blocking regression.
+
+### Pending / unstarted
+
+- **Dodo production checkout stays disabled** — no real payments until the owner verifies keys, products, webhook subscription and lifecycle replay per `docs/plans/paid-lifecycle.md`.
+- **Concurrent first-activation checkout race**: the server guard does not deduplicate two initial checkouts completed before either activation webhook; reconcile overlapping subscriptions before launch (same doc).
+- **kill-ai-slop scan of `frontend/src` triaged**: most hits are false positives (functional strikethroughs, the `kicker` utility, motion masks). Genuine candidates: the TextShimmer gradient-clip headline fx, Activity page stat-chips redundancy, type-hierarchy spread. No changes made.
+
+---
+
 ## Historical handoff (2026-11-30, 01:20): latest state — read this first, successor agent
 
 **Everything is committed, pushed to `main` and deployed** (CLI deploy, `vercel deploy --prod --yes` — the GitHub
