@@ -1,5 +1,11 @@
 """A close filing targets one visible posted row, not every transaction with its provider ID."""
+import hashlib
 import io
+import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+from fastapi.testclient import TestClient
 from datetime import date
 from zipfile import ZipFile
 
@@ -78,3 +84,45 @@ def test_changed_row_and_outside_history_cannot_be_filed(client,monkeypatch):
     monkeypatch.setattr(clock,'today',lambda:date(2027,11,30))
     assert client.post(PATH+'/filing',json=req).status_code==409
     assert not get()['rows']
+
+
+def test_two_signed_in_devices_race_then_bank_changes_status_and_member_unlinks(client, monkeypatch):
+    monkeypatch.setattr(clock, 'today', lambda: date(2026, 11, 30))
+    uid = sign_in(client)
+    item = seed(uid)
+    token = 'second-session-' + store.new_id()
+    store.run(insert(store.sessions).values(user_id=uid, token_hash=hashlib.sha256(token.encode()).hexdigest(),
+                                           expires_at=time.time() + 3600))
+    with TestClient(client.app, base_url='https://testserver') as other_device:
+        other_device.cookies.set('ps_session', token)
+        def row(device):
+            return device.get(PATH, params={'month': MONTH}).json()['rows'][0]
+        preview_a, preview_b = row(client), row(other_device)
+        assert preview_a['filing_ref'] == preview_b['filing_ref'] and preview_a['filing'] is preview_b['filing'] is None
+        body = {'month': MONTH, 'ref': preview_a['filing_ref'], 'previous': None}
+        barrier = Barrier(2)
+        def save(device, filing):
+            barrier.wait(timeout=5)
+            return device.post(PATH + '/filing', json={**body, 'filing': filing}).status_code, filing
+        with ThreadPoolExecutor(2) as pool:
+            a = pool.submit(save, client, 'INCOME')
+            b = pool.submit(save, other_device, 'OTHER_CREDIT')
+            results = [a.result(timeout=10), b.result(timeout=10)]
+        assert sorted(code for code, _ in results) == [200, 409]
+        winner = next(value for code, value in results if code == 200)
+        assert row(client)['filing'] == row(other_device)['filing'] == winner
+
+        table = store.items
+        raw = store.one(select(table.c.transactions).where(table.c.id == item))['transactions']
+        raw['same-id']['pending'] = True
+        store.run(update(table).where(table.c.id == item).values(transactions=raw))
+        pending = row(other_device)
+        assert pending['bucket'] == 'pending' and 'filing' not in pending and 'filing_ref' not in pending
+        retry = {**body, 'previous': winner, 'filing': None}
+        assert other_device.post(PATH + '/filing', json=retry).status_code == 409
+        # Unlink removes the old revision's filing even though that row is no longer eligible for editing.
+        client.delete('/api/me/items/' + item).raise_for_status()
+        assert not store.all_(select(store.close_filings).where(store.close_filings.c.user_id == uid))
+        assert other_device.post(PATH + '/filing', json=retry).status_code == 409
+        seed(uid)  # relinking the same bank and transaction cannot resurrect a filing
+        assert row(client)['filing'] is None and row(client)['filing_ref'] != body['ref']
