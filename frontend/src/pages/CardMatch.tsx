@@ -260,7 +260,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                       : `Connect your bank and ${BRAND} does this math on your real transactions — exact to each spending category, with your bills, taxes and cushion worked out too. Read-only, deletable anytime.`}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <a href={home} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
+                    <a href={`${home}?signup`} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
                       {zh ? "免费开始" : "Start free"}<ArrowUpRight className="size-4" />
                     </a>
                     <button type="button" onClick={share} data-testid="match-share"

@@ -225,6 +225,8 @@ export default function App() {
     const demo = q.get("demo");
     const token = sessionStorage.getItem("plainsight-link-token");
     if (q.get("billing") === "success") setBanner("Welcome to Plus. Every bank, your full history and unlimited Ask are unlocked.");
+    // q.has, not q.get: a bare ?signup arrives with an empty-string value, which is falsy.
+    if (q.has("signup") && !memberRef.current) { track("signup_started", { deep_link: true }); setAuthOpen({ mode: "signup" }); window.history.replaceState(null, "", window.location.pathname); }
     if (q.get("oauth_state_id") && token) {
       const uri = window.location.href;
       window.history.replaceState(null, "", window.location.pathname);
