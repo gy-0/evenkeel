@@ -45,8 +45,8 @@ def _meta(row: dict) -> dict:
     return {"item_id": row["id"], "i": i["id"], "inst": i.get("plaid_id"), "n": i["name"], "c": i.get("color"), "w": i.get("website"), "s": i.get("synthetic", False)}
 
 
-def sync_item(row: dict) -> dict:
-    """Pull what changed at Plaid since the last sync into the stored copy. Returns the updated row."""
+def sync_item(row: dict) -> None:
+    """Apply a delta only to the snapshot it was read from; webhooks, cron and a member may overlap."""
     conn = vault.unseal(row["sealed"])
     access = conn["a"]
     txns = dict(row.get("transactions") or {})
@@ -67,8 +67,11 @@ def sync_item(row: dict) -> dict:
                   "status": "ok" if status in (None, "HISTORICAL_UPDATE_COMPLETE") else "syncing", "error": None}
     except plaid.PlaidError as exc:
         values = {"status": "error", "error": f"{exc.code}: {exc}"}
-    store.run(update(store.items).where(store.items.c.id == row["id"]).values(**values))
-    return {**row, **values}
+    # Never rewind a newer cursor/balance or clear a connection error reported while the pull was in flight.
+    c = store.items.c
+    store.run(update(store.items).where(c.id == row["id"], c.cursor == row.get("cursor"),
+                                        c.synced_at == row.get("synced_at"), c.status == row["status"],
+                                        c.error == row.get("error")).values(**values))
 
 
 def apply_edits(rows: list[dict], prefs: dict) -> None:
