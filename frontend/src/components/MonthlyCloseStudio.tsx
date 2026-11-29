@@ -1,0 +1,509 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Download, FileArchive } from "lucide-react";
+import { downloadApiFile, getJson, postJson, type ApiError, type Overview } from "@/api";
+import { Button } from "@/components/ui/button";
+import { track } from "@/analytics";
+import { day, money, month } from "@/format";
+import { useLang } from "@/i18n";
+import { goPlus } from "@/plus";
+import { cn } from "@/lib/utils";
+
+type CurrencyBook = {
+  currency: string;
+  posted_count: number;
+  pending_count: number;
+  posted_in_cents: number;
+  posted_out_cents: number;
+  income_cents: number;
+  spend_cents: number;
+  other_in_cents: number;
+  unclassified_out_cents: number;
+  transfer_in_cents: number;
+  transfer_out_cents: number;
+  card_payment_in_cents: number;
+  card_payment_out_cents: number;
+  pending_in_cents: number;
+  pending_out_cents: number;
+};
+type Entry = {
+  date: string;
+  institution: string;
+  account: string;
+  description: string;
+  currency: string | null;
+  amount_cents: number | null;
+  bucket: string;
+  row_source: "demo_sample" | "member_sandbox" | "member_bank";
+};
+type Close = {
+  month: string;
+  source: "member" | "demo";
+  available_months: string[];
+  currencies: CurrencyBook[];
+  rows: Entry[];
+  coverage: {
+    first_date: string | null;
+    last_date: string | null;
+    syncing: boolean;
+    truncated: boolean;
+    stale_banks: string[];
+    missing_banks: string[];
+    excluded_count: number;
+    undated_count: number;
+    history_days: number | null;
+  };
+};
+const exceptionNames: Record<string, [string, string]> = {
+  pending: ["Awaiting posting", "待入账"],
+  other_in: ["Other money in", "其他入账"],
+  unclassified_out: ["Unclassified outflow", "未归类出账"],
+  excluded: ["Excluded from totals", "未计入合计"],
+};
+
+const bucketNames: Record<string, [string, string]> = {
+  ...exceptionNames,
+  income: ["Income", "收入"],
+  spend: ["Spending", "开支"],
+  transfer_in: ["Transfers in", "转入"],
+  transfer_out: ["Transfers out", "转出"],
+  card_payment_in: ["Card settlements in", "还款入账"],
+  card_payment_out: ["Card settlements out", "还款出账"],
+};
+
+export default function MonthlyCloseStudio({ d, onLedger }: { d: Overview; onLedger?: () => void }) {
+  const { L } = useLang();
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.location.hash === "#close") section.current?.scrollIntoView({ block: "start" });
+  }, []);
+  return (
+    <section
+      ref={section}
+      id="close"
+      data-testid="monthly-close"
+      aria-labelledby="close-title"
+      className="surface scroll-mt-20 overflow-hidden"
+    >
+      <div className="px-5 pt-5 sm:px-7 sm:pt-7">
+        <h2 id="close-title" className="font-display text-3xl tracking-tight">
+          {L("Monthly close", "月末对账")}
+        </h2>
+        <p className="mb-5 mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          {L(
+            "Compare posted activity with your statements. Set aside transfers and pending charges before you file the month.",
+            "用银行对账单核对已入账流水，单独查看转账和待入账款项，再保存本月记录。",
+          )}
+        </p>
+      </div>
+      {d.source.kind === "csv" ? (
+        <div className="border-t p-5 sm:px-7">
+          <h3 className="font-semibold">{L("Use the imported ledger", "核对导入的流水")}</h3>
+          <p className="my-3 text-sm text-muted-foreground">
+            {L(
+              "The close package is for linked accounts. For this import, filter Transactions to the dates you need and choose Export CSV.",
+              "月结包适用于已连接的账户。请在交易流水中按日期筛选这次导入的记录，再选择「导出 CSV」。",
+            )}
+          </p>
+          {onLedger && (
+            <Button variant="outline" onClick={onLedger}>
+              {L("Open transactions", "打开交易流水")} <ArrowRight />
+            </Button>
+          )}
+        </div>
+      ) : (
+        <CloseBook d={d} />
+      )}
+    </section>
+  );
+}
+
+function CloseBook({ d }: { d: Overview }) {
+  const { L } = useLang();
+  const demo = d.source.kind === "demo",
+    persona = d.source.persona?.id;
+  const [ym, setYm] = useState(() => d.review?.months[0]?.month ?? d.as_of.slice(0, 7));
+  const [book, setBook] = useState<Close | null>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (book && !opened.current) {
+      opened.current = true;
+      track(demo ? "sample_open" : "member_close_open");
+    }
+  }, [book, demo]);
+  const [months, setMonths] = useState([ym]);
+  const [failed, setFailed] = useState(false),
+    [retry, setRetry] = useState(0);
+  const [step, setStep] = useState(0);
+  const stepNav = useRef<HTMLElement>(null);
+  const advance = (next: number) => {
+    setStep(next);
+    stepNav.current?.querySelectorAll("button")[next]?.focus();
+  };
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    setBook(null);
+    async function read() {
+      if (demo && !persona) throw Error();
+      const data = demo
+        ? await postJson<Close>("/api/month-close", { persona_id: persona, month: ym })
+        : await getJson<Close>("/api/me/month-close?month=" + ym);
+      if (!data || data.month !== ym || data.source !== (demo ? "demo" : "member")) throw Error();
+      if (active) {
+        setBook(data);
+        setMonths([...new Set([...data.available_months, ym])].sort().reverse());
+      }
+    }
+    void read().catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [demo, persona, ym, retry, d]);
+  const labels = [L("Check totals", "核对收支"), L("Review entries", "复核明细"), L("Export", "导出归档")];
+  const queue = book?.rows.filter((r) => Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket)) ?? [];
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4 px-5 pb-5 sm:px-7">
+        <label className="grid gap-1.5 text-xs text-muted-foreground">
+          {L("Close month", "对账月份")}
+          <select
+            className="min-h-10 rounded-lg border bg-background px-3 text-base font-medium text-foreground"
+            value={ym}
+            onChange={(e) => {
+              setYm(e.target.value);
+              setStep(0);
+              setBook(null);
+            }}
+          >
+            {months.map((m) => (
+              <option key={m} value={m}>
+                {month(m, false)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="text-sm text-muted-foreground">
+          {demo ? L("Demo household · sample data", "演示家庭 · 模拟流水") : L("Linked account activity", "已连接账户流水")}
+        </span>
+      </div>
+      <nav ref={stepNav} className="flex border-y bg-muted/30 px-2 sm:px-5" aria-label={L("Close steps", "对账步骤")}>
+        {labels.map((label, i) => (
+          <button
+            key={i}
+            type="button"
+            aria-current={i === step ? "step" : undefined}
+            onClick={() => setStep(i)}
+            className={cn(
+              "flex min-h-12 flex-1 items-center justify-center gap-2 border-b-2 px-1 text-sm sm:flex-none sm:px-4",
+              i === step ? "border-foreground font-semibold" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <span className="tnum text-xs" aria-hidden="true">
+              {i + 1}.
+            </span>
+            {label}
+          </button>
+        ))}
+      </nav>
+      <div className="space-y-5 p-5 sm:p-7">
+        {failed ? (
+          <div role="alert">
+            <p className="mb-3 text-sm">{L("This month’s ledger couldn’t be loaded.", "未能读取这个月的流水。")}</p>
+            <Button variant="outline" onClick={() => setRetry((r) => r + 1)}>
+              {L("Try again", "重试")}
+            </Button>
+          </div>
+        ) : !book || book.month !== ym ? (
+          <p role="status">{L("Reading ledger…", "正在读取流水…")}</p>
+        ) : step === 0 ? (
+          <>
+            <Coverage book={book} />
+            {book.currencies.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {L(
+                  "Transfers and card settlements appear in posted totals, but do not count as income or spending. Currencies are never combined.",
+                  "转账与信用卡还款计入已入账合计，但不算作收入或开支。各币种分别核算。",
+                )}
+              </p>
+            )}
+            {book.currencies.map((c) => (
+              <CurrencySheet key={c.currency} c={c} />
+            ))}
+            {!book.rows.length && (
+              <p className="text-sm">
+                {L(
+                  "No entries for this month in the available ledger. Check another month or compare with your bank statement.",
+                  "当前可见流水中没有这个月的记录。请选择其他月份，或对照银行账单。",
+                )}
+              </p>
+            )}
+            <Button onClick={() => advance(queue.length ? 1 : 2)}>
+              {queue.length
+                ? L(
+                    queue.length === 1 ? "Review 1 flagged entry" : `Review ${queue.length} flagged entries`,
+                    `复核 ${queue.length} 笔待查流水`,
+                  )
+                : L("View export options", "查看导出选项")}{" "}
+              <ArrowRight />
+            </Button>
+          </>
+        ) : step === 1 ? (
+          <Queue key={ym} rows={book.rows} onNext={() => advance(2)} />
+        ) : (
+          <Package key={ym} ym={ym} demo={demo} persona={persona} plus={d.member?.plan === "plus"} />
+        )}
+      </div>
+    </>
+  );
+}
+
+function Coverage({ book }: { book: Close }) {
+  const { L } = useLang(),
+    c = book.coverage;
+  return (
+    <div className="text-sm leading-relaxed">
+      <h3 className="mb-1 font-semibold">{L("Ledger coverage", "流水覆盖范围")}</h3>
+      <p className="text-muted-foreground">
+        {L("Available records", "可见记录")} · {day(c.first_date)} — {day(c.last_date)}
+        {c.history_days != null && L(` · ${c.history_days}-day history window`, ` · 可查近 ${c.history_days} 天`)}
+      </p>
+      <p className="text-muted-foreground">
+        {L(
+          "Coverage reflects visible transactions, not verified opening or closing balances.",
+          "仅反映当前可见的交易，并未核实银行对账单的期初或期末余额。",
+        )}
+      </p>
+      {book.rows.some((r) => r.row_source === "member_sandbox") && (
+        <p>{L("Includes sandbox bank records.", "含银行沙盒模拟记录。")}</p>
+      )}
+      {c.undated_count > 0 && (
+        <p>
+          {L(
+            `Across the available history, ${c.undated_count} entries have no usable date and cannot be assigned to a month.`,
+            `可见历史中有 ${c.undated_count} 笔日期不明，无法归入任何月份。`,
+          )}
+        </p>
+      )}
+      {c.truncated && (
+        <p>
+          {L(
+            "Some ledger rows fall outside the available history. Totals may be incomplete.",
+            "部分流水不在可见历史范围内，合计可能不完整。",
+          )}
+        </p>
+      )}
+      {c.syncing && <p>{L("Bank history is still syncing.", "银行历史记录仍在同步。")}</p>}
+      {!!c.stale_banks.length && (
+        <p>
+          {L("Not refreshed: ", "尚未更新：")}
+          {c.stale_banks.join(", ")}
+        </p>
+      )}
+      {!!c.missing_banks.length && (
+        <p>
+          {L("Unavailable: ", "未能读取：")}
+          {c.missing_banks.join(", ")}
+        </p>
+      )}
+      {c.excluded_count > 0 && <p>{L(`Excluded from totals: ${c.excluded_count}.`, `有 ${c.excluded_count} 笔未计入合计。`)}</p>}
+    </div>
+  );
+}
+
+function CurrencySheet({ c }: { c: CurrencyBook }) {
+  const { L } = useLang();
+  const line = (label: string, incoming: number | null, outgoing: number | null, bold = false) => (
+    <tr className={cn("border-b last:border-0", bold && "font-semibold")} key={label}>
+      <th scope="row" className={cn("py-2 text-left font-normal", bold && "font-semibold")}>
+        {label}
+      </th>
+      {[incoming, outgoing].map((v, i) => (
+        <td key={i} className="tnum py-2 pl-2 text-right">
+          {v === null ? "—" : money(v, c.currency, true)}
+        </td>
+      ))}
+    </tr>
+  );
+  return (
+    <table className="w-full text-sm">
+      <caption className="border-b pb-2 text-left">
+        <strong className="text-lg">{c.currency}</strong>
+        <span className="ml-3 text-xs text-muted-foreground">
+          {L(`${c.posted_count} posted · ${c.pending_count} pending`, `已入账 ${c.posted_count} 笔 · 待入账 ${c.pending_count} 笔`)}
+        </span>
+      </caption>
+      <thead>
+        <tr className="text-xs text-muted-foreground">
+          <th className="py-2 text-left font-normal">{L("Ledger line", "流水类别")}</th>
+          <th className="text-right font-normal">{L("Money in", "入账")}</th>
+          <th className="text-right font-normal">{L("Money out", "出账")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {line(L("Income and spending", "收入与开支"), c.income_cents, c.spend_cents)}
+        {line(L("Other activity", "其他收支"), c.other_in_cents, c.unclassified_out_cents)}
+        {line(L("Transfers", "账户转账"), c.transfer_in_cents, c.transfer_out_cents)}
+        {line(L("Card settlements", "信用卡还款"), c.card_payment_in_cents, c.card_payment_out_cents)}
+        {line(L("All posted activity", "已入账合计"), c.posted_in_cents, c.posted_out_cents, true)}
+        {line(L("Pending · not in total", "待入账 · 未计入合计"), c.pending_in_cents, c.pending_out_cents)}
+      </tbody>
+    </table>
+  );
+}
+
+function Queue({ rows, onNext }: { rows: Entry[]; onNext: () => void }) {
+  const { L } = useLang(),
+    [limit, setLimit] = useState(8),
+    [filter, setFilter] = useState("");
+  const flagged = rows.filter((r) => Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket));
+  const visible = !filter ? flagged : rows.filter((r) => filter === "all" || r.bucket === filter);
+  return (
+    <>
+      <div>
+        <h3 className="text-lg font-semibold">{L("Entries to check", "待查流水")}</h3>
+        <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+          {flagged.length
+            ? L(
+                "Compare these lines with your bank records. Other deposits can include refunds; pending amounts can still change.",
+                "请逐笔对照银行记录。其他入账可能包括退款；待入账金额仍可能变动。",
+              )
+            : L(
+                "No pending, unclassified or excluded entries to check. Compare posted totals with your statement before filing.",
+                "没有待入账、待分类或已排除的流水。归档前，请将已入账合计与银行对账单核对。",
+              )}
+        </p>
+      </div>
+      {rows.length > 0 && (
+        <>
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            {L("Show", "筛选")}
+            <select
+              className="min-h-10 rounded-lg border bg-background px-3"
+              value={filter}
+              onChange={(e) => {
+                setFilter(e.target.value);
+                setLimit(8);
+              }}
+            >
+              <option value="">{L("All flagged entries", "全部待查流水")}</option>
+              <option value="all">{L("Entire month’s ledger", "本月全部流水")}</option>
+              {Object.entries(bucketNames)
+                .filter(([k]) => rows.some((r) => r.bucket === k))
+                .map(([k, n]) => (
+                  <option key={k} value={k}>
+                    {L(...n)}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <ul className="divide-y border-y">
+            {visible.slice(0, limit).map((r, i) => (
+              <li key={i} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
+                <div className="min-w-0 flex-1 basis-44 break-words">
+                  <p className="text-sm font-medium">{r.description}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {[day(r.date, false), r.institution, r.account].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="tnum text-sm font-medium">
+                    {r.currency && r.amount_cents !== null ? money(r.amount_cents, r.currency, true) : L("Unavailable", "金额不详")}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{L(...(bucketNames[r.bucket] ?? exceptionNames.excluded))}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {visible.length > limit && (
+            <Button variant="outline" onClick={() => setLimit((n) => n + 12)}>
+              {L("Show more entries", "查看更多流水")}
+            </Button>
+          )}
+        </>
+      )}
+      <div>
+        <Button onClick={onNext}>
+          {L("View export options", "查看导出选项")} <ArrowRight />
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function Package({ ym, demo, persona, plus }: { ym: string; demo: boolean; persona?: string; plus: boolean }) {
+  const { L } = useLang(),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(false),
+    [gated, setGated] = useState(false);
+  const allowed = demo || (plus && !gated);
+  async function download() {
+    setBusy(true);
+    setError(false);
+    try {
+      await downloadApiFile(
+        demo ? "/api/month-close/export" : "/api/me/month-close/export?month=" + ym,
+        (demo ? "sample-" : "") + "month-close-" + ym + ".zip",
+        demo ? { persona_id: persona, month: ym } : undefined,
+      );
+      track(demo ? "sample_download" : "member_close_download");
+    } catch (e) {
+      if ((e as ApiError).code === "plan_limit" && !demo) setGated(true);
+      else setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="flex gap-3">
+        <FileArchive aria-hidden="true" className="mt-1 size-6 shrink-0" />
+        <div>
+          <h3 className="text-lg font-semibold">{L("Monthly close package", "月结归档包")}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{month(ym, false)} · ZIP</p>
+        </div>
+      </div>
+      <ul className="divide-y border-y text-sm">
+        {[
+          L("Printable HTML summary · open in a browser", "可打印的 HTML 汇总 · 用浏览器打开"),
+          L("Summary CSV · totals by currency", "汇总 CSV · 分币种收支"),
+          L("Ledger CSV · the month’s individual entries", "流水 CSV · 本月交易明细"),
+          L("Account activity CSV · inflows and outflows by account", "账户 CSV · 每个账户的流入与流出"),
+          L("Readme · coverage and calculation notes", "说明文件 · 覆盖范围与计算口径"),
+        ].map((s) => (
+          <li className="py-2.5" key={s}>
+            {s}
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-muted-foreground">
+        {demo
+          ? L("This download contains the fictional household’s records only.", "此示例仅包含演示家庭的模拟记录。")
+          : allowed
+            ? L("The files contain private financial activity. Store them somewhere private.", "文件含有个人财务记录，请妥善保存。")
+            : L(
+                "You can inspect this month for free. The packaged export for linked accounts requires Plus. The regular ledger CSV stays available in Transactions.",
+                "免费版可核对本月流水。导出已连接账户的月结包需要 Plus；交易流水中的普通 CSV 仍可免费导出。",
+              )}
+      </p>
+      {allowed ? (
+        <Button disabled={busy} onClick={() => void download()}>
+          <Download />
+          {busy
+            ? L("Preparing ZIP…", "正在生成 ZIP…")
+            : demo
+              ? L("Download sample ZIP", "下载示例 ZIP")
+              : L("Download close ZIP", "下载月结 ZIP")}
+        </Button>
+      ) : (
+        <Button onClick={() => void goPlus("year")}>{L("Get Plus for export", "开通 Plus 导出月结包")}</Button>
+      )}
+      {error && (
+        <p role="alert" className="text-sm">
+          {L("Download failed. Check your connection and try again.", "下载失败，请检查网络后重试。")}
+        </p>
+      )}
+    </>
+  );
+}

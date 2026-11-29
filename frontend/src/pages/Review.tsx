@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Landmark, Percent, Repeat2, Share2 } from "lucide-react";
 import type { Overview, SilentLeak } from "@/api";
 import { PageHeader } from "@/components/AppShell";
+import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MerchantLogo from "@/components/MerchantLogo";
 import ShareCardDialog from "@/components/ShareCardDialog";
 import { Odometer, Reveal } from "@/components/motion";
@@ -19,7 +20,8 @@ const LEAK_ICON = { interest: Percent, price_up: Repeat2, fees: Landmark };
 const ROW = "group flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-muted/40";
 const CHEVRON = "size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5";
 
-export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, onSearchTxn }: {
+export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, onSearchTxn, onLedger }: {
+  onLedger?: () => void;
   d: Overview;
   onAsk: (q: string) => void;
   onAccount: (id: string) => void;
@@ -37,10 +39,12 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
   const [shareOpen, setShareOpen] = useState(false);
   const active = months[Math.min(selected, Math.max(0, months.length - 1))];
 
+  const studio = <MonthlyCloseStudio key={d.source.kind + (d.source.persona?.id ?? d.member?.id ?? "")} d={d} onLedger={onLedger} />;
   if (!rev || !active) {
     return (
-      <div>
-        <PageHeader title={zh ? "月度简报" : "Monthly brief"} description={zh ? "30 秒看清这个月钱去了哪、有哪些隐形漏水。" : "A 30-second read on what moved your money and what's quietly costing you."} />
+      <div className="space-y-8">
+        <PageHeader title={zh ? "月度简报" : "Monthly brief"} description={zh ? "核对各账户的月度流水，再查看开支变化。" : "Check the month’s ledger, then look at what changed in your spending."} />
+        {studio}
         <p className="surface px-5 py-12 text-center text-sm text-muted-foreground">{zh ? "交易记录还不够多，暂时无法生成月度简报。" : "Not enough transaction history yet for a monthly brief."}</p>
       </div>
     );
@@ -73,9 +77,11 @@ export default function Review({ d, onAsk, onAccount, onRecurring, onCategory, o
     <div className="space-y-8">
       <PageHeader
         title={zh ? "月度简报" : "Monthly brief"}
-        description={zh ? "每一块钱都算得清清楚楚：这个月怎么变的、哪些钱在悄悄流失、以及最值得做的事。" : "Every dollar accounted for: what moved, what's quietly leaking and what's worth doing."}
+        description={zh ? "核对各账户的月度流水，再查看开支变化。" : "Check the month’s ledger, then look at what changed in your spending."}
       />
 
+      {studio}
+      <h2 className="text-lg font-semibold">{zh ? "收支趋势" : "Spending trends"}</h2>
       {/* Month chips */}
       <div ref={monthFade.ref} className={cn("-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden", monthFade.fadeClass)} role="group" aria-label={zh ? "选择月份" : "Select month"}>
         {months.map((m, idx) => (
