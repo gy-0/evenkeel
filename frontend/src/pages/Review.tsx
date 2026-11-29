@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Landmark, Percent, Repeat2, Share2 } from "lucide-react";
 import type { Overview, SilentLeak } from "@/api";
 import { PageHeader } from "@/components/AppShell";
+import MoneyDrain from "@/components/MoneyDrain";
 import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MerchantLogo from "@/components/MerchantLogo";
 import ShareCardDialog from "@/components/ShareCardDialog";
@@ -258,6 +259,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
             )}
           </div>
         </div>
+        {leaks.items.length > 0 && <MoneyDrain leaks={leaks} currency={cur} asOf={d.as_of} />}
         {leaks.items.length === 0 ? (
           <p className="border-t px-5 py-5 text-sm text-muted-foreground sm:px-6">
             {zh ? "在你连接的账户里，没有发现高息欠款、近期涨价或银行手续费。" : "No high-APR debt, recent price rises or bank fees found across your linked accounts."}
