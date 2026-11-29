@@ -76,8 +76,8 @@ const bucketNames: Record<string, [string, string]> = {
   card_payment_out: ["Card settlements out", "还款出账"],
 };
 
-type PeriodControl = {period: string; onPeriod: (value: string) => void};
-export default function MonthlyCloseStudio({ d, period, onPeriod, onLedger }: PeriodControl & { d: Overview; onLedger?: () => void }) {
+type PeriodControl = {period: string; onPeriod: (value: string) => void; step: number; onStep: (step: number) => void};
+export default function MonthlyCloseStudio({ d, period, onPeriod, step, onStep, onLedger }: PeriodControl & { d: Overview; onLedger?: (month?: string) => void }) {
   const { L } = useLang();
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -93,7 +93,7 @@ export default function MonthlyCloseStudio({ d, period, onPeriod, onLedger }: Pe
     >
       <div className="px-5 pt-5 sm:px-7 sm:pt-7">
         <h2 id="close-title" className="font-display text-3xl tracking-tight">
-          {L("Monthly close", "月末对账")}
+          {L("Monthly close", "跨行月结")}
         </h2>
         <p className="mb-5 mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           {L(
@@ -112,19 +112,19 @@ export default function MonthlyCloseStudio({ d, period, onPeriod, onLedger }: Pe
             )}
           </p>
           {onLedger && (
-            <Button variant="outline" onClick={onLedger}>
+            <Button variant="outline" onClick={() => onLedger()}>
               {L("Open transactions", "打开交易流水")} <ArrowRight />
             </Button>
           )}
         </div>
       ) : (
-        <CloseBook d={d} period={period} onPeriod={onPeriod} />
+        <CloseBook onLedger={onLedger} d={d} period={period} onPeriod={onPeriod} step={step} onStep={onStep} />
       )}
     </section>
   );
 }
 
-function CloseBook({ d, period: ym, onPeriod: setYm }: { d: Overview } & PeriodControl) {
+function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLedger }: { d: Overview; onLedger?: (month: string) => void } & PeriodControl) {
   const { L } = useLang();
   const demo = d.source.kind === "demo",
     persona = d.source.persona?.id;
@@ -140,7 +140,6 @@ function CloseBook({ d, period: ym, onPeriod: setYm }: { d: Overview } & PeriodC
   const [months, setMonths] = useState([ym]);
   const [failed, setFailed] = useState(false),
     [retry, setRetry] = useState(0);
-  const [step, setStep] = useState(0);
   const stepNav = useRef<HTMLElement>(null);
   const advance = (next: number) => {
     setStep(next);
@@ -168,7 +167,6 @@ function CloseBook({ d, period: ym, onPeriod: setYm }: { d: Overview } & PeriodC
       active = false;
     };
   }, [demo, persona, ym, retry, d]);
-  useEffect(() => { setStep(0); }, [ym]);
   const labels = [L("Check totals", "核对收支"), L("Review entries", "复核明细"), L("Export", "导出归档")];
   const queue = book?.rows.filter((r) => !r.filing && Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket)) ?? [];
   return (
@@ -181,7 +179,6 @@ function CloseBook({ d, period: ym, onPeriod: setYm }: { d: Overview } & PeriodC
             value={ym}
             onChange={(e) => {
               setYm(e.target.value);
-              setStep(0);
               setBook(null);
             }}
           >
@@ -266,7 +263,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm }: { d: Overview } & PeriodC
             onNext={() => advance(2)}
           />
         ) : (
-          <Package key={ym} ym={ym} demo={demo} persona={persona} plus={d.member?.plan === "plus"} />
+          <Package onLedger={onLedger} key={ym} ym={ym} demo={demo} persona={persona} plus={d.member?.plan === "plus"} />
         )}
       </div>
     </>
@@ -631,7 +628,7 @@ function Queue({ book, onBook, onNext }: { book: Close; onBook: (updated: Close)
   );
 }
 
-function Package({ ym, demo, persona, plus }: { ym: string; demo: boolean; persona?: string; plus: boolean }) {
+function Package({ ym, demo, persona, plus, onLedger }: { onLedger?: (month: string) => void; ym: string; demo: boolean; persona?: string; plus: boolean }) {
   const { L } = useLang(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(false),
@@ -697,7 +694,7 @@ function Package({ ym, demo, persona, plus }: { ym: string; demo: boolean; perso
               : L("Download close ZIP", "下载月结 ZIP")}
         </Button>
       ) : (
-        <CloseUpgradeChoice month={ym} />
+        <CloseUpgradeChoice onLedger={onLedger} month={ym} />
       )}
       {error && (
         <p role="alert" className="text-sm">

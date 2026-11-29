@@ -16,6 +16,70 @@ Keep checking balances and exporting the ordinary transaction CSV free. The paid
 
 Release check: after tests and before promoting, run `python3 scripts/verify_close.py <deployment-origin>` and open the pricing sample link on mobile. Check both currencies, download, and confirm anonymous member endpoints deny access. The funnels in `docs/plans/operator-funnel.md` distinguish demo and member work; neither intent nor a download establishes revenue. A real household completing its second month, a paid invoice, and reconciliation against the provider's ledger are stronger evidence than test counts. Do not seed production with synthetic conversions. User is registering affiliates separately. Do not enable checkout without verifiable webhooks or touch production secrets.
 
+## Handoff (2026-11-30, 05:35): honesty pass across the cards — read this first, successor agent
+
+**All committed, pushed and live** on `origin/main` (tip `73d4a38`); production promoted to deployment `dpl_7cP3wXsPBT9L61djBY5Tow26rEyR`, `/api/health` green (ai: true, plaid_env: production) and the zh fine print verified live. Tests: backend **916 passed + 4 skipped**, frontend e2e green. Deploy pipeline unchanged: n29-release worktree, `vercel deploy --prod`, audit + verify_close, `vercel promote`.
+
+### Shipped in the `deee8a5` batch (live)
+
+- **Cards answer live**: the public matcher recomputes as you type (250ms first run, 700ms after), the single-category pages debounce keystrokes and keep the last good answer instead of wiping it on a transient failure. Zero-amount input clears results instead of firing a 422.
+- **Every apply path carries its honest disclosure adjacent to the buttons** (`ApplyDisclosure` in `frontend/src/components/ApplyButton.tsx`): applies happen on the issuer's own site, clicks are counted, we earn nothing today, and the day a referral fee exists the sentence says so first. `CardPicks`' ApplicationNote no longer claims commissions that do not exist — the FTC-ready wording is set before any affiliate link lands.
+- **Dogfood fixes**: bill alerts read like a person wrote them ("Riverside Properties is due tomorrow" — `pretty_merchant()` now strips trailing RENT and prettifies `bill_tomorrow`/`price_up` alert titles in `alerts.py`); Ask chips deduped; phone transaction rows stop truncating to a meaningless letter (account name alone carries the line under 640px, category returns at sm+).
+- **Copy**: bilingual busy labels, 跨行月结 as the one name for the monthly close.
+- **Test honesty**: the sabbatical test used to pass by matching the word "gap" in a slider label — rewritten to assert the honest divergence; commission tests now pin the true zero-commission disclosure; mobile-smoke waits on content with expect.poll instead of racing a fixed 700ms.
+- `CountrySwitch` extracted (the US/CA switch was duplicated across CardBest/CardMatch — the architecture test caught it).
+
+### Shipped in `dfb704a` (committed, awaiting deploy)
+
+- **Reason lines carry their cap**: "your groceries spending earns 6%, up to $500/month" — the headline rate ends at the cap and the sentence now says so, both languages. `value_card`'s by_bucket rows carry `cap_annual_cents` when the household's pace runs past it.
+- **Alternatives uncapped**: the matcher list shows every computed card, not a quiet top five (wallet-upgrade test updated to expect the whole answer).
+- **BtPickHero extracted** (`frontend/src/components/BtPickHero.tsx`): one shared balance-transfer hero for members and the public matcher, with its flat-balance assumption written next to the savings figure ("Assumes the balance stays as it is for the intro period — paying it down sooner saves a little less."). ApplyButton surface strings preserved (`match-bt`).
+- Copy: unified on "net worth" everywhere (was mixed with "net position"); "Sync time unknown"; refund note grammar fixed; shorter empty state.
+
+### Shipped in `73d4a38` (live): zh-fineprint integration
+
+`backend/plainsight/cards_zh.py` — every card’s notes, exclusions, welcome notes, BT notes and newcomer notes in Simplified Chinese: 176 earn notes, 69 card notes, 48 welcome notes, 26 newcomer notes. Numeric facts carry over character-exact with a coverage test that normalises punctuation; missing translations fall back to English. Wallet/terms endpoints pass zh fields through; the wallet-catalogue test now pins “every English note has a Chinese sibling” while keeping its apply_url-leak guard. AnswerCards newcomer picks and BT cards render notes the UI had waited for. Known quirk left: the point-value line shows “every point is worth 0 cents” for pure cash cards — worth suppressing when reward_kind is cash.
+
+### Cards audit — remaining after this batch
+
+- `newcomer: false` hardcoded in CardMatch: no product answer yet for how a newcomer declares it (or whether "Limited history" tier implies it).
+- zh fine-print for the *page-level* notes is complete; per-card notes arrive with zh-fineprint.
+- "American Expre…" sidebar truncation at desktop width — cosmetic, low priority.
+
+---
+
+## Handoff (2026-11-30, 04:30): close-place redesign batch — read this first, successor agent
+
+**Everything is committed, pushed and live** on `origin/main` (tip `afa6ffd`; the `design/core-journey` batch fast-forwarded onto it). Production deployed via `vercel promote` of the exact validated revision. Tests: **backend 904 passed + 4 skipped**, **frontend e2e 302 passed** — including onboarding-progress (4 tests), notice-overflow and manage-billing. Parallel e2e lanes: `PW_BASE_PORT` picks each worktree's port pair; see `docs/parallel-e2e.md`.
+
+### Shipped tonight (2026-11-30, 03:15–04:07), newest first
+
+- **Copy fix** (`d386379`): first-link copy says history is still filling in instead of contradicting the count.
+- **Odometer count-up reveal restored** (`d86d800`): the settling count-up is back, first-link progress stays honest.
+- **First-link onboarding reveal** (`466a5fa`): after the first bank connect the product shows what data is already available and opens the existing ledger.
+- **Notice overflow fix** (`0221983`): long bank error text wraps inside narrow viewports; pinned by `e2e/notice-overflow.spec.ts`.
+- **Merchant logo restoration** (`a44108d`): full-colour merchant and bank marks are back in the ledger and transaction detail — repairing a regression where design agents had stripped the logos/greyscaled them. Now banned by the new AGENTS.md rule below.
+- **Phone-fit fixes** (`4d94b66`): bank rows fit phones; a test pins that already-gated members are never sold a second checkout.
+- **Redesign batch** (`a1f849b`, `17386e1`, `66d546f`, `ff279e8`, all 03:16): statement-check surface, ledger (recent transactions lead, honest bank timing) and transaction detail (bank identity, posting status forward) redesigned; billing management entry in Settings — recoverable subscriptions open billing management, not checkout (`e2e/manage-billing.spec.ts`).
+- **Close-place memory** (`1ff5c9e`, `e6c33ff`): navigating Transactions and back keeps the close month and step (`e2e/close-place.spec.ts`); the free month-scoped ledger CSV export link opens inside the app without leaving the active close session.
+- Backend (`75d52eb`): Plus access projected from ordered Dodo subscription snapshots; see `docs/plans/paid-lifecycle.md`.
+
+### Production acceptance gates
+
+`python3 scripts/verify_close.py <deployment-origin>` and `node scripts/audit-release.cjs --strict-return`. The audit drives the demo transaction-to-close flow and pins month memory return — Transactions→Months round trip keeps month and step, else exit 1 — and the October sample ZIP at exactly 6,208 bytes (see `docs/plans/month-close-acceptance.md`).
+
+### New AGENTS.md rule (owner enforced, `afa6ffd`)
+
+Never strip crafted visual identity in redesigns: merchant/bank logos and brand colours, the Odometer count-up and staged reveal motion, the Ask orb, the display figure type. Before shipping any visual change, screenshot before/after in **both languages at 375px and desktop**. Removing logos, colour or motion without the owner's explicit request is a release-blocking regression.
+
+### Pending / unstarted
+
+- **Dodo production checkout stays disabled** — no real payments until the owner verifies keys, products, webhook subscription and lifecycle replay per `docs/plans/paid-lifecycle.md`.
+- **Concurrent first-activation checkout race**: the server guard does not deduplicate two initial checkouts completed before either activation webhook; reconcile overlapping subscriptions before launch (same doc).
+- **kill-ai-slop scan of `frontend/src` triaged**: most hits are false positives (functional strikethroughs, the `kicker` utility, motion masks). Genuine candidates: the TextShimmer gradient-clip headline fx, Activity page stat-chips redundancy, type-hierarchy spread. No changes made.
+
+---
+
 ## Historical handoff (2026-11-30, 01:20): latest state — read this first, successor agent
 
 **Everything is committed, pushed to `main` and deployed** (CLI deploy, `vercel deploy --prod --yes` — the GitHub
@@ -23,6 +87,32 @@ connector does NOT auto-deploy pushes; deploy manually every time). Production v
 `ai: true, plaid_env: production`; apply clicks redirect to deep application pages; the matcher answers a
 declared balance with the MBNA True Line bt_pick. Tests: **backend 834 passed + 4 skipped**, **frontend e2e
 204/206** — see the flake note below.
+
+### Shipped tonight (2026-11-30, pre-dawn), newest first
+
+- **Every fine print in two languages, live.** All 69 cards' notes, 176 earn-rate fine prints, welcome-bonus
+  conditions, balance-transfer notes and 26 newcomer-program notes now render in Simplified Chinese on every
+  surface (detail, versus, BT hero, member picks, public matcher), exact numbers character-preserved, with
+  English fallback. Coverage tests pin no-card-left-behind; see `backend/plainsight/cards_zh.py`.
+- **Caps speak in the reason line.** "5% on dining — up to $2,500/month" when a monthly cap binds at household
+  pace; one-line zh mirror. Whole-truth: alternatives uncapped — the matcher never trims to a quiet top five.
+- **The short-file visitor meets the cards that will say yes.** Choosing "Limited history" on the public matcher
+  now surfaces the newcomer/secured picks with issuer-program terms (deposit amounts, graduation, the
+  passport-and-visa exception), heading adapted so a short credit file is never mislabeled as new-to-country.
+  Shared `NewcomerPicks` component serves both member picks and public matcher.
+- **Names are never lies.** Sidebar institution names wrap to two tight lines instead of truncating
+  ("American Expre…" was a lie about which bank holds the money). Best-in-category card names wrap too; the
+  best/no-fee badges moved to their own line so they never squeeze a name into an ellipsis. Mobile transaction
+  rows shed mask digits first (`Total Checking •• 0…` → `Chase · Total Checking`). A cash card never claims
+  a zero point value — the line is hidden when the field is 0.
+- **Copy unification finished:** "net worth" everywhere; "Sync time unknown" instead of a fake fresh time.
+
+### Test flake map (updated 06:10)
+
+- Full parallel runs (`--workers=4/5`, ~302 tests) intermittently fail 1–4 random tests — **different tests each
+  round** (app.spec demo/account tests, memory.spec, manage-billing.spec, PWA installability). Every single one
+  passes when rerun in isolation, including at workers=4/5 within its own spec. Root cause is shared-server load,
+  not the tests or the product. Documented class; no action unless a failure reproduces in isolation.
 
 ### Shipped tonight (2026-11-30, very late), newest first
 

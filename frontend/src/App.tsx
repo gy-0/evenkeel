@@ -1,5 +1,5 @@
 import { BRAND } from "@/brand";
-import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
 import AppShell, { route, type Dest, type MoneyView, type PlanView, type Tab } from "./components/AppShell";
@@ -8,7 +8,7 @@ import { Button } from "./components/ui/button";
 import { TooltipProvider } from "./components/ui/tooltip";
 import Welcome from "./pages/Welcome";
 import AccountDialog from "./components/AccountDialog";
-import { useLang } from "./i18n";
+import { getAppLang, useLang } from "./i18n";
 import AppSkeleton from "./components/AppSkeleton";
 import Onboarding from "./pages/Onboarding";
 import NotificationBell from "./components/Notifications";
@@ -151,6 +151,9 @@ export default function App() {
   const [askPrefill, setAskPrefill] = useState<{ q: string; n: number } | null>(null);
   const [palette, setPalette] = useState(false);
   const [member, setMemberState] = useState<Member | null>(null);
+  // Session-only worksheet bookmark. Drop it on source/member changes; never keep rows, balances, or drafts.
+  const closeScope = JSON.stringify([data?.source.kind, data?.source.persona?.id, data?.member?.id, member?.id]);
+  const closePlace = useMemo(() => ({ period: null as string | null, step: 0, ledgerMonth: null as string | null }), [closeScope]);
   // Callbacks made before sign-up finishes (Plaid's onSuccess, an OAuth return) must see the member too.
   const memberRef = useRef<Member | null>(null);
   const setMember = useCallback((m: Member | null) => { memberRef.current = m; setMemberState(m); }, []);
@@ -213,7 +216,7 @@ export default function App() {
     getJson<PlaidStatus>("/api/plaid/status").then(setPlaid).catch(() => setPlaid({ enabled: false, env: "sandbox", sandbox_banks: [] }));
   }, []);
 
-  const load = useCallback(async (src: Source, label: string | null = "Loading your money…") => {
+  const load = useCallback(async (src: Source, label: string | null = getAppLang() === "zh" ? "正在加载你的账户…" : "Loading your accounts…") => {
     const seq = ++loadSeq.current;
     setBusy(label);
     setError(null);
@@ -260,7 +263,7 @@ export default function App() {
     const persona = personas.find((p) => p.id === id);
     const name = persona?.name ?? "the demo household";
     track("demo_opened", { persona: id });
-    const o = await load({ kind: "demo", persona_id: id }, `Reading ${name}'s money…`);
+    const o = await load({ kind: "demo", persona_id: id }, zh ? `正在打开 ${name} 的演示…` : `Opening ${name}'s demo…`);
     if (o) setReveal(persona?.name ?? "Demo household");
   }, [load, personas]);
 
@@ -324,7 +327,7 @@ export default function App() {
   const [plusInterest, setPlusInterest] = useState(false);
   const addConnection = async (payload: { public_token?: string; institution_id?: string }, name: string) => {
     setConnecting(name);
-    setBusy(`Connecting ${name}…`);
+    setBusy(zh ? `正在连接 ${name}…` : `Connecting ${name}…`);
     setError(null);
     if (!memberRef.current) {
       setBusy(null);
@@ -404,7 +407,7 @@ export default function App() {
   const disconnect = async (all: boolean) => {
     ++loadSeq.current;
     const conns = savedConnections();
-    setBusy(all ? "Disconnecting and deleting…" : null);
+    setBusy(all ? (zh ? "正在断开连接并删除…" : "Disconnecting and deleting…") : null);
     const failed: string[] = [];
     for (const c of conns) {
       try { await postJson("/api/plaid/remove", { connection: c }); } catch { failed.push(c); }
@@ -502,7 +505,7 @@ export default function App() {
 
   const loadAccount = async () => {
     const owner = memberRef.current?.id;
-    setBusy("Loading your money…"); setError(null);
+    setBusy(zh ? "正在加载你的账户…" : "Loading your accounts…"); setError(null);
     try {
       const o = await getJson<Overview>("/api/me/overview");
       if (!owner || owner !== memberRef.current?.id || (o.member && o.member.id !== owner)) return;
@@ -523,7 +526,7 @@ export default function App() {
     track("signed_up");
     const saved = savedConnections();
     if (saved.length) {
-      setBusy("Moving your banks into your account…");
+      setBusy(zh ? "正在把你的银行迁移到账户里…" : "Moving your banks into your account…");
       for (const sealed of saved) { try { await postJson("/api/me/connect", { sealed }); } catch { /* duplicates and plan limits are fine */ } }
       localStorage.removeItem(STORE);
     }
@@ -560,7 +563,7 @@ export default function App() {
     if (source?.kind === "account") {
       const inst = data?.institutions[index];
       if (!inst) return;
-      setBusy(`Disconnecting ${name}…`);
+      setBusy(zh ? `正在断开 ${name}…` : `Disconnecting ${name}…`);
       try {
         const o = await postJson<Overview & { plaid_unconfirmed?: string[] }>(`/api/me/items/${encodeURIComponent(inst.id)}`, {}, "DELETE");
         if (o.institutions.length) setData(o); else { setData(null); setSource(null); setTab("home"); }
@@ -618,7 +621,8 @@ export default function App() {
   const safe = safeOf(data, safeSettings);
   // Every "ask about this" button lands on the Ask page with the question already asked.
   const askAbout = (q: string) => { setAskPrefill({ q, n: Date.now() }); setTab("ask"); };
-  const showTransactions = (f: { txn?: string; account?: string | null; query?: string | null; category?: string | null; kind?: string | null }) => {
+  const showTransactions = (f: { month?: string; txn?: string; account?: string | null; query?: string | null; category?: string | null; kind?: string | null }) => {
+    closePlace.ledgerMonth = f.month ?? null;
     setActivityTxn(f.txn ?? null); setActivityAccount(f.account ?? null); setActivityQuery(f.query ?? null); setActivityCategory(f.category ?? null); setActivityKind(f.kind ?? null); setTab("money/transactions");
   };
   const openRecurringKey = (k: string) => { setOpenRecurring(k); setTab("money/bills"); };
@@ -627,7 +631,7 @@ export default function App() {
   // Arriving at a section from the nav starts it clean; arriving from a link keeps the filter that link set.
   const navigate = (t: Tab | string) => {
     const r = route(t);
-    if (r?.money === "transactions") { setActivityTxn(null); setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); setActivityKind(null); }
+    if (r?.money === "transactions") { closePlace.ledgerMonth = null; setActivityTxn(null); setActivityAccount(null); setActivityQuery(null); setActivityCategory(null); setActivityKind(null); }
     if (r?.money === "accounts") { setOpenAccount(null); setFocusInstitution(null); }
     if (r?.money === "bills") setOpenRecurring(null);
     setTab(t);
@@ -703,7 +707,7 @@ export default function App() {
           {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}
             accounts={<Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
               onShowTransactions={(id) => showTransactions({ account: id })} onSearchTxn={(q) => showTransactions({ query: q })} />}
-            transactions={<Activity key={`${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} onReview={src.kind === "account" ? async (key, reviewed) => {
+            transactions={<Activity initialMonth={closePlace.ledgerMonth} key={`${closeScope}|${closePlace.ledgerMonth ?? "all"}|${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} onReview={src.kind === "account" ? async (key, reviewed) => {
               const seq = ++loadSeq.current;
               const next = await postJson<Overview>("/api/me/transaction-review", {key, reviewed});
               if (seq === loadSeq.current) setData(next);
@@ -712,7 +716,7 @@ export default function App() {
               onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined, accountsOn ? "创建免费账户，给交易改名、重新分类、加备注。你的银行数据会跟过来。" : undefined)}
               onAsk={askAbout} />}
             bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
-            months={<Review d={data} onLedger={() => showTransactions({})} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
+            months={<Review key={closeScope} place={closePlace} d={data} onLedger={(month) => showTransactions({ month })} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
               onCategory={(cat) => showTransactions({ category: cat })} onSearchTxn={(q) => showTransactions({ query: q })} />} />}
           {tab === "plan" && <Plan d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
             onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
@@ -743,6 +747,7 @@ export default function App() {
         <RevealDialog d={data} safe={safe} bank={reveal ?? ""} open={!!reveal} onClose={() => setReveal(null)}
           selfEmployed={safeSettings.tax ? safeSettings.tax.self_employed : null}
           onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
+          onActivity={() => { setReveal(null); showTransactions({}); }}
           onDetails={() => { setReveal(null); setTab("plan/whatif"); }}
           onSignUp={member ? undefined : () => { pendingLink.current = true; track("link_intent", { signed_in: false, from: "reveal" }); signUp("Link your bank and this number becomes yours, with bills, taxes and a cushion already set aside. It keeps itself up to date.", "连接你的银行，这个数字就变成你自己的：账单、税和安全垫都已留好，之后自动更新。"); }} />
         {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; pricingIntent.current = null; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}

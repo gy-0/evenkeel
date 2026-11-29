@@ -57,15 +57,28 @@ test.describe("phone", () => {
     }
   });
 
-  test("the two-week ribbon scrolls sideways and never breaks an amount across lines", async ({ page }) => {
+  test("the two-week ribbon rides as water with buoys, a lowest flag, and unbroken amounts", async ({ page }) => {
     await page.goto("/?demo=maya");
     await page.getByTestId("cash-planning").locator(":scope > summary").click();
     const scroller = page.getByTestId("ribbon-scroll");
     await expect(scroller).toBeVisible();
+    // More days fit past the bend: the water scrolls sideways on a phone.
     expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-    const heights = await scroller.locator("[data-amount]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    // Events are buoys on the surface, income green, the rest ink, sized by the payment.
+    const buoys = scroller.locator("[data-buoy]");
+    expect(await buoys.count()).toBeGreaterThan(3);
+    expect(await scroller.locator('[data-buoy][data-kind="income"]').count()).toBeGreaterThan(0);
+    expect(await scroller.locator('[data-buoy][data-tier="2"]').count()).toBeGreaterThan(0);
+    // The single most valuable number carries the flag on the water.
+    const flag = scroller.getByTestId("ribbon-low-flag");
+    await expect(flag).toBeVisible();
+    await expect(flag).toContainText("Lowest");
+    // A buoy opens its day's detail, and amounts there stay on one line.
+    await buoys.first().click();
+    const detail = page.getByRole("region", { name: "The next two weeks" }).locator('[aria-live="polite"]');
+    const heights = await detail.locator("[data-amount]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
     expect(heights.length).toBeGreaterThan(0);
-    for (const h of heights) expect(h).toBeLessThan(16);
+    for (const h of heights) expect(h).toBeLessThan(30);
   });
 
   test("the Chinese Ask header has no privacy-mode pill and stays tidy", async ({ page }) => {
@@ -85,7 +98,7 @@ test("every old tab link redirects to its new home", async ({ page }) => {
     ["accounts", /tab=money&view=accounts/, "Accounts"],
     ["activity", /tab=money&view=transactions/, "Transactions"],
     ["smoothing", /tab=plan&view=whatif/, "What if…"],
-    ["home", /tab=home/, "Total net position"],
+    ["home", /tab=home/, "Total net worth"],
   ];
   for (const [old, url, heading] of cases) {
     await page.goto(`/?demo=maya&tab=${old}`);

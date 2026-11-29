@@ -10,7 +10,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | Layer | Modules | Owns |
 |---|---|---|
 | Foundation | `brand` · `account_identity` · `config` · `errors` · `clock` · `limits` · `models` · `logos` · `memory` · `ai` · `store` · `vault` · `webpush` | the product's name and site, settings, the one error-response shape, hourly caps, "today", shared types, logo lookup, remembered facts, the LLM client, persistence, token sealing, push |
-| Primitives | `money` · `merchants` · `classify` · `explain` · `engine` · `credit` · `cards` · `card_offers` | categories (with `CATEGORY_NAMES_ZH`), accounts, recurring bills, Plaid conversion; merchant sites; money and date text; the paycheck engine; the credit check-up; the card catalogue and its valuation on real spending |
+| Primitives | `money` · `merchants` · `classify` · `explain` · `engine` · `credit` · `cards` · `cards_zh` · `card_offers` | categories (with `CATEGORY_NAMES_ZH`), accounts, recurring bills, Plaid conversion; merchant sites; money and date text; the paycheck engine; the credit check-up; the card catalogue and its valuation on real spending; the catalogue fine print's Simplified Chinese translations |
 | Sources | `plaid` · `csvimport` · `synthetic` · `households` · `enrich` | turning a bank feed, a CSV or a demo household into accounts and transactions (demo households are categorised by `money`); looking up clean display names and site icons for unrecognised outflow merchants |
 | Analyses | `advisor` · `plan` · `review` · `alerts` · `digest` · `service` · `evals` · `widgets` · `whatif` · `cardmoments` · `close_sheet` · `monthclose` | spending profile and purchase judgement, paychecks and the 30-day forecast, monthly review and moves, alerts, the weekly email, the demo/CSV paycheck pipeline and its evals, answer cards, 24-month what-if scenarios, card-offer timing moments |
 | Safe to spend | `safe` | **the** definition of safe to spend (AGENTS.md); everything reads it, nothing recomputes it |
@@ -32,7 +32,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `components/LedgerExport.tsx` · `components/BankLedger.tsx` · `components/BankStatementPreview.tsx` | Local filtered statement export, bank-first account overview, and explicitly fictional landing preview. |
 | `components/PurchaseWallet.tsx` | Anonymous purchase reward comparison across user-selected cards; only public catalogue terms are fetched. |
 | `components/PurchaseCheck.tsx` | Local one-purchase scenario against the server’s safe-to-spend value. |
-| `components/DayRibbon.tsx` | Two-week cash forecast; daily events and low-point inspection. |
+| `components/DayRibbon.tsx` | Two-week cash forecast as water: the absolute-scale balance surface, event buoys riding it, a dashed critical level, and the lowest point carrying the flag; tapping a buoy or day opens its detail rows. |
 | `lib/billCalendar.ts` | Private, local iCalendar export of predicted bill days. |
 | `lib/balanceCoverage.ts` | Account balance availability, native-currency subtotals and ledger amount labels. |
 | `format.ts` · `lib/zh.ts` | money (`symbol`, `money`, `compact`) and dates as text; category names in Chinese (matched to the backend by a test); Chinese for data values such as cadences and account types (cadences matched to the backend by a test) |

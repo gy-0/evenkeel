@@ -6,9 +6,20 @@ import MerchantLogo from "@/components/MerchantLogo";
 import { day, money } from "@/format";
 import { txnName } from "@/lib/zh";
 
-const row = "flex w-full items-center gap-3 rounded-md py-3 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring";
+const row = "group flex min-h-12 sm:min-h-14 w-full items-center gap-2.5 rounded-sm px-1 py-2 sm:py-3 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 active:bg-border motion-safe:transition-colors motion-safe:duration-100";
+
+function bankTiming(d: Overview, banks: Overview["institutions"], zh: boolean) {
+  if (d.source.kind === "demo") return zh ? "示例数据 · 未连接银行" : "Sample data · no live bank sync";
+  if (d.source.kind === "csv") return zh ? "CSV 导入 · 不自动同步" : "CSV import · no live bank sync";
+  const delayed = banks.filter(i => i.stale || i.error).length;
+  if (delayed) return zh ? `${delayed} 家机构未能更新` : `${delayed} ${delayed === 1 ? 'institution' : 'institutions'} not updated`;
+  if (!banks.length || banks.some(i => !i.synced_at)) return zh ? "同步时间不详" : "Sync time unknown";
+  const oldest = Math.min(...banks.map(i => i.synced_at!));
+  const date = new Date(oldest * 1000).toLocaleString(zh ? "zh-CN" : "en-US", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return (banks.length === 1 ? (zh ? "上次同步：" : "Last bank sync: ") : (zh ? "最早的银行同步：" : "Oldest bank sync: ")) + date;
+}
 function ListHeading({ title, action, go }: { title: string; action: string; go: () => void }) {
-  return <div className="flex items-center justify-between gap-2 border-b pb-1"><h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+  return <div className="flex items-center justify-between gap-2 border-b border-foreground/50 pb-1"><h2 className="font-display text-[1.75rem] leading-tight">{title}</h2>
     <button type="button" onClick={go} className="inline-flex min-h-11 items-center gap-1 rounded text-sm text-muted-foreground hover:text-foreground">{action}<ArrowRight className="size-4" aria-hidden="true" /></button></div>;
 }
 
@@ -25,22 +36,35 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
   const accountMap = new Map(d.accounts.map(a => [a.id, a]));
   const other = d.accounts.some(a => a.currency === cur && a.group === "other");
   return <>
-    <section aria-labelledby="net-position" className="border-b pb-5 sm:pb-7" data-testid="home-position">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-sm"><h1 id="net-position" className="text-lg font-semibold">{c.status === "partial" ? (zh ? "已知净资产" : "Partial net position") : (zh ? "总净资产" : "Total net position")}</h1>
+    <section aria-labelledby="net-position" className="border-y border-t-foreground/80 py-4 sm:py-5" data-testid="home-position">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-sm"><h1 id="net-position" className="text-lg font-semibold">{c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "总净资产" : "Total net worth")}</h1>
         <time className="text-muted-foreground" dateTime={d.as_of}>{day(d.as_of)}</time></div>
       {unknown ? <div><p className="font-display text-3xl">{zh ? "暂无余额" : "Balances unavailable"}</p>
-        <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入的账户余额。" : "No account balances are available for this total.")}</p></div> :
-      <div className="grid items-end gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10">
-        <div><p data-testid="position-amount" className="figure break-words text-[clamp(2.5rem,7vw,5.25rem)] leading-none tracking-tight">{money(net,cur,true)}</p>
-          <p className="mt-3 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : csv ? (zh ? "按导入余额计算" : "From imported balances") : (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p></div>
-        <div><dl className="grid grid-cols-3 gap-x-2 gap-y-2">{[[zh ? "现金余额" : "Cash balances", d.cash.balance_cents], [zh ? "资产" : "Assets", assets], [zh ? "负债" : "Liabilities", debts]].map(([label,cents]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="tnum break-words text-sm font-medium sm:text-lg">{money(typeof cents === "number" ? cents : null,cur,true)}</dd></div>)}</dl>
-          {assets !== null && debts !== null && assets >= 0 && debts >= 0 && assets + debts > 0 && <div aria-hidden="true" className="mt-3 flex h-1.5 overflow-hidden rounded-full"><span style={{flex:assets,background:"var(--chart-1)"}}/><span style={{flex:debts,background:"var(--chart-4)"}}/></div>}</div>
+        <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p></div> :
+      <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10">
+        <div><p data-testid="position-amount" className="figure break-words text-[clamp(3.2rem,7vw,5.5rem)] leading-none tracking-tight">{money(net,cur,true)}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : csv ? (zh ? "按导入余额计算" : "From imported balances") : (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p></div>
+        <dl className="grid grid-cols-3 gap-x-2 border-t pt-3 lg:block lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">{[[zh ? "现金余额" : "Cash balances", d.cash.balance_cents], [zh ? "资产" : "Assets", assets], [zh ? "负债" : "Liabilities", debts]].map(([label,cents]) => <div key={label} className="min-w-0 lg:flex lg:items-baseline lg:justify-between lg:gap-4 lg:border-b lg:py-1"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="tnum break-words text-sm font-semibold lg:text-lg">{money(typeof cents === "number" ? cents : null,cur,true)}</dd></div>)}</dl>
       </div>}
+      <p className="mt-3 text-xs text-muted-foreground" data-testid="bank-timing">{bankTiming(d,banks,zh)}{d.source.kind === "account" && banks.length > 0 && <> · <a className="inline-block py-1 font-medium text-foreground underline underline-offset-4" href="#ledger-banks" onClick={e => { e.preventDefault(); document.getElementById("ledger-banks")?.focus(); }}>{zh ? "查看各家机构" : "View institutions"}</a></>}</p>
       {!unknown && missing.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{zh ? "合计不含：" : "Total excludes: "}{missing.join(zh ? "、" : ", ")}</p>}
-      {other && <p className="mt-2 text-sm text-muted-foreground">{zh ? "未分类的账户不计入净资产。" : "Unclassified accounts are excluded from net position."}</p>}
+      {other && <p className="mt-2 text-sm text-muted-foreground">{zh ? "未分类的账户不计入净资产。" : "Unclassified accounts are excluded from net worth."}</p>}
     </section>
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-10">
-      <section data-testid="home-institutions"><ListHeading title={csv ? (zh ? "导入账户" : "Imported account") : (zh ? "金融机构" : "Institutions")} action={zh ? "所有账户" : "All accounts"} go={() => onTab("money/accounts")} />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,.7fr)] lg:gap-10">
+      <section data-testid="home-recent"><ListHeading title={zh ? "最近交易" : "Recent transactions"} action={zh ? "所有交易" : "All activity"} go={() => onTab("money/transactions")} />
+        <ul className="divide-y">{recent.map(t => {
+          const a = accountMap.get(t.account_id), bank = a && banks.find(i => i.id === bankId(a));
+          // The account name usually already carries its bank ("Total Checking" under Chase); repeat it only when it does not.
+          const acctNamed = t.account_name && bank && t.account_name.toLowerCase().includes(bank.name.toLowerCase().split(" ")[0]);
+          const stripMask = (s: string) => s.replace(/\s*••\s*\S+\s*$/, "");
+          const source = [bank && !acctNamed && bankName(bank.name), csv && zh ? "导入账户" : t.account_name && stripMask(t.account_name)].filter(Boolean).join(" · ");
+          return <li key={JSON.stringify([t.account_id,t.id])}><button type="button" className={row} onClick={() => onTransaction(t.id, t.account_id)}>
+            <time dateTime={t.date} className="tnum w-12 shrink-0 whitespace-nowrap text-xs text-muted-foreground sm:w-14">{day(t.date,false)}</time><MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground">{source}</span></span>
+            <span className="max-w-[45%] text-right"><span className={"tnum block text-sm font-semibold " + (t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
+              <span className="block text-xs text-muted-foreground">{t.pending && (zh ? "待入账" : "Pending")}</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></button></li>;
+        })}</ul>{!recent.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无交易记录。" : "No transactions yet."}</p>}
+      </section>
+      <section id="ledger-banks" tabIndex={-1} aria-label={zh ? "金融机构" : "Institutions"} className="scroll-mt-16" data-testid="home-institutions"><ListHeading title={csv ? (zh ? "导入账户" : "Imported account") : (zh ? "金融机构" : "Institutions")} action={zh ? "所有账户" : "All accounts"} go={() => onTab("money/accounts")} />
         <ul className="divide-y">{banks.map(i => {
           const accounts = d.accounts.filter(a => bankId(a) === i.id);
           const included = accounts.filter(a => a.group !== "other");
@@ -53,16 +77,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></button></li>;
         })}</ul>{!banks.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无机构信息。" : "No institutions to show."}</p>}
       </section>
-      <section data-testid="home-recent"><ListHeading title={zh ? "最近交易" : "Recent transactions"} action={zh ? "所有交易" : "All activity"} go={() => onTab("money/transactions")} />
-        <ul className="divide-y">{recent.map(t => {
-          const a = accountMap.get(t.account_id), bank = a && banks.find(i => i.id === bankId(a));
-          const source = [bank && bankName(bank.name), csv && zh ? "导入账户" : t.account_name].filter(Boolean).join(" · ");
-          return <li key={JSON.stringify([t.account_id,t.id])}><button type="button" className={row} onClick={() => onTransaction(t.id, t.account_id)}>
-            <MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground">{source}</span></span>
-            <span className="text-right"><span className={"tnum block text-sm font-semibold " + (t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
-              <span className="block text-xs text-muted-foreground">{t.pending && (zh ? "待入账 · " : "Pending · ")}{day(t.date,false)}</span></span></button></li>;
-        })}</ul>{!recent.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无交易记录。" : "No transactions yet."}</p>}
-      </section>
+
     </div>
   </>;
 }

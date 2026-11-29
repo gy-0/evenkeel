@@ -218,6 +218,10 @@
 /* Horizontal scrollers hide their scrollbar; the edge fades are the only sign more content exists.
    Which edges fade follows the scroll position (utilities combined by useScrollFade). */
 .fade-r { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
+
+/* The two-week ribbon: a phone shows seven days a screen, wider screens roomier columns. */
+:root { --ribbon-col: 50px; }
+@media (min-width: 640px) { :root { --ribbon-col: 72px; } }
 .fade-l { mask-image: linear-gradient(to left, black calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to left, black calc(100% - 28px), transparent); }
 .fade-l.fade-r { mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent); }
 

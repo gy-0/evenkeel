@@ -148,7 +148,7 @@ export type ReviewData = {
   highlights?: ReviewHighlights;
   fx_per_usd?: Record<string, number>;
 };
-export type Member = { id: string; name: string; plan: "free" | "plus"; plan_until: number | null; created_at: number };
+export type Member = { can_manage_billing?: boolean; billing_subscription_open?: boolean; id: string; name: string; plan: "free" | "plus"; plan_until: number | null; created_at: number };
 export type Rule = { match: string; category?: string; merchant?: string };
 export type GoalSpec = { id?: string; kind: "cap"; category: string | null; subcategory: string | null; cents: number; label: string };
 export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over" };
@@ -225,10 +225,10 @@ export type CardPick = {
   points_at_cash_floor?: boolean;
   /** True when the household's monthly pace reaches the welcome bonus's spend requirement in time. */
   welcome_reachable?: boolean;
-  welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string } | null;
+  welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string; note_zh?: string } | null;
   buckets: Record<string, { spend_annual_cents: number; rate_pct: number; reward_annual_cents: number }>;
   reason_en: string; reason_zh: string;
-  notes: string; newcomer_notes: string; newcomer_notes_zh?: string; exclusions: string;
+  notes: string; notes_zh?: string; newcomer_notes: string; newcomer_notes_zh?: string; exclusions: string; exclusions_zh?: string;
   /** Why this card is unlikely for this household: "income" below the card's requirement, "credit" file too thin. */
   ineligible?: string[];
   logo?: string | null; website?: string | null; apply_url?: string | null;
@@ -244,7 +244,7 @@ export type CardPicks = {
   /** The balance-transfer answer for a household paying interest: the single best card for stopping it,
    *  with server-computed net savings in cents. Null when no interest is being paid. */
   bt_pick?: { id: string; name: string; issuer: string; intro_months: number; fee_pct: number; fee_cents: number;
-    savings_cents: number; note: string; logo: string | null; apply_url: string | null } | null;
+    savings_cents: number; note: string; note_zh?: string; logo: string | null; apply_url: string | null } | null;
 };
 
 /** A credit check-up from linked accounts (backend credit.py): no score, nothing guessed. */

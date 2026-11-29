@@ -140,7 +140,9 @@ for (const plan of ["free", "plus"])
         },
       );
       await studio.getByRole("button", { name: "Download close ZIP" }).click();
-      await expect(studio.getByRole("button", { name: "Register interest in Plus" })).toBeVisible();
+      // The member endpoint still reports Plus. Never sell the same member another plan after a conflicting export response.
+      await expect(studio.getByRole("link", { name: "Review your existing subscription in Settings" })).toBeVisible();
+      await expect(studio.getByRole("button", { name: "Register interest in Plus" })).toHaveCount(0);
     }
     expect(leaked).toEqual([]);
   });

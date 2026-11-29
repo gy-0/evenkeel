@@ -1,13 +1,13 @@
 /**
  * Content softens into a blur as it slides under a bar, in steps, the way iOS does it. From Magic UI's ProgressiveBlur
- * (MIT): stacked backdrop-filter layers, each masked to its own band.
+ * (MIT): stacked backdrop-filter layers, each masked to its own band. "right"/"left" fade an edge of horizontal content.
  */
 import { cn } from "@/lib/utils";
 
 const LEVELS = [0.5, 1, 2, 4, 8, 16];
 
-export function ProgressiveBlur({ position = "bottom", className }: { position?: "top" | "bottom"; className?: string }) {
-  const dir = position === "bottom" ? "to bottom" : "to top";
+export function ProgressiveBlur({ position = "bottom", className }: { position?: "top" | "bottom" | "right" | "left"; className?: string }) {
+  const dir = { bottom: "to bottom", top: "to top", right: "to left", left: "to right" }[position];
   const step = 100 / (LEVELS.length + 1);
   return (
     <div aria-hidden="true" className={cn("pointer-events-none", className)}>

@@ -1,4 +1,4 @@
-import { postJson, type ApiError } from "@/api";
+import { getJson, postJson, type ApiError, type Member } from "@/api";
 import { getAppLang } from "@/i18n";
 import { notify } from "@/notify";
 import { track } from "@/analytics";
@@ -12,10 +12,17 @@ export async function goPlus(interval: "year" | "month" = "year", onSignUp?: () 
   const zh = getAppLang() === "zh";
   track("plus_intent", { interval });
   try {
+    // Re-check on intent, not just on render: another tab or a webhook can change billing state.
+    const { user } = await getJson<{ user: Member | null }>("/api/me");
+    if (user?.billing_subscription_open || user?.plan === "plus") {
+      window.location.assign("/?tab=settings");
+      return;
+    }
     const r = await postJson<{ url: string }>("/api/billing/checkout", { interval });
     window.location.href = r.url;
   } catch (e) {
     const err = e as ApiError;
+    if (err.code === "subscription_open") { window.location.assign("/?tab=settings"); return; }
     if (err.code === "signed_out" && onSignUp) { onSignUp(); return; }
     if (err.code === "billing_unavailable") {
       // A member who just tried to pay is the single highest-intent signal this product can collect.

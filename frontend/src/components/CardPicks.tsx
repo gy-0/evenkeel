@@ -1,8 +1,10 @@
+import { NewcomerPicks } from "@/components/NewcomerPicks";
 import { useEffect, useState } from "react";
 import { BRAND, SITE } from "@/brand";
 import { track } from "@/analytics";
 import { ArrowUpRight, BadgeCheck, ChevronDown, Plane, Sparkles } from "lucide-react";
 import type { CardPick, Overview } from "@/api";
+import BtPickHero from "@/components/BtPickHero";
 import ApplyButton from "@/components/ApplyButton";
 import type { CardProfile } from "@/cards";
 import { BlurFade } from "@/components/fx/BlurFade";
@@ -24,9 +26,11 @@ const TIER_LABEL: Record<string, { en: string; zh: string }> = {
 };
 
 function ApplicationNote({ zh }: { zh: boolean }) {
+  // Honest as of today: no issuer pays us anything, so there is nothing to hide — only what a click does.
+  // The day a referral link exists this sentence must change before the link does.
   return <p className="text-xs leading-relaxed text-muted-foreground">{zh
-    ? "通过推荐链接申请并获批后，" + BRAND + " 可能获得佣金。点开链接不会提交申请，也不代表获批。"
-    : BRAND + " may earn a commission if you’re approved through a referral link. Opening a link does not submit an application or mean you’re approved."}</p>;
+    ? "申请在发卡行自己的官网完成；点开链接不会提交申请，也不代表获批。点击仅用于计数，" + BRAND + " 目前不从任何申请获得收入；若未来某个链接产生推荐费，会在这里标明，排序从不跟着钱走。"
+    : "You apply on the issuer’s own site; opening a link does not submit an application or mean you’re approved. Clicks are counted, and " + BRAND + " earns nothing from any application today; if a link ever earns a referral fee it will say so here, and money never moves the ranking."}</p>;
 }
 
 function MatcherInvite({ zh }: { zh: boolean }) {
@@ -145,7 +149,6 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
   const ongoing = picks.cards.find(c => c.id === picks.best_ongoing);
   const gain = picks.foregone_annual_cents;
   const interest = (d.credit?.interest_ytd_cents ?? 0) > 0;
-  const market = picks.country === "ca" ? "Canada" : "the US";
   void profileKey;
   const tier = cardProfile?.credit_tier;
   const newcomer = !!cardProfile?.newcomer;
@@ -168,38 +171,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
         </div>
 
         {interest && picks.bt_pick && (
-          <div className="surface mb-4 overflow-hidden" data-testid="bt-pick">
-            <div className="px-5 py-4">
-              <div className="flex items-start gap-4">
-                <MerchantLogo name={picks.bt_pick.issuer} logo={picks.bt_pick.logo} size="md" />
-                <div className="min-w-0 flex-1">
-                  {/* the savings figure leads: this is the one card whose entire purpose is the reader's exact
-                      situation, and its value is server-computed from the interest they already pay */}
-                  <p className="text-[13px] font-medium text-muted-foreground">
-                    {zh ? "先把利息停下" : "First, stop the interest"}
-                  </p>
-                  <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                    <span className="tnum figure text-[26px] leading-none text-positive">{money(picks.bt_pick.savings_cents, cur)}</span>
-                    <span className="text-[12.5px] text-muted-foreground">
-                      {zh ? `省下利息（已扣除转账手续费）` : `of interest saved, after the transfer fee`}
-                    </span>
-                  </p>
-                </div>
-              </div>
-              <p className="mt-2.5 text-[13px] leading-snug">
-                {zh
-                  ? `把欠款转到 ${picks.bt_pick.name}：0% 利息 ${picks.bt_pick.intro_months} 个月，是否获批及适用的转账条款以发卡行为准。新消费照常刷下面的卡、每月全额还清即可。`
-                  : `Move the balance to the ${picks.bt_pick.name}: 0% interest for ${picks.bt_pick.intro_months} months, subject to approval and the issuer’s transfer terms. The picks below still earn on new spending you clear each month.`}
-              </p>
-              {picks.bt_pick.note && (
-                <p className="mt-1 text-[12px] text-muted-foreground">{picks.bt_pick.note}</p>
-              )}
-              <div className="mt-3">
-                <ApplicationNote zh={zh} />
-                <ApplyButton cardId={picks.bt_pick.id} surface="bt_pick" zh={zh} />
-              </div>
-            </div>
-          </div>
+          <BtPickHero pick={picks.bt_pick} surface="bt_pick" zh={zh} cur={cur} testid="bt-pick" applicationNote={<ApplicationNote zh={zh} />} />
         )}
         {interest && !picks.bt_pick && (
           <p className="mb-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] px-3.5 py-2.5 text-[13px] leading-relaxed">
@@ -263,24 +235,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
         )}
 
         {picks.newcomer_picks.length > 0 && picks.show_newcomer !== false && (
-          <div className="mt-5">
-            <h3 className="mb-2 text-[13.5px] font-medium">
-              {L(`New to ${market}? Start here`, `刚来${picks.country === "ca" ? "加拿大" : "美国"}？从这些开始`)}
-            </h3>
-            <ul className="surface divide-y divide-border overflow-hidden">
-              {picks.newcomer_picks.map((c) => (
-                <li key={c.id} className="flex items-start gap-3.5 px-4 py-3.5 sm:px-5">
-                  <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[14px] font-medium leading-tight">{c.name}</p>
-                    <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
-                      {(zh && c.newcomer_notes_zh) ? c.newcomer_notes_zh : c.newcomer_notes}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <NewcomerPicks picks={picks} zh={zh} />
         )}
 
         <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">

@@ -5,9 +5,10 @@ export type CardTerms = {
   id: string; country: "us" | "ca"; name: string; issuer: string; network: string;
   annual_fee_cents: number; fx_fee_pct: number; reward_kind: string; credit_tier: string;
   base_rate_pct: number; point_value_cents: number | null; min_income_cents: number | null;
-  earn: { bucket: string; rate_pct: number; cap_annual_cents: number | null; note?: string }[];
-  welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string } | null;
+  earn: { bucket: string; rate_pct: number; cap_annual_cents: number | null; note?: string; note_zh?: string }[];
+  welcome: { bonus_cents: number; spend_cents: number; months: number; fee_waived_year1?: boolean; note?: string; note_zh?: string } | null;
   notes: string; exclusions: string; newcomer_notes: string;
+  notes_zh?: string; exclusions_zh?: string; newcomer_notes_zh?: string;
   logo: string | null; website: string | null; confidence: string;
   /** Where the apply button sends people: the catalogue's referral link when one exists, else the issuer's site. */
   apply_url?: string | null;

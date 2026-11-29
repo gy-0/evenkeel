@@ -31,7 +31,10 @@ for (const lang of ["en", "zh"]) for (const width of [375, 1280]) test("period f
   const studio = page.getByTestId("monthly-close");
   await studio.getByRole("combobox", { name: /Close month|对账月份/ }).selectOption("2024-02");
   await studio.getByRole("button", { name: /^(Export|导出归档)$/ }).click();
-  await studio.getByRole("link", { name: /free CSV|免费导出 CSV/ }).click();
+  const freeLink = studio.getByRole("link", { name: /free CSV|免费导出 CSV/ });
+  await expect(freeLink).toHaveAttribute("href", "/?tab=money/transactions&month=2024-02"); // no member or source identity
+  const originalDocument = await page.evaluate(() => performance.timeOrigin);
+  await freeLink.click();
   await expect(page.getByRole("status").filter({ hasText: zh ? "2024年2月" : "Feb 2024" })).toBeVisible();
   const lines = await csv(page);
   expect(lines).toHaveLength(5);
@@ -61,6 +64,12 @@ for (const lang of ["en", "zh"]) for (const width of [375, 1280]) test("period f
   await expect(page.getByRole("button", { name: /^(Export|导出) CSV$/ })).toHaveCount(0);
   await page.getByRole("button", { name: /Reset filters|重置筛选/ }).click();
   expect(await csv(page)).toHaveLength(7);
+  // The free alternative stays in the same document; returning resumes the original close, not today's month.
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(originalDocument);
+  await page.getByRole("navigation", {name:zh ? "钱的分类" : "Money sections"}).getByRole("button", {name:zh ? (mobile ? "月报" : "按月回顾") : "Months", exact:true}).click();
+  await expect(studio.getByRole("combobox", {name:/Close month|对账月份/})).toHaveValue("2024-02");
+  await expect(studio.getByRole("button", {name:/^(Export|导出归档)$/})).toHaveAttribute("aria-current", "step");
+  await expect(studio.getByText((zh ? "2024年2月" : "Feb 2024") + " · ZIP", {exact:true})).toBeVisible();
 });
 
 test("a close month outside the loaded history cannot export another month's rows", async ({ page }) => {

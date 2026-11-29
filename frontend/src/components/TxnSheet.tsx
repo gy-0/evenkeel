@@ -1,11 +1,10 @@
 import { txnAmount, txnCurrency } from "@/lib/balanceCoverage";
-import { EASE_OUT } from "@/lib/motion";
-import { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
-import { ArrowUpRight, CalendarClock, Flag, Globe, Phone, Search, Sparkles, SquarePen, TrendingUp } from "lucide-react";
+import { DrawerContent } from "@/components/ui/drawer";
+import { SheetContent } from "@/components/ui/sheet";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, ChevronDown, Flag, Globe, Phone, Search, Sparkles, SquarePen, TrendingUp } from "lucide-react";
 import { getJson, type Overview, type Txn } from "@/api";
 import MerchantLogo from "./MerchantLogo";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -52,9 +51,13 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
       search_url: `https://www.google.com/search?q=${encodeURIComponent(`how to cancel ${k.trim().slice(0, 60)} subscription`)}` } : null;
   }, [t, d]);
   useEffect(() => {
-    setInfo(null); setEditing(false);
-    if (t && !instant) merchantInfo(t.merchant || t.name, t.logo).then(setInfo).catch(() => {});
+    let current = true;
+    setInfo(null);
+    if (t && !instant) merchantInfo(t.merchant || t.name, t.logo).then(result => { if (current) setInfo(result); }).catch(() => {});
+    return () => { current = false; };
   }, [t, instant]);
+  const [flagState, setFlagState] = useState<"idle" | "saving" | "error">("idle");
+  useEffect(() => { setEditing(false); setFlagState("idle"); }, [t?.account_id, t?.id]);
 
   const history = useMemo(() => {
     if (!t || !cur) return null;
@@ -69,6 +72,9 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
   }, [t, d]);
   // On a phone the details come up from the bottom as a drawer you can drag away.
   const BS = useBottomSheet(useSheetSide() === "bottom");
+  const Content = BS.drawer ? DrawerContent : SheetContent;
+  const opener = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLDivElement>(null);
   const shownInfo = info ?? instant;
   const rec = t ? d.recurring.find((r) => key(r.merchant) === key(t.merchant || t.name) && r.account_id === t.account_id) : undefined;
   const acct = t ? d.accounts.find((a) => a.id === t.account_id) : undefined;
@@ -76,35 +82,57 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
   const flagged = !!(t as Txn & { note?: string })?.note?.startsWith("Unrecognized");
   const neutral = !!t && (t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT" || t.subcategory === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT");
 
+  const toggleFlag = async () => {
+    if (!t || flagState === "saving") return;
+    if (!onEdit) { onClose(); onSignUp(); return; }
+    setFlagState("saving");
+    try {
+      await onEdit({ id: t.id, note: flagged ? "" : `Unrecognized · ${new Date().toISOString().slice(0, 10)}` });
+      onClose();
+    } catch { setFlagState("error"); }
+  };
+
   return (
     <BS.Root open={!!t} onOpenChange={(o) => !o && onClose()}>
-      <BS.Content side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md">
+      <Content {...(BS.drawer ? {} : { side: "right" as const })}
+        className={cn("bg-background motion-reduce:animate-none! motion-reduce:transition-none!", !BS.drawer && "w-full gap-0 overflow-y-auto p-0 data-[side=right]:sm:max-w-[460px]")}
+        onOpenAutoFocus={e => {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          e.preventDefault(); heading.current?.focus({ preventScroll: true });
+        }}
+        onCloseAutoFocus={e => {
+          if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus({ preventScroll: true }); }
+        }}>
         {t && (
           <>
-            <BS.Header className="border-b px-6 pb-6 pt-7">
-              <div className="flex items-center gap-3">
-                <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="lg" />
-                <div className="min-w-0">
-                  <BS.Title className="truncate text-left text-lg">{shown}</BS.Title>
-                  <BS.Description className="text-left">{day(t.date)} · {t.account_name}</BS.Description>
+            <BS.Header className="gap-0 px-6 pb-0 pt-5 sm:px-8 sm:pt-9">
+              <div ref={heading} tabIndex={-1} style={{ outline: "none" }}>
+                <BS.Description className="mb-3 text-xs font-medium">{L("Transaction details", "交易明细")}</BS.Description>
+                <div className="flex items-center gap-3">
+                  <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="lg" />
+                  <BS.Title className="min-w-0 break-words text-xl font-medium leading-tight">{shown}</BS.Title>
                 </div>
               </div>
-              <p className={cn(cur ? "figure mt-5 text-[56px]" : "mt-5 text-2xl font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{catName(t.category_name, zh)}</Badge>
-                {t.pending && <Badge variant="outline" className="shrink-0 whitespace-nowrap">{L("Pending", "处理中")}</Badge>}
-                {rec && cur && <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-muted text-foreground"><CalendarClock className="size-3" />{cadenceName(rec.cadence, zh)}</Badge>}
-                {flagged && <Badge variant="secondary" className="shrink-0 gap-1 whitespace-nowrap bg-muted text-warning"><Flag className="size-3" />{L("Unrecognized", "不认识这笔")}</Badge>}
+              <div className="mt-4 flex flex-wrap items-baseline gap-x-2">
+                <p className={cn(cur ? "figure text-[clamp(36px,13vw,62px)]" : "text-2xl font-medium", "max-w-full break-words leading-none tabular-nums", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</p>
+                {cur && <span className="text-sm text-muted-foreground">{cur}</span>}
               </div>
-              {(t as Txn & { note?: string }).note && !flagged && <p className="mt-2 text-sm text-muted-foreground">“{(t as Txn & { note?: string }).note}”</p>}
-              <p className="mt-2 text-xs text-muted-foreground">{L("On your statement:", "账单上显示：")} {t.name}</p>
-              {reviewAction}
+              <div className="mb-5 mt-2 flex flex-wrap items-center gap-x-2 text-sm tabular-nums">
+                <span className="font-medium">{t.pending ? L("Pending", "处理中") : L("Posted", "已入账")}</span><span aria-hidden="true">·</span><span className="text-muted-foreground">{day(t.date)}</span>
+              </div>
+              <dl className="border-y py-3 text-sm">
+                <div className="flex justify-between gap-4"><dt className="shrink-0 text-muted-foreground">{L("Bank account", "银行账户")}</dt><dd className="min-w-0 break-words text-right"><strong className="font-medium">{bank?.name || L("Bank not specified", "未注明银行")}</strong><span className="block">{t.account_name || acct?.name || L("Account not specified", "未注明账户")}</span></dd></div>
+                <div className="mt-2 flex justify-between gap-4"><dt className="text-muted-foreground">{L("Category", "类别")}</dt><dd className="text-right">{catName(t.category_name, zh)}{rec && cur && ` · ${cadenceName(rec.cadence, zh)}`}</dd></div>
+              </dl>
+              <p className="py-3 text-sm"><span className="block text-xs text-muted-foreground">{L("On your statement:", "账单上显示：")}</span>{" "}<span className="break-words font-mono">{t.name}</span></p>
+              {flagged && <p className="text-sm text-warning">{L("Unrecognized", "不认识这笔")}</p>}
+              {(t as Txn & { note?: string }).note && !flagged && <p className="break-words text-sm">“{(t as Txn & { note?: string }).note}”</p>}
             </BS.Header>
 
-            <div className="space-y-6 px-6 py-6">
+            <div className="space-y-4 px-6 pb-5 sm:px-8">
               {/* The subscription, and the one link that manages it */}
               {rec && (
-                <section className="rounded-2xl border bg-gradient-to-b from-muted to-transparent p-4">
+                <section className="border-y py-4">
                   <p className="text-xs font-medium text-muted-foreground">{rec.kind === "subscription" ? L("Subscription", "订阅") : L("Recurring bill", "固定账单")}</p>
                   <div className="mt-2 flex items-baseline justify-between gap-3">
                     <p className="text-sm">{L("Next charge", "下次扣款")} <b>{day(rec.next_date, false)}</b>{rec.variable ? L(" (about)", "（大约）") : ""}</p>
@@ -130,8 +158,8 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
 
               {/* What you usually spend there */}
               {history && history.count > 1 && (
-                <section>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">{zh ? `过去一年你在 ${shown}` : `You and ${shown}, past year`}</p>
+                <details className="group border-y">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium">{L("Spending history", "消费记录")}<span className="ml-auto text-xs font-normal text-muted-foreground">{L("Past year", "过去一年")}</span><ChevronDown className="size-4 group-open:rotate-180" /></summary>
                   <div className="grid grid-cols-3 gap-2">
                     {[[L("Visits", "次数"), String(history.count)], [L("Spent", "共花了"), money(history.total, cur)], [L("Typical", "平均每次"), money(history.avg, cur)]].map(([k, v]) => (
                       <div key={k} className="rounded-xl bg-muted/60 px-3 py-2.5"><p className="text-[11px] text-muted-foreground">{k}</p><p className="figure mt-1 text-[22px]">{v}</p></div>
@@ -139,11 +167,11 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
                   </div>
                   {history.months.length > 1 && (
                     <div className="mt-3 flex h-16 items-end gap-1.5">
-                      {history.months.map((m, i) => {
+                      {history.months.map((m) => {
                         const max = Math.max(...history.months.map((x) => x.cents));
                         return (
                           <div key={m.m} className="flex flex-1 flex-col items-center gap-1">
-                            <motion.div initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: i * 0.05, duration: 0.5, ease: EASE_OUT }}
+                            <div
                               style={{ height: `${Math.max(6, (m.cents / max) * 48)}px`, transformOrigin: "bottom" }}
                               className={cn("w-full rounded-t", m.m === t.date.slice(0, 7) ? "bg-foreground" : "bg-foreground/15")} />
                             <span className="text-[10px] text-muted-foreground">{month(m.m)}</span>
@@ -155,7 +183,7 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
                   {history.avg > 0 && -t.amount_cents > history.avg * 2.5 && history.count > 3 && (
                     <p className="mt-2 text-sm text-warning">{zh ? `这一笔是你在这里平时花费的 ${(-t.amount_cents / history.avg).toFixed(1)} 倍。` : `This one is ${(-t.amount_cents / history.avg).toFixed(1)}× your usual charge here.`}</p>
                   )}
-                </section>
+                </details>
               )}
 
               {/* Money in: is it income you earned? The answer changes safe-to-spend, tax set-aside and deposit rhythms. */}
@@ -166,13 +194,14 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
               {/* Things to do */}
               <section>
                 <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Actions", "可以做什么")}</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-x-3 border-y">
                   <Action icon={SquarePen} label={L("Rename or re-file", "改名或重新分类")} onClick={() => (onEdit ? setEditing((v) => !v) : (onClose(), onSignUp(zh ? "创建免费账户，改过的名字和分类就永久生效，还会跨设备同步。" : "Create a free account and renamed merchants and re-filed categories stick — on every device.")))} />
                   <Action icon={Search} label={L("All from here", "这家的全部交易")} onClick={() => { onClose(); onSearch(t.display_name || t.merchant || pretty(t.name)); }} />
                   {onAsk && <Action icon={Sparkles} label={L("Ask about it", "用 Ask 问问")} onClick={() => { onClose(); onAsk(zh ? `我在 ${shown} 的花费正常吗？` : `Is my spending at ${shown} normal?`); }} />}
-                  <Action icon={Flag} label={flagged ? L("Recognized it", "认出来了") : L("Don't recognize it", "不认识这笔")} active={flagged}
-                    onClick={() => (onEdit ? onEdit({ id: t.id, note: flagged ? "" : `Unrecognized · ${new Date().toISOString().slice(0, 10)}` }).then(onClose) : (onClose(), onSignUp()))} />
+                  <Action icon={Flag} label={flagState === "saving" ? L("Saving…", "保存中…") : flagged ? L("Recognized it", "认出来了") : L("Don't recognize it", "不认识这笔")} active={flagged} disabled={flagState === "saving"}
+                    onClick={toggleFlag} />
                 </div>
+                {flagState === "error" && <p role="alert" className="text-sm">{L("Couldn’t save. Try again.", "未能保存，请重试。")}</p>}
                 {flagged && bank && (
                   <p className="mt-3 rounded-xl bg-muted p-3 text-sm text-warning">
                     {zh
@@ -184,9 +213,13 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
 
               {editing && onEdit && <EditForm t={t} zh={zh} onEdit={onEdit} onRule={onRule} onDone={onClose} />}
             </div>
+            <footer className="sticky bottom-0 mt-auto flex items-start gap-3 border-t bg-background px-6 py-3 sm:px-8">
+              {reviewAction && <div aria-live="polite" className="min-w-0 flex-1 [&>div]:mt-0 [&_button]:min-h-11 [&_button]:w-full">{reviewAction}</div>}
+              <Button className="min-h-11 flex-1" onClick={onClose}>{L("Done", "完成")}</Button>
+            </footer>
           </>
         )}
-      </BS.Content>
+      </Content>
     </BS.Root>
   );
 }
@@ -199,19 +232,20 @@ function IncomeSection({ t, zh, L, onEdit, onSignUp }: {
 }) {
   const tx = t as Txn & { income?: boolean; income_override?: boolean };
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const counts = tx.income ?? (t.category === "INCOME");
   const corrected = tx.income_override !== undefined;
   const set = async (income: boolean | null) => {
     if (!onEdit) { onSignUp(zh ? "创建免费账户，纠正就会一直生效：能放心花的钱和预留税款都按你说的算。" : "Create a free account and your correction sticks: the safe-to-spend number and the tax set-aside follow your word."); return; }
-    setBusy(true);
-    try { await onEdit({ id: t.id, income }); } finally { setBusy(false); }
+    setBusy(true); setFailed(false);
+    try { await onEdit({ id: t.id, income }); } catch { setFailed(true); } finally { setBusy(false); }
   };
   return (
-    <section className={cn("rounded-2xl border p-4", corrected ? "border-border bg-muted" : "bg-muted/30")}>
+    <section className="border-y py-4" aria-busy={busy}>
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-xs font-medium text-muted-foreground">{L("Money in", "进账")}</p>
         {corrected && (
-          <button onClick={() => set(null)} disabled={busy} className="text-[11px] text-muted-foreground underline-offset-2 hover:underline">
+          <button onClick={() => set(null)} disabled={busy} className="min-h-11 text-xs text-muted-foreground underline-offset-2 hover:underline">
             {L("back to the bank's filing", "恢复银行原始分类")}
           </button>
         )}
@@ -227,9 +261,10 @@ function IncomeSection({ t, zh, L, onEdit, onSignUp }: {
             : L("This isn't counted as income. If it's money you earned, say so and your income figures will count it.",
                 "这笔钱没有计入收入。如果这是你挣的，说一声，收入数字就会算上它。"))}
       </p>
+      {failed && <p role="alert" className="mt-2 text-sm">{L("Couldn’t save the correction. Try again.", "未能保存纠正，请重试。")}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button disabled={busy} onClick={() => set(true)}
-          className={cn("rounded-xl border px-3 py-2 text-sm font-medium transition-colors",
+          className={cn("min-h-11 rounded-xl border px-3 py-2 text-sm font-medium transition-colors",
             counts && corrected ? "border-foreground bg-muted text-foreground"
               : "bg-card hover:border-border hover:bg-muted")}>
           {counts && corrected ? "✓ " : ""}{L("It's income", "这是收入")}
@@ -248,15 +283,15 @@ function IncomeSection({ t, zh, L, onEdit, onSignUp }: {
 function Row({ icon: Icon, href, label }: { icon: typeof Globe; href: string; label: string }) {
   return (
     <a href={href} target={href.startsWith("tel:") ? undefined : "_blank"} rel="noopener noreferrer"
-      className="group flex items-center gap-3 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-muted">
+      className="group flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-muted">
       <Icon className="size-4 text-muted-foreground" /><span className="flex-1 truncate">{label}</span><ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
     </a>
   );
 }
 
-function Action({ icon: Icon, label, onClick, active }: { icon: typeof Globe; label: string; onClick: () => void; active?: boolean }) {
+function Action({ icon: Icon, label, onClick, active, disabled }: { icon: typeof Globe; label: string; onClick: () => void; active?: boolean; disabled?: boolean }) {
   return (
-    <button onClick={onClick} className={cn("flex items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left text-sm [&>svg]:shrink-0 transition-colors hover:border-foreground/20 hover:bg-muted/50", active && "border-border bg-muted")}>
+    <button disabled={disabled} onClick={onClick} className={cn("flex min-h-11 items-center gap-2 px-1 py-2.5 text-left text-sm [&>svg]:shrink-0 transition-colors hover:border-foreground/20 hover:bg-muted/50", active && "border-border bg-muted")}>
       <Icon className="size-4 text-muted-foreground" />{label}
     </button>
   );
@@ -269,19 +304,20 @@ function EditForm({ t, zh, onEdit, onRule, onDone }: { t: Txn; zh: boolean; onEd
   const [note, setNote] = useState((t as Txn & { note?: string }).note ?? "");
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const save = async () => {
-    setBusy(true);
+    setBusy(true); setFailed(false);
     try {
       const name = merchant.trim() !== initial ? merchant.trim() : undefined;
       const cat = category !== t.category ? category : undefined;
       if (all && onRule && (name || cat)) await onRule({ match: (t.merchant || t.name).trim(), ...(cat ? { category: cat } : {}), ...(name ? { merchant: name } : {}) });
       await onEdit({ id: t.id, ...(cat ? { category: cat } : {}), ...(name ? { merchant: name } : {}), ...(note.trim() ? { note: note.trim() } : {}) });
       onDone();
-    } finally { setBusy(false); }
+    } catch { setFailed(true); } finally { setBusy(false); }
   };
   return (
     <form className="space-y-4 rounded-2xl border p-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">{zh ? "名称" : "Name"}</span><Input value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={60} /></label>
+      <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">{zh ? "名称" : "Name"}</span><Input autoFocus value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={60} /></label>
       <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">{zh ? "类别" : "Category"}</span>
         <Select value={category} onValueChange={setCategory}>
           <SelectTrigger className="w-full" aria-label={zh ? "这笔交易的类别" : "Category for this transaction"}><SelectValue /></SelectTrigger>
@@ -294,6 +330,7 @@ function EditForm({ t, zh, onEdit, onRule, onDone }: { t: Txn; zh: boolean; onEd
           ? <span>对 <b>{txnName(t, zh)}</b> 过去和以后的每笔交易都这样处理</span>
           : <span>Do the same for every transaction from <b>{txnName(t, zh)}</b>, past and future</span>}
       </label>
+      {failed && <p role="alert" className="text-sm">{zh ? "未能保存更改，请重试。" : "Couldn’t save your changes. Try again."}</p>}
       <Button type="submit" className="w-full" disabled={busy}>{zh ? "保存" : "Save"}</Button>
     </form>
   );

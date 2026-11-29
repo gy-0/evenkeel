@@ -4,8 +4,9 @@ import { ArrowUpRight, Plane } from "lucide-react";
 import { postJson, type CardPick } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
-import ApplyButton from "@/components/ApplyButton";
+import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
 import CardShell from "@/components/CardShell";
+import CountrySwitch from "@/components/CountrySwitch";
 import MerchantLogo from "@/components/MerchantLogo";
 import { money } from "@/format";
 import { cn } from "@/lib/utils";
@@ -53,13 +54,19 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
 
   useEffect(() => {
     if (!bucket || !b) return;
+    // Zero or empty input means "no question asked", not an error: keep whatever answer is on screen.
+    if (amount <= 0) return;
+    // Debounce keystrokes into one question: a burst of digits is one amount, and the public rate
+    // limit is finite. Mid-edit the previous answer stays visible rather than vanishing.
     let cancelled = false;
-    setBusy(true);
-    postJson<MatchResult>("/api/cards/match", { country, buckets: { [bucket]: amount }, credit_tier: null, newcomer: false })
-      .then((r) => { if (!cancelled) setOut(r); })
-      .catch(() => { if (!cancelled) setOut(null); })
-      .finally(() => { if (!cancelled) setBusy(false); });
-    return () => { cancelled = true; };
+    const t = setTimeout(() => {
+      setBusy(true);
+      postJson<MatchResult>("/api/cards/match", { country, buckets: { [bucket]: amount }, credit_tier: null, newcomer: false })
+        .then((r) => { if (!cancelled) setOut(r); })
+        .catch(() => { /* keep the last good answer on screen; a transient failure is not a wipe */ })
+        .finally(() => { if (!cancelled) setBusy(false); });
+    }, 500);
+    return () => { cancelled = true; clearTimeout(t); };
   }, [bucket, country, amount, b]);
 
   const ranked = useMemo(() => {
@@ -103,15 +110,7 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
       </motion.div>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <div className="flex gap-2">
-          {(["us", "ca"] as const).map((c) => (
-            <button key={c} type="button" onClick={() => setCountry(c)}
-              className={cn("h-9 rounded-full px-4 text-sm font-medium transition-colors",
-                country === c ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
-              {c === "us" ? (zh ? "美国" : "United States") : (zh ? "加拿大" : "Canada")}
-            </button>
-          ))}
-        </div>
+        <CountrySwitch country={country} onChange={setCountry} zh={zh} />
         <label className="flex items-center gap-2 rounded-xl border bg-card px-3 py-1.5">
           <span className="text-sm text-muted-foreground">{zh ? "每月这类消费" : "Monthly spend"}</span>
           <span className="text-muted-foreground/70">$</span>
@@ -131,11 +130,15 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
                   <span className="tnum w-6 text-sm text-muted-foreground">{i + 1}</span>
                   <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-medium">
+                    <p className="text-[15px] font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">
                       <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="hover:underline underline-offset-2">{c.name}</a>
-                      {i === 0 && <span className="ml-2 rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background">{zh ? "最划算" : "best"}</span>}
-                      {c.annual_fee_cents === 0 && i !== 0 && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "免年费" : "no fee"}</span>}
                     </p>
+                    {(i === 0 || c.annual_fee_cents === 0) && (
+                      <p className="mt-1 flex gap-1.5">
+                        {i === 0 && <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background">{zh ? "最划算" : "best"}</span>}
+                        {c.annual_fee_cents === 0 && i !== 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "免年费" : "no fee"}</span>}
+                      </p>
+                    )}
                     <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
                       {zh ? c.reason_zh : c.reason_en}
                       {c.fx_fee_pct === 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle"><Plane className="size-3" />{zh ? "无外币手续费" : "no FX fee"}</span>}
@@ -169,6 +172,7 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
                 ? `按每月 $${amount.toLocaleString("en-US")} 的${b.zh}消费计算，展示每张卡扣掉年费后的年度净值。返现比例、年度上限和细则取自发行方公开条款。排名不收银行任何费用。`
                 : `Computed at $${amount.toLocaleString("en-US")}/mo of ${b.en}, showing each card's yearly net after its fee. Rates, caps and exclusions follow the issuers' published terms. The ranking takes no money from banks.`}
             </p>
+            <ApplyDisclosure zh={zh} className="mt-2" />
           </>
         )}
       </div>

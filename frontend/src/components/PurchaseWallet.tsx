@@ -4,7 +4,7 @@ import { BUCKET_LABEL, pct, type CardTerms } from "@/cardlib";
 import { money } from "@/format";
 
 type Market = "us" | "ca";
-type Card = Pick<CardTerms, "id" | "name" | "earn" | "base_rate_pct" | "reward_kind" | "point_value_cents" | "notes">;
+type Card = Pick<CardTerms, "id" | "name" | "earn" | "base_rate_pct" | "reward_kind" | "point_value_cents" | "notes" | "notes_zh">;
 const field = "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base";
 function cents(input: string) {
   if (!/^\d{1,7}(?:\.\d{0,2})?$/.test(input)) return null;
@@ -76,10 +76,10 @@ function WalletForm({ market, zh }: { market: Market; zh: boolean }) {
       {options.length > 0 && <label className="block">{zh ? "适用比例" : "Applicable rate"}<select className={field} value={index} onChange={e => setSettings({...settings,[key]: {tier:Number(e.target.value)}})}>
         {options.map((v,i) => <option key={i} value={i}>{pct(v.rate_pct)} · {zh ? "类别比例" : "category rate"}{options.length > 1 ? " " + (i+1) : ""}</option>)}<option value={-1}>{pct(card.base_rate_pct)} · {zh ? "基础比例" : "base rate"}</option>
       </select></label>}
-      {entry?.note && <p lang="en" className="text-xs text-muted-foreground">{entry.note}</p>}
+      {entry?.note && <p lang={(zh && entry.note_zh) ? "zh" : "en"} className="text-xs text-muted-foreground">{(zh && entry.note_zh) ? entry.note_zh : entry.note}</p>}
       {capped && <label className="block">{zh ? "本期剩余可获加成的消费额度" : "Eligible spend left before the cap"} ({cur})<input className={field} inputMode="decimal" autoComplete="off" placeholder="0.00" value={room} aria-invalid={remaining === null} onChange={e => setSettings({...settings,[key]: {...settings[key],room:e.target.value}})} />
         <span className="mt-1 block text-xs text-muted-foreground">{remaining === null ? (zh ? "请输入有效金额，最多两位小数。" : "Enter a valid amount with up to two decimal places.") : (zh ? "不知道剩余额度？留空将按基础比例估算。" : "Not sure what’s left? Leave blank to estimate at the base rate.")}</span></label>}
-      <details><summary className="cursor-pointer text-muted-foreground">{zh ? "卡片规则（英文）" : "Card conditions"}</summary><p lang="en" className="mt-1 text-xs text-muted-foreground">{card.notes}</p></details>
+      <details><summary className="cursor-pointer text-muted-foreground">{zh ? "卡片细则" : "Card conditions"}</summary><p lang={(zh && card.notes_zh) ? "zh" : "en"} className="mt-1 text-xs text-muted-foreground">{(zh && card.notes_zh) ? card.notes_zh : card.notes}</p></details>
     </div>)}
     <div aria-live="polite" aria-atomic="true" className="rounded-xl bg-muted/50 p-4">
       {valid ? <><h2 className="font-medium">{zh ? "这笔消费的预计奖励" : "Estimated rewards on this purchase"}</h2>

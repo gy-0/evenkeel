@@ -51,15 +51,15 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
   const open = d.recurring.find((r) => key(r) === openKey);
   return (
     <div>
-      <PageHeader title={L("Recurring", "账单与订阅")} description={L("Bills and subscriptions found from charges that repeat on a steady rhythm.", "从按固定节奏重复出现的扣款里，找出你的账单和订阅。")} />
+      <PageHeader title={L("Recurring", "账单与订阅")} description={L("Bills and subscriptions, spotted in charges that repeat on a steady rhythm.", "从按固定节奏重复出现的扣款里，找出你的账单和订阅。")} />
       <div className={"mb-6 grid grid-cols-3 gap-2 [&>div]:rounded-2xl [&>div]:bg-card [&>div]:px-3.5! [&>div]:[box-shadow:var(--shadow-card)]"}>
-        <Summary label={L("Bills", "账单")} value={`${money(monthly(bills), cur)}${L("/mo", "/月")}`} note={zh ? `${bills.length} 项固定支出` : `${bills.length} recurring`} />
+        <Summary label={L("Bills", "账单")} value={`${money(monthly(bills), cur)}${L("/mo", "/月")}`} note={zh ? `${bills.length} 项固定支出` : `${bills.length} recurring ${bills.length === 1 ? "payment" : "payments"}`} />
         <Summary label={L("Subscriptions", "订阅")} value={`${money(monthly(subs), cur)}${L("/mo", "/月")}`} note={zh ? `一年 ${money(monthly(subs) * 12, cur)}` : `${money(monthly(subs) * 12, cur)} a year`} />
-        <Summary label={L("Due, 30 days", "30 天内到期")} value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={zh ? `${upcoming.length} 笔` : `${upcoming.length} payments`} />
+        <Summary label={L("Due, 30 days", "30 天内到期")} value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={zh ? `${upcoming.length} 笔` : `${upcoming.length} ${upcoming.length === 1 ? "payment" : "payments"}`} />
       </div>
       {upcoming.length > 0 && <BillCalendar asOf={d.as_of} upcoming={upcoming} cur={cur} zh={zh} onOpen={(r) => setOpenKey(key(r))} />}
       {d.recurring.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{L(`No repeating payments found yet. ${BRAND} needs a few charges at a steady rhythm: three for monthly bills, two a year apart for yearly ones.`, `还没找到重复扣款。${BRAND} 需要看到几笔节奏稳定的扣款：月付账单要 3 笔，年付的要相隔一年的 2 笔。`)}</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{L(`No repeating payments yet. Once a charge repeats at a steady rhythm — three times for monthly bills, twice a year apart for yearly ones — it lands here.`, `还没有重复扣款。一旦有扣款按固定节奏重复出现（月付账单 3 笔，年付的相隔一年 2 笔），就会在这里列出。`)}</CardContent></Card>
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
@@ -67,7 +67,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
             <TabsTrigger value="subs" className="whitespace-nowrap">{L("Subscriptions", "订阅")} <span className="ml-1 text-muted-foreground">{subs.length}</span></TabsTrigger>
             {ignored.length > 0 && <TabsTrigger value="ignored" className="whitespace-nowrap">{L("Ignored", "已忽略")} <span className="ml-1 text-muted-foreground">{ignored.length}</span></TabsTrigger>}
           </TabsList>
-          <TabsContent value="bills"><List rows={bills} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} empty={L("No bills found.", "没有找到账单。")} /></TabsContent>
+          <TabsContent value="bills"><List rows={bills} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} empty={L("No bills yet.", "还没有账单。")} /></TabsContent>
           <TabsContent value="subs">
             {subs.length > 0 && (
               <p className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
@@ -75,7 +75,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
                 {L("Check any subscription to simulate what cancelling it saves over a year.", "勾选任意订阅，看看取消它一年能省多少。")}
               </p>
             )}
-            <List rows={subs} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} trimKeys={trimKeys} onToggleTrim={toggleTrim} empty={L("No subscriptions found.", "没有找到订阅。")} />
+            <List rows={subs} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} trimKeys={trimKeys} onToggleTrim={toggleTrim} empty={L("No subscriptions yet.", "还没有订阅。")} />
             {trimmed.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-ink px-5 py-4 text-white shadow-raise" role="status" aria-live="polite">
                 <div>
@@ -103,7 +103,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
             )}
             {subs.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{L(`${BRAND} can't cancel these for you, and never moves money. It shows what you pay and when.`, `${BRAND} 不能替你取消订阅，也从不动你的钱。它只告诉你付了什么、什么时候付。`)}</p>}
           </TabsContent>
-          <TabsContent value="ignored"><List rows={ignored} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} ignored empty={L("Nothing ignored.", "没有忽略的项目。")} /></TabsContent>
+          <TabsContent value="ignored"><List rows={ignored} cur={cur} zh={zh} onToggle={onToggle} onOpen={(r) => setOpenKey(key(r))} ignored empty={L("Nothing ignored. Ignoring a bill or subscription moves it here.", "没有忽略的项目。在账单或订阅上选「忽略」，就会移到这里。")} /></TabsContent>
         </Tabs>
       )}
       <p className="mt-6 text-xs text-muted-foreground">{L("Dates and amounts are predicted from past charges, not bills from the provider. Variable amounts (~) use the average of the last three charges.", "日期和金额是根据过去的扣款推算的，不是商家发来的账单。金额不固定的（标 ~）取最近三次扣款的平均值。")}</p>
@@ -185,7 +185,7 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
         </ul>
       )}
       {selected && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{zh ? "只导出预计扣款日期，不含商家或金额。导出后不会自动更新。" : "Export predicted dates without merchant names or amounts. The file won’t update after import."}</p>
+        <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{zh ? "只导出预计扣款日期，不含商家或金额。导出后不会自动更新。" : "Only predicted dates, no merchant names or amounts. The calendar file won’t update itself afterwards."}</p>
         <Button variant="outline" size="sm" onClick={() => downloadBillCalendar(days.filter(d => d.items.length).map(d => d.iso), zh)}><CalendarDays />{zh ? "导出账单日期" : "Export bill dates"}</Button>
       </div>}
     </section>

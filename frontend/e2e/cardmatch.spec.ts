@@ -79,3 +79,28 @@ test("the balance rides the shared link", async ({ page }) => {
   await expect(page.getByTestId("match-bt-pick")).toBeVisible({ timeout: 10_000 });
   expect(page.url()).toContain("b=3000");
 });
+
+test("a visitor with a short credit file meets the cards that will say yes", async ({ page }) => {
+  // "Limited history" is exactly who needs the answer most — and often has no bank to link.
+  // The matcher names the accessible cards with the issuer program's own terms.
+  await page.goto("/cards?c=us&t=limited&g=500&o=800");
+  await expect(page.getByTestId("newcomer-picks")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/easiest yes/)).toBeVisible();
+  await expect(page.getByTestId("newcomer-picks").getByText(/Secured/).first()).toBeVisible();
+});
+
+test("a strong file is never shown newcomer cards", async ({ page }) => {
+  await page.goto("/cards?c=us&t=excellent&g=500&o=800");
+  await expect(page.getByTestId("match-results")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("newcomer-picks")).toHaveCount(0);
+});
+
+test("a declared newcomer with a strong file still meets the starting cards", async ({ page }) => {
+  // Newcomers often arrive with excellent credit history back home — none of it transfers.
+  // Declaring it surfaces the cards whose programs actually take them.
+  await page.goto("/cards?c=us&t=excellent&g=500&o=800");
+  await page.getByTestId("match-newcomer").check();
+  await page.getByTestId("match-run").click();
+  await expect(page.getByTestId("newcomer-picks")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/New to the US/)).toBeVisible();
+});

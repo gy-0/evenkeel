@@ -1,4 +1,5 @@
-import { BRAND } from "@/brand";
+import { goPlus } from "@/plus";
+import { BRAND, SUPPORT_EMAIL } from "@/brand";
 import DataCheck from "@/components/DataCheck";
 import { useEffect, useState } from "react";
 import { Bell, Check, ChevronRight, Compass, CreditCard, Fingerprint, HandCoins, LogOut, Pencil, ShieldCheck, X, type LucideIcon } from "lucide-react";
@@ -38,7 +39,10 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
   const go = async (url: string, body: unknown = {}) => {
     try { const r = await postJson<{ url: string }>(url, body); window.location.href = r.url; } catch (e) { setError(e as ApiError); }
   };
-  const plus = m?.plan === "plus";
+  const plus = signedIn?.plan === "plus";
+  const open = signedIn?.billing_subscription_open === true;
+  const manage = signedIn?.can_manage_billing === true;
+  const forSale = !plus && !open && billing?.enabled;
   return (
     <div className="max-w-4xl">
       <PageHeader title={zh ? "设置" : "Settings"} description={zh ? `你的账户、套餐、提醒，以及 ${BRAND} 的外观。` : `Your account, plan, alerts and how ${BRAND} looks.`} />
@@ -57,26 +61,25 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
             title={zh ? "套餐" : "Plan"}
             description={plus
               ? (zh
-                ? `Plus 已开通${m.plan_until ? `，有效期到 ${dateFmt(m.plan_until)}` : ""}：不限银行数量、完整历史记录、Ask 不限次数。`
-                : `Plus is active${m.plan_until ? ` until ${dateFmt(m.plan_until)}` : ""}: unlimited banks, full history and unlimited Ask.`)
+                ? `Plus 已开通${signedIn.plan_until ? `，有效期到 ${dateFmt(signedIn.plan_until)}` : ""}：不限银行数量、完整历史记录、Ask 不限次数。`
+                : `Plus is active${signedIn.plan_until ? ` until ${dateFmt(signedIn.plan_until)}` : ""}: unlimited banks, full history and unlimited Ask.`)
               : m?.limits
                 ? (zh
-                  ? `免费版：最多 ${m.limits.banks} 家银行、${m.limits.days} 天历史记录、每月 ${m.limits.asks} 次 AI 回答（本月还剩 ${Math.max(0, m.limits.asks - m.asks_used)} 次）。`
-                  : `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} AI answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`)
-                : (zh ? "用 Plus 汇总多家银行的数据，导出每月的跨行对账材料。" : "Plus brings more banks into your ledger and exports a month-end reconciliation package.")}
-            below={!plus && billing?.enabled}
-            note={!plus && billing?.enabled ? (zh ? "随时可以在这里取消。" : "Cancel any time from here.") : undefined}
+                  ? `免费版：最多 ${m.limits.banks} 家银行、${m.limits.days} 天历史记录、每月 ${m.limits.asks} 次提问（本月还剩 ${Math.max(0, m.limits.asks - m.asks_used)} 次）。`
+                  : `Free: ${m.limits.banks} banks, ${m.limits.days} days of history, ${m.limits.asks} answers a month (${Math.max(0, m.limits.asks - m.asks_used)} left this month).`)
+                : (zh ? "用 Plus 汇总多家银行的数据，带走每月一份跨行月结。" : "Plus brings more banks into your ledger and exports your monthly close.")}
+            below={Boolean(forSale || manage || open)}
+            note={open && !plus ? (zh ? "Plus 权益当前未生效。请查看已有订阅，无需再次购买。" : "Plus access is not active. Check your existing subscription rather than buying another.") : undefined}
           >
-            {plus
-              ? billing?.enabled && m.plan_until
-                ? <Button variant="outline" className={CTL} onClick={() => go("/api/billing/portal")}><CreditCard />{zh ? "管理订阅" : "Manage subscription"}</Button>
-                : <Status tone="positive">{zh ? "已开通" : "Active"}</Status>
-              : billing?.enabled
+            {manage && billing?.enabled && <Button variant="outline" className={CTL} onClick={() => go("/api/billing/portal")}><CreditCard />{zh ? "管理订阅" : "Manage subscription"}</Button>}
+            {(manage || open) && (billing?.enabled === false || (open && !manage)) && <p className="text-sm text-muted-foreground">{zh ? "订阅管理暂时不可用。" : "Subscription management is unavailable. "}<a href={"mailto:" + SUPPORT_EMAIL} className="underline">{zh ? "联系支持" : "Contact support"}</a></p>}
+            {plus && !manage && !open && <Status tone="positive">{zh ? "已开通" : "Active"}</Status>}
+            {forSale
                 ? <>
-                    <Button className={CTL} onClick={() => (m ? go("/api/billing/checkout", { interval: "year" }) : onSignUp())}>{zh ? "开通 Plus · 每年 $79.99" : "Get Plus · $79.99 a year"}</Button>
-                    <Button variant="outline" className={CTL} onClick={() => (m ? go("/api/billing/checkout", { interval: "month" }) : onSignUp())}>{zh ? "每月 $7.99" : "$7.99 a month"}</Button>
+                    <Button className={CTL} onClick={() => (signedIn ? goPlus("year") : onSignUp())}>{zh ? "开通 Plus · 每年 $79.99" : "Get Plus · $79.99 a year"}</Button>
+                    <Button variant="outline" className={CTL} onClick={() => (signedIn ? goPlus("month") : onSignUp())}>{zh ? "每月 $7.99" : "$7.99 a month"}</Button>
                   </>
-                : m
+                : plus || manage || open || !billing ? null : m
                   ? d.prefs?.plus_interest
                     ? <Status tone="positive">{zh ? "已登记 Plus 意向" : "Your interest is saved"}</Status>
                     : <Button variant="outline" className={CTL} data-testid="settings-plus-tellme" onClick={() => { void onPrefs({ plus_interest: true }); }}>{zh ? "登记 Plus 意向" : "Register interest in Plus"}</Button>

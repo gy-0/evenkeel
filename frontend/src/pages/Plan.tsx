@@ -70,7 +70,7 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
           {/* The report card: are the month's caps holding, and what does the credit file look like —
               both are the same question, "how am I doing". */}
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
-            description={zh ? "目标进度和信用体检——这个月做得怎么样，一眼两清。" : "Goals and credit, the month's report card at a glance."} />
+            description={zh ? "目标进度和信用体检——这个月做得怎么样，一眼两清。" : "Goals and credit — the month's report card at a glance."} />
           <Goals className="max-w-2xl" goals={d.goals ?? []} suggestions={suggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal}
             onAsk={() => onAsk(zh ? "帮我给外出吃饭设一个每月上限" : "Help me set a monthly cap for eating out")} />
           <div className="mt-10 border-t pt-8">
@@ -78,7 +78,7 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
           </div>
         </>
       )}
-      {view === "whatif" && !planningAvailable(d) && <p className="py-5 text-sm text-muted-foreground">{zh ? "账户余额不全，暂时无法模拟现金规划。" : "Cash projections need balances that are not available yet."}</p>}
+      {view === "whatif" && !planningAvailable(d) && <p className="py-5 text-sm text-muted-foreground">{zh ? "账户余额不全，暂时无法模拟现金规划。" : "Cash simulations need complete balances; some aren't available yet."}</p>}
       {view === "whatif" && safe && planningAvailable(d) && (
         <>
           {/* The future tense: the life sandbox first (answers before knobs), then the two payoff tools,

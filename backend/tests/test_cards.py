@@ -27,6 +27,11 @@ def fixture_cards(monkeypatch):
         {"id": "maple", "name": "Maple Card", "issuer": "Test Bank CA", "country": "ca", "network": "mastercard",
          "annual_fee_cents": 0, "fx_fee_pct": 2.5, "reward_kind": "cash", "point_value_cents": 1.0,
          "base_rate_pct": 0.5, "credit_tier": "good", "earn": [{"bucket": "groceries", "rate_pct": 2.0}], "domain": "maple.example.ca"},
+        {"id": "monthlycap", "name": "Monthly Cap Card", "issuer": "Test Bank", "country": "us", "network": "visa",
+         "annual_fee_cents": 0, "fx_fee_pct": 3.0, "reward_kind": "cash", "point_value_cents": 1.0,
+         "base_rate_pct": 1.0, "credit_tier": "good",
+         "earn": [{"bucket": "groceries", "rate_pct": 5.0, "cap_cadence": "month", "cap_annual_cents": 120000}],
+         "welcome": None, "domain": "example.com"},
     ])
 
 
@@ -151,6 +156,21 @@ def test_reason_names_top_bucket_in_en_and_zh():
     assert flat["reason_en"] == ""  # a flat-rate card has no standout bucket
 
 
+def test_reason_carries_the_cap_when_spending_runs_past_it():
+    # A headline rate that silently ends at a cap reads like a promise the card never makes.
+    # When the household's monthly pace runs past the cap, the sentence names the ceiling.
+    o = {"currency": "USD", "as_of": "2026-11-29"}
+    txns = [_txn("Groceries", -80000, "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES", "2026-10", "g1")]
+    out = cards.recommend(o, txns)
+    bcp = next(c for c in out["cards"] if c["id"] == "grocery5")
+    assert "5%" in bcp["reason_en"] and "up to $500/month" in bcp["reason_en"]
+    assert "上限每月 $500" in bcp["reason_zh"]
+    # And a card whose spending never reaches the cap never mentions one.
+    txns_small = [_txn("Groceries", -20000, "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES", "2026-10", "g2")]
+    small = next(c for c in cards.recommend(o, txns_small)["cards"] if c["id"] == "grocery5")
+    assert "up to" not in small["reason_en"], small["reason_en"]
+
+
 def _three_months():
     txns = []
     for m in ("2026-09", "2026-10", "2026-11"):
@@ -203,3 +223,24 @@ def test_declared_newcomer_sees_newcomer_lane():
     out = cards.recommend(o, _three_months(), profile={"newcomer": True, "credit_tier": "limited"})
     assert out["show_newcomer"] is True
 
+
+
+def test_monthly_cap_binds_per_month_on_smooth_spending():
+    """A cap that resets monthly binds every month, not once a year: $2,500/month of smooth spending against a
+    $100/month cap ($1,200 annualized) spills $2,400 EVERY month to the base rate. The annualized model would
+    pretend only the first year's spill happens once — overvaluing the card for a smooth spender."""
+    monthly = {b: 0 for b in cards.BUCKETS} | {"groceries": 250000}  # $2,500/month
+    card = cards.cards_for("us")[-1]  # monthlycap: 5% up to $100/month
+    v = cards.value_card(card, monthly)
+    g = v["buckets"]["groceries"]
+    # every month: first $100 at 5% = $5, the remaining $2,400 at 1% = $24 → $29/month → $348/year
+    assert g["reward_annual_cents"] == 34800
+
+
+def test_monthly_cap_smooth_spender_inside_it_earns_full_rate():
+    # $80/month against the $100/month cap: never exceeds it, so all spending earns 5%.
+    monthly = {b: 0 for b in cards.BUCKETS} | {"groceries": 8000}
+    card = cards.cards_for("us")[-1]
+    v = cards.value_card(card, monthly)
+    g = v["buckets"]["groceries"]
+    assert g["reward_annual_cents"] == round(8000 * 12 * 0.05)  # $48/year, no spill

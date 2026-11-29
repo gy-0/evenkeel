@@ -164,14 +164,14 @@ test("opening a demo reveals the accounts first, with cash planning one click aw
   await expect(dialog.getByTestId("reveal-figure")).toBeVisible();
   await expect(dialog.getByText("Do you pay your own taxes?")).toBeVisible();
   await page.getByRole("button", { name: "See today" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net worth" })).toBeVisible();
 });
 
 test("demo household loads and every section renders", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?demo=maya");
-  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net worth" })).toBeVisible();
   await nav(page, "Money").click();
   for (const [name, heading] of [["Accounts", "Accounts"], ["Transactions", "Transactions"], ["Bills & subscriptions", "Bills & subscriptions"], ["Months", "Monthly brief"]]) {
     await page.getByRole("navigation", { name: "Money sections" }).getByRole("button", { name }).click();
@@ -183,12 +183,12 @@ test("demo household loads and every section renders", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
   await nav(page, "Ask").click();
-  await expect(page.getByText("What would you like to know?")).toBeVisible();
+  await expect(page.getByText("What would you like to know about your money?")).toBeVisible();
   await page.getByRole("button", { name: /^Me: settings and privacy/ }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   await nav(page, "Today").click();
-  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net worth" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -334,7 +334,7 @@ test("CSV import works end to end", async ({ page, request }) => {
 
 test("⌘K palette opens, finds an account and hands a question to Ask", async ({ page }) => {
   await page.goto("/?demo=maya");
-  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net worth" })).toBeVisible();
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByPlaceholder(/Ask a question/)).toBeVisible();
@@ -364,7 +364,7 @@ test("create an account with a passkey, sign out and back in", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome, Ana.");
   await page.getByRole("button", { name: "Look around a demo first" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "See today" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Total net position" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Total net worth" })).toBeVisible();
 });
 
 test("demo Today shows the two weeks ahead, and transactions prompt to edit", async ({ page }) => {
@@ -436,11 +436,12 @@ test("goal caps, month spending bars and upcoming bills work interactively", asy
   await clear.click();
   await expect(clear).toHaveCount(0);
 
-  // An upcoming bill on Today opens its detail sheet directly
+  // An upcoming bill on Today opens its detail sheet through its buoy and the day's rows
   await nav(page, "Today").click();
   await openCashPlanning(page);
   const ribbon = page.getByRole("region", { name: "The next two weeks" });
-  await ribbon.getByRole("button", { name: /Riverside/ }).first().click();
+  await ribbon.locator('[data-buoy][aria-label*="Riverside"]').first().click();
+  await ribbon.locator('[aria-live="polite"]').getByRole("button", { name: /Riverside/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Why Plainsight counts it");
 });
 
@@ -457,6 +458,18 @@ test("mobile users can open global search and reach Settings and Privacy from Me
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Me", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+});
+
+test("the sidebar names every bank in full, never truncated", async ({ page }) => {
+  // "American Expre…" is a lie about which bank the money sits at; long names wrap instead.
+  await page.goto("/?demo=maya");
+  const amex = page.locator('aside ul[aria-label="Institutions"]').getByRole("button", { name: /American/ });
+  await expect(amex).toContainText("American Express");
+  const clipped = await amex.evaluate((el) => {
+    const name = el.querySelector("span.min-w-0");
+    return name ? name.scrollWidth > name.clientWidth + 1 : false;
+  });
+  expect(clipped).toBe(false);
 });
 
 test("the sidebar institution jump opens accounts grouped by bank", async ({ page }) => {

@@ -388,3 +388,27 @@ def test_a_roommates_monthly_zelle_is_not_counted_as_a_paycheck():
     assert not any(money.is_income(t) for t in txns)
     # The person can still say "this one is income" and it counts: their word wins.
     assert money.is_income({**txns[0], "_income": True})
+
+
+def test_pretty_merchant_reads_like_a_person_wrote_it():
+    # A bill alert is an interruption: it never addresses someone in shouty bank-statement uppercase.
+    assert money.pretty_merchant("ZELLE PAYMENT TO RIVERSIDE PROPERTIES RENT") == "Riverside Properties"
+    assert money.pretty_merchant("NETFLIX") == "Netflix"
+    assert money.pretty_merchant("PROVIDENCE HEALTH PLAN PREMIUM") == "Providence Health Plan"
+    assert money.pretty_merchant("ADOBE *CREATIVE CLOUD") == "Adobe *Creative Cloud"
+
+
+def test_due_tomorrow_alert_uses_the_readable_merchant_name():
+    from plainsight import alerts
+    today = date(2026, 11, 27)
+    nxt = (today + timedelta(days=1)).isoformat()
+    o = {"as_of": today.isoformat(), "currency": "USD", "prefs": {},
+         "cash": {"available_cents": 500_000, "planning_available": True},
+         "safe": {"cents": 100_000, "until": nxt, "self_employed": False},
+         "upcoming": [{"merchant": "ZELLE PAYMENT TO RIVERSIDE PROPERTIES RENT", "amount_cents": 185_000, "next_date": nxt, "account_id": "a1"}],
+         "recurring": [], "institutions": [], "accounts": []}
+    hits = [a for a in alerts.compute(o, today) if a["kind"] == "bill_tomorrow"]
+    assert len(hits) == 1
+    assert hits[0]["title"].startswith("Riverside Properties is due tomorrow"), hits[0]["title"]
+    # The hidden-bill dedupe key and raw merchant field stay untouched — display is the only thing prettified.
+    assert hits[0]["merchant"] == "ZELLE PAYMENT TO RIVERSIDE PROPERTIES RENT"

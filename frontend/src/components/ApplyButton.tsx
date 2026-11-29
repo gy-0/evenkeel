@@ -20,6 +20,19 @@ export function applyClick(cardId: string, surface: string) {
   track("card_apply_clicked", { surface });
 }
 
+/** The monetization disclosure, one sentence next to every apply path. Today no issuer pays us anything
+ *  and the sentence says what a click does and what never happens; the day a referral link exists this
+ *  same slot carries its disclosure. Adjacent and unavoidable beats accurate-but-buried in a privacy policy. */
+export function ApplyDisclosure({ zh, className, invert }: { zh: boolean; className?: string; invert?: boolean }) {
+  return (
+    <p className={cn("text-xs leading-relaxed", invert ? "opacity-75" : "text-muted-foreground", className)}>
+      {zh
+        ? "申请在发卡行自己的官网完成。点击仅用于计数；若未来某个链接产生推荐费，会在这里标明。"
+        : "You apply on the issuer’s own site. Clicks are counted; if a link ever earns us a referral fee, it will say so here."}
+    </p>
+  );
+}
+
 export default function ApplyButton({ cardId, surface, zh, size = "md", tone = "dark" }: {
   cardId: string;
   surface: string;

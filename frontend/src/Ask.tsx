@@ -148,7 +148,8 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
   }
 
   const follow = last?.state === "done" ? (last.res!.followups.length ? last.res!.followups : last.res!.suggestions) : [];
-  const chips = turns.length === 0 ? examples.slice(0, page ? 6 : 4) : busy ? [] : follow;
+  // The example list repeats one question so the typewriter loop breathes; chips must not.
+  const chips = turns.length === 0 ? [...new Set(examples)].slice(0, page ? 6 : 4) : busy ? [] : follow;
   // Full-page Ask on a phone: no frame around the conversation, one swipeable row of follow-ups.
   const slim = !!page;
 
@@ -188,8 +189,8 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
       {page && turns.length === 0 && (
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 py-4 text-center">
           <span className="ai-orb size-10 sm:size-14" aria-hidden="true" />
-          <p className="mt-4 font-display text-[24px] leading-tight tracking-[-0.01em] sm:text-[36px]">{zh ? "关于你的钱，想知道什么？" : "What would you like to know?"}</p>
-          <p className="mt-2 hidden max-w-sm text-sm sm:block text-muted-foreground">{zh ? "能不能买、够不够用、钱去了哪。答案里的每个数字都由程序算出。" : "Whether you can afford it, whether it's enough, where it went. Every number in the answer comes from your own accounts."}</p>
+          <p className="mt-4 font-display text-[24px] leading-tight tracking-[-0.01em] sm:text-[36px]">{zh ? "关于你的钱，想知道什么？" : "What would you like to know about your money?"}</p>
+          <p className="mt-2 hidden max-w-sm text-sm sm:block text-muted-foreground">{zh ? "能不能买、够不够用、钱去了哪。答案里的每个数字都由程序算出。" : "Whether you can afford it, whether it's enough, where it went. Every number in the answer is calculated, never invented."}</p>
         </div>
       )}
       {turns.length > 0 && (
@@ -409,8 +410,8 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
       )}
       {typeof res.asks_left === "number" && res.asks_left <= 3 && (
         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span>{zh ? `本月免费额度还剩 ${res.asks_left} 次 AI 回答。` : `${res.asks_left} AI answers left this month on the free plan.`}</span>
-          {member && <button type="button" onClick={() => { void goPlus("year"); }} className="font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground">{zh ? "Plus 不限次数 · 每年 $79.99" : "Plus answers without limits · $79.99 a year"}</button>}
+          <span>{zh ? `本月免费额度还剩 ${res.asks_left} 次提问。` : `${res.asks_left} free answers left this month.`}</span>
+          {member && <button type="button" onClick={() => { void goPlus("year"); }} className="font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground">{zh ? "Plus 不限次数 · 每年 $79.99" : "Unlimited Ask with Plus · $79.99 a year"}</button>}
         </p>
       )}
       {rows.length > 0 && (
@@ -449,7 +450,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
               {res.router === "llm"
                 ? res.tools?.length
                   ? res.checked === false
-                    ? (zh ? "措辞里出现了计算没有给出的数字，所以这里显示的是计算本身的原话。" : "The wording mentioned a number the calculations didn't produce, so their own words are shown instead.")
+                    ? (zh ? "措辞里出现了计算没有给出的数字，所以这里显示的是计算本身的原话。" : "The wording mentioned a number the calculation didn't produce, so you're seeing the calculation's own words instead.")
                     : (zh ? "这个回答里的每个数字都由你的账户算出，并在显示前核对过。" : "Every number in this answer was calculated from your accounts and checked before it was shown.")
                   : (zh ? `${BRAND} AI 读了你的问题并选了算法；它没有看到任何余额或金额。` : `${BRAND} AI read your question and picked the calculation; it saw no balances or amounts.`)
                 : (zh ? "你的问题由规则匹配，没有用到 AI。每个数字都来自和 App 其他地方相同的计算。" : "Your question was matched by rules; no AI was used. Every number comes from the same calculation as the rest of the app.")}

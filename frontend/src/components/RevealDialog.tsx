@@ -19,10 +19,11 @@ import { showPerDay } from "@/safe";
  * Right after a demo opens or the first bank links: no setup, just the one number and how it's made.
  * Then one optional question (do you pay your own taxes?), which sets taxes aside and updates the number.
  */
-export default function RevealDialog({ d, safe, bank, open, onClose, selfEmployed, onTaxes, onDetails, onSignUp }: {
+export default function RevealDialog({ d, safe, bank, open, onClose, selfEmployed, onTaxes, onDetails, onSignUp, onActivity }: {
   d: Overview; safe: SafeToSpend | null; bank: string; open: boolean; onClose: () => void;
   selfEmployed: boolean | null; onTaxes: (yes: boolean) => Promise<void> | void; onDetails: () => void;
   /** Shown only in the demo: the honest next step after the number lands. */
+  onActivity?: () => void;
   onSignUp?: () => void;
 }) {
   const { zh } = useLang();
@@ -31,7 +32,12 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
   const demo = d.source.kind === "demo";
   const inst = demo ? null : d.institutions.find((i) => i.name === bank);
   const institutions = inst ? [inst] : d.institutions.filter((i) => !i.duplicate);
-  const accts = inst ? d.accounts.filter((a) => a.institution_id === inst.id) : d.accounts;
+  const member = d.source.kind === "account";
+  const syncing = member && d.source.syncing;
+  const stale = member && (!!d.source.missing?.length || d.institutions.some(i => i.stale || i.error));
+  const hasPosition = c.counted > 0 && Number.isSafeInteger(d.net_worth.net_cents);
+  const history = d.transactions.length > 0;
+  const canPlan = !syncing && !stale && hasPosition && !!safe && planningAvailable(d);
   const when = day(safe?.until, false);
   const [showPlanning, setPlanning] = useState(false);
   const [answer, setAnswer] = useState<boolean | null>(null);
@@ -39,21 +45,21 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
   useEffect(() => { if (open) { setAnswer(null); setPlanning(false); } }, [open]);
   const asked = selfEmployed !== null && answer === null;  // already answered earlier: don't ask again
   const reply = async (yes: boolean) => { setBusy(true); setAnswer(yes); await onTaxes(yes); setBusy(false); };
-  const planning = showPlanning && !!safe && planningAvailable(d);
+  const planning = showPlanning && !!safe && canPlan;
   const over = !!safe && safe.cents < 0;
   const rows: [string, string, number][] = !safe ? [] : [
     ["cash", zh ? "现金" : "Cash", safe.cash_cents],
     ["bills", zh ? `${when}前的账单` : `Bills before ${when}`, -safe.bills_cents],
     ...(safe.tax_cents > 0 || safe.self_employed ? [["tax", zh ? "留给税" : "Taxes", -safe.tax_cents] as [string, string, number]] : []),
     ["cushion", (zh ? `安全垫（${safe.cushion_months} 个月）` : `Cushion (${safe.cushion_months} mo)`)
-      + ((safe.cushion_target_cents ?? safe.cushion_cents) > safe.cushion_cents ? (zh ? ` · 目标 ${money(safe.cushion_target_cents!, cur)}` : ` · of ${money(safe.cushion_target_cents!, cur)}`) : ""), -safe.cushion_cents],
+      + ((safe.cushion_target_cents ?? safe.cushion_cents) > safe.cushion_cents ? (zh ? ` · 目标 ${money(safe.cushion_target_cents!, cur)}` : ` · target ${money(safe.cushion_target_cents!, cur)}`) : ""), -safe.cushion_cents],
   ];
-  // The figure tells the same story as the rows: it starts at the cash and steps down as each set-aside lands,
-  // settling exactly on the safe number. Reduced motion and re-computation (the tax answer) skip the theatre.
+  // The figure tells the same story as the rows: it starts at cash and steps down as each set-aside lands,
+  // settling exactly on the safe number. Reduced motion skips the theatre.
   const reduced = useReducedMotion();
   const [stage, setStage] = useState(rows.length);
   useEffect(() => {
-    if (reduced) { setStage(rows.length); return; }
+    if (reduced || !planning) { setStage(rows.length); return; }
     setStage(1);
     const ids = rows.slice(1).map((_, k) => window.setTimeout(() => setStage(k + 2), 520 + k * 420));
     return () => ids.forEach(window.clearTimeout);
@@ -74,10 +80,14 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               {demo && <span className="rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground">{zh ? "演示" : "Demo"}</span>}
             </div>
             <DialogDescription className="mt-5 text-[13px] text-muted-foreground">
-              {zh ? `读完了 ${accts.length} 个账户、${d.counts.transactions.toLocaleString()} 笔交易。` : `Read ${accts.length} ${accts.length === 1 ? "account" : "accounts"} and ${d.counts.transactions.toLocaleString()} transactions.`}
+              {demo ? (zh ? "示例家庭" : "Sample household") : inst?.name || (zh ? "银行账户" : "Bank accounts")}
             </DialogDescription>
             <DialogTitle className="mt-1.5 text-[17px] font-medium leading-snug text-foreground">{planning ? lead : zh ? "账户总览" : "Your accounts at a glance"}</DialogTitle>
-            {!planning && <div data-testid="reveal-position"><p className="mt-3 text-sm text-muted-foreground">{zh ? "已计入的净资产" : "Net position"}{c.counted > 0 && ` · ${cur}`}</p><p className="figure text-[48px] leading-tight">{c.counted > 0 ? money(d.net_worth.net_cents, cur, true) : "—"}</p><p className="mt-1 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : c.status === "unavailable" ? (zh ? "目前没有可计入的余额。" : "No balances available for this total.") : zh ? "资产减去负债；不同币种不混算。" : "Assets minus liabilities, without combining currencies."}</p></div>}
+            {member && !planning && <div role="status" className="mt-4 border-y py-3 text-sm leading-relaxed">
+              <p className="font-medium">{stale ? (zh ? "部分银行数据未能更新" : "Some bank data couldn’t be refreshed") : syncing ? (zh ? "交易记录仍在同步" : "Transaction history is still syncing") : history ? (zh ? "已有交易可查看" : "Transactions available") : (zh ? "暂未收到交易记录" : "No transactions received")}</p>
+              <p className="text-muted-foreground">{history ? (syncing ? (zh ? `已到 ${d.transactions.length.toLocaleString()} 笔，其余历史正在补齐。` : `${d.transactions.length.toLocaleString()} ${d.transactions.length === 1 ? "entry has" : "entries have"} arrived; earlier history is still filling in.`) : (zh ? `账本已有 ${d.transactions.length.toLocaleString()} 笔交易可查看。` : `Your ledger has ${d.transactions.length.toLocaleString()} ${d.transactions.length === 1 ? "entry" : "entries"} to view.`)) : (zh ? "账本中尚无流水。稍后可在首页刷新。" : "Your ledger has no entries yet. Check again from Today.")}</p>
+            </div>}
+            {!planning && <div data-testid="reveal-position"><p className="mt-3 text-sm text-muted-foreground">{zh ? "已计入的净资产" : "Net worth"}{hasPosition && ` · ${cur}`}</p>{hasPosition && <p className="figure text-[48px] leading-tight">{money(d.net_worth.net_cents, cur, true)}</p>}<p className="mt-1 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : !hasPosition ? (zh ? "目前没有可计入的余额。" : "No balances available for this total.") : zh ? "资产减去负债；不同币种不混算。" : "Assets minus liabilities, without combining currencies."}</p></div>}
             {planning && <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-muted-foreground" : "text-foreground")} data-testid="reveal-figure" data-cents={safe.cents}>
               <Odometer value={money(shown, cur)} />
             </p>}
@@ -97,7 +107,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
         </ol>}
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="space-y-4 px-6 pb-6 pt-4 sm:px-8">
-          {!planning && safe && c.counted > 0 && planningAvailable(d) && <button type="button" onClick={() => setPlanning(true)} className="min-h-10 text-sm font-medium underline underline-offset-4">{zh ? "现金规划" : "Cash planning"}</button>}
+          {!planning && canPlan && <button type="button" onClick={() => setPlanning(true)} className="min-h-10 text-sm font-medium underline underline-offset-4">{zh ? "现金规划" : "Cash planning"}</button>}
           {planning && !asked && (
             <div className="rounded-2xl bg-muted/60 p-4" data-testid="reveal-question">
               {answer === null ? (
@@ -119,7 +129,8 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               )}
             </div>
           )}
-          <Button className="group h-11 w-full rounded-full text-[15px]" onClick={onClose}>
+          {member && history && onActivity && <Button className="h-11 w-full rounded-full" onClick={onActivity}>{zh ? "查看已有流水" : "View available transactions"}<ArrowRight aria-hidden="true" /></Button>}
+          <Button variant={member && history && onActivity ? "outline" : "default"} className="group h-11 w-full rounded-full text-[15px]" onClick={onClose}>
             {zh ? "看看今天" : "See today"}<ArrowRight className="transition-transform group-hover:translate-x-0.5" />
           </Button>
           {demo && onSignUp && (

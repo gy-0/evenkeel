@@ -35,7 +35,7 @@ export function Notice({ children, action, tone = "info" }: { children: React.Re
   const style = tone === "warn"
     ? "bg-warning" : tone === "good" ? "bg-positive" : "";
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm text-foreground/85 shadow-[var(--shadow-card)]">
+    <div className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm text-foreground/85 shadow-[var(--shadow-card)] *:min-w-0 **:wrap-anywhere">
       {style && <span className={`size-1.5 shrink-0 rounded-full ${style}`} aria-hidden="true" />}
       <div className="min-w-0 flex-1">{children}</div>
       {action}

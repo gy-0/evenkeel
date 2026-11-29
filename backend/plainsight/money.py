@@ -94,7 +94,7 @@ def categorize(description: str, amount_cents: int) -> tuple[str, str]:
 def pretty_merchant(s: str) -> str:
     """A bank memo a person can read: strip payment noise and title-case shouty uppercase."""
     t = re.sub(r"^(PRE-AUTH DEBIT|POS DEBIT|POS|ACH|ZELLE PAYMENT TO)\s+", "", s, flags=re.I)
-    t = re.sub(r"\s+(PAYROLL.*|DIR\s+DEP.*|DIRECT\s+DEP.*|PAYOUT|AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC)\b.*$", "", t, flags=re.I).strip()
+    t = re.sub(r"\s+(PAYROLL.*|DIR\s+DEP.*|DIRECT\s+DEP.*|PAYOUT|AUTOPAY|PMT|PREMIUM|SUBSCRIPTION|INC|RENT)\b.*$", "", t, flags=re.I).strip()
     t = re.sub(r"\s+#\S+$", "", t).strip()
     if not t:
         t = s.strip()

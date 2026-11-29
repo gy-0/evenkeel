@@ -132,8 +132,10 @@ test("the card payment that safe to spend sets aside is on the calendar too, as 
   await page.getByTestId("cash-planning").locator(":scope > summary").click();
   const pay = page.getByRole("button", { name: /^Blue Cash Preferred payment \$892\.64 on / });
   await expect(pay).toBeVisible();
-  await expect(pay).toContainText("−$893");                                    // the calendar shows whole dollars; the exact figure is in its name
-  await pay.click();                                                           // it opens the card, not a bill
+  await pay.click();                                                           // the buoy opens its day first
+  const detail = page.getByRole("region", { name: "The next two weeks" }).locator('[aria-live="polite"]');
+  await expect(detail).toContainText("−$892.64");                              // the day shows the exact cents
+  await detail.getByRole("button", { name: /Blue Cash Preferred payment/ }).click();  // it opens the card, not a bill
   await expect(page.getByTestId("credit-health")).toBeVisible();
 });
 

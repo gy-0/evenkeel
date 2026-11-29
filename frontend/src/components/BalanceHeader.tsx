@@ -48,6 +48,10 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   const change = shown - first;
   const up = change >= 0;
   const pct = first !== 0 ? Math.abs(change / first) : 0;
+  // A percentage on a small or negative base is misleading bragging — climbing out of the red by $1,300 reads
+  // "+1,240%" while meaning "we're barely above zero". The absolute change always shows; the percentage only
+  // joins it when the base is solidly positive and at least a fifth of where things stand now.
+  const pctMeaningful = first > 0 && shown > 0 && first >= shown * 0.2;
   const tone = up ? "text-positive" : "text-negative";
   // In the preview the line is ink; only a fall keeps its red.
   const stroke = up ? (themeColor("--chart-1", "#10b981")) : themeColor("--negative", "#e11d48");
@@ -67,7 +71,7 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
     <span className={cn("tnum inline-flex items-center gap-1 font-medium", tone)}>
       <span aria-hidden="true">{up ? "▲" : "▼"}</span>
       <NumberFlow value={Math.abs(change) / 100} format={fmt} prefix={symbol(currency)} locales="en-US" />
-      <span>({(pct * 100).toFixed(1)}%)</span>
+      {pctMeaningful && <span>({(pct * 100).toFixed(1)}%)</span>}
     </span>
   );
   const chart = enough ? (

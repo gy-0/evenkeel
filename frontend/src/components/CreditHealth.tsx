@@ -1,7 +1,7 @@
-import { CalendarCheck2, CreditCard, Nfc, Gauge as GaugeIcon, Info, Landmark, Percent, RotateCw, type LucideIcon } from "lucide-react";
+import { CalendarCheck2, Check, CreditCard, Nfc, Gauge as GaugeIcon, Info, Landmark, Percent, RotateCw, type LucideIcon } from "lucide-react";
 import type { CreditHealth as Credit, Overview } from "@/api";
 import { BlurFade } from "@/components/fx/BlurFade";
-import { PerCardBars, UtilizationArc } from "@/components/UtilizationArc";
+import { PerCardBars, UtilizationArc, TIER_COLOR, utilTier } from "@/components/UtilizationArc";
 import { Chip, TiltCard, type Finish } from "@/components/fx/TiltCard";
 import { money } from "@/format";
 import { cn } from "@/lib/utils";
@@ -51,15 +51,23 @@ export default function CreditHealth({ d, zh, onAsk }: {
                   {zh ? <>{utilLabel(c.utilization, zh)}。欠 {money(c.total_balance_cents, cur)}，总额度 {money(c.total_limit_cents, cur)}。</>
                     : <>{utilLabel(c.utilization, zh)}. {money(c.total_balance_cents, cur)} owed on {money(c.total_limit_cents, cur)} of limits.</>}
                 </p>
-                <dl className="mt-6 grid max-w-sm grid-cols-3 border-t pt-4 text-[12px]">
-                  {[["0–10%", L("Best", "最好"), "var(--positive)"], ["10–30%", L("Fine", "还行"), "var(--chart-2)"], ["30%+", L("Weighs on a score", "拉低信用分"), "var(--warning)"]].map(([r, t, col], i) => {
-                    const here = i === (c.utilization! < 0.1 ? 0 : c.utilization! < 0.3 ? 1 : 2);
+                <dl className="mt-6 grid max-w-lg grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 text-[12px] sm:grid-cols-4" data-testid="utilization-legend">
+                  {([
+                    ["best", "0–10%", L("Best", "最好")],
+                    ["fine", "10–30%", L("Fine", "还行")],
+                    ["high", "30–50%", L("Weighs on a score", "拉低信用分")],
+                    ["severe", "50%+", L("Weighs heavily", "严重拉低")],
+                  ] as const).map(([tier, range, label]) => {
+                    const here = tier === utilTier(c.utilization!);
                     return (
-                      <div key={r as string} className={cn("pr-3", !here && "opacity-45")}>
+                      <div key={tier} className={cn(!here && "opacity-45")} data-tier={tier} data-current={here || undefined}>
                         <dt className="tnum flex items-center gap-1.5 font-medium">
-                          <span className="size-1.5 rounded-full" style={{ backgroundColor: col as string }} aria-hidden />{r}
+                          {tier === "best"
+                            ? <Check className="size-3 text-foreground" strokeWidth={3} aria-hidden />
+                            : <span className="size-1.5 rounded-full" style={{ backgroundColor: TIER_COLOR[tier] }} aria-hidden />}
+                          {range}
                         </dt>
-                        <dd className="mt-0.5 leading-snug text-muted-foreground">{t}</dd>
+                        <dd className="mt-0.5 leading-snug text-muted-foreground">{label}</dd>
                       </div>
                     );
                   })}

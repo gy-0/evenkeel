@@ -1,3 +1,4 @@
+import { NewcomerPicks } from "@/components/NewcomerPicks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowUpRight, Plane, Share2 } from "lucide-react";
@@ -6,7 +7,9 @@ import { track } from "@/analytics";
 import { BRAND } from "@/brand";
 import { Brand } from "@/components/Brand";
 import PurchaseWallet from "@/components/PurchaseWallet";
-import ApplyButton from "@/components/ApplyButton";
+import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
+import CountrySwitch from "@/components/CountrySwitch";
+import BtPickHero from "@/components/BtPickHero";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Button } from "@/components/ui/button";
 import { money } from "@/format";
@@ -24,8 +27,9 @@ type MatchResult = {
   best_ongoing: string | null;
   best_no_fee: string | null;
   monthly_buckets: Record<string, number>;
+  newcomer_picks: CardPick[];
   bt_pick?: { id: string; name: string; issuer: string; intro_months: number; fee_pct: number; fee_cents: number;
-    savings_cents: number; note: string; logo: string | null; apply_url: string | null } | null;
+    savings_cents: number; note: string; note_zh?: string; logo: string | null; apply_url: string | null } | null;
 };
 
 const BUCKETS: { key: string; en: string; zh: string; hint_en: string; hint_zh: string }[] = [
@@ -90,6 +94,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
   const initial = useMemo(readUrl, []);
   const [country, setCountry] = useState<"us" | "ca">(initial.country);
   const [tier, setTier] = useState(initial.tier);
+  const [newcomer, setNewcomer] = useState(false);
   const [spend, setSpend] = useState<Record<string, number>>(initial.spend);
   const [balance, setBalance] = useState(initial.balance);
   const [copied, setCopied] = useState(false);
@@ -111,23 +116,41 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
   };
 
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+  const firstRun = useRef(true);
+  const runSeq = useRef(0);
   const run = async () => {
+    const seq = ++runSeq.current;
     setBusy(true); setErr("");
     try {
       const buckets = Object.fromEntries(Object.entries(spend).filter(([, v]) => v > 0));
-      const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer: false, balance_dollars: balance || null });
+      const res = await postJson<MatchResult>("/api/cards/match", { country, buckets, credit_tier: tier || null, newcomer, balance_dollars: balance || null });
+      if (seq !== runSeq.current) return; // a newer question is already in flight
       track("match_run", { country });
+      const wasFirst = firstRun.current;
+      firstRun.current = false;
       setOut(res);
       writeUrl();
+      // On a phone the results land below the form: the first reveal scrolls to them,
+      // and an explicit button press always does. Live re-runs while editing stay silent —
+      // scrolling the page out from under the visitor's thumbs would be the worse sin.
+      if (wasFirst && window.innerWidth < 768 && initial.asked) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch (e) {
-      setErr(zh ? "暂时算不出来，请稍后再试。" : "The matcher couldn't answer just now. Try again in a moment.");
-    } finally { setBusy(false); }
+      if (seq === runSeq.current) setErr(zh ? "暂时算不出来，请稍后再试。" : "The matcher couldn't answer just now. Try again in a moment.");
+    } finally { if (seq === runSeq.current) setBusy(false); }
   };
 
-  const autoRan = useRef(false);
+  // The match is live: editing any input re-asks the question after a short pause, so the answer
+  // can never go silently stale behind the visitor's back. The debounce keeps one keystroke burst
+  // to one request, well inside the public rate limit.
+  const runRef = useRef(run);
+  runRef.current = run;
   useEffect(() => {
-    if (initial.asked && !autoRan.current) { autoRan.current = true; void run(); }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const total = Object.values(spend).reduce((a, b) => a + b, 0);
+    if (total <= 0) { setOut(null); return; }
+    const t = setTimeout(() => void runRef.current(), firstRun.current ? 250 : 700);
+    return () => clearTimeout(t);
+  }, [spend, country, tier, balance]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const share = async () => {
     // Phones share into apps, not clipboards: the native sheet reaches WeChat/iMessage/WhatsApp in one tap.
@@ -193,15 +216,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
               phone viewport (448px on a 390px screen) — flex items inside can truncate, but only
               once the track itself is allowed to shrink. */}
           <div className="surface h-fit min-w-0 p-5 sm:p-7">
-            <div className="flex gap-2" role="group" aria-label={zh ? "市场" : "Market"}>
-              {(["us", "ca"] as const).map((c) => (
-                <button key={c} type="button" onClick={() => { setCountry(c); setOut(null); }}
-                  className={cn("h-9 rounded-full px-4 text-sm font-medium transition-colors",
-                    country === c ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
-                  {c === "us" ? (zh ? "美国" : "United States") : (zh ? "加拿大" : "Canada")}
-                </button>
-              ))}
-            </div>
+            <CountrySwitch country={country} onChange={setCountry} zh={zh} />
 
             <div className="mt-5 grid grid-cols-2 gap-4">
               {BUCKETS.map((b) => (
@@ -224,6 +239,11 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                   </button>
                 ))}
               </div>
+              <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[13px] text-muted-foreground">
+                <input type="checkbox" checked={newcomer} onChange={(e) => setNewcomer(e.target.checked)}
+                  className="size-3.5 accent-foreground" data-testid="match-newcomer" />
+                {zh ? "我刚来到这个国家" : "I'm new to this country"}
+              </label>
             </div>
 
             {/* The balance question is what lets a visitor carrying debt meet the card that stops the
@@ -256,39 +276,11 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
             </p>
           </div>
 
-          <div className="min-w-0">
+          <div className="min-w-0 scroll-mt-20" ref={resultsRef}>
             {out && best ? (
               <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} data-testid="match-results">
                 {out.bt_pick && (
-                  <div className="mb-4 rounded-2xl border bg-card" data-testid="match-bt-pick">
-                    <div className="px-5 py-4">
-                      <div className="flex items-start gap-4">
-                        <MerchantLogo name={out.bt_pick.issuer} logo={out.bt_pick.logo} size="md" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-medium text-muted-foreground">
-                            {zh ? "先把利息停下" : "First, stop the interest"}
-                          </p>
-                          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                            <span className="tnum figure text-[26px] leading-none text-positive">{money(out.bt_pick.savings_cents, cur)}</span>
-                            <span className="text-[12.5px] text-muted-foreground">
-                              {zh ? "省下利息（已扣除转账手续费）" : "of interest saved, after the transfer fee"}
-                            </span>
-                          </p>
-                        </div>
-                      </div>
-                      <p className="mt-2.5 text-[13px] leading-snug">
-                        {zh
-                          ? `把欠款转到 ${out.bt_pick.name}：0% 利息 ${out.bt_pick.intro_months} 个月，利息立刻停下，欠款按自己的节奏还。新消费照常刷下面的卡、每月全额还清即可。`
-                          : `Move the balance to the ${out.bt_pick.name}: 0% interest for ${out.bt_pick.intro_months} months — the interest stops today and the balance shrinks on your schedule. The picks below still earn on new spending you clear each month.`}
-                      </p>
-                      {out.bt_pick.note && (
-                        <p className="mt-1 text-[12px] text-muted-foreground">{out.bt_pick.note}</p>
-                      )}
-                      <div className="mt-3">
-                        <ApplyButton cardId={out.bt_pick.id} surface="match-bt" zh={zh} />
-                      </div>
-                    </div>
-                  </div>
+                  <BtPickHero pick={out.bt_pick} surface="match-bt" zh={zh} cur={cur} testid="match-bt-pick" applicationNote={null} />
                 )}
                 <div className="rounded-2xl border bg-card p-5 sm:p-6">
                   <fieldset>
@@ -343,7 +335,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                 </div>
 
                 <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card">
-                  {alternatives.slice(0, 5).map((c) => (
+                  {alternatives.map((c) => (
                     <li key={c.id} className={cn("flex items-center gap-3.5 px-4 py-3.5 sm:px-5", (c.ineligible?.length ?? 0) > 0 && "opacity-55")}>
                       <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                       <div className="min-w-0 flex-1">
@@ -368,6 +360,10 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                   ))}
                 </ul>
 
+                {(out?.newcomer_picks?.length ?? 0) > 0 && (newcomer || tier === "limited") && (
+                  <NewcomerPicks picks={out!} zh={zh} heading={newcomer ? undefined : (zh ? "信用记录较短？这些卡更愿意批" : "Shorter credit history? These cards are the easiest yes")} />
+                )}
+
                 <div className="mt-6 rounded-2xl border bg-foreground p-5 text-background sm:p-6" data-testid="match-cta">
                   <p className="font-display text-xl leading-snug">
                     {zh ? "这是估算。你的真实数字呢？" : "That's the estimate. What's your real number?"}
@@ -378,7 +374,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                       : `Connect your bank and ${BRAND} does this math on your real transactions — exact to each spending category, with your bills, taxes and cushion worked out too. Read-only, deletable anytime.`}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <a href={`${home}?signup`} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
+                    <a href={`${home}?signup`} onClick={() => track("match_signup_clicked")} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-background px-5 text-sm font-medium text-foreground transition-transform hover:scale-[1.02]">
                       {zh ? "免费开始" : "Start free"}<ArrowUpRight className="size-4" />
                     </a>
                     <button type="button" onClick={share} data-testid="match-share"
@@ -393,6 +389,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                     ? "数字按卡片公开条款计算：返现比例、年度上限、年费和当前的开卡奖励。开卡奖励按你填的消费速度判断能否拿到。我们不收银行的推荐费——排名只看哪张卡对你最划算。"
                     : "Figures follow each card's published terms: reward rates, annual caps, fees and the current welcome offer, with the bonus counted only when your typed-in pace reaches it. We take no placement fees from banks — the ranking is only about what pays you most."}
                 </p>
+                <ApplyDisclosure zh={zh} className="mt-2" />
               </motion.div>
             ) : (
               <div className="flex h-full min-h-40 items-center justify-center rounded-2xl border border-dashed text-center">

@@ -39,7 +39,7 @@ const noCsvBalance = (d: Overview) => d.source.kind === "csv" && !d.source.balan
 const csvNotice = (zh: boolean) => zh ? "导入的 CSV 只有交易记录，没有余额。" : "This CSV includes transactions but no balance.";
 function bankStatus(bank: Bank | undefined, zh: boolean) {
   if (!bank) return null;
-  if (bank.error) return zh ? "连接不可用，未计入合计" : "Connection unavailable · Excluded from totals";
+  if (bank.error) return zh ? "连接不可用，未计入合计" : "Connection unavailable, excluded from totals";
   const when = bank.synced_at ? new Date(bank.synced_at * 1000).toLocaleString(zh ? "zh-CN" : "en-US", { dateStyle: "medium", timeStyle: "short" }) : null;
   return [bank.stale && (zh ? "上次已知余额" : "Last known balances"), when && (zh ? "上次更新：" : "Last updated: ") + when].filter(Boolean).join(" · ");
 }
@@ -71,8 +71,16 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
   const c = coverage(d);
   const net = d.net_worth.net_cents;
   const home = d.accounts.filter(hasBalance).filter((a) => a.currency === cur);
-  const totals = GROUPS.map((g) => ({ ...g, name: zh ? g.zh : g.name, cents: home.filter((a) => a.group === g.id).reduce((s, a) => s + a.balance_cents, 0) })).filter((g) => g.cents > 0);
-  const gross = totals.reduce((s, g) => s + g.cents, 0) || 1;
+  // The balance scale: assets grow from the left, debts from the right, both against the same denominator —
+  // total assets. What neither side reaches is the net worth, visible for the first time as the gap in the
+  // middle. (Debts stored as positive cents; debt groups are credit and loans.)
+  const scaleGroups = GROUPS.map((g) => ({ ...g, name: zh ? g.zh : g.name, cents: home.filter((a) => a.group === g.id).reduce((s, a) => s + a.balance_cents, 0) })).filter((g) => g.cents > 0);
+  const assetGroups = scaleGroups.filter((g) => g.id === "cash" || g.id === "investments" || g.id === "other");
+  const debtGroups = scaleGroups.filter((g) => g.id === "credit" || g.id === "loans");
+  const assetsTotal = assetGroups.reduce((s, g) => s + g.cents, 0);
+  const debtsTotal = debtGroups.reduce((s, g) => s + g.cents, 0);
+  const scaleDenom = Math.max(assetsTotal, debtsTotal, 1);
+  const netPositive = assetsTotal - debtsTotal;
   const synthetic = d.institutions.filter((i) => i.synthetic);
   const missing = d.institutions.filter(bank => bank.error && !bank.duplicate).map(bank => bank.name);
   const unknown = net === null || c.status === "unavailable" || noCsvBalance(d) || ((missing.length > 0 || !!d.source.missing?.length) && !d.accounts.length);
@@ -96,7 +104,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
       {synthetic.length > 0 && <div className="mb-4"><Notice>{zh ? `${synthetic.map((i) => i.name).join("、")}：Plaid 沙盒测试银行，里面是 ${BRAND} 生成的演示数据。` : `${synthetic.map((i) => i.name).join(", ")}: Plaid Sandbox test ${synthetic.length === 1 ? "bank" : "banks"} filled with ${BRAND}'s synthetic demo data.`}</Notice></div>}
 
       {/* A CSV without balances (or a bank that failed before any account loaded) has no net worth to show. */}
-      {unknown ? <p className="mb-6 text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : (zh ? "目前没有可计入净资产的余额。" : "No balances available for this net position.")}</p> : <>
+      {unknown ? <p className="mb-6 text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p> : <>
       {c.status === "partial" && <p className="mb-2 text-sm text-muted-foreground">{coverageText(c.counted,c.total,zh)}</p>}
       <BalanceHeader id="networth" label={c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "净资产" : "Net worth")} cents={net} currency={cur} asOf={d.as_of}
         series={(d.net_worth.daily ?? []).map((p) => ({ date: p.date, cents: p.net_cents }))} />
@@ -105,12 +113,30 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
           <span className="text-muted-foreground">{zh ? "资产" : "Assets"} <b className="tnum ml-1 font-semibold text-foreground">{money(d.net_worth.assets_cents, cur)}</b></span>
           <span className="text-muted-foreground">{zh ? "负债" : "Debts"} <b className="tnum ml-1 font-semibold text-foreground">{money(d.net_worth.liabilities_cents, cur)}</b></span>
         </div>
-        <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
-          {totals.map((g) => <div key={g.id} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(g.cents / gross) * 100}%`, background: g.color }} title={`${g.name} ${money(g.cents, cur)}`} />)}
+        {/* The scale: assets reach right from the left, debts left from the right, both measured against total
+            assets. The space neither side covers IS the net worth — thin gap, thin margin, wide gap, solid ground. */}
+        <div className="mt-3" data-testid="networth-scale">
+          <div className="flex h-2.5 overflow-hidden rounded-full" title={zh ? "全长是全部资产；债务从右端吃掉的部分有多大，剩下没被吃掉的就是净资产" : "The full length is everything you own; debts eat in from the right — what survives uneaten on the left is the net worth"}>
+            {/* Debts consume assets from the right end. The asset colours surviving on the left ARE the net
+                worth — no arithmetic, just length. Composition is compressed proportionally into the stretch. */}
+            {netPositive > 0 && assetGroups.map((g) => (
+              <div key={g.id} className="h-full first:rounded-l-full" style={{ width: `${(g.cents / Math.max(assetsTotal, 1)) * (netPositive / Math.max(assetsTotal, 1)) * 100}%`, background: g.color }} title={`${g.name} ${money(g.cents, cur)}`} />
+            ))}
+            {debtGroups.map((g, i) => (
+              <div key={g.id} className={cn("h-full", i === debtGroups.length - 1 && "rounded-r-full")} style={{ width: `${Math.min(g.cents / Math.max(assetsTotal, 1), 1) * 100}%`, background: g.color }} title={`${g.name} ${money(g.cents, cur)}`} />
+            ))}
+          </div>
+          <div className="relative mt-1.5 flex text-[11px] leading-tight text-muted-foreground" style={{ height: "2.4em" }}>
+            {/* The label hangs exactly where the debts stop eating — the boundary IS the net worth. */}
+            <span className="absolute top-0 h-2 w-px bg-foreground/40" style={{ left: `calc(${Math.max(netPositive / Math.max(assetsTotal, 1), 0) * 100}% - 0.5px)` }} aria-hidden="true" />
+            <span className="absolute top-2 tnum -translate-x-1/2 whitespace-nowrap font-medium text-foreground" style={{ left: `${Math.max(netPositive / Math.max(assetsTotal, 1), 0) * 100}%` }} data-testid="networth-gap">
+              {netPositive >= 0 ? (zh ? `净资产 ${money(netPositive, cur)}` : `Net worth ${money(netPositive, cur)}`) : (zh ? `资不抵债 ${money(netPositive, cur)}` : `Underwater ${money(netPositive, cur)}`)}
+            </span>
+          </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
-          {totals.map((g) => (
-            <span key={g.id} className="flex items-center gap-1.5 whitespace-nowrap"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name}<span className="tnum font-medium text-foreground">{money(g.cents, cur)}</span><span>{Math.round((g.cents / gross) * 100)}%</span></span>
+          {[...assetGroups, ...debtGroups].map((g) => (
+            <span key={g.id} className="flex items-center gap-1.5 whitespace-nowrap"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name}<span className="tnum font-medium text-foreground">{money(g.cents, cur)}</span><span>{Math.round((g.cents / scaleDenom) * 100)}%</span></span>
           ))}
         </div>
         {/* A reference currency matters to people who live across currencies; everyone else never sees this row. */}
