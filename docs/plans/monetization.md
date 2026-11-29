@@ -90,3 +90,22 @@ The 30-day sprint planned this morning was largely completed in one day:
 - Email delivery for the weekly digest (digest.py renders; no provider chosen — owner decision)
 - Google Search Console submission of the sitemap (needs owner's Search Console)
 - Cold-start distribution: sharing the matcher in communities where card questions live
+
+
+### Afternoon additions (2026-11-29, shipped)
+
+- **Conversion deep links**: `/?signup` opens the registration sheet directly (q.has, not q.get — a bare param is falsy); the matcher's "start free" CTA lands inside it.
+- **Landing hero**: the free matcher gets hero billing one line under the CTAs — a visitor not ready to connect a bank still has a reason to stay.
+- **Onboarding**: hesitant members get the matcher as a no-bank-needed value path.
+- **schema.org FAQPage** on every card detail page (honest fee + base-rate answers), server-injected.
+- **First-party funnel** (`POST /api/funnel`): anonymous daily counts of a closed event set — no ids, no amounts, nothing about who. Built because the PostHog key never landed and measurement could not wait on it. Events instrumented: landing/demo/signup/ask/whatif/card_picks/csv/move/plus plus `match_page`, `best_page`, `detail_page`, `match_run`, `match_shared`.
+- **`/pulse`**: the owner's funnel readout — day × step table, signed-in members only.
+- **create_all hardened** against the serverless table-creation race (loser's duplicate-key violation treated as success).
+- **Pricing copy aligned** with the exact gate: "push alerts", since in-app notices stay free.
+
+### Remaining owner-only moves (nothing here is blocked on code)
+
+1. **Dodo Payments account** — the one revenue blocker. Keys into Vercel env: `DODO_PAYMENTS_API_KEY`, `DODO_PRODUCT_MONTHLY`, `DODO_PRODUCT_YEARLY` (+ webhook secret). The gates activate themselves.
+2. **Google Search Console** — verify the domain, submit `https://plainsight.gaoyuan.work/sitemap.xml` (160 URLs).
+3. **Cold-start distribution** — share a personal matcher link in the communities the owner actually inhabits. The best posts lead with the number the matcher gives, not the tool.
+4. **Email provider decision** — for weekly digest delivery beyond push.

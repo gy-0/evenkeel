@@ -2,6 +2,8 @@
 
 ## Start here (2026-11-29, noon): latest state
 
+**Afternoon round (shipped, ~12:15):** first-party funnel `POST /api/funnel` — anonymous daily counts of a closed event set (no ids, no amounts), because the PostHog key never landed. Frontend `track()` fires it in parallel with the dormant PostHog path; owner readout at `/pulse` (sign-in required). New events: `match_page`, `best_page`, `detail_page`, `match_run`, `match_shared`. Conversion plumbing: `/?signup` deep-opens registration; matcher "start free" deep-links into it; landing hero + Onboarding offer the matcher as a no-bank value path; schema.org FAQPage on every card detail page; pricing copy names "push alerts" exactly as the gate gates them. `create_all` hardened against the serverless race. Tests now: backend 807 passed + 4 skipped, e2e 194.
+
 **Where things are.** The working branch is `feat/card-recommender` (NOT main — production deploys ship the working tree directly via `vercel deploy --prod`). Production health green. Tests: backend 803 passed (+4 skipped), frontend e2e 191, ruff and check-architecture clean.
 
 **Shipped on 2026-11-29 (monetization + acquisition day, owner goal window ~10h):**
