@@ -88,6 +88,32 @@ connector does NOT auto-deploy pushes; deploy manually every time). Production v
 declared balance with the MBNA True Line bt_pick. Tests: **backend 834 passed + 4 skipped**, **frontend e2e
 204/206** — see the flake note below.
 
+### Shipped tonight (2026-11-30, pre-dawn), newest first
+
+- **Every fine print in two languages, live.** All 69 cards' notes, 176 earn-rate fine prints, welcome-bonus
+  conditions, balance-transfer notes and 26 newcomer-program notes now render in Simplified Chinese on every
+  surface (detail, versus, BT hero, member picks, public matcher), exact numbers character-preserved, with
+  English fallback. Coverage tests pin no-card-left-behind; see `backend/plainsight/cards_zh.py`.
+- **Caps speak in the reason line.** "5% on dining — up to $2,500/month" when a monthly cap binds at household
+  pace; one-line zh mirror. Whole-truth: alternatives uncapped — the matcher never trims to a quiet top five.
+- **The short-file visitor meets the cards that will say yes.** Choosing "Limited history" on the public matcher
+  now surfaces the newcomer/secured picks with issuer-program terms (deposit amounts, graduation, the
+  passport-and-visa exception), heading adapted so a short credit file is never mislabeled as new-to-country.
+  Shared `NewcomerPicks` component serves both member picks and public matcher.
+- **Names are never lies.** Sidebar institution names wrap to two tight lines instead of truncating
+  ("American Expre…" was a lie about which bank holds the money). Best-in-category card names wrap too; the
+  best/no-fee badges moved to their own line so they never squeeze a name into an ellipsis. Mobile transaction
+  rows shed mask digits first (`Total Checking •• 0…` → `Chase · Total Checking`). A cash card never claims
+  a zero point value — the line is hidden when the field is 0.
+- **Copy unification finished:** "net worth" everywhere; "Sync time unknown" instead of a fake fresh time.
+
+### Test flake map (updated 06:10)
+
+- Full parallel runs (`--workers=4/5`, ~302 tests) intermittently fail 1–4 random tests — **different tests each
+  round** (app.spec demo/account tests, memory.spec, manage-billing.spec, PWA installability). Every single one
+  passes when rerun in isolation, including at workers=4/5 within its own spec. Root cause is shared-server load,
+  not the tests or the product. Documented class; no action unless a failure reproduces in isolation.
+
 ### Shipped tonight (2026-11-30, very late), newest first
 
 - **Every apply click lands on the card's own application page.** All 69 catalogue cards carry a researched
