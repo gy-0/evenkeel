@@ -7,6 +7,7 @@ test("llms.txt describes Plainsight for AI agents", async ({ request }) => {
   expect(r.headers()["content-type"]).toContain("text/plain");
   const body = await r.text();
   expect(body).toMatch(/^# Plainsight/);
-  expect(body).toContain("safe to spend");
+  expect(body).toContain("balances and transactions from connected institutions into one ledger");
+  expect(body).toMatch(/safe to spend/i);
   expect(body).not.toMatch(/ChatGPT|OpenAI|DeepSeek|Copilot|Perplexity|Grok/);   // no AI vendor or competitor names
 });
