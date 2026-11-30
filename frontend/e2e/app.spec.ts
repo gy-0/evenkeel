@@ -541,10 +541,10 @@ test("recurring bill calendar and subscription what-if savings simulator work", 
 test("transactions quick filter chips, live summary strip and CSV export work", async ({ page }) => {
   await page.goto("/?demo=maya&tab=activity");
   const summary = page.getByTestId("txn-summary");
-  await expect(summary).toContainText("Spent");
+  await expect(summary).toContainText("net");
   const before = await summary.innerText();
   await page.getByRole("group", { name: "Quick transaction filters" }).getByRole("button", { name: "$100+" }).click();
-  await expect(summary).toContainText("Net");
+  await expect(summary).toContainText("+");
   await expect.poll(() => summary.innerText()).not.toBe(before);   // the summary follows the filter
 
   const [download] = await Promise.all([
@@ -625,10 +625,10 @@ test("Today's safe-to-spend sets bills and a cushion aside first", async ({ page
   await page.goto("/?demo=maya");
   await openCashPlanning(page);
   const hero = page.getByTestId("safe-hero");
-  // The cash is shown split: what's safe, and what is set aside first.
-  await expect(hero).toContainText(/Your \$[\d,]+ cash — green is yours/);
-  await expect(hero).toContainText(/for bills\s*\$[\d,]+/);
-  await expect(hero).toContainText(/the cushion\s*\$[\d,]+/);
+  // The cash is drawn as the sleeve: the whole amount, with what is spoken for covered in ink.
+  await expect(hero).toContainText(/Your \$[\d,]+ cash — what a sleeve covers is spoken for/);
+  await expect(hero).toContainText(/Bills/);
+  await expect(hero).toContainText(/Cushion/);
 });
 
 test("the Chinese home is Chinese all the way down", async ({ page }) => {

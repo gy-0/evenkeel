@@ -56,7 +56,7 @@ test.describe("phone", () => {
     await page.goto("/?demo=maya&tab=money&view=transactions&design=next");
     await expect(page.getByTestId("txn-summary")).toBeVisible();
     const first = (await page.getByRole("button", { name: /^Open transaction details/ }).first().boundingBox())!;
-    expect(first.y).toBeLessThan(420);
+    expect(first.y).toBeLessThan(432);   // the FlowCompare strip is one row taller than the old labels
     await page.getByRole("button", { name: "Filters" }).click();
     await expect(page.getByRole("dialog")).toContainText("Category");
   });
