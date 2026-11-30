@@ -1,4 +1,17 @@
 
+## Round 14 (2026-11-30): close opening-balance semantics fixed + export list honesty
+
+Live dpl_m16mbrru4xL9tTi9JM32funSVMhL. Backend 942 passed (+2 in test_close_assets.py).
+- **Honesty bug fixed**: asset_movement read end-of-day on the 1st as the opening balance while the
+  close read end-of-day on the 30th — a busy first of the month (rent, paycheck) was counted twice,
+  and the unexplained residual silently absorbed it. Opening is now end-of-day on the LAST DAY OF THE
+  PRIOR MONTH. The close's net movement now equals review's net worth shift exactly ($2,556.90 demo)
+  — regression-pinned in test_close_opening_agrees_with_the_daily_replay_used_everywhere_else.
+- OverflowError guard for the degenerate 0001-01 month key.
+- Frontend: monthly-close step nav no longer wraps mid-label at 375px (whitespace-nowrap, text-xs);
+  export file list now names every file the ZIP contains incl. balance-movement.csv and
+  account-movement.csv (was missing both since round 12).
+
 ## Round 13 (2026-11-30): Sam Torres — the paycheck-to-paycheck demo persona
 
 Live dpl_BxgcPobMptmK5vpfstPKAiSV1Wt4. Backend 940 passed (+6 in tests/test_sam_persona.py).
