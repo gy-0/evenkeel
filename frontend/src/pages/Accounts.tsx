@@ -8,6 +8,7 @@ import type { Account, Overview, Txn } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import { Notice } from "@/components/ErrorBanner";
 import MerchantLogo from "@/components/MerchantLogo";
+import { TIER_COLOR, utilTier } from "@/components/UtilizationArc";
 import { HoverArrow, Odometer } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -251,7 +252,16 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
         {status && <p className="mt-1 text-xs text-muted-foreground">{status}</p>}
       </div>
       {!hasBalance(a) && !noCsvBalance(d) && <span className="text-xs text-muted-foreground">{missingBalance(a,zh)}</span>}
-      {hasBalance(a) && !noCsvBalance(d) && <><Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
+      {hasBalance(a) && !noCsvBalance(d) && <>{a.group === "credit" && a.limit_cents && a.limit_cents > 0 ? (
+        // A credit line's direction-of-travel matters less than how full it is: the mini bar carries the
+        // same severity ramp as the credit page, so the eye learns one meaning for every card bar.
+        <span className="hidden h-2 w-24 shrink-0 overflow-hidden rounded-full bg-muted sm:block" role="img"
+          aria-label={zh ? `额度使用 ${Math.round((a.balance_cents / a.limit_cents) * 100)}%` : `${Math.round((a.balance_cents / a.limit_cents) * 100)}% of the limit used`}>
+          <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (a.balance_cents / a.limit_cents) * 100)}%`, backgroundColor: TIER_COLOR[utilTier(a.balance_cents / a.limit_cents)] }} />
+        </span>
+      ) : (
+        <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
+      )}
       <div className="w-24 shrink-0 whitespace-nowrap text-right sm:w-32">
         <p className="tnum text-[13px] font-semibold sm:text-sm">{money(debt ? -a.balance_cents : a.balance_cents, a.currency, true)}</p>
         {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-positive" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} {zh ? "30天" : "30d"}</p>}
