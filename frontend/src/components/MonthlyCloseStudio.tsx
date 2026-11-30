@@ -48,6 +48,21 @@ type Close = {
   period_state?: "month_to_date" | "future" | "past";
   as_of?: string;
   currencies: CurrencyBook[];
+  assets?: {
+    rows: {
+      currency: string;
+      accounts: number;
+      assets_open_cents: number;
+      assets_close_cents: number;
+      assets_net_cents: number;
+      debt_open_cents: number;
+      debt_close_cents: number;
+      debt_net_cents: number;
+      posted_net_cents: number;
+      residual_cents: number;
+      partial: boolean;
+    }[];
+  } | null;
   rows: Entry[];
   coverage: {
     first_date: string | null;
@@ -254,6 +269,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
             {book.currencies.map((c) => (
               <CurrencySheet key={c.currency} c={c} />
             ))}
+            <AssetMovement book={book} />
             <StatementCheck d={d} month={ym} />
             {!book.rows.length && (
               <p className="text-sm">
@@ -285,6 +301,62 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
         )}
       </div>
     </>
+  );
+}
+
+function AssetMovement({ book }: { book: Close }) {
+  const { L } = useLang();
+  const rows = book.assets?.rows;
+  if (!rows?.length) return null;
+  const line = (en: string, zh: string, cents: number, currency: string, strong?: boolean) => (
+    <div key={en} className={cn("flex items-baseline justify-between gap-3 py-1.5 tabular-nums", strong && "border-t border-foreground/15 pt-2 font-semibold")}>
+      <dt className={cn("text-sm", strong ? "" : "text-muted-foreground")}>{L(en, zh)}</dt>
+      <dd className="text-sm">{money(cents, currency, true)}</dd>
+    </div>
+  );
+  return (
+    <section data-testid="asset-movement" className="space-y-4">
+      <div>
+        <h3 className="font-semibold">{L("How your assets and debts moved", "资产与欠款的变动")}</h3>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {L(
+            "Balances are reconstructed by replaying visible entries backwards from what the bank last reported — estimates, never statement values.",
+            "余额由可见流水自银行最后报告的余额向前回放重建——只是估算，绝非对账单数字。",
+          )}
+        </p>
+      </div>
+      {rows.map((r) => (
+        <div key={r.currency} className="rounded-lg border border-foreground/10 p-4">
+          <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
+            <span>{r.currency}</span>
+            <span className="font-normal text-muted-foreground">
+              {r.accounts === 1 ? L("1 account", "1 个账户") : L(`${r.accounts} accounts`, `${r.accounts} 个账户`)}
+            </span>
+            {r.partial && (
+              <span className="text-xs text-[var(--warning)]">
+                {L("partial: some accounts have no transaction evidence", "不完整：部分账户无流水佐证")}
+              </span>
+            )}
+          </p>
+          <dl>
+            {line("Cash and investments at month start", "月初现金与投资", r.assets_open_cents, r.currency)}
+            {line("Cash and investments at month end", "月末现金与投资", r.assets_close_cents, r.currency)}
+            {line("Net change in assets", "资产净变化", r.assets_net_cents, r.currency, true)}
+            {line("Owed at month start", "月初欠款", r.debt_open_cents, r.currency)}
+            {line("Owed at month end", "月末欠款", r.debt_close_cents, r.currency)}
+            {line("Net change in what is owed", "欠款净变化", r.debt_net_cents, r.currency, true)}
+            {line("Posted income minus spending", "已入账收入减支出", r.posted_net_cents, r.currency)}
+            {line("Unexplained difference", "未解释差额", r.residual_cents, r.currency, true)}
+          </dl>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {L(
+              "The unexplained difference is interest, dividends, market movement, fees, or entries missing from this ledger. A large difference is a reason to look closer, not proof of an error.",
+              "未解释差额来自利息、分红、市值波动、手续费或未进账本的流水。差额偏大是进一步核对的信号，并不代表一定有错。",
+            )}
+          </p>
+        </div>
+      ))}
+    </section>
   );
 }
 

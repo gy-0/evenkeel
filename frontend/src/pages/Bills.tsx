@@ -57,7 +57,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
         <Summary label={L("Subscriptions", "订阅")} value={`${money(monthly(subs), cur)}${L("/mo", "/月")}`} note={zh ? `一年 ${money(monthly(subs) * 12, cur)}` : `${money(monthly(subs) * 12, cur)} a year`} />
         <Summary label={L("Due, 30 days", "30 天内到期")} value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={zh ? `${upcoming.length} 笔` : `${upcoming.length} ${upcoming.length === 1 ? "payment" : "payments"}`} />
       </div>
-      {upcoming.length > 0 && <BillCalendar asOf={d.as_of} upcoming={upcoming} cur={cur} zh={zh} onOpen={(r) => setOpenKey(key(r))} />}
+      {upcoming.length > 0 && <BillCalendar asOf={d.as_of} upcoming={upcoming} cur={cur} zh={zh} forecast={d.forecast} onOpen={(r) => setOpenKey(key(r))} />}
       {d.recurring.length === 0 ? (
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{L(`No repeating payments yet. Once a charge repeats at a steady rhythm — three times for monthly bills, twice a year apart for yearly ones — it lands here.`, `还没有重复扣款。一旦有扣款按固定节奏重复出现（月付账单 3 笔，年付的相隔一年 2 笔），就会在这里列出。`)}</CardContent></Card>
       ) : (
@@ -112,7 +112,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
   );
 }
 
-function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcoming: Recurring[]; cur: string; zh: boolean; onOpen: (r: Recurring) => void }) {
+function BillCalendar({ asOf, upcoming, cur, zh, forecast, onOpen }: { asOf: string; upcoming: Recurring[]; cur: string; zh: boolean; forecast?: Overview["forecast"]; onOpen: (r: Recurring) => void }) {
   const days = useMemo(() => {
     const start = new Date(asOf + "T00:00:00Z");
     const byDate = new Map<string, Recurring[]>();
@@ -128,6 +128,16 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
       return { iso, dayNum: dt.getUTCDate(), items, total: items.reduce((s, r) => s + r.amount_cents, 0) };
     });
   }, [asOf, upcoming]);
+  // A day the forecast dips under the safe line is a day the money spoken for exceeds what's there:
+  // the bill bar that lands on it earns the warning colour, so the risk reads where it happens (audit item 6).
+  const safeLine = forecast?.safe_cents ?? null;
+  const riskDates = useMemo(() => {
+    const set = new Set<string>();
+    if (safeLine !== null && safeLine !== undefined) {
+      for (const fd of forecast?.days ?? []) if (fd.cents < safeLine) set.add(fd.date);
+    }
+    return set;
+  }, [forecast, safeLine]);
   // Bar heights follow a sqrt scale: rent must tower, but a $7 charge must stay visible.
   const peak = Math.max(1, ...days.map((d) => d.total));
   const [picked, setPicked] = useState<string | null>(() => days.find((x) => x.items.length > 0)?.iso ?? null);
@@ -169,7 +179,7 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
                 <span className="mt-1 flex h-4 w-full items-end justify-center">
                   <span
                     aria-hidden="true"
-                    className={cn("w-1 rounded-[1px]", active ? "bg-background" : heavy ? "bg-foreground" : "bg-foreground/45")}
+                    className={cn("w-1 rounded-[1px]", active ? "bg-background" : riskDates.has(d.iso) ? "bg-[var(--warning)]" : heavy ? "bg-foreground" : "bg-foreground/45")}
                     style={{ height: `${Math.max(3, Math.round(Math.sqrt(d.total / peak) * 16))}px` }}
                   />
                 </span>
