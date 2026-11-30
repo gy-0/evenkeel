@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Forecast } from "../src/api";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 /** FortnightFloat: the two-week forecast as a body of water (visual-engagement-audit component 2).
  *  These tests pin the honest scale, the buoy spatial binding, the critical level, the flags and the mobile grid. */
 

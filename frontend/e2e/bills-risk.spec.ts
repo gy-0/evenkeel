@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 /** Audit item 6: a day whose forecast dips under the safe line is a day the money
  *  spoken for exceeds what's there — its bill bar earns the warning colour, right
  *  where the risk happens. Demo households are comfortably cash-rich, so the test

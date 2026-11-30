@@ -2,6 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import type { Overview } from "../src/api";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 // The two institutions deliberately use the same account and merchant names.
 async function openLedger(page: Page, empty = false) {
   await page.route("**/api/overview", async route => {

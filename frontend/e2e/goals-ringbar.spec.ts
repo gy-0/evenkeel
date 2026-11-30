@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 /** Goals: the ring answers "how much is used"; the bar answers "where spending lands at month-end
  *  versus how much of the month has passed" — two different questions, one glance. */
 

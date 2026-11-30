@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { Overview } from "../src/api";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test.use({ viewport: {width:375,height:812}, hasTouch:true, reducedMotion:"reduce" });
 
 test("手机：修改欠款、零与有符号差额；删除后返回输入框", async ({page}) => {

@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Overview } from "../src/api";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 async function accounts(page: Page, modify: (d: Overview) => void) {
   await page.route("**/api/overview", async route => {
     const response = await route.fetch();

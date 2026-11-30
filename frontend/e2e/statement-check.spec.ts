@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { Overview } from "../src/api";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("statement entries compare exact cents only against covered dates and demo never saves them", async ({page}) => {
   const privateCalls: string[] = [];
   page.on("request", r => { if (r.url().includes("/api/me/statement-check")) privateCalls.push(r.method()); });

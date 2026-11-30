@@ -2,6 +2,13 @@ import { expect, test } from "@playwright/test";
 import { SITE } from "../src/brand";
 import type { Overview } from "../src/api";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 for (const zh of [false, true]) {
   test(`Plan compares ongoing net value and copies only a public invitation (${zh ? "ZH" : "EN"})`, async ({ page }) => {
     await page.addInitScript(zh => {

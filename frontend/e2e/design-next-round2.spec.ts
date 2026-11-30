@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 // Round 2 of the redesign, behind ?design=next until the owner approves it: richer credit check-up, the cash split
 // under "safe to spend", carded transactions, a sliding tab pill, a top bar that gets out of the way, page fades.
 const IPHONE = { viewport: { width: 390, height: 664 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };

@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 // What a product needs before strangers are asked to link a bank: real legal pages, a contact, an honest 404,
 // and upgrade buttons that never lead nowhere.
 

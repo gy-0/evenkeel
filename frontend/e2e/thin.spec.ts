@@ -1,6 +1,13 @@
 import { thinURL } from "./test-servers";
 import { expect, test } from "@playwright/test";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 // Thin-data states: what a first bank link actually returns (about 30 days of history).
 // These run against the lane’s second backend, which serves the demo households truncated to 35 days
 // (PLAINSIGHT_DEMO_HISTORY_DAYS, see playwright.config.ts). The numbers themselves are covered by

@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 // Safe to spend for someone with little cash: the cushion is a target, never a debt. Zero while it fills; negative only
 // for a real shortfall (bills before payday that the cash can't cover).
 const withSafe = (patch: Record<string, unknown>) => async (route: import("@playwright/test").Route) => {

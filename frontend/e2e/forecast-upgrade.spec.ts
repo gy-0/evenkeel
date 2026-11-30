@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Forecast } from "../src/api";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 const days: Forecast["days"] = [
   { date: "2026-04-01", cents: 25000, events: [] },
   { date: "2026-04-02", cents: 19001, events: [

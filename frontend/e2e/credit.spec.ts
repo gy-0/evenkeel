@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("Plan → Credit shows the check-up from linked accounts", async ({ page }) => {
   await page.goto("/?demo=maya&tab=plan&view=credit");
   const c = page.getByTestId("credit-health");

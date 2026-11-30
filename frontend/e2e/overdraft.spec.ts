@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+test.afterEach(async ({ page }) => {
+  // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
+  // response bodies first, and a handler still reading response.json() would then crash with
+  // "Response has been disposed". See close-revisit.spec.ts for the full anatomy of that race.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 // The owner's TD chequing has a $300 overdraft. It was shown as a $300 "credit limit", with his positive balance as a
 // percentage of it. An overdraft line is borrowing: shown apart, never as credit used, never as cash.
 test("a chequing account's overdraft is shown as overdraft protection, not credit used", async ({ page }) => {
