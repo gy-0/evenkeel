@@ -1,4 +1,18 @@
 
+## Round 13 (2026-11-30): Sam Torres — the paycheck-to-paycheck demo persona
+
+Live dpl_BxgcPobMptmK5vpfstPKAiSV1Wt4. Backend 940 passed (+6 in tests/test_sam_persona.py).
+- synthetic.py: sam persona + fortnightly paycheck rules (exactly 14-day gaps so the forecast can
+  trust the next one), child support, biweekly groceries post-payday, occasional DoorDash, tax refund.
+  Net across a year pinned near zero in tests — he earns what he spends.
+- households.py: Asterisk-Free Checking (Huntington), Platinum Secured card ($1k limit, 72% autopay
+  ratio, realistic high utilization), tiny emergency savings $350, Huntington auto loan.
+  PAYMENT_RATIO["sam"]=0.72 — tune with care: lower ratios blow the balance past the card limit.
+- Numbers (2026-11-30): free_cents 0, safe 0 without shortfall, cushion never fills, forecast low
+  grazes the cushion floor 12-03 before the 12-04 paycheck — the payday-rescue story renders itself.
+  Negative net worth (~−$6.2k) shows honestly on Home.
+- frontend copy.ts/Welcome DEMO_IDS extended; e2e/sam-persona.spec.ts 4 tests.
+
 ## Round 12b (2026-11-30): month close now explains asset movement item by item — flagship gap closed
 
 Live dpl_2bjz4pxdMiCnuKeCUwtSbsGVGz3V. Backend 933 passed / frontend e2e 363 passed at integration point.
