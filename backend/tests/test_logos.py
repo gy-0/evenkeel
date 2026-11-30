@@ -36,6 +36,23 @@ def test_logo_endpoint_only_calls_the_icon_services(monkeypatch):
     assert all(u.startswith(("https://t1.gstatic.com/", "https://icons.duckduckgo.com/")) for u in calls)
 
 
+def test_logo_miss_is_negative_cached_and_timeout_is_short(monkeypatch):
+    calls = []
+
+    def fake_get(url, **kw):
+        calls.append((url, kw.get("timeout")))
+        raise logos.httpx.ConnectError("offline")
+
+    monkeypatch.setattr(logos.httpx, "get", fake_get)
+    logos._ICONS.clear()
+    logos._ICON_MISSES.clear()
+    c = TestClient(app_module.app)
+    assert c.get("/api/logo/missing.example").status_code == 404
+    assert c.get("/api/logo/missing.example").status_code == 404
+    assert len(calls) == len(logos.ICON_SOURCES)
+    assert all(isinstance(timeout, (int, float)) and timeout <= 1.0 for _, timeout in calls)
+
+
 def test_plaid_website_gives_a_logo():
     assert logos.domain_from_url("https://www.starbucks.com/store-locator") == "starbucks.com"
     assert logos.domain_from_url("not a url") is None

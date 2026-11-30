@@ -8,6 +8,7 @@ Plaid's own `logo_url` always wins when a bank connection provides one.
 from __future__ import annotations
 
 import re
+import time
 from collections import OrderedDict
 
 import httpx
@@ -190,7 +191,10 @@ SAFE_IMAGE_TYPES = frozenset({
     "image/x-icon", "image/vnd.microsoft.icon", "image/bmp", "image/avif",
 })
 MAX_IMAGE_BYTES = 200_000
+ICON_TIMEOUT_SECONDS = 1.0
+ICON_MISS_TTL_SECONDS = 3600
 _ICONS: OrderedDict[str, tuple[bytes, str]] = OrderedDict()   # the most recent icons this instance fetched
+_ICON_MISSES: OrderedDict[str, float] = OrderedDict()   # domain -> monotonic miss time, so one dead host cannot stall every page
 _ICONS_MAX = 512
 
 
@@ -202,9 +206,15 @@ def icon(domain: str) -> tuple[bytes, str] | None:
     if hit:
         _ICONS.move_to_end(domain)
         return hit
+    missed_at = _ICON_MISSES.get(domain)
+    if missed_at is not None:
+        if time.monotonic() - missed_at < ICON_MISS_TTL_SECONDS:
+            _ICON_MISSES.move_to_end(domain)
+            return None
+        _ICON_MISSES.pop(domain, None)
     for src in ICON_SOURCES:
         try:
-            r = httpx.get(src.format(d=domain), timeout=5, follow_redirects=True)
+            r = httpx.get(src.format(d=domain), timeout=ICON_TIMEOUT_SECONDS, follow_redirects=True)
         except httpx.HTTPError:
             continue
         kind = r.headers.get("content-type", "").split(";", 1)[0].strip().lower()
@@ -213,4 +223,7 @@ def icon(domain: str) -> tuple[bytes, str] | None:
             if len(_ICONS) > _ICONS_MAX:
                 _ICONS.popitem(last=False)
             return hit
+    _ICON_MISSES[domain] = time.monotonic()
+    if len(_ICON_MISSES) > _ICONS_MAX:
+        _ICON_MISSES.popitem(last=False)
     return None
