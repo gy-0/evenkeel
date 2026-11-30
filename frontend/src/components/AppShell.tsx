@@ -10,7 +10,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { cn } from "@/lib/utils";
 import { useScrollFade } from "@/useScrollFade";
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
-import { ProgressiveBlur } from "@/components/fx/ProgressiveBlur";
 import { Brand } from "./Brand";
 
 /** Four places to go, as the product spec has it, plus the two that live under "me". */
@@ -191,7 +190,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       </aside>
 
       {/* Mobile top bar */}
-      <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl transition-transform motion-reduce:transition-none focus-within:translate-y-0 duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
+      <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background px-4 transition-transform motion-reduce:transition-none focus-within:translate-y-0 duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
         <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`}><Brand /></button>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="xs" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="px-2 text-xs text-muted-foreground">
@@ -210,11 +209,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         <div className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</div>
       </main>
 
-      {/* Preview: content softens into a blur as it slides under the bars (Magic UI's ProgressiveBlur) */}
-      {tab !== "ask" && <ProgressiveBlur position="bottom" className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 h-8 lg:hidden" />}
-      {tab !== "ask" && <ProgressiveBlur position="top" className="fixed inset-x-0 top-14 z-20 h-6 transition-[top] duration-300 lg:hidden [body:has(header[data-hidden])_&]:top-0" />}
       {/* Mobile tab bar: Today, Money, the Ask orb in the middle, Plan, Me. */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Sections">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Sections">
         {(() => {
           const render = (id: Dest, label: string, Icon: LucideIcon, onClick: () => void, on: boolean) => (
             <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}

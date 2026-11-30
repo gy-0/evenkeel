@@ -27,12 +27,12 @@ jobs:
       - name: Lint backend
         working-directory: backend
         run: pip install ruff==0.16.9 && ruff check
-      - name: Backend tests
-        working-directory: backend
-        run: python -m pytest -q
       - name: Type-check and build frontend
         working-directory: frontend
         run: npm run build
+      - name: Backend tests
+        working-directory: backend
+        run: python -m pytest -q
       - name: End-to-end tests
         working-directory: frontend
         run: |

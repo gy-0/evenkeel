@@ -317,10 +317,10 @@ function AssetMovement({ book }: { book: Close }) {
   const { L } = useLang();
   const rows = book.assets?.rows;
   if (!rows?.length) return null;
-  const line = (en: string, zh: string, cents: number, currency: string, strong?: boolean) => (
+  const line = (en: string, zh: string, cents: number, currency: string, strong?: boolean, signed?: boolean) => (
     <div key={en} className={cn("flex items-baseline justify-between gap-3 py-1.5 tabular-nums", strong && "border-t border-foreground/15 pt-2 font-semibold")}>
       <dt className={cn("text-sm", strong ? "" : "text-muted-foreground")}>{L(en, zh)}</dt>
-      <dd className="text-sm">{money(cents, currency, true)}</dd>
+      <dd className="text-sm">{signed && cents > 0 ? "+" : ""}{money(cents, currency, true)}</dd>
     </div>
   );
   return (
@@ -350,31 +350,35 @@ function AssetMovement({ book }: { book: Close }) {
           <dl>
             {line("Cash and investments at month start", "月初现金与投资", r.assets_open_cents, r.currency)}
             {line("Cash and investments at month end", "月末现金与投资", r.assets_close_cents, r.currency)}
-            {line("Net change in assets", "资产净变化", r.assets_net_cents, r.currency, true)}
+            {line("Net change in assets", "资产净变化", r.assets_net_cents, r.currency, true, true)}
             {line("Owed at month start", "月初欠款", r.debt_open_cents, r.currency)}
             {line("Owed at month end", "月末欠款", r.debt_close_cents, r.currency)}
-            {line("Net change in what is owed", "欠款净变化", r.debt_net_cents, r.currency, true)}
-            {line("Posted income minus spending", "已入账收入减支出", r.posted_net_cents, r.currency)}
-            {line("Unexplained difference", "未解释差额", r.residual_cents, r.currency, true)}
+            {line("Net change in what is owed", "欠款净变化", r.debt_net_cents, r.currency, true, true)}
+            {line("Posted income minus spending", "已入账收入减支出", r.posted_net_cents, r.currency, false, true)}
+            {line("Unexplained difference", "未解释差额", r.residual_cents, r.currency, true, true)}
           </dl>
           {!!r.items?.length && (
             <div className="mt-3 border-t border-foreground/10 pt-3">
               <p className="mb-1 text-xs font-medium">{L("Account by account", "逐账户")}</p>
               <ul className="divide-y divide-foreground/5">
                 {r.items.map((m, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-3 py-1.5 tabular-nums">
-                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                      {m.name}
+                  <li key={i} className="py-2 tabular-nums">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-[13px] font-medium">
+                        {m.name}
+                      </span>
+                      <span className="text-[13px] font-semibold">
+                        {m.net_cents === 0 ? "—" : (m.net_cents > 0 ? "+" : "") + money(m.net_cents, r.currency, true)}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+                      <span className="truncate">
+                        {money(m.open_cents, r.currency, true)} → {money(m.close_cents, r.currency, true)}
+                      </span>
                       {!m.has_entries && (
-                        <span className="ml-1 text-[var(--warning)]">{L("no ledger evidence", "无流水佐证")}</span>
+                        <span className="shrink-0 text-[var(--warning)]">{L("no ledger evidence", "无流水佐证")}</span>
                       )}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {money(m.open_cents, r.currency, true)} → {money(m.close_cents, r.currency, true)}
-                    </span>
-                    <span className={"w-20 text-right text-xs font-medium"}>
-                      {m.net_cents === 0 ? "—" : (m.net_cents > 0 ? "+" : "") + money(m.net_cents, r.currency, true)}
-                    </span>
+                    </div>
                   </li>
                 ))}
               </ul>
