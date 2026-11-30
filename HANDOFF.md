@@ -1,5 +1,16 @@
 # HANDOFF
 
+> Round 12 audit completion (2026-11-30, live dpl_HF77jgZZbv5XVS1qPVyGgqob1Gbx):
+> - FortnightFloat (81d7096): buoys hollow ink for out / solid positive for in, vertical same-day stacking,
+>   spatial binding to the surface point, roomiest-day flag, 7-day mobile view with ProgressiveBlur.
+> - Utilization arc target beacon at the 10% band ("pay $x to be here"), ink because paying down is money out.
+> - Interest-owing households: card picks dim to 60%, applies go ghost, the honest interest-first sentence leads.
+> - Bill calendar risk days: forecast dips under the safe line paint the bar amber (spec item 6 complete).
+> - Credit rows carry utilization mini bars; savings rate ring reads "of every $100 that came in, $x stayed";
+>   goals pace ticks wear the SpendingCard triangle.
+> - The visual engagement audit is now fully shipped. Remaining: demo households are cash-comfortable —
+>   water drama and risk visuals need a cash-tight demo persona to be observable (product data gap).
+>
 > Round 11 visual batch (2026-11-30, live at dpl_Fw97RmLrEGErTw3NUj6LVNsvqtxN):
 > - **CashSleeve** (audit item 1) shipped: the cash strip's three ink sleeves slide on from the right
 >   (bills fg/45, taxes /25, cushion /12), the big figure counts down on the same clock
