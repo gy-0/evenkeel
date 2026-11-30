@@ -115,8 +115,14 @@ function CardRow({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: st
         {/* the comparison is a length before it is a number: +$1,749 against +$1,190 shows as a longer bar
             before either figure is read */}
         {maxYear1 > 0 && year1 > 0 && (
-          <span className="ml-auto mt-1 block h-[3px] w-20 overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
-            <span className="block h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${Math.max(8, (year1 / maxYear1) * 100)}%` }} />
+          <span className="ml-auto mt-1.5 flex h-2 w-24 overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
+            {/* gross rewards fill the bar; the ink part is what you keep after the fee, the muted tail is the bite the fee takes */}
+            <span className={cn("block h-full", highlight ? "bg-[var(--positive)]" : "bg-foreground/70")}
+              style={{ width: `${Math.max(4, (year1 / maxYear1) * 100)}%` }} />
+            {c.annual_fee_cents > 0 && (
+              <span className="block h-full bg-foreground/20"
+                style={{ width: `${Math.min(40, Math.max(2, (c.annual_fee_cents / maxYear1) * 100))}%` }} />
+            )}
           </span>
         )}
         <p className="mt-1 text-[11px] text-muted-foreground">{zh ? "第一年" : "first year"}</p>
@@ -221,7 +227,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
         <div className="mb-2"><ApplicationNote zh={zh} /></div>
         <ul className="surface divide-y divide-border overflow-hidden">
           {(showAll ? picks.cards : picks.cards.slice(0, 4)).map((c) => (
-            <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents), 1)} />
+            <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents + (x.annual_fee_cents || 0)), 1)} />
           ))}
         </ul>
         {picks.cards.length > 4 && (
@@ -238,6 +244,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
           <NewcomerPicks picks={picks} zh={zh} />
         )}
 
+        <p className="mt-2 text-[12px] text-muted-foreground">{L("In each bar, the dark part is what you keep after the fee; the pale tail is the bite the annual fee takes.", "每条价值条里，深色部分是扣除年费后你留下的，浅色尾端是被年费吃掉的部分。")}</p>
         <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
           {L("Estimates from how your spending is labelled by the bank; categories like warehouse clubs may not earn the grocery rate. Points are counted at conservative cash values. Approval and exact terms are up to the issuer — check the issuer's page before applying.",
              "估算是按银行给你消费的分类算的；仓储超市等商户可能拿不到食品杂货的高返现。积分按保守现金价值计算。批卡和具体条款以发卡行为准——申请前请到发卡行官网核实。")}
