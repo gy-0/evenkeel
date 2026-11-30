@@ -44,6 +44,7 @@ type Close = {
   month: string;
   source: "member" | "demo";
   available_months: string[];
+  prior_untouched?: string;
   period_state?: "month_to_date" | "future" | "past";
   as_of?: string;
   currencies: CurrencyBook[];
@@ -195,6 +196,21 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
           {demo ? L("Demo household · sample data", "演示家庭 · 模拟流水") : L("Linked account activity", "已连接账户流水")}
         </span>
       </div>
+      {book?.prior_untouched && book.prior_untouched !== ym && (
+        <p className="border-t px-5 py-3 text-sm text-muted-foreground sm:px-7">
+          {L(
+            `${month(book.prior_untouched, false)} has ended and its ledger has entries that haven't been checked yet.`,
+            `${month(book.prior_untouched, false)}已结束，这个月的流水还没有核对过。`,
+          )}{" "}
+          <button
+            type="button"
+            onClick={() => setYm(book.prior_untouched!)}
+            className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground"
+          >
+            {L("Close it now", "现在归档")}
+          </button>
+        </p>
+      )}
       <nav ref={stepNav} className="flex border-y bg-muted/30 px-2 sm:px-5" aria-label={L("Close steps", "对账步骤")}>
         {labels.map((label, i) => (
           <button

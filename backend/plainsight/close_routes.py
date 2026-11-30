@@ -207,6 +207,21 @@ def _member(request, month, export, change=None):
     if export and store.one(select(store.statement_refs.c.day).where(store.statement_refs.c.user_id == user['id'],
                             store.statement_refs.c.day.startswith(month + '-')).limit(1)):
         projection['statement_checks'] = statement_check.export_rows(user['id'], month, me.build(user))
+    # The revisit habit: opening the close in a fresh month points at the month that just ended
+    # when it holds entries nobody has filed or checked against a statement yet.
+    this_month = today.isoformat()[:7]
+    if month == this_month:
+        first = today.replace(day=1)
+        prev_end = first - timedelta(days=1)
+        prev_month = monthclose.prior_month(this_month)
+        touched = store.one(select(table.c.ref).where(table.c.user_id == user['id'], table.c.month == prev_month).limit(1)) or \
+                  store.one(select(store.statement_refs.c.day).where(store.statement_refs.c.user_id == user['id'],
+                            store.statement_refs.c.day.startswith(prev_month + '-')).limit(1))
+        if not touched:
+            last_day = prev_end.isoformat()
+            if any(not t['pending'] and t['amount_cents'] is not None and monthclose.valid_date(t['date']) and
+                   t['date'] <= last_day and t['date'].startswith(prev_month + '-') for t in rows):
+                projection['prior_untouched'] = prev_month
     return _response(projection, export)
 
 

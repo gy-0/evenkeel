@@ -126,3 +126,27 @@ def test_two_signed_in_devices_race_then_bank_changes_status_and_member_unlinks(
         assert other_device.post(PATH + '/filing', json=retry).status_code == 409
         seed(uid)  # relinking the same bank and transaction cannot resurrect a filing
         assert row(client)['filing'] is None and row(client)['filing_ref'] != body['ref']
+
+def test_fresh_month_points_back_to_an_untouched_prior_month(client, monkeypatch):
+    monkeypatch.setattr(clock,'today',lambda:date(2026,12,3))
+    uid = sign_in(client,plan='plus')
+    seed(uid)  # one posted row inside 2026-11
+    j = client.get(PATH,params={'month':'2026-12'}).json()
+    assert j['prior_untouched'] == MONTH
+    # filing one entry in the prior month counts as touched: the nudge quiets
+    prior = client.get(PATH,params={'month':MONTH}).json()
+    ref = prior['rows'][0]['filing_ref']
+    client.post(PATH+'/filing',json={'month':MONTH,'ref':ref,'previous':None,'filing':'INCOME'}).raise_for_status()
+    j2 = client.get(PATH,params={'month':'2026-12'}).json()
+    assert 'prior_untouched' not in j2
+
+
+def test_no_nudge_for_months_that_are_not_current_or_without_entries(client, monkeypatch):
+    monkeypatch.setattr(clock,'today',lambda:date(2026,12,3))
+    uid = sign_in(client,plan='plus')
+    # nothing seeded at all: no prior entries, no nudge
+    assert 'prior_untouched' not in client.get(PATH,params={'month':'2026-12'}).json()
+    seed(uid)
+    # viewing the prior month itself never nudges elsewhere
+    assert 'prior_untouched' not in client.get(PATH,params={'month':MONTH}).json()
+    store.delete_user(uid)

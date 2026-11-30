@@ -25,6 +25,14 @@ def valid_date(value):
     except ValueError:
         return False
 
+def prior_month(month: str) -> str:
+    """The calendar month before a valid month key, computed arithmetically — never a display string."""
+    y, mm = int(month[:4]), int(month[5:7])
+    mm -= 1
+    if mm == 0:
+        y, mm = y - 1, 12
+    return f'{y:04d}-{mm:02d}'
+
 
 def coverage(history_days=None):
     return dict(truncated=False, syncing=False, stale_banks=[], missing_banks=[], possible_overlap_banks=[], history_days=history_days,
