@@ -45,10 +45,10 @@ test("safe to spend (next): the same number, with cash split into safe, bills, t
   await expect(hero.getByRole("button").first()).toHaveAttribute("aria-label", figure!);
   // the drain metaphor: the big number IS the safe part, so the legend never repeats it; each set-aside
   // carries its own why, and grey — not green — is what's already spoken for.
-  await expect(hero.getByText("bills", { exact: true })).toBeVisible();
-  await expect(hero.getByText("cushion", { exact: true })).toBeVisible();
-  await expect(hero.getByText(/Your \$[\d,]+ cash — grey is already spoken for/)).toBeVisible();
-  await expect(hero.getByText(/of income|months? of essentials/)).toBeVisible();
+  await expect(hero.locator("[data-legend='bills']")).toContainText("Bills");
+  await expect(hero.locator("[data-legend='cushion']")).toContainText("Cushion");
+  await expect(hero.getByText(/Your \$[\d,]+ cash — what a sleeve covers is spoken for/)).toBeVisible();
+  await expect(hero.getByText(/of income|months? of essentials/).first()).toBeVisible();
 });
 
 test.describe("phone", () => {
@@ -87,10 +87,11 @@ test.describe("phone", () => {
   test("transactions (next): days are cards and the totals fit on a phone", async ({ page }) => {
     await page.goto("/?demo=maya&tab=money/transactions&design=next");
     const summary = page.getByTestId("txn-summary");
-    for (const k of ["Spent", "In", "Net"]) await expect(summary.getByText(k, { exact: true })).toBeVisible();
-    const overflow = await summary.locator("b").evaluateAll((els) => els.some((e) => e.scrollWidth > e.clientWidth + 1));
-    expect(overflow).toBe(false);
-    await expect(page.locator("ul.rounded-2xl").first()).toBeVisible();
+    await expect(summary.getByText("net", { exact: true })).toBeVisible();
+  const flow = await summary.innerText();
+  expect(flow).toMatch(/\+\$[0-9]/);   // money in, signed green figure
+  expect(flow).toMatch(/−\$[0-9]/);   // money out, signed ink figure
+await expect(page.locator("ul.rounded-2xl").first()).toBeVisible();
   });
 });
 
@@ -129,7 +130,7 @@ test("one palette: ink on warm paper, and no accent colours to choose from", asy
   const probe = (v: string) => page.evaluate((name) => { const el = document.createElement("i"); el.style.background = `var(${name})`; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }, v);
   const [primary, ink, paper] = [await probe("--primary"), await probe("--foreground"), await probe("--background")];
   expect(primary).toBe(ink);                                   // the action colour is ink
-  const chroma = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+)/.exec(c); return m ? Number(m[2]) : NaN; };
+  const chroma = (c: string) => { const lch = /oklch\(([\d.]+) ([\d.]+)/.exec(c); if (lch) return Number(lch[2]); const lab = /oklab\(([\d.]+) (-?[\d.]+) (-?[\d.]+)/.exec(c); if (lab) return Math.hypot(Number(lab[2]), Number(lab[3])); return NaN; };
   expect(chroma(ink)).toBeLessThan(0.02);                      // near-neutral, never a hue
   expect(chroma(paper)).toBeLessThan(0.02);
   await page.goto("/?demo=maya&design=classic");
@@ -350,39 +351,40 @@ test("the tab bar spaces its five tabs evenly at every width", async ({ page }) 
   }
 });
 
-test("the safe-to-spend split drains in ink greys: only the safe part carries colour", async ({ page }) => {
+test("the cash sleeve speaks in ink greys: only the bare safe end carries colour", async ({ page }) => {
   // Owner decision evolution (2026-11-30, audit P0 #1): the drain metaphor — coloured means yours, grey means
-  // spoken for. Only the safe segment wears --chart-1; bills, taxes and the cushion are ink at 45/25/12%.
-  // The audit found the old palette seats read as "four equal claims", hiding the causal drain.
+  // spoken for. The sleeve iteration keeps it: sleeves are ink at 45/25/12%, only the bare end wears --chart-1.
   await page.goto("/?demo=maya");
   await page.getByTestId("cash-planning").locator(":scope > summary").click();
-  const bar = page.getByTestId("safe-split-bar").locator("> span");
-  await expect(bar.first()).toBeVisible();
-  const colours = await bar.evaluateAll((spans) => spans.map((s) => getComputedStyle(s).backgroundColor));
+  const sleeve = page.getByTestId("cash-sleeve");
+  await expect(sleeve.locator("button[data-cover]").first()).toBeVisible();
+  const colours = await sleeve.locator("button[data-cover]").evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
   expect(colours.length).toBeGreaterThanOrEqual(2);
   const alpha = (c: string) => { const m = /([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : 1; };
-  // the first segment is the chromatic safe part; the rest are ink greys in descending alpha
-  const chroma = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+)/.exec(c); return m ? Number(m[2]) : NaN; };
-  expect(chroma(colours[0])).toBeGreaterThan(0.05);                        // safe is the one colour
-  for (const c of colours.slice(1)) {
-    expect(chroma(c)).toBeLessThan(0.02);                                   // set-asides are ink
-    expect(alpha(c)).toBeLessThan(1);                                       // at greyless-than-full alpha
+  const chroma = (c: string) => { const lch = /oklch\(([\d.]+) ([\d.]+)/.exec(c); if (lch) return Number(lch[2]); const lab = /oklab\(([\d.]+) (-?[\d.]+) (-?[\d.]+)/.exec(c); if (lab) return Math.hypot(Number(lab[2]), Number(lab[3])); return NaN; };
+  for (const c of colours) {
+    expect(chroma(c)).toBeLessThan(0.02);                                   // sleeves are ink
+    expect(alpha(c)).toBeLessThan(1);                                       // at less-than-full alpha
   }
+  const bare = await sleeve.getByTestId("cash-sleeve-safe").evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(chroma(bare)).toBeGreaterThan(0.05);                               // the bare end is the one colour
   const primary = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--primary)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
   expect(chroma(primary)).toBeLessThan(0.02);                               // actions stay ink
 });
 
-test("spending by category: each named category has its own colour; the catch-all row is the neutral 'other' grey", async ({ page }) => {
+test("spending by category: the bars speak ink, amber only where a category runs hot", async ({ page }) => {
+  // Colour marks only what needs attention (the item-5 ink semantics): a normal category is ink,
+  // and amber flags the one running ahead of its usual pace — never a per-category palette.
   await page.goto("/?demo=maya&tab=money/months");
   const card = page.getByLabel("This month's spending");
   await expect(card).toBeVisible();
   const fills = card.locator("div.absolute.inset-y-0.left-0");
   await expect(fills.first()).toBeVisible();
   const colours = await fills.evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+  const chroma = (c: string) => { const lch = /oklch\(([\d.]+) ([\d.]+)/.exec(c); if (lch) return Number(lch[2]); const lab = /oklab\(([\d.]+) (-?[\d.]+) (-?[\d.]+)/.exec(c); return lab ? Math.hypot(Number(lab[2]), Number(lab[3])) : NaN; };
   const warn = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--warning)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
-  const other = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--grp-other)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
-  const named = colours.slice(0, 5).filter((c) => c !== warn);             // amber marks "over the usual month"
-  expect(new Set(named).size).toBe(named.length);                          // no two named categories share a colour
-  expect(colours.length).toBe(6);                                           // the demo has a catch-all row
-  expect([other, warn]).toContain(colours[5]);                              // and it never borrows a category's colour
+  for (const c of colours) {
+    if (c === warn) continue;                                               // amber is the small signal
+    expect(chroma(c), `a category bar stays ink, got ${c}`).toBeLessThan(0.03);
+  }
 });

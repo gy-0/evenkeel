@@ -230,7 +230,7 @@ test("a per-day figure shows only when the next income date is predicted", async
   if (maya.days >= 5) {
     await expect(page.getByText(/ a day/).first()).toBeVisible();
   }
-  await expect(page.getByTestId("safe-hero")).toContainText(/bills\s*\$[\d,]+/);
+  await expect(page.getByTestId("safe-hero").locator("button[data-cover='bills']")).toBeVisible();
 
   const priya = (await (await request.post("/api/overview", { data: { source: "demo", persona_id: "priya" } })).json()).cash.safe;
   expect(priya.until_kind).toBe("income");

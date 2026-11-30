@@ -34,6 +34,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `components/PurchaseCheck.tsx` | Local one-purchase scenario against the server’s safe-to-spend value. |
 | `components/MoneyDrain.tsx` | Year-long silent-leak timeline: per-kind daily accumulation rows, solid for what has already leaked this year against a faded remainder, a combined bar on top and template-computed real-world equivalences. |
 | `components/FlowCompare.tsx` | The one visual language for money in versus money out: paired proportional bars (positive green for in, ink for out) sharing a single scale, a dashed notch on the longer bar where the shorter ends, and the signed net. DayRibbon, the month stat grid and the transactions summary all render through it. |
+| `components/CashSleeve.tsx` | The cash sleeve: one strip of today's cash with translucent ink sleeves sliding on from the right (bills, taxes, cushion — never a zero segment), the bare coloured end being the safe number itself. Owns the one animation clock the big figure counts down on (`useSleeveProgress`); interactive sleeves open the breakdown sheet. |
 | `components/DayRibbon.tsx` | Two-week cash forecast as water: the absolute-scale balance surface, event buoys riding it, a dashed critical level, and the lowest point carrying the flag; tapping a buoy or day opens its detail rows. |
 | `lib/billCalendar.ts` | Private, local iCalendar export of predicted bill days. |
 | `lib/balanceCoverage.ts` | Account balance availability, native-currency subtotals and ledger amount labels. |
