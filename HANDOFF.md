@@ -1,4 +1,43 @@
 
+## Round 17 (2026-11-30, IN PROGRESS at handoff): ledger-honesty surgery + per-account decomposition
+
+Backend 943 passed. E2E: 366/368 — 2 failures in cash-sleeve.spec.ts are EXPECTED-VALUE updates needed
+(the phantom expenses are gone, so balances and safe-to-spend shifted to honest values; update the
+pinned values after verifying them, never weaken assertions).
+
+### What changed (committed this round)
+1. **Card payments mirror into checking** (households.py): every AUTOPAY PAYMENT leg on the card now
+   generates the same-day negative leg in checking, as real bank feeds do. Before: Maya's cash appeared
+   from nowhere every month; the close residual was inflated by exactly the payment (+$1,561.51 in Nov).
+   After: Sam residual exactly $0.00; Maya +$798.85 = SEP IRA +$1,297.26 minus brokerage −$498.41
+   market replay. Arithmetic verified per-account.
+2. **Phantom static legs removed** (synthetic.py): Diego's fixed CAPITAL ONE AUTO PMT −$365/mo and the
+   duplicated INTEREST CHARGE in checking (interest posts correctly on the card). Static legs never
+   matched computed card payments — double-counted spend.
+3. **classify.py**: negative card-payoff descriptions (CARD_PAYOFF_WORDS) label "transfer", never
+   "expense" — the charges were the spending.
+4. **monthclose.py asset_movement**: item rows carry entries_cents + unexplained_cents. Identity:
+   asset → net = entries + unexplained; debt → net + entries = unexplained. Verified: checking and card
+   fully explained (0.00); investments' unexplained = pure market replay. account-movement.csv extended.
+
+### Next steps for the next agent (priority order)
+1. Fix cash-sleeve.spec.ts expected values: compute honest new safe/cash figures via /api/demo_snapshot
+   or the test server, verify by hand against the visible ledger, update the pinned numbers. Then run
+   FULL e2e (npx playwright test) green, commit, push, deploy via the pipeline in earlier rounds.
+2. Wire per-account decomposition into MonthlyCloseStudio UI (entries_cents/unexplained_cents per
+   account; "explained by entries" vs "unexplained — market movement" rows). api.ts item type needs the
+   two fields. close_sheet.py summary.html does not render per-account rows yet (CSV has them).
+3. Re-audit opening-balance consistency for all 4 personas (sam implied open 9095.68 vs declared
+   1400.00 was inconsistent BEFORE mirroring; maya/diego/priya matched). Decide policy and pin it.
+4. CI: the geometry-fix run went GREEN (368/368 first time). Keep an eye on close-revisit stability.
+
+### Constraints
+- Residual honesty language: reconstruction = estimate never statement value; residual = interest/
+  dividends/market/fees/missing entries. Negative residual = money left without visible entries.
+- Demo card charges within 2 days of as_of are pending (real Plaid behavior). Regression test pins
+  the close review queue non-empty. Income rows are in the review queue by default (round 16).
+- Never weaken assertions to get green; update values only after hand-verifying them.
+
 ## Round 16 (2026-11-30): teardown race fixed across 24 specs; review queue has real substance; income joins review
 
 Live dpl_HwwVi5AqEKfRBMw2kYYYHwmGV7zq. Backend 943 passed; e2e 368/368.

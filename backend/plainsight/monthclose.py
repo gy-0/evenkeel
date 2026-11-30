@@ -187,8 +187,17 @@ def asset_movement(accounts: dict[str, dict], full_rows: list[dict], month_rows:
             entry[which + "_open_cents"] += open_v
             entry[which + "_close_cents"] += close_v
             mask = (" ·· " + str(a["mask"])) if a.get("mask") else ""
+            # What this account's own posted in-month entries explain of its balance movement. Both legs
+            # of a transfer or card payment count here — they really moved this balance — even though the
+            # household-level flow arithmetic below must ignore them. For an asset the balance rises with
+            # positive entries; for a debt a positive entry lowers what is owed, so the sign mirrors.
+            own_entries = sum(t["amount_cents"] for t in replay_rows
+                              if t["account_id"] == aid and month_start <= t["date"] <= month_end_date)
+            net_v = close_v - open_v
+            unexplained = net_v + own_entries if liab else net_v - own_entries
             per_account.append({"name": (a.get("name") or "Account") + mask, "currency": a["currency"],
                                 "owes": liab, "open_cents": open_v, "close_cents": close_v,
+                                "entries_cents": own_entries, "unexplained_cents": unexplained,
                                 "has_entries": account_has_entries})
     out = []
     for curr, e in sorted(by_currency.items()):
@@ -283,7 +292,7 @@ def package(p):
             z.writestr('balance-movement.csv', csv_bytes((*meta, *MOVEMENT), ({**meta, **m} for m in movement_rows)))
             item_rows = [{**i, 'currency': m['currency']} for m in movement_rows for i in m.get('items', [])]
             if item_rows:
-                z.writestr('account-movement.csv', csv_bytes((*meta, 'currency', 'name', 'owes', 'open_cents', 'close_cents', 'net_cents', 'has_entries'), ({**meta, **i} for i in item_rows)))
+                z.writestr('account-movement.csv', csv_bytes((*meta, 'currency', 'name', 'owes', 'open_cents', 'close_cents', 'net_cents', 'entries_cents', 'unexplained_cents', 'has_entries'), ({**meta, **i} for i in item_rows)))
         for filename, fields, rows in [('statement-summary.csv', SUMMARY, p['currencies']), ('ledger.csv', (*LEDGER, 'filing'), p['rows'])]:
             z.writestr(filename, csv_bytes((*meta, *fields), ({**meta, **r} for r in rows)))
         z.writestr('README.txt', f'''Month close v{VERSION} | {label} | {p['month']} | As of {p['as_of']}

@@ -117,11 +117,7 @@ def generate(persona_id: str, as_of: date) -> list[Txn]:
             if d.day == 20:
                 add(d, "PROGRESSIVE INSURANCE", -112.40, "expense")
             if d.day == 8:
-                add(d, "CAPITAL ONE AUTO PMT", -365, "expense")
                 add(d, "AUSTIN COMMUNITY COLLEGE TUITION", -180, "expense")
-                # He carries a balance on the card: purchase interest posts with the payment. A fixed amount
-                # keeps the rest of his history (and every test built on it) exactly as it was.
-                add(d, "CAPITAL ONE INTEREST CHARGE PURCHASES", -38.42, "expense")
             if rng.random() < 0.3:
                 add(d, rng.choice(["CHEVRON 2231", "HEB CURBSIDE", "AMAZON MKTPLACE", "CVS PHARMACY"]), -rng.uniform(10, 45), "expense")
             if dow in (2, 6):

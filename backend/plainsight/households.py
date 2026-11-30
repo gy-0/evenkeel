@@ -131,6 +131,13 @@ def build(persona_id: str, as_of: date | None = None) -> dict:
         i += 1
         txns.append({"id": f"{persona_id}-card-{i:04d}", "account_id": f"{persona_id}-card", "date": d.isoformat(), "name": name, "merchant": name if cat != "LOAN_PAYMENTS" else None,
                      "amount_cents": cents, "category": cat, "subcategory": "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" if cat == "LOAN_PAYMENTS" else None, "pending": (as_of - d).days <= 2})
+        if cat == "LOAN_PAYMENTS":
+            # Money leaves the checking side on the same day: a real bank feed shows both legs of a
+            # card payment, and the close's residual arithmetic only reconciles when it does. Missing
+            # the debit here once made cash appear from nowhere every month.
+            txns.append({"id": f"{persona_id}-chk-{i:04d}", "account_id": f"{persona_id}-checking", "date": d.isoformat(),
+                         "name": name, "merchant": None, "amount_cents": -cents, "category": cat,
+                         "subcategory": "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT", "pending": False})
 
     # A household's card balance lives on its cards together: when there is more than one, the spend
     # concentrates on the first (the everyday card) and the rest sits where a balance transfer left it.

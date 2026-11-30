@@ -33,6 +33,10 @@ PLATFORMS = {
 }
 TAX_WORDS = ("irs ", "usataxpymt", "eftps", "canada revenue", "receiver general", "cra tax", "cra installment", "franchise tax", "estimated tax")
 TRANSFER_WORDS = ("transfer from", "transfer to", "xfer", "from savings", "to savings", "internal transfer", "from chk", "to chk", "own account")
+# Card payoff descriptions a bank writes on the checking side. Aligned with money.CARD_PAYMENT, whose
+# regex decides neutrality in the close; the two must agree or one pipeline calls a row spending and
+# the other calls it movement of funds.
+CARD_PAYOFF_WORDS = ("payment - thank", "payment thank you", "autopay payment", "card payment", "automatic payment", "auto pmt")
 REFUND_WORDS = ("refund", "reversal", "chargeback", "credit adj", "return credit", "price adjustment")
 SALARY_WORDS = ("payroll", "salary", "dir dep", "direct dep", "adp ", "paychex", "gusto pay")
 INCOME_WORDS = ("invoice", "inv ", "inv#", "client", "payout", "consulting", "retainer", "royalt")
@@ -65,6 +69,10 @@ def classify_rules(txn: Txn) -> Classified:
             return out("tax_payment", 0.97, "Matches a tax agency payment")
         if any(w in low for w in TRANSFER_WORDS):
             return out("transfer", 0.9, "Looks like a move to your own account")
+        # A card payment moves the household's own money onto its card: it is a transfer, never
+        # spending. The card's charges were the spending; counting the payoff again would double it.
+        if any(w in low for w in CARD_PAYOFF_WORDS):
+            return out("transfer", 0.9, "A card payment is a move to your own card, not spending")
         return out("expense", 0.95, "Money leaving the account")
 
     if any(w in low for w in REFUND_WORDS):
