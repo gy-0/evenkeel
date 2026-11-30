@@ -6,6 +6,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronRight, Landmark, Percent, Repeat2,
 import type { Overview, SilentLeak } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MoneyDrain from "@/components/MoneyDrain";
+import { Ring } from "@/components/fx/Ring";
 import { FlowTick } from "@/components/FlowCompare";
 import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -162,6 +163,16 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
             label={zh ? "储蓄率" : "Savings rate"}
             value={active.savings_rate !== null ? `${active.savings_rate < 0 ? "−" : ""}${Math.abs(active.savings_rate)}%` : "—"}
             tone={active.savings_rate !== null ? (active.savings_rate >= 20 ? "good" : active.savings_rate < 0 ? "bad" : undefined) : undefined}
+            visual={active.savings_rate !== null && active.savings_rate > 0 ? (
+              <Ring value={Math.min(1, active.savings_rate / 100)} color="var(--positive)" size={36} stroke={4}>
+                {active.savings_rate}
+              </Ring>
+            ) : undefined}
+            sub={active.savings_rate !== null && active.savings_rate > 0 && active.income_cents > 0
+              ? (zh
+                  ? `每进账 $100 留下 $${Math.round(active.savings_rate)}`
+                  : `of every $100 that came in, $${Math.round(active.savings_rate)} stayed`)
+              : undefined}
           />
           <Stat
             label={zh ? "净资产变化" : "Net worth shift"}
@@ -370,10 +381,13 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
   );
 }
 
-function Stat({ label, value, sub, tone, bar }: { label: string; value: string; sub?: string; tone?: "good" | "bad"; bar?: React.ReactNode }) {
+function Stat({ label, value, sub, tone, bar, visual }: { label: string; value: string; sub?: string; tone?: "good" | "bad"; bar?: React.ReactNode; visual?: React.ReactNode }) {
   return (
     <div className="min-w-0 bg-card px-5 py-4 sm:px-6">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
+      <div className="flex items-start justify-between gap-2">
+        <dt className="text-[13px] text-muted-foreground">{label}</dt>
+        {visual}
+      </div>
       <dd className={cn("tnum mt-1 text-[19px] font-medium leading-tight", tone === "good" && "text-positive", tone === "bad" && "text-negative")}>{value}</dd>
       {bar}
       {sub && <dd className="tnum mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</dd>}
