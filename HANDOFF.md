@@ -76,6 +76,13 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 - **Flagship close gap spec closed out**: all three original gaps shipped. Remaining polish: empty-queue step-2 dead-end copy (P3), P2/P3 visual audit items.
 
 
+
+### Shipped ~09:30 — QA round 10 fixes (live, dpl_5SVQtxtqLjxGTwJVweGd8gwFg7TT)
+
+- **dogfood-round10 report** (`/tmp/qa-round10/report.md`): zero console errors across 40+ page loads; every figure cross-checked exact; export ZIP verified file-by-file. One substantive finding plus one discovered in review:
+- **Account sheet layout** (`Accounts.tsx`): the viewport-based sm: two-column grid never fit the fixed ~380px sheet — the chart squeezed over the balance figure's cents. Stacked: figure row, full-width chart below. Tooltip arms only after a real pointer move over the chart (opening the sheet no longer pops it over the number). Pinned in `e2e/account-sheet.spec.ts`.
+- Also shipped earlier in round 10: partial-month trend bars wear diagonal hatching (`AnswerCards.tsx`, `index.css` `.hatch-partial`); empty close queue offers a jump straight to export (`MonthlyCloseStudio.tsx`) — flagship-close-gaps.md fully closed.
+
 ### Shipped ~08:25 — visual audit P2/P3 batch (live, dpl_Bmmo3Dq5ZajATvhgvozbrL3AdUpN)
 
 - **CardPicks value bar + fee bite** (`CardPicks.tsx`): 8px bars scaled on gross rewards; positive green for the first-year best, ink otherwise; the annual fee is a pale tail at the end of every bar, with one bilingual legend line.
