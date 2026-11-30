@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { ArrowDownLeft, CreditCard } from "lucide-react";
 import type { Overview } from "@/api";
 import { day, money, pretty } from "@/format";
@@ -10,12 +10,13 @@ import FlowCompare from "./FlowCompare";
 import { ProgressiveBlur } from "./fx/ProgressiveBlur";
 
 /** Event buoys come in three tiers by the size of the payment, so rent reads heavier than a subscription. */
-const TIER_R = [4, 5.5, 7];
+const TIER_R = [3, 4.5, 6];
 const tier = (cents: number) => (Math.abs(cents) >= 100000 ? 2 : Math.abs(cents) >= 10000 ? 1 : 0);
 
 /** The next two weeks as a body of water: the balance line is the surface, events are buoys riding it,
  *  and the lowest point carries the flag — the one number that decides whether the fortnight is safe. */
 export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh: boolean; onBills: () => void; onBill?: (label: string) => void; onCard?: () => void }) {
+  const reduce = useReducedMotion();
   const [selection, setSelection] = useState<string | null>(null);
   const detailId = useId();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -27,6 +28,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
   const vals = days.map((x) => x.cents);
   const min = Math.min(...vals), maxCents = Math.max(...vals);
   const lowI = vals.indexOf(min);
+  const highI = vals.indexOf(maxCents);
   // Honest scale, anchored at 0 (lower if cash really goes negative): the water sits where the money sits.
   const bottom = Math.min(0, min);
   const top = maxCents * 1.1;
@@ -46,6 +48,9 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
   // The dashed critical level: cash minus what is already spoken for. Below it, every dollar is borrowed.
   const th = typeof safeCents === "number" ? Math.max(0, start - safeCents) : null;
   const thY = th !== null && th < top ? yOf(th) : null;
+  // When the water never ducks under the critical level, the fortnight ends safe end to end —
+  // that deserves its own small celebration: a quiet flag on the roomiest day (the high-water mark).
+  const neverDips = thY !== null && th !== null && th > 0 && vals.every((v) => v >= th);
   const ins = days.flatMap((x) => x.events).filter((e) => e.kind === "income").reduce((s, e) => s + e.cents, 0);
   const outs = -days.flatMap((x) => x.events).filter((e) => e.kind !== "income").reduce((s, e) => s + e.cents, 0);
   const billEvents = days.flatMap((x) => x.events).filter((e) => e.kind === "bill");
@@ -55,6 +60,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
   const selected = days.find((x) => x.date === selection);
   const inspect = (date: string) => setSelection((current) => (current === date ? null : date));
   const lowPctX = ((lowI + 0.5) / days.length) * 100;
+  const highPctX = ((highI + 0.5) / days.length) * 100;
   // On a phone the first screen holds seven days: when the lowest day is past the bend, a compact chip
   // keeps the single most valuable number in view and slides the water to it.
   const scrollToLow = () => {
@@ -136,7 +142,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
                 })}
               </ol>
               {/* The water: surface line, absolute-scale fill, critical level, buoys and the lowest flag all share this stage. */}
-              <div className="relative h-[150px]">
+              <div className="relative h-[150px]" data-testid="float-stage" data-scale-bottom={bottom} data-scale-top={top}>
                 <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
                   <defs>
                     <linearGradient id={`${uid}-water`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={H}>
@@ -150,34 +156,35 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
                       </linearGradient>
                     )}
                   </defs>
-                  <motion.path d={area} fill={`url(#${uid}-water)`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.1, ease: EASE_OUT }} />
+                  <motion.path d={area} fill={`url(#${uid}-water)`} initial={reduce ? { opacity: 1 } : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduce ? 0 : 1.1, ease: EASE_OUT }} />
                   {thY !== null && <path d={`${clamped(thY)} L${xs[xs.length - 1]},${thY} L${xs[0]},${thY} Z`} fill={`url(#${uid}-risk)`} />}
                   {thY !== null && (
                     <line x1="0" x2={W} y1={thY} y2={thY} stroke="var(--negative)" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
                   )}
                   <motion.path d={line} fill="none" stroke="var(--chart-1)" strokeOpacity="0.8" strokeWidth="1.6" vectorEffect="non-scaling-stroke"
-                    initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1, ease: EASE_OUT }} />
+                    initial={reduce ? { pathLength: 1 } : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: reduce ? 0 : 1, ease: EASE_OUT }} />
                 </svg>
                 {thY !== null && (
                   <span className="pointer-events-none absolute left-2 text-[10px] leading-none text-[var(--negative)]/80" style={{ top: `calc(${(thY / H) * 100}% - 12px)` }}>{zh ? "安全线" : "critical"}</span>
                 )}
-                {/* Buoys: each event rides the surface on its own day; several on one day fan out sideways along the water. */}
+                {/* Buoys: each event rides the surface on its own day. Several events on one day stack vertically around
+                    the surface point — never fanned sideways, because a buoy belongs to the spot on the water it floats on. */}
                 {days.map((x, i) => x.events.map((e, k) => {
                   const n = x.events.length;
-                  const off = n === 1 ? 0 : (k - (n - 1) / 2) * Math.min(20, 34 / n);
-                  const xp = ((i + 0.5) / days.length) * 100 + off;
-                  const yp = (ys[i] / H) * 100;
+                  const offY = n === 1 ? 0 : (k - (n - 1) / 2) * Math.min(22, 40 / n);
+                  const xp = ((i + 0.5) / days.length) * 100;
+                  const yp = ((ys[i] + offY) / H) * 100;
                   const r = TIER_R[tier(e.cents)];
                   return (
-                    <motion.button key={`${x.date}-${k}`} type="button" initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.45 + i * 0.04 + k * 0.03, duration: 0.3, ease: EASE_OUT }}
-                      data-buoy data-kind={e.kind} data-tier={tier(e.cents)}
+                    <motion.button key={`${x.date}-${k}`} type="button" initial={reduce ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : 0.45 + i * 0.04 + k * 0.03, duration: reduce ? 0 : 0.3, ease: EASE_OUT }}
+                      data-buoy data-kind={e.kind} data-tier={tier(e.cents)} data-x={`${(i + 0.5) / days.length}`} data-surface={`${ys[i] / H}`}
                       aria-label={`${pretty(e.label)} ${money(Math.abs(e.cents), cur, true)}${zh ? "，" : " on "}${day(x.date, false)}${e.assumed ? (zh ? "，预估" : " (estimate)") : ""}`}
                       aria-expanded={selection === x.date} aria-controls={detailId}
                       onClick={() => inspect(x.date)}
                       className="group absolute z-10 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-ring"
                       style={{ left: `${xp}%`, top: `${yp}%` }}>
                       <span className={cn("rounded-full border-[1.5px] transition-transform duration-150 group-hover:scale-125 group-active:scale-110",
-                        e.kind === "income" ? "border-transparent bg-[var(--positive)]" : e.assumed ? "border-dashed border-foreground/60 bg-card" : "border-foreground bg-foreground")}
+                        e.kind === "income" ? "border-transparent bg-[var(--positive)]" : cn("bg-transparent border-foreground/75", e.assumed && "border-dashed border-foreground/50"))}
                         style={{ width: r * 2, height: r * 2 }} />
                     </motion.button>
                   );
@@ -193,6 +200,20 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
                       <span className="block text-[9px] font-medium uppercase leading-none tracking-wide text-muted-foreground">{zh ? "最低" : "Lowest"}</span>
                       <span className="tnum mt-0.5 block whitespace-nowrap text-[13px] font-semibold leading-none">{money(min, cur, true)}</span>
                       <span className="mt-0.5 block whitespace-nowrap text-[10px] leading-none text-muted-foreground">{day(days[lowI].date, false)}</span>
+                    </span>
+                  </button>
+                )}
+                {/* The calm counterpart: only when the water never ducks under the critical level does the roomiest day
+                    earn a small flag — the fortnight is safe end to end, and this is the day it breathes easiest. */}
+                {neverDips && highI !== lowI && !flat && (
+                  <button type="button" data-testid="ribbon-roomiest-flag" onClick={() => inspect(days[highI].date)} aria-controls={detailId} aria-expanded={selected?.date === days[highI].date}
+                    aria-label={zh ? `最宽裕的一天 ${day(days[highI].date, false)}，预计现金 ${money(maxCents, cur, true)}` : `Roomiest day ${day(days[highI].date, false)} with ${money(maxCents, cur, true)} projected`}
+                    className={cn("absolute z-[5] flex items-stretch text-left focus-visible:outline-2 focus-visible:outline-ring", highPctX < 12 ? "translate-x-0" : highPctX > 88 ? "-translate-x-full" : "-translate-x-1/2")}
+                    style={{ left: `${highPctX}%`, top: `calc(${(ys[highI] / H) * 100}% + 14px)` }}>
+                    <span aria-hidden="true" className="w-px self-stretch bg-foreground/40" />
+                    <span className="rounded-r-md rounded-bl-md bg-background/80 px-1.5 py-1 backdrop-blur-sm">
+                      <span className="block text-[9px] font-medium uppercase leading-none tracking-wide text-muted-foreground">{zh ? "最松" : "Roomiest"}</span>
+                      <span className="mt-0.5 block whitespace-nowrap text-[10px] leading-none text-muted-foreground">{day(days[highI].date, false)}</span>
                     </span>
                   </button>
                 )}
