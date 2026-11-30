@@ -268,6 +268,10 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
   a: Account | null; d: Overview; zh: boolean; institution?: Overview["institutions"][number]; onClose: () => void; onShowTransactions: (id: string) => void; onSearch?: (q: string) => void;
 }) {
   const [range, setRange] = useState<string>("3M");
+  // The tooltip arms only after the pointer actually moves over the chart — opening the sheet
+  // often lands the click point inside the sparkline, which used to pop the tooltip over the balance figure.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { setArmed(false); }, [a?.id]);
   const [txn, setTxn] = useState<Txn | null>(null);
   // On a phone the account comes up as a drawer: pull it down to go back.
   const BS = useBottomSheet(useSheetSide() === "bottom");
@@ -312,7 +316,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
           </div>
         </BS.Header>
         <div className="space-y-8 px-6 py-6">
-          {!balanceKnown ? <p className="text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : missingBalance(a,zh)}</p> : <div className="grid items-end gap-5 sm:grid-cols-[1fr_200px]">
+          {!balanceKnown ? <p className="text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : missingBalance(a,zh)}</p> : <div className="space-y-5">
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">{debt ? L("Balance owed", "欠款") : L("Balance", "余额")}</p>
               <p className="figure mt-1.5 text-[52px]"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
@@ -327,15 +331,17 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
                 <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={range} initial={{ opacity: 0, filter: "blur(2px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} exit={{ opacity: 0, filter: "blur(2px)" }}
                   transition={{ duration: 0.18, ease: EASE_OUT }}>
-                <ChartContainer config={config} className="aspect-auto h-20 w-full">
+                <div onPointerMove={() => { if (!armed) setArmed(true); }}>
+                  <ChartContainer config={config} className="aspect-auto h-20 w-full">
                   <AreaChart data={pts} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
                     <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
                     <YAxis hide domain={["auto", "auto"]} />
-                    <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent hideIndicator labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
+                    <ChartTooltip cursor={{ strokeDasharray: "3 3" }} active={armed} content={<ChartTooltipContent hideIndicator labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
                       formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
                     <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.8} fill="url(#acct-fill)" isAnimationActive={false} />
                   </AreaChart>
                 </ChartContainer>
+                  </div>
                 </motion.div>
                 </AnimatePresence>
                 <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)} className="mt-1.5 w-full justify-between">
