@@ -40,10 +40,10 @@ def test_sample_only_and_calendar(client):
     r = client.post('/api/month-close/export',json=body,headers={'X-Client-Date':local})
     assert 'demo-sample' in r.headers['Content-Disposition']
     with ZipFile(io.BytesIO(r.content)) as z:
-        assert set(z.namelist()) == {'statement-summary.csv','account-activity.csv','ledger.csv','README.txt','summary.html'}
+        assert set(z.namelist()) == {'statement-summary.csv','account-activity.csv','ledger.csv','README.txt','summary.html','balance-movement.csv'}
         assert b'synthetic demo sample' in z.read('README.txt')
         sheet = z.read('summary.html').decode()
-        assert all(label in sheet for label in ['Synthetic sample','月结核对表','@media print','Statement comparison','C$','Your bank statement'])
+        assert all(label in sheet for label in ['Synthetic sample','月结核对表','@media print','Statement comparison','C$','Your bank statement','Asset movement','资产变动','estimates, never statement values','残差'])
         assert j['as_of'] in sheet and j['rows'][0]['institution'] in sheet
         assert all(z.read(f).startswith(codecs.BOM_UTF8) for f in z.namelist() if f.endswith('.csv'))
         out = list(csv.DictReader(io.StringIO(z.read('ledger.csv').decode('utf-8-sig'))))
@@ -83,7 +83,7 @@ def test_native_currency_buckets_and_archive_privacy():
     source = {'status':'syncing','institution':{'name':'Local bank'},'transactions':dict(enumerate(txns)),
               'accounts':{'accounts':[{'account_id':'secret-acct','name':'Checking xxxx0055','mask':'0055',
                                        'balances':{'iso_currency_code':'USD'}}]}}
-    rows,cov = close_routes.stored_rows([source], {'edits':{16:{'income':True}}}, today, False)
+    rows,cov,_ = close_routes.stored_rows([source], {'edits':{16:{'income':True}}}, today, False)
     p = close_routes._project(rows,'2026-11',today,'member',cov)
     cad,usd = p['currencies']
     assert cad['spend_cents'] == 200

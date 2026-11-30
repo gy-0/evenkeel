@@ -78,6 +78,36 @@ def _account(a):
 {numbers('Your bank statement','填写对账单金额',[blank,blank])}{numbers('Difference','填写差额',[blank,blank])}</tbody></table></article>'''
 
 
+def _movement(p):
+    mv = p.get('assets')
+    if not mv or not mv.get('rows'):
+        return ''
+    out = ['<section><h2>'+bi('Asset movement','资产变动')+'</h2>',
+           '<p class="notes">'+bi('Opening and closing balances are reconstructed by replaying visible entries backwards from the balance the bank last reported. They are estimates, never statement values. Residual is what posted income and spending cannot explain: interest, dividends, market movement, fees, or entries missing from this ledger.',
+                                  '期初与期末余额由可见流水自银行最后报告的余额向前回放重建，仅为估算值，绝非对账单数字。残差为已入账收支无法解释的部分：利息、分红、市值波动、手续费或未进账本的流水。')+'</p>']
+    for row in mv['rows']:
+        curr = row['currency']
+        flag = (' <span class="mark">'+bi('· partial: some accounts have no transaction evidence','· 不完整：部分账户无流水佐证')+'</span>') if row.get('partial') else ''
+        out.append(f'<article class="account"><h3>{text(curr)} · {row["accounts"]} '+bi('accounts','个账户')+flag+'</h3><table><tbody>')
+        rows = [
+            ('Cash and investments at month start','月初现金与投资','assets_open_cents'),
+            ('Cash and investments at month end','月末现金与投资','assets_close_cents'),
+            ('Net change in assets','资产净变化','assets_net_cents'),
+            ('Owed at month start','月初欠款','debt_open_cents'),
+            ('Owed at month end','月末欠款','debt_close_cents'),
+            ('Net change in what is owed','欠款净变化','debt_net_cents'),
+            ('Posted income minus spending','已入账收入减支出','posted_net_cents'),
+            ('Unexplained residual','未解释残差','residual_cents'),
+        ]
+        for en, zh, key in rows:
+            v = row[key]
+            out.append(f'<tr><th scope="row">{bi(en,zh)}</th><td class="amount">{amount(v,curr)}</td></tr>')
+        out.append('</tbody></table>')
+        out.append('<p class="meta">'+bi('A negative residual means the household owns less than its posted income minus spending implies — interest, fees or market losses left the accounts without a visible entry.',
+                                        '残差为负说明实际拥有少于“收入减支出”的推算——利息、手续费或市值缩水以看不见的条目流出了账户。')+'</p></article>')
+    return ''.join(out)+'</section>'
+
+
 def _queue(p):
     flagged = [r for r in p['rows'] if r['bucket'] in CHECK and not r.get('filing')]
     page = "newpage" if flagged else ""
@@ -172,6 +202,7 @@ def render(p, account_rows, checks=()):
             flags.append(bi(en,zh)+': '+text(', '.join(cov[key])))
     flags.append(bi('Excluded this month / undated across history', '本月未计入／历史中无有效日期')+f": {text(cov['excluded_count'])} / {text(cov['undated_count'])}")
     out.append('<p class="meta">'+'<br>'.join(flags)+'</p>')
+    out.append(_movement(p))
     for i,g in enumerate(p['currencies']):
         currency = g['currency']
         out.append(f'<section class="{"newpage" if i else "currency"}"><h2>{text(currency)} · {bi("Activity","流水")}</h2>'+_totals(g))

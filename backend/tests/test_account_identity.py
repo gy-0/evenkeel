@@ -42,11 +42,11 @@ def test_partial_overlap_filters_only_shared_account_and_its_rows_in_both_consum
     assert {t['id'] for t in o['transactions']} == {'first-t', 'another-t'}
     assert 'persistent-private' not in str(o)
     assert o['cash']['balance_cents'] == 2002
-    rows, cov = close_routes.stored_rows(items, {}, today, True)
+    rows, cov, _ = close_routes.stored_rows(items, {}, today, True)
     assert [r['id'] for r in rows] == ['first-t', 'another-t']
     assert not cov['possible_overlap_banks']
     items[1]['accounts']['accounts'][0].pop('persistent_account_id')
-    rows, cov = close_routes.stored_rows(items, {}, today, True)
+    rows, cov, _ = close_routes.stored_rows(items, {}, today, True)
     assert len(rows) == 3 and len(cov['possible_overlap_banks']) == 2
 
 

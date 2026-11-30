@@ -50,9 +50,13 @@ def _sample(req, export):
     for t in h['transactions']:
         a = accounts[t['account_id']]
         rows.append({**t, 'description': t.get('merchant') or t['name'], 'institution': banks[a['institution_id']],
-                     'account': a['name'], 'currency': a['currency'], 'known_account': True,
+                     'account': a['name'], 'currency': a['currency'], 'known_account': True, '_movement_key': t['account_id'],
                      'row_source': 'demo_sample', 'on_credit': a['type'] == 'credit'})
-    return _response(_project(rows, req.month, today, 'demo', monthclose.coverage()), export)
+    cov = monthclose.coverage()
+    projection = _project(rows, req.month, today, 'demo', cov)
+    projection['assets'] = monthclose.asset_movement(
+        dict(accounts), rows, projection['rows'], req.month, today, cov)
+    return _response(projection, export)
 
 
 def _amount(value):
@@ -76,6 +80,7 @@ def stored_rows(items, prefs, today, plus):
     cov = monthclose.coverage(None if plus else me.FREE_DAYS)
     cutoff = (today - timedelta(days=me.FREE_DAYS)).isoformat()
     rows = []
+    movement_accounts = {}
     bank_counts = Counter()
     for item, selection in zip(items, account_identity.stored_selections(items)):
         inst = item['institution']
@@ -94,6 +99,12 @@ def stored_rows(items, prefs, today, plus):
         cov['syncing'] |= item['status'] == 'syncing'
         row_source = 'member_sandbox' if inst.get('synthetic') or plaid.env() == 'sandbox' else 'member_bank'
         accounts = {a['account_id']: a for a in accts if a.get('account_id') and a['account_id'] not in selection.excluded}
+        for aid, acct in accounts.items():
+            b = acct.get('balances') or {}
+            unit = b.get('iso_currency_code') or b.get('unofficial_currency_code')
+            cur = b.get('current')
+            movement_accounts[aid] = {'id': aid, 'type': acct.get('type'), 'subtype': acct.get('subtype'),
+                'balance_cents': int(round(cur * 100)) if type(cur) in (int, float) and unit else None, 'currency': unit}
         labels, counts = {}, Counter()
         for aid, acct in sorted(accounts.items()):
             label = clean(acct.get('name') or 'Account')
@@ -124,7 +135,7 @@ def stored_rows(items, prefs, today, plus):
                      category=category, subcategory=sub, amount_cents=amt, date=day, pending=raw.get('pending'),
                      known_account=bool(a), currency=currency if re.fullmatch('[A-Z]{3}', currency or '') else None,
                      institution=bank, account=labels.get(raw.get('account_id'), 'Unknown account'), row_source=row_source,
-                     on_credit=a.get('type') == 'credit')
+                     on_credit=a.get('type') == 'credit', _movement_key=raw.get('account_id') if a else None)
             if item.get('id') and raw.get('account_id') and raw.get('transaction_id'):
                 # The store key distinguishes malformed duplicate provider IDs. Bind the bank version too:
                 # a changed date, amount, currency, name or status must be inspected again.
@@ -135,7 +146,7 @@ def stored_rows(items, prefs, today, plus):
             me.apply_edits([t], prefs)
             t['description'] = clean(t.get('merchant') or name)
             rows.append(t)
-    return rows, cov
+    return rows, cov, movement_accounts
 
 
 # Close-only debit filings never reclassify movement of funds as spending.
@@ -190,12 +201,13 @@ def _member(request, month, export, change=None):
     today = clock.today()
     items = store.all_(select(store.items.c.id, store.items.c.synced_at, store.items.c.institution, store.items.c.accounts, store.items.c.transactions,
                               store.items.c.status).where(store.items.c.user_id == user['id']).order_by(store.items.c.created_at, store.items.c.id))
-    rows, cov = stored_rows(items, store.get_prefs(user['id']), today, plus)
+    rows, cov, movement_accounts = stored_rows(items, store.get_prefs(user['id']), today, plus)
     table = store.close_filings
     filings = {r['ref']:r['filing'] for r in store.all_(select(table.c.ref, table.c.filing).where(
         table.c.user_id == user['id'], table.c.month == month))}
     editable = {} if change is not None else None
     projection = _project(rows, month, today, 'member', cov, filings, editable)
+    projection['assets'] = monthclose.asset_movement(movement_accounts, rows, projection['rows'], month, today, cov)
     if change is not None:
         target = editable.get(change.ref)
         observed_sync = next((i['synced_at'] for i in items if target and i['id'] == target[0]), None)
