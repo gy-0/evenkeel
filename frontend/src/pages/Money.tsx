@@ -76,9 +76,12 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
                   </span>
                   <span className="tnum shrink-0 font-medium">{money(c.cents, cur)}</span>
                 </div>
-                <div className="relative h-1.5 rounded-full bg-muted">
-                  <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-warning" : "")} style={{ background: over ? undefined : cats.indexOf(c) < 5 ? `var(--chart-${cats.indexOf(c) + 1})` : "var(--grp-other)", width: `${(c.cents / max) * 100}%` }} />
-                  {pace != null && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/40" style={{ left: `${Math.min(100, (pace / max) * 100)}%` }} title={zh ? `平时到今天：${money(pace, cur)}` : `Usual pace by today: ${money(pace, cur)}`} />}
+                <div className="relative h-2.5 rounded-full bg-muted">
+                  {/* Ink for every category: colour marks only what needs attention, not a numbered legend. */}
+                  <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-warning" : "bg-foreground/75")} style={{ width: `${(c.cents / max) * 100}%` }} />
+                  {pace != null && (
+                    <div className="absolute -top-[5px] h-0 w-0 border-x-[4px] border-t-[5px] border-x-transparent border-t-foreground/50" style={{ left: `calc(${Math.min(100, (pace / max) * 100)}% - 4px)` }} title={zh ? `平时到今天：${money(pace, cur)}` : `Usual pace by today: ${money(pace, cur)}`} />
+                  )}
                 </div>
               </>
             );
@@ -95,7 +98,7 @@ function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: s
             );
           })}
         </ul>
-        {cats.length > 0 && <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><span className="inline-block h-3 w-0.5 rounded bg-foreground/40" /> {frac < 1 ? (zh ? "平时同进度到今天（近 3 个月平均）" : "your usual spending by this day (3-month average)") : (zh ? "平时一整个月（近 3 个月平均）" : "your usual full month (3-month average)")}</p>}
+        {cats.length > 0 && <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><span className="inline-block h-0 w-0 border-x-[4px] border-t-[5px] border-x-transparent border-t-foreground/50" /> {frac < 1 ? (zh ? "平时同进度到今天（近 3 个月平均）" : "your usual spending by this day (3-month average)") : (zh ? "平时一整个月（近 3 个月平均）" : "your usual full month (3-month average)")}</p>}
       </CardContent>
     </Card>
   );
