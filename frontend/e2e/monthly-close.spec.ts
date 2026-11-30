@@ -182,4 +182,7 @@ test("an empty exception queue opens on the whole month's ledger, not a blank pa
   await expect(page.getByLabel(/Show entries|筛选流水/)).toHaveValue("");
   await expect(page.getByText("Groceries").first()).toBeVisible();
   await expect(page.getByText("Payroll").first()).toBeVisible();
+  // and the guidance link jumps straight to the export step
+  await page.getByRole("button", { name: /Go straight to export|直接前往导出归档/ }).click();
+  await expect(page.getByRole("button", { name: /Export|导出归档/ }).first()).toHaveAttribute("aria-current", "step");
 });

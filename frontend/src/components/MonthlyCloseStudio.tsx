@@ -458,6 +458,14 @@ function Queue({ book, onBook, onNext }: { book: Close; onBook: (updated: Close)
                 "No pending, unclassified or excluded entries to check. Compare posted totals with your statement before filing.",
                 "没有待入账、待分类或已排除的流水。归档前，请将已入账合计与银行对账单核对。",
               )}
+          {!flagged.length && onNext && (
+            <>
+              {" "}
+              <button type="button" onClick={onNext} className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground">
+                {L("Go straight to export", "直接前往导出归档")}
+              </button>
+            </>
+          )}
         </p>
       </div>
       <p role="status" className="text-sm">
