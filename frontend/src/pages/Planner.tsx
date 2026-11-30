@@ -1,7 +1,7 @@
 import { BRAND } from "@/brand";
 import { track } from "@/analytics";
 import { useMemo, useRef, useState } from "react";
-import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import { RotateCcw } from "lucide-react";
 import type { DebtItem, Overview } from "@/api";
 import { PageHeader } from "@/components/AppShell";
@@ -228,6 +228,9 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
     baseline: base.series[Math.min(i, base.series.length - 1)]?.bal ?? 0,
     accelerated: fast.series[Math.min(i, fast.series.length - 1)]?.bal ?? 0,
   }));
+  // The emotional peak of this simulator is the month the accelerated line touches zero.
+  const freeAt = fast.capped ? null : fast.months;
+  const freeLabel = freeAt != null ? chartData[Math.min(freeAt, chartLen - 1)]?.label : null;
   // Month ticks on round numbers (every quarter, half-year, year or two), however long the payoff runs.
   const tickStep = chartLen <= 19 ? 3 : chartLen <= 37 ? 6 : chartLen <= 85 ? 12 : 24;
   const ticks = chartData.filter((r) => r.m % tickStep === 0).map((r) => r.label);
@@ -309,6 +312,10 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
               <Area dataKey="accelerated" type="monotone" stroke="none" fill="url(#debt-fast)" isAnimationActive={false} legendType="none" tooltipType="none" />
               <Area dataKey="baseline" type="monotone" stroke="var(--color-baseline)" strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="4 4" fill="none" isAnimationActive={false} />
               <Area dataKey="accelerated" type="monotone" stroke="var(--color-accelerated)" strokeWidth={2.2} fill="none" isAnimationActive={false} />
+              {freeAt != null && freeLabel != null && (
+                <ReferenceDot x={freeLabel} y={0} r={5.5} fill="var(--color-accelerated)" stroke="var(--background)" strokeWidth={2.5}
+                  label={{ value: zh ? "自由" : "free", position: "top", fill: "var(--color-accelerated)", fontSize: 11, fontWeight: 600, dy: -4 }} />
+              )}
             </AreaChart>
           </ChartContainer>
           <ChartKey solid={config.accelerated.label} dashed={config.baseline.label} note={zh ? "横轴：月" : undefined} />
