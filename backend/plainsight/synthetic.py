@@ -32,6 +32,8 @@ PERSONAS = {
                 "Diego，外卖骑手兼职咖啡师", "得州奥斯汀 · 平台每周结算 + 一份小额工资"),
         Persona("priya", "Priya & Sam, one salary + freelance translation", "Toronto, ON · CAD · Sam is salaried, Priya invoices", "CA", "CAD", 25.0, 500000, 1100000, 800000,
                 "Priya 和 Sam，一份工资 + 自由翻译", "安大略省多伦多 · 加元 · Sam 拿工资，Priya 接单开发票"),
+        Persona("sam", "Sam Torres, warehouse associate", "Columbus, OH · biweekly paycheck · the month runs tight", "US", "USD", 12.0, 90000, 90000, 140000,
+                "Sam，仓库理货员", "俄亥俄州哥伦布 · 双周发工资 · 每个月都紧巴巴"),
     )
 }
 
@@ -167,6 +169,53 @@ def generate(persona_id: str, as_of: date) -> list[Txn]:
                 add(d, "INTERNAL TRANSFER FROM TFSA SAVINGS", 1500, "transfer")
             if (d.month, d.day) in ((3, 15), (6, 15), (9, 15), (12, 15)):
                 add(d, "CRA INSTALLMENT RECEIVER GENERAL", -2750, "tax_payment")
+
+        elif persona_id == "sam":
+            # Biweekly warehouse paycheck, net of withholding. Anchor: Friday every other week,
+            # payday alternating so the month sometimes holds three of them.
+            if dow == 4 and (d - date(2020, 1, 10)).days % 14 == 0:
+                add(d, "GREAT LAKES LOGISTICS PAYROLL DIR DEP", 1462.35, "salary")
+                if rng.random() < 0.18:
+                    add(d, "GREAT LAKES LOGISTICS OT SHIFT PREMIUM", rng.uniform(95, 210), "salary")
+            if d.day == 1:
+                add(d, "RIVERS EDGE APARTMENTS RENT", -1185, "expense")
+            if d.day == 3:
+                add(d, "FIDO WIRELESS AUTOPAY", -58, "expense")
+            if d.day == 5:
+                add(d, "OHIO CHILD SUPPORT PAYMENT", -235, "expense")
+                add(d, "PROGRESSIVE AUTO INSURANCE", -146.50, "expense")
+            if d.day == 7:
+                add(d, "COLUMBIA GAS OF OHIO", -rng.uniform(48, 120), "expense")
+            if d.day == 14:
+                add(d, "HUNTINGTON AUTO LOAN", -289, "expense")
+            if d.day == 17:
+                add(d, "AFFIRM LOAN PAYMENT", -87.34, "expense")
+            if d.day == 19:
+                add(d, "AEP OHIO POWER", -rng.uniform(65, 140), "expense")
+            if d.day == 25:
+                add(d, "SPECTRUM INTERNET", -64.99, "expense")
+            if d.day == 26:
+                add(d, "LIFE TIME FITNESS COLUMBUS", -34.95, "expense")
+            # Groceries: small frequent trips, heavier right after payday — the paycheck rhythm shows in the food.
+            if dow in (4, 5, 6) and rng.random() < 0.62:
+                add(d, rng.choice(["KROGER #3482", "ALDI 58112", "WALMART SUPERCENTER"]), -rng.uniform(28, 95), "expense")
+            if rng.random() < 0.16:
+                add(d, rng.choice(["SPEEDWAY 8851", "CHEVRON 44321"]), -rng.uniform(18, 42), "expense")
+            if rng.random() < 0.32:
+                add(d, rng.choice(["MCDONALDS 11442", "TACO BELL 29813", "CHIPOTLE 2213", "WENDYS 5521", "DOLLAR GENERAL"]), -rng.uniform(8, 28), "expense")
+            if rng.random() < 0.24:
+                add(d, rng.choice(["KROGER #3482", "ALDI 58112", "DOLLAR TREE"]), -rng.uniform(12, 52), "expense")
+            if rng.random() < 0.07:
+                add(d, rng.choice(["AMAZON MKTPLACE", "DOLLAR TREE", "ROBLOX", "PLAYSTATION NETWORK"]), -rng.uniform(8, 42), "expense")
+            if d.month >= 4 and rng.random() < 0.1:
+                add(d, "VALVOLINE INSTANT OIL" if rng.random() < 0.3 else "OHIO BMV REGISTRATION", -rng.uniform(32, 110), "expense")
+            # After the rent week clears, Saturday nights sometimes bring a few hours of delivery work.
+            if d.day > 12 and dow in (5, 6) and rng.random() < 0.09:
+                add(d, "DOORDASH DASHER PAYOUT", rng.uniform(38, 92), "self_employment_income")
+            if d.day == 9 and months_ago in (3, 7):
+                add(d, "VENMO FROM TONY R garage sale", rng.uniform(28, 60), "reimbursement")
+            if d.month == 4 and d.day == 12:
+                add(d, "IRS TREAS 310 TAX REF", 1840, "refund")
 
     rows.sort(key=lambda r: (r[0], -r[2]))
     # The history is regenerated relative to today, so on some dates the random draws would push checking

@@ -34,7 +34,7 @@ const en = {
     off: "Bank linking is unavailable here. You can still explore the demo.",
     signedIn: (n: string) => `Signed in as ${n}. Connect your first bank and it will stay linked and sync on its own.`,
     linked: (k: number) => `${k} ${k === 1 ? "bank is" : "banks are"} linked in this browser from before accounts were needed. Create an account to keep ${k === 1 ? "it" : "them"}; the link then leaves this browser.`, open: "Create account", forget: "Remove",
-    names: { maya: "Maya", diego: "Diego", priya: "Priya and Sam" } as Record<string, string>,
+    names: { maya: "Maya", diego: "Diego", priya: "Priya and Sam", sam: "Sam Torres" } as Record<string, string>,
   },
   how: {
     h: "How it works",
@@ -126,7 +126,7 @@ const zh: typeof en = {
     off: "暂时无法连接银行，你仍然可以体验演示。",
     signedIn: (n: string) => `已登录：${n}。连接你的第一家银行，之后会自动同步。`,
     linked: (k: number) => `这个浏览器里还留着 ${k} 家银行的连接，是在需要账户之前连的。创建账户就能保留，之后连接不再留在这个浏览器里。`, open: "创建账户", forget: "移除",
-    names: { maya: "Maya", diego: "Diego", priya: "Priya 和 Sam" },
+    names: { maya: "Maya", diego: "Diego", priya: "Priya 和 Sam", sam: "Sam Torres" },
   },
   how: {
     h: "怎么用",

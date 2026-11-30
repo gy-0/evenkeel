@@ -14,11 +14,14 @@ CARD_MERCHANTS = {
     "diego": [("Taco Bell", "FOOD_AND_DRINK", 8, 18, 0.12), ("Walgreens", "MEDICAL", 8, 30, 0.04), ("Target", "GENERAL_MERCHANDISE", 15, 70, 0.06)],
     "priya": [("Uber Eats", "FOOD_AND_DRINK", 25, 70, 0.1), ("Amazon.ca", "GENERAL_MERCHANDISE", 20, 140, 0.12), ("Air Canada", "TRAVEL", 250, 600, 0.006),
               ("Winners", "GENERAL_MERCHANDISE", 30, 110, 0.05)],
+    "sam": [("Dollar General", "GENERAL_MERCHANDISE", 8, 30, 0.1), ("Amazon", "GENERAL_MERCHANDISE", 12, 65, 0.1), ("Speedway", "TRANSPORTATION", 15, 40, 0.07),
+            ("Wendys", "FOOD_AND_DRINK", 7, 18, 0.08), ("AutoZone", "TRANSPORTATION", 18, 60, 0.02)],
 }
 SUBSCRIPTIONS = {
     "maya": [("Netflix", "ENTERTAINMENT", 15.49, 17.99, 6), ("Spotify", "ENTERTAINMENT", 11.99, 11.99, 14), ("ChatGPT Plus", "GENERAL_SERVICES", 20, 20, 21), ("iCloud+", "GENERAL_SERVICES", 2.99, 2.99, 27)],
     "diego": [("Spotify", "ENTERTAINMENT", 11.99, 11.99, 3), ("Planet Fitness", "PERSONAL_CARE", 10, 15, 17)],
     "priya": [("Netflix", "ENTERTAINMENT", 16.49, 18.99, 5), ("Crave", "ENTERTAINMENT", 9.99, 9.99, 12), ("Google One", "GENERAL_SERVICES", 3.99, 3.99, 23), ("GoodLife Fitness", "PERSONAL_CARE", 64.99, 64.99, 2)],
+    "sam": [("Netflix", "ENTERTAINMENT", 15.49, 15.49, 8), ("Xbox Game Pass", "ENTERTAINMENT", 11.99, 11.99, 17)],
 }
 # (key, name, type, subtype, mask, balance or None for the card, credit limit, institution key, extra details)
 OTHER_ACCOUNTS = {
@@ -37,6 +40,9 @@ OTHER_ACCOUNTS = {
               ("savings", "Savings Plus", "depository", "savings", "2207", 950000, None, "eq", {"apy": 2.5}),
               ("card", "Cash Back Visa", "credit", "credit card", "3304", None, 1000000, "td", {"apr": 20.99}),
               ("auto", "TD Auto Finance", "loan", "auto", "9902", 1410000, None, "td", {"apr": 6.49})],
+    "sam": [("card", "Platinum Secured", "credit", "credit card", "3085", None, 100000, "capitalone", {"apr": 29.99}),
+             ("savings", "Emergency Savings", "depository", "savings", "6104", 35000, None, "huntington", {"apy": 1.5}),
+             ("auto", "Huntington Auto", "loan", "auto", "4477", 820000, None, "huntington", {"apr": 11.9})],
 }
 # key: (name, brand colour, website)
 INSTITUTIONS = {
@@ -44,12 +50,13 @@ INSTITUTIONS = {
     "fidelity": ("Fidelity", "#368727", "fidelity.com"), "nelnet": ("Nelnet", "#00609C", "nelnet.com"),
     "capitalone": ("Capital One", "#004977", "capitalone.com"), "chime": ("Chime", "#1EC677", "chime.com"), "robinhood": ("Robinhood", "#00C805", "robinhood.com"),
     "td": ("TD Canada Trust", "#34A853", "td.com"), "wealthsimple": ("Wealthsimple", "#32302F", "wealthsimple.com"), "eq": ("EQ Bank", "#C8102E", "eqbank.ca"),
+    "huntington": ("Huntington", "#628011", "huntington.com"),
 }
-CHECKING_BANK = {"maya": "chase", "diego": "capitalone", "priya": "td"}
+CHECKING_BANK = {"maya": "chase", "diego": "capitalone", "priya": "td", "sam": "huntington"}
 
 # How much of each month's statement the household's autopay actually pays. Full payment is the quiet
 # ideal; Diego carries a slice of every statement, which is why his check-up has something real to say.
-PAYMENT_RATIO = {"maya": 1.0, "diego": 0.3, "priya": 1.0}
+PAYMENT_RATIO = {"maya": 1.0, "diego": 0.3, "priya": 1.0, "sam": 0.72}
 
 
 def market_history(current_cents: int, as_of: date, seed: str, days: int = 400, drift: float = 0.00035, vol: float = 0.0085) -> list[dict]:
@@ -70,7 +77,7 @@ def build(persona_id: str, as_of: date | None = None) -> dict:
     checking_txns = synthetic.generate(persona_id, as_of)
     rng = random.Random(f"card:{persona_id}:{as_of.isoformat()}")
     home = CHECKING_BANK[persona_id]
-    accounts = [{"id": f"{persona_id}-checking", "name": "Chequing" if p.country == "CA" else ("Total Checking" if home == "chase" else "360 Checking"), "mask": "0042",
+    accounts = [{"id": f"{persona_id}-checking", "name": "Chequing" if p.country == "CA" else ("Total Checking" if home == "chase" else "Asterisk-Free Checking" if home == "huntington" else "360 Checking"), "mask": "0042",
                  "type": "depository", "subtype": "checking", "balance_cents": checking_txns[-1].balance_cents if checking_txns else 0, "available_cents": None,
                  "limit_cents": None, "currency": p.currency, "institution_id": f"demo-{home}"}]
     txns = []

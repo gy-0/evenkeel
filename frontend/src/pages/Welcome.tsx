@@ -13,7 +13,7 @@ import { COPY, type Lang } from "@/copy";
 import { setAppLang, getAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
-const DEMO_IDS = ["maya", "diego", "priya"];
+const DEMO_IDS = ["maya", "diego", "priya", "sam"];
 const LINE = "border-border";
 
 /** Public entry points and an illustrative, read-only account statement. */
