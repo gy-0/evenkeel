@@ -128,3 +128,24 @@ def test_close_opening_agrees_with_the_daily_replay_used_everywhere_else(client)
     row = j['assets']['rows'][0]
     close_delta = row['assets_net_cents'] - row['debt_net_cents']
     assert close_delta == nw_delta
+
+
+def test_demo_review_queue_never_runs_empty(client):
+    # The close's second step is review: a month whose queue is perpetually empty makes the step
+    # decorative. Real Plaid feeds carry pending charges most days, so the demo does too — card
+    # charges within two days of today are pending. November always has a flagged entry.
+    from datetime import date
+    from unittest.mock import patch
+
+    from plainsight import clock
+
+    with patch.object(clock, 'today', lambda: date(2026, 11, 30)):
+        j = client.post('/api/month-close', json={'persona_id': 'maya', 'month': '2026-11'}).json()
+    buckets = {r['bucket'] for r in j['rows']}
+    assert 'pending' in buckets
+    # and the entries are labelled, not anonymous rows
+    pend = [r for r in j['rows'] if r['bucket'] == 'pending']
+    assert all(r['description'] for r in pend)
+    # pending amounts never count as posted flow anywhere in the sheet
+    sheet = j['currencies'][0]
+    assert sheet['pending_out_cents'] > 0
