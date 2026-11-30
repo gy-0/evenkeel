@@ -21,7 +21,7 @@ footer{border-top:1px solid;padding-top:.75rem;margin-top:2rem}.muted{color:#525
 .printline{display:none}@page{margin:17mm 15mm} @media print{html,body{margin:0;padding:0;max-width:none;background:white;color:black;font-size:10pt}
 section{margin:9pt 0}.newpage{break-before:page}h1,h2,h3,caption,thead{break-after:avoid}tr,.account,.totals,.notes{break-inside:avoid}
 .printline{display:block;position:fixed;top:-11mm;right:0;font-size:8pt;color:#555;border-bottom:1px solid}thead{display:table-header-group}h2{margin-top:.5em}p{orphans:3;widows:3}th,td{padding:4pt}}
-@media(max-width:30rem){body{margin:0}.zh{display:block}.queue{font-size:.85rem}.blank{min-width:2em}}
+@media(max-width:30rem){body{margin:0}.zh{display:block}.queue,.movement{font-size:.85rem}.blank{min-width:2em}}
 '''
 
 
@@ -88,7 +88,7 @@ def _movement(p):
     for row in mv['rows']:
         curr = row['currency']
         flag = (' <span class="mark">'+bi('· partial: some accounts have no transaction evidence','· 不完整：部分账户无流水佐证')+'</span>') if row.get('partial') else ''
-        out.append(f'<article class="account"><h3>{text(curr)} · {row["accounts"]} '+bi('accounts','个账户')+flag+'</h3><table><tbody>')
+        out.append(f'<article class="account movement"><h3>{text(curr)} · {row["accounts"]} '+bi('accounts','个账户')+flag+'</h3><table><tbody>')
         rows = [
             ('Cash and investments at month start','月初现金与投资','assets_open_cents'),
             ('Cash and investments at month end','月末现金与投资','assets_close_cents'),
@@ -103,6 +103,23 @@ def _movement(p):
             v = row[key]
             out.append(f'<tr><th scope="row">{bi(en,zh)}</th><td class="amount">{amount(v,curr)}</td></tr>')
         out.append('</tbody></table>')
+        if row.get('items'):
+            out.append('<table><caption>'+bi('Account by account','逐账户')+'</caption><thead><tr>'
+                       '<th scope="col">'+bi('Account','账户')+'</th>'
+                       '<th scope="col" class="amount">'+bi('Explained by posted entries','由已入账流水解释')+'</th>'
+                       '<th scope="col" class="amount">'+bi('Unexplained difference','未解释差额')+'</th></tr></thead><tbody>')
+            for item in row['items']:
+                entries = item.get('entries_cents')
+                entries = -entries if item.get('owes') and type(entries) is int else entries
+                detail = amount(item.get('open_cents'), curr)+' → '+amount(item.get('close_cents'), curr)
+                if not item.get('has_entries'):
+                    detail += ' · '+bi('no ledger evidence','无流水佐证')
+                out.append(f'<tr><th scope="row">{text(item["name"])}<br><small>{detail}</small></th>'
+                           f'<td class="amount">{amount(entries,curr)}</td>'
+                           f'<td class="amount">{amount(item.get("unexplained_cents"),curr)}</td></tr>')
+            out.append('</tbody></table><p class="meta">'+bi(
+                'Posted entries include transfers and card settlements that moved the account balance. For what you owe, the entries column follows the debt: negative means the debt shrank. The two breakdown columns add to the change from opening to closing balance.',
+                '已入账流水包括真正改变账户余额的转账与信用卡还款。欠款账户中，流水列按欠款方向列示：负值表示欠款减少。两列分解相加等于期初到期末的变化。')+'</p>')
         out.append('<p class="meta">'+bi('A negative residual means the household owns less than its posted income minus spending implies — interest, fees or market losses left the accounts without a visible entry.',
                                         '残差为负说明实际拥有少于“收入减支出”的推算——利息、手续费或市值缩水以看不见的条目流出了账户。')+'</p></article>')
     return ''.join(out)+'</section>'

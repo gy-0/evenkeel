@@ -1,5 +1,7 @@
 """Asset movement in the close: reconstructed, honestly partial, never a statement balance."""
+import io
 from datetime import date
+from zipfile import ZipFile
 
 from plainsight import monthclose
 
@@ -90,6 +92,22 @@ def test_demo_projection_carries_assets(client):
     # the household's movement decomposes: item nets sum to the account-level movements
     assert sum(m['net_cents'] for m in items if not m['owes']) == row['assets_net_cents']
     assert sum(m['net_cents'] for m in items if m['owes']) == row['debt_net_cents']
+
+def test_export_summary_breaks_down_movement_account_by_account(client):
+    # The printable archive carries the same proof as the screen: checking and card movement are fully
+    # explained by entries, while the investment accounts isolate what the ledger cannot explain.
+    body = {'persona_id': 'maya', 'month': '2026-11'}
+    r = client.post('/api/month-close/export', json=body)
+    with ZipFile(io.BytesIO(r.content)) as z:
+        sheet = z.read('summary.html').decode()
+    assert all(label in sheet for label in ('Account by account', '逐账户', 'Explained by posted entries', '由已入账流水解释', 'Unexplained difference', '未解释差额'))
+    checking = sheet.split('Total Checking', 1)[1].split('</tr>', 1)[0]
+    card = sheet.split('Blue Cash Preferred', 1)[1].split('</tr>', 1)[0]
+    ira = sheet.split('SEP IRA', 1)[1].split('</tr>', 1)[0]
+    assert '−$192.17' in checking and '$0.00' in checking
+    assert '−$473.98' in card and '$0.00' in card
+    assert '$1,297.26' in ira
+
 
 def test_opening_is_end_of_the_prior_month_not_of_the_first_day():
     # Rent and paychecks land on the 1st. If the opening read end-of-day on the 1st, the whole first day
