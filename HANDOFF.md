@@ -1,6 +1,20 @@
-# Plainsight handoff
+# HANDOFF
 
-## Start here: unified banking reform (owner direction)
+> Round 11 visual batch (2026-11-30, live at dpl_Fw97RmLrEGErTw3NUj6LVNsvqtxN):
+> - **CashSleeve** (audit item 1) shipped: the cash strip's three ink sleeves slide on from the right
+>   (bills fg/45, taxes /25, cushion /12), the big figure counts down on the same clock
+>   (useSleeveProgress, IntersectionObserver-gated since the hero lives in a folded details),
+>   narrow sleeves degrade their amounts into the legend rows. CashSleeve.tsx is registered in
+>   docs/architecture/map.md. e2e/cash-sleeve.spec.ts 7 tests.
+> - Bill calendar mini bars (sqrt scale, compressed amounts for ≥$200 days).
+> - SpendingCard semantic ink bars + amber only on pace overruns + triangle pace ticks.
+> - Debt payoff: labeled ReferenceDot marks the payoff month ("free/自由").
+> - FlowCompare figures use exact cents everywhere.
+> - close-revisit flake confirmed parallel-only; passes solo every time.
+> - Visual audit progress table added to docs/plans/visual-engagement-audit.md.
+> - Remaining big audit items: FortnightFloat (DayRibbon rebuild, item 2), MoneyDrain (item 4 cracks).
+>
+Start here: unified banking reform (owner direction)
 
 The product is the **one place to check your connected accounts**. The default home is now cash, assets, liabilities, net position, named institutions and an actionable cross-bank ledger. Onboarding and public statements lead with this; planning is an optional disclosure. Historical strategy notes below are not authority to restore the safe-to-spend hero.
 
