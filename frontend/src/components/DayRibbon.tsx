@@ -6,6 +6,7 @@ import { day, money, pretty } from "@/format";
 import { EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import MerchantLogo from "./MerchantLogo";
+import FlowCompare from "./FlowCompare";
 import { ProgressiveBlur } from "./fx/ProgressiveBlur";
 
 /** Event buoys come in three tiers by the size of the payment, so rent reads heavier than a subscription. */
@@ -47,7 +48,6 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
   const thY = th !== null && th < top ? yOf(th) : null;
   const ins = days.flatMap((x) => x.events).filter((e) => e.kind === "income").reduce((s, e) => s + e.cents, 0);
   const outs = -days.flatMap((x) => x.events).filter((e) => e.kind !== "income").reduce((s, e) => s + e.cents, 0);
-  const net = ins - outs;
   const billEvents = days.flatMap((x) => x.events).filter((e) => e.kind === "bill");
   const anyAssumed = billEvents.some((e) => e.assumed);
   const emptyRibbon = days.every((x) => !x.events.length);
@@ -67,23 +67,9 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
         <h2 className="text-[15px] font-medium">{title}</h2>
         <div className="flex items-center gap-3">
           {(outs > 0 || ins > 0) && (
-            <div className="flex flex-col gap-1" role="img" aria-label={zh
-              ? `要付 ${money(outs, cur)}，进账 ${money(ins, cur)}，净${net < 0 ? "流出" : "流入"} ${money(Math.abs(net), cur)}`
-              : `${money(outs, cur)} going out, ${money(ins, cur)} coming in, net ${net < 0 ? "outflow" : "inflow"} ${money(Math.abs(net), cur)}`}>
-              {[
-                { cents: outs, label: zh ? "出" : "out", color: "var(--foreground)" },
-                { cents: ins, label: zh ? "入" : "in", color: "var(--positive)" },
-              ].filter((r) => r.cents > 0).map((r) => (
-                <div key={r.label} className="flex items-baseline gap-1.5">
-                  <span className="w-7 text-right text-[11px] text-muted-foreground">{r.label}</span>
-                  <span aria-hidden="true" className="inline-block h-[5px] rounded-full" style={{ width: 8 + (r.cents / Math.max(outs, ins)) * 88, background: r.color }} />
-                  <span className="tnum text-[11px] font-medium">{money(r.cents, cur)}</span>
-                </div>
-              ))}
-              <span className="tnum text-[11px] font-medium text-foreground">{net === 0 ? (zh ? "进出相抵" : "breaks even") : <>{zh ? "净 " : "net "}{net < 0 ? "−" : "+"}{money(Math.abs(net), cur)}</>}</span>
-            </div>
+            <FlowCompare inCents={ins} outCents={outs} currency={cur} compact />
           )}
-          <button type="button" className="min-h-11 whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={onBills}>{zh ? "全部账单" : "All bills"}</button>
+                    <button type="button" className="min-h-11 whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={onBills}>{zh ? "全部账单" : "All bills"}</button>
         </div>
       </div>
       {!flat && lowI >= 7 && (

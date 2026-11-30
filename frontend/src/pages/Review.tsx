@@ -6,6 +6,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronRight, Landmark, Percent, Repeat2,
 import type { Overview, SilentLeak } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MoneyDrain from "@/components/MoneyDrain";
+import { FlowTick } from "@/components/FlowCompare";
 import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MerchantLogo from "@/components/MerchantLogo";
 import ShareCardDialog from "@/components/ShareCardDialog";
@@ -146,7 +147,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
           </div>
         </div>
         <dl className="grid grid-cols-2 gap-px bg-border pt-px sm:grid-cols-4">
-          <Stat label={zh ? "收入" : "Money in"} value={money(active.income_cents, cur)} />
+          <Stat label={zh ? "收入" : "Money in"} value={money(active.income_cents, cur)} bar={<FlowTick side="in" inCents={active.income_cents} outCents={active.spending_cents} />} />
           <Stat
             label={zh ? "支出" : "Money out"}
             value={money(active.spending_cents, cur)}
@@ -155,6 +156,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
                 ? `比平时${active.spending_delta_cents > 0 ? "多" : "少"} ${money(Math.abs(active.spending_delta_cents), cur)}`
                 : `${active.spending_delta_cents > 0 ? "+" : "−"}${money(Math.abs(active.spending_delta_cents), cur)} vs usual`
               : undefined}
+            bar={<FlowTick side="out" inCents={active.income_cents} outCents={active.spending_cents} />}
           />
           <Stat
             label={zh ? "储蓄率" : "Savings rate"}
@@ -368,11 +370,12 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" | "bad" }) {
+function Stat({ label, value, sub, tone, bar }: { label: string; value: string; sub?: string; tone?: "good" | "bad"; bar?: React.ReactNode }) {
   return (
     <div className="min-w-0 bg-card px-5 py-4 sm:px-6">
       <dt className="text-[13px] text-muted-foreground">{label}</dt>
       <dd className={cn("tnum mt-1 text-[19px] font-medium leading-tight", tone === "good" && "text-positive", tone === "bad" && "text-negative")}>{value}</dd>
+      {bar}
       {sub && <dd className="tnum mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</dd>}
     </div>
   );

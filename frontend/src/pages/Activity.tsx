@@ -5,6 +5,7 @@ import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Overview, Txn } from "@/api";
 import { LedgerExport } from "@/components/LedgerExport";
+import FlowCompare from "@/components/FlowCompare";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Badge } from "@/components/ui/badge";
@@ -311,15 +312,9 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
       {mixedCurrencies && <p className="mb-4 text-sm text-muted-foreground">{L("Totals are hidden for results in multiple currencies.", "结果包含多种币种，不合并计算总额。")}</p>}
       {rows.length > 0 && !netCur && !mixedCurrencies && <p className="text-sm text-muted-foreground">{L("Currency unknown; totals unavailable.", "币种未知，无法合计。")}</p>}
       {rows.length > 0 && netCur && !mixedCurrencies && (
-        <dl className="mb-5 flex items-end justify-between gap-3 border-y border-border/70 py-2.5" aria-live="polite" data-testid="txn-summary">
-          {[[L("Spent", "支出"), money(stats.spent, netCur), "text-foreground", money(stats.spent, netCur, true)], [L("In", "收入"), `+${money(stats.earned, netCur)}`, "text-positive", `+${money(stats.earned, netCur, true)}`],
-            [L("Net", "净额"), `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur)}`, "text-foreground", `${stats.net >= 0 ? "+" : "−"}${money(Math.abs(stats.net), netCur, true)}`]].map(([k, v, tone, exact]) => (
-            <div key={k as string} className="min-w-0">
-              <dt className="text-xs text-muted-foreground">{k}</dt>
-              <dd className={cn("tnum mt-0.5 truncate text-base font-semibold tabular-nums sm:text-lg", tone)} title={exact as string}><span className="sm:hidden">{v}</span><span className="hidden sm:inline">{exact}</span></dd>
-            </div>
-          ))}
-        </dl>
+        <div className="mb-5 border-y border-border/70 py-2.5" aria-live="polite" data-testid="txn-summary">
+          <FlowCompare inCents={stats.earned} outCents={Math.abs(stats.spent)} currency={netCur} />
+        </div>
       )}
       <div className={"space-y-5"}>
         {groups.length === 0 && (
