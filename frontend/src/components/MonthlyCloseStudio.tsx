@@ -68,6 +68,8 @@ type Close = {
         open_cents: number;
         close_cents: number;
         net_cents: number;
+        entries_cents: number;
+        unexplained_cents: number;
         has_entries?: boolean;
       }[];
     }[];
@@ -361,31 +363,46 @@ function AssetMovement({ book }: { book: Close }) {
             <div className="mt-3 border-t border-foreground/10 pt-3">
               <p className="mb-1 text-xs font-medium">{L("Account by account", "逐账户")}</p>
               <ul className="divide-y divide-foreground/5">
-                {r.items.map((m, i) => (
-                  <li key={i} className="py-2 tabular-nums">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-[13px] font-medium">
-                        {m.name}
-                      </span>
-                      <span className="text-[13px] font-semibold">
-                        {m.net_cents === 0 ? "—" : (m.net_cents > 0 ? "+" : "") + money(m.net_cents, r.currency, true)}
-                      </span>
+                {r.items.map((m, i) => {
+                  const entriesMovementCents = m.owes ? -m.entries_cents : m.entries_cents;
+                  const part = (en: string, zh: string, cents: number) => (
+                    <div key={en} className="flex items-baseline justify-between gap-3">
+                      <dt className="min-w-0 flex-1 leading-snug">{L(en, zh)}</dt>
+                      <dd className="shrink-0">{(cents > 0 ? "+" : "") + money(cents, r.currency, true)}</dd>
                     </div>
-                    <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
-                      <span className="truncate">
-                        {money(m.open_cents, r.currency, true)} → {money(m.close_cents, r.currency, true)}
-                      </span>
-                      {!m.has_entries && (
-                        <span className="shrink-0 text-[var(--warning)]">{L("no ledger evidence", "无流水佐证")}</span>
+                  );
+                  return (
+                    <li key={i} className="py-2 tabular-nums">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[13px] font-medium">
+                          {m.name}
+                        </span>
+                        <span className="text-[13px] font-semibold">
+                          {m.net_cents === 0 ? "—" : (m.net_cents > 0 ? "+" : "") + money(m.net_cents, r.currency, true)}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+                        <span className="truncate">
+                          {money(m.open_cents, r.currency, true)} → {money(m.close_cents, r.currency, true)}
+                        </span>
+                        {!m.has_entries && (
+                          <span className="shrink-0 text-[var(--warning)]">{L("no ledger evidence", "无流水佐证")}</span>
+                        )}
+                      </div>
+                      {Number.isFinite(m.entries_cents) && Number.isFinite(m.unexplained_cents) && (
+                        <dl className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+                          {part("Explained by posted entries", "由已入账流水解释", entriesMovementCents)}
+                          {part("Unexplained difference", "未解释差额", m.unexplained_cents)}
+                        </dl>
                       )}
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
                 {L(
-                  "For what you owe, a negative change means the debt shrank. Signs are before the amount; debts are never income.",
-                  "欠款一栏中负值表示债务减少。符号标在金额前；还债不算收入。",
+                  "Posted entries include transfers and card settlements that moved this account's balance. For what you owe, positive movement means the debt grew and negative movement means it shrank. The two breakdown rows add to the account's net change.",
+                  "这里的已入账流水包括真正改变该账户余额的转账与信用卡还款。欠款账户中，正值表示欠款增加，负值表示欠款减少。两行分解相加等于该账户的净变化。",
                 )}
               </p>
             </div>
