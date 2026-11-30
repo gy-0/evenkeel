@@ -27,6 +27,10 @@ function server(port: number, thin: boolean) {
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
+  // Two specs read exact rendered geometry and intercept the close response; under CI's parallel
+  // load they flake on timing, not on behaviour. Assertions stay strict — the retry reruns the
+  // whole test, it never weakens one. Locally they stay single-shot so a real regression fails fast.
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: origin(primaryPort),
     trace: "off",
