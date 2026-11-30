@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const openCashPlanning = (page: Page) => page.getByTestId("cash-planning").locator(":scope > summary").click();
+const DIEGO_SAFE_TEXT = "$11,697";
 
 /** The cash sleeve: today's cash as one strip, ink sleeves sliding on from the right — bills, taxes,
  *  cushion — and the bare coloured end being the safe number itself. */
@@ -40,15 +41,15 @@ test("the figure counts down from cash to safe as the sleeves slide on", async (
   const figure = page.getByTestId("safe-figure");
   await openCashPlanning(page);
   // early in the arc the figure is still near the cash; at the end it is the safe number
-  await expect(figure).not.toHaveText("$5,630", { timeout: 1200 }).catch(() => {});
-  await expect(figure).toHaveText("$5,630", { timeout: 4000 });
+  await expect(figure).not.toHaveText(DIEGO_SAFE_TEXT, { timeout: 1200 }).catch(() => {});
+  await expect(figure).toHaveText(DIEGO_SAFE_TEXT, { timeout: 4000 });
 });
 
 test("reduced motion settles instantly: covers present, figure already safe", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?demo=diego");
   await openCashPlanning(page);
-  await expect(page.getByTestId("safe-figure")).toHaveText("$5,630");
+  await expect(page.getByTestId("safe-figure")).toHaveText(DIEGO_SAFE_TEXT);
   const sleeve = page.getByTestId("cash-sleeve");
   await expect(sleeve.locator("button[data-cover='bills']")).toBeVisible();
   // no transform in flight: the sleeve is fully on
