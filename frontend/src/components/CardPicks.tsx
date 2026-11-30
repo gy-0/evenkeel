@@ -51,7 +51,7 @@ function MatcherInvite({ zh }: { zh: boolean }) {
   </aside>;
 }
 
-function CardRow({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: string; zh: boolean; highlight?: boolean; maxYear1?: number }) {
+function CardRow({ c, cur, zh, highlight, maxYear1 = 0, soft = false }: { c: CardPick; cur: string; zh: boolean; highlight?: boolean; maxYear1?: number; soft?: boolean }) {
   const year1 = c.value_year1_cents;
   const blocked = c.ineligible ?? [];
   return (
@@ -132,7 +132,7 @@ function CardRow({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: st
         </p>
         {blocked.length === 0 && (
           <div className="mt-2 flex justify-end">
-            <ApplyButton cardId={c.id} surface="picks" zh={zh} size="sm" />
+            <ApplyButton cardId={c.id} surface="picks" zh={zh} size="sm" tone={soft ? "light" : "dark"} />
           </div>
         )}
       </div>
@@ -225,9 +225,12 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
         )}
 
         <div className="mb-2"><ApplicationNote zh={zh} /></div>
-        <ul className="surface divide-y divide-border overflow-hidden">
+        {interest && (
+          <p className="mb-2 text-[13px] text-muted-foreground" data-testid="interest-first-note">{L("Interest first: every reward below is smaller than what the interest already costs.", "还息优先：下面任何卡的奖励，都小于利息已经在吃掉的钱。")}</p>
+        )}
+        <ul className={cn("surface divide-y divide-border overflow-hidden", interest && "opacity-60")}>
           {(showAll ? picks.cards : picks.cards.slice(0, 4)).map((c) => (
-            <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents + (x.annual_fee_cents || 0)), 1)} />
+            <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} soft={interest} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents + (x.annual_fee_cents || 0)), 1)} />
           ))}
         </ul>
         {picks.cards.length > 4 && (
