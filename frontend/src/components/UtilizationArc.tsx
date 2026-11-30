@@ -33,7 +33,7 @@ export const TIER_COLOR: Record<UtilTier, string> = {
   severe: "var(--negative)",
 };
 
-export function UtilizationArc({ value }: { value: number }) {
+export function UtilizationArc({ value, targetPct, targetLabel }: { value: number; targetPct?: number; targetLabel?: string }) {
   const reduce = useReducedMotion();
   const v = Math.max(0, Math.min(1, value));
   const tier = utilTier(v);
@@ -68,10 +68,25 @@ export function UtilizationArc({ value }: { value: number }) {
         {/* the 10%, 30% and 50% lines, the boundaries a score cares about */}
         {[0.1, 0.3, 0.5].map((m) => { const [x1, y1] = pt(m, R + 10), [x2, y2] = pt(m, R + 17); return <line key={m} x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" strokeOpacity={0.5} strokeWidth="1.5" strokeLinecap="round" />; })}
         {knob}
+        {targetPct !== undefined && targetPct > 0 && targetPct < 1 && targetLabel && !reduce && (() => {
+          const [tx, ty] = pt(targetPct);
+          return (
+            <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.7, duration: 0.5 }}>
+              <motion.circle cx={tx} cy={ty} r="4" fill="var(--foreground)"
+                animate={{ r: [4, 5.5, 4], opacity: [0.9, 0.5, 0.9] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut", delay: 1.7 }} data-testid="util-target-dot" />
+              <circle cx={tx} cy={ty} r="1.8" fill="var(--foreground)" />
+            </motion.g>
+          );
+        })()}
       </svg>
       <div className="absolute inset-x-0 bottom-1 text-center">
         <p className="figure text-[56px] leading-none" data-testid="credit-utilization">{Math.round(value * 100)}%</p>
       </div>
+      {targetPct !== undefined && targetPct < value && targetLabel && (
+        <p className="mt-2 text-center text-[12px] text-muted-foreground" data-testid="util-target-label">
+          <span className="mr-1 inline-block size-1.5 rounded-full bg-foreground/70 align-middle" aria-hidden />{targetLabel}
+        </p>
+      )}
     </div>
   );
 }

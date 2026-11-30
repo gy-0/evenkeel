@@ -77,7 +77,7 @@ export default function CreditHealth({ d, zh, onAsk }: {
                 </div>
               </div>
               <div className="relative order-1 mx-auto w-full max-w-[300px] text-foreground sm:order-2 sm:pt-4">
-                <UtilizationArc value={c.utilization} />
+                <UtilizationArc value={c.utilization} targetPct={c.utilization >= 0.1 ? 0.1 : undefined} targetLabel={c.utilization >= 0.1 && c.total_limit_cents ? (zh ? `还 ${money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round(c.total_limit_cents * 0.1)), cur)} 就到这里` : `pay ${money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round(c.total_limit_cents * 0.1)), cur)} to be here`) : undefined} />
               </div>
             </div>
           </section>
