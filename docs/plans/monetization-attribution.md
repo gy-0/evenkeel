@@ -374,7 +374,7 @@ POST /api/referrals/{token}/state         → body {state, commission_cents, not
 ### P1-4. 披露 UX(合规前置,获批前必须就位)
 
 - 卡片详情页/比较页/匹配结果页的 apply 按钮旁,加可见披露(EN+ZH):"Compensated partner link" / "付费合作链接"——**第一笔 compensated 链接上线之日同步上线**;refer-a-friend 链接严格说也要披露利益关系("the owner of this site earns a referral bonus"),FTC 的 material-connection 逻辑不分 CPA 还是个人 bonus([FTC endorsement 指南](https://web.archive.org/web/20260101014024/https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking);加拿大侧见 [Ad Standards 披露指南](https://adstandards.ca/wp-content/uploads/Ad-Standards-Influencer-Marketing-Disclosure-Guidelines-2025-10-08.pdf))
-- 排序数学**永远不因补偿改变**——这已是产品原则(compensation-blind ranking),保持住;CFPB Circular 2024-01 把 comparison tool 的 steering 定性为 abusive,我们的清白天性就是差异化([CFPB](https://www.consumerfinance.gov/compliance/circulars/consumer-financial-protection-circular-2024-01-preferencing-and-steering-practices-by-digital-intermediaries-for-consumer-financial-products-or-services/))
+- 排序可以**把佣金价值作为输入之一**,因为变现是生意本身;但必须同时讲清用户数学和这层商业关系。CFPB Circular 2024-01 把 comparison tool 的 steering 定性为 abusive,所以补偿权重、披露和用户价值都必须透明,不得暗箱或误导([CFPB](https://www.consumerfinance.gov/compliance/circulars/consumer-financial-protection-circular-2024-01-preferencing-and-steering-practices-by-digital-intermediaries-for-consumer-financial-products-or-services/))
 
 ### P2-5. 链接健康监控
 

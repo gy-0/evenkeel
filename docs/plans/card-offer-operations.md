@@ -1,6 +1,6 @@
 # Activate a card offer after acceptance
 
-Today the reviewed mapping is empty. Applicants reach the catalogue’s issuer product page; a click is not an approval or commission. Offer configuration never changes card rankings or public card terms.
+Today the reviewed mapping is empty. Applicants reach the catalogue’s issuer product page; a click is not an approval or commission. Offer configuration may be one input into card ranking, but it must never alter public card terms or hide the commercial incentive.
 
 ## Review and stage
 

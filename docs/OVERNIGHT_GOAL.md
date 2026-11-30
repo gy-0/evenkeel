@@ -1,10 +1,12 @@
 # Overnight goal: make Plainsight a product people are amazed by
 
+> 2026-11-30 约束修正：这是一次通宵运行的历史任务书，不是当前权威约束。视觉方向、语言优先级、数字溯源、佣金排序和只读边界以 AGENTS.md 与 HANDOFF.md 顶部为准。
+
 You have the whole night. Work continuously, in small verified steps, and leave the product clearly, visibly better than you found it in every area below. Do not stop after one improvement and do not stop to ask questions: when something is ambiguous, pick the option a world-class product team would pick, write one line about why in `docs/overnight-log.md`, and keep going.
 
 ## What Plainsight is
 
-Every bank, card, loan and investment in one app (like China's 云闪付 for all your money), plus **Ask**, an AI financial planner that answers "should I?" from the person's own transactions, in their own language, with every number computed by code and checked. Freemium: Free (2 banks, 90 days, 10 AI answers a month) and Plus ($7.99 a month or $79.99 a year). Live at https://plainsight.gaoyuan.work (demo: `/?demo=maya`, `/?demo=diego`, `/?demo=priya`; Chinese landing at `/zh`).
+Every bank, card, loan and investment in one app (like China's 云闪付 for all your money), plus **Ask**, an AI financial planner that answers "should I?" from the person's own transactions, with every number verifiable and traceable to underlying transactions or holdings. Freemium: Free (2 banks, 90 days, 10 AI answers a month) and Plus ($7.99 a month or $79.99 a year). Live at https://plainsight.gaoyuan.work (demo: `/?demo=maya`, `/?demo=diego`, `/?demo=priya`; Chinese landing at `/zh`).
 
 The aim is a product that could launch to real paying users tomorrow and that a design-led fintech team (Stripe, Plaid, Linear, Arc, Copilot Money, Mercury) would be proud of. "Good" is not the bar. The bar is: someone opens it and says "wow", then trusts it with their money.
 
@@ -26,12 +28,12 @@ Work top to bottom. After each item: run tests, look at screenshots, commit, pus
 
 1. **First five minutes of a new user.** Landing → connect a bank (or demo) → the reveal → the Overview. Make this flow flawless and memorable on desktop and phone: copy, pacing, empty and loading states, errors, the "here's what we found" reveal.
 2. **Overview.** Make it the best money home screen in any app. Clear hierarchy: what needs attention today, net worth, safe to spend, what's coming in the next 30 days, goals, Ask. Remove anything that doesn't earn its place.
-3. **Ask.** The answer cards (bars, meter, split, timeline, trend) and tips should feel like a beautifully designed report every time. Add new card types where they help (e.g. a "before/after" comparison, a calendar). Test many real questions in English and Chinese against the demo households; tune the prompt, tools and cards until answers are specific, personal and never generic. The AI must never invent numbers (the guard in `agent.py` stays).
+3. **Ask.** The answer cards (bars, meter, split, timeline, trend) and tips should feel like a beautifully designed report every time. Add new card types where they help (e.g. a "before/after" comparison, a calendar). Test real questions in English first, and in Chinese where existing Chinese support is touched; tune the prompt, tools and cards until answers are specific, personal and never generic. Every number must remain traceable to a tool or underlying data (the guard in `agent.py` stays).
 4. **Transactions and Recurring.** Fast search and filters, grouping by day, the transaction detail sheet, subscription management links (extend `merchants.py` with more verified merchants), price-rise and unrecognized-charge flows.
 5. **Accounts.** Calm, informative, not a trading app. Per-account details, credit utilisation, interest rates, what each account is costing or earning.
 6. **Mobile.** Treat the phone as the main device: bottom tab bar, the Ask orb, sheets, thumb reach, safe areas, installable web app (manifest, icons, splash).
 7. **Dark mode** for the app, designed (not inverted): navy, not grey.
-8. **Landing page** (`/` and `/zh`): every section earns its place; show the real product; pricing, FAQ, comparison, free tools. Keep it light-themed. Keep the Chinese version complete and natural.
+8. **Landing page** (`/` and `/zh`): every section earns its place; show the real product; pricing, FAQ, comparison, free tools. English is primary; keep existing Chinese support natural when touched.
 9. **Polish pass across everything:** consistency of radii, borders, shadows, icon sizes, empty states, error messages, toasts, hover and pressed states.
 
 Ideas are welcome beyond this list (for example: a monthly "money review" page, a subscription check-up, a shareable year-in-review, smarter insights). Build them only if they are genuinely valuable and finished to the same bar.
@@ -59,7 +61,7 @@ Production is Vercel project `plainsight` (team `team_KRfTts3bP4MhtyRY1vIkSlgm`)
 - Do not set or change `PLAINSIGHT_SEAL_KEY` or `PLAID_SECRET` in production; that would invalidate every saved bank connection.
 - Do not switch Plaid to production, change billing prices, or turn on Dodo/Stripe live mode. Those are the owner's decisions.
 - Do not push to `main` or rewrite history. Do not open pull requests unless asked.
-- The app stays read-only: it never moves money.
+- The app's current access boundary is read-only: do not move money in this run. This is a capability/licensing boundary, not a permanent product ideology.
 - Keep the demo data clearly synthetic; never present it as real people.
 
 ## Definition of done for the night

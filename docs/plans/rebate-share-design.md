@@ -190,9 +190,10 @@ termination plus withheld commissions, which is the entire business.
   rebate existing — it is **failing to say that Plainsight is paid a larger commission by the issuer**.
   The honest sentence is also the disclosing sentence; there is no tension.
 - **CFPB Circular 2024-01** (already the spine of the card surface): steering in comparison tools is
-  abusive — ranking must stay compensation-blind. The rebate must **never** alter card ordering; it is a
-  property displayed on the card, not an input to the matcher math. Displaying the rebate amount per card
-  is fine; *preferring* rebated cards in ranking is exactly the LendEDU failure mode
+  regulated terrain, so commission-aware ordering must be transparent rather than hidden. The rebate and the
+  commission may be inputs to card ordering alongside user value because monetization is the business, but the
+  ranking basis, the user's math and the material connection must be plainly disclosed. The LendEDU failure was
+  deceptive paid placement, not the mere existence of compensation-aware ordering
   ([CFPB 2024-01](https://www.consumerfinance.gov/compliance/circulars/consumer-financial-protection-circular-2024-01-preferencing-and-steering-practices-by-digital-intermediaries-for-consumer-financial-products-or-services/), [FTC LendEDU settlement](https://www.ftc.gov/news-events/news/press-releases/2020/05/ftc-finalizes-settlement-lendedu-case-related-deceptive-rankings-fake-reviews)).
 - **Canada:** Competition Act material-connection disclosure, bilingual
   ([Ad Standards influencer/disclosure guidelines PDF](https://adstandards.ca/wp-content/uploads/Ad-Standards-Influencer-Marketing-Disclosure-Guidelines-2025-10-08.pdf)) — the copy system already requires EN+ZH;
@@ -200,8 +201,8 @@ termination plus withheld commissions, which is the entire business.
 
 Concrete copy pattern for every card row/detail page (EN):
 > "Apply through Plainsight and we'll share **$15** of the commission the issuer pays us — paid to you
-> ~60–90 days after approval. Cards are ranked by your math, never by what they pay us. We may earn a
-> commission when you apply through links on this page."
+> ~60–90 days after approval. Rankings weigh your math and the compensation we may earn; that incentive is
+> disclosed wherever you apply. We may earn a commission when you apply through links on this page."
 
 ### 3.3 What Rakuten's disclosures look like — the template to copy
 

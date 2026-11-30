@@ -1,5 +1,7 @@
 # 文案「去 AI 味」审计报告
 
+> 2026-11-30 约束修正：这是文案审计报告，不是当前约束文件；其中关于双语同等和旧视觉/文案基线的表述按历史语境阅读。
+
 审计范围：`frontend/src/copy.ts`（落地页）、`frontend/src/Ask.tsx` 及其示例与联想问题、演示文案（`frontend/src/components/AskDemo.tsx`）、`backend/plainsight/`（review.py、credit.py、cardmoments.py、explain.py、cards.py、rules.py、advisor.py、whatif.py、alerts.py、digest.py 的模板文案），以及访客可见的应用内字符串（Review、Planner、CardVersus、CardPicks、Onboarding、ShareCardDialog、UtilizationArc、Today、SafeHero 等页面组件）。
 
 **本报告只做诊断和替换建议，不改动任何源文件。**
@@ -15,7 +17,7 @@
 - **P2（碎片标题、成语、节奏套路）**：单条看都"还行"，凑在一起就是 AI 的节奏指纹。
 - **P3（破折号密度）**：UI 字符串里的 em-dash 远多于人类写作者的自然频率。
 
-规则基线（AGENTS.md）：sentence case、一行一个意思、英简中双语齐全、不喊口号。以下所有替换稿都按此写。
+规则基线（审计当时的 AGENTS.md）：sentence case、一行一个意思、不喊口号。2026-11-30 起语言规则调整为英文第一、中文是海外华人选项；以下替换稿按历史语境阅读。
 
 ---
 
@@ -59,7 +61,7 @@ AI 写作的一个核心特征：不敢直接陈述事实，而是先摆姿态�
 - **位置**：`backend/plainsight/rules.py:1285`（ZH 在 1273）
 - **原文**（EN）：`Netflix costs you $15.49 a month — $185.88 a year. Cancel it and every cent of that stays with you; the next charge is Dec 3, so cancelling before then means it never lands.`
 - **原文**（ZH）：`Netflix 每月 $15.49，一年 $185.88。取消后这些钱全部留在你手里；下次扣款是12月3日，在那之前取消就不会再扣。`
-- **问题**：`every cent of that stays with you` / `这些钱全部留在你手里` 是诱导性劝服——替用户做了决定。产品是 read-only 的参谋，不是怂恿取消的推销员。`it never lands` 还带一点戏剧性。同时注意 EN 的破折号和分号节奏。
+- **问题**：`every cent of that stays with you` / `这些钱全部留在你手里` 是诱导性劝服——替用户做了决定。产品现阶段是 read-only 的参谋，不是怂恿取消的推销员。`it never lands` 还带一点戏剧性。同时注意 EN 的破折号和分号节奏。
 - **替换**：
   - EN：`Netflix is $15.49 a month, $185.88 a year. The next charge is Dec 3; cancel before then and it doesn't land. You can manage or cancel it at netflix.com.`（数字照常给出，把判断还给用户）
   - ZH：`Netflix 每月 $15.49，一年 $185.88。下次扣款是12月3日，在那之前取消就不会再扣。可以在 netflix.com 管理或取消。`（删掉"全部留在你手里"）
@@ -357,11 +359,11 @@ AI 写作的一个核心特征：不敢直接陈述事实，而是先摆姿态�
 3. `frontend/src/pages/Planner.tsx:130` 的 `活期账户里有钱正在白白睡大觉`——拟人、具体、有性格，是全产品最好的标题之一。英文版 `Cash sitting idle in checking` 反而平淡，可对齐中文的人格化：`Your checking cash is asleep on the job`（或保守版 `Cash sitting idle`）。
 4. `backend/plainsight/agent.py` 的系统提示词本身——它已经是这份审计想成为的样子：`No stock openings`、`start with the fact or the call itself`、`no slogans`。硬编码文案应该向它对齐，而不是反过来。
 5. `frontend/src/components/AskDemo.tsx` 的演示回答：`想吃可以，后面几顿收着点`——有立场、有分寸。
-6. `frontend/src/copy.ts:36`（`ask.p2`）：`The AI only explains them, and a reply with a number the calculations didn't produce never reaches you.` 和中文版——具体、可验证的承诺，没有姿态。
+6. `frontend/src/copy.ts:36`（`ask.p2`）：`The AI only explains them, and a reply with a number the calculations didn't produce never reaches you.` 和中文版——审计当时认为它具体、可验证；2026-11-30 后应理解为“数字可溯源”的兜底表达，而不是必须长期坚持的卖点文案。
 
 ## 一条总原则
 
-这份审计里几乎所有修复都遵循同一个动作：**删掉姿态，留下事实**。AI 文案和人写文案的分水岭从来不是词的选择，而是"这句话是在为读者提供信息，还是在为作者自己辩护"。Plainsight 的产品哲学（数字由代码计算、只读、不卖数据）本身就是最好的文案素材——它不需要形容词，只需要被直说。
+这份审计里几乎所有修复都遵循同一个动作：**删掉姿态，留下事实**。AI 文案和人写文案的分水岭从来不是词的选择，而是"这句话是在为读者提供信息，还是在为作者自己辩护"。Plainsight 的产品事实（数字可溯源、当前只读、不卖数据）本身就是最好的文案素材——它不需要形容词，只需要被直说。
 
 ---
 

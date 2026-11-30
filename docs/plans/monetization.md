@@ -29,7 +29,7 @@ US cards pay **$50–$200+ per approved application** (Amex premium reported up 
 
 **Hard constraints discovered:**
 - FTC: disclosure must be *unavoidable*, adjacent to links, plain language. The LendEDU settlement punished exactly "objective-looking rankings that were actually paid placement."
-- CFPB Circular 2024-01: steering in comparison tools is abusive — the safest posture is **compensation-blind ranking + prominent monetization disclosure**, which is what the card-picks feature already implements (ranked purely by user math).
+- CFPB Circular 2024-01 scrutinizes steering in comparison tools. Commission value is a legitimate ranking input, but the user-facing math, compensation and ranking basis must be plain, prominent and not deceptive.
 - Canada: Competition Act material-connection disclosure + Ad Standards guidelines (EN *and* FR).
 - Programs enforce product-data accuracy with termination + withheld commissions — our verified catalogue with sources is actually an asset here.
 - No company needed to apply (Impact accepts sole proprietors; W-9/W-8 before payout), but approval requires a live site with real traffic and original content.
@@ -45,10 +45,10 @@ US cards pay **$50–$200+ per approved application** (Amex premium reported up 
 
 ## Recommended sequence
 
-1. **Now**: ship the honest card math (done), keep it compensation-free, use it as the trust story.
+1. **Now**: ship the honest card math (done), keep user value explicit, and prepare compensation-aware ranking with clear disclosure.
 2. **Next**: Plus subscription at a fair price (~$4-6/month or ~$40-60/yr, undercutting Monarch/YNAB) with the AI features metered. Annual billing, web checkout.
-3. **When traffic > ~10k MAU**: apply to Fintel Connect (US+CA, finance-only) and one general network; wire affiliate links *alongside* the honest ranking with unavoidable disclosure — ranking math unchanged.
-4. **Never**: sell placement, hide the math, or let compensation touch ordering. The moment ranking is for sale, the product is LendEDU.
+3. **When traffic > ~10k MAU**: apply to Fintel Connect (US+CA, finance-only) and one general network; wire affiliate links into the ranking model with unavoidable disclosure. Expected commission may weigh alongside user value because monetization is the business.
+4. **Never**: hide compensation, misstate the user's math, or warn users away from applying. Welcome bonuses and 0% balance-transfer offers are real user value; deception is the LendEDU failure, not compensation-aware ordering itself.
 
 ## Sources
 

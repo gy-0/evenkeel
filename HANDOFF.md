@@ -1,9 +1,18 @@
+## Current constraint corrections (owner rulings, 2026-11-30)
 
-## Round 17 (2026-11-30, IN PROGRESS at handoff): ledger-honesty surgery + per-account decomposition
+These rulings override older handoff sections, architecture notes and research documents wherever they conflict:
 
-Backend 943 passed. E2E: 366/368 — 2 failures in cash-sleeve.spec.ts are EXPECTED-VALUE updates needed
-(the phantom expenses are gone, so balances and safe-to-spend shifted to honest values; update the
-pinned values after verifying them, never weaken assertions).
+- **Numbers:** every product number must be verifiable and traceable to underlying ledger rows or holdings. That traceability is the trust floor, not a marketing slogan or a blanket ban on model arithmetic.
+- **Visual direction:** undecided. The former ink-and-warm-paper direction is not final owner-approved design; the owner will choose from new direction drafts. Until then, no broad visual restyling, but bug-level visual fixes are allowed.
+- **Card ranking:** commission value should weigh in ranking alongside user value because monetization is the business. FTC/Canadian material-connection disclosure remains mandatory and belongs adjacent to the apply path. Never discourage a user from applying; welcome bonuses and 0% balance-transfer offers are real value.
+- **Language:** English is the product's first language. Simplified Chinese is an option for overseas Chinese users; Spanish localization may be a higher future priority. Keep existing Chinese support intact unless the owner directs otherwise.
+- **Money movement:** read-only access is the current Plaid/licensing capability boundary, not a permanent belief. Do not expand it without explicit owner approval, but do not describe it as the product's immutable identity.
+- **History:** older handoffs and research notes are implementation history, not current authority, when they repeat superseded owner decisions.
+
+## Round 17 (2026-11-30): ledger-honesty surgery + per-account decomposition
+
+Backend 943 passed. E2E is green at 368/368 after `a18276c`; the earlier cash-sleeve failures were
+expected-value updates caused by the phantom-expense cleanup and were hand-verified before pinning.
 
 ### What changed (committed this round)
 1. **Card payments mirror into checking** (households.py): every AUTOPAY PAYMENT leg on the card now
@@ -21,9 +30,8 @@ pinned values after verifying them, never weaken assertions).
    fully explained (0.00); investments' unexplained = pure market replay. account-movement.csv extended.
 
 ### Next steps for the next agent (priority order)
-1. Fix cash-sleeve.spec.ts expected values: compute honest new safe/cash figures via /api/demo_snapshot
-   or the test server, verify by hand against the visible ledger, update the pinned numbers. Then run
-   FULL e2e (npx playwright test) green, commit, push, deploy via the pipeline in earlier rounds.
+1. DONE in `a18276c`: cash-sleeve pinned values were hand-verified against Diego's ledger, updated to the
+   honest $11,697 text through one shared constant, full e2e went 368/368 green, and the commit is live.
 2. Wire per-account decomposition into MonthlyCloseStudio UI (entries_cents/unexplained_cents per
    account; "explained by entries" vs "unexplained — market movement" rows). api.ts item type needs the
    two fields. close_sheet.py summary.html does not render per-account rows yet (CSV has them).
@@ -280,9 +288,9 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 
 `python3 scripts/verify_close.py <deployment-origin>` and `node scripts/audit-release.cjs --strict-return`. The audit drives the demo transaction-to-close flow and pins month memory return — Transactions→Months round trip keeps month and step, else exit 1 — and the October sample ZIP at exactly 6,208 bytes (see `docs/plans/month-close-acceptance.md`).
 
-### New AGENTS.md rule (owner enforced, `afa6ffd`)
+### Former AGENTS.md visual-identity rule (`afa6ffd`; superseded as owner authority on 2026-11-30)
 
-Never strip crafted visual identity in redesigns: merchant/bank logos and brand colours, the Odometer count-up and staged reveal motion, the Ask orb, the display figure type. Before shipping any visual change, screenshot before/after in **both languages at 375px and desktop**. Removing logos, colour or motion without the owner's explicit request is a release-blocking regression.
+While the visual direction remains undecided, do not strip existing merchant/bank logos and brand colours, the Odometer count-up and staged reveal motion, the Ask orb or the display figure type without the owner's explicit request. Before shipping a visual change, screenshot before/after in English at 375px and desktop, plus Chinese when localized text is affected. This is preservation during the undecided period, not approval of the old visual system as final.
 
 ### Pending / unstarted
 
@@ -388,8 +396,8 @@ through every form**; Search Console; the deslop-board votes; DO NOT touch `PLAI
 ### The owner's laws (painful lessons, 2026-11-29 night — violating these made the owner genuinely angry)
 
 1. **Never discourage anyone from applying for a credit card. Ever.** Card referral commissions are THE revenue engine. The old copy told interest-paying users "come back when the balance is gone" — the owner exploded, correctly. The honest advice for someone paying interest is itself a card: a 0% intro-APR balance transfer. `frontend/e2e/cards.spec.ts` and `backend/tests/test_digest.py` now *pin* this: they fail if copy ever again pushes a reader away from applying. Honesty stays (the 20%-APR math gets said); discouragement never does.
-2. **No kill-ai-slop visual changes without the owner's per-item vote.** A comparison board (artifact id `qqmn3dzh3pnkqf3bvaxv6qfhwq` in the magpie-artifacts MCP, titled 去 AI 味·圈选对比板) lists 7 items (orb colors, aurora/halo, hero ping, shadows, selection color, batch of small tells, strategy) awaiting A/B/C votes. Do not implement any of them until the owner answers. Rendering *bugs* are separable and may be fixed (the aurora hard-edge seam was fixed geometrically — mask reaches zero at 38% before any card edge).
-3. **Data is drawn in colour**: `--chart-1..5` + `--positive` green for money-you-keep; actions and text stay ink. The safe-to-spend hero uses the drain metaphor: green = yours, palette seats = set-asides.
+2. **Visual direction is undecided pending the owner's selection.** Do not implement broad kill-ai-slop or style-direction changes until the owner chooses a direction. Rendering *bugs* remain separable and may be fixed (alignment, truncation, contrast, responsive errors; the aurora hard-edge seam was such a fix).
+3. **Current implementation uses colour in data**: `--chart-1..5` + `--positive` green for money-you-keep; actions and text currently stay ink. Treat this as implementation state, not final owner-approved visual direction.
 
 ### Shipped tonight (2026-11-29 evening), newest first
 
@@ -472,7 +480,7 @@ One source of truth for each concept, guarded by `backend/tests/test_architectur
 MCP `create_deployment` (team `team_KRfTts3bP4MhtyRY1vIkSlgm`, project `prj_6WL7hSnv25ypb0pDicmr2YMPxotJ`,
 `gitSource {type: github, org: gy-0, repo: evenkeel, ref: main, sha}`, `target: production`); then check
 `/api/health` and the changed screen on https://plainsight.gaoyuan.work. Any visual change needs before/after
-screenshots approved by the owner first. Reply to the owner in Simplified Chinese.
+screenshots; broad restyling waits for the owner's chosen direction, while bug-level visual fixes may ship after normal verification. Reply to the owner in Simplified Chinese.
 
 ## Earlier start-here notes (2026-11-26, evening)
 
@@ -481,7 +489,7 @@ The product direction is decided and shipped. Read `docs/product-spec.md` first:
 ### 2026-11-28: one design, and the launch gaps closed
 Read `docs/audit-2026-11-28.md` for the full audit this work came from (what was found, by area, and what is still open).
 
-- **One visual system, the default for everyone: ink on warm paper.** The owner's decision: no themes, no accent colours to pick, green only for money in, Ask's rainbow as the one colourful object; data (charts, splits, asset groups, category bars) in the calm `--chart-1..5` palette since 2026-11-28. The former `?design=next` preview is the product: its tokens are `:root` and `.dark` in `index.css`, there is no design class or switch, and `?design=` / `?accent=` in old links do nothing. The purple gradient panels are gone; the sidebar is paper; the landing page, the reveal, sign-up, onboarding, monthly review, settings, privacy, debt and what-if pages were redone in the same card language. The classic-only branches and the design flag are gone (docs/architecture, ADR-001 and ADR-024).
+- **Former visual system, now implementation history: ink on warm paper.** This was the 2026-11-28 direction, not the final owner-approved visual system after the 2026-11-30 ruling. The implemented tokens are `:root` and `.dark` in `index.css`, there is no design class or switch, and `?design=` / `?accent=` in old links do nothing. Treat the rest of this entry as a record of what shipped, not as visual authority.
 - **A real bank needs an account** (owner decision). `/api/plaid/link_token` needs a session, `/api/plaid/connect` is retired, and `/api/overview` and `/api/ask` no longer accept `source: "plaid"` with a sealed connection. "Connect your bank" opens sign-up first and Plaid straight after. Banks left in a browser from before are not opened: the landing page offers to move them into an account or remove them.
 - **"Today" is the visitor's day.** Every request carries `X-Client-Date`; `clock.py` uses it when it is within a day of the server's UTC date.
 - **Public legal pages:** `/privacy`, `/terms`, `/zh/privacy`, `/zh/terms` (`pages/Legal.tsx`), with support@gaoyuan.work. The text is a plain-language draft written for this product: have a lawyer read it before a public launch. Unknown addresses show a real "no page here" screen and answer 404; `robots.txt` and `sitemap.xml` are real files; the API docs are off unless `PLAINSIGHT_API_DOCS=1`.
@@ -674,7 +682,7 @@ State as of 2026-11-26, for whoever picks this up next (any agent, local or clou
 
 ## What it is
 
-Read-only, all-in-one money app: accounts, balances and transactions aggregated through Plaid (Sandbox), shown as net worth, cash, spending, recurring bills/subscriptions and activity. Income smoothing (fixed paycheck, tax set-aside, runway) is an optional "Paycheck" tab. It never moves money. Home also has **Ask**: plain-language questions answered by the deterministic engine (`ask.py`), with the working shown. The project is a portfolio piece aimed at fintech teams (Albert in particular), so README, screenshots, CI and the live demo matter as much as features.
+At that time, a read-only all-in-one money app: accounts, balances and transactions aggregated through Plaid (Sandbox), shown as net worth, cash, spending, recurring bills/subscriptions and activity. Income smoothing (fixed paycheck, tax set-aside, runway) is an optional "Paycheck" tab. It did not move money. Home also has **Ask**: plain-language questions answered by the deterministic engine (`ask.py`), with the working shown. The project is a portfolio piece aimed at fintech teams (Albert in particular), so README, screenshots, CI and the live demo matter as much as features.
 
 - Live: https://plainsight.gaoyuan.work (custom domain, attached to the Vercel project; DNS is a CNAME in Cloudflare, where gaoyuan.work is hosted, to `7d148d9006bc247a.vercel-dns-017.com`). Fallback: https://plainsight-realgaoyuans-projects.vercel.app
 - The app was renamed from Evenkeel to Plainsight. The GitHub repo (`gy-0/evenkeel`, until the owner renames it) and the token-sealing salt keep the old name; `PLAINSIGHT_*` env vars fall back to `EVENKEEL_*`, and the browser migrates `evenkeel.*` localStorage keys once.
@@ -727,10 +735,10 @@ Project env vars (already set): `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=pr
 
 Plaid dashboard login is `yuan.email@icloud.com` with authenticator 2FA; 源 holds the password, 2FA seed and recovery code in his password manager.
 
-## Design rules to keep
+## Historical implementation notes (partly superseded)
 
-- All money is integer cents; AI never computes or changes an amount.
-- Read-only Plaid `transactions` product only; no Auth or Transfer.
+- All money is integer cents; every product number must be verifiable and traceable to underlying ledger rows or holdings.
+- At the time this note was written, Plaid access was read-only (`transactions` only, no Auth or Transfer); read the current capability boundary in `AGENTS.md` before treating this as a constraint.
 - Totals cover one currency; accounts in another currency are listed separately and never converted or summed.
 - Card payoffs and transfers between own accounts are neither spending nor income; refunds net against spending.
 - One connection per bank: a second link to the same institution is rejected with `409 already_linked`.

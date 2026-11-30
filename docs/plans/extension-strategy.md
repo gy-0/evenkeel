@@ -60,7 +60,7 @@ On big-ticket product pages: what this purchase does to safe-to-spend (the one d
 
 **Honesty vs profitability — the tension, honestly stated:**
 - Honey/Rakuten economics come from *merchants and networks*, and the payment is for *influencing transactions*. Every profitable extension surface in history monetizes proximity to the transaction. The honest version deliberately gives that up: no attribution means no affiliate CPA from shopping, full stop.
-- What remains: (a) card-application CPA — the $50–$300 per approved application documented in `monetization.md` — but only in the app's own surfaces under compensation-blind ranking rules, not injected into issuer pages (injecting anything into the issuer's own application flow is both creepy and legally radioactive under CFPB 2024-01 steering doctrine); (b) the extension as a *top-of-funnel and retention surface for the subscription* — it demonstrates the honest-math difference in the wild, where the user needs it, and the subscription is where honest monetization already lives.
+- What remains: (a) card-application CPA — the $50–$300 per approved application documented in `monetization.md` — but only in the app's own surfaces under disclosed, compensation-aware ranking rules, not injected into issuer pages (injecting anything into the issuer's own application flow is both creepy and legally radioactive under CFPB 2024-01 steering doctrine); (b) the extension as a *top-of-funnel and retention surface for the subscription* — it demonstrates the honest-math difference in the wild, where the user needs it, and the subscription is where honest monetization already lives.
 - So the resolution of the tension is structural: **the extension is a trust-building feature, not a revenue line.** If it cannot be justified as distribution for the subscription product, it cannot be justified at all. That is a real constraint — see the recommendation in §6.
 
 ---
@@ -79,8 +79,8 @@ On big-ticket product pages: what this purchase does to safe-to-spend (the one d
 
 **How much of Plainsight ports to the client?** More than most products would:
 - The card catalogue is a static data structure — ~64 cards × (rates, caps, welcome offers, exclusions, newcomer notes, source URLs) — currently embedded as literals in `backend/plainsight/cards.py`. It is already served to the client for `/cards` pages (the wire shape is `CardTerms` in `frontend/src/cardlib.ts`). Bundling it into the extension or fetching it versioned from the API is trivial; it's a few hundred KB at most, and it is *designed* to be public.
-- The card math — bucketed rates, cap application, fee subtraction — is deliberately simple arithmetic (the anti-LLM-computation doctrine). It reimplements in TypeScript in an afternoon, or better: is shared as a compiled module.
-- What does *not* port: personalization. Per-bucket household spending, cap progress, safe-to-spend — all of it lives server-side, computed from Plaid transaction history, and must stay there (read-only aggregation is the product's core; an extension holding bank data client-side would be a security regression). The extension is a thin client: it calls the Plainsight API with auth, receives numbers computed server-side, and renders them. Unsigned users get the catalogue-only experience (fine print, generic best-card guidance); signed-in users get the sharp version. This degrades gracefully and keeps the money-math doctrine intact: no number is ever computed by the extension that the server could compute instead.
+- The card math — bucketed rates, cap application, fee subtraction — is deliberately simple arithmetic (the traceable-money doctrine). It reimplements in TypeScript in an afternoon, or better: is shared as a compiled module.
+- What does *not* port: personalization. Per-bucket household spending, cap progress, safe-to-spend — all of it lives server-side, computed from Plaid transaction history, and must stay there (current read-only aggregation is the access boundary; an extension holding bank data client-side would be a security regression). The extension is a thin client: it calls the Plainsight API with auth, receives numbers computed server-side, and renders them. Unsigned users get the catalogue-only experience (fine print, generic best-card guidance); signed-in users get the sharp version. This degrades gracefully and keeps the money-math doctrine intact: any number shown by the extension must be traceable to server-verified inputs or clearly reproducible arithmetic.
 
 ---
 
@@ -93,7 +93,7 @@ On big-ticket product pages: what this purchase does to safe-to-spend (the one d
 For the portal, breakage is not the main revenue line — the affiliate commission is — but it is a meaningful margin kicker: commission is booked when the purchase happens, while the user's rebate is a liability that thresholds, quarterly deferral, inactivity fees, and expiration quietly erode. An honest reading of the industry is that **the model is engineered so that a slice of users never collects**, and the "spendage not breakage" defense (programs want engagement, not expiry) is belied by designs like $5/month inactivity fees, which are pure breakage harvesting. 23% of rewards cardholders left rewards unused in the past year — this is normal enough that consumers assume it ([SKUx](https://skux.io/blog/the-hidden-cost-of-breakage-what-finance-needs-to-know-about-rewards/)).
 
 **Should Plainsight touch rebates? The owner's instinct is right, and the evidence strengthens it.** Verdict: **never hold user rebate balances, in any form.** Reasons beyond ethics:
-1. **It contradicts the product's one asset.** Plainsight's entire differentiation — visible in the card catalogue's per-fact source URLs and the compensation-blind ranking — is verifiable honesty. You cannot run the trust brand and simultaneously engineer a $5.01 threshold. Users pattern-match this instantly post-Honey.
+1. **It contradicts the product's one asset.** Plainsight's entire differentiation — visible in the card catalogue's per-fact source URLs and transparent incentive disclosure — is verifiable honesty. You cannot run the trust brand and simultaneously engineer a $5.01 threshold. Users pattern-match this instantly post-Honey.
 2. **The money is bad anyway at our scale.** Breakage is worth single-digit percentages of rebate volume, and rebate volume requires affiliate scale we deliberately won't build (no attribution injection, §1). The maximum realistic outcome is small money with catastrophic brand risk.
 3. **It's a regulatory tar pit.** Holding redeemable balances for users drifts toward stored value/money transmission rules, expiry disclosures, state escheatment — a compliance surface utterly disproportionate to a read-only finance app.
 4. The honest alternative exists and is better product: if Plainsight ever helps users earn anything, it should be **advice, not custody** — e.g. "you're $40 of grocery spend from maximizing your Cobalt cap this month." The saving lands in the user's existing card accounts, where issuers already owe it. We never touch the money.
@@ -126,7 +126,7 @@ Both are browser extensions that appear contextually while users browse — exac
 
 ### Honest-version feature spec (v1)
 
-**Name/working title**: Plainsight Lens (extension surface of the same product; same visual system — ink on warm paper, no exception inside the panel).
+**Name/working title**: Plainsight Lens (extension surface of the same product; visual treatment follows whatever product direction the owner selects — the old ink-on-warm-paper implementation is not final authority).
 
 **Permissions & architecture**
 - MV3 single codebase targeting Chrome/Edge/Firefox; Safari port in v1.1 via the iOS 26 portal flow, device-tested.
@@ -138,12 +138,12 @@ Both are browser extensions that appear contextually while users browse — exac
 **Feature 1 — fine print, surfaced (unsigned-core value)**
 - On a recognized issuer card page, a small ink-dot badge appears; one click opens the panel. Nothing auto-opens; nothing overlays checkout; nothing appears on non-catalogue pages.
 - The panel shows, in the catalogue's bilingual copy style: annual fee; the caps behind the headline rates ("5x groceries — up to $2,500/month combined with dining, then 1%"); exclusion traps (MCC restrictions, "direct with airline only", CAD-only accelerators, store-banner-only rates); welcome-offer truth as a monthly-pace number; redemption-value devaluations; newcomer/credit tier reality. Every fact links to its source URL — the catalogue already stores them.
-- One honest line of friction: "we don't get paid by issuers for this" — true, and the anti-Honey positioning in eight words. (If affiliate links ever exist in the future web app, this panel continues to carry no links to apply flows at all; the issuer's own page is right there.)
+- One honest line of friction: if uncompensated at the time, say exactly that; once compensation exists, disclose it plainly instead. This panel continues to carry no links to apply flows at all; the issuer's own page is right there.
 
 **Feature 2 — signed-in sharpness (account pull)**
 - Sign-in is the existing Plainsight web session (token handoff via the app, never credentials in the extension).
 - Adds: household-pace verdicts on the welcome offer ("at your real dining+groceries pace you'd reach the 5x cap in week 2 — the bonus needs $750/month, you spend ~$612"), and cap-aware guidance on merchant pages *only where the user has explicitly granted that site*.
-- Every number is computed server-side and passed through; the extension never computes money — the same doctrine as `agent.py`, applied to a new client.
+- Every number must be verifiable and traceable to underlying transactions or holdings; when the server already has the inputs, the extension passes through the server-computed number rather than creating a second source of truth.
 
 **Feature 3 — the bridge**
 - Each panel ends with one quiet line linking to the full comparison on plainsight (the `/cards/<id>` terms page), which is where SEO, shareability, and eventually the subscription funnel already live. The extension's job is done the moment the user is better informed; it does not need to own the transaction.

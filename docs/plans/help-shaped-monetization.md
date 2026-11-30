@@ -45,9 +45,10 @@ only through NerdWallet" ([2022 annual report, SEC](https://www.sec.gov/Archives
 Trust doesn't just convert — it eventually buys *better offers for users*, which compounds the trust.
 
 **What Plainsight takes:** (a) disclosure placed where the decision happens, not in a footer; (b) the
-methodology itself published as a trust asset — our matcher math already is; (c) the firewall stated as a
-product fact: ranking is compensation-blind, and it can stay that way because *we* have no editors to
-protect — the math is the editor.
+methodology itself published as a trust asset — our matcher math already is; (c) the commercial incentive
+stated where the decision happens: ranking may weigh commission value alongside user math because monetization
+is the business, but the user-facing math and the incentive must remain plain. We have no editors to protect —
+the disclosed math is the editor.
 
 **What we don't take:** the conveyor. NerdWallet's reader came for an article and is *converted* toward an
 offer. Our user came for their own money; the offer is only legitimate when their data raises its hand first.
@@ -242,9 +243,9 @@ RedFlagDeals or a WeChat group with "look what my finance app just told me," wou
 ## Part 3 — The catalog: 12 help-shaped moments
 
 Each moment: the data trigger (computable today from the overview payload or card picks unless noted), why
-it feels like help, bilingual copy pattern, and monetize/trust classification. Money figures in copy are
-always computed by code — per the house rule, the LLM and the copywriter never invent a number. Copy below
-uses `$X`/`N` placeholders; production strings format real cents.
+it feels like help, bilingual copy pattern, and monetize/trust classification. Money figures in copy must be
+verifiable and traceable to underlying ledger rows or holdings. Copy below uses `$X`/`N` placeholders;
+production strings format real cents.
 
 M1 and M2 already ship in `cardmoments.py` and are repeated here for completeness of the catalog.
 
@@ -386,8 +387,8 @@ M1 and M2 already ship in `cardmoments.py` and are repeated here for completenes
   generalizes: **[the card's own offer, untouched] + [our rebate, on top] = strictly better than applying
   direct.** Rakuten's sentence structure carries the disclosure: who pays, how it's split, when it arrives.
 - **Copy pattern:**
-  - EN: "Apply through Plainsight and this card pays you twice: the $X welcome bonus from the issuer (same as applying direct — we never touch that), **plus $Y from us**, because the issuer pays us a commission when you're approved and we share it. Typically 60–90 days after approval, tracked live in the app, no minimum, no expiry, paid automatically. We may earn a commission when you apply through links here — cards are ranked by your math, never by what they pay us."
-  - ZH: "通过 Plainsight 申请，这张卡给您两份钱：发卡行的 $X 开卡奖励（和直接申请完全一样，我们分文不动），**外加我们给您的 $Y**——因为您获批后发卡行会付我们佣金，我们把它分给您。通常在批卡后 60–90 天到账，app 里实时可查，无最低门槛、永不过期、自动打款。您通过这里的链接申请，我们可能获得佣金——但卡的排序只由您的消费数据决定，永远与佣金无关。"
+  - EN: "Apply through Plainsight and this card pays you twice: the $X welcome bonus from the issuer (same as applying direct — we never touch that), **plus $Y from us**, because the issuer pays us a commission when you're approved and we share it. Typically 60–90 days after approval, tracked live in the app, no minimum, no expiry, paid automatically. We may earn a commission when you apply through links here — rankings weigh both your math and that compensation, and this incentive is disclosed."
+  - ZH: "通过 Plainsight 申请，这张卡给您两份钱：发卡行的 $X 开卡奖励（和直接申请完全一样，我们分文不动），**外加我们给您的 $Y**——因为您获批后发卡行会付我们佣金，我们把它分给您。通常在批卡后 60–90 天到账，app 里实时可查，无最低门槛、永不过期、自动打款。您通过这里的链接申请，我们可能获得佣金——排序会同时考虑您的消费数据和这份佣金，并明确披露这层关系。"
 - **Why it feels like help:** it *is* help, measurably — the user ends with strictly more money than any
   other application path, and the disclosure is inside the pitch rather than under it. The honesty deltas
   (no minimum, no expiry, auto-push, live tracking) are all stated in the copy because they are exactly
@@ -475,9 +476,11 @@ email/in-app week-in-money.
 
 ### Editorial rules (the Credit Karma firewall, codified)
 
-10. **Math ranks; money waits.** Compensation, rebate size, and program status are never inputs to ranking,
-    ordering, or trigger eligibility. They only ever attach a rebate line to a card the math already chose
-    (CFPB 2024-01 / LendEDU, per `monetization.md` and `rebate-share-design.md`).
+10. **Math and money are both explicit.** Commission value may weigh in ranking and ordering alongside user
+    value because monetization is the business, but the weighting must be disclosed and never hide the user's
+    math. Program status may decide whether a rebate or apply line is shown; it must never suppress a negative
+    verdict, a warning or an honest eligibility fact (CFPB 2024-01 / LendEDU, per `monetization.md` and
+    `rebate-share-design.md`).
 11. **The forbidden vocabulary.** "Pre-approved," "pre-qualified," "guaranteed," approval odds/percentages —
     banned in every locale and language unless quoting an issuer's own named offer to that specific user,
     evidenced. Eligibility is always expressed as checkable facts vs published issuer criteria.

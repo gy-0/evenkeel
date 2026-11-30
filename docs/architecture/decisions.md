@@ -2,6 +2,8 @@
 
 Short records: the context, the decision, what it replaces. Newest last.
 
+**2026-11-30 constraint update.** References in older ADRs to an owner-chosen ink-and-paper/data-colour visual direction are implementation history, not final visual authority: the visual direction is undecided until the owner selects from new direction drafts. References to Chinese-language completeness are likewise historical architecture context; English is now the product's first language, existing Simplified Chinese support is maintained, and Spanish may be a higher future localization priority.
+
 ## ADR-001 · One implementation per concept, no design flags (2026-11-28)
 **Context.** The ink-and-paper redesign was built behind `?design=next` beside the old screens (`*Classic`
 components, `useNext()` branches, `*Next` files). The owner then chose one design for everyone, which left the flag

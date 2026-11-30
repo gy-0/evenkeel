@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/gy-0/evenkeel/actions/workflows/ci.yml/badge.svg)](https://github.com/gy-0/evenkeel/actions/workflows/ci.yml)
 
-**A read-only, all-in-one money app built for people with uneven income.** Plainsight connects bank accounts through Plaid and shows net worth, cash after upcoming bills, spending, subscriptions and cash flow in one place. You can ask it questions in plain English ("Can I afford $400 this week?"). For freelancers it can also turn lumpy deposits into a fixed paycheck, with tax held back.
+**An all-in-one money app, currently read-only, built for people with uneven income.** Plainsight connects bank accounts through Plaid and shows net worth, cash after upcoming bills, spending, subscriptions and cash flow in one place. You can ask it questions in plain English ("Can I afford $400 this week?"). For freelancers it can also turn lumpy deposits into a fixed paycheck, with tax held back.
 
 **Live demo:** https://plainsight.gaoyuan.work. Pick a demo household; there's no sign-up and no real bank needed.
 
@@ -35,9 +35,9 @@
 
 These shaped every decision, and the tests enforce them.
 
-1. **The math is deterministic, and AI never touches an amount.** All money is integer cents. Tax uses basis points rounded half up. An LLM is optional and is limited to three narrow jobs: routing a question to a calculation, labelling ambiguous deposits, and rewording an explanation. A reworded explanation is thrown away if it contains any number the engine didn't produce. An amount the router returns is used only if the user actually typed it.
+1. **Every number is verifiable and traceable.** All money is integer cents. Tax uses basis points rounded half up. A product number must be reproducible from underlying transactions or holdings, through deterministic calculation where needed; no amount is accepted merely because a model produced it. The current Ask implementation still validates model output against tool-produced amounts.
 2. **Trust comes from showing the working.** Every answer lists the steps behind it ("Subtracted every recurring bill expected from Nov 22 to Dec 22 (9 payments)") and says whether rules or a model read the question.
-3. **It's read-only.** It uses Plaid's `transactions` product only: no Auth, no Transfer, nothing that can move money.
+3. **It is read-only today.** Plainsight currently uses Plaid's `transactions` product only: no Auth, no Transfer, nothing that can move money. That is the present access/licensing boundary, not a permanent product ideology.
 4. **Money is counted once.** Card payoffs and transfers between your own accounts are neither spending nor income. A generic "AUTOMATIC PAYMENT" is paired with the matching card credit before it is treated as a transfer, and refunds net against spending.
 5. **One failure doesn't hide the rest.** If one bank fails, the others still show; balances turn to "unavailable" rather than $0; saved connections are never deleted on error.
 6. **It costs nothing to run by default.** Without an LLM key, everything (including Ask) runs on rules and templates.
