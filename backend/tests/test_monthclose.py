@@ -40,7 +40,7 @@ def test_sample_only_and_calendar(client):
     r = client.post('/api/month-close/export',json=body,headers={'X-Client-Date':local})
     assert 'demo-sample' in r.headers['Content-Disposition']
     with ZipFile(io.BytesIO(r.content)) as z:
-        assert set(z.namelist()) == {'statement-summary.csv','account-activity.csv','ledger.csv','README.txt','summary.html','balance-movement.csv'}
+        assert set(z.namelist()) == {'statement-summary.csv','account-activity.csv','ledger.csv','README.txt','summary.html','balance-movement.csv','account-movement.csv'}
         assert b'synthetic demo sample' in z.read('README.txt')
         sheet = z.read('summary.html').decode()
         assert all(label in sheet for label in ['Synthetic sample','月结核对表','@media print','Statement comparison','C$','Your bank statement','Asset movement','资产变动','estimates, never statement values','残差'])

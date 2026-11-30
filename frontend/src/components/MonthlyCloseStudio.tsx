@@ -36,6 +36,7 @@ type Entry = {
   currency: string | null;
   amount_cents: number | null;
   bucket: string;
+  category?: string | null;
   filing_ref?: string;
   filing?: string | null;
   row_source: "demo_sample" | "member_sandbox" | "member_bank";
@@ -61,6 +62,14 @@ type Close = {
       posted_net_cents: number;
       residual_cents: number;
       partial: boolean;
+      items?: {
+        name: string;
+        owes: boolean;
+        open_cents: number;
+        close_cents: number;
+        net_cents: number;
+        has_entries?: boolean;
+      }[];
     }[];
   } | null;
   rows: Entry[];
@@ -267,7 +276,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
               </p>
             )}
             {book.currencies.map((c) => (
-              <CurrencySheet key={c.currency} c={c} />
+              <CurrencySheet key={c.currency} c={c} rows={book.rows.filter((r) => r.currency === c.currency)} />
             ))}
             <AssetMovement book={book} />
             <StatementCheck d={d} month={ym} />
@@ -348,6 +357,35 @@ function AssetMovement({ book }: { book: Close }) {
             {line("Posted income minus spending", "已入账收入减支出", r.posted_net_cents, r.currency)}
             {line("Unexplained difference", "未解释差额", r.residual_cents, r.currency, true)}
           </dl>
+          {!!r.items?.length && (
+            <div className="mt-3 border-t border-foreground/10 pt-3">
+              <p className="mb-1 text-xs font-medium">{L("Account by account", "逐账户")}</p>
+              <ul className="divide-y divide-foreground/5">
+                {r.items.map((m, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-3 py-1.5 tabular-nums">
+                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                      {m.name}
+                      {!m.has_entries && (
+                        <span className="ml-1 text-[var(--warning)]">{L("no ledger evidence", "无流水佐证")}</span>
+                      )}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {money(m.open_cents, r.currency, true)} → {money(m.close_cents, r.currency, true)}
+                    </span>
+                    <span className={"w-20 text-right text-xs font-medium"}>
+                      {m.net_cents === 0 ? "—" : (m.net_cents > 0 ? "+" : "") + money(m.net_cents, r.currency, true)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                {L(
+                  "For what you owe, a negative change means the debt shrank. Signs are before the amount; debts are never income.",
+                  "欠款一栏中负值表示债务减少。符号标在金额前；还债不算收入。",
+                )}
+              </p>
+            </div>
+          )}
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             {L(
               "The unexplained difference is interest, dividends, market movement, fees, or entries missing from this ledger. A large difference is a reason to look closer, not proof of an error.",
@@ -422,7 +460,57 @@ function Coverage({ book }: { book: Close }) {
   );
 }
 
-function CurrencySheet({ c }: { c: CurrencyBook }) {
+function CategoryBreakdown({ rows, currency }: { rows: Entry[]; currency: string }) {
+  const { L, zh } = useLang();
+  const flows = rows.filter(
+    (r) => r.amount_cents != null && (r.bucket === "income" || r.bucket === "spend" || r.bucket === "other_in" || r.bucket === "unclassified_out"),
+  );
+  if (!flows.length) return null;
+  const label = (r: Entry) => {
+    if (r.bucket === "income") return L("Income", "收入");
+    if (r.category && CATEGORY_LABELS[r.category]) return catName(CATEGORY_LABELS[r.category], zh);
+    return r.bucket === "other_in" ? L("Other money in", "其他入账") : L("Unclassified", "未归类");
+  };
+  const sums = new Map<string, number>();
+  for (const r of flows) {
+    const key = label(r);
+    sums.set(key, (sums.get(key) ?? 0) + (r.amount_cents ?? 0));
+  }
+  const merged = [...sums.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const top = merged.slice(0, 6);
+  const rest = merged.slice(6);
+  const restTotal = rest.reduce((s, [, v]) => s + v, 0);
+  const biggest = Math.max(...top.map(([, v]) => Math.abs(v)), 1);
+  return (
+    <div className="mt-3 border-t border-foreground/10 pt-3" data-testid={"flow-breakdown-" + currency}>
+      <p className="mb-1.5 text-xs font-medium">{L("Where the money came from and went", "钱从哪来、到哪去")}</p>
+      <ul className="space-y-1.5">
+        {top.map(([name, total]) => (
+          <li key={name} className="text-xs">
+            <span className="flex items-baseline justify-between gap-3 tabular-nums">
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">{name}</span>
+              <span className="font-medium">{(total > 0 ? "+" : "") + money(total, currency, true)}</span>
+            </span>
+            <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-foreground/5" aria-hidden="true">
+              <span
+                className="block h-full rounded-full"
+                style={{ width: Math.max((Math.abs(total) / biggest) * 100, 2) + "%", background: total > 0 ? "var(--positive)" : "var(--chart-2)" }}
+              />
+            </span>
+          </li>
+        ))}
+        {rest.length > 0 && (
+          <li className="flex items-baseline justify-between gap-3 text-xs tabular-nums">
+            <span className="text-muted-foreground">{L(`${rest.length} smaller categories`, `其余 ${rest.length} 类`)}</span>
+            <span className="font-medium">{(restTotal > 0 ? "+" : "") + money(restTotal, currency, true)}</span>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function CurrencySheet({ c, rows = [] }: { c: CurrencyBook; rows?: Entry[] }) {
   const { L } = useLang();
   const line = (label: string, incoming: number | null, outgoing: number | null, bold = false) => (
     <tr className={cn("border-b last:border-0", bold && "font-semibold")} key={label}>
@@ -437,6 +525,7 @@ function CurrencySheet({ c }: { c: CurrencyBook }) {
     </tr>
   );
   return (
+    <div>
     <table className="w-full text-sm">
       <caption className="border-b pb-2 text-left">
         <strong className="text-lg">{c.currency}</strong>
@@ -461,6 +550,8 @@ function CurrencySheet({ c }: { c: CurrencyBook }) {
         {line(L("Pending · not in total", "待入账 · 未计入合计"), c.pending_in_cents, c.pending_out_cents)}
       </tbody>
     </table>
+    <CategoryBreakdown rows={rows} currency={c.currency} />
+    </div>
   );
 }
 

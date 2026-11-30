@@ -104,6 +104,7 @@ def stored_rows(items, prefs, today, plus):
             unit = b.get('iso_currency_code') or b.get('unofficial_currency_code')
             cur = b.get('current')
             movement_accounts[aid] = {'id': aid, 'type': acct.get('type'), 'subtype': acct.get('subtype'),
+                'name': acct.get('name') or acct.get('official_name') or 'Account', 'mask': acct.get('mask'),
                 'balance_cents': int(round(cur * 100)) if type(cur) in (int, float) and unit else None, 'currency': unit}
         labels, counts = {}, Counter()
         for aid, acct in sorted(accounts.items()):

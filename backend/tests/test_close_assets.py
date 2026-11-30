@@ -82,3 +82,11 @@ def test_demo_projection_carries_assets(client):
         assert type(row[key]) is int
     # internal replay keys must never leave the server
     assert all('_movement_key' not in r for r in j['rows'])
+    items = row['items']
+    assert items and all({'name', 'owes', 'open_cents', 'close_cents', 'net_cents'} <= set(m) for m in items)
+    # every item explains itself: net is close minus open, and ids never leak
+    assert all(m['net_cents'] == m['close_cents'] - m['open_cents'] for m in items)
+    assert all('id' not in m for m in items)
+    # the household's movement decomposes: item nets sum to the account-level movements
+    assert sum(m['net_cents'] for m in items if not m['owes']) == row['assets_net_cents']
+    assert sum(m['net_cents'] for m in items if m['owes']) == row['debt_net_cents']

@@ -31,6 +31,10 @@ function book(month: string) {
           posted_net_cents: 19654,
           residual_cents: 406955,
           partial: true,
+          items: [
+            { name: "Total Checking ·· 0042", owes: false, open_cents: 8742380, close_cents: 9064314, net_cents: 321934, has_entries: true },
+            { name: "Direct Loan ·· 0915", owes: true, open_cents: 1420000, close_cents: 1420000, net_cents: 0, has_entries: false },
+          ],
         },
       ],
     },
@@ -53,7 +57,11 @@ function book(month: string) {
         pending_out_cents: 0,
       },
     ],
-    rows: [],
+    rows: [
+      { date: "2025-11-02", institution: "B", account: "Checking", description: "Payroll", currency: "USD", amount_cents: 480000, bucket: "income", category: "INCOME", row_source: "demo_sample" },
+      { date: "2025-11-05", institution: "B", account: "Checking", description: "Grocer", currency: "USD", amount_cents: -12000, bucket: "spend", category: "GENERAL_MERCHANDISE", row_source: "demo_sample" },
+      { date: "2025-11-08", institution: "B", account: "Checking", description: "Rent", currency: "USD", amount_cents: -210000, bucket: "spend", category: "RENT_AND_UTILITIES", row_source: "demo_sample" },
+    ],
   };
 }
 
@@ -80,6 +88,11 @@ test("asset movement shows reconstructed movement with honest framing", async ({
   await expect(section).toContainText("partial: some accounts have no transaction evidence");
   await expect(section).toContainText("$3,683.82");
   await expect(section).toContainText("$4,069.55");
+  await expect(section).toContainText("Account by account");
+  await expect(section).toContainText("Total Checking");
+  await expect(section).toContainText("no ledger evidence");
+  await expect(page.getByTestId("flow-breakdown-USD")).toContainText("Where the money came from and went");
+  await expect(page.getByTestId("flow-breakdown-USD")).toContainText("Income");
 });
 
 test("asset movement renders in Chinese", async ({ page }) => {
@@ -90,6 +103,8 @@ test("asset movement renders in Chinese", async ({ page }) => {
   await expect(section).toContainText("绝非对账单数字");
   await expect(section).toContainText("资产净变化");
   await expect(section).toContainText("未解释差额");
+  await expect(section).toContainText("逐账户");
+  await expect(section).toContainText("无流水佐证");
 });
 
 test("missing assets never renders the section", async ({ page }) => {
