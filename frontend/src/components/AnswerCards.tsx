@@ -252,7 +252,7 @@ function Bar({ i, h, live, partial, last, up }: { i: number; h: number; live: bo
   return (
     <motion.div initial={live ? { scaleY: 0 } : false} animate={{ scaleY: 1 }} transition={{ delay: live ? 0.2 + i * 0.06 : 0, duration: 0.6, ease: EASE_OUT }}
       style={{ height: `${h}%`, transformOrigin: up ? "bottom" : "top" }}
-      className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-negative/70" : last ? "bg-foreground" : "bg-foreground/35", partial && "opacity-60")} />
+      className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-negative/70" : last ? "bg-foreground" : "bg-foreground/35", partial && "hatch-partial")} />
   );
 }
 
