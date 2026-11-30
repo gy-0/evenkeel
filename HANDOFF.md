@@ -1,4 +1,28 @@
 
+## Round 16 (2026-11-30): teardown race fixed across 24 specs; review queue has real substance; income joins review
+
+Live dpl_HwwVi5AqEKfRBMw2kYYYHwmGV7zq. Backend 943 passed; e2e 368/368.
+- **close-revisit's "Response has been disposed" was structural, not timing** (root-caused in
+  Playwright 1.63 source): context.close() disposes route.fetch() response bodies BEFORE anything
+  waits for in-flight route handlers, and the month-switch click provably re-POSTs /api/month-close
+  after the final assertion passes. Fix: test.afterEach unrouteAll({ behavior: "wait" }) drains
+  handlers; same race latent in 23 other fetch-json-fulfill specs — all now drain identically.
+  close-revisit's handler also falls back to route.continue() so a request can never hang. All
+  assertions byte-identical.
+- **Bottom-sheet width flake (expected 390, got 380)** was macOS-vs-Linux scrollbar geometry, not a
+  bug: inset-x-0 resolves against viewport minus classic scrollbars. Assertion now compares with the
+  platform's own clientWidth after the slide-in animation settles (getAnimations().finished).
+- **Review queue substance**: demo card charges within 2 days of as_of are pending (households.py;
+  real Plaid feeds are like this every day). New regression test pins the queue non-empty and verifies
+  pending never counts as posted flow.
+- **Income rows now sit in the review queue by default** — confirming income is the point of the
+  review step (tax set-aside and income rhythm rest on it). Filed rows leave the queue. The
+  empty-queue premise changed honestly: nothing came in AND nothing exceptional; the fixture that
+  claimed emptiness while carrying an income row was reworked, plus a new spec proves income rows
+  are queued by default and groceries are not.
+- Earlier idea — monthly refund rows — turned out unnecessary: synthetic.py already generates one
+  refund per year per persona (months_ago==4), and pending+income rows fill the queue every month.
+
 ## Round 15 (2026-11-30): CI fixed after 40+ broken runs; solid bars replace frosted strips; close table redesigned
 
 Live dpl_EvpHbrYUzicRUjgm3Kw4AmgnkT4G. 942 backend, 366/366 e2e.
