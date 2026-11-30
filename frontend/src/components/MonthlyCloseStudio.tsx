@@ -624,7 +624,10 @@ function Queue({ book, onBook, onNext }: { book: Close; onBook: (updated: Close)
       if (alive.current) setBusy(false);
     }
   }
-  const flagged = rows.filter((r) => !r.filing && Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket));
+  // Income rows belong in the review queue too: the system files every deposit, but only the member
+  // knows whether a credit is truly earned. Confirming income is what the tax set-aside and the income
+  // rhythm elsewhere rest on, and the export keeps confirmed totals apart from inferred ones.
+  const flagged = rows.filter((r) => !r.filing && (r.bucket === "income" || Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket)));
   const emptyQueue = flagged.length === 0;
   const visible = !filter ? (emptyQueue ? rows : flagged) : filter === "filed" ? filed : rows.filter((r) => filter === "all" || r.bucket === filter);
   return (
@@ -634,8 +637,8 @@ function Queue({ book, onBook, onNext }: { book: Close; onBook: (updated: Close)
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
           {flagged.length
             ? L(
-                "Compare these lines with your bank records. Other deposits can include refunds; pending amounts can still change.",
-                "请逐笔对照银行记录。其他入账可能包括退款；待入账金额仍可能变动。",
+                "Compare these lines with your bank records. Income is the system's inference until you confirm it; other deposits can include refunds, and pending amounts can still change.",
+                "请逐笔对照银行记录。收入在你确认前只是系统推断；其他入账可能包括退款；待入账金额仍可能变动。",
               )
             : L(
                 "No pending, unclassified or excluded entries to check. Compare posted totals with your statement before filing.",

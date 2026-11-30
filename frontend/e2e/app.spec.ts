@@ -406,7 +406,20 @@ test("recurring rows open their evidence and management details", async ({ page 
   await expect(sheet).toContainText("Recent charges");
   const manage = sheet.getByRole("link", { name: /Cancel or change plan/ });
   await expect(manage).toBeVisible();
-  expect(await sheet.evaluate((el) => el.getBoundingClientRect().width)).toBe(390);
+  // The bottom sheet spans the usable viewport edge to edge. inset-x-0 resolves against the viewport
+  // minus any classic scrollbar, so Linux runners (10px scrollbars) measure 380 where macOS overlay
+  // scrollbars measure 390 — both are correct geometry. Assert against the platform's own client width
+  // rather than a platform-specific pixel count.
+  // Geometry is only meaningful once the sheet's slide-in transition has settled; measure after the
+  // element reports no ongoing transform animations.
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: false }).map((a) => a.finished)).catch(() => undefined));
+  const box = await sheet.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { width: r.width, left: r.left, right: r.right, clientWidth: document.documentElement.clientWidth };
+  });
+  expect(box.width).toBe(box.clientWidth);
+  expect(box.left).toBe(0);
+  expect(box.right).toBe(box.clientWidth);
   expect((await manage.boundingBox())!.y).toBeLessThan(844);
 });
 

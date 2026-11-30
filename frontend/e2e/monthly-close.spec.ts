@@ -168,12 +168,12 @@ test("CSV source in Chinese never requests a demo or member close", async ({ pag
 test("an empty exception queue opens on the whole month's ledger, not a blank page", async ({ page }) => {
   await page.route("**/api/month-close", (r) => {
     const body = r.request().postDataJSON();
-    // no pending / unclassified rows at all — nothing to file
+    // a quiet month: no pending, unclassified or money-in rows at all — nothing to review. Money in
+    // cannot join this fixture because unconfirmed income is itself a queue entry: the member is the
+    // only one who knows whether a deposit was earned, so the queue is empty only when nothing came in.
     return r.fulfill({ json: { ...book(body.month), rows: [
       { date: body.month + "-03", institution: "River Bank", account: "Checking", description: "Groceries",
         currency: "USD", amount_cents: -4200, bucket: "spend" },
-      { date: body.month + "-10", institution: "River Bank", account: "Checking", description: "Payroll",
-        currency: "USD", amount_cents: 240000, bucket: "income" },
     ] } });
   });
   await page.goto(link);
@@ -181,8 +181,28 @@ test("an empty exception queue opens on the whole month's ledger, not a blank pa
   // the default filter reads as the whole ledger, and rows are visible without touching anything
   await expect(page.getByLabel(/Show entries|筛选流水/)).toHaveValue("");
   await expect(page.getByText("Groceries").first()).toBeVisible();
-  await expect(page.getByText("Payroll").first()).toBeVisible();
   // and the guidance link jumps straight to the export step
   await page.getByRole("button", { name: /Go straight to export|直接前往导出归档/ }).click();
   await expect(page.getByRole("button", { name: /Export|导出归档/ }).first()).toHaveAttribute("aria-current", "step");
+});
+
+test("unconfirmed income sits in the review queue alongside the exceptions", async ({ page }) => {
+  // Confirming income is the point of the close's review step: the system files every deposit, but
+  // only the member knows which ones were earned. An income row nobody filed must appear in the
+  // default queue; once it is filed it leaves the queue, and the export then counts it as confirmed.
+  await page.route("**/api/month-close", (r) => {
+    const body = r.request().postDataJSON();
+    return r.fulfill({ json: { ...book(body.month), rows: [
+      { date: body.month + "-10", institution: "River Bank", account: "Checking", description: "Payroll",
+        currency: "USD", amount_cents: 240000, bucket: "income" },
+      { date: body.month + "-03", institution: "River Bank", account: "Checking", description: "Groceries",
+        currency: "USD", amount_cents: -4200, bucket: "spend" },
+    ] } });
+  });
+  await page.goto(link);
+  await page.getByRole("button", { name: /Review entries|复核明细/ }).click();
+  // the queue (not just a filter away) shows the income row and its system-filed label
+  await expect(page.getByText("Payroll").first()).toBeVisible();
+  // and groceries — plain spending with nothing to check — stays out of the queue
+  await expect(page.getByText("Groceries").first()).toHaveCount(0);
 });
