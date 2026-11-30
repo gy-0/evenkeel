@@ -75,6 +75,14 @@ Release check: after tests and before promoting, run `python3 scripts/verify_clo
 - QA that round: production demo export downloaded and inspected — all five files, print-grade bilingual sheet; filing persistence already test-covered (same-month reopen restores review state; cross-month inheritance correctly absent by design).
 - **Flagship close gap spec closed out**: all three original gaps shipped. Remaining polish: empty-queue step-2 dead-end copy (P3), P2/P3 visual audit items.
 
+
+### Shipped ~08:25 — visual audit P2/P3 batch (live, dpl_Bmmo3Dq5ZajATvhgvozbrL3AdUpN)
+
+- **CardPicks value bar + fee bite** (`CardPicks.tsx`): 8px bars scaled on gross rewards; positive green for the first-year best, ink otherwise; the annual fee is a pale tail at the end of every bar, with one bilingual legend line.
+- **FlowCompare** (new `components/FlowCompare.tsx`, by subagent): one in/out grammar everywhere — green in-bar over ink out-bar sharing one scale, dashed notch on the longer bar where the shorter ends, net last and signed. Adapted compact in DayRibbon, FlowTick in Review stats, full rows in Transactions. 5 e2e + 8 regression green.
+- **Goals ring/bar division** (`Goals.tsx` + backend `plan.py` `month_progress`): ring = cap used, bar fill = month-end pace landing, ink tick = time gone.
+- **Close empty queue** (`MonthlyCloseStudio.tsx`): no flagged entries → the step opens on the whole month's ledger instead of blank.
+
 ### Shipped in `dfb704a` (committed, awaiting deploy)
 
 - **Reason lines carry their cap**: "your groceries spending earns 6%, up to $500/month" — the headline rate ends at the cap and the sentence now says so, both languages. `value_card`'s by_bucket rows carry `cap_annual_cents` when the household's pace runs past it.
