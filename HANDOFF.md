@@ -1,4 +1,20 @@
 
+## Round 15 (2026-11-30): CI fixed after 40+ broken runs; solid bars replace frosted strips; close table redesigned
+
+Live dpl_EvpHbrYUzicRUjgm3Kw4AmgnkT4G. 942 backend, 366/366 e2e.
+- **CI was broken since the card-pages tests landed** (40+ consecutive red runs): backend tests ran
+  BEFORE the frontend build, so frontend/dist never existed and every card-page test 404'd. Locally
+  dist exists, so the failure was invisible. Fixed: ci.yml builds the frontend before pytest.
+  Commit c738c97 is the first expected-green run — verify with `gh run list --limit 1`.
+- Owner-visible fixes: header/tab bar are SOLID paper now (the ProgressiveBlur strips under/over the
+  bars smeared content like a grey smudge and were removed entirely; DayRibbon keeps its own internal
+  ProgressiveBlur use). Close "Account by account" is a two-line layout — full names, never truncated
+  mid-word. Delta rows (net change, posted flow, unexplained difference) carry +/− signs as the legend
+  promises.
+- ProgressiveBlur.tsx in fx/ is still used by DayRibbon — do not delete the component.
+- Review queue remains EMPTY for maya (no unclassified/pending rows in her ledger) — open work for
+  the flagship close: real review substance. See close-revisit spec in tests.
+
 ## Round 14 (2026-11-30): close opening-balance semantics fixed + export list honesty
 
 Live dpl_m16mbrru4xL9tTi9JM32funSVMhL. Backend 942 passed (+2 in test_close_assets.py).
