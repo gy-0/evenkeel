@@ -1,3 +1,23 @@
+
+## Round 12b (2026-11-30): month close now explains asset movement item by item — flagship gap closed
+
+Live dpl_2bjz4pxdMiCnuKeCUwtSbsGVGz3V. Backend 933 passed / frontend e2e 363 passed at integration point.
+- `backend/plainsight/monthclose.py` `asset_movement()`: per-currency opening/closing balances reconstructed
+  backwards from the bank's last reported balance via `daily_balances`; net change in assets and in what is owed;
+  posted income-minus-spending; residual (interest/dividends/market/fees/missing entries) honestly labeled.
+  Per-account items decompose exactly (sum identity enforced in tests). Rules: estimates never statement values;
+  no-evidence accounts and truncated history mark the currency partial; investments with price history replay
+  from prices; transfer/card-settlement legs never count as flow; syncing suppresses reconstruction.
+- Accounts dicts threaded through both paths: demo uses household accounts; member `stored_rows` now returns
+  a third value (movement accounts shaped from stored plaid raw). Update any `stored_rows` unpack if it changes again.
+- Export: `balance-movement.csv` (per-currency) + `account-movement.csv` (per-account) in the ZIP;
+  summary.html prints the bilingual asset movement section with disclaimers.
+- Frontend step-0: AssetMovement card (currency totals + per-account list + partial flags) and CategoryBreakdown
+  ("Where the money came from and went", income by source / spending by category, green income bars / chart-2 spend).
+  `e2e/close-assets.spec.ts` 3 tests.
+- Verified live: production screenshot matches design; verify_close passes; audit-release passes.
+- Number check (maya 2026-11): residual +$4,069.55 = SEP IRA +$920.45 − brokerage −$455.97 + loan interest $3,605.07. Exact.
+
 # HANDOFF
 
 > Round 12 audit completion (2026-11-30, live dpl_HF77jgZZbv5XVS1qPVyGgqob1Gbx):
