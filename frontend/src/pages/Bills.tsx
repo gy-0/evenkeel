@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { catName, day, money } from "@/format";
+import { catName, compact, day, money } from "@/format";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { cadenceName, manageLabel, recurringName, tipText } from "@/lib/zh";
@@ -128,6 +128,8 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
       return { iso, dayNum: dt.getUTCDate(), items, total: items.reduce((s, r) => s + r.amount_cents, 0) };
     });
   }, [asOf, upcoming]);
+  // Bar heights follow a sqrt scale: rent must tower, but a $7 charge must stay visible.
+  const peak = Math.max(1, ...days.map((d) => d.total));
   const [picked, setPicked] = useState<string | null>(() => days.find((x) => x.items.length > 0)?.iso ?? null);
   const selected = days.find((x) => x.iso === picked && x.items.length > 0) ?? days.find((x) => x.items.length > 0) ?? null;
 
@@ -156,14 +158,25 @@ function BillCalendar({ asOf, upcoming, cur, zh, onOpen }: { asOf: string; upcom
               onClick={() => has && setPicked(d.iso)}
               title={has ? `${day(d.iso, false)}: ${money(d.total, cur, true)}` : day(d.iso, false)}
               className={cn(
-                "flex h-10 flex-col items-center justify-center rounded-[10px] border text-xs transition-colors",
+                "flex h-12 flex-col items-center justify-center rounded-[10px] border text-xs transition-colors",
                 !has && "border-transparent bg-muted/35 text-muted-foreground/50",
                 has && !active && cn("border-transparent bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.06)] hover:bg-muted", heavy ? "font-semibold" : "font-medium"),
                 active && "border-foreground bg-foreground font-semibold text-background",
               )}
             >
               <span className="tnum leading-none">{d.dayNum}</span>
-              {has && <span className={cn("mt-1 size-1 rounded-full", active ? "bg-background" : heavy ? "bg-foreground" : "bg-foreground/40")} />}
+              {has && (
+                <span className="mt-1 flex h-4 w-full items-end justify-center">
+                  <span
+                    aria-hidden="true"
+                    className={cn("w-1 rounded-[1px]", active ? "bg-background" : heavy ? "bg-foreground" : "bg-foreground/45")}
+                    style={{ height: `${Math.max(3, Math.round(Math.sqrt(d.total / peak) * 16))}px` }}
+                  />
+                </span>
+              )}
+              {has && d.total >= 20_000 && (
+                <span className={cn("tnum mt-0.5 text-[9px] leading-none", active ? "text-background/80" : "text-muted-foreground")}>{compact(d.total, cur)}</span>
+              )}
             </button>
           );
         })}
