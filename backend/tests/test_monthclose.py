@@ -43,7 +43,7 @@ def test_sample_only_and_calendar(client):
         assert set(z.namelist()) == {'statement-summary.csv','account-activity.csv','ledger.csv','README.txt','summary.html','balance-movement.csv','account-movement.csv'}
         assert b'synthetic demo sample' in z.read('README.txt')
         sheet = z.read('summary.html').decode()
-        assert all(label in sheet for label in ['Synthetic sample','月结核对表','@media print','Statement comparison','C$','Your bank statement','Asset movement','资产变动','estimates, never statement values','残差'])
+        assert all(label in sheet for label in ['Synthetic sample','月结核对表','@media print','Statement comparison','C$','Your bank statement','Asset movement','资产变动','estimates, never statement values','未解释差额'])
         assert j['as_of'] in sheet and j['rows'][0]['institution'] in sheet
         assert all(z.read(f).startswith(codecs.BOM_UTF8) for f in z.namelist() if f.endswith('.csv'))
         out = list(csv.DictReader(io.StringIO(z.read('ledger.csv').decode('utf-8-sig'))))

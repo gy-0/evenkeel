@@ -101,12 +101,19 @@ def test_export_summary_breaks_down_movement_account_by_account(client):
     with ZipFile(io.BytesIO(r.content)) as z:
         sheet = z.read('summary.html').decode()
     assert all(label in sheet for label in ('Account by account', '逐账户', 'Explained by posted entries', '由已入账流水解释', 'Unexplained difference', '未解释差额'))
+    assert 'Unexplained residual' not in sheet and '未解释残差' not in sheet
+    assert 'zh langblock' in sheet
+    movement = sheet.split('Asset movement', 1)[1].split('Account by account', 1)[0]
+    assert 'Net change in assets' in movement and '+$606.68' in movement
+    assert 'Posted income minus spending' in movement and '+$281.81' in movement
+    assert 'Unexplained difference' in movement and '+$798.85' in movement
+    assert '+$149,186.46' not in movement
     checking = sheet.split('Total Checking', 1)[1].split('</tr>', 1)[0]
     card = sheet.split('Blue Cash Preferred', 1)[1].split('</tr>', 1)[0]
     ira = sheet.split('SEP IRA', 1)[1].split('</tr>', 1)[0]
     assert '−$192.17' in checking and '$0.00' in checking
     assert '−$473.98' in card and '$0.00' in card
-    assert '$1,297.26' in ira
+    assert '+$1,297.26' in ira
 
 
 def test_opening_is_end_of_the_prior_month_not_of_the_first_day():
