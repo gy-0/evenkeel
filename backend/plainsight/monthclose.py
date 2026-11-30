@@ -163,7 +163,12 @@ def asset_movement(accounts: dict[str, dict], full_rows: list[dict], month_rows:
         if not vals or not account_has_entries or (cov.get("truncated") and days and month_start < days[0]):
             entry["partial"] = True
         if vals:
-            start_i = idx.get(month_start)
+            # "Opening" is the balance the month started with: end of day on the last day of the prior
+            # month. End-of-day on the 1st already counts the whole first day, so both sides of the
+            # window must read the same end-of-day series or a busy 1st gets counted twice.
+            prior_end_date = date.fromisoformat(month_start) - timedelta(days=1) if month_start > "0001-01-01" else None
+            prior_end = prior_end_date.isoformat() if prior_end_date else ""
+            start_i = idx.get(prior_end)
             end_i = idx.get(month_end_date)
             if end_i is None:
                 end_i = idx.get(next((d for d in reversed(days) if d < next_start), month_start))

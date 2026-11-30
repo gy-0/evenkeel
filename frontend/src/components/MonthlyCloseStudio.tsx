@@ -243,7 +243,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
             aria-current={i === step ? "step" : undefined}
             onClick={() => setStep(i)}
             className={cn(
-              "flex min-h-12 flex-1 items-center justify-center gap-2 border-b-2 px-1 text-sm sm:flex-none sm:px-4",
+              "flex min-h-12 flex-1 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-1 text-xs sm:flex-none sm:gap-2 sm:px-4 sm:text-sm",
               i === step ? "border-foreground font-semibold" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
@@ -854,9 +854,11 @@ function Package({ ym, demo, persona, plus, onLedger }: { onLedger?: (month: str
       <ul className="divide-y border-y text-sm">
         {[
           L("Printable HTML summary · open in a browser", "可打印的 HTML 汇总 · 用浏览器打开"),
-          L("Summary CSV · totals by currency", "汇总 CSV · 分币种收支"),
+          L("Statement summary CSV · totals by currency", "对账汇总 CSV · 分币种收支"),
           L("Ledger CSV · the month’s individual entries", "流水 CSV · 本月交易明细"),
-          L("Account activity CSV · inflows and outflows by account", "账户 CSV · 每个账户的流入与流出"),
+          L("Account activity CSV · inflows and outflows by account", "账户收支 CSV · 每个账户的流入与流出"),
+          L("Balance movement CSV · reconstructed opening and closing by currency", "资产变动 CSV · 分币种重建的期初与期末"),
+          L("Account movement CSV · the same reconstruction, account by account", "逐账户变动 CSV · 同一重建分解到每个账户"),
           ...(!demo ? [L("Saved balance checks · included when entered for this month", "已保存的余额核对 · 仅收录本月已填写的记录")] : []),
           L("Readme · coverage and calculation notes", "说明文件 · 覆盖范围与计算口径"),
         ].map((s) => (

@@ -90,3 +90,41 @@ def test_demo_projection_carries_assets(client):
     # the household's movement decomposes: item nets sum to the account-level movements
     assert sum(m['net_cents'] for m in items if not m['owes']) == row['assets_net_cents']
     assert sum(m['net_cents'] for m in items if m['owes']) == row['debt_net_cents']
+
+def test_opening_is_end_of_the_prior_month_not_of_the_first_day():
+    # Rent and paychecks land on the 1st. If the opening read end-of-day on the 1st, the whole first day
+    # would be counted both in the opening balance and in the month's activity — the residual would swallow
+    # or invent the day's movement. The opening is end of day on the last day of the prior month.
+    today = date(2026, 11, 30)
+    # checking holds 900 at month end; a paycheck (+500) and rent (-1800) both post on the 1st and
+    # nothing else all November: opening must be 900 - (500 - 1800) = 2200 at end of October.
+    # An October deposit stretches the replay window across the month boundary.
+    accounts = {'c1': acct('c1', 'depository', 90000, 'checking')}
+    full = [txn('c1', '2026-10-15', 40000), txn('c1', '2026-11-01', 50000), txn('c1', '2026-11-01', -180000)]
+    month_rows = [r for r in full if r['date'] >= '2026-11-01']
+    am = monthclose.asset_movement(accounts, full, month_rows, '2026-11', today, {'syncing': False})
+    row = am['rows'][0]
+    assert row['assets_open_cents'] == 220000
+    assert row['assets_close_cents'] == 90000
+    assert row['assets_net_cents'] == -130000
+    # and the movement exactly equals what posted — nothing unexplained leaks into the residual
+    assert row['posted_net_cents'] == -130000 and row['residual_cents'] == 0
+
+
+def test_close_opening_agrees_with_the_daily_replay_used_everywhere_else(client):
+    # Review's net worth shift and the close's movement must tell one story: both read the same
+    # end-of-day replay. This caught a real bug where the close read end-of-day on the 1st as the
+    # opening, double-counting everything that posted that day.
+    from datetime import date
+
+    from plainsight import households, overview
+
+    as_of = date(2026, 11, 30)
+    h = households.build('maya', as_of)
+    o = overview.build(h['accounts'], h['transactions'], h['institutions'], h['currency'], h['as_of'])
+    nx = o['net_worth']['history']
+    nw_delta = nx[-1]['net_cents'] - nx[-2]['net_cents']
+    j = client.post('/api/month-close', json={'persona_id': 'maya', 'month': '2026-11'}).json()
+    row = j['assets']['rows'][0]
+    close_delta = row['assets_net_cents'] - row['debt_net_cents']
+    assert close_delta == nw_delta
