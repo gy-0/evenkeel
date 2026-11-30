@@ -64,10 +64,10 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
                   {/* the ring answers "how much of the cap is used"; this bar answers a different question —
                       "where will spending land at month-end (fill) against how much of the month has passed (tick)".
                       Fill past the tick means behind pace; fill short of it means ahead. */}
-                  <div className="relative mt-4 h-2 rounded-full bg-muted" role="img"
+                  <div className="relative mt-4 h-2.5 rounded-full bg-muted" role="img"
                     aria-label={zh ? `按当前速度月底预计用掉上限的 ${Math.round(pace * 100)}%，本月时间已过 ${Math.round((g.month_progress ?? 0) * 100)}%` : `On pace for ${Math.round(pace * 100)}% of the cap at month-end; ${Math.round((g.month_progress ?? 0) * 100)}% of the month has passed`}>
                     <div className="h-full rounded-full" style={{ width: `${pace * 100}%`, background: color }} />
-                    <span className="absolute -top-1 h-4 w-0.5 rounded bg-foreground" style={{ left: `calc(${Math.min(100, (g.month_progress ?? 0) * 100)}% - 1px)` }} title={zh ? "本月时间走到这里" : "How far the month has gone"} />
+                    <span className="absolute top-[-7px] h-0 w-0 border-x-[4px] border-t-[5px] border-x-transparent border-t-foreground/60" style={{ left: `calc(${Math.min(100, (g.month_progress ?? 0) * 100)}% - 4px)` }} title={zh ? "本月时间走到这里" : "How far the month has gone"} />
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">{zh
                     ? (g.status === "over" ? `已超出 ${money(-g.left_cents, cur)}。` : g.status === "at_risk" ? `照这个速度会花到 ${money(g.pace_cents, cur)}，稍微慢一点。` : `进度正常，还剩 ${money(g.left_cents, cur)}。`)
