@@ -285,5 +285,6 @@ def goals(o: dict, txns: list[dict], goal_list: list[dict]) -> list[dict]:
         pace = spent * days_in // day if day else spent   # integer cents: float division lost a cent on some days
         out.append({**g, "spent_cents": spent, "pace_cents": pace, "left_cents": cents - spent,
                     "status": "over" if spent > cents else "at_risk" if pace > cents else "on_track",
+                    "month_progress": (day / days_in) if days_in else 0,
                     "label": str(g.get("label") or CATEGORY_NAMES.get(cat or "", "Spending"))[:60]})
     return out

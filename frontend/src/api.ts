@@ -151,7 +151,7 @@ export type ReviewData = {
 export type Member = { can_manage_billing?: boolean; billing_subscription_open?: boolean; id: string; name: string; plan: "free" | "plus"; plan_until: number | null; created_at: number };
 export type Rule = { match: string; category?: string; merchant?: string };
 export type GoalSpec = { id?: string; kind: "cap"; category: string | null; subcategory: string | null; cents: number; label: string };
-export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over" };
+export type Goal = GoalSpec & { spent_cents: number; pace_cents: number; left_cents: number; status: "on_track" | "at_risk" | "over"; month_progress?: number };
 export type Forecast = { days: { date: string; cents: number; events: { label: string; cents: number; kind: "bill" | "income" | "card_payment"; logo?: string | null; assumed?: boolean }[] }[]; low: { date: string; cents: number } | null; income_counted: string[]; start_cents: number | null;
   safe_cents?: number | null; safe_until?: string | null };
 /** The member's tax setting. self_employed null = detect from estimated-tax payments. */
