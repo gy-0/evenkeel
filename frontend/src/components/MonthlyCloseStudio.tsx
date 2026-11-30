@@ -442,7 +442,8 @@ function Queue({ book, onBook, onNext }: { book: Close; onBook: (updated: Close)
     }
   }
   const flagged = rows.filter((r) => !r.filing && Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket));
-  const visible = !filter ? flagged : filter === "filed" ? filed : rows.filter((r) => filter === "all" || r.bucket === filter);
+  const emptyQueue = flagged.length === 0;
+  const visible = !filter ? (emptyQueue ? rows : flagged) : filter === "filed" ? filed : rows.filter((r) => filter === "all" || r.bucket === filter);
   return (
     <>
       <div>
@@ -483,7 +484,7 @@ function Queue({ book, onBook, onNext }: { book: Close; onBook: (updated: Close)
                 setLimit(8);
               }}
             >
-              <option value="">{L("All flagged entries", "全部待查流水")}</option>
+              <option value="">{emptyQueue ? L("Entire month’s ledger", "本月全部流水") : L("All flagged entries", "全部待查流水")}</option>
               {(filed.length > 0 || filter === "filed") && (
                 <option value="filed">{L("Saved close filings", "已保存的月结归类")}</option>
               )}

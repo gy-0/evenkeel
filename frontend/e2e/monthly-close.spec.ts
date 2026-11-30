@@ -164,3 +164,22 @@ test("CSV source in Chinese never requests a demo or member close", async ({ pag
   await expect(studio.getByText("模拟流水")).toHaveCount(0);
   expect(calls).toEqual([]);
 });
+
+test("an empty exception queue opens on the whole month's ledger, not a blank page", async ({ page }) => {
+  await page.route("**/api/month-close", (r) => {
+    const body = r.request().postDataJSON();
+    // no pending / unclassified rows at all — nothing to file
+    return r.fulfill({ json: { ...book(body.month), rows: [
+      { date: body.month + "-03", institution: "River Bank", account: "Checking", description: "Groceries",
+        currency: "USD", amount_cents: -4200, bucket: "spend" },
+      { date: body.month + "-10", institution: "River Bank", account: "Checking", description: "Payroll",
+        currency: "USD", amount_cents: 240000, bucket: "income" },
+    ] } });
+  });
+  await page.goto(link);
+  await page.getByRole("button", { name: /Review entries|复核明细/ }).click();
+  // the default filter reads as the whole ledger, and rows are visible without touching anything
+  await expect(page.getByLabel(/Show entries|筛选流水/)).toHaveValue("");
+  await expect(page.getByText("Groceries").first()).toBeVisible();
+  await expect(page.getByText("Payroll").first()).toBeVisible();
+});
