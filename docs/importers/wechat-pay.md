@@ -40,7 +40,7 @@ currency-carrying ledger first, and product integration is a separate decision.
     "expense": {"count": 0, "cents": 0},
     "refund_in": {"count": 0, "cents": 0},
     "refund_out": {"count": 0, "cents": 0},
-    "neutral": {"count": 0, "cents": 0, "kinds": {}, "internal": {}, "reversals": {}},
+    "neutral": {"count": 0, "cents": 0, "kinds": {}, "internal": {}, "own_account": {}, "reversals": {}},
     "net_spending_cents": 0,
     "net_income_cents": 0
   },
@@ -60,9 +60,9 @@ Example values above are placeholders, not a real statement.
 
 Every entry carries `id`, `at`, `date`, `amount_cents` (absolute), `signed_cents`, `currency`, `direction`
 (`in` / `out` / `internal`), `flow` (`income` / `expense` / `refund` / `neutral`), `neutral_kind`, merchant text,
-method, status, category and category source. `flow` is cash direction, not a tax or earnings ruling: a WeChat
-`转账` inflow is an inflow here and still needs the product's own income classification. Raw `交易单号` /
-`商户单号`, the WeChat nickname and the metadata nickname line are never returned.
+method, status, category, category source, `book_direction` and `own_account`. `flow` is cash direction, not a tax
+or earnings ruling: a WeChat `转账` inflow is an inflow here and still needs the product's own income
+classification. Raw `交易单号` / `商户单号`, the WeChat nickname and the metadata nickname line are never returned.
 
 ### Detection
 
@@ -84,8 +84,16 @@ Rows with `收/支 = /` become `flow = neutral` and `signed_cents = 0`. Their ab
 | 零钱提现 / 经营账户提现 / 经营账户充值 / other internal moves | `transfer` |
 
 P2P reversals (`转账-退款`, `微信红包-退款`) are also neutral: the original transfer was a move, so its reversal is
-not spending or income. They appear in `summary.neutral.reversals`, while `summary.neutral.internal` is exactly the
-`/` rows.
+not spending or income. They appear in `summary.neutral.reversals`; own-account rows whose file value was not `/`
+appear in `summary.neutral.own_account`; `summary.neutral.internal` is exactly the rows the file marked `/`.
+
+### Own-account rows
+
+The owner's second WeChat account `哆啦A豆` is in `OWN_ACCOUNT_NAMES`. Any row whose `交易对方` or `商品` contains that
+name is forced to `direction = internal`, `flow = neutral`, `neutral_kind = transfer` — including rows WeChat labels
+as a refund or a credit-card payment. The row keeps `own_account = true`, `category_source = "own_account"` and the
+file's original `收/支` in `book_direction`. `checks` still compare the file's own totals against `book_direction`, so
+moving an own-account inflow out of income does not make the file's reconciliation look broken.
 
 ### Refunds
 
@@ -116,23 +124,55 @@ therefore produces the same ids every time.
 This is a real external-model path in production. It needs a user-facing disclosure that merchant and item text
 (not amounts) is sent to the model provider.
 
+## Settings preview
+
+Settings → Imports contains `frontend/src/components/WechatImport.tsx`. It reads the chosen `.xlsx` as a data URL,
+POSTs it to `/api/import/wechat`, and renders the parsed period, row count, income / spending / refund / neutral
+totals, the file's own check result, neutral kinds, spending categories and the latest transactions. It does not
+write localStorage, sessionStorage, IndexedDB or the member database; a refresh clears the preview. The file input
+and the result panel are covered by `frontend/e2e/wechat-import.spec.ts` with a mocked API response, so the suite
+never reads a real bill.
+
+## Where imported rows should be stored (proposal, not implemented)
+
+The recommended shape is a member-scoped pair of tables, added only after the schema decision:
+
+- `ps_wechat_imports`: `id`, `user_id`, `currency`, `period_start`, `period_end`, `created_at`,
+  `raw_rows`, `summary` (JSON), `checks` (JSON).
+- `ps_wechat_entries`: `id`, `import_id`, `user_id`, `occurred_at`, `amount_cents`, `currency`, `direction`, `flow`,
+  `neutral_kind`, `counterparty`, `item`, `category`, `category_source`, `own_account`, `order_hash`, `created_at`.
+  Unique `(user_id, order_hash)` makes re-imports idempotent; `ON DELETE CASCADE` from the import makes deletion
+  complete.
+
+Suggested routes: `POST /api/me/imports/wechat` (parse + persist), `GET /api/me/imports` (list),
+`GET /api/me/imports/{id}` (entries), `DELETE /api/me/imports/{id}`. Every route is signed-in and scoped to the
+member. A retention policy (for example, keep until deleted) belongs in the same decision.
+
+A faster alternative is one `ps_imports` row with the whole statement JSON. It is less code but makes cross-import
+queries, category totals and deletion less precise. Storing entries in `localStorage` or the existing `ps_prefs`
+JSON is rejected: financial rows would live in a browser or in a preference blob that two devices can overwrite.
+
 ## Tests
 
 ```sh
 cd backend
 .venv/bin/python -m pytest tests/test_wechat_import.py -q
 .venv/bin/python -m pytest -q
+
+cd ../frontend
+npm run build
+npx playwright test e2e/wechat-import.spec.ts
 ```
 
-The fixtures are built in the test file as synthetic xlsx bytes. They cover neutral rows, card payoff, investment,
-refund in/out, P2P reversal, Excel serial conversion, string dates, inline strings, reordered/moved headers,
-duplicate order numbers, existing-id idempotency, model success/cache/failure/invalid category, malformed files and
-the HTTP route.
+The backend fixtures are built in the test file as synthetic xlsx bytes. They cover neutral rows, card payoff,
+investment, refund in/out, P2P reversal, the own-account `哆啦A豆` rule (counterparty, item, refund and card-payment
+variants), Excel serial conversion, string dates, inline strings, reordered/moved headers, duplicate order numbers,
+existing-id idempotency, model success/cache/failure/invalid category, malformed files and the HTTP route.
 
 ## What is still needed to put this in the product
 
-1. **Frontend entry.** Add a minimal `.xlsx` picker; do not rewrite `Welcome.tsx` or `Onboarding.tsx` while the
-   designer owns them. Read the file as base64 and POST it to `/api/import/wechat`.
+1. **Frontend entry.** Done as the Settings → Imports preview. It is intentionally not persisted; the storage
+   proposal above needs a schema decision before rows survive a refresh.
 2. **Persistence and account scope.** The route is currently stateless and public like the CSV route. If imported
    rows are stored, require sign-in, scope them to the member, and define retention/delete behavior.
 3. **CNY in the product ledger.** `overview` and the paycheck engine assume one home currency (USD/CAD). Do not feed

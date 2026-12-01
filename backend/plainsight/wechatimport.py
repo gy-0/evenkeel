@@ -59,6 +59,9 @@ HEADER_ALIASES = {
 REQUIRED = ("time", "counterparty", "direction", "amount", "order")
 NEUTRAL_CATEGORY_KEYS = ("TRANSFER_IN", "TRANSFER_OUT", "INCOME")
 CATEGORY_KEYS = tuple(k for k in money.CATEGORY_NAMES if k not in NEUTRAL_CATEGORY_KEYS)
+# The owner's second WeChat account. Money paid to or from this name is his own money: a wallet transfer or a
+# credit-card self-payment, never income or spending. Add a name here when another own account appears.
+OWN_ACCOUNT_NAMES = ("哆啦A豆",)
 
 
 class WechatImportError(ValueError):
@@ -378,6 +381,12 @@ def _neutral_kind(kind: str) -> str:
     return "transfer"
 
 
+def _own_account(party: str, item: str) -> bool:
+    """True when the counterparty or item names one of the person's own accounts."""
+    text = re.sub(r"\s+", "", f"{party}{item}")
+    return any(re.sub(r"\s+", "", name) in text for name in OWN_ACCOUNT_NAMES)
+
+
 def _flow(direction: str, kind: str) -> str:
     if direction == "internal":
         return "neutral"
@@ -419,13 +428,16 @@ def _parse_meta(lines: list[str]) -> dict:
 
 
 def _checks(declared: dict, rows: list[Entry]) -> dict:
+    def book(entry: Entry) -> str:
+        return entry.book_direction or entry.direction
+
     out: dict = {}
     if declared.get("count") is not None:
         out["count"] = {"declared": declared["count"], "parsed": len(rows), "matches": declared["count"] == len(rows)}
     totals = {
-        "income": sum(e.amount_cents for e in rows if e.direction == "in"),
-        "expense": sum(e.amount_cents for e in rows if e.direction == "out"),
-        "neutral": sum(e.amount_cents for e in rows if e.direction == "internal"),
+        "income": sum(e.amount_cents for e in rows if book(e) == "in"),
+        "expense": sum(e.amount_cents for e in rows if book(e) == "out"),
+        "neutral": sum(e.amount_cents for e in rows if book(e) == "internal"),
     }
     for key in ("income", "expense", "neutral"):
         item = declared.get(key)
@@ -433,8 +445,8 @@ def _checks(declared: dict, rows: list[Entry]) -> dict:
             out[key] = {"declared_cents": item["cents"], "computed_cents": totals[key],
                         "matches": item["cents"] == totals[key]}
             if item.get("count") is not None:
-                count = sum(1 for e in rows if (e.direction == "in" if key == "income" else
-                                               e.direction == "out" if key == "expense" else e.direction == "internal"))
+                count = sum(1 for e in rows if (book(e) == "in" if key == "income" else
+                                               book(e) == "out" if key == "expense" else book(e) == "internal"))
                 out[key]["declared_count"] = item["count"]
                 out[key]["computed_count"] = count
                 out[key]["count_matches"] = item["count"] == count
@@ -489,7 +501,8 @@ def categorize(entries: list[Entry], use_llm: bool = True) -> tuple[list[Entry],
     unknown: dict[str, tuple[str, str]] = {}
     for entry in entries:
         if entry.flow == "neutral":
-            out.append(replace(entry, category="TRANSFER_OUT", category_source="neutral"))
+            out.append(replace(entry, category="TRANSFER_OUT",
+                               category_source="own_account" if entry.own_account else "neutral"))
             continue
         if entry.flow == "income":
             out.append(replace(entry, category="INCOME", category_source="income"))
@@ -567,8 +580,14 @@ def parse(data: bytes, *, seen_ids: set[str] | None = None, use_llm: bool = True
         if when is None or cents is None:
             problems.append(number)
             continue
-        direction = _direction(direction_raw, cents, kind)
-        flow = _flow(direction, kind)
+        book_direction = _direction(direction_raw, cents, kind)
+        own = _own_account(party, item)
+        if own:
+            direction, flow, neutral_kind = "internal", "neutral", "transfer"
+        else:
+            direction = book_direction
+            flow = _flow(direction, kind)
+            neutral_kind = _neutral_kind(kind) if flow == "neutral" else None
         order_id = get("order")
         raw.append(Entry(
             id=_entry_id(order_id, when, kind, party, item, abs(cents), status),
@@ -577,12 +596,14 @@ def parse(data: bytes, *, seen_ids: set[str] | None = None, use_llm: bool = True
             currency="CNY",
             direction=direction,
             flow=flow,
-            neutral_kind=_neutral_kind(kind) if flow == "neutral" else None,
+            neutral_kind=neutral_kind,
             counterparty=party,
             item=item,
             method=get("method"),
             status=status,
             note=note,
+            book_direction=book_direction,
+            own_account=own,
             order_id=order_id,
             merchant_order_id=get("merchant_order"),
         ))

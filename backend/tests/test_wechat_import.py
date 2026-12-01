@@ -159,6 +159,7 @@ def test_neutral_rows_never_enter_income_or_spending():
     assert summary["neutral"]["kinds"]["card_payment"]["cents"] == 10000
     assert summary["neutral"]["kinds"]["transfer"]["cents"] == 5000
     assert summary["neutral"]["internal"] == {"count": 2, "cents": 15000}
+    assert summary["neutral"]["own_account"] == {"count": 0, "cents": 0}
     assert summary["neutral"]["reversals"] == {"count": 0, "cents": 0}
     neutral = [e for e in st.entries if e.flow == "neutral"]
     assert {e.category for e in neutral} == {"TRANSFER_OUT"}
@@ -175,6 +176,71 @@ def test_refunds_are_not_income_and_net_against_spending():
     assert summary["refund_in"]["cents"] == 2000
     assert summary["net_spending_cents"] == 3000
     assert summary["net_income_cents"] == 10000
+
+
+def test_own_account_in_counterparty_is_an_internal_transfer():
+    rows = [row(datetime(2026, 11, 1, 12, 0), kind="转账", party="哆啦A豆", direction="收入", amount="100.00", order="WX501")]
+    st = wi.parse(build_xlsx(rows, meta=[]), use_llm=False)
+    entry = st.entries[0]
+    assert entry.own_account is True
+    assert entry.flow == "neutral" and entry.direction == "internal"
+    assert entry.neutral_kind == "transfer" and entry.category_source == "own_account"
+    assert entry.book_direction == "in" and entry.signed_cents == 0
+    assert st.summary()["income"]["cents"] == 0
+    assert st.summary()["neutral"]["own_account"] == {"count": 1, "cents": 10000}
+
+
+def test_own_account_in_item_beats_card_payment_classification():
+    rows = [
+        row(datetime(2026, 11, 1, 12, 0), kind="信用卡还款", party="中国银行信用卡", item="哆啦A豆 还款",
+            direction="/", amount="200.00", order="WX502"),
+        row(datetime(2026, 11, 2, 12, 0), kind="信用卡还款", party="哆啦A豆", direction="/", amount="300.00", order="WX503"),
+    ]
+    st = wi.parse(build_xlsx(rows, meta=[]), use_llm=False)
+    assert all(e.own_account for e in st.entries)
+    assert all(e.flow == "neutral" and e.neutral_kind == "transfer" for e in st.entries)
+    assert st.summary()["neutral"]["kinds"]["card_payment"]["count"] == 0
+    assert st.summary()["neutral"]["internal"]["count"] == 2
+    assert st.summary()["neutral"]["own_account"]["count"] == 0
+
+
+def test_own_account_refund_stays_neutral_and_does_not_reduce_income():
+    rows = [
+        row(datetime(2026, 11, 1, 12, 0), kind="哆啦A豆-退款", party="哆啦A豆", direction="收入", amount="50.00",
+            order="WX504"),
+    ]
+    st = wi.parse(build_xlsx(rows, meta=[]), use_llm=False)
+    entry = st.entries[0]
+    assert entry.own_account is True
+    assert entry.flow == "neutral" and entry.neutral_kind == "transfer"
+    assert st.summary()["refund_in"]["cents"] == 0
+    assert st.summary()["neutral"]["own_account"] == {"count": 1, "cents": 5000}
+
+
+def test_normal_merchant_is_not_misjudged_as_an_own_account():
+    rows = [row(datetime(2026, 11, 1, 12, 0), party="测试超市", item="食品", amount="20.00", order="WX505")]
+    st = wi.parse(build_xlsx(rows, meta=[]), use_llm=False)
+    entry = st.entries[0]
+    assert entry.own_account is False
+    assert entry.flow == "expense" and st.summary()["expense"]["cents"] == 2000
+
+
+def test_own_account_still_reconciles_with_the_files_own_totals():
+    meta = [
+        "共2笔记录",
+        "收入：1笔 100.00元",
+        "支出：1笔 20.00元",
+        "中性交易：0笔 0.00元",
+    ]
+    rows = [
+        row(datetime(2026, 11, 1, 12, 0), kind="转账", party="哆啦A豆", direction="收入", amount="100.00", order="WX506"),
+        row(datetime(2026, 11, 2, 12, 0), party="测试超市", item="食品", amount="20.00", order="WX507"),
+    ]
+    st = wi.parse(build_xlsx(rows, meta=meta), use_llm=False)
+    assert st.checks["income"]["matches"] is True
+    assert st.checks["expense"]["matches"] is True
+    assert st.checks["neutral"]["matches"] is True
+    assert st.summary()["income"]["cents"] == 0 and st.summary()["neutral"]["own_account"]["cents"] == 10000
 
 
 def test_file_own_counts_and_totals_are_checked():

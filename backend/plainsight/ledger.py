@@ -33,6 +33,9 @@ class Entry:
     note: str = ""
     category: str | None = None
     category_source: str | None = None
+    # What the file's own 收/支 column said, before an own-account rule moved the row to neutral.
+    book_direction: str = ""
+    own_account: bool = False
     # Kept for idempotent dedup only; never sent back in the API response.
     order_id: str = ""
     merchant_order_id: str = ""
@@ -40,6 +43,8 @@ class Entry:
     def __post_init__(self):
         if self.direction not in DIRECTIONS:
             raise ValueError(f"unknown direction {self.direction!r}")
+        if self.book_direction and self.book_direction not in DIRECTIONS:
+            raise ValueError(f"unknown book direction {self.book_direction!r}")
         if self.flow not in FLOWS:
             raise ValueError(f"unknown flow {self.flow!r}")
         if self.amount_cents < 0:
@@ -79,6 +84,8 @@ class Entry:
             "note": self.note,
             "category": self.category,
             "category_source": self.category_source,
+            "book_direction": self.book_direction or self.direction,
+            "own_account": self.own_account,
         }
 
 
@@ -131,7 +138,7 @@ def summarize(entries: list[Entry]) -> dict:
     income, expense = _bucket(), _bucket()
     refund_in, refund_out = _bucket(), _bucket()
     neutral = {"count": 0, "cents": 0, "kinds": {k: _bucket() for k in sorted(NEUTRAL_KINDS)},
-               "internal": _bucket(), "reversals": _bucket()}
+               "internal": _bucket(), "own_account": _bucket(), "reversals": _bucket()}
     for e in entries:
         if e.flow == "income":
             income["count"] += 1
@@ -146,7 +153,8 @@ def summarize(entries: list[Entry]) -> dict:
         elif e.flow == "neutral":
             neutral["count"] += 1
             neutral["cents"] += e.amount_cents
-            target = neutral["internal"] if e.direction == "internal" else neutral["reversals"]
+            book = e.book_direction or e.direction
+            target = neutral["internal"] if book == "internal" else neutral["own_account"] if e.own_account else neutral["reversals"]
             target["count"] += 1
             target["cents"] += e.amount_cents
             if e.neutral_kind in neutral["kinds"]:
