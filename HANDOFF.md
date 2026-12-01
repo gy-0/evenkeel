@@ -46,6 +46,13 @@ expected-value updates caused by the phantom-expense cleanup and were hand-verif
   the close review queue non-empty. Income rows are in the review queue by default (round 16).
 - Never weaken assertions to get green; update values only after hand-verifying them.
 
+## Test backlog: month-rollover sensitivity (2026-12-01)
+
+These are test-fixture/pinning debt, not evidence of a close-export regression. Do not weaken or delete the tests; fix the date pinning or derive expectations from generated data in a dedicated batch.
+
+- Backend on 2026-12-01: `tests/test_me.py::test_hidden_recurring_updates_demo_forecast` and `tests/test_review.py::test_silent_leaks_finds_high_apr_and_price_rises_and_respects_hidden` fail identically before and after the close-export merge because their expectations assume late-November recurring/leak timing.
+- E2E on 2026-12-01: a full local run had 23 failures outside the close surface. A representative 21-spec subset produced the same 11 failures on pre-merge `0aa441e` and merged `eaa7a4f` (cash-sleeve pinned values/rent legend, money-drain, onboarding-progress sample rows, thin ribbon geometry). `account-source` passed solo on both and appears to be a parallel-run flake rather than a product regression.
+
 ## Round 16 (2026-11-30): teardown race fixed across 24 specs; review queue has real substance; income joins review
 
 Live dpl_HwwVi5AqEKfRBMw2kYYYHwmGV7zq. Backend 943 passed; e2e 368/368.
