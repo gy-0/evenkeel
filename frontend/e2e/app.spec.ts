@@ -5,7 +5,7 @@ const openCashPlanning = (page: Page) => page.getByTestId("cash-planning").locat
 
 test("welcome screen offers the demo households", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "All your banks, one ledger." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All your money, in one place." })).toBeVisible();
   await expect(page.getByText("Maya", { exact: false }).first()).toBeVisible();
 });
 
@@ -150,7 +150,7 @@ test("the app is installable as a PWA shell without caching account data", async
   expect(cachedPaths.some((path: string) => path.startsWith("/api/"))).toBe(false);
   await page.context().setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "All your banks, one ledger." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All your money, in one place." })).toBeVisible();
   await page.context().setOffline(false);
 });
 

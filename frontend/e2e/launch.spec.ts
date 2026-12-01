@@ -36,9 +36,9 @@ test("the legal pages name no competitor or AI vendor", async ({ page }) => {
 test("an address that isn't a page says so instead of showing the landing page", async ({ page }) => {
   await page.goto("/this-page-does-not-exist");
   await expect(page.getByRole("heading", { level: 1, name: "There's no page here." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "All your banks, one ledger." })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "All your money, in one place." })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to the start" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "All your banks, one ledger." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "All your money, in one place." })).toBeVisible();
 });
 
 test("the landing page gives a way to reach a person, and quotes nobody anonymous", async ({ page }) => {
@@ -94,7 +94,7 @@ test("banks left in a browser from before accounts were needed are not opened: t
   await page.route("**/api/plaid/remove", (r) => r.fulfill({ json: { removed: true } }));
   await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("plainsight.connections.v1", JSON.stringify(["sealed-old-connection"])); sessionStorage.setItem("seeded", "1"); } });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "All your banks, one ledger." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "All your money, in one place." })).toBeVisible();
   await expect(page.getByText(/1 bank is linked in this browser from before accounts were needed/)).toBeVisible();
   expect(overviewWithConnections).toBe(0);                                    // the sealed connection is never sent to read data
   await page.getByRole("button", { name: "Remove", exact: true }).click();

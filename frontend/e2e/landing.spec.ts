@@ -25,9 +25,9 @@ for (const path of ["/", "/zh"]) {
 test("the old paycheck-smoothing story is gone from the landing page", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("body")).not.toContainText(/paycheck smoothing|pay yourself a paycheck|steady paycheck/i);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All your banks, one ledger.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All your money, in one place.");
   await page.goto("/zh");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("多家银行，一本明细账。");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("所有的钱，都在一处。");
 });
 
 test("the calculator is integer-cent cash − bills − tax − cushion", async ({ page }) => {
@@ -124,8 +124,8 @@ test("the demo CTA opens the Maya demo", async ({ page }) => {
 
 test("link previews describe the new positioning", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle("Plainsight · All your banks, one ledger");
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Plainsight · All your banks, one ledger");
+  await expect(page).toHaveTitle("Plainsight · All your money, in one place");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Plainsight · All your money, in one place");
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/og\.png$/);
   const png = await page.request.get("/og.png");
   expect(png.ok()).toBeTruthy();

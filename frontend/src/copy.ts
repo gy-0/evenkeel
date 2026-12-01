@@ -25,8 +25,8 @@ const en = {
   },
   nav: { how: "How it works", calc: "Calculator", security: "Privacy", pricing: "Pricing", faq: "FAQ", signIn: "Sign in", signOut: "Sign out", connect: "Connect a bank", other: "中文", cards: "Card matcher" },
   hero: {
-    h: "All your banks, one ledger.",
-    sub1: "See each account balance and follow transactions across your connected banks in date order.",
+    h: "All your money, in one place.",
+    sub1: "Every bank, card, loan and investment in one screen — one balance, one transaction list, instead of logging into five bank apps.",
     sub2: "Explore the demo without signing in, or connect your own accounts through Plaid.",
     connect: "Connect your bank", demo: "See a demo", opening: "Opening…",
     meta: ["Free for 2 banks", "Read-only", "US and Canada", "English and 中文"],
@@ -91,7 +91,7 @@ const en = {
     ] as [string, string][],
   },
   demos: { empty: "That file is empty.", big: "That file is over 2 MB. Export at most two years of transactions and try again." },
-  footer: { blurb: "All your banks, one ledger. Read-only, never moves money. Not financial or tax advice.", product: "Product", explore: "Explore", demo: "Demo",
+  footer: { blurb: "All your money, in one place. Read-only, never moves money. Not financial or tax advice.", product: "Product", explore: "Explore", demo: "Demo",
     legal: "Legal", privacy: "Privacy policy", terms: "Terms of use", contact: "Contact" },
 };
 
@@ -117,8 +117,8 @@ const zh: typeof en = {
   },
   nav: { how: "怎么用", calc: "计算器", security: "隐私", pricing: "价格", faq: "常见问题", signIn: "登录", signOut: "退出", connect: "连接银行", other: "EN", cards: "信用卡匹配" },
   hero: {
-    h: "多家银行，一本明细账。",
-    sub1: "各家银行的账户余额分开看，所有已连接账户的交易按日期排在一起。",
+    h: "所有的钱，都在一处。",
+    sub1: "每一家银行、信用卡、贷款和投资，一个余额、一份流水，不用再挨家登录银行的 App。",
     sub2: "不用登录就能体验演示，也可以通过 Plaid 连接自己的账户。",
     connect: "连接我的银行", demo: "看看演示", opening: "正在打开…",
     meta: ["两家银行免费", "只读", "美国和加拿大", "中英双语"],
@@ -183,7 +183,7 @@ const zh: typeof en = {
     ],
   },
   demos: { empty: "这个文件是空的。", big: "文件超过 2 MB，请最多导出两年的交易再试。" },
-  footer: { blurb: "多家银行，一本明细账。只读，从不动你的钱。不提供理财或税务建议。", product: "产品", explore: "探索", demo: "演示",
+  footer: { blurb: "所有的钱，都在一处。只读，从不动你的钱。不提供理财或税务建议。", product: "产品", explore: "探索", demo: "演示",
     legal: "条款", privacy: "隐私政策", terms: "使用条款", contact: "联系我们" },
 };
 

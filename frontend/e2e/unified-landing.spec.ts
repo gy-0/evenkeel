@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("the example keeps each balance and transaction in the bank's currency", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All your banks, one ledger.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All your money, in one place.");
   const preview = page.getByTestId("bank-preview");
   await expect(preview.locator("figcaption")).toContainText("Example statement");
   await expect(preview.locator("dl dd")).toHaveText(["$4,286.50USD", "$8,104.20USD", "C$382.75CAD"]);
@@ -25,7 +25,7 @@ test("the Chinese statement fits a phone and labels demo data in Chinese", async
   await page.setViewportSize({ width: 320, height: 680 });
   await page.goto("/zh");
   const preview = page.getByTestId("bank-preview");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("多家银行，一本明细账。");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("所有的钱，都在一处。");
   await expect(preview.locator("figcaption")).toContainText("示例对账单");
   await preview.getByRole("combobox", { name: "按银行筛选交易" }).selectOption("Ally");
   await expect(preview.getByRole("listitem")).toContainText("储蓄利息");
