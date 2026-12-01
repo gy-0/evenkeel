@@ -61,7 +61,9 @@ NEUTRAL_CATEGORY_KEYS = ("TRANSFER_IN", "TRANSFER_OUT", "INCOME")
 CATEGORY_KEYS = tuple(k for k in money.CATEGORY_NAMES if k not in NEUTRAL_CATEGORY_KEYS)
 # The owner's second WeChat account. Money paid to or from this name is his own money: a wallet transfer or a
 # credit-card self-payment, never income or spending. Add a name here when another own account appears.
-OWN_ACCOUNT_NAMES = ("哆啦A豆",)
+# WeChat masks counterparty names in the exported bill ("哆啦A豆" arrives as "*豆"), so the masked form has to be
+# listed as well; without it the rule never fires on a real export even though the full name is configured.
+OWN_ACCOUNT_NAMES = ("哆啦A豆", "*豆")
 
 
 class WechatImportError(ValueError):

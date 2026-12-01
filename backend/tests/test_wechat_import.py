@@ -217,6 +217,17 @@ def test_own_account_refund_stays_neutral_and_does_not_reduce_income():
     assert st.summary()["neutral"]["own_account"] == {"count": 1, "cents": 5000}
 
 
+def test_masked_own_account_name_in_a_real_export_is_an_internal_transfer():
+    # WeChat masks counterparties in the exported bill: the second account arrives as "*豆", not its full name.
+    rows = [row(datetime(2026, 11, 1, 12, 0), kind="转账", party="*豆", direction="收入", amount="100.00", order="WX507")]
+    st = wi.parse(build_xlsx(rows, meta=[]), use_llm=False)
+    entry = st.entries[0]
+    assert entry.own_account is True
+    assert entry.flow == "neutral" and entry.neutral_kind == "transfer"
+    assert st.summary()["income"]["cents"] == 0
+    assert st.summary()["neutral"]["own_account"] == {"count": 1, "cents": 10000}
+
+
 def test_normal_merchant_is_not_misjudged_as_an_own_account():
     rows = [row(datetime(2026, 11, 1, 12, 0), party="测试超市", item="食品", amount="20.00", order="WX505")]
     st = wi.parse(build_xlsx(rows, meta=[]), use_llm=False)
