@@ -96,8 +96,13 @@ def test_demo_projection_carries_assets(client):
 def test_export_summary_breaks_down_movement_account_by_account(client):
     # The printable archive carries the same proof as the screen: checking and card movement are fully
     # explained by entries, while the investment accounts isolate what the ledger cannot explain.
+    from unittest.mock import patch
+
+    from plainsight import clock
+
     body = {'persona_id': 'maya', 'month': '2026-11'}
-    r = client.post('/api/month-close/export', json=body)
+    with patch.object(clock, 'today', lambda: date(2026, 11, 30)):
+        r = client.post('/api/month-close/export', json=body)
     with ZipFile(io.BytesIO(r.content)) as z:
         sheet = z.read('summary.html').decode()
     assert all(label in sheet for label in ('Account by account', '逐账户', 'Explained by posted entries', '由已入账流水解释', 'Unexplained difference', '未解释差额'))
@@ -141,15 +146,17 @@ def test_close_opening_agrees_with_the_daily_replay_used_everywhere_else(client)
     # end-of-day replay. This caught a real bug where the close read end-of-day on the 1st as the
     # opening, double-counting everything that posted that day.
     from datetime import date
+    from unittest.mock import patch
 
-    from plainsight import households, overview
+    from plainsight import clock, households, overview
 
     as_of = date(2026, 11, 30)
     h = households.build('maya', as_of)
     o = overview.build(h['accounts'], h['transactions'], h['institutions'], h['currency'], h['as_of'])
     nx = o['net_worth']['history']
     nw_delta = nx[-1]['net_cents'] - nx[-2]['net_cents']
-    j = client.post('/api/month-close', json={'persona_id': 'maya', 'month': '2026-11'}).json()
+    with patch.object(clock, 'today', lambda: as_of):
+        j = client.post('/api/month-close', json={'persona_id': 'maya', 'month': '2026-11'}).json()
     row = j['assets']['rows'][0]
     close_delta = row['assets_net_cents'] - row['debt_net_cents']
     assert close_delta == nw_delta
