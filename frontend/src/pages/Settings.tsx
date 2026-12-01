@@ -1,6 +1,7 @@
 import { goPlus } from "@/plus";
 import { BRAND, SUPPORT_EMAIL } from "@/brand";
 import DataCheck from "@/components/DataCheck";
+import WechatImport from "@/components/WechatImport";
 import { useEffect, useState } from "react";
 import { Bell, Check, ChevronRight, Compass, CreditCard, Fingerprint, HandCoins, LogOut, Pencil, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview } from "@/api";
@@ -125,6 +126,13 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
             {onPrivacy && <LinkRow icon={ShieldCheck} onClick={onPrivacy} title={zh ? "隐私与数据" : "Privacy & data"} description={zh ? `${BRAND} 读取什么、保留什么，以及已连接的银行。` : `What ${BRAND} reads, what it keeps, and your linked banks.`} />}
           </Group>
         )}
+
+        <Group
+          title={zh ? "导入" : "Imports"}
+          description={zh ? "把微信支付账单带进来，先核对笔数、收支、退款、中性转账和商户分类。" : "Bring in a WeChat Pay bill and check its rows, income, spending, refunds, neutral moves and merchant categories."}
+        >
+          <WechatImport />
+        </Group>
 
         {m && (
           <Group title={zh ? "规则" : "Rules"} description={zh ? "名称里包含这段文字的交易，过去和以后的都会按规则处理。在任意一笔交易里都能新建规则。" : "Applied to every past and future transaction whose name contains the text. Create one from any transaction."}>

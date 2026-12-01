@@ -52,6 +52,32 @@ export type Txn = {
   income?: boolean;           // money in: whether it counts as income earned (bank filing plus any correction)
   income_override?: boolean;  // the member's own answer, when they confirmed or corrected it
 };
+export type WechatSummaryBucket = { count: number; cents: number };
+export type WechatEntry = {
+  id: string; at: string; date: string; amount_cents: number; signed_cents: number; currency: string;
+  direction: "in" | "out" | "internal"; flow: "income" | "expense" | "refund" | "neutral";
+  neutral_kind: "transfer" | "investment" | "card_payment" | null;
+  counterparty: string; item: string; method: string; status: string; note: string;
+  category: string | null; category_source: string | null; book_direction: "in" | "out" | "internal"; own_account: boolean;
+};
+export type WechatImportResult = {
+  format: "wechat_pay"; currency: string; period: { start: string | null; end: string | null };
+  summary: {
+    rows: number; income: WechatSummaryBucket; expense: WechatSummaryBucket; refund_in: WechatSummaryBucket; refund_out: WechatSummaryBucket;
+    neutral: { count: number; cents: number; kinds: Partial<Record<"transfer" | "investment" | "card_payment", WechatSummaryBucket>>;
+      internal: WechatSummaryBucket; own_account: WechatSummaryBucket; reversals: WechatSummaryBucket };
+    net_spending_cents: number; net_income_cents: number;
+  };
+  declared: Record<string, unknown>;
+  checks: {
+    count?: { declared: number; parsed: number; matches: boolean };
+    income?: { declared_cents: number; computed_cents: number; matches: boolean; declared_count?: number; computed_count?: number; count_matches?: boolean };
+    expense?: { declared_cents: number; computed_cents: number; matches: boolean; declared_count?: number; computed_count?: number; count_matches?: boolean };
+    neutral?: { declared_cents: number; computed_cents: number; matches: boolean; declared_count?: number; computed_count?: number; count_matches?: boolean };
+  };
+  raw_rows: number; skipped: number; duplicates: number; existing_skipped: number;
+  notes: string[]; notes_zh: string[]; entries: WechatEntry[];
+};
 export type Recurring = {
   merchant: string; display_name?: string | null; category: string; category_name: string; cadence: string; amount_cents: number; monthly_cents: number; variable: boolean;
   last_date: string; next_date: string; count: number; account_id: string; kind: "bill" | "subscription" | "tax"; logo?: string | null;

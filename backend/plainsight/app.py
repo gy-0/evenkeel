@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import base64
 import csv
 import io
 import json
@@ -23,6 +24,7 @@ from pydantic import BaseModel, Field
 import uuid
 
 from . import ai, alerts, cards, config, clock, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, store, synthetic, vault
+from . import wechatimport
 
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
@@ -49,7 +51,7 @@ app.include_router(_billing.router)
 
 _WEBHOOK_PATHS = frozenset({"/api/dodo/webhook", "/api/plaid/webhook"})
 # Responses that carry one person's money: a browser, proxy or CDN must never keep a copy.
-_PRIVATE_PATHS = ("/api/me/", "/api/overview", "/api/ask")
+_PRIVATE_PATHS = ("/api/me/", "/api/overview", "/api/ask", "/api/import/")
 
 
 def _private(path: str) -> bool:
@@ -302,6 +304,12 @@ class OverviewRequest(BaseModel):
     def safe_settings(self) -> dict:
         return {"hidden": list(self.hidden), "tax": safe.clean_tax(self.tax), "cushion_months": safe.clean_cushion_months(self.cushion_months),
                 "card_profile": cards.clean_profile(self.card_profile)}
+
+
+class WechatImportRequest(BaseModel):
+    """One WeChat Pay .xlsx as base64. The parser is stateless; nothing is written to disk or a log."""
+    content_base64: str = Field(min_length=1, max_length=wechatimport.MAX_BYTES * 2)
+    existing_ids: list[str] = Field(default_factory=list, max_length=20_000)
 
 
 class TokenRequest(BaseModel):
@@ -605,6 +613,7 @@ def cards_match(req: CardMatchRequest, request: Request):
 
 
 LLM_LIMIT = HourlyLimit(per_key=30, total=600)
+WECHAT_IMPORT_LIMIT = HourlyLimit(per_key=10, total=200)
 
 
 @app.post("/api/ask")
@@ -671,6 +680,28 @@ def build_overview(req: OverviewRequest, limit_key: str = "anon") -> dict | JSON
         return plaid_error(exc)
     except csvimport.CsvError as exc:
         return error(422, "csv_invalid", str(exc), exc.details, zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
+
+
+@app.post("/api/import/wechat")
+def import_wechat(req: WechatImportRequest, request: Request):
+    """Parse one WeChat Pay bill in memory. The response carries normalized rows and the file's own checks only."""
+    if not WECHAT_IMPORT_LIMIT.allow(client_ip(request)):
+        return error(429, "rate_limited", "Too many imports for now. Try again in an hour.",
+                     zh={"message_zh": "导入太频繁了，请一小时后再试。"})
+    text = re.sub(r"\s+", "", req.content_base64 or "")
+    if text.startswith("data:"):
+        text = text.split(",", 1)[1] if "," in text else ""
+    try:
+        data = base64.b64decode(text, validate=True)
+    except (ValueError, TypeError):
+        return error(422, "wechat_invalid", "That file couldn't be read. Upload the .xlsx file WeChat sent you.",
+                     zh={"message_zh": "这个文件读不出来。请上传微信导出的 .xlsx 文件。"})
+    try:
+        statement = wechatimport.parse(data, seen_ids={i[:64] for i in req.existing_ids if i})
+    except wechatimport.WechatImportError as exc:
+        return error(422, "wechat_invalid", str(exc), exc.details,
+                     zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
+    return statement.to_dict()
 
 
 @app.get("/api/merchant")
