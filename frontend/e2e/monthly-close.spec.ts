@@ -2,6 +2,10 @@ import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 
 const link = "/?demo=maya&tab=money/months#close";
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/logo/*", (route) => route.fulfill({ status: 404 }));
+});
 const sheet = {
   posted_count: 3,
   pending_count: 1,

@@ -11,7 +11,7 @@ body{max-width:54rem;margin:1.75rem auto;padding:clamp(1rem,5vw,3.75rem);backgro
 header{border-top:4px solid;padding-top:.75rem}header p:first-child{display:flex;justify-content:space-between;gap:1rem}
 h1,h2,h3,p{margin:.5em 0}h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.16}
 h1{font-size:clamp(2.25rem,6vw,3.35rem);margin:.35em 0}h2{font-size:1.8rem;margin-top:1.5em}h3{font-size:1.1rem}
-.zh{color:#52534d;font-size:.84em;font-weight:400}h1 .zh,h2 .zh{font-family:system-ui,sans-serif}
+.zh{color:#52534d;font-size:.84em;font-weight:400}.langblock{display:block}.zh.langblock{margin-top:.25em}h1 .zh,h2 .zh{font-family:system-ui,sans-serif}
 .tag{border:1.5px solid;padding:.2rem .6rem;font-weight:650;display:inline-block}.meta,footer{font-size:.87rem}
 section{margin:1.5rem 0}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 caption{text-align:left;margin:.7em 0;font-weight:650}th,td{border-bottom:1px solid #bcbcb4;text-align:left;vertical-align:top;padding:.55rem .3rem;overflow-wrap:anywhere}
@@ -21,7 +21,7 @@ footer{border-top:1px solid;padding-top:.75rem;margin-top:2rem}.muted{color:#525
 .printline{display:none}@page{margin:17mm 15mm} @media print{html,body{margin:0;padding:0;max-width:none;background:white;color:black;font-size:10pt}
 section{margin:9pt 0}.newpage{break-before:page}h1,h2,h3,caption,thead{break-after:avoid}tr,.account,.totals,.notes{break-inside:avoid}
 .printline{display:block;position:fixed;top:-11mm;right:0;font-size:8pt;color:#555;border-bottom:1px solid}thead{display:table-header-group}h2{margin-top:.5em}p{orphans:3;widows:3}th,td{padding:4pt}}
-@media(max-width:30rem){body{margin:0}.zh{display:block}.queue{font-size:.85rem}.blank{min-width:2em}}
+@media(max-width:30rem){body{margin:0}.zh{display:block}.queue,.movement{font-size:.85rem}.blank{min-width:2em}}
 '''
 
 
@@ -33,10 +33,19 @@ def bi(en, zh):
     return f'{text(en)} <span class="zh" lang="zh-Hans">{text(zh)}</span>'
 
 
+def bi_paragraphs(en, zh):
+    return f'<span class="langblock">{text(en)}</span><span class="zh langblock" lang="zh-Hans">{text(zh)}</span>'
+
+
 def amount(cents, currency):
     if type(cents) is not int or not currency:
         return '—'
     return text(explain.money(cents, currency, 'cents'))
+
+
+def signed_amount(cents, currency):
+    rendered = amount(cents, currency)
+    return '+'+rendered if type(cents) is int and cents > 0 else rendered
 
 
 SOURCES = {'demo_sample': ('Demo sample', '模拟示例'), 'member_bank': ('Linked bank', '已连接银行'),
@@ -83,12 +92,12 @@ def _movement(p):
     if not mv or not mv.get('rows'):
         return ''
     out = ['<section><h2>'+bi('Asset movement','资产变动')+'</h2>',
-           '<p class="notes">'+bi('Opening and closing balances are reconstructed by replaying visible entries backwards from the balance the bank last reported. They are estimates, never statement values. Residual is what posted income and spending cannot explain: interest, dividends, market movement, fees, or entries missing from this ledger.',
-                                  '期初与期末余额由可见流水自银行最后报告的余额向前回放重建，仅为估算值，绝非对账单数字。残差为已入账收支无法解释的部分：利息、分红、市值波动、手续费或未进账本的流水。')+'</p>']
+           '<p class="notes">'+bi_paragraphs('Opening and closing balances are reconstructed by replaying visible entries backwards from the balance the bank last reported. They are estimates, never statement values. The unexplained difference is what posted income and spending cannot explain: interest, dividends, market movement, fees, or entries missing from this ledger.',
+                                  '期初与期末余额由可见流水自银行最后报告的余额向前回放重建，仅为估算值，绝非对账单数字。未解释差额为已入账收支无法解释的部分：利息、分红、市值波动、手续费或未进账本的流水。')+'</p>']
     for row in mv['rows']:
         curr = row['currency']
         flag = (' <span class="mark">'+bi('· partial: some accounts have no transaction evidence','· 不完整：部分账户无流水佐证')+'</span>') if row.get('partial') else ''
-        out.append(f'<article class="account"><h3>{text(curr)} · {row["accounts"]} '+bi('accounts','个账户')+flag+'</h3><table><tbody>')
+        out.append(f'<article class="account movement"><h3>{text(curr)} · {row["accounts"]} '+bi('accounts','个账户')+flag+'</h3><table><tbody>')
         rows = [
             ('Cash and investments at month start','月初现金与投资','assets_open_cents'),
             ('Cash and investments at month end','月末现金与投资','assets_close_cents'),
@@ -97,14 +106,31 @@ def _movement(p):
             ('Owed at month end','月末欠款','debt_close_cents'),
             ('Net change in what is owed','欠款净变化','debt_net_cents'),
             ('Posted income minus spending','已入账收入减支出','posted_net_cents'),
-            ('Unexplained residual','未解释残差','residual_cents'),
+            ('Unexplained difference','未解释差额','residual_cents'),
         ]
         for en, zh, key in rows:
             v = row[key]
-            out.append(f'<tr><th scope="row">{bi(en,zh)}</th><td class="amount">{amount(v,curr)}</td></tr>')
+            out.append(f'<tr><th scope="row">{bi(en,zh)}</th><td class="amount">{signed_amount(v,curr) if key.endswith(("net_cents","residual_cents")) or key == "posted_net_cents" else amount(v,curr)}</td></tr>')
         out.append('</tbody></table>')
-        out.append('<p class="meta">'+bi('A negative residual means the household owns less than its posted income minus spending implies — interest, fees or market losses left the accounts without a visible entry.',
-                                        '残差为负说明实际拥有少于“收入减支出”的推算——利息、手续费或市值缩水以看不见的条目流出了账户。')+'</p></article>')
+        if row.get('items'):
+            out.append('<table><caption>'+bi('Account by account','逐账户')+'</caption><thead><tr>'
+                       '<th scope="col">'+bi('Account','账户')+'</th>'
+                       '<th scope="col" class="amount">'+bi('Explained by posted entries','由已入账流水解释')+'</th>'
+                       '<th scope="col" class="amount">'+bi('Unexplained difference','未解释差额')+'</th></tr></thead><tbody>')
+            for item in row['items']:
+                entries = item.get('entries_cents')
+                entries = -entries if item.get('owes') and type(entries) is int else entries
+                detail = amount(item.get('open_cents'), curr)+' → '+amount(item.get('close_cents'), curr)
+                if not item.get('has_entries'):
+                    detail += ' · '+bi('no ledger evidence','无流水佐证')
+                out.append(f'<tr><th scope="row">{text(item["name"])}<br><small>{detail}</small></th>'
+                           f'<td class="amount">{signed_amount(entries,curr)}</td>'
+                           f'<td class="amount">{signed_amount(item.get("unexplained_cents"),curr)}</td></tr>')
+            out.append('</tbody></table><p class="meta">'+bi_paragraphs(
+                'Posted entries include transfers and card settlements that moved the account balance. For what you owe, the entries column follows the debt: negative means the debt shrank. The two breakdown columns add to the change from opening to closing balance.',
+                '已入账流水包括真正改变账户余额的转账与信用卡还款。欠款账户中，流水列按欠款方向列示：负值表示欠款减少。两列分解相加等于期初到期末的变化。')+'</p>')
+        out.append('<p class="meta">'+bi_paragraphs('A negative unexplained difference means the household owns less than its posted income minus spending implies — interest, fees or market losses left the accounts without a visible entry.',
+                                        '未解释差额为负说明实际拥有少于“收入减支出”的推算——利息、手续费或市值缩水以看不见的条目流出了账户。')+'</p></article>')
     return ''.join(out)+'</section>'
 
 
@@ -113,8 +139,8 @@ def _queue(p):
     page = "newpage" if flagged else ""
     result = [f'<section class="{page}"><h2>{bi("Entries to check", "待核对流水")}</h2>']
     if not flagged:
-        return ''.join(result) + '<p>' + bi('No visible entries were flagged. Check the statement for missing entries.', '可见流水中没有待核对项，请仍与银行对账单核查遗漏。') + '</p></section>'
-    result += [f'<p>{bi("Check other credits against refunds or reimbursements. Revisit pending entries after they post.","核实其他入账是否为退款或报销；待入账交易请在入账后复查。")}</p>',
+        return ''.join(result) + '<p>' + bi_paragraphs('No visible entries were flagged. Check the statement for missing entries.', '可见流水中没有待核对项，请仍与银行对账单核查遗漏。') + '</p></section>'
+    result += [f'<p>{bi_paragraphs("Check other credits against refunds or reimbursements. Revisit pending entries after they post.","核实其他入账是否为退款或报销；待入账交易请在入账后复查。")}</p>',
                '<table class="queue"><caption>'+bi(f'{len(flagged)} entries', f'{len(flagged)} 笔')+'</caption><thead><tr>']
     for en, zh in [('Entry','流水'),('Check','核对项'),('Signed amount','带符号金额')]:
         result.append('<th scope="col">'+bi(en,zh)+'</th>')
@@ -135,7 +161,7 @@ def _variance_candidates(c, rows):
     leads.sort(key=lambda r: -abs(r['amount_cents']))
     if not leads:
         return ''
-    out = ['<p>'+bi('Ledger entries that may explain part of the difference — leads, not proof:',
+    out = ['<p>'+bi_paragraphs('Ledger entries that may explain part of the difference — leads, not proof:',
                     '流水中有可能解释部分差额的条目——仅是线索，不是证明：')+'</p>',
            '<table class="queue"><thead><tr><th scope="col">'+bi('Entry','流水')+'</th><th scope="col">'+bi('Why flagged','列入原因')+'</th><th scope="col" class="amount">'+bi('Signed amount','带符号金额')+'</th></tr></thead><tbody>']
     for r in leads[:3]:
@@ -148,9 +174,9 @@ def _saved_checks(checks, rows=()):
     if not checks:
         return ''
     out = [f'<section class="newpage"><h2>{bi("Saved closing balances", "已保存的期末余额")}</h2>',
-           '<p class="notes">'+bi('Each reference is a closing balance you entered for one account and date, not a total of the month’s receipts or payments.',
+           '<p class="notes">'+bi_paragraphs('Each reference is a closing balance you entered for one account and date, not a total of the month’s receipts or payments.',
                                  '每笔参考值均为您填写的单个账户在指定日期的期末余额，并非本月收支合计。')+'</p>',
-           '<p>'+bi('Difference = your closing balance minus the reconstructed estimate. A zero difference does not confirm every transaction.',
+           '<p>'+bi_paragraphs('Difference = your closing balance minus the reconstructed estimate. A zero difference does not confirm every transaction.',
                     '差额＝您填写的期末余额减去重建估算值。差额为零不能证明每笔流水均无误。')+'</p>']
     for c in checks:
         curr = c['currency']
@@ -175,9 +201,9 @@ def render(p, account_rows, checks=()):
     label = bi('Synthetic sample', '模拟示例') if demo else bi('Member ledger','会员流水')
     if not demo and any(r['row_source'] == 'member_sandbox' for r in p['rows']):
         label += ' · ' + bi('Includes sandbox data', '含沙盒数据')
-    intro = (bi('Compare account activity over the same dates. Saved closing balances below are references you entered, not bank-verified balances.',
+    intro = (bi_paragraphs('Compare account activity over the same dates. Saved closing balances below are references you entered, not bank-verified balances.',
                 '请核对相同日期范围的账户流水。下方保存的期末余额由您填写，未经银行验证。') if checks else
-             bi('Compare each account with its bank statement for the same dates. This worksheet has no opening or closing balances.',
+             bi_paragraphs('Compare each account with its bank statement for the same dates. This worksheet has no opening or closing balances.',
                 '请逐个账户与相同日期范围的银行对账单核对。本表不提供期初或期末余额。'))
     out = [f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -206,12 +232,12 @@ def render(p, account_rows, checks=()):
     for i,g in enumerate(p['currencies']):
         currency = g['currency']
         out.append(f'<section class="{"newpage" if i else "currency"}"><h2>{text(currency)} · {bi("Activity","流水")}</h2>'+_totals(g))
-        out.append('<p class="meta">'+bi('Transfer and card payment entries show each visible leg, not unique movements.', '转账和还款按可见的收支两端分别列示，不代表独立转账次数。')+'</p>')
+        out.append('<p class="meta">'+bi_paragraphs('Transfer and card payment entries show each visible leg, not unique movements.', '转账和还款按可见的收支两端分别列示，不代表独立转账次数。')+'</p>')
         out.append('<h2>'+bi('Statement comparison','逐户核对')+'</h2>')
         out.extend(_account(a) for a in account_rows if a['currency']==currency)
         out.append('</section>')
     if not p['currencies']:
-        out.append('<p>'+bi('No activity could be totalled for this month. This does not establish a zero balance.', '本月没有可汇总的流水，这不代表账户余额为零。')+'</p>')
+        out.append('<p>'+bi_paragraphs('No activity could be totalled for this month. This does not establish a zero balance.', '本月没有可汇总的流水，这不代表账户余额为零。')+'</p>')
     out.append(_saved_checks(checks, p['rows']))
     out.append(_queue(p))
     out.append(f'<footer>{label} · {bi("Private worksheet","私人工作表")} · v{text(p["version"])}</footer></main></body></html>')
