@@ -86,7 +86,8 @@ export default function MerchantLogo({ name, logo, size = "md", className }: { n
   if (logo && !bad) {
     return (
       <span className={cn(box, "font-semibold ring-1 ring-inset ring-black/[0.06]")} style={{ background: fit?.bg ?? (dark ? `hsl(${hue} 32% 22%)` : `hsl(${hue} 60% 94%)`), color: dark ? `hsl(${hue} 45% 82%)` : `hsl(${hue} 45% 32%)` }} aria-hidden="true">
-        {initial}
+        {/* The monogram is a placeholder: once the favicon is fitted, a letter underneath it shows through its edges. */}
+        {!fit && initial}
         <img src={logo} alt="" loading="lazy" crossOrigin={logo.startsWith("/") ? undefined : "anonymous"}
           className={cn("absolute object-contain transition-opacity duration-300", fit ? "opacity-100" : "opacity-0")}
           style={{ width: `${(fit?.scale ?? 0.62) * 100}%`, height: `${(fit?.scale ?? 0.62) * 100}%` }}

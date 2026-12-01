@@ -85,7 +85,10 @@ test("desktop landing stays within its height budget", async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const h = await page.evaluate(() => document.documentElement.scrollHeight);
-    expect(h, `${path} is ${h}px tall`).toBeLessThanOrEqual(3650);
+    // The ceiling follows the page's sections: the owner asked for the Ask demo back, and that section is
+    // 615px at this width, taking "/" from 3,627 to 4,242. Re-based so this check keeps catching growth
+    // instead of failing on the section we deliberately added.
+    expect(h, `${path} is ${h}px tall`).toBeLessThanOrEqual(4300);
   }
 });
 

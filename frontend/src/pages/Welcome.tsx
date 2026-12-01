@@ -205,9 +205,9 @@ export default function Welcome(p: {
           <div className="mx-auto grid max-w-[1240px] items-center gap-8 px-5 py-12 sm:px-8 lg:grid-cols-[0.86fr_1.14fr] lg:gap-14 lg:py-16">
             <div>
               <p className="section-kicker">Ask {BRAND}</p>
-              <h2 className={cn("mt-4 font-display text-[36px] leading-[1.04] tracking-[-0.035em] sm:text-[46px]", display)}>
+              <h2 className={cn("mt-4 font-display leading-[1.06] tracking-[-0.035em]", display, zh ? "text-[31px] sm:text-[42px]" : "text-[36px] sm:text-[46px]")}>
                 {zh
-                  ? <>不是“我有没有这笔钱？”<span className="block text-muted-foreground">你当然看得到。关键是“该不该花？”</span></>
+                  ? <>不是“有没有这笔钱？”<span className="block text-muted-foreground">关键是“该不该花？”</span></>
                   : <>Not “do I have the money?”<span className="block text-muted-foreground">You can see that. “Should I?”</span></>}
               </h2>
               <p className="mt-5 max-w-[30rem] text-[15.5px] leading-relaxed text-muted-foreground">
@@ -221,7 +221,7 @@ export default function Welcome(p: {
                   : "This isn't a balance screenshot. The conversation below comes from the Maya demo household's own ledger; the answers are calculated, not campaign copy."}
               </p>
             </div>
-            <AskDemo className="mx-auto w-full max-w-[560px]" />
+            <AskDemo zh={zh} className="mx-auto w-full max-w-[560px]" />
           </div>
         </section>
 
