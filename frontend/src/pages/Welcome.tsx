@@ -74,10 +74,10 @@ export default function Welcome(p: {
   const display = zh ? "font-semibold tracking-[-0.01em]" : "tracking-[-0.015em]";
   const hero = zh
     ? {
-        eyebrow: "银行账户只读连接",
-        line1: "今天能花多少，",
-        em: "一眼看清。",
-        sub: "汇总已连接账户，留出账单和安全垫，看清今天能花多少。每项扣除都可以核对。",
+        eyebrow: "每一家银行，都在一处。",
+        line1: "所有的钱，",
+        em: "都在一处。",
+        sub: "每一家银行、信用卡、贷款和投资，汇总在一个屏幕上。一个余额、一份流水，不用再挨家登录银行的 App。",
         connect: c.hero.connect, demo: c.hero.demo, opening: c.hero.opening,
         meta: ["两家银行免费", "通过 Plaid 只读", "美国和加拿大"],
         more: "换一个演示家庭：", csv: "导入 CSV",
@@ -87,10 +87,10 @@ export default function Welcome(p: {
         proofList: ["只读权限，不能转账或付款", "银行密码只交给银行或 Plaid", "随时移除银行，或删除账户"],
       }
     : {
-        eyebrow: "Read-only bank connections",
-        line1: "Know what's",
-        em: "safe to spend.",
-        sub: "See what you can spend after bills and a cash cushion, across your linked accounts. Check the numbers before you decide.",
+        eyebrow: "Every bank. One place.",
+        line1: "All your money,",
+        em: "in one place.",
+        sub: "See every bank, card, loan and investment in one screen. One balance and one transaction list, instead of logging into five different bank apps.",
         connect: c.hero.connect, demo: c.hero.demo, opening: c.hero.opening,
         meta: ["Free for 2 banks", "Read-only via Plaid", "US and Canada"],
         more: "More demo households:", csv: "import a CSV",
@@ -130,7 +130,7 @@ export default function Welcome(p: {
           <div className="hero-ribbon" aria-hidden="true">
             <SilkRibbon palette={DIRECTION} speed={DIRECTION === "nocturne" ? 0.72 : 0.9} tilt={DIRECTION === "spectrum" ? 0.36 : 0.52} />
           </div>
-          <div className="relative z-10 mx-auto max-w-[1240px] px-5 pb-16 pt-12 sm:px-8 sm:pt-16 lg:pb-24 lg:pt-20">
+          <div className="hero-copy relative z-10 mx-auto max-w-[1240px] px-5 pb-16 pt-12 sm:px-8 sm:pt-16 lg:pb-24 lg:pt-20">
             <div className="grid items-center gap-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-10">
               <div className="max-w-[40rem]">
                 <p className="hero-eyebrow">
