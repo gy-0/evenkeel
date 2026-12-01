@@ -1,27 +1,46 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import MonthCloseExcerpt from "@/components/MonthCloseExcerpt";
-import { Check, ChevronDown, EyeOff, Loader2, Lock, ShieldCheck, Trash2, X } from "lucide-react";
+import {
+  Check, ChevronDown, EyeOff, Loader2, Lock, ShieldCheck, Trash2, X,
+} from "lucide-react";
 import { getJson, type ApiError, type Member, type Persona, type PlaidStatus } from "@/api";
 import { BRAND, SUPPORT_EMAIL } from "@/brand";
 import { Brand } from "@/components/Brand";
+import BrandHeroCard from "@/components/BrandHeroCard";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
 import BankStatementPreview from "@/components/BankStatementPreview";
+import SilkRibbon from "@/components/SilkRibbon";
 import { HoverArrow } from "@/components/motion";
 import SafeCalculator from "@/components/FreeTools";
 import { COPY, type Lang } from "@/copy";
 import { setAppLang, getAppLang } from "@/i18n";
+import { isDark } from "@/theme";
 import { cn } from "@/lib/utils";
 
 const DEMO_IDS = ["maya", "diego", "priya", "sam"];
+
+const direction = import.meta.env.VITE_BRAND_DIRECTION;
+const DIRECTION = direction === "nocturne" || direction === "spectrum" ? direction : "aurora";
 const LINE = "border-border";
 
-/** Public entry points and an illustrative, read-only account statement. */
+function subscribeTheme(onChange: () => void) {
+  const query = window.matchMedia("(prefers-color-scheme: dark)");
+  query.addEventListener("change", onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    query.removeEventListener("change", onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+/** Public entry points: a colour-led hero, then proof, then the product story. */
 export default function Welcome(p: {
   linked: number; onResume: () => void; onForget: () => void; personas: Persona[]; plaid: PlaidStatus | null; busy: string | null; error: ApiError | null;
   onDismiss: () => void; onDemo: (id: string) => void; onLink: () => void; onSandbox: (id: string, name: string) => void; onCsv: (t: string) => void;
   member: Member | null; accountsOn: boolean; onPricing: (intent: "checkout" | "interest") => void; onSignIn: () => void; onSignUp: () => void; onSignOut: () => void;
 }) {
+  const useDarkPalette = useSyncExternalStore(subscribeTheme, isDark, () => false);
   const [lang, setLang] = useState<Lang>(getAppLang);
   const c = COPY[lang];
   const zh = lang === "zh";
@@ -48,87 +67,158 @@ export default function Welcome(p: {
     setAppLang(next);
     window.history.replaceState(null, "", next === "zh" ? "/zh" : "/");
   };
-  const display = zh ? "font-semibold tracking-[-0.01em]" : "tracking-[-0.015em]";
   // Plus is only offered for sale when checkout really works; until then the page says so plainly.
   const [plusLive, setPlusLive] = useState(false);
   useEffect(() => { getJson<{ enabled: boolean }>("/api/billing/status").then((b) => setPlusLive(!!b.enabled)).catch(() => {}); }, []);
 
+  const display = zh ? "font-semibold tracking-[-0.01em]" : "tracking-[-0.015em]";
+  const hero = zh
+    ? {
+        eyebrow: "银行账户只读连接",
+        line1: "今天能花多少，",
+        em: "一眼看清。",
+        sub: "汇总已连接账户，留出账单和安全垫，看清今天能花多少。每项扣除都可以核对。",
+        connect: c.hero.connect, demo: c.hero.demo, opening: c.hero.opening,
+        meta: ["两家银行免费", "通过 Plaid 只读", "美国和加拿大"],
+        more: "换一个演示家庭：", csv: "导入 CSV",
+        proofKicker: "账户明细",
+        proofH: "每个数字，都能追回银行流水。",
+        proofP: "连接之后看到的就是这张对账单：按账户列余额，按日期列每一笔，不同货币不硬凑成一个总数。",
+        proofList: ["只读权限，不能转账或付款", "银行密码只交给银行或 Plaid", "随时移除银行，或删除账户"],
+      }
+    : {
+        eyebrow: "Read-only bank connections",
+        line1: "Know what's",
+        em: "safe to spend.",
+        sub: "See what you can spend after bills and a cash cushion, across your linked accounts. Check the numbers before you decide.",
+        connect: c.hero.connect, demo: c.hero.demo, opening: c.hero.opening,
+        meta: ["Free for 2 banks", "Read-only via Plaid", "US and Canada"],
+        more: "More demo households:", csv: "import a CSV",
+        proofKicker: "Account activity",
+        proofH: "Follow the money back to your accounts.",
+        proofP: "Compare balances and filter transactions by bank. Each amount stays in its original currency.",
+        proofList: ["Read-only access. Nothing can move money.", "Your bank login never reaches us.", "Remove a bank or delete your account anytime."],
+      };
+
   return (
-    <div className={cn("min-h-dvh overflow-x-hidden bg-background text-foreground", zh && "lang-zh")}>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-          <a href={zh ? "/zh" : "/"} aria-label={`${BRAND}`}><Brand /></a>
-          <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex">
-            <a href="#product" className="hover:text-foreground">{c.nav.how}</a>
-            <a href={lang === "zh" ? "/zh/cards" : "/cards"} className="hover:text-foreground">{c.nav.cards}</a>
-            <a href="#security" className="hover:text-foreground">{c.nav.security}</a>
-            <a href="#pricing" className="hover:text-foreground">{c.nav.pricing}</a>
-            <a href="#faq" className="hover:text-foreground">{c.nav.faq}</a>
+    <div data-brand={DIRECTION} className={cn("brand-shell min-h-dvh overflow-x-hidden bg-background text-foreground", useDarkPalette && "dark", zh && "lang-zh")}>
+      <header className="sticky top-0 z-50 border-b border-border/70 bg-background/75 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-4 px-5 sm:px-8">
+          <a href={zh ? "/zh" : "/"} aria-label={BRAND}><Brand /></a>
+          <nav className="hidden items-center gap-7 text-[13.5px] font-medium text-muted-foreground md:flex">
+            <a href="#product" className="transition-colors hover:text-foreground">{c.nav.how}</a>
+            <a href={lang === "zh" ? "/zh/cards" : "/cards"} className="transition-colors hover:text-foreground">{c.nav.cards}</a>
+            <a href="#security" className="transition-colors hover:text-foreground">{c.nav.security}</a>
+            <a href="#pricing" className="transition-colors hover:text-foreground">{c.nav.pricing}</a>
+            <a href="#faq" className="transition-colors hover:text-foreground">{c.nav.faq}</a>
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
             <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={switchLang} aria-label={zh ? "Switch to English" : "切换到中文"}>{c.nav.other}</Button>
             {p.accountsOn && (p.member
               ? <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={p.onSignOut}>{c.nav.signOut}</Button>
               : <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={p.onSignIn}>{c.nav.signIn}</Button>)}
-            <Button size="sm" className="hidden h-8 rounded-full px-4 sm:inline-flex" disabled={!!p.busy || !canLink} onClick={p.onLink}>{p.busy ? <Loader2 className="size-3.5 animate-spin" /> : null}{c.nav.connect} {!p.busy && <HoverArrow />}</Button>
+            <Button size="sm" className="hidden h-9 rounded-full px-4 sm:inline-flex" disabled={!!p.busy || !canLink} onClick={p.onLink}>
+              {p.busy ? <Loader2 className="size-3.5 animate-spin" /> : null}{c.nav.connect}{!p.busy && <HoverArrow />}
+            </Button>
           </div>
         </div>
       </header>
 
       <main>
-        <section className="mx-auto max-w-6xl border-x border-border px-5 py-8 sm:px-8 lg:py-12">
-          <div className="grid items-end gap-4 md:grid-cols-[1.05fr_1fr] md:gap-12">
-            <div>
-              <h1 className={cn("text-balance font-display", display, zh ? "text-[38px] !leading-[1.18] sm:text-[60px]" : "text-[clamp(3.6rem,7vw,6rem)] !leading-[0.99]")}>
-                {/* Chinese has no spaces to wrap at, so keep each half of the headline whole. */}
-                {zh ? c.hero.h.split(/(?<=，)/).map((part) => <span key={part} className="inline-block">{part}</span>) : c.hero.h}
-              </h1>
-            </div>
-            <div>
-              <p className="max-w-[34rem] text-[17px] leading-relaxed text-muted-foreground sm:text-[19px]">{c.hero.sub1}</p>
-              <p className="mt-2 max-w-[34rem] text-sm leading-relaxed text-muted-foreground">{c.hero.sub2}</p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                {canLink && <Button size="lg" className="h-11 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>{p.busy ? <><Loader2 className="size-4 animate-spin" />{p.busy}</> : <>{c.hero.connect} <HoverArrow /></>}</Button>}
-                <Button size="lg" variant={canLink ? "outline" : "default"} className={cn("h-11 rounded-full px-6 text-[15px]", canLink && "backdrop-blur")} disabled={!!p.busy} onClick={() => demo()}>
-                  {pendingDemo === "maya" ? <>{c.hero.opening} <Loader2 className="size-4 animate-spin" /></> : <>{c.hero.demo} <HoverArrow /></>}
-                </Button>
-                {!canLink && <Button size="lg" variant="outline" className="h-11 rounded-full px-6 text-[15px] backdrop-blur" disabled onClick={p.onLink}>{c.hero.connect}</Button>}
+        {/* Hero: the ribbon is the brand; the card is the answer. */}
+        <section className="brand-hero relative overflow-hidden">
+          <div className="hero-ribbon" aria-hidden="true">
+            <SilkRibbon palette={DIRECTION} speed={DIRECTION === "nocturne" ? 0.72 : 0.9} tilt={DIRECTION === "spectrum" ? 0.36 : 0.52} />
+          </div>
+          <div className="relative z-10 mx-auto max-w-[1240px] px-5 pb-16 pt-12 sm:px-8 sm:pt-16 lg:pb-24 lg:pt-20">
+            <div className="grid items-center gap-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-10">
+              <div className="max-w-[40rem]">
+                <p className="hero-eyebrow">
+                  <ShieldCheck className="size-3.5 text-brand" aria-hidden="true" />
+                  {hero.eyebrow}
+                </p>
+                <h1 className="hero-h1 mt-6 text-foreground">
+                  {hero.line1}
+                  {!zh && <>{" "}<br /></>}
+                  <span className={DIRECTION === "spectrum" ? "hero-em" : "brand-gradient-text"}>{hero.em}</span>
+                </h1>
+                <p className="mt-6 max-w-[34rem] text-[17px] leading-[1.6] text-muted-foreground sm:text-[18px]">{hero.sub}</p>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  {canLink && (
+                    <Button size="lg" className="brand-cta h-12 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>
+                      {p.busy ? <><Loader2 className="size-4 animate-spin" />{p.busy}</> : <>{hero.connect} <HoverArrow /></>}
+                    </Button>
+                  )}
+                  <Button size="lg" variant={canLink ? "outline" : "default"} className={cn("h-12 rounded-full px-6 text-[15px]", !canLink && "brand-cta")} disabled={!!p.busy} onClick={() => demo()}>
+                    {pendingDemo === "maya" ? <>{hero.opening} <Loader2 className="size-4 animate-spin" /></> : <>{hero.demo} <HoverArrow /></>}
+                  </Button>
+                  {!canLink && <Button size="lg" variant="outline" className="h-12 rounded-full px-6" disabled>{hero.connect}</Button>}
+                </div>
+                {p.plaid && !canLink && <p className="mt-3 text-xs text-muted-foreground">{c.hero.off}</p>}
+
+                <ul className="mt-7 hidden flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium text-muted-foreground sm:flex">
+                  {hero.meta.map((m) => (
+                    <li key={m} className="flex items-center gap-1.5"><Check className="size-3.5 text-brand" strokeWidth={2.6} />{m}</li>
+                  ))}
+                </ul>
+
+                <p className="mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-muted-foreground">
+                  <span>{hero.more}</span>
+                  {demoIds.map((id, i) => (
+                    <span key={id} className="flex items-center gap-1.5">
+                      {i > 0 && <span aria-hidden="true" className="text-border">·</span>}
+                      <button type="button" disabled={!!p.busy} onClick={() => demo(id)}
+                        className="font-semibold text-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:decoration-brand disabled:opacity-60">
+                        {c.hero.names[id] ?? p.personas.find((x) => x.id === id)?.name ?? id}
+                      </button>
+                      {pendingDemo === id && id !== "maya" && <Loader2 className="size-3 animate-spin" />}
+                    </span>
+                  ))}
+                  <span aria-hidden="true" className="text-border">·</span>
+                  <span>{c.hero.or}</span>
+                  <button type="button" disabled={!!p.busy} onClick={() => fileRef.current?.click()} className="font-semibold text-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:decoration-brand disabled:opacity-60">{hero.csv}</button>
+                  <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />
+                </p>
+
+                <div className="mt-5 max-w-lg space-y-3 empty:hidden">
+                  {p.member && <Notice>{c.hero.signedIn(p.member.name)}</Notice>}
+                  {p.busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{p.busy}</p>}
+                  {p.error && <ErrorBanner error={p.error} onDismiss={p.onDismiss} />}
+                  {fileError && <p className="text-sm text-destructive" role="alert">{fileError}</p>}
+                  {p.linked > 0 && (
+                    <Notice action={<span className="flex shrink-0 gap-2"><Button size="sm" disabled={!!p.busy} onClick={p.onResume}>{c.hero.open}</Button><Button size="sm" variant="ghost" disabled={!!p.busy} onClick={p.onForget}>{c.hero.forget}</Button></span>}>{c.hero.linked(p.linked)}</Notice>
+                  )}
+                </div>
               </div>
-              {p.plaid && !canLink && <p className="mt-2 text-xs text-muted-foreground">{c.hero.off}</p>}
+
+              <div className="relative lg:self-end lg:pl-4">
+                <div className="pointer-events-none absolute left-1/2 top-1/2 -z-0 size-[30rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,color-mix(in_oklch,var(--brand)_28%,transparent),transparent_66%)] blur-2xl" aria-hidden="true" />
+                <BrandHeroCard lang={lang} />
+              </div>
             </div>
           </div>
-          <div className="mt-6 md:mt-9"><BankStatementPreview c={c.preview} lang={lang} /></div>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-4">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-                {c.hero.meta.map((m, i) => <span key={m} className="flex items-center gap-2">{i > 0 && <span className="size-1 rounded-full bg-foreground/15" aria-hidden="true" />}{m}</span>)}
-              </p>
-              <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
-                <span>{c.hero.more}</span>
-                {demoIds.map((id, i) => (
-                  <span key={id} className="flex items-center gap-1.5">
-                    {i > 0 && <span aria-hidden="true">·</span>}
-                    <button type="button" disabled={!!p.busy} onClick={() => demo(id)}
-                      className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground disabled:opacity-60">
-                      {c.hero.names[id] ?? p.personas.find((x) => x.id === id)?.name ?? id}
-                    </button>
-                    {pendingDemo === id && id !== "maya" && <Loader2 className="size-3 animate-spin" />}
-                  </span>
+        </section>
+
+        {/* Second screen: the statement is evidence now, not the opening image. */}
+        <section id="proof" className="relative scroll-mt-20">
+          <div className="mx-auto grid max-w-[1240px] items-center gap-8 px-5 py-9 sm:px-8 lg:grid-cols-[0.78fr_1.22fr] lg:gap-16 lg:py-12">
+            <div>
+              <p className="section-kicker">{hero.proofKicker}</p>
+              <h2 className="mt-4 max-w-[24rem] font-display text-[38px] font-normal leading-[1.02] tracking-[-0.045em] sm:text-[42px]">{hero.proofH}</h2>
+              <p className="mt-5 max-w-[28rem] text-[15.5px] leading-relaxed text-muted-foreground">{hero.proofP}</p>
+              <ul className="mt-6 space-y-3">
+                {hero.proofList.map((x) => (
+                  <li key={x} className="flex items-start gap-2.5 text-[14px] text-muted-foreground">
+                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink"><Check className="size-3" strokeWidth={3} /></span>{x}
+                  </li>
                 ))}
-                <span aria-hidden="true">·</span>
-                <span>{c.hero.or}</span>
-                <button type="button" disabled={!!p.busy} onClick={() => fileRef.current?.click()} className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground disabled:opacity-60">{c.hero.csv}</button>
-                <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />
-              </p>
+              </ul>
+            </div>
+            <div className="relative">
+              <div className="pointer-events-none absolute -inset-6 -z-10 rounded-[32px] bg-[radial-gradient(70%_70%_at_80%_20%,color-mix(in_oklch,var(--brand)_16%,transparent),transparent_70%)] blur-xl" aria-hidden="true" />
+              <BankStatementPreview c={c.preview} lang={lang} />
+            </div>
           </div>
-              <div className="mt-5 max-w-lg space-y-3 empty:hidden">
-                {p.member && <Notice>{c.hero.signedIn(p.member.name)}</Notice>}
-                {p.busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{p.busy}</p>}
-                {p.error && <ErrorBanner error={p.error} onDismiss={p.onDismiss} />}
-                {fileError && <p className="text-sm text-destructive" role="alert">{fileError}</p>}
-                {p.linked > 0 && (
-                  <Notice action={<span className="flex shrink-0 gap-2"><Button size="sm" disabled={!!p.busy} onClick={p.onResume}>{c.hero.open}</Button><Button size="sm" variant="ghost" disabled={!!p.busy} onClick={p.onForget}>{c.hero.forget}</Button></span>}>{c.hero.linked(p.linked)}</Notice>
-                )}
-              </div>
         </section>
 
         {/* 2. How it works */}
