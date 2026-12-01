@@ -9,7 +9,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
+    --font-heading: var(--font-display);
     --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Instrument Serif', ui-serif, Georgia, 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', serif;
     --color-sidebar-ring: var(--sidebar-ring);
@@ -26,6 +26,12 @@
     --color-negative: var(--negative);
     --color-warning: var(--warning);
     --color-brand: var(--brand);
+    --color-brand-2: var(--brand-2);
+    --color-brand-3: var(--brand-3);
+    --color-brand-4: var(--brand-4);
+    --color-brand-5: var(--brand-5);
+    --color-brand-soft: var(--brand-soft);
+    --color-brand-ink: var(--brand-ink);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
@@ -58,47 +64,65 @@
 }
 
 :root {
-  --background: oklch(0.982 0.002 80);
-  --foreground: oklch(0.2 0.006 70);
-  --card: #ffffff;
-  --card-foreground: oklch(0.2 0.006 70);
-  --popover: #ffffff;
-  --popover-foreground: oklch(0.2 0.006 70);
-  --primary: oklch(0.2 0.006 70);
-  --primary-foreground: oklch(0.985 0.002 80);
-  --secondary: oklch(0.955 0.003 80);
-  --secondary-foreground: oklch(0.2 0.006 70);
-  --muted: oklch(0.955 0.003 80);
-  --muted-foreground: oklch(0.5 0.008 70);
-  --accent: oklch(0.95 0.003 80);
-  --accent-foreground: oklch(0.2 0.006 70);
-  --destructive: #df1b41;
-  --border: oklch(0.2 0.006 70 / 0.09);
-  --input: oklch(0.2 0.006 70 / 0.14);
-  --ring: oklch(0.2 0.006 70 / 0.35);
-  --chart-1: oklch(0.6 0.15 255);
-  --chart-2: oklch(0.66 0.12 190);
-  --chart-3: oklch(0.6 0.16 295);
-  --chart-4: oklch(0.66 0.15 350);
-  --chart-5: oklch(0.72 0.11 225);
-  --positive: oklch(0.52 0.09 160);
-  --negative: oklch(0.55 0.16 25);
-  --warning: oklch(0.62 0.12 70);
-  --brand: oklch(0.2 0.006 70);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.968 0.003 80);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light;
+  /* Cool porcelain, never warm paper. A blue-violet bias keeps white surfaces on the fintech side of the line. */
+  --background: oklch(0.988 0.004 255);
+  --foreground: oklch(0.185 0.032 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.185 0.032 265);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.185 0.032 265);
+  --primary: oklch(0.505 0.245 286);
+  --primary-foreground: oklch(0.995 0.002 250);
+  --secondary: oklch(0.958 0.012 258);
+  --secondary-foreground: oklch(0.24 0.035 265);
+  --muted: oklch(0.958 0.010 258);
+  --muted-foreground: oklch(0.47 0.025 260);
+  --accent: oklch(0.945 0.030 286);
+  --accent-foreground: oklch(0.42 0.20 286);
+  --destructive: oklch(0.56 0.21 24);
+  --border: oklch(0.22 0.035 265 / 0.10);
+  --input: oklch(0.22 0.035 265 / 0.16);
+  --ring: oklch(0.505 0.245 286 / 0.55);
+  --chart-1: oklch(0.56 0.24 286);
+  --chart-2: oklch(0.72 0.15 205);
+  --chart-3: oklch(0.64 0.23 345);
+  --chart-4: oklch(0.78 0.16 75);
+  --chart-5: oklch(0.68 0.15 165);
+  --positive: oklch(0.55 0.15 164);
+  --negative: oklch(0.56 0.20 24);
+  --warning: oklch(0.66 0.15 70);
+  --brand: oklch(0.505 0.245 286);
+  /* The ribbon palette. Saturated, adjacent hues so the folds stay distinguishable when they blur. */
+  --brand-2: oklch(0.63 0.25 345);
+  --brand-3: oklch(0.75 0.15 205);
+  --brand-4: oklch(0.81 0.16 76);
+  --brand-5: oklch(0.72 0.16 162);
+  --brand-soft: oklch(0.945 0.030 286);
+  --brand-ink: oklch(0.34 0.18 286);
+  --brand-gradient: linear-gradient(105deg, var(--brand) 4%, var(--brand-2) 42%, var(--brand-4) 72%, var(--brand-3) 100%);
+  --radius: 0.875rem;
+  --surface-glass: oklch(1 0 0 / 0.72);
+  --surface-tint: oklch(0.965 0.018 270);
+  --hero-wash: radial-gradient(120% 90% at 78% 8%, oklch(0.90 0.09 300 / 0.55) 0%, transparent 58%),
+    radial-gradient(90% 70% at 100% 30%, oklch(0.92 0.08 210 / 0.45) 0%, transparent 60%),
+    linear-gradient(180deg, oklch(0.99 0.006 255) 0%, oklch(0.985 0.004 255) 100%);
+  --sidebar: oklch(0.972 0.008 258);
+  --sidebar-foreground: oklch(0.22 0.03 265);
+  --sidebar-primary: oklch(0.505 0.245 286);
+  --sidebar-primary-foreground: oklch(0.995 0.002 250);
+  --sidebar-accent: oklch(0.94 0.025 286);
+  --sidebar-accent-foreground: oklch(0.32 0.10 286);
+  --sidebar-border: oklch(0.22 0.035 265 / 0.09);
+  --sidebar-ring: oklch(0.505 0.245 286 / 0.45);
   --font-num: 'Geist Variable', var(--font-sans);
   --ease-out: cubic-bezier(.25, 1, .5, 1);
-  --shadow-float: 0 27px 40px -27px rgba(50, 50, 93, .25), 0 16px 32px -16px rgba(0, 0, 0, .10);
-  --shadow-raise: 0 13px 27px -5px rgba(50, 50, 93, .18), 0 8px 16px -8px rgba(0, 0, 0, .12);
-  --shadow-card: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 1px 2px oklch(0.2 0.006 70 / 0.04), 0 6px 16px -6px oklch(0.2 0.006 70 / 0.08);
+  --motion-fast: 140ms;
+  --motion-base: 260ms;
+  --motion-slow: 680ms;
+  --shadow-float: 0 30px 60px -30px oklch(0.25 0.09 275 / 0.38), 0 18px 40px -24px oklch(0.2 0.05 265 / 0.18);
+  --shadow-raise: 0 16px 34px -12px oklch(0.25 0.09 275 / 0.26), 0 8px 18px -10px oklch(0.2 0.05 265 / 0.14);
+  --shadow-card: 0 0 0 1px oklch(0.22 0.035 265 / 0.055), 0 1px 2px oklch(0.22 0.035 265 / 0.04), 0 14px 34px -18px oklch(0.28 0.08 275 / 0.16);
   --color-emerald-50: oklch(0.975 0.012 162);
   --color-emerald-100: oklch(0.95 0.022 162);
   --color-emerald-200: oklch(0.9 0.04 162);
@@ -116,53 +140,70 @@
   --grp-inv: var(--chart-2);
   --grp-credit: var(--chart-4);
   --grp-loans: var(--negative);
-  --ink: oklch(0.21 0.006 70);
-  --acc: var(--foreground);
-  --acc-deep: oklch(0.21 0.006 70);
-  --acc-soft: oklch(0.94 0.004 80);
-  --acc-ink: var(--foreground);
+  --ink: oklch(0.21 0.03 265);
+  --acc: var(--brand);
+  --acc-deep: oklch(0.44 0.22 286);
+  --acc-soft: oklch(0.945 0.030 286);
+  --acc-ink: oklch(0.30 0.12 286);
 }
 
-/* Dark is the same system turned around: only the values that differ. */
+/* Dark turns the same system around: deep blue-black glass, brighter ribbon, one violet action colour. */
 .dark {
-  --background: oklch(0.155 0.004 70);
-  --foreground: oklch(0.95 0.003 80);
-  --card: oklch(0.195 0.004 70);
-  --card-foreground: oklch(0.95 0.003 80);
-  --popover: oklch(0.21 0.004 70);
-  --popover-foreground: oklch(0.95 0.003 80);
-  --primary: oklch(0.95 0.003 80);
-  --primary-foreground: oklch(0.18 0.005 70);
-  --secondary: oklch(0.24 0.004 70);
-  --secondary-foreground: oklch(0.95 0.003 80);
-  --muted: oklch(0.235 0.004 70);
-  --muted-foreground: oklch(0.7 0.006 75);
-  --accent: oklch(0.25 0.004 70);
-  --accent-foreground: oklch(0.95 0.003 80);
-  --destructive: #ff5c7a;
-  --border: oklch(1 0 0 / 0.08);
-  --input: oklch(1 0 0 / 0.13);
-  --ring: oklch(1 0 0 / 0.3);
-  --chart-1: oklch(0.72 0.13 255);
-  --positive: oklch(0.74 0.09 160);
-  --negative: oklch(0.7 0.14 25);
-  --brand: oklch(0.95 0.003 80);
-  --sidebar: oklch(0.175 0.004 70);
-  --sidebar-foreground: #e7eef7;
-  --sidebar-primary: #34d399;
-  --sidebar-primary-foreground: #0a2540;
-  --sidebar-accent: #16263d;
-  --sidebar-accent-foreground: #e7eef7;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: #34d399;
-  --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 20px -8px oklch(0 0 0 / 0.5);
-  --ink: oklch(0.27 0.005 70);
-  --acc-deep: oklch(0.25 0.004 70);
-  --acc-soft: oklch(0.28 0.004 70);
-  --chart-2: oklch(0.76 0.11 190);
-  --chart-3: oklch(0.72 0.14 295);
-  --chart-4: oklch(0.76 0.13 350);
-  --chart-5: oklch(0.8 0.1 225);}
+  color-scheme: dark;
+  --background: oklch(0.155 0.025 265);
+  --foreground: oklch(0.965 0.006 250);
+  --card: oklch(0.195 0.028 265);
+  --card-foreground: oklch(0.965 0.006 250);
+  --popover: oklch(0.21 0.028 265);
+  --popover-foreground: oklch(0.965 0.006 250);
+  --primary: oklch(0.63 0.22 292);
+  --primary-foreground: oklch(0.995 0.002 250);
+  --secondary: oklch(0.245 0.025 265);
+  --secondary-foreground: oklch(0.965 0.006 250);
+  --muted: oklch(0.235 0.025 265);
+  --muted-foreground: oklch(0.72 0.018 258);
+  --accent: oklch(0.27 0.045 286);
+  --accent-foreground: oklch(0.88 0.06 292);
+  --destructive: oklch(0.68 0.19 22);
+  --border: oklch(1 0 0 / 0.09);
+  --input: oklch(1 0 0 / 0.14);
+  --ring: oklch(0.72 0.17 292 / 0.6);
+  --chart-1: oklch(0.70 0.20 292);
+  --chart-2: oklch(0.78 0.13 205);
+  --chart-3: oklch(0.74 0.19 345);
+  --chart-4: oklch(0.82 0.15 78);
+  --chart-5: oklch(0.76 0.13 165);
+  --positive: oklch(0.76 0.14 164);
+  --negative: oklch(0.70 0.17 24);
+  --warning: oklch(0.80 0.13 75);
+  --brand: oklch(0.66 0.21 292);
+  --brand-2: oklch(0.70 0.22 345);
+  --brand-3: oklch(0.80 0.13 205);
+  --brand-4: oklch(0.84 0.14 78);
+  --brand-5: oklch(0.78 0.14 162);
+  --brand-soft: oklch(0.28 0.07 288);
+  --brand-ink: oklch(0.86 0.08 292);
+  --surface-glass: oklch(0.22 0.03 265 / 0.62);
+  --surface-tint: oklch(0.20 0.03 265);
+  --hero-wash: radial-gradient(110% 90% at 80% 4%, oklch(0.48 0.18 300 / 0.42) 0%, transparent 58%),
+    radial-gradient(80% 70% at 100% 40%, oklch(0.50 0.14 215 / 0.30) 0%, transparent 62%),
+    linear-gradient(180deg, oklch(0.16 0.026 265) 0%, oklch(0.15 0.025 265) 100%);
+  --sidebar: oklch(0.175 0.028 265);
+  --sidebar-foreground: #e9eefb;
+  --sidebar-primary: oklch(0.66 0.21 292);
+  --sidebar-primary-foreground: oklch(0.995 0.002 250);
+  --sidebar-accent: oklch(0.245 0.04 282);
+  --sidebar-accent-foreground: #e9eefb;
+  --sidebar-border: oklch(1 0 0 / 0.08);
+  --sidebar-ring: oklch(0.72 0.17 292 / 0.5);
+  --shadow-float: 0 34px 70px -34px oklch(0.05 0.02 265 / 0.9), 0 18px 40px -24px oklch(0.4 0.16 290 / 0.28);
+  --shadow-raise: 0 18px 38px -14px oklch(0.04 0.02 265 / 0.8), 0 0 0 1px oklch(1 0 0 / 0.04);
+  --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 22px -8px oklch(0 0 0 / 0.55);
+  --ink: oklch(0.22 0.03 265);
+  --acc-deep: oklch(0.35 0.14 288);
+  --acc-soft: oklch(0.27 0.045 286);
+  --acc-ink: oklch(0.86 0.08 292);
+}
 
 
 @layer base {
@@ -181,8 +222,8 @@
     scrollbar-gutter: stable;
     }
   body { overscroll-behavior: none; }
-  ::selection { background: rgba(16,185,129,.24); color: #06243d; }
-  .dark ::selection { background: rgba(52,211,153,.32); color: #ecfeff; }
+  ::selection { background: oklch(0.505 0.245 286 / 0.20); color: oklch(0.22 0.06 286); }
+  .dark ::selection { background: oklch(0.66 0.21 292 / 0.36); color: #f4f2ff; }
   input, textarea, [contenteditable="true"] { caret-color: var(--ring); }
   * { scrollbar-width: thin; scrollbar-color: rgba(91,107,130,.34) transparent; }
   *::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -317,12 +358,12 @@
 .hit-expand { position: relative; }
 .hit-expand::after { content: ""; position: absolute; inset: -8px; }
 
-/* Chinese landing page: Instrument Serif has no Chinese glyphs, so display type uses the system's Chinese sans. */
-.lang-zh .font-display { font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "PingFang SC", serif; letter-spacing: -0.01em; }
+/* Chinese landing page: the Latin display face has no Chinese glyphs, so display type uses the system's Chinese sans. */
+.lang-zh .font-display { font-family: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", var(--font-sans); letter-spacing: -0.02em; }
 .lang-zh .font-display .tnum, .lang-zh .tnum.font-display { font-family: var(--font-display); }
 
-/* Important amounts: Instrument Serif, tall and narrow, everywhere a total matters. */
-@utility figure { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: -0.02em; line-height: 0.95; --font-num: var(--font-display); }
+/* Display figures: Instrument Serif for headline money (pricing, totals), Geist for dense UI numbers. */
+@utility figure { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: -0.025em; line-height: 0.92; --font-num: var(--font-display); }
 
 /* Datelines and section labels: small caps, wide tracking, the way a statement or a well-set report labels things. */
 /* Labels read like a person wrote them: sentence case, normal spacing, quiet colour. (All-caps tracked labels were dropped: they read as template.) */
@@ -332,17 +373,17 @@
 /* the drawn track stays 8px slim, but a transparent border stretches the input's own box to 32px so a thumb
    drag starts from a forgiving touch target — the border is hit-testable yet invisible, unlike a margin,
    which would push the layout apart */
-.range-next { height: 8px; background: linear-gradient(to right, #10b981 var(--fill, 0%), var(--muted) var(--fill, 0%));
+.range-next { height: 8px; background: linear-gradient(to right, var(--brand) var(--fill, 0%), var(--muted) var(--fill, 0%));
   border-block: 12px solid transparent; background-clip: padding-box; box-sizing: content-box; margin-block: -12px; }
 .range-next::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 9999px; background: #fff;
-  border: 0; box-shadow: 0 0 0 1px rgba(10,37,64,.08), 0 4px 10px -2px rgba(10,37,64,.3), inset 0 0 0 6px #10b981; transition: transform .15s; }
+  border: 0; box-shadow: 0 0 0 1px rgba(10,37,64,.08), 0 4px 10px -2px rgba(10,37,64,.3), inset 0 0 0 6px var(--brand); transition: transform .15s; }
 .range-next:active::-webkit-slider-thumb { transform: scale(1.12); }
 .range-next::-moz-range-thumb { width: 24px; height: 24px; border-radius: 9999px; background: #fff; border: 0;
-  box-shadow: 0 0 0 1px rgba(10,37,64,.08), 0 4px 10px -2px rgba(10,37,64,.3), inset 0 0 0 6px #10b981; }
+  box-shadow: 0 0 0 1px rgba(10,37,64,.08), 0 4px 10px -2px rgba(10,37,64,.3), inset 0 0 0 6px var(--brand); }
 
-/* ───────────── The design: ink and paper ─────────────
-   Warm neutral grays (OKLCH, low chroma) carry the interface; near-black ink is the action colour; colour is kept
-   for meaning (money in, money out, a warning) and for Ask's rainbow, the one colourful thing on screen. */
+/* ───────────── The design: colour with a job ─────────────
+   Cool porcelain surfaces carry the interface; the ribbon gradient is the brand; violet carries action;
+   green, red and amber stay reserved for money meaning. */
 /* Tactile buttons (after coss UI): an inset top highlight, a soft drop, a 0.97 press with a strong ease-out. */
 [data-slot=button] { transition: transform 160ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
 [data-slot=button]:active:not(:disabled) { transform: scale(0.97); }
@@ -358,7 +399,7 @@
 .surface { background: var(--card); border-radius: 20px; box-shadow: var(--shadow-card); }
 .ink-btn { background: var(--primary); color: var(--primary-foreground);
   box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 1px 2px oklch(0 0 0 / 0.2), 0 0 0 1px var(--primary); }
-.range-next { background: linear-gradient(to right, var(--foreground) var(--fill, 0%), var(--muted) var(--fill, 0%)); }
+.range-next { background: linear-gradient(to right, var(--brand) var(--fill, 0%), var(--muted) var(--fill, 0%)); }
 .range-next::-webkit-slider-thumb { box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.1), 0 4px 10px -2px oklch(0 0 0 / 0.3); }
 .range-next::-moz-range-thumb { box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.1), 0 4px 10px -2px oklch(0 0 0 / 0.3); }
 [data-slot=button][data-variant=default] { background: var(--primary); color: var(--primary-foreground); }
@@ -393,17 +434,233 @@
   background: var(--card); color: var(--foreground);
   box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 1px 2px oklch(0.2 0.006 70 / 0.1);
 }
-/* Sonner toasts in ink and paper */
+/* Toast elevation */
 [data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 8px 24px -8px oklch(0 0 0 / 0.2) !important; }
 [data-sonner-toast] [data-button] { background: var(--primary) !important; color: var(--primary-foreground) !important; border-radius: 9999px !important; }
-/* ───────── One system: ink on warm paper ─────────
-   Owner decision (2026-11-28): one considered visual system, no accent colours to pick from. Ink carries actions,
-   the selected state and the one number that matters; panels are paper, never colour slabs. Green means money in.
-   Ask's rainbow is the only colourful thing. `--acc*` stay as names for "the emphasis tone" so components keep
-   one vocabulary; they resolve to ink. */
-/* Keyboard focus is always findable: a solid ink outline (>= 3:1 on paper and on ink), not a faint halo. */
+/* ───────── One system: colour with a job ─────────
+   Violet is the action colour; the ribbon palette is the brand; green, red and amber only mean money.
+   `--acc*` keep their names for "the emphasis tone" so components keep one vocabulary. */
+/* Keyboard focus is always findable: a solid foreground outline (>= 3:1 on light and dark surfaces), not a faint halo. */
 :is(a, button, [role=button], [role=tab], [role=switch], [role=checkbox], [role=menuitem], [role=option], summary, [tabindex]):focus-visible {
   outline: 2px solid var(--foreground); outline-offset: 2px; }
 html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-color: #fff; }
 :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible,
 [data-slot=input-group]:focus-within { border-color: var(--foreground); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 14%, transparent); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Brand v2 — Plainsight as a colour system, not a document.
+   One gradient family (violet → magenta → amber → cyan) carries identity;
+   violet carries action; green/red/amber stay semantic. No paper, no grain,
+   no beige. Surfaces are cool porcelain by day and blue-black glass at night.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Three review directions, same skeleton. Aurora is the default in :root. */
+[data-brand="nocturne"] {
+  color-scheme: dark;
+  --background: oklch(0.145 0.022 265);
+  --foreground: oklch(0.968 0.006 250);
+  --card: oklch(0.195 0.028 265);
+  --card-foreground: oklch(0.968 0.006 250);
+  --popover: oklch(0.205 0.028 265);
+  --popover-foreground: oklch(0.968 0.006 250);
+  --primary: oklch(0.68 0.20 292);
+  --primary-foreground: oklch(0.12 0.02 265);
+  --secondary: oklch(0.245 0.026 265);
+  --secondary-foreground: oklch(0.968 0.006 250);
+  --muted: oklch(0.235 0.026 265);
+  --muted-foreground: oklch(0.73 0.018 258);
+  --accent: oklch(0.27 0.05 286);
+  --accent-foreground: oklch(0.90 0.05 292);
+  --border: oklch(1 0 0 / 0.10);
+  --input: oklch(1 0 0 / 0.16);
+  --ring: oklch(0.74 0.16 292 / 0.65);
+  --brand: oklch(0.68 0.20 292);
+  --brand-2: oklch(0.72 0.21 345);
+  --brand-3: oklch(0.82 0.13 205);
+  --brand-4: oklch(0.85 0.14 78);
+  --brand-5: oklch(0.80 0.14 162);
+  --brand-soft: oklch(0.29 0.075 288);
+  --brand-ink: oklch(0.88 0.07 292);
+  --surface-glass: oklch(0.23 0.03 265 / 0.66);
+  --hero-wash: radial-gradient(100% 85% at 74% 0%, oklch(0.48 0.19 300 / 0.50) 0%, transparent 56%),
+    radial-gradient(70% 60% at 100% 38%, oklch(0.52 0.14 210 / 0.28) 0%, transparent 64%),
+    linear-gradient(180deg, oklch(0.155 0.024 265) 0%, oklch(0.14 0.022 265) 100%);
+  --shadow-float: 0 36px 80px -34px oklch(0.02 0.02 265 / 0.95), 0 0 80px -30px oklch(0.55 0.2 300 / 0.35);
+  --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.08), 0 1px 2px oklch(0 0 0 / 0.3), 0 12px 34px -12px oklch(0 0 0 / 0.6);
+}
+[data-brand="nocturne"] .brand-mark { box-shadow: 0 0 0 1px oklch(1 0 0 / 0.12), 0 8px 24px -8px oklch(0.55 0.2 300 / 0.6); }
+[data-brand="nocturne"] .hero-card { background: linear-gradient(165deg, oklch(0.235 0.04 280 / 0.92) 0%, oklch(0.185 0.03 265 / 0.94) 58%, oklch(0.165 0.026 265 / 0.96) 100%); border-color: oklch(1 0 0 / 0.12); backdrop-filter: blur(24px); }
+[data-brand="nocturne"] .hero-card-head { border-color: oklch(1 0 0 / 0.08); }
+[data-brand="nocturne"] .brand-cta[data-slot=button] { color: oklch(0.13 0.02 265); }
+
+[data-brand="spectrum"] {
+  --brand: oklch(0.455 0.235 262);
+  --primary: oklch(0.455 0.235 262);
+  --primary-foreground: oklch(0.99 0.002 250);
+  --brand-2: oklch(0.63 0.21 30);
+  --brand-3: oklch(0.70 0.13 172);
+  --brand-4: oklch(0.83 0.16 84);
+  --brand-5: oklch(0.66 0.17 322);
+  --brand-soft: oklch(0.94 0.035 262);
+  --brand-ink: oklch(0.32 0.16 262);
+  --accent: oklch(0.945 0.025 172);
+  --accent-foreground: oklch(0.34 0.09 172);
+  --chart-1: oklch(0.50 0.23 262);
+  --chart-2: oklch(0.68 0.13 172);
+  --chart-3: oklch(0.62 0.21 30);
+  --chart-4: oklch(0.78 0.16 84);
+  --chart-5: oklch(0.58 0.19 322);
+  --hero-wash: radial-gradient(80% 70% at 88% 4%, oklch(0.93 0.045 84 / 0.55) 0%, transparent 55%),
+    radial-gradient(70% 60% at 100% 46%, oklch(0.93 0.045 30 / 0.38) 0%, transparent 60%),
+    linear-gradient(180deg, oklch(0.988 0.003 255) 0%, oklch(0.988 0.004 255) 100%);
+  --brand-gradient: linear-gradient(105deg, oklch(0.455 0.235 262) 0%, oklch(0.60 0.20 300) 100%);
+}
+[data-brand="spectrum"].dark {
+  --hero-wash: radial-gradient(80% 75% at 82% 16%, oklch(0.33 0.12 265), transparent 72%), var(--background);
+  --brand: oklch(0.77 0.12 262);
+  --primary: var(--brand);
+  --primary-foreground: oklch(0.16 0.025 262);
+  --brand-soft: oklch(0.28 0.065 262);
+  --brand-ink: oklch(0.89 0.06 262);
+}
+[data-brand="spectrum"] .hero-em {
+  background: none; color: var(--brand); padding: 0; margin: 0;
+  text-decoration: underline; text-decoration-color: var(--brand-2);
+  text-decoration-thickness: 0.045em; text-underline-offset: 0.10em;
+  text-decoration-skip-ink: none;
+}
+[data-brand="spectrum"] .hero-card { border-radius: 18px; }
+[data-brand="spectrum"] .hero-ribbon { opacity: .9; }
+
+/* ---- Brand surfaces ---- */
+.brand-shell { background: var(--background); }
+.brand-gradient-text {
+  background: linear-gradient(100deg, var(--brand), color-mix(in oklch, var(--brand-2) 65%, var(--foreground)));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  /* A transparent fill can vanish in forced-colours mode; the fallback below keeps the words readable. */
+  -webkit-text-fill-color: transparent;
+}
+@supports not (background-clip: text) { .brand-gradient-text { color: var(--brand); -webkit-text-fill-color: currentColor; } }
+@media (forced-colors: active) { .brand-gradient-text { color: CanvasText; -webkit-text-fill-color: CanvasText; background: none; } }
+
+.brand-mark { border-radius: 30%; box-shadow: 0 0 0 1px oklch(0.22 0.035 265 / 0.08), 0 6px 18px -8px oklch(0.42 0.2 292 / 0.55); }
+.brand-word { font-family: var(--font-sans); font-weight: 650; letter-spacing: -0.035em; }
+
+.brand-hero { position: relative; isolation: isolate; background: var(--hero-wash); }
+.brand-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image: linear-gradient(to right, oklch(0.22 0.035 265 / 0.045) 1px, transparent 1px);
+  background-size: min(18vw, 240px) 100%;
+  mask-image: linear-gradient(to right, transparent, black 18%, black 82%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 18%, black 82%, transparent);
+}
+.brand-hero::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 32%; z-index: 1; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--background));
+}
+.hero-ribbon {
+  position: absolute; pointer-events: none; top: -4%; right: -4%;
+  width: 65%; height: 57%;
+  mask-image: linear-gradient(180deg, black 85%, transparent), linear-gradient(90deg, transparent, black 15%, black 95%, transparent);
+  mask-composite: intersect;
+}
+.hero-ribbon canvas { display: block; }
+@media (max-width: 1023px) {
+  .hero-ribbon {
+    /* The ribbon keeps the top-right corner and the headline starts below it: on a phone the copy fills the
+       width, so a ribbon at headline height lands on top of the words. Reserve a band instead of the overlap. */
+    top: -4%; right: -10%; width: 62%; height: 180px; opacity: .92;
+    mask-image: linear-gradient(180deg, black 72%, transparent 100%), linear-gradient(90deg, transparent, black 30%);
+    mask-composite: intersect;
+  }
+  .brand-hero .hero-copy { padding-top: 7.5rem; }
+  .brand-hero::before { background-size: 25vw 100%; }
+}
+
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: .5rem;
+  border-radius: 999px; padding: .4rem .72rem;
+  font-size: 12.5px; font-weight: 550; letter-spacing: -0.005em;
+  color: var(--foreground);
+  background: var(--surface-glass);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.6) inset, 0 6px 18px -12px oklch(0.25 0.09 275 / 0.35);
+  backdrop-filter: blur(14px);
+}
+.dark .hero-eyebrow { box-shadow: 0 1px 0 oklch(1 0 0 / 0.06) inset; }
+
+.hero-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(3.9rem, 7.15vw, 6.55rem);
+  line-height: .90;
+  letter-spacing: -0.035em;
+  font-weight: 400;
+  text-wrap: balance;
+}
+@media (max-width: 420px) { .hero-h1 { font-size: clamp(3.15rem, 14.2vw, 3.85rem); letter-spacing: -0.028em; line-height: .94; } }
+
+.brand-cta[data-slot=button] {
+  background: linear-gradient(100deg, var(--primary), color-mix(in oklch, var(--primary) 78%, var(--brand-2)));
+  background-size: 190% 100%;
+  background-position: 8% 50%;
+  color: var(--primary-foreground);
+  border: 0;
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.22) inset, 0 10px 26px -10px oklch(0.42 0.22 292 / 0.65), 0 2px 6px -2px oklch(0.3 0.12 290 / 0.35);
+  transition: background-position var(--motion-slow) var(--ease-out), transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+}
+.brand-cta[data-slot=button]:hover:not(:disabled) { background-position: 92% 50%; background-color: transparent; box-shadow: 0 1px 0 oklch(1 0 0 / 0.24) inset, 0 16px 34px -12px oklch(0.42 0.22 292 / 0.7), 0 3px 10px -3px oklch(0.3 0.12 290 / 0.4); }
+.brand-cta[data-slot=button]:active:not(:disabled) { transform: scale(.975); }
+[data-brand="nocturne"] .brand-cta[data-slot=button] { color: #0c0a16; }
+
+/* ---- The hero product proof ---- */
+.hero-card {
+  position: relative; z-index: 2;
+  border-radius: 26px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  transform: perspective(1400px) rotateY(-2.4deg) rotateX(1.2deg);
+  transform-origin: 60% 50%;
+  transition: transform var(--motion-slow) var(--ease-out), box-shadow var(--motion-slow) var(--ease-out);
+}
+.hero-card-wrap:hover .hero-card { transform: perspective(1400px) rotateY(0deg) rotateX(0deg) translateY(-3px); }
+.hero-card::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(120deg, oklch(1 0 0 / 0.35) 0%, transparent 28%, transparent 70%, oklch(0.55 0.2 300 / 0.10) 100%);
+  mix-blend-mode: soft-light;
+}
+.hero-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); padding: 14px 18px; }
+.hero-card-body { padding: 22px; }
+.hero-amount { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: -0.04em; line-height: .92; }
+.hero-card-wrap { position: relative; z-index: 2; }
+@media (max-width: 1023px) {
+  .hero-card { transform: none; border-radius: 22px; }
+}
+
+/* ---- Rest of the landing page: cards and colour, no newspaper rules ---- */
+.section-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 550; color: var(--brand); }
+.section-kicker::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: var(--brand-gradient); }
+@media (prefers-reduced-motion: reduce) {
+  .hero-card, .hero-card-wrap:hover .hero-card { transform: none; transition: none; }
+  .brand-cta[data-slot=button] { transition: none; }
+}
+
+/* The WebGL ribbon is decoration. If it cannot run, the hero keeps a brand gradient instead of a hole. */
+.silk-fallback canvas { visibility: hidden; }
+.silk-fallback {
+  background:
+    radial-gradient(70% 70% at 72% 28%, var(--brand-2) 0%, transparent 62%),
+    radial-gradient(70% 80% at 92% 58%, var(--brand-3) 0%, transparent 66%),
+    radial-gradient(55% 55% at 58% 76%, var(--brand-4) 0%, transparent 68%);
+  filter: blur(26px) saturate(1.1);
+}
+
+
+/* The statement stays a statement, but its masthead now belongs to the brand rather than to newsprint. */
+[data-brand] [data-testid="bank-preview"] figcaption {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-bottom: 1px solid transparent;
+}
+[data-brand] [data-testid="bank-preview"] { border-color: var(--border); box-shadow: var(--shadow-card); }
