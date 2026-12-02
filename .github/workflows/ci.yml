@@ -38,3 +38,38 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npx playwright test --trace off
+
+  # A push to main that passes every test goes to production; red never ships. Rolling back is still
+  # "redeploy an older SHA" (HANDOFF.md, Deploy). Needs three repository secrets: VERCEL_TOKEN (the owner
+  # creates it at vercel.com/account/tokens), VERCEL_ORG_ID and VERCEL_PROJECT_ID (from .vercel/project.json).
+  # Without the token the job says so and stops, rather than failing the run.
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: production
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Deploy to production
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::warning::Auto-deploy is off: add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID as repository secrets."
+            exit 0
+          fi
+          url=$(npx --yes vercel@56.2.1 deploy --prod --yes --token "$VERCEL_TOKEN")
+          echo "Deployed $GITHUB_SHA to $url"
+      - name: Check the live site
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -fsS https://plainsight.gaoyuan.work/api/health) && echo "$body" | grep -q '"ai":true' && echo "$body" | grep -q '"plaid_env":"production"' && { echo "$body"; exit 0; }
+            sleep 10
+          done
+          echo "::error::/api/health did not report ai:true and plaid_env:production after the deploy"; exit 1
