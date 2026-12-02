@@ -6,12 +6,12 @@ import { ArrowDownRight, ArrowUpRight, ChevronRight, Landmark, Percent, Repeat2,
 import type { Overview, SilentLeak } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MoneyDrain from "@/components/MoneyDrain";
-import { Ring } from "@/components/fx/Ring";
-import { FlowTick } from "@/components/FlowCompare";
+import FlowCompare from "@/components/FlowCompare";
 import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
+import MonthReceipt from "@/components/MonthReceipt";
 import MerchantLogo from "@/components/MerchantLogo";
 import ShareCardDialog from "@/components/ShareCardDialog";
-import { Odometer, Reveal } from "@/components/motion";
+import { Reveal } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { catName, day, money, month } from "@/format";
 import { useAppLang } from "@/i18n";
@@ -39,7 +39,9 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
   const cur = d.currency;
   const rev = d.review;
   const months = rev?.months ?? [];
-  const [period, selectPeriod] = useState(() => place.period ?? months[0]?.month ?? d.as_of.slice(0, 7));
+  // In a month's first three days the current month is nearly empty: open the month just closed, as Today's month card does.
+  const fresh = months[0]?.partial && Number(d.as_of.slice(8, 10)) <= 3 && months[1];
+  const [period, selectPeriod] = useState(() => place.period ?? (fresh ? months[1].month : months[0]?.month) ?? d.as_of.slice(0, 7));
   const [step, selectStep] = useState(() => place.step);
   // Only copy navigation coordinates. Returning to this tab always loads fresh worksheet data.
   useEffect(() => { place.period = period; place.step = step; }, [place, period, step]);
@@ -89,8 +91,6 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
         description={zh ? "核对各账户的月度流水，再查看开支变化。" : "Check the month’s ledger, then look at what changed in your spending."}
       />
 
-      {studio}
-      <h2 className="text-lg font-semibold">{zh ? "收支趋势" : "Spending trends"}</h2>
       {/* Month chips */}
       <div ref={monthFade.ref} className={cn("-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden", monthFade.fadeClass)} role="group" aria-label={zh ? "选择月份" : "Select month"}>
         {months.map((m, idx) => (
@@ -112,33 +112,54 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
         ))}
       </div>
 
-      {/* The month in one figure, with its four quiet facts underneath */}
-      <section aria-label={zh ? `${monthName}概览` : `${monthName} at a glance`} className="surface overflow-hidden">
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-8 sm:p-6">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-              {!active.partial && <span className={cn("size-1.5 rounded-full", active.net_cents >= 0 ? "bg-positive" : "bg-negative")} aria-hidden="true" />}
-              {monthName}{active.partial ? (zh ? " · 本月至今" : " · month to date") : (zh ? " · 已结束" : " · closed month")}
-            </p>
-            {active.partial ? (
-              // Mid-month the honest headline is what has gone out; a net figure before the month's income lands only alarms.
-              <>
-                <p className="figure mt-3 text-[44px] leading-none sm:text-[56px]"><Odometer value={money(active.spending_cents, cur)} /></p>
-                <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-foreground/80">
-                  {zh ? `本月目前已花出。${active.income_cents > 0 ? `已进账 ${money(active.income_cents, cur)}。` : "本月还没有进账，等收入到账后再看结余。"}`
-                    : `Spent so far this month. ${active.income_cents > 0 ? `${money(active.income_cents, cur)} has come in.` : "No income has landed yet, so the month's balance can wait until it does."}`}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="figure mt-3 text-[44px] leading-none sm:text-[56px]">
-                  {active.net_cents >= 0 ? "+" : "−"}<Odometer value={money(Math.abs(active.net_cents), cur)} />
-                </p>
-                <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-foreground/80">{zh ? active.summary_zh ?? active.summary : active.summary}</p>
-              </>
-            )}
+      {/* The month as a receipt, and beside it the shape of where the money went */}
+      <section aria-label={zh ? `${monthName}概览` : `${monthName} at a glance`} className="grid items-start gap-8 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-12">
+        <MonthReceipt m={active} cur={cur} zh={zh} asOf={d.as_of} leaksYearly={rev.leaks.total_yearly_cents} />
+        <div className="min-w-0 space-y-6 lg:pt-4">
+          <div>
+            <p className="text-[13px] text-muted-foreground">{monthName}{active.partial ? (zh ? " · 本月至今" : " · month to date") : ""}</p>
+            <p className="mt-2 max-w-xl text-[17px] leading-relaxed">{active.partial
+              ? (zh ? `本月目前已花出 ${money(active.spending_cents, cur)}。${active.income_cents > 0 ? `已进账 ${money(active.income_cents, cur)}。` : "收入到账后再看结余。"}` : `${money(active.spending_cents, cur)} out so far. ${active.income_cents > 0 ? `${money(active.income_cents, cur)} has come in.` : "The month's balance can wait until income lands."}`)
+              : (zh ? active.summary_zh ?? active.summary : active.summary)}</p>
+            <FlowCompare inCents={active.income_cents} outCents={active.spending_cents} currency={cur} className="mt-4" />
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div>
+            <h2 className="mb-3 text-[15px] font-semibold">{zh ? "每一块钱都去了哪" : "Where every dollar went"}</h2>
+            <div className="relative flex h-5 gap-[3px] overflow-hidden rounded-full bg-muted">
+              <svg width="0" height="0" aria-hidden="true">
+                <defs>
+                  <pattern id="flow-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <rect width="2" height="5" className="fill-foreground/45" />
+                  </pattern>
+                  <pattern id="flow-dots" width="5" height="5" patternUnits="userSpaceOnUse">
+                    <circle cx="1.5" cy="1.5" r="1" className="fill-foreground/25" />
+                  </pattern>
+                </defs>
+              </svg>
+              {flowParts.map((p) => {
+                const w = (p.cents / denom) * 100;
+                const fill = p.key === "flexible" ? "url(#flow-hatch)" : p.key === "tax" ? "url(#flow-dots)" : undefined;
+                return (
+                  <motion.div
+                    key={p.key + active.month}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.55, ease: EASE_OUT }}
+                    style={{ width: `${w}%`, transformOrigin: "left", ...(fill ? { backgroundImage: fill } : {}) }}
+                    className={cn("relative flex h-full items-center rounded-full", fill ? "" : p.color)}
+                    title={`${p.label}: ${money(p.cents, cur)}`}
+                  >
+                    {w >= 8 && <span className={cn("tnum px-1.5 text-[10px] font-semibold leading-none", p.key === "essentials" ? "text-background" : "text-foreground/70")}>{Math.round(w)}%</span>}
+                  </motion.div>
+                );
+              })}
+            </div>
+            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-muted-foreground">
+              {flowParts.map((p) => <li key={p.key} className="flex items-center gap-1.5"><span className={cn("size-2 shrink-0 rounded-[3px]", p.color)} aria-hidden="true" />{p.label}</li>)}
+            </ul>
+            {rev.profile.cushion_months !== null && <p className="tnum mt-3 text-[13px] text-muted-foreground">{zh ? `现金够撑 ${rev.profile.cushion_months} 个月必需开支` : `Cash cushion: ${rev.profile.cushion_months} months of essentials`}</p>}
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" className="h-10 rounded-full px-4 sm:h-9" onClick={() => setShareOpen(true)}>
               <Share2 className="size-3.5" />{zh ? "生成分享卡" : "Share card"}
             </Button>
@@ -147,109 +168,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
             </Button>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-px bg-border pt-px sm:grid-cols-4">
-          <Stat label={zh ? "收入" : "Money in"} value={money(active.income_cents, cur)} bar={<FlowTick side="in" inCents={active.income_cents} outCents={active.spending_cents} />} />
-          <Stat
-            label={zh ? "支出" : "Money out"}
-            value={money(active.spending_cents, cur)}
-            sub={active.spending_delta_cents !== null && !active.partial
-              ? zh
-                ? `比平时${active.spending_delta_cents > 0 ? "多" : "少"} ${money(Math.abs(active.spending_delta_cents), cur)}`
-                : `${active.spending_delta_cents > 0 ? "+" : "−"}${money(Math.abs(active.spending_delta_cents), cur)} vs usual`
-              : undefined}
-            bar={<FlowTick side="out" inCents={active.income_cents} outCents={active.spending_cents} />}
-          />
-          <Stat
-            label={zh ? "储蓄率" : "Savings rate"}
-            value={active.savings_rate !== null ? `${active.savings_rate < 0 ? "−" : ""}${Math.abs(active.savings_rate)}%` : "—"}
-            tone={active.savings_rate !== null ? (active.savings_rate >= 20 ? "good" : active.savings_rate < 0 ? "bad" : undefined) : undefined}
-            visual={active.savings_rate !== null && active.savings_rate > 0 ? (
-              <Ring value={Math.min(1, active.savings_rate / 100)} color="var(--positive)" size={36} stroke={4}>
-                {active.savings_rate}
-              </Ring>
-            ) : undefined}
-            sub={active.savings_rate !== null && active.savings_rate > 0 && active.income_cents > 0
-              ? (zh
-                  ? `每进账 $100 留下 $${Math.round(active.savings_rate)}`
-                  : `of every $100 that came in, $${Math.round(active.savings_rate)} stayed`)
-              : undefined}
-          />
-          <Stat
-            label={zh ? "净资产变化" : "Net worth shift"}
-            value={active.net_worth_delta_cents !== null
-              ? `${active.net_worth_delta_cents >= 0 ? "+" : "−"}${money(Math.abs(active.net_worth_delta_cents), cur)}`
-              : "—"}
-            tone={active.net_worth_delta_cents !== null ? (active.net_worth_delta_cents >= 0 ? "good" : "bad") : undefined}
-          />
-        </dl>
       </section>
-
-      {/* Where every dollar went */}
-      <Reveal as="section">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="text-[15px] font-semibold">{zh ? "每一块钱都去了哪" : "Where every dollar went"}</h2>
-          {rev.profile.cushion_months !== null && (
-            <p className="tnum text-[13px] text-muted-foreground">
-              {zh ? `现金够撑 ${rev.profile.cushion_months} 个月必需开支` : `Cash cushion: ${rev.profile.cushion_months} months of essentials`}
-            </p>
-          )}
-        </div>
-        <div className="surface p-5 sm:p-6">
-          <div className="relative flex h-5 gap-[3px] overflow-hidden rounded-full bg-muted">
-            {/* Ink greys close in value are told apart by texture, not hue: essentials solid, flexible hatched,
-                taxes dotted — the one colour left is kept, because kept is money in. */}
-            <svg width="0" height="0" aria-hidden="true">
-              <defs>
-                <pattern id="flow-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <rect width="2" height="5" className="fill-foreground/45" />
-                </pattern>
-                <pattern id="flow-dots" width="5" height="5" patternUnits="userSpaceOnUse">
-                  <circle cx="1.5" cy="1.5" r="1" className="fill-foreground/25" />
-                </pattern>
-              </defs>
-            </svg>
-            {flowParts.map((p) => {
-              const w = (p.cents / denom) * 100;
-              const fill = p.key === "flexible" ? "url(#flow-hatch)" : p.key === "tax" ? "url(#flow-dots)" : undefined;
-              return (
-                <motion.div
-                  key={p.key + active.month}
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: 0.55, ease: EASE_OUT }}
-                  style={{ width: `${w}%`, transformOrigin: "left", ...(fill ? { backgroundImage: fill } : {}) }}
-                  className={cn("relative flex h-full items-center rounded-full", fill ? "" : p.color)}
-                  title={`${p.label}: ${money(p.cents, cur)}`}
-                >
-                  {w >= 8 && (
-                    <span className={cn("tnum px-1.5 text-[10px] font-semibold leading-none", p.key === "essentials" ? "text-background" : "text-foreground/70")}>
-                      {Math.round(w)}%
-                    </span>
-                  )}
-                </motion.div>
-              );
-            })}
-          </div>
-          <ul className={cn("mt-5 grid gap-x-4 gap-y-5 sm:gap-x-6", flowParts.length === 3 ? "grid-cols-3" : flowParts.length >= 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2")}>
-            {flowParts.map((p) => {
-              const useIncome = active.income_cents >= active.spending_cents && active.income_cents > 0;
-              const pct = Math.round((p.cents / (useIncome ? active.income_cents : denom)) * 100);
-              return (
-                <li key={p.key} className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                    <span className={cn("size-2 shrink-0 rounded-[3px]", p.color)} aria-hidden="true" />
-                    {p.label}
-                  </p>
-                  <p className="tnum mt-1 text-[19px] font-medium leading-tight">{money(p.cents, cur)}</p>
-                  <p className="tnum mt-0.5 text-[12px] text-muted-foreground">
-                    {zh ? `占${useIncome ? "收入" : "支出"}的 ${pct}%` : `${pct}% of ${useIncome ? "income" : "spending"}`}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </Reveal>
 
       {/* Silent leaks */}
       <Reveal delay={60} as="section" className="surface overflow-hidden">
@@ -376,21 +295,11 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
           )}
         </section>
       </Reveal>
+      <section aria-labelledby="close-worksheet" className="space-y-3 border-t pt-8">
+        <h2 id="close-worksheet" className="text-lg font-semibold">{zh ? "对账明细" : "Ledger worksheet"}</h2>
+        {studio}
+      </section>
       <ShareCardDialog open={shareOpen} onOpenChange={setShareOpen} d={d} brief={active} />
-    </div>
-  );
-}
-
-function Stat({ label, value, sub, tone, bar, visual }: { label: string; value: string; sub?: string; tone?: "good" | "bad"; bar?: React.ReactNode; visual?: React.ReactNode }) {
-  return (
-    <div className="min-w-0 bg-card px-5 py-4 sm:px-6">
-      <div className="flex items-start justify-between gap-2">
-        <dt className="text-[13px] text-muted-foreground">{label}</dt>
-        {visual}
-      </div>
-      <dd className={cn("tnum mt-1 text-[19px] font-medium leading-tight", tone === "good" && "text-positive", tone === "bad" && "text-negative")}>{value}</dd>
-      {bar}
-      {sub && <dd className="tnum mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</dd>}
     </div>
   );
 }

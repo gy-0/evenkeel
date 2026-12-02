@@ -1,0 +1,66 @@
+import { expect, test, type Page } from "@playwright/test";
+
+type Brief = { month: string; partial: boolean; income_cents: number; essentials_cents: number; flexible_cents: number; tax_fees_cents: number; net_cents: number; savings_rate: number | null };
+type Overview = { as_of: string; review: { months: Brief[] } };
+
+/** Opens Maya's months with the demo's "today" moved to `day` of its latest month, so the test never depends on the calendar. */
+async function openMonths(page: Page, day: number, lang = "en"): Promise<Overview> {
+  let data: Overview | null = null;
+  await page.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const d = (await response.json()) as Overview;
+    d.review.months[0].partial = true;
+    d.as_of = `${d.review.months[0].month}-${String(day).padStart(2, "0")}`;
+    data = d;
+    await route.fulfill({ response, json: d });
+  });
+  await page.addInitScript((l) => localStorage.setItem("plainsight.lang", l), lang);
+  await page.goto("/?demo=maya&tab=money/months");
+  await page.keyboard.press("Escape").catch(() => {});
+  await expect(page.getByTestId("month-receipt")).toBeVisible();
+  return data!;
+}
+
+test.use({ reducedMotion: "reduce" });
+
+test("the receipt adds up: money in, minus each line out, is what was kept", async ({ page }) => {
+  const d = await openMonths(page, 2);
+  const receipt = page.getByTestId("month-receipt");
+  const cents = async (k: string) => Number(await receipt.locator(`[data-line="${k}"]`).getAttribute("data-cents"));
+  const lines = await receipt.locator("[data-cents]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-line"), Number(e.getAttribute("data-cents"))] as const));
+  const kept = await cents("kept");
+  const flows = lines.filter(([k]) => k !== "kept").reduce((n, [, c]) => n + c, 0);
+  expect(flows).toBe(kept);
+  const m = d.review.months[1];
+  expect(kept).toBe(m.net_cents);
+  expect(await cents("income")).toBe(m.income_cents);
+});
+
+test("in a month's first three days the receipt is last month's; later it is this month's, so far", async ({ page }) => {
+  const early = await openMonths(page, 3);
+  await expect(page.getByRole("button", { pressed: true }).filter({ hasText: /\d{4}/ })).not.toContainText("so far");
+  await expect(page.getByTestId("month-receipt")).toHaveAttribute("aria-label", new RegExp(monthName(early.review.months[1].month)));
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await openMonths(page, 15);
+  await expect(page.getByTestId("month-receipt")).toContainText("so far");
+  await expect(page.getByTestId("month-receipt").locator('[data-line="spent"]')).toBeVisible();
+});
+
+test.describe("phone, Chinese", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  test("the receipt fits the screen and speaks Chinese", async ({ page }) => {
+    await openMonths(page, 2, "zh");
+    const receipt = page.getByTestId("month-receipt");
+    await expect(receipt).toContainText("收入");
+    await expect(receipt).toContainText("存下");
+    const box = (await receipt.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+});
+
+function monthName(ym: string) {
+  const [y, m] = ym.split("-").map(Number);
+  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1] + " " + y;
+}

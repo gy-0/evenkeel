@@ -91,20 +91,3 @@ export default function FlowCompare({ inCents, outCents, currency, compact = fal
     </div>
   );
 }
-
-/** One row of the pair at the shared scale — for grid cells (monthly stats) that keep their own figures.
- *  The length is proportional to max(in, out) across the pair, so the two cells read as one comparison. */
-export function FlowTick({ side, inCents, outCents }: { side: "in" | "out"; inCents: number; outCents: number }) {
-  const cents = side === "in" ? inCents : outCents;
-  const scale = Math.max(inCents, outCents, 1);
-  if (!(cents > 0) || !(scale > 0)) return null;
-  const pct = Math.max(2, (cents / scale) * 100);
-  return (
-    <span className="mt-1 block h-[5px] w-full max-w-28 overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
-      <span
-        className={side === "in" ? "block h-full rounded-full bg-[var(--positive)]" : "block h-full rounded-full bg-foreground/70"}
-        style={{ width: pct + "%" }}
-      />
-    </span>
-  );
-}
