@@ -68,7 +68,12 @@ def test_duplicate_bank_connect_removes_leaked_plaid_item(client, monkeypatch):
     assert len(removed) == 1
 
 
-def test_hidden_recurring_updates_demo_forecast(client):
+def test_hidden_recurring_updates_demo_forecast(client, monkeypatch):
+    # Pinned mid-month so Maya's rent is still ahead inside the forecast window; just after the 1st it has already
+    # been paid and hiding it can't move the low point.
+    from datetime import date
+    from plainsight import clock
+    monkeypatch.setattr(clock, "today", lambda: date(2026, 11, 20))
     base = client.post("/api/overview", json={"source": "demo", "persona_id": "maya"}).json()
     rent = next(u for u in base["upcoming"] if u["amount_cents"] >= 100_000)
     k = f"{rent['account_id']}|{rent['merchant']}"

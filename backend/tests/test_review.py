@@ -19,7 +19,9 @@ def test_monthly_review_is_deterministic_and_balanced():
 
 
 def test_silent_leaks_finds_high_apr_and_price_rises_and_respects_hidden():
-    h = households.build("maya")
+    # Pinned mid-month: Maya's synthetic price rise is generated relative to "today", and on the first days of a
+    # month it falls outside the recurring detector's comparison window, so an unpinned run fails every month-start.
+    h = households.build("maya", as_of=date(2026, 11, 20))
     o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
     leaks = o["review"]["leaks"]
     kinds = {it["kind"] for it in leaks["items"]}
