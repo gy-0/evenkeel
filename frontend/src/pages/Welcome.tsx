@@ -213,10 +213,10 @@ export default function Welcome(p: {
               <p className="flex items-center gap-2.5 text-sm font-medium text-white/80">
                 <span className={cn("ai-orb size-5", askEnergy > 0.5 && "is-thinking")} aria-hidden="true" />Ask {BRAND}
               </p>
-              <h2 className={cn("mt-5 font-display leading-[1.02] tracking-[-0.035em] text-white", display, zh ? "text-[30px] sm:text-[46px] lg:text-[44px] xl:text-[50px]" : "text-[42px] sm:text-[58px]")}>
+              <h2 className={cn("mt-5 font-display leading-[1.02] tracking-[-0.035em] text-white", display, zh ? "text-[30px] sm:text-[46px] lg:text-[44px] xl:text-[50px]" : "text-[40px] sm:text-[52px] lg:text-[48px] xl:text-[54px]")}>
                 {zh
-                  ? <>不是“有没有这笔钱？”<span className="mt-1 block"><span className="text-white/45">关键是</span><span className="ask-should">“该不该花？”</span></span></>
-                  : <>Not “do I have the money?”<span className="mt-1 block"><span className="text-white/45">You can see that. </span><span className="ask-should">“Should I?”</span></span></>}
+                  ? <>不是“有没有这笔钱？”<span className="mt-1 block"><span className="text-white/45">关键是</span><span className="ask-should whitespace-nowrap">“该不该花？”</span></span></>
+                  : <>Not “do I have the money?”<span className="mt-1 block"><span className="text-white/45">You can see that. </span><span className="ask-should whitespace-nowrap">“Should I?”</span></span></>}
               </h2>
               <p className="mt-6 max-w-[30rem] text-[16.5px] leading-relaxed text-white/75">
                 {zh
