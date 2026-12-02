@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
 
 test("the net worth scale is a length, not a stack", async ({ page }) => {
-  // Maya's household: assets ~$149k against debts ~$15k. The scale must render the net worth as the
-  // uneaten stretch — boundary tick present, label aligned, and debts visibly consuming the right end.
+  // The scale renders the net worth as the uneaten stretch of assets. Balances move with the demo's day,
+  // so the label is checked against the server's own net worth rather than a constant.
+  let net = 0;
+  await page.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    net = d.net_worth.net_cents;
+    await route.fulfill({ response, json: d });
+  });
   await page.goto("/?demo=maya&tab=money/accounts");
   const scale = page.getByTestId("networth-scale");
   await expect(scale).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByTestId("networth-gap")).toContainText("$134,");
+  expect(net).toBeGreaterThan(0);
+  await expect(page.getByTestId("networth-gap")).toContainText("$" + Math.floor(net / 100).toLocaleString("en-US"));
 });

@@ -27,7 +27,7 @@ test("each pick shows its card face and the disclosure is said once", async ({ p
   const n = await tiles.count();
   expect(n).toBeGreaterThan(0);
   await expect(picks.locator("[data-card] [data-card-face]")).toHaveCount(n);
-  await expect(picks.getByText(/earns nothing from any application today/)).toHaveCount(1);
+  await expect(picks.getByTestId("referral-disclosure")).toHaveCount(1);
 });
 
 test("the referral disclosure is said once, and no card is tagged Partner while none pays", async ({ page }) => {
@@ -59,7 +59,7 @@ test("a partner card the server lists first carries the Partner tag, and the bes
   await page.goto("/?demo=maya&tab=plan/now");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15000 });
-  const rows = picks.locator("ul.surface > li");
+  const rows = picks.locator("ul > li[data-card]");
   await expect(rows.first().getByTestId("partner-tag")).toHaveText("Partner");
   await expect(rows.first().getByTestId(`card-value-${partnerId}`)).toBeVisible();
   await expect(picks.getByTestId("partner-tag")).toHaveCount(1);
