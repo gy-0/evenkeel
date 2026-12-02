@@ -1,4 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowDownRight, ArrowUpRight, Maximize2 } from "lucide-react";
+import { Odometer } from "@/components/motion";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { day, money } from "@/format";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +76,8 @@ export default function NetWorthChart({ points, cur, zh, range, onRange, onScrub
             e.preventDefault();
             const i = at ?? shown.length - 1;
             pick(Math.min(shown.length - 1, Math.max(0, i + (e.key === "ArrowLeft" ? -1 : 1))));
-          } else if (e.key === "Escape") pick(null);
+          } else if (e.key === "Home" || e.key === "End") { e.preventDefault(); pick(e.key === "Home" ? 0 : shown.length - 1); }
+          else if (e.key === "Escape") pick(null);
         }}
         onBlur={() => pick(null)}
       >
@@ -108,5 +112,63 @@ export default function NetWorthChart({ points, cur, zh, range, onRange, onScrub
         </div>
       </div>
     </div>
+  );
+}
+
+/** The change over a range, from the series' own first and last day (or the scrubbed day). */
+export function NetChange({ from, to, cur, zh, note, testId }: { from: number; to: number; cur: string; zh: boolean; note: string; testId?: string }) {
+  const delta = to - from, pct = from > 0 ? Math.round((delta / from) * 1000) / 10 : null;
+  return <p className="flex flex-wrap items-center gap-x-2 text-sm" data-testid={testId}>
+    <span className={"tnum inline-flex items-center gap-1 font-semibold " + (delta >= 0 ? "text-positive" : "text-destructive")}>
+      {delta >= 0 ? <ArrowUpRight className="size-4" aria-hidden="true" /> : <ArrowDownRight className="size-4" aria-hidden="true" />}
+      <span className="sr-only">{delta >= 0 ? (zh ? "增加" : "Up") : (zh ? "减少" : "Down")} </span>{money(Math.abs(delta), cur, true)}{pct !== null && ` (${Math.abs(pct)}%)`}</span>
+    <span className="text-muted-foreground">{note}</span></p>;
+}
+
+/** A small trend in the corner of Today. It is a glance, not a trading screen; tapping it opens the full curve. */
+export function NetWorthSpark({ points, range, zh, onOpen, mini = false }: { points: NetPoint[]; range: RangeKey; zh: boolean; onOpen: () => void; mini?: boolean }) {
+  const shown = sliceRange(points, range);
+  const W = 300, H = 64;
+  const vals = shown.map((p) => p.net_cents), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const d = vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * W).toFixed(1)},${(3 + (1 - (v - lo) / span) * (H - 6)).toFixed(1)}`).join("");
+  const up = vals[vals.length - 1] >= vals[0];
+  const label = zh ? `${rangeLabel(range, true)}净资产走势，点按查看详情` : `Net worth over the ${rangeLabel(range, false)}; open the full chart`;
+  const line = <path d={d} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pathLength={1} className="nw-line" />;
+  // On a phone the trend rides beside the change line: a glance, one tap to the full chart.
+  if (mini) return (
+    <button type="button" onClick={onOpen} data-testid="net-worth-spark-mini" aria-label={label}
+      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-card px-2 py-1.5 shadow-[var(--shadow-card)]">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("h-7 w-20 overflow-visible", up ? "text-positive" : "text-destructive")} aria-hidden="true">{line}</svg>
+      <Maximize2 className="size-3 text-muted-foreground" aria-hidden="true" />
+    </button>
+  );
+  return (
+    <button type="button" onClick={onOpen} data-testid="net-worth-spark"
+      aria-label={label}
+      className="group w-full rounded-xl bg-card p-3 text-left shadow-[var(--shadow-card)] motion-safe:transition-shadow hover:shadow-[var(--shadow-card),0_6px_20px_-8px_oklch(0.22_0.035_265/0.18)]">
+      <span className="flex items-center justify-between text-xs text-muted-foreground"><span>{zh ? "走势 · " : "Trend · "}{rangeLabel(range, zh)}</span>
+        <Maximize2 className="size-3.5 opacity-60 group-hover:opacity-100" aria-hidden="true" /></span>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("mt-2 h-12 w-full overflow-visible", up ? "text-positive" : "text-destructive")} aria-hidden="true">{line}</svg>
+    </button>
+  );
+}
+
+/** The full curve, on demand: the figure follows the pointer, and the range can be changed. */
+export function NetWorthDialog({ open, onOpenChange, points, cur, zh, range, onRange }: {
+  open: boolean; onOpenChange: (o: boolean) => void; points: NetPoint[]; cur: string; zh: boolean; range: RangeKey; onRange: (r: RangeKey) => void;
+}) {
+  const [scrub, setScrub] = useState<NetPoint | null>(null);
+  const shown = sliceRange(points, range);
+  const at = scrub ?? shown[shown.length - 1];
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="gap-3 p-5 sm:max-w-3xl sm:p-6" data-testid="net-worth-dialog">
+        <DialogTitle className="font-sans text-sm font-medium text-muted-foreground">{zh ? "净资产走势" : "Net worth over time"}</DialogTitle>
+        <DialogDescription className="sr-only">{zh ? "在曲线上移动可查看任意一天的净资产。" : "Move along the curve to see net worth on any day."}</DialogDescription>
+        <p className="figure text-5xl leading-none tracking-tight sm:text-6xl" data-testid="net-worth-dialog-amount"><Odometer value={money(at.net_cents, cur, true)} instant={!!scrub} /></p>
+        <NetChange from={shown[0].net_cents} to={at.net_cents} cur={cur} zh={zh} note={scrub ? (zh ? `截至 ${day(scrub.date)}` : `as of ${day(scrub.date)}`) : rangeLabel(range, zh)} testId="net-worth-dialog-change" />
+        <div className="mt-2"><NetWorthChart points={points} cur={cur} zh={zh} range={range} onRange={onRange} onScrub={setScrub} /></div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -9,7 +9,7 @@ async function openMaya(page: Page, path = "/?demo=maya&tab=home"): Promise<Over
   await page.goto(path);
   const d = (await (await res).json()) as Overview;
   await page.keyboard.press("Escape").catch(() => {});
-  await expect(page.getByTestId("net-worth-chart")).toBeVisible();
+  await expect(page.getByTestId("net-change")).toBeVisible();
   return d;
 }
 
@@ -23,21 +23,36 @@ test("the change beside net worth is the daily series' own first and last day, p
   const year = daily.slice(-366);
   await expect(change).toContainText(usd(Math.abs(year[year.length - 1].net_cents - year[0].net_cents)));
   await expect(change).toContainText("past year");
-  await page.getByRole("button", { name: "1M", exact: true }).click();
+  // The range is picked in the full chart, and Today's change follows it.
+  await page.getByTestId("net-worth-spark").click();
+  await page.getByTestId("net-worth-dialog").getByRole("button", { name: "1M", exact: true }).click();
+  await page.keyboard.press("Escape");
   const month = daily.slice(-31);
   await expect(change).toContainText(usd(Math.abs(month[month.length - 1].net_cents - month[0].net_cents)));
   await expect(change).toContainText("past month");
 });
 
-test("running a pointer along the curve shows that day's net worth, and letting go returns to today", async ({ page }) => {
+test("the trend is a small card on Today; the full curve opens on demand and follows the pointer", async ({ page }) => {
   const d = await openMaya(page);
-  const box = (await page.getByTestId("net-worth-chart").getByRole("img").boundingBox())!;
-  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  const spark = (await page.getByTestId("net-worth-spark").boundingBox())!;
+  expect(spark.height).toBeLessThan(130);
+  await page.getByTestId("net-worth-spark").click();
+  const dialog = page.getByTestId("net-worth-dialog");
+  const chart = dialog.getByRole("img");
+  // Keyboard: Home is the range's first day, exactly.
+  await chart.focus();
+  await page.keyboard.press("Home");
   const first = d.net_worth.daily.slice(-366)[0];
-  await expect(page.getByTestId("position-amount")).toHaveText(usd(first.net_cents));
-  await expect(page.getByTestId("net-change")).toContainText("as of");
-  await page.mouse.move(box.x + box.width / 2, box.y - 200);
+  await expect(page.getByTestId("net-worth-dialog-amount")).toHaveText(usd(first.net_cents));
+  await expect(page.getByTestId("net-worth-dialog-change")).toContainText("as of");
   await expect(page.getByTestId("position-amount")).toHaveText(usd(d.net_worth.net_cents));
+  await page.keyboard.press("End");
+  await expect(page.getByTestId("net-worth-dialog-amount")).toHaveText(usd(d.net_worth.net_cents));
+  // Pointer: a day in the middle shows that day's figure, which is one of the series' own values.
+  await chart.hover({ position: { x: 200, y: 40 } });
+  await expect(page.getByTestId("net-worth-dialog-change")).toContainText("as of");
+  const shown = await page.getByTestId("net-worth-dialog-amount").innerText();
+  expect(d.net_worth.daily.map((p) => usd(p.net_cents))).toContain(shown);
 });
 
 test("the bank strip measures assets only: one segment per bank holding cash or investments", async ({ page }) => {
@@ -51,6 +66,7 @@ test.describe("phone, Chinese", () => {
   test("range buttons stay on one line and nothing scrolls sideways", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
     await openMaya(page);
+    await page.getByTestId("net-worth-spark-mini").click();
     for (const b of await page.getByRole("group", { name: "时间范围" }).getByRole("button").all()) {
       const h = (await b.boundingBox())!.height;
       expect(h).toBeLessThan(40);

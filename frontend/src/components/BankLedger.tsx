@@ -1,11 +1,11 @@
 import { bankTotals, coverage, coverageText, hasBalance, txnAmount } from "@/lib/balanceCoverage";
-import { ArrowDownRight, ArrowUpRight, ChevronRight, CreditCard, TrendingUp, Wallet } from "lucide-react";
+import { ChevronRight, CreditCard, TrendingUp, Wallet } from "lucide-react";
 import { useState } from "react";
 import type { Account, Overview } from "@/api";
 import type { Tab } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import CategoryIcon from "@/components/CategoryIcon";
-import NetWorthChart, { rangeLabel, sliceRange, type NetPoint, type RangeKey } from "@/components/NetWorthChart";
+import { NetChange, NetWorthDialog, NetWorthSpark, rangeLabel, sliceRange, type RangeKey } from "@/components/NetWorthChart";
 import { HoverArrow, Odometer } from "@/components/motion";
 import { catName, day, money } from "@/format";
 import { txnName } from "@/lib/zh";
@@ -23,7 +23,7 @@ function bankTiming(d: Overview, banks: Overview["institutions"], zh: boolean) {
   return (banks.length === 1 ? (zh ? "上次同步：" : "Last bank sync: ") : (zh ? "最早的银行同步：" : "Oldest bank sync: ")) + date;
 }
 function ListHeading({ title, action, go }: { title: string; action: string; go: () => void }) {
-  return <div className="mb-1 flex items-center justify-between gap-2"><h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+  return <div className="flex items-center justify-between gap-2 sm:mb-1"><h2 className="text-xl font-semibold tracking-tight">{title}</h2>
     <button type="button" onClick={go} className="group inline-flex min-h-11 items-center gap-1.5 rounded text-sm font-medium text-muted-foreground hover:text-foreground">{action}<HoverArrow className="size-2.5" /></button></div>;
 }
 const dayLabel = (iso: string, today: string, zh: boolean) => {
@@ -40,7 +40,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
   const bankId = (a: Account) => a.institution_id ?? (banks.length === 1 ? banks[0].id : undefined);
   const bankName = (name: string) => csv && zh ? "CSV 导入" : name;
   const { assets_cents: assets, liabilities_cents: debts, net_cents: net } = d.net_worth;
-  const recent = [...d.transactions].sort((a,b) => b.date.localeCompare(a.date)).slice(0,6);
+  const recent = [...d.transactions].sort((a,b) => b.date.localeCompare(a.date)).slice(0,5);
   const days = recent.reduce<[string, typeof recent][]>((out, t) => { const last = out[out.length - 1]; if (last?.[0] === t.date) last[1].push(t); else out.push([t.date, [t]]); return out; }, []);
   const accountMap = new Map(d.accounts.map(a => [a.id, a]));
   const other = d.accounts.some(a => a.currency === cur && a.group === "other");
@@ -48,13 +48,9 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
   // The curve and the change beside the figure are both the backend's daily series, read as is.
   const series = d.net_worth.daily ?? [];
   const [range, setRange] = useState<RangeKey>("1y");
-  const [scrub, setScrub] = useState<NetPoint | null>(null);
+  const [chartOpen, setChartOpen] = useState(false);
   const inRange = sliceRange(series, range);
   const showCurve = !unknown && inRange.length >= 8;
-  const from = inRange[0]?.net_cents, to = scrub?.net_cents ?? inRange[inRange.length - 1]?.net_cents;
-  const delta = showCurve ? to - from : null;
-  const pct = delta !== null && from > 0 ? Math.round((delta / from) * 1000) / 10 : null;
-  const figure = scrub ? scrub.net_cents : net;
 
   // Each bank's share of the assets held (cash and investments; debts are not holdings), for the strip above the list: its own colour, its own length.
   const held = banks.map(i => ({ i, cents: d.accounts.filter(a => bankId(a) === i.id && (a.group === "cash" || a.group === "investments") && a.currency === cur && hasBalance(a) && (a.balance_cents ?? 0) > 0)
@@ -68,25 +64,28 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       {unknown ? <div className="mt-2"><p className="font-display text-3xl">{zh ? "暂无余额" : "Balances unavailable"}</p>
         <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p></div> :
       <>
-        <p data-testid="position-amount" className="figure mt-1 break-words text-[clamp(3rem,10vw,5.75rem)] leading-[1.02] tracking-tight"><Odometer value={money(figure,cur,true)} instant={!!scrub} /></p>
-        {delta !== null && <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm" data-testid="net-change">
-          <span className={"tnum inline-flex items-center gap-1 font-semibold " + (delta >= 0 ? "text-positive" : "text-destructive")}>
-            {delta >= 0 ? <ArrowUpRight className="size-4" aria-hidden="true" /> : <ArrowDownRight className="size-4" aria-hidden="true" />}
-            <span className="sr-only">{delta >= 0 ? (zh ? "增加" : "Up") : (zh ? "减少" : "Down")} </span>{money(Math.abs(delta),cur,true)}{pct !== null && ` (${Math.abs(pct)}%)`}</span>
-          <span className="text-muted-foreground">{scrub ? (zh ? `截至 ${day(scrub.date)}` : `as of ${day(scrub.date)}`) : rangeLabel(range, zh)}</span></p>}
-        <p className="mt-1 text-xs text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : csv ? (zh ? "按导入余额计算" : "From imported balances") : (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p>
-        {showCurve && <div className="mt-3 sm:mt-7"><NetWorthChart points={series} cur={cur} zh={zh} range={range} onRange={setRange} onScrub={setScrub} /></div>}
-        <dl className="mt-4 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-3">{([[zh ? "现金" : "Cash", d.cash.balance_cents, Wallet], [zh ? "资产" : "Assets", assets, TrendingUp], [zh ? "负债" : "Liabilities", debts, CreditCard]] as const).map(([label,cents,Icon]) =>
+        <div className="mt-1 grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,280px)] lg:gap-10">
+          <div className="min-w-0">
+            <p data-testid="position-amount" className="figure break-words text-[clamp(3rem,10vw,5.75rem)] leading-[1.02] tracking-tight"><Odometer value={money(net,cur,true)} /></p>
+            <div className="mt-2 flex items-center justify-between gap-3"><div className="min-w-0">
+            {showCurve && <NetChange from={inRange[0].net_cents} to={inRange[inRange.length - 1].net_cents} cur={cur} zh={zh} note={rangeLabel(range, zh)} testId="net-change" />}
+            <p className="mt-1 text-xs text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : csv ? (zh ? "按导入余额计算" : "From imported balances") : (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p></div>
+            {showCurve && <div className="sm:hidden"><NetWorthSpark mini points={series} range={range} zh={zh} onOpen={() => setChartOpen(true)} /></div>}</div>
+          </div>
+          {showCurve && <div className="hidden sm:block"><NetWorthSpark points={series} range={range} zh={zh} onOpen={() => setChartOpen(true)} /></div>}
+        </div>
+        {showCurve && <NetWorthDialog open={chartOpen} onOpenChange={setChartOpen} points={series} cur={cur} zh={zh} range={range} onRange={setRange} />}
+        <dl className="mt-3 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-3">{([[zh ? "现金" : "Cash", d.cash.balance_cents, Wallet], [zh ? "资产" : "Assets", assets, TrendingUp], [zh ? "负债" : "Liabilities", debts, CreditCard]] as const).map(([label,cents,Icon]) =>
           <div key={label} className="min-w-0 rounded-xl bg-card px-2.5 py-2 shadow-[var(--shadow-card)] sm:p-4"><dt className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm"><Icon className="size-3.5 shrink-0" aria-hidden="true" />{label}</dt><dd className="tnum mt-1 break-words text-[13px] font-semibold tracking-tight sm:text-xl">{money(typeof cents === "number" ? cents : null,cur,true)}</dd></div>)}</dl>
       </>}
-      <p className="mt-3 text-xs text-muted-foreground sm:mt-4" data-testid="bank-timing">{bankTiming(d,banks,zh)}{d.source.kind === "account" && banks.length > 0 && <> · <a className="inline-block py-1 font-medium text-foreground underline underline-offset-4" href="#ledger-banks" onClick={e => { e.preventDefault(); document.getElementById("ledger-banks")?.focus(); }}>{zh ? "查看各家机构" : "View institutions"}</a></>}</p>
+      <p className="mt-2 text-xs text-muted-foreground sm:mt-4" data-testid="bank-timing">{bankTiming(d,banks,zh)}{d.source.kind === "account" && banks.length > 0 && <> · <a className="inline-block py-1 font-medium text-foreground underline underline-offset-4" href="#ledger-banks" onClick={e => { e.preventDefault(); document.getElementById("ledger-banks")?.focus(); }}>{zh ? "查看各家机构" : "View institutions"}</a></>}</p>
       {!unknown && missing.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{zh ? "合计不含：" : "Total excludes: "}{missing.join(zh ? "、" : ", ")}</p>}
       {other && <p className="mt-2 text-sm text-muted-foreground">{zh ? "未分类的账户不计入净资产。" : "Unclassified accounts are excluded from net worth."}</p>}
     </section>
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,.75fr)] lg:gap-12">
       <section data-testid="home-recent"><ListHeading title={zh ? "最近交易" : "Recent transactions"} action={zh ? "所有交易" : "All activity"} go={() => onTab("money/transactions")} />
         <ul>{days.map(([date, txns]) => <li key={date}>
-          <h3 className="pb-0.5 pt-2 text-xs sm:pb-1 sm:pt-3 font-medium text-muted-foreground"><time dateTime={date}>{dayLabel(date, d.as_of, zh)}</time></h3>
+          <h3 className="pt-1.5 text-xs sm:pb-1 sm:pt-3 font-medium text-muted-foreground"><time dateTime={date}>{dayLabel(date, d.as_of, zh)}</time></h3>
           <ul className="divide-y">{txns.map(t => {
           const a = accountMap.get(t.account_id), bank = a && banks.find(i => i.id === bankId(a));
           // The account name usually already carries its bank ("Total Checking" under Chase); repeat it only when it does not.
@@ -103,7 +102,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
         })}</ul></li>)}</ul>{!recent.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无交易记录。" : "No transactions yet."}</p>}
       </section>
       <section id="ledger-banks" tabIndex={-1} aria-label={zh ? "金融机构" : "Institutions"} className="scroll-mt-16 outline-none" data-testid="home-institutions"><ListHeading title={csv ? (zh ? "导入账户" : "Imported account") : (zh ? "金融机构" : "Institutions")} action={zh ? "所有账户" : "All accounts"} go={() => onTab("money/accounts")} />
-        {held.length > 1 && heldTotal > 0 && <div className="mb-2 mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true" data-testid="bank-strip">
+        {held.length > 1 && heldTotal > 0 && <div className="mb-1.5 mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true" data-testid="bank-strip">
           {held.map(({ i, cents }) => <span key={i.id} className="bank-seg h-full rounded-full" style={{ flexGrow: cents, background: i.color ?? "var(--muted-foreground)" }} />)}</div>}
         <ul className="divide-y">{banks.map(i => {
           const accounts = d.accounts.filter(a => bankId(a) === i.id);
