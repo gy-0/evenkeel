@@ -54,14 +54,10 @@
 }
 .story-title {
   margin: 0;
-  font-size: clamp(2.5rem, 4.3vw, 4.4rem);
-  font-weight: 400;
-  line-height: 0.98;
-  letter-spacing: -0.03em;
+  font-size: clamp(2rem, 1.45rem + 1.7vw, 2.75rem); /* the landing's one section tier (index.css type-section) */
   text-wrap: balance;
   color: var(--story-ink);
 }
-.story-title.is-zh { font-size: clamp(2.1rem, 3.5vw, 3.5rem); line-height: 1.12; letter-spacing: -0.02em; }
 .story-body {
   margin: 22px 0 0;
   max-width: 38ch;
@@ -220,8 +216,6 @@
   .story__panel { align-items: flex-end; padding: 0 22px calc(28px + 3svh); }
   .story__copy { width: 100%; }
   .story-eyebrow { margin-bottom: 10px; font-size: 12px; }
-  .story-title { font-size: clamp(2rem, 9vw, 2.6rem); }
-  .story-title.is-zh { font-size: clamp(1.75rem, 7.6vw, 2.2rem); }
   .story-body { margin-top: 12px; font-size: 15px; line-height: 1.55; }
 }
 

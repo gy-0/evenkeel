@@ -15,7 +15,7 @@ test("a section heading is the same size and weight on Today, Months and Account
   const today = await look(page, "Recent transactions");
   const institutions = await look(page, "Institutions");
   await page.goto("/?demo=maya&tab=money/months");
-  const months = await look(page, "Spending trends");
+  const months = await look(page, "Biggest category swings");
   await page.goto("/?demo=maya&tab=money/accounts");
   const accounts = await look(page, /^Accounts$/);
   const all = [today, institutions, months, accounts];
@@ -32,7 +32,7 @@ test("the landing page has one section-heading tier", async ({ page }) => {
   expect(new Set(sizes).size, sizes.join(", ")).toBe(1);
   await page.setViewportSize({ width: 375, height: 812 });
   const phone = await page.locator("main section h2").evaluateAll((els) => els.filter((e) => !e.closest("[data-testid=bank-preview]")).map((e) => getComputedStyle(e).fontSize));
-  expect(new Set(phone).size).toBe(1);
+  expect(new Set(phone).size, phone.join(", ")).toBe(1);
   expect(parseFloat(phone[0])).toBeLessThan(parseFloat(sizes[0]));
 });
 

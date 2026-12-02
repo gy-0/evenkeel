@@ -300,7 +300,7 @@ function Copy({ panel, lang }: { panel: Panel; lang: Lang }) {
   return (
     <>
       <p className="story-eyebrow">{panel.eyebrow}</p>
-      <h2 id={`${panel.id}-title`} className={cn("story-title font-display", lang === "zh" && "is-zh")}>{panel.title}</h2>
+      <h2 id={`${panel.id}-title`} className={cn("story-title font-display type-section", lang === "zh" && "font-semibold")}>{panel.title}</h2>
       <p className="story-body">{panel.body}</p>
     </>
   );

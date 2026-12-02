@@ -140,15 +140,15 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
                 const fill = p.key === "flexible" ? "url(#flow-hatch)" : p.key === "tax" ? "url(#flow-dots)" : undefined;
                 return (
                   <motion.div
-                    key={p.key + active.month}
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.55, ease: EASE_OUT }}
-                    style={{ width: `${w}%`, transformOrigin: "left", ...(fill ? { backgroundImage: fill } : {}) }}
+                    key={p.key}
+                    initial={false}
+                    animate={{ width: `${w}%` }}
+                    transition={{ duration: 0.3, ease: EASE_OUT }}
+                    style={fill ? { backgroundImage: fill } : undefined}
                     className={cn("relative flex h-full items-center rounded-full", fill ? "" : p.color)}
                     title={`${p.label}: ${money(p.cents, cur)}`}
                   >
-                    {w >= 8 && <span className={cn("tnum px-1.5 text-[10px] font-semibold leading-none", p.key === "essentials" ? "text-background" : "text-foreground/70")}>{Math.round(w)}%</span>}
+                    {w >= 8 && <span className={cn("tnum px-2 text-xs font-semibold leading-none", p.key === "essentials" ? "text-background" : "text-foreground/75")}>{Math.round(w)}%</span>}
                   </motion.div>
                 );
               })}
