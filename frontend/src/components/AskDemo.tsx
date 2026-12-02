@@ -158,7 +158,7 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className, nig
             <motion.div key={`${i}-${zh}`} className="space-y-4" exit={{ opacity: 0, y: -8, transition: { duration: 0.25 } }}>
               {asked && (
                 <motion.div initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.35, ease: EASE_OUT }} className="flex justify-end">
-                  <span className={cn("max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2 text-sm", night ? "ask-bubble text-white" : "bg-primary text-primary-foreground")}>{q}</span>
+                  <span className={cn("max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2 text-sm", night ? "ask-bubble" : "bg-primary text-primary-foreground")}>{q}</span>
                 </motion.div>
               )}
               {phase === "thinking" && (
@@ -201,7 +201,7 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className, nig
               <span className="min-w-0 flex-1 truncate py-1.5 text-[15px]">
                 {phase === "typing" ? <>{q.slice(0, typed)}<span className="ml-px inline-block h-4 w-px translate-y-0.5 animate-pulse bg-positive" /></> : <span className={night ? "text-white/45" : "text-muted-foreground"}>{zh ? "接着问…" : "Ask a follow-up…"}</span>}
               </span>
-              <span className={cn("flex size-8 items-center justify-center rounded-xl transition-colors", phase === "typing" && typed > 0 ? (night ? "ask-send text-white" : "bg-primary text-primary-foreground") : (night ? "bg-white/10 text-white/50" : "bg-muted text-muted-foreground"))}><ArrowUp className="size-4" /></span>
+              <span className={cn("flex size-8 items-center justify-center rounded-xl transition-colors", phase === "typing" && typed > 0 ? (night ? "ask-send" : "bg-primary text-primary-foreground") : (night ? "bg-white/10 text-white/50" : "bg-muted text-muted-foreground"))}><ArrowUp className="size-4" /></span>
             </div>
           </div>
         </div>

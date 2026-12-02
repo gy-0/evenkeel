@@ -57,7 +57,7 @@ void main(){
   float k = clamp(uv.x * 0.85 + uv.y * 0.3 + 0.7 * (f - 0.5) - 0.12, 0.0, 1.0);
   vec3 col = mix(u_c1, u_c2, smoothstep(0.0, 0.36, k));
   col = mix(col, u_c3, smoothstep(0.3, 0.66, k));
-  col = mix(col, u_c4, smoothstep(0.62, 1.0, k));
+  col = mix(col, u_c4, smoothstep(0.78, 1.0, k));
   col *= 0.85 + 0.5 * f;
 
   // Where the light lives: a soft bloom behind the conversation and a ribbon that crosses the section.
@@ -67,15 +67,19 @@ void main(){
   float ribbon = exp(-pow((uv.y - line) * 7.0, 2.0)) * smoothstep(0.0, 0.35, uv.x);
   float mask = clamp(max(bloom, ribbon * 0.8) * (0.72 + 0.4 * u_energy), 0.0, 0.95);
 
-  vec3 c = mix(u_base, col, mask);
+  // Light adds to the dark rather than being painted over it, so warm hues glow instead of turning brown.
+  vec3 c = u_base * (1.0 - 0.45 * mask) + col * mask * 0.95;
   // A little highlight on the brightest folds, and grain so the gradient reads as material, not banding.
   c += pow(max(f - 0.6, 0.0), 2.0) * mask * 0.6;
-  c += (hash(gl_FragCoord.xy + fract(t)) - 0.5) * 0.032;
+  // Sub-visible dither (about one 8-bit step) only to stop banding; real grain smears at half resolution.
+  c += (hash(gl_FragCoord.xy) - 0.5) * (1.5 / 255.0);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-const PALETTE = { base: "#0a2540", c1: "#11c58f", c2: "#3b8cff", c3: "#8f6bff", c4: "#ff6fb1" };
+// Teal, sky, rose, blush: a warm-cool spectrum, deliberately not the blue-to-violet every AI page uses.
+// On navy the warm end must be rose: orange or yellow, dimmed toward the dark, turns brown.
+const PALETTE = { base: "#0a2540", c1: "#19c5b0", c2: "#4da3ff", c3: "#ff6b9a", c4: "#ffc2d6" };
 
 export default function AskAurora({ energy = 0, className }: { energy?: number; className?: string }) {
   const host = useRef<HTMLDivElement>(null);

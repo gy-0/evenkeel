@@ -261,9 +261,12 @@ export default function App() {
 
   const startDemo = useCallback(async (id: string) => {
     const persona = personas.find((p) => p.id === id);
-    const name = persona?.name ?? "the demo household";
+    // The persona's full label carries an English job title ("Maya, freelance product designer"); a loading line
+    // needs only the first name, in either language.
+    const name = persona?.name.split(",")[0].trim();
     track("demo_opened", { persona: id });
-    const o = await load({ kind: "demo", persona_id: id }, zh ? `正在打开 ${name} 的演示…` : `Opening ${name}'s demo…`);
+    const o = await load({ kind: "demo", persona_id: id },
+      name ? (zh ? `正在打开 ${name} 的演示…` : `Opening ${name}'s demo…`) : (zh ? "正在打开演示…" : "Opening the demo…"));
     if (o) setReveal(persona?.name ?? "Demo household");
   }, [load, personas]);
 

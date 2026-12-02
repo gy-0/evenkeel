@@ -151,12 +151,14 @@ export default function Welcome(p: {
                 <p className="mt-6 max-w-[34rem] text-[17px] leading-[1.6] text-muted-foreground sm:text-[18px]">{hero.sub}</p>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
                   {canLink && (
+                    // A button keeps its own label while something else loads: the sentence about what is loading lives in
+                    // the status line below, so no button ever grows past the screen.
                     <Button size="lg" className="brand-cta h-12 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>
-                      {p.busy ? <><Loader2 className="size-4 animate-spin" />{p.busy}</> : <>{hero.connect} <HoverArrow /></>}
+                      {hero.connect}<span className="inline-flex w-4 justify-center">{p.busy && !pendingDemo ? <Loader2 className="size-4 animate-spin" /> : <HoverArrow />}</span>
                     </Button>
                   )}
                   <Button size="lg" variant={canLink ? "outline" : "default"} className={cn("h-12 rounded-full px-6 text-[15px]", !canLink && "brand-cta")} disabled={!!p.busy} onClick={() => demo()}>
-                    {pendingDemo === "maya" ? <>{hero.opening} <Loader2 className="size-4 animate-spin" /></> : <>{hero.demo} <HoverArrow /></>}
+                    {hero.demo}<span className="inline-flex w-4 justify-center">{pendingDemo === "maya" ? <Loader2 className="size-4 animate-spin" /> : <HoverArrow />}</span>
                   </Button>
                   {!canLink && <Button size="lg" variant="outline" className="h-12 rounded-full px-6" disabled>{hero.connect}</Button>}
                 </div>
