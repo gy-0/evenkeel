@@ -14,9 +14,9 @@ if (typeof window !== "undefined") {
 }
 
 /** Seconds for a move of this kind. A phone gets the full time; a desktop two thirds of it; a key press less again. */
-export function moveDuration(kind: "indicator" | "sheet"): number {
+export function moveDuration(kind: "indicator" | "sheet" | "highlight"): number {
   const phone = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-  const base = kind === "indicator" ? 0.42 : 0.55;
+  const base = kind === "indicator" ? 0.42 : kind === "highlight" ? 0.27 : 0.55;
   const t = phone ? base : base * (2 / 3);
   return keyboard ? t * 0.7 : t;
 }

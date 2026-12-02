@@ -28,11 +28,15 @@ const visible = (el: Element) => {
   return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
 };
 
+// A new move started mid-flight skips the old one; only the latest move may clear the shared state.
+let generation = 0;
+
 export function morph(from: HTMLElement | null, update: () => void, to: () => HTMLElement | null, dir: "open" | "close") {
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
   if (!doc.startViewTransition || !from || !from.isConnected || !visible(from)) { update(); return; }
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const html = document.documentElement;
+  const mine = ++generation;
   // Read the start box now: on closing it is gone by the time the end state exists.
   const r0 = getComputedStyle(from).borderTopLeftRadius;
   const fromBg = getComputedStyle(from).backgroundColor;
@@ -53,8 +57,15 @@ export function morph(from: HTMLElement | null, update: () => void, to: () => HT
       name(target, true);
     }
   });
-  vt.finished.finally(() => { name(target, false); delete html.dataset.morph; });
+  vt.finished.finally(() => {
+    if (target !== from) name(target, false);
+    if (mine === generation) delete html.dataset.morph;
+  });
 }
 
 /** The open details panel (TxnSheet marks itself). */
 export const sheetEl = () => document.querySelector<HTMLElement>("[data-vt-sheet]");
+
+/** The open command palette, and whichever search box is on screen (sidebar field on a desktop, header icon on a phone). */
+export const paletteEl = () => document.querySelector<HTMLElement>("[data-vt-palette]");
+export const searchEl = () => [...document.querySelectorAll<HTMLElement>("[data-vt-search]")].find((e) => e.getBoundingClientRect().width > 0) ?? null;

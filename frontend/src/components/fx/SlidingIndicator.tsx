@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
 import { EASE_OUT, moveDuration } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -11,8 +11,10 @@ import { cn } from "@/lib/utils";
  * `fit="underline"` draws a 2px rule along the item's bottom edge; `fit="box"` fills the item.
  * Resizes and first paint place it without motion: they are not transitions.
  */
-export default function SlidingIndicator({ active, fit = "box", className }: {
+export default function SlidingIndicator({ active, fit = "box", className, kind = "indicator" }: {
   active: string | null; fit?: "box" | "underline"; className?: string;
+  /** "highlight" follows a pointer down a menu: shorter, so it never lags the cursor */
+  kind?: "indicator" | "highlight";
 }) {
   // The track is found through the indicator's own element: its ref is attached before this component's
   // layout effects run, unlike a ref on the parent, so the first frame is already placed.
@@ -42,21 +44,25 @@ export default function SlidingIndicator({ active, fit = "box", className }: {
   };
 
   // The selection changed: move from wherever the mark is now (mid-flight included) to the new item.
+  // Along a row it travels sideways (15% thinner at its longest); down a menu it travels vertically.
   useLayoutEffect(() => {
     const m = measure();
     if (!m || !shown.current || reduce) { stop(); place(); return; }
-    top.set(m.top); h.set(m.height);
-    const L0 = x.get(), R0 = L0 + w.get(), L1 = m.left, R1 = m.left + m.width;
-    if (Math.abs(L0 - L1) < 0.5 && Math.abs(R0 - R1) < 0.5) return;
-    const right = L1 > L0;
-    const Lm = right ? L0 + (L1 - L0) * 0.35 : L1;
-    const Rm = right ? R1 : R0 + (R1 - R0) * 0.35;
-    const opts = { duration: moveDuration("indicator"), times: [0, 0.6, 1], ease: [EASE_OUT, EASE_OUT] as [typeof EASE_OUT, typeof EASE_OUT] };
+    const vertical = Math.abs(m.top - top.get()) > Math.abs(m.left - x.get());
+    const [pos, len, P1, S1] = vertical ? [top, h, m.top, m.height] : [x, w, m.left, m.width];
+    const [cross, C1, CS1] = vertical ? [x, m.left, m.width] : [top, m.top, m.height];
+    cross.set(C1); (vertical ? w : h).set(CS1);
+    const A0 = pos.get(), B0 = A0 + len.get(), A1 = P1, B1 = P1 + S1;
+    if (Math.abs(A0 - A1) < 0.5 && Math.abs(B0 - B1) < 0.5) return;
+    const forward = A1 > A0;
+    const Am = forward ? A0 + (A1 - A0) * 0.35 : A1;
+    const Bm = forward ? B1 : B0 + (B1 - B0) * 0.35;
+    const opts = { duration: moveDuration(kind), times: [0, 0.6, 1], ease: [EASE_OUT, EASE_OUT] as [typeof EASE_OUT, typeof EASE_OUT] };
     stop();
     running.current = [
-      animate(x, [L0, Lm, L1], opts),
-      animate(w, [R0 - L0, Rm - Lm, R1 - L1], opts),
-      animate(sy, [sy.get(), 0.85, 1], opts),
+      animate(pos, [A0, Am, A1], opts),
+      animate(len, [B0 - A0, Bm - Am, B1 - A1], opts),
+      ...(vertical ? [] : [animate(sy, [sy.get(), 0.85, 1], opts)]),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, reduce]);
@@ -77,4 +83,29 @@ export default function SlidingIndicator({ active, fit = "box", className }: {
       className={cn("pointer-events-none absolute left-0 top-0", className)}
       style={{ x, y: top, width: w, height: h, scaleY: sy, opacity, contain: "layout size" }} />
   );
+}
+
+/**
+ * A menu's or select's highlight as one block that glides from item to item with the pointer or the arrow keys
+ * (pattern f) instead of each row lighting up on its own. Radix moves focus to the highlighted item; this follows
+ * focus, and hides the block when focus leaves the items.
+ */
+export function useMenuHighlight() {
+  const [active, setActive] = useState<string | null>(null);
+  const n = useRef(0);
+  const ITEM = '[role^="menuitem"],[role="option"]';
+  return {
+    active,
+    onFocusCapture: (e: React.FocusEvent) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>(ITEM);
+      if (!el || el.hasAttribute("data-disabled")) return;
+      const k = String(++n.current);
+      el.dataset.indicator = k;
+      setActive(k);
+    },
+    onBlurCapture: (e: React.FocusEvent) => {
+      const next = e.relatedTarget as HTMLElement | null;
+      if (!next?.closest?.(ITEM)) setActive(null);
+    },
+  };
 }

@@ -120,8 +120,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         </div>
         {onSearch && (
           <div className="px-3 pb-3">
-            <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-card px-3 text-sm text-muted-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.05)] transition-colors hover:text-foreground">
-              <Search className="size-4" /><span className="flex-1 text-left">{zh ? "搜索或提问…" : "Search or ask…"}</span>
+            <button data-vt-search="" onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-card px-3 text-sm text-muted-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.05)] transition-colors hover:text-foreground">
+              <Search data-vt="logo" className="size-4" /><span data-vt="title" className="flex-1 text-left">{zh ? "搜索或提问…" : "Search or ask…"}</span>
               <kbd className="rounded border px-1.5 font-sans text-[10px] font-medium text-muted-foreground">⌘K</kbd>
             </button>
           </div>
@@ -199,8 +199,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
             {zh ? "EN" : "中文"}
           </Button>
           {onSearch && (
-            <Button variant="ghost" size="icon-sm" onClick={onSearch} aria-label={zh ? "搜索或提问" : "Search or ask"} className="text-muted-foreground">
-              <Search className="size-4" />
+            <Button data-vt-search="" variant="ghost" size="icon-sm" onClick={onSearch} aria-label={zh ? "搜索或提问" : "Search or ask"} className="text-muted-foreground">
+              <Search data-vt="logo" className="size-4" />
             </Button>
           )}
           {bell ?? cta}

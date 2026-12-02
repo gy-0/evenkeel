@@ -58,7 +58,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
                 <span className="tnum mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold text-foreground">{i + 1}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-medium">{zh ? a.title_zh : a.title}</span>
+                    <span data-vt="title" className="font-medium">{zh ? a.title_zh : a.title}</span>
                     {a.confidence !== "high" && <Badge variant="outline" className="text-[10px] font-medium text-muted-foreground">{zh ? "估算" : "estimate"}</Badge>}
                   </span>
                   <span className="mt-1 block max-w-3xl text-sm leading-6 text-muted-foreground">{zh ? a.detail_zh : a.detail}</span>
@@ -66,7 +66,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
                 <span className="flex shrink-0 items-center gap-3">
                   <span className="flex flex-col items-end gap-1.5">
                     {/* Money the household stands to gain is money in — the one green, as Home already speaks it. */}
-                    <span className="tnum whitespace-nowrap text-[15px] font-semibold text-positive">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">/{zh ? "年" : "yr"}</span></span>
+                    <span data-vt="amount" className="tnum whitespace-nowrap text-[15px] font-semibold text-positive">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">/{zh ? "年" : "yr"}</span></span>
                     {/* The bar under the amount is the ranking made visible: $872 against $60 is a length
                         difference before it is a number, and length is read by people who don't read. */}
                     <span className="h-[3px] w-14 overflow-hidden rounded-full bg-foreground/8 sm:w-20" aria-hidden="true">
@@ -106,12 +106,12 @@ function MoveDetail({ a, zh, cur, onGo, onAsk }: { a: MoneyAction; zh: boolean; 
   return (
     <div>
       <div className="flex items-start justify-between gap-4">
-        <h3 id={`move-${a.id}`} className="text-[19px] font-semibold leading-snug">{zh ? a.title_zh : a.title}</h3>
+        <h3 id={`move-${a.id}`} className="text-[19px] font-semibold leading-snug"><span data-vt="title">{zh ? a.title_zh : a.title}</span></h3>
         <button type="button" onClick={close} aria-label={zh ? "关闭" : "Close"} className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground hover:text-foreground"><X className="size-4" /></button>
       </div>
       <MorphingDialogReveal>
         <p className="mt-5 text-[13px] text-muted-foreground">{zh ? "一年大约" : "Worth about"}</p>
-        <p className="figure text-[52px] leading-none">{money(a.yearly_cents, cur)}<span className="ml-1 font-sans text-base text-muted-foreground">{zh ? "/年" : "a year"}</span></p>
+        <p data-vt="amount" className="figure w-fit text-[52px] leading-none">{money(a.yearly_cents, cur)}<span className="ml-1 font-sans text-base text-muted-foreground">{zh ? "/年" : "a year"}</span></p>
         <p className="mt-4 text-[15px] leading-relaxed text-foreground/80">{zh ? a.detail_zh : a.detail}</p>
         {a.confidence !== "high" && <p className="mt-2 text-xs text-muted-foreground">{zh ? "这是估算：利率、余额和价格都可能变化。" : "An estimate: rates, balances and prices can change."}</p>}
         <div className="mt-6 flex flex-wrap gap-2">

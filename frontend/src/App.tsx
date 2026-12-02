@@ -1,5 +1,6 @@
 import { BRAND } from "@/brand";
 import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { morph, paletteEl, searchEl } from "@/lib/viewTransition";
 import { Loader2 } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
 import AppShell, { route, type Dest, type MoneyView, type PlanView, type Tab } from "./components/AppShell";
@@ -152,6 +153,10 @@ export default function App() {
   const [openRecurring, setOpenRecurring] = useState<string | null>(null);
   const [askPrefill, setAskPrefill] = useState<{ q: string; n: number } | null>(null);
   const [palette, setPalette] = useState(false);
+  // The search box grows into the palette and the palette shrinks back into it (continuity pattern d).
+  const showPalette = useCallback((open: boolean) => open
+    ? morph(searchEl(), () => setPalette(true), paletteEl, "open")
+    : morph(paletteEl(), () => setPalette(false), searchEl, "close"), []);
   const [member, setMemberState] = useState<Member | null>(null);
   // Session-only worksheet bookmark. Drop it on source/member changes; never keep rows, balances, or drafts.
   const closeScope = JSON.stringify([data?.source.kind, data?.source.persona?.id, data?.member?.id, member?.id]);
@@ -210,7 +215,7 @@ export default function App() {
     return () => (window.cancelIdleCallback ?? window.clearTimeout)(id);
   }, [hasData]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); } };
+    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); showPalette(!paletteEl()); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -652,7 +657,7 @@ export default function App() {
   return (
     <TooltipProvider>
       <AppShell tab={navTab} onTab={(t) => navigate(t === "money" ? `money/${moneyView}` : t === "plan" ? `plan/${planView}` : t)}
-        currency={data.currency} onSearch={() => setPalette(true)}
+        currency={data.currency} onSearch={() => showPalette(true)}
         onInstitution={openInstitution}
         institutions={data.institutions.filter(i => !i.duplicate).map(i => {
             const accounts = data.accounts.filter(a => a.institution_id === i.id || (!a.institution_id && data.institutions.length === 1));
@@ -761,7 +766,7 @@ export default function App() {
           onDetails={() => { setReveal(null); setTab("plan/whatif#assumptions"); }}
           onSignUp={member ? undefined : () => { pendingLink.current = true; track("link_intent", { signed_in: false, from: "reveal" }); signUp("Link your bank and this number becomes yours, with bills, taxes and a cushion already set aside. It keeps itself up to date.", "连接你的银行，这个数字就变成你自己的：账单、税和安全垫都已留好，之后自动更新。"); }} />
         {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; pricingIntent.current = null; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
-        <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}
+        <CommandPalette open={palette} onOpenChange={showPalette} d={data} onTab={navigate}
           onAsk={askAbout}
           onSearchTransactions={(q) => showTransactions({ query: q })}
           onAccount={openAccountId} />

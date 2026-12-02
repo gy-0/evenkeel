@@ -761,8 +761,41 @@ html[data-morph]::view-transition-new(vt-card) { animation: morph-in calc(var(--
 html[data-morph]::view-transition-old(vt-logo), html[data-morph]::view-transition-new(vt-logo),
 html[data-morph]::view-transition-old(vt-title), html[data-morph]::view-transition-new(vt-title),
 html[data-morph]::view-transition-old(vt-amount), html[data-morph]::view-transition-new(vt-amount) {
-  animation: none; mix-blend-mode: normal; height: 100%; width: auto; object-fit: contain; object-position: left center; }
+  animation: none; mix-blend-mode: normal; width: 100%; height: 100%; object-fit: contain; object-position: left center; }
 html[data-morph="open"]::view-transition-old(vt-logo), html[data-morph="open"]::view-transition-old(vt-title), html[data-morph="open"]::view-transition-old(vt-amount),
 html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]::view-transition-new(vt-title), html[data-morph="close"]::view-transition-new(vt-amount) { display: none; }
 /* the panel that grew out of its row does not also slide in on its own */
 [data-morphed] { animation: none !important; }
+
+/* Menus and selects (pattern f): the panel unfolds from the control's own corner (its transform origin); once it is
+   more than half open the items arrive one after another, 25ms apart. Desktop two thirds of the phone's time. */
+:is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] { animation-duration: 400ms !important; animation-timing-function: var(--ease-out) !important; }
+@media (pointer: fine) { :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] { animation-duration: 270ms !important; } }
+:is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]) {
+  animation: menu-item-in 150ms linear both; animation-delay: calc(200ms + var(--i, 0) * 25ms); }
+@media (pointer: fine) { :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]) { animation-delay: calc(135ms + var(--i, 0) * 25ms); } }
+@keyframes menu-item-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] { animation-duration: 150ms !important; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]) { animation: none; }
+}
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(1) { --i: 0; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(2) { --i: 1; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(3) { --i: 2; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(4) { --i: 3; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(5) { --i: 4; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(6) { --i: 5; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(7) { --i: 6; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(8) { --i: 7; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(9) { --i: 8; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(10) { --i: 9; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(11) { --i: 10; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(12) { --i: 11; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(13) { --i: 12; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(14) { --i: 13; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(15) { --i: 14; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(16) { --i: 15; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(17) { --i: 16; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(18) { --i: 17; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(19) { --i: 18; }
+  :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(20) { --i: 19; }
