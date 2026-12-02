@@ -401,7 +401,8 @@
 /* Small visual targets still get a 44px touch area: an invisible pseudo-element stretches the hit zone
    past the drawn button, the way Apple's own small nav buttons cheat their way to the HIG minimum.
    Applied to icon buttons, dismiss crosses and chip rows; never to dense text rows where overlap matters. */
-.hit-expand { position: relative; }
+/* in the components layer, so a button that is placed `absolute` stays absolute */
+@layer components { .hit-expand { position: relative; } }
 .hit-expand::after { content: ""; position: absolute; inset: -8px; }
 
 /* Chinese landing page: the Latin display face has no Chinese glyphs, so display type uses the system's Chinese sans. */
@@ -748,6 +749,14 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
 ::view-transition { pointer-events: none; }
 html[data-morph]::view-transition-group(*) { animation-duration: var(--morph-d); animation-timing-function: var(--ease-out); }
 html[data-morph]::view-transition-old(root), html[data-morph]::view-transition-new(root) { animation-duration: var(--morph-d); }
+/* moving to another page: the old page is gone in the first 30%, the new one arrives after half the move, so the
+   two pages never sit on top of each other while the logo and name travel */
+html[data-morph="nav"]::view-transition-old(root) { animation: morph-out calc(var(--morph-d) * .3) linear both; }
+html[data-morph="nav"]::view-transition-new(root) { animation: morph-in calc(var(--morph-d) * .45) linear calc(var(--morph-d) * .5) both; }
+/* the sidebar stays where it is: it is a frame around the move, not part of it */
+html[data-morph="nav"] [data-vt-shell] { view-transition-name: vt-shell; }
+html[data-morph="nav"]::view-transition-old(vt-shell) { display: none; }
+html[data-morph="nav"]::view-transition-new(vt-shell) { animation: none; }
 html[data-morph="open"]::view-transition-image-pair(vt-card), html[data-morph="close"]::view-transition-image-pair(vt-card) {
   background: var(--morph-bg); overflow: clip; animation: morph-radius var(--morph-d) var(--ease-out) both; }
 @keyframes morph-radius { from { border-radius: var(--morph-r0); } to { border-radius: var(--morph-r1); } }
@@ -762,7 +771,7 @@ html[data-morph]::view-transition-old(vt-logo), html[data-morph]::view-transitio
 html[data-morph]::view-transition-old(vt-title), html[data-morph]::view-transition-new(vt-title),
 html[data-morph]::view-transition-old(vt-amount), html[data-morph]::view-transition-new(vt-amount) {
   animation: none; mix-blend-mode: normal; width: 100%; height: 100%; object-fit: contain; object-position: left center; }
-html[data-morph="open"]::view-transition-old(vt-logo), html[data-morph="open"]::view-transition-old(vt-title), html[data-morph="open"]::view-transition-old(vt-amount),
+html:is([data-morph="open"], [data-morph="nav"])::view-transition-old(vt-logo), html:is([data-morph="open"], [data-morph="nav"])::view-transition-old(vt-title), html:is([data-morph="open"], [data-morph="nav"])::view-transition-old(vt-amount),
 html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]::view-transition-new(vt-title), html[data-morph="close"]::view-transition-new(vt-amount) { display: none; }
 /* the panel that grew out of its row does not also slide in on its own */
 [data-morphed] { animation: none !important; }

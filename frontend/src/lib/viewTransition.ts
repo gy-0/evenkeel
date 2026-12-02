@@ -14,9 +14,9 @@ import { moveDuration } from "@/lib/motion";
  */
 const PARTS = ["logo", "title", "amount"] as const;
 
-function name(root: HTMLElement | null, on: boolean) {
+function name(root: HTMLElement | null, on: boolean, card = true) {
   if (!root) return;
-  root.style.viewTransitionName = on ? "vt-card" : "";
+  if (card) root.style.viewTransitionName = on ? "vt-card" : "";
   for (const p of PARTS) {
     const el = root.querySelector<HTMLElement>(`[data-vt="${p}"]`);
     if (el) el.style.viewTransitionName = on ? `vt-${p}` : "";
@@ -31,7 +31,12 @@ const visible = (el: Element) => {
 // A new move started mid-flight skips the old one; only the latest move may clear the shared state.
 let generation = 0;
 
-export function morph(from: HTMLElement | null, update: () => void, to: () => HTMLElement | null, dir: "open" | "close") {
+/**
+ * `nav` (pattern a, moving to another page): only the logo and title travel, the boxes do not; the update may
+ * render later (a lazy page, a transition), so the end state is awaited for up to a second and scrolled into
+ * place before the end frame is taken.
+ */
+export function morph(from: HTMLElement | null, update: () => void, to: () => HTMLElement | null, dir: "open" | "close" | "nav") {
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
   if (!doc.startViewTransition || !from || !from.isConnected || !visible(from)) { update(); return; }
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -40,25 +45,30 @@ export function morph(from: HTMLElement | null, update: () => void, to: () => HT
   // Read the start box now: on closing it is gone by the time the end state exists.
   const r0 = getComputedStyle(from).borderTopLeftRadius;
   const fromBg = getComputedStyle(from).backgroundColor;
+  const card = dir !== "nav";
   html.dataset.morph = reduce ? "fade" : dir;
   html.style.setProperty("--morph-d", `${reduce ? 150 : Math.round(moveDuration("sheet") * 1000)}ms`);
-  if (!reduce) name(from, true);
+  if (!reduce) name(from, true, card);
   let target: HTMLElement | null = null;
-  const vt = doc.startViewTransition(() => {
-    name(from, false);
+  const vt = doc.startViewTransition(async () => {
+    name(from, false, card);
     flushSync(update);
     target = to();
+    if (!card) {
+      for (let t = 0; !target && t < 60; t++) { await new Promise((r) => setTimeout(r, 16)); target = to(); }
+      target?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     if (target && dir === "open") target.setAttribute("data-morphed", "");
     if (!reduce && target && visible(target)) {
       html.style.setProperty("--morph-r0", r0);
       html.style.setProperty("--morph-r1", getComputedStyle(target).borderTopLeftRadius);
       // the moving box always wears the panel's own opaque background
       html.style.setProperty("--morph-bg", dir === "open" ? getComputedStyle(target).backgroundColor : fromBg);
-      name(target, true);
+      name(target, true, card);
     }
   });
   vt.finished.finally(() => {
-    if (target !== from) name(target, false);
+    if (target !== from) name(target, false, card);
     if (mine === generation) delete html.dataset.morph;
   });
 }
@@ -69,3 +79,14 @@ export const sheetEl = () => document.querySelector<HTMLElement>("[data-vt-sheet
 /** The open command palette, and whichever search box is on screen (sidebar field on a desktop, header icon on a phone). */
 export const paletteEl = () => document.querySelector<HTMLElement>("[data-vt-palette]");
 export const searchEl = () => [...document.querySelectorAll<HTMLElement>("[data-vt-search]")].find((e) => e.getBoundingClientRect().width > 0) ?? null;
+
+// The element the person last pressed (pointer or key), so a jump can start from what was actually used.
+let pressed: Element | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", (e) => { pressed = e.target as Element; }, true);
+  window.addEventListener("keydown", () => { pressed = document.activeElement; }, true);
+}
+/** The bank row that was just used to jump to a bank's accounts, if a bank row was used. */
+export const pressedBank = (id: string) => (pressed?.closest?.(`[data-vt-bank="${CSS.escape(id)}"]`) as HTMLElement | null) ?? null;
+/** That bank's group on the accounts page. */
+export const bankGroup = (id: string) => document.getElementById(`inst-${id}`);

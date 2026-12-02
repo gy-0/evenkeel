@@ -113,7 +113,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       <a href="#ledger-main" onClick={e => {e.preventDefault(); document.getElementById("ledger-main")?.focus();}}
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-foreground focus:px-4 focus:py-3 focus:text-background">{zh ? "跳到主要内容" : "Skip to main content"}</a>
       {/* Desktop sidebar: a paper column, a shade deeper than the page, with a hairline edge. */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-sidebar text-foreground lg:flex">
+      <aside data-vt-shell="" className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-sidebar text-foreground lg:flex">
         <div className="flex h-16 items-center justify-between pl-5 pr-3">
           <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`}><Brand /></button>
           {bell}
@@ -142,9 +142,9 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                   <ul className="mb-2 ml-[22px] mt-1 border-l pl-2" aria-label={zh ? "已连接机构" : "Institutions"}>
                     {institutions.map((i) => (
                       <li key={i.id}>
-                        <button onClick={() => (onInstitution ? onInstitution(i.id) : onTab("money/accounts"))} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-foreground/[0.04]">
-                          <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-4.5 shrink-0 text-[8px]" />
-                          <span className="min-w-0 flex-1 text-[12.5px] leading-tight text-muted-foreground">{i.name}</span>
+                        <button data-vt-bank={i.id} onClick={() => (onInstitution ? onInstitution(i.id) : onTab("money/accounts"))} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-foreground/[0.04]">
+                          <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-4.5 shrink-0 text-[8px]" /></span>
+                          <span className="min-w-0 flex-1 text-[12.5px] leading-tight text-muted-foreground"><span data-vt="title">{i.name}</span></span>
                           {i.incomplete && <span className="text-xs text-muted-foreground">{zh ? "余额不全" : "Incomplete"}</span>}
                           {i.cents !== null && <span className={cn("tnum shrink-0 text-xs", i.cents < 0 ? "text-muted-foreground" : "text-foreground")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), i.currency ?? currency)}</span>}
                         </button>

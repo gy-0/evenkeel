@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from "react";
+import { useReducedMotion } from "motion/react";
 import { Plus, Target, X } from "lucide-react";
 import type { Goal, GoalSpec } from "@/api";
 import { BlurFade } from "@/components/fx/BlurFade";
@@ -5,6 +7,7 @@ import { Ring } from "@/components/fx/Ring";
 import { catName, money } from "@/format";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { EASE_IN_OUT_CSS, moveDuration } from "@/lib/motion";
 
 /**
  * Goals: each monthly cap as a card with a ring for how much is spent and a
@@ -20,6 +23,48 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
   goals: Goal[]; suggestions?: GoalSpec[]; cur: string; onAdd?: (g: GoalSpec) => void; onRemove?: (i: number) => void; onAsk: () => void; className?: string;
 }) {
   const { zh } = useLang();
+  const reduce = useReducedMotion();
+  const list = useRef<HTMLUListElement>(null);
+  // Layout continuity (patterns f/h): a tapped suggestion flies into its place in the goal list once the server
+  // has worked out its figures; when a goal is removed the others slide into the gap. Positions are measured
+  // before the change and played back with transforms after it.
+  const flyFrom = useRef<{ label: string; rect: DOMRect } | null>(null);
+  const before = useRef<Map<string, DOMRect> | null>(null);
+  const keyOf = (g: Goal, i: number) => (g.id ?? g.label) + i;
+  useLayoutEffect(() => {
+    const ul = list.current;
+    if (!ul || reduce) { flyFrom.current = null; before.current = null; return; }
+    const d = moveDuration("indicator") * 1000;
+    const f = flyFrom.current;
+    const li = f && ul.querySelector<HTMLElement>(`[data-goal="${CSS.escape(f.label)}"]`);
+    if (f && li) {
+      flyFrom.current = null;
+      const r = li.getBoundingClientRect();
+      li.animate([
+        { transformOrigin: "0 0", transform: `translate(${f.rect.left - r.left}px, ${f.rect.top - r.top}px) scale(${f.rect.width / r.width}, ${f.rect.height / r.height})` },
+        { transformOrigin: "0 0", transform: "none" },
+      ], { duration: d, easing: EASE_IN_OUT_CSS });
+      // what only the goal card has arrives after half the flight; the card itself stays opaque
+      [...li.children].forEach((c) => (c as HTMLElement).animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: d, easing: "linear" }));
+    }
+    const old = before.current;
+    if (old) {
+      before.current = null;
+      ul.querySelectorAll<HTMLElement>("[data-goal-key]").forEach((el, i) => {
+        const was = old.get(el.dataset.goalKey!);
+        if (!was) return;
+        const now = el.getBoundingClientRect();
+        const dx = was.left - now.left, dy = was.top - now.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+        el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: d, easing: EASE_IN_OUT_CSS, delay: i * 30 });
+      });
+    }
+  }, [goals, reduce]);
+  const remove = (i: number) => {
+    const ul = list.current;
+    if (ul) before.current = new Map([...ul.querySelectorAll<HTMLElement>("[data-goal-key]")].map((el) => [el.dataset.goalKey!, el.getBoundingClientRect()]));
+    onRemove?.(i);
+  };
   const askButton = (
     <span className="ask-glow inline-flex rounded-full">
       <button type="button" onClick={onAsk} className="inline-flex h-10 items-center gap-2 rounded-full bg-background px-4 text-sm font-medium transition-transform active:scale-[0.98]">
@@ -45,20 +90,19 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
       )}
 
       {goals.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul ref={list} className="grid gap-3 sm:grid-cols-2">
           {goals.map((g, i) => {
             const pct = Math.min(1, g.spent_cents / g.cents), pace = Math.min(1, g.pace_cents / g.cents);
             const color = TONE[(g.status as keyof typeof TONE)] ?? TONE.on_track;
             return (
-              <BlurFade key={(g.id ?? g.label) + i} delay={i * 0.05}>
-                <li className="rounded-3xl bg-card p-5 [box-shadow:var(--shadow-card)]">
+              <li key={keyOf(g, i)} data-goal={g.label} data-goal-key={g.id ?? g.label} className="rounded-3xl bg-card p-5 [box-shadow:var(--shadow-card)]">
                   <div className="flex items-center gap-4">
                     <Ring value={pct} color={color} size={56} stroke={6}>{Math.round(pct * 100)}%</Ring>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{catName(g.label, zh)}</p>
                       <p className="tnum text-sm text-muted-foreground"><b className="font-semibold text-foreground">{money(g.spent_cents, cur)}</b> {zh ? "/" : "of"} {money(g.cents, cur)}</p>
                     </div>
-                    {onRemove && <button type="button" onClick={() => onRemove(i)} aria-label={zh ? `删除 ${catName(g.label, zh)} 目标` : `Remove ${catName(g.label, zh)} goal`}
+                    {onRemove && <button type="button" onClick={() => remove(i)} aria-label={zh ? `删除 ${catName(g.label, zh)} 目标` : `Remove ${catName(g.label, zh)} goal`}
                       className="hit-expand grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X className="size-4" /></button>}
                   </div>
                   {/* the ring answers "how much of the cap is used"; this bar answers a different question —
@@ -72,8 +116,7 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
                   <p className="mt-2 text-xs text-muted-foreground">{zh
                     ? (g.status === "over" ? `已超出 ${money(-g.left_cents, cur)}。` : g.status === "at_risk" ? `照这个速度会花到 ${money(g.pace_cents, cur)}，稍微慢一点。` : `进度正常，还剩 ${money(g.left_cents, cur)}。`)
                     : (g.status === "over" ? `Over by ${money(-g.left_cents, cur)}.` : g.status === "at_risk" ? `On pace for ${money(g.pace_cents, cur)}: slow down a little.` : `On track, ${money(g.left_cents, cur)} left.`)}</p>
-                </li>
-              </BlurFade>
+              </li>
             );
           })}
         </ul>
@@ -86,7 +129,7 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
             <ul className="grid gap-3 sm:grid-cols-3">
               {suggestions.map((s) => (
                 <li key={s.label}>
-                  <button type="button" onClick={() => onAdd(s)}
+                  <button type="button" onClick={(e) => { flyFrom.current = { label: s.label, rect: e.currentTarget.getBoundingClientRect() }; onAdd(s); }}
                     className="group flex w-full items-center justify-between gap-3 rounded-2xl bg-card p-4 text-left [box-shadow:var(--shadow-card)] transition-all press">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{catName(s.label, zh)}</span>

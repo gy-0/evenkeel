@@ -5,6 +5,8 @@
  */
 export const EASE_OUT = [0.32, 0.72, 0, 1] as const;
 export const EASE_IN_OUT = [0.45, 0, 0.55, 1] as const;
+/** The in-screen curve as a CSS string, for Web Animations (element.animate). */
+export const EASE_IN_OUT_CSS = `cubic-bezier(${EASE_IN_OUT.join(",")})`;
 
 // Whether the last thing the person did was a key press or a pointer: keyboard-driven moves run shorter.
 let keyboard = false;

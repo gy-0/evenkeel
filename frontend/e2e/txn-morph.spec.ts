@@ -123,3 +123,22 @@ test("the search box grows into the command palette and back", async ({ page }) 
   expect(vt[1]).toMatch(/^close:vt-(logo|title),vt-(logo|title)/);
   await expect.poll(() => names(page)).toEqual([]);
 });
+
+test("a bank in the sidebar carries its logo and name to its heading on the accounts page", async ({ page }) => {
+  await page.goto("/?demo=maya");
+  await page.evaluate(() => {
+    const w = window as unknown as { vt: string[] };
+    w.vt = [];
+    const orig = document.startViewTransition!.bind(document);
+    document.startViewTransition = ((cb: () => Promise<void> | void) => orig(async () => { await cb(); w.vt.push(document.documentElement.dataset.morph ?? ""); w.vt.push([...document.querySelectorAll<HTMLElement>("[id^=inst-] [data-vt], [id^=inst-]")].map((e) => e.style.viewTransitionName).filter(Boolean).join(",")); })) as typeof document.startViewTransition;
+  });
+  const chase = page.getByRole("list", { name: "Institutions" }).getByRole("button", { name: /Chase/ });
+  await chase.click();
+  const group = page.locator("#inst-" + (await chase.getAttribute("data-vt-bank")));
+  await expect(group).toBeInViewport();
+  const vt = await page.evaluate(() => (window as unknown as { vt: string[] }).vt);
+  // the pages hand over without overlapping (old out first, new in after); only the logo and the name travel
+  expect(vt[0]).toBe("nav");
+  expect(vt[1]).toBe("vt-logo,vt-title");
+  await expect.poll(() => names(page)).toEqual([]);
+});

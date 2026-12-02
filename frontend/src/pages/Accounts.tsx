@@ -191,8 +191,8 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
             <section key={s.key} id={by === "institution" ? `inst-${s.key}` : undefined} className="scroll-mt-20">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
                 <h2 className="type-h3 flex items-center gap-2.5">
-                  {s.bank && <MerchantLogo name={s.bank.name} logo={s.bank.logo} size="sm" />}
-                  {s.title}<span className="font-normal text-muted-foreground">{s.accounts.length}</span>
+                  {s.bank && <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={s.bank.name} logo={s.bank.logo} size="sm" /></span>}
+                  <span data-vt="title">{s.title}</span><span className="font-normal text-muted-foreground">{s.accounts.length}</span>
                 </h2>
                 {!noCsvBalance(d) && !s.bank?.error && <div className="tnum flex flex-wrap gap-x-3 text-sm font-semibold">{[...bankTotals(s.accounts)].map(([currency, cents]) => <span key={currency}>{money(cents, currency, true)}</span>)}</div>}
               </div>

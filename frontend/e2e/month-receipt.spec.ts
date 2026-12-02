@@ -89,3 +89,34 @@ test.describe("printing", () => {
     await expect.poll(() => paper.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
   });
 });
+
+test.describe("another month", () => {
+  test.use({ reducedMotion: "no-preference" });
+  test("picking another month keeps the same paper: amounts roll to the new figures and lines slide, nothing reprints", async ({ page }) => {
+    await page.goto("/?demo=maya&tab=money/months");
+    const receipt = page.getByTestId("month-receipt");
+    const paper = receipt.locator(".receipt");
+    await expect.poll(() => paper.evaluate((el) => getComputedStyle(el).transform)).toBe("none"); // the first print finished
+    await paper.evaluate((el) => { (el as HTMLElement & { mark?: boolean }).mark = true; });
+    const income = receipt.locator('[data-line="income"] dd');
+    const before = await income.innerText();
+    const picker = page.getByRole("group", { name: "Select month" }).filter({ visible: true });
+    const other = picker.locator("button[aria-pressed=false]").first();
+    const target = await other.getAttribute("aria-label");
+    await other.click();
+    await expect(receipt).toHaveAttribute("aria-label", new RegExp(target!.split(",")[0]));
+    // sample the money-in figure while it moves: it passes through values between the two months
+    const frames = await income.evaluate((el) => new Promise<string[]>((done) => {
+      const out: string[] = []; const t0 = performance.now();
+      const tick = () => { out.push(el.textContent ?? ""); if (performance.now() - t0 < 900) requestAnimationFrame(tick); else done(out); };
+      requestAnimationFrame(tick);
+    }));
+    const after = frames[frames.length - 1];
+    expect(after).not.toBe(before);
+    expect(new Set(frames).size).toBeGreaterThan(3); // a roll, not a swap
+    // the same paper element: no reprint, no paper feed
+    expect(await paper.evaluate((el) => !!(el as HTMLElement & { mark?: boolean }).mark)).toBe(true);
+    expect(await paper.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+    await expect(income).toHaveText(after);
+  });
+});

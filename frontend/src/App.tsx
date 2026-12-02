@@ -1,6 +1,6 @@
 import { BRAND } from "@/brand";
 import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { morph, paletteEl, searchEl } from "@/lib/viewTransition";
+import { bankGroup, morph, paletteEl, pressedBank, searchEl } from "@/lib/viewTransition";
 import { Loader2 } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
 import AppShell, { route, type Dest, type MoneyView, type PlanView, type Tab } from "./components/AppShell";
@@ -641,7 +641,10 @@ export default function App() {
     setActivityTxn(f.txn ?? null); setActivityAccount(f.account ?? null); setActivityQuery(f.query ?? null); setActivityCategory(f.category ?? null); setActivityKind(f.kind ?? null); setTab("money/transactions");
   };
   const openRecurringKey = (k: string) => { setOpenRecurring(k); setTab("money/bills"); };
-  const openInstitution = (id: string) => { setAccountsGroup("institution"); setFocusInstitution(id); setOpenAccount(null); setTab("money/accounts"); };
+  // The bank row's logo and name travel to that bank's heading on the accounts page (continuity pattern a).
+  const openInstitution = (id: string) => morph(pressedBank(id),
+    () => { setAccountsGroup("institution"); setFocusInstitution(id); setOpenAccount(null); setTab("money/accounts"); },
+    () => bankGroup(id), "nav");
   const openAccountId = (id: string) => { setOpenAccount(id); setTab("money/accounts"); };
   // Arriving at a section from the nav starts it clean; arriving from a link keeps the filter that link set.
   const navigate = (t: Tab | string) => {

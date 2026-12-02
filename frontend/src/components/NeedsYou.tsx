@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { EASE_IN_OUT, moveDuration } from "@/lib/motion";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownLeft, CalendarClock, ChevronRight, Landmark, ShoppingBag, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
@@ -21,12 +21,15 @@ const GLYPH: Record<string, typeof ShoppingBag> = { spend_pace: ShoppingBag, low
 /**
  * "Needs you": each item shows who it is about (the merchant's own logo) and the figure that
  * matters (the yearly cost of a price rise, this month against the usual, the bill), instead of a tinted icon.
- * Figures come from the server's alerts; dismissing collapses the row away and is remembered as before.
+ * Figures come from the server's alerts; dismissing is remembered as before. A dismissed row fades in the first
+ * 30% of the move while the rows below slide up into its place one after another, 30ms apart, and the card's edge
+ * follows them; a row that was waiting behind arrives after half the move. Moves are transforms only.
  */
 export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismissed, cur = "USD" }: {
   items: NeedItem[]; max?: number; memberDismissed?: string[]; onSyncDismissed?: (keys: string[]) => void; cur?: string;
 }) {
   const { zh } = useLang();
+  const [gap, setGap] = useState(-1); // where the last dismissed row was, so the rows below close up from there
   const [localGone, setGone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) || "[]"); } catch { return []; } });
   const gone = memberDismissed ? Array.from(new Set([...memberDismissed, ...localGone])) : localGone;
   const visible = items.filter((a) => !gone.includes(a.key));
@@ -41,12 +44,14 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
     shown = [...visible.filter((a) => a.kind !== "move").slice(0, max - 1), firstMove];
   }
   const dismiss = (k: string) => {
+    setGap(shown.findIndex((a) => a.key === k));
     const next = [...gone, k].slice(-200);
     setGone(next);
     try { localStorage.setItem(DISMISSED, JSON.stringify(next)); } catch { /* ignore */ }
     if (memberDismissed && onSyncDismissed) onSyncDismissed(next);
   };
   const m = (c: number) => money(c, cur);
+  const t = moveDuration("indicator");
 
   return (
     <section aria-label={zh ? "需要你处理" : "Needs you"}>
@@ -57,8 +62,8 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
       {shown.length === 0 ? (
         <p className="surface px-5 py-4 text-sm text-muted-foreground">{zh ? "今天没有要你处理的事。" : "Nothing needs you today."}</p>
       ) : (
-        <ul className="surface overflow-hidden">
-          <AnimatePresence initial={false}>
+        <motion.ul layout="size" transition={{ duration: t, ease: EASE_IN_OUT }} style={{ borderRadius: 20 }} className="surface relative overflow-hidden">
+          <AnimatePresence initial={false} mode="popLayout">
             {shown.map((a, i) => {
               const d = a.data;
               const who = d?.merchant;
@@ -104,9 +109,10 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
                 </>
               );
               return (
-                <motion.li key={a.key} data-need={a.kind} layout
-                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.05, duration: 0.3, ease: EASE_OUT } }}
-                  exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: EASE_OUT } }}
+                <motion.li key={a.key} data-need={a.kind} layout="position"
+                  transition={{ layout: { duration: t, ease: EASE_IN_OUT, delay: Math.max(0, i - gap) * 0.03 } }}
+                  initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: t * 0.5, duration: t * 0.45, ease: "linear" } }}
+                  exit={{ opacity: 0, transition: { duration: t * 0.3, ease: "linear" } }}
                   className="group relative overflow-hidden border-b border-border last:border-b-0">
                   {/* swipe left to dismiss, as in Mail: the row slides over a "Dismiss" backing */}
                   <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end bg-[var(--negative)] px-5 text-sm font-medium text-white">{zh ? "忽略" : "Dismiss"}</div>
@@ -127,7 +133,7 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
               );
             })}
           </AnimatePresence>
-        </ul>
+        </motion.ul>
       )}
     </section>
   );
