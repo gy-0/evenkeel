@@ -61,7 +61,7 @@ function BucketField({ label, hint, value, onChange, zh }: { label: string; hint
             fits the column instead of pushing the page past the viewport. */}
         <span className="min-w-0 max-w-full break-words text-right text-xs text-muted-foreground">{hint}</span>
       </span>
-      <div className="mt-1.5 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
+      <div className="mt-1.5 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
         <span className="text-muted-foreground/70">$</span>
         <input aria-label={label} type="text" inputMode="numeric" autoComplete="off" value={value ? fmtDollars(value) : ""} placeholder="0"
           onChange={(e) => onChange(Number(e.target.value.replace(/[^0-9]/g, "").slice(0, 6) || 0))}
@@ -255,7 +255,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                   <span className="font-medium">{zh ? "每月还不完的欠款" : "A balance you carry month to month"}</span>
                   <span className="min-w-0 max-w-full break-words text-right text-xs text-muted-foreground">{zh ? "全额还清就留空" : "leave empty if you pay in full"}</span>
                 </span>
-                <div className="mt-1.5 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
+                <div className="mt-1.5 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
                   <span className="text-muted-foreground/70">$</span>
                   <input aria-label={zh ? "每月还不完的欠款" : "A balance you carry month to month"} type="text" inputMode="numeric" autoComplete="off"
                     value={balance ? fmtDollars(balance) : ""} placeholder="0" data-testid="match-balance"

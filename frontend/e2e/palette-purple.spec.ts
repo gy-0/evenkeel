@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Owner decision (2026-12-02): "I don't like this purple everywhere." The interface is ink on warm-neutral
+// Owner decision (2026-12-02): "I don't like this purple everywhere." The interface is ink on pure neutral
 // surfaces; violet stays the brand (the logo mark and Ask) and nothing that is merely an action or a selection.
 
 /** Every element whose computed text, background or border colour is a saturated violet (hue 265-310). */

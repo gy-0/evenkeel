@@ -69,24 +69,24 @@
      graphite and near-white with the faintest warmth, never beige paper (chroma stays under 0.005).
      Colour comes from the banks' own brand colours and from money meaning (green in, red owed, amber watch).
      Violet is the brand: the logo mark and Ask, nothing that is merely "an action". */
-  --background: oklch(0.984 0.0035 75);
-  --foreground: oklch(0.205 0.008 60);
-  --card: oklch(0.999 0.001 85);
-  --card-foreground: oklch(0.205 0.008 60);
-  --popover: oklch(0.999 0.001 85);
-  --popover-foreground: oklch(0.205 0.008 60);
-  --primary: oklch(0.205 0.008 60);
-  --primary-foreground: oklch(0.99 0.002 85);
-  --secondary: oklch(0.958 0.004 75);
-  --secondary-foreground: oklch(0.24 0.008 60);
-  --muted: oklch(0.958 0.004 75);
-  --muted-foreground: oklch(0.50 0.010 60);
-  --accent: oklch(0.948 0.005 75);
-  --accent-foreground: oklch(0.205 0.008 60);
+  --background: oklch(0.984 0 0);
+  --foreground: oklch(0.205 0 0);
+  --card: oklch(0.999 0 0);
+  --card-foreground: oklch(0.205 0 0);
+  --popover: oklch(0.999 0 0);
+  --popover-foreground: oklch(0.205 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.958 0 0);
+  --secondary-foreground: oklch(0.24 0 0);
+  --muted: oklch(0.958 0 0);
+  --muted-foreground: oklch(0.50 0 0);
+  --accent: oklch(0.948 0 0);
+  --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.56 0.21 24);
-  --border: oklch(0.25 0.010 60 / 0.10);
-  --input: oklch(0.25 0.010 60 / 0.16);
-  --ring: oklch(0.205 0.008 60 / 0.45);
+  --border: oklch(0.25 0 0 / 0.10);
+  --input: oklch(0.25 0 0 / 0.16);
+  --ring: oklch(0.205 0 0 / 0.45);
   /* Data palette. Cash is a steady ink-blue, so a chart never reads as "the brand" or as "money in". */
   --chart-1: oklch(0.50 0.11 250);
   --chart-2: oklch(0.72 0.15 205);
@@ -106,26 +106,26 @@
   --brand-ink: oklch(0.36 0.16 286);
   --brand-gradient: linear-gradient(105deg, var(--brand) 4%, var(--brand-2) 42%, var(--brand-4) 72%, var(--brand-3) 100%);
   --radius: 0.875rem;
-  --surface-glass: oklch(0.995 0.002 80 / 0.72);
-  --surface-tint: oklch(0.965 0.005 75);
-  --hero-wash: linear-gradient(180deg, oklch(0.992 0.003 80) 0%, oklch(0.984 0.0035 75) 100%);
-  --sidebar: oklch(0.970 0.0045 75);
-  --sidebar-foreground: oklch(0.24 0.008 60);
-  --sidebar-primary: oklch(0.205 0.008 60);
-  --sidebar-primary-foreground: oklch(0.99 0.002 85);
-  --sidebar-accent: oklch(0.940 0.005 75);
-  --sidebar-accent-foreground: oklch(0.205 0.008 60);
-  --sidebar-border: oklch(0.25 0.010 60 / 0.09);
-  --sidebar-ring: oklch(0.205 0.008 60 / 0.45);
+  --surface-glass: oklch(0.995 0 0 / 0.72);
+  --surface-tint: oklch(0.965 0 0);
+  --hero-wash: linear-gradient(180deg, oklch(0.992 0 0) 0%, oklch(0.984 0 0) 100%);
+  --sidebar: oklch(0.970 0 0);
+  --sidebar-foreground: oklch(0.24 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.940 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.25 0 0 / 0.09);
+  --sidebar-ring: oklch(0.205 0 0 / 0.45);
   --font-num: 'Geist Variable', var(--font-sans);
   --ease-out: cubic-bezier(.25, 1, .5, 1);
   --motion-fast: 140ms;
   --motion-base: 260ms;
   --motion-slow: 680ms;
   /* One light source, one hue: layered warm-neutral shadows, small to large (no violet, no pure black). */
-  --shadow-card: 0 0 0 1px oklch(0.25 0.012 60 / 0.06), 0 1px 2px oklch(0.25 0.012 60 / 0.05), 0 8px 24px -12px oklch(0.25 0.012 60 / 0.12);
-  --shadow-raise: 0 0 0 1px oklch(0.25 0.012 60 / 0.05), 0 2px 4px oklch(0.25 0.012 60 / 0.05), 0 16px 32px -14px oklch(0.25 0.012 60 / 0.18);
-  --shadow-float: 0 0 0 1px oklch(0.25 0.012 60 / 0.05), 0 4px 8px oklch(0.25 0.012 60 / 0.04), 0 30px 60px -28px oklch(0.25 0.012 60 / 0.28);
+  --shadow-card: 0 0 0 1px oklch(0.25 0 0 / 0.06), 0 1px 2px oklch(0.25 0 0 / 0.05), 0 8px 24px -12px oklch(0.25 0 0 / 0.12);
+  --shadow-raise: 0 0 0 1px oklch(0.25 0 0 / 0.05), 0 2px 4px oklch(0.25 0 0 / 0.05), 0 16px 32px -14px oklch(0.25 0 0 / 0.18);
+  --shadow-float: 0 0 0 1px oklch(0.25 0 0 / 0.05), 0 4px 8px oklch(0.25 0 0 / 0.04), 0 30px 60px -28px oklch(0.25 0 0 / 0.28);
   --color-emerald-50: oklch(0.975 0.012 162);
   --color-emerald-100: oklch(0.95 0.022 162);
   --color-emerald-200: oklch(0.9 0.04 162);
@@ -139,39 +139,39 @@
   --color-emerald-950: oklch(0.22 0.035 162);
   --ribbon-line: var(--chart-1);
   --grp-cash: var(--chart-1);
-  --grp-other: oklch(0.72 0.010 60);
+  --grp-other: oklch(0.72 0 0);
   --grp-inv: var(--chart-2);
   --grp-credit: var(--chart-4);
   --grp-loans: var(--negative);
-  --ink: oklch(0.21 0.008 60);
+  --ink: oklch(0.21 0 0);
   /* "The emphasis tone" for actions and selection is ink, so a selected tab or a progress fill never borrows the brand. */
   --acc: var(--foreground);
-  --acc-deep: oklch(0.14 0.008 60);
-  --acc-soft: oklch(0.205 0.008 60 / 0.06);
+  --acc-deep: oklch(0.14 0 0);
+  --acc-soft: oklch(0.205 0 0 / 0.06);
   --acc-ink: var(--foreground);
 }
 
 /* Dark turns the same system around: warm charcoal, light ink actions, the brand still only on the mark and Ask. */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.165 0.005 60);
-  --foreground: oklch(0.965 0.004 80);
-  --card: oklch(0.205 0.006 60);
-  --card-foreground: oklch(0.965 0.004 80);
-  --popover: oklch(0.22 0.006 60);
-  --popover-foreground: oklch(0.965 0.004 80);
-  --primary: oklch(0.965 0.004 80);
-  --primary-foreground: oklch(0.18 0.006 60);
-  --secondary: oklch(0.25 0.006 60);
-  --secondary-foreground: oklch(0.965 0.004 80);
-  --muted: oklch(0.24 0.006 60);
-  --muted-foreground: oklch(0.72 0.008 70);
-  --accent: oklch(0.27 0.006 60);
-  --accent-foreground: oklch(0.965 0.004 80);
+  --background: oklch(0.165 0 0);
+  --foreground: oklch(0.965 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.965 0 0);
+  --popover: oklch(0.22 0 0);
+  --popover-foreground: oklch(0.965 0 0);
+  --primary: oklch(0.965 0 0);
+  --primary-foreground: oklch(0.18 0 0);
+  --secondary: oklch(0.25 0 0);
+  --secondary-foreground: oklch(0.965 0 0);
+  --muted: oklch(0.24 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.27 0 0);
+  --accent-foreground: oklch(0.965 0 0);
   --destructive: oklch(0.68 0.19 22);
   --border: oklch(1 0 0 / 0.09);
   --input: oklch(1 0 0 / 0.14);
-  --ring: oklch(0.965 0.004 80 / 0.5);
+  --ring: oklch(0.965 0 0 / 0.5);
   --chart-1: oklch(0.72 0.11 250);
   --chart-2: oklch(0.78 0.13 205);
   --chart-3: oklch(0.74 0.19 345);
@@ -187,23 +187,23 @@
   --brand-5: oklch(0.78 0.14 162);
   --brand-soft: oklch(0.28 0.06 288);
   --brand-ink: oklch(0.86 0.08 292);
-  --surface-glass: oklch(0.22 0.006 60 / 0.62);
-  --surface-tint: oklch(0.21 0.006 60);
+  --surface-glass: oklch(0.22 0 0 / 0.62);
+  --surface-tint: oklch(0.21 0 0);
   --hero-wash: var(--background);
-  --sidebar: oklch(0.185 0.006 60);
-  --sidebar-foreground: oklch(0.93 0.004 80);
-  --sidebar-primary: oklch(0.965 0.004 80);
-  --sidebar-primary-foreground: oklch(0.18 0.006 60);
-  --sidebar-accent: oklch(0.26 0.006 60);
-  --sidebar-accent-foreground: oklch(0.965 0.004 80);
+  --sidebar: oklch(0.185 0 0);
+  --sidebar-foreground: oklch(0.93 0 0);
+  --sidebar-primary: oklch(0.965 0 0);
+  --sidebar-primary-foreground: oklch(0.18 0 0);
+  --sidebar-accent: oklch(0.26 0 0);
+  --sidebar-accent-foreground: oklch(0.965 0 0);
   --sidebar-border: oklch(1 0 0 / 0.08);
-  --sidebar-ring: oklch(0.965 0.004 80 / 0.5);
-  --shadow-float: 0 0 0 1px oklch(1 0 0 / 0.05), 0 4px 8px oklch(0 0 0 / 0.3), 0 34px 70px -34px oklch(0.05 0.005 60 / 0.9);
-  --shadow-raise: 0 0 0 1px oklch(1 0 0 / 0.04), 0 18px 38px -14px oklch(0.04 0.005 60 / 0.8);
+  --sidebar-ring: oklch(0.965 0 0 / 0.5);
+  --shadow-float: 0 0 0 1px oklch(1 0 0 / 0.05), 0 4px 8px oklch(0 0 0 / 0.3), 0 34px 70px -34px oklch(0.05 0 0 / 0.9);
+  --shadow-raise: 0 0 0 1px oklch(1 0 0 / 0.04), 0 18px 38px -14px oklch(0.04 0 0 / 0.8);
   --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 22px -8px oklch(0 0 0 / 0.55);
-  --grp-other: oklch(0.62 0.010 60);
-  --ink: oklch(0.22 0.008 60);
-  --acc-deep: oklch(0.85 0.004 80);
+  --grp-other: oklch(0.62 0 0);
+  --ink: oklch(0.22 0 0);
+  --acc-deep: oklch(0.85 0 0);
   --acc-soft: oklch(1 0 0 / 0.08);
   --acc-ink: var(--foreground);
 }
@@ -224,7 +224,7 @@
     scrollbar-gutter: stable;
     }
   body { overscroll-behavior: none; }
-  ::selection { background: oklch(0.205 0.008 60 / 0.14); color: var(--foreground); }
+  ::selection { background: oklch(0.205 0 0 / 0.14); color: var(--foreground); }
   .dark ::selection { background: oklch(1 0 0 / 0.22); color: var(--foreground); }
   input, textarea, [contenteditable="true"] { caret-color: var(--ring); }
   * { scrollbar-width: thin; scrollbar-color: rgba(91,107,130,.34) transparent; }
@@ -315,33 +315,34 @@
   background: linear-gradient(110deg, transparent 35%, oklch(1 0 0 / .28) 50%, transparent 65%); transition: transform .9s var(--ease-out); }
 .group:hover .card-face::after { transform: translateX(120%); }
 @media (prefers-reduced-motion: reduce) { .card-face::after { display: none; } }
-/* The month receipt: thermal paper fed down out of a slot. The paper is the one warm-white surface in the app,
-   because it stands for a real object; its torn edges are a zig-zag mask, its type is the till's monospace. */
-.receipt-feed { position: relative; margin: 0 auto; width: 100%; max-width: 360px; padding-top: 6px; }
-.receipt-slot { position: absolute; inset: 0 -10px auto; height: 12px; border-radius: 999px; background: var(--foreground);
-  box-shadow: inset 0 -3px 4px oklch(0 0 0 / .45), 0 1px 0 oklch(1 0 0 / .15); z-index: 2; }
-.receipt-window { position: relative; overflow: hidden; padding: 0 6px 18px; }
+/* The month receipt: thermal paper rising out of a till's slot, header first. Its torn edge is a zig-zag mask at
+   the tear line, its type is the till's monospace. The feed itself runs in MonthReceipt.tsx. */
+.receipt-feed { position: relative; margin: 0 auto; width: 100%; max-width: 320px; padding-bottom: 10px; }
+.receipt-window { position: relative; overflow: hidden; padding: 14px 6px 0; }
+.receipt-slot { position: relative; margin: 0 -10px; height: 10px; border-radius: 999px; background: var(--foreground);
+  box-shadow: inset 0 3px 4px oklch(0 0 0 / .5), 0 -1px 0 oklch(1 0 0 / .12); }
+/* The print head warms while the paper runs. */
+.receipt-slot::after { content: ""; position: absolute; inset: 2px 12% auto; height: 2px; border-radius: 2px;
+  background: oklch(0.85 0.12 75); opacity: 0; transition: opacity .2s var(--ease-out); box-shadow: 0 0 8px oklch(0.85 0.12 75); }
+.receipt-window[data-printing] + .receipt-slot::after { opacity: .75; }
 .receipt {
-  --paper: oklch(0.992 0.004 95); --ink: oklch(0.27 0.01 260);
-  position: relative; background: var(--paper); color: var(--ink);
-  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55;
-  padding: 22px 18px 26px; font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 1px oklch(0 0 0 / .04), 0 10px 24px -12px oklch(0.2 0.03 265 / .28);
-  /* The torn bottom edge. */
-  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 8px repeat-x;
-          mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 8px repeat-x;
-  animation: receipt-print 1.9s steps(22, end) both;
+  --paper: oklch(0.995 0 0); --ink: oklch(0.24 0 0);
+  position: relative; background: var(--paper); color: var(--ink); transform-origin: 50% 100%;
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; font-size: 12px; line-height: 1.55;
+  padding: 18px 16px 22px; font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 1px oklch(0 0 0 / .05), 0 12px 28px -14px oklch(0 0 0 / .3);
+  /* The torn top edge: the last receipt was torn off above this one. */
+  -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 8px) no-repeat, conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 8px repeat-x;
+          mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 8px) no-repeat, conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 8px repeat-x;
 }
-/* A faint warmth where the print head ran hot, and a slight curl at the top as the paper leaves the slot. */
+/* A faint shade where the paper curls into the slot. */
 .receipt::before { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, oklch(0 0 0 / .05), transparent 18px), linear-gradient(90deg, oklch(0 0 0 / .025), transparent 12%, transparent 88%, oklch(0 0 0 / .025)); }
+  background: linear-gradient(0deg, oklch(0 0 0 / .06), transparent 22px), linear-gradient(90deg, oklch(0 0 0 / .02), transparent 12%, transparent 88%, oklch(0 0 0 / .02)); }
 .receipt-brand { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
 .receipt-rule { border: 0; border-top: 1.5px dashed currentColor; opacity: .35; margin: 12px 0; }
 .receipt-rule-double { border-top-style: double; border-top-width: 4px; opacity: .45; }
 .receipt-strong { font-weight: 700; font-size: 14px; }
 .receipt-leader { flex: 1; min-width: 8px; border-bottom: 1px dotted currentColor; opacity: .25; transform: translateY(-4px); }
-@keyframes receipt-print { from { transform: translateY(-100%); } to { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .receipt { animation: none; } }
 /* Each bank's segment grows from the left, one after another. */
 .bank-seg { transform-origin: left; animation: seg-grow .8s var(--ease-out) both; }
 .bank-seg:nth-child(2) { animation-delay: 60ms; } .bank-seg:nth-child(3) { animation-delay: 120ms; } .bank-seg:nth-child(4) { animation-delay: 180ms; }
@@ -440,10 +441,10 @@
 .range-next { height: 8px; background: linear-gradient(to right, var(--foreground) var(--fill, 0%), var(--muted) var(--fill, 0%));
   border-block: 12px solid transparent; background-clip: padding-box; box-sizing: content-box; margin-block: -12px; }
 .range-next::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 9999px; background: #fff;
-  border: 0; box-shadow: 0 0 0 1px oklch(0.25 0.012 60 / 0.1), 0 4px 10px -2px oklch(0.25 0.012 60 / 0.3); transition: transform .15s; }
+  border: 0; box-shadow: 0 0 0 1px oklch(0.25 0 0 / 0.1), 0 4px 10px -2px oklch(0.25 0 0 / 0.3); transition: transform .15s; }
 .range-next:active::-webkit-slider-thumb { transform: scale(1.12); }
 .range-next::-moz-range-thumb { width: 24px; height: 24px; border-radius: 9999px; background: #fff; border: 0;
-  box-shadow: 0 0 0 1px oklch(0.25 0.012 60 / 0.1), 0 4px 10px -2px oklch(0.25 0.012 60 / 0.3); }
+  box-shadow: 0 0 0 1px oklch(0.25 0 0 / 0.1), 0 4px 10px -2px oklch(0.25 0 0 / 0.3); }
 
 /* ───────────── The design: colour with a job ─────────────
    Warm-neutral surfaces and ink carry the interface; banks bring their own colours; violet is only the brand
@@ -453,12 +454,12 @@
 [data-slot=button]:active:not(:disabled) { transform: scale(0.97); }
 [data-slot=button][data-variant=default] {
   background: var(--primary); color: var(--primary-foreground);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0.25 0.012 60 / 0.22), 0 0 0 1px var(--primary);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0.25 0 0 / 0.22), 0 0 0 1px var(--primary);
 }
 @media (hover: hover) { [data-slot=button][data-variant=default]:hover:not(:disabled) { background: color-mix(in oklch, var(--primary) 88%, var(--background)); } }
 [data-slot=button][data-variant=outline]:not([class*="text-white"]) {
   background: var(--card); border-color: var(--border);
-  box-shadow: 0 1px 2px oklch(0.2 0.006 70 / 0.06), inset 0 -1px 0 oklch(0.2 0.006 70 / 0.04);
+  box-shadow: 0 1px 2px oklch(0.2 0 0 / 0.06), inset 0 -1px 0 oklch(0.2 0 0 / 0.04);
 }
 .press { transition: transform 160ms var(--ease-out); }
 .press:active { transform: scale(0.97); }
@@ -469,34 +470,34 @@
 /* Fields, after coss UI: a hairline border, a soft drop and a faint inner bottom edge; focus is a calm 3px halo. */
 :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea], [data-slot=input-group]) {
   background-color: var(--card); border-color: var(--input);
-  box-shadow: 0 1px 2px oklch(0.2 0.006 70 / 0.05), inset 0 -1px 0 oklch(0.2 0.006 70 / 0.035);
+  box-shadow: 0 1px 2px oklch(0.2 0 0 / 0.05), inset 0 -1px 0 oklch(0.2 0 0 / 0.035);
   transition: box-shadow 150ms ease, border-color 150ms ease;
 }
 :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible,
 [data-slot=select-trigger][data-state=open],
 [data-slot=input-group]:focus-within {
   border-color: color-mix(in oklch, var(--foreground) 38%, transparent);
-  box-shadow: 0 0 0 3px oklch(0.2 0.006 70 / 0.08); outline: none;
+  box-shadow: 0 0 0 3px oklch(0.2 0 0 / 0.08); outline: none;
 }
 .dark :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible { box-shadow: 0 0 0 3px oklch(1 0 0 / 0.1); }
 /* Menus and selects float: rounded, layered shadow, rounded rows. */
 :is([data-slot=select-content], [data-slot=dropdown-menu-content], [data-slot=popover-content]) {
   border-radius: 14px; border-color: var(--border);
-  box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.04), 0 4px 12px -2px oklch(0 0 0 / 0.08), 0 16px 32px -8px oklch(0 0 0 / 0.14);
+  box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.04), 0 4px 12px -2px oklch(0 0 0 / 0.08), 0 16px 32px -8px oklch(0 0 0 / 0.14);
 }
 :is([data-slot=select-item], [data-slot=dropdown-menu-item]) { border-radius: 8px; }
 /* Segmented controls (tabs, toggle groups): a sunken track and a raised white thumb. */
-[data-slot=tabs-list] { background: var(--muted); box-shadow: inset 0 1px 2px oklch(0.2 0.006 70 / 0.06); }
+[data-slot=tabs-list] { background: var(--muted); box-shadow: inset 0 1px 2px oklch(0.2 0 0 / 0.06); }
 [data-slot=tabs-trigger][data-state=active] {
   background: var(--card); color: var(--foreground);
-  box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 1px 2px oklch(0.2 0.006 70 / 0.1), 0 2px 6px -2px oklch(0.2 0.006 70 / 0.12);
+  box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.06), 0 1px 2px oklch(0.2 0 0 / 0.1), 0 2px 6px -2px oklch(0.2 0 0 / 0.12);
 }
 [data-slot=toggle-group-item][data-state=on] {
   background: var(--card); color: var(--foreground);
-  box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 1px 2px oklch(0.2 0.006 70 / 0.1);
+  box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.06), 0 1px 2px oklch(0.2 0 0 / 0.1);
 }
 /* Toast elevation */
-[data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: 0 0 0 1px oklch(0.2 0.006 70 / 0.06), 0 8px 24px -8px oklch(0 0 0 / 0.2) !important; }
+[data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.06), 0 8px 24px -8px oklch(0 0 0 / 0.2) !important; }
 [data-sonner-toast] [data-button] { background: var(--primary) !important; color: var(--primary-foreground) !important; border-radius: 9999px !important; }
 /* `--acc*` keep their names for "the emphasis tone" (now ink) so components keep one vocabulary. */
 /* Keyboard focus is always findable: a solid foreground outline (>= 3:1 on light and dark surfaces), not a faint halo. */
@@ -604,7 +605,7 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
 .brand-hero { position: relative; isolation: isolate; background: var(--hero-wash); }
 .brand-hero::before {
   content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background-image: linear-gradient(to right, oklch(0.25 0.010 60 / 0.045) 1px, transparent 1px);
+  background-image: linear-gradient(to right, oklch(0.25 0 0 / 0.045) 1px, transparent 1px);
   background-size: min(18vw, 240px) 100%;
   mask-image: linear-gradient(to right, transparent, black 18%, black 82%, transparent);
   -webkit-mask-image: linear-gradient(to right, transparent, black 18%, black 82%, transparent);
@@ -648,12 +649,12 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
   background: var(--primary);
   color: var(--primary-foreground);
   border: 0;
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0.25 0.012 60 / 0.24), 0 10px 24px -12px oklch(0.25 0.012 60 / 0.45);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0.25 0 0 / 0.24), 0 10px 24px -12px oklch(0.25 0 0 / 0.45);
   transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
 }
 @media (hover: hover) {
   .brand-cta[data-slot=button]:hover:not(:disabled) { background: color-mix(in oklch, var(--primary) 96%, var(--background));
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 2px 4px oklch(0.25 0.012 60 / 0.24), 0 16px 32px -14px oklch(0.25 0.012 60 / 0.5); }
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 2px 4px oklch(0.25 0 0 / 0.24), 0 16px 32px -14px oklch(0.25 0 0 / 0.5); }
 }
 .brand-cta[data-slot=button]:active:not(:disabled) { transform: scale(.97); }
 [data-brand="nocturne"] .brand-cta[data-slot=button] { color: #0c0a16; }

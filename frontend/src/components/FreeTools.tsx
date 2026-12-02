@@ -43,7 +43,7 @@ function NumberField({ label, value, onChange, prefix = "$", suffix, max = 999_9
       {/* two lines reserved whether or not the label wraps: side-by-side fields with unequal labels used
           to push their inputs out of alignment, and the grid read as broken rather than dense */}
       <span className="block min-h-10 text-muted-foreground">{label}</span>
-      <div className="mt-1 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
+      <div className="mt-1 flex items-center rounded-xl border border-input bg-card px-3 shadow-[0_1px_2px_oklch(0.2_0_0/0.05)] transition-[border-color,box-shadow] focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-foreground/10">
         {prefix && <span className="text-muted-foreground/70">{prefix}</span>}
         <input ref={input} aria-label={label} type="text" inputMode="numeric" autoComplete="off" defaultValue={grouped(value)}
           onChange={(e) => onChange(Math.min(max, Number(e.target.value.replace(/[^0-9]/g, "").slice(0, 9) || 0)))}
@@ -88,7 +88,7 @@ export default function SafeCalculator({ c, onCta, ctaLabel, heading }: { c: Cop
           <div role="radiogroup" aria-labelledby="cushion-label" className="mt-1 grid h-10 grid-cols-3 rounded-xl bg-muted p-1">
             {[1, 2, 3].map((m) => (
               <button key={m} type="button" role="radio" aria-checked={months === m} onClick={() => setMonths(m)}
-                className={cn("rounded-lg text-[13px] font-medium transition-colors", months === m ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.08)]" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("rounded-lg text-[13px] font-medium transition-colors", months === m ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.08)]" : "text-muted-foreground hover:text-foreground")}>
                 {m}
               </button>
             ))}
@@ -96,7 +96,7 @@ export default function SafeCalculator({ c, onCta, ctaLabel, heading }: { c: Cop
         </div>
         <NumberField label={c.days} value={days} onChange={(n) => setDays(n)} prefix="" suffix={c.daysUnit} max={365} />
         <label className="col-span-2 mt-1 flex cursor-pointer items-center gap-2.5 text-sm">
-          <input type="checkbox" className="size-4 shrink-0 accent-[oklch(0.2_0.006_70)]" checked={ownTax} onChange={(e) => setOwnTax(e.target.checked)} />
+          <input type="checkbox" className="size-4 shrink-0 accent-[oklch(0.2_0_0)]" checked={ownTax} onChange={(e) => setOwnTax(e.target.checked)} />
           <span className="font-medium text-foreground">{c.ownTax}</span>
           <span className="truncate text-muted-foreground/70">{c.ownTaxHint}</span>
         </label>

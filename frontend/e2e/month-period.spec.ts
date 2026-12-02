@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test('month changes in either view keep the worksheet and spending trends on the same period',async({page})=>{
-  await page.goto('/?demo=maya&tab=money/months');
+  await page.goto('/?demo=maya&tab=money/months#close');
   const studio = page.getByTestId('monthly-close');
   const sel = studio.getByLabel('Close month');
   const chips = page.getByRole('group',{name:'Select month'}).getByRole('button');

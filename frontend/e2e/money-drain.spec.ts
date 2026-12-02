@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 for (const lang of ["en", "zh"] as const) {
   test(`money drain shows daily accumulation in ${lang}`, async ({ page }) => {
     await page.addInitScript((l) => localStorage.setItem("plainsight.lang", l), lang);
-    await page.goto("/?demo=maya&tab=money/months");
+    await page.goto("/?demo=maya&tab=money/months#leaks");
     const drain = page.getByTestId("money-drain");
     await drain.scrollIntoViewIfNeeded();
     await expect(drain).toBeVisible();
@@ -34,7 +34,7 @@ test("money drain rows carry an accessible yearly summary", async ({ page }) => 
     yearly = d.review.leaks.items.find((i: { kind: string }) => i.kind === "interest").yearly_cents;
     await route.fulfill({ response, json: d });
   });
-  await page.goto("/?demo=maya&tab=money/months");
+  await page.goto("/?demo=maya&tab=money/months#leaks");
   const interest = page.getByTestId("drain-row-interest");
   await interest.scrollIntoViewIfNeeded();
   const label = await interest.getByRole("img").getAttribute("aria-label");

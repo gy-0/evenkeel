@@ -89,7 +89,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {trimmed[0]?.merchant_info?.manage_url && (
-                    <Button asChild size="sm" className="rounded-full bg-white text-[oklch(0.2_0.006_70)] hover:bg-white/90">
+                    <Button asChild size="sm" className="rounded-full bg-white text-[oklch(0.2_0_0)] hover:bg-white/90">
                       <a href={trimmed[0].merchant_info.manage_url} target="_blank" rel="noopener noreferrer">
                         {zh ? `打开 ${recurringName(trimmed[0], zh)}` : `Open ${recurringName(trimmed[0], zh)}`} <ArrowUpRight />
                       </a>
@@ -170,7 +170,7 @@ function BillCalendar({ asOf, upcoming, cur, zh, forecast, onOpen }: { asOf: str
               className={cn(
                 "flex h-12 flex-col items-center justify-center rounded-[10px] border text-xs transition-colors",
                 !has && "border-transparent bg-muted/35 text-muted-foreground/50",
-                has && !active && cn("border-transparent bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.06)] hover:bg-muted", heavy ? "font-semibold" : "font-medium"),
+                has && !active && cn("border-transparent bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.06)] hover:bg-muted", heavy ? "font-semibold" : "font-medium"),
                 active && "border-foreground bg-foreground font-semibold text-background",
               )}
             >

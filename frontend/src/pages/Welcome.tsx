@@ -323,7 +323,7 @@ export default function Welcome(p: {
               {[c.pricing.free, c.pricing.plus].map((plan, k) => {
                 const hi = k === 1;
                 return (
-                  <div key={plan.name} className={cn("surface flex flex-col p-5 sm:p-7", hi && "shadow-[0_0_0_1.5px_var(--foreground),0_16px_40px_-20px_oklch(0.2_0.006_70/0.3)]")}>
+                  <div key={plan.name} className={cn("surface flex flex-col p-5 sm:p-7", hi && "shadow-[0_0_0_1.5px_var(--foreground),0_16px_40px_-20px_oklch(0.2_0_0/0.3)]")}>
                     <p className="flex items-center justify-between text-sm font-medium">{plan.name}
                       {hi && !plusLive && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">{c.pricing.soon}</span>}
                     </p>

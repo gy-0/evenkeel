@@ -11,10 +11,49 @@ import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MonthReceipt from "@/components/MonthReceipt";
 import MerchantLogo from "@/components/MerchantLogo";
 import ShareCardDialog from "@/components/ShareCardDialog";
+import SpendingCard from "@/components/SpendingCard";
 import { Button } from "@/components/ui/button";
 import { catName, day, money, month } from "@/format";
 import { useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+
+const PANES = ["overview", "leaks", "changes", "close"] as const;
+type Pane = (typeof PANES)[number];
+const paneFromHash = (): Pane | null => {
+  const h = window.location.hash.slice(1);
+  return (PANES as readonly string[]).includes(h) ? (h as Pane) : null;
+};
+const PANE_LABEL: Record<Pane, [string, string]> = {
+  overview: ["Overview", "概览"], leaks: ["Leaks", "漏洞"], changes: ["Changes", "变化"], close: ["Reconcile", "对账"],
+};
+
+/** The page's own sections as a segmented control: everything is one tap from the top, nothing is buried below. */
+function PaneTabs({ zh, pane, onPane, counts }: { zh: boolean; pane: Pane; onPane: (p: Pane) => void; counts: Partial<Record<Pane, string | null>> }) {
+  const move = (e: React.KeyboardEvent, i: number) => {
+    const j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -1;
+    if (j < 0 || j >= PANES.length) return;
+    e.preventDefault();
+    onPane(PANES[j]);
+    document.getElementById(`tab-${PANES[j]}`)?.focus();
+  };
+  return (
+    <div role="tablist" aria-label={zh ? "月度简报的部分" : "Monthly brief sections"} data-testid="month-panes"
+      className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+      {PANES.map((p, i) => {
+        const on = p === pane;
+        return (
+          <button key={p} id={`tab-${p}`} type="button" role="tab" aria-selected={on} aria-controls={`pane-${p}`} tabIndex={on ? 0 : -1}
+            onClick={() => onPane(p)} onKeyDown={(e) => move(e, i)}
+            className={cn("relative -mb-px inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium sm:px-3 transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+              on ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            {zh ? PANE_LABEL[p][1] : PANE_LABEL[p][0]}
+            {counts[p] && <span className={cn("tnum hidden rounded-full sm:inline px-1.5 py-0.5 text-[11px] leading-none", on ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>{counts[p]}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const LEAK_ICON = { interest: Percent, price_up: Repeat2, fees: Landmark };
 
@@ -23,7 +62,7 @@ const ROW = "group flex w-full items-center gap-3.5 px-5 py-3.5 text-left transi
 const CHEVRON = "size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5";
 
 export default function Review({ d, place, onAsk, onAccount, onRecurring, onCategory, onSearchTxn, onLedger }: {
-  place: { period: string | null; step: number };
+  place: { period: string | null; step: number; pane?: string };
   onLedger?: (month?: string) => void;
   d: Overview;
   onAsk: (q: string) => void;
@@ -42,12 +81,20 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
   const fresh = months[0]?.partial && Number(d.as_of.slice(8, 10)) <= 3 && months[1];
   const [period, selectPeriod] = useState(() => place.period ?? (fresh ? months[1].month : months[0]?.month) ?? d.as_of.slice(0, 7));
   const [step, selectStep] = useState(() => place.step);
-  // Only copy navigation coordinates. Returning to this tab always loads fresh worksheet data.
-  useEffect(() => { place.period = period; place.step = step; }, [place, period, step]);
   const setPeriod = (next: string) => { if (next !== period) { selectPeriod(next); selectStep(0); } };
   const selected = months.findIndex(m => m.month === period);
   const [shareOpen, setShareOpen] = useState(false);
   const active = months[selected];
+  // One screen per job: the month at a glance, what leaks, what changed, and reconciling the books. The pane lives in
+  // the URL hash so a link (or Back) lands on it.
+  const [pane, selectPane] = useState<Pane>(() => paneFromHash() ?? (PANES.find((p) => p === place.pane) ?? "overview"));
+  // Only copy navigation coordinates. Returning to this tab always loads fresh worksheet data.
+  useEffect(() => { place.period = period; place.step = step; place.pane = pane; }, [place, period, step, pane]);
+  useEffect(() => {
+    const hash = pane === "overview" ? "" : `#${pane}`;
+    if (window.location.hash !== hash) window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
+  }, [pane]);
+  const setPane = selectPane;
 
   const studio = <MonthlyCloseStudio key={d.source.kind + (d.source.persona?.id ?? d.member?.id ?? "")} d={d} period={period} onPeriod={setPeriod} step={step} onStep={selectStep} onLedger={onLedger} />;
   if (!rev || !active) {
@@ -111,6 +158,9 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
         ))}
       </div>
 
+      <PaneTabs zh={zh} pane={pane} onPane={setPane} counts={{ leaks: leaks.total_yearly_cents > 0 ? `${money(leaks.total_yearly_cents, cur)}${zh ? "/年" : "/yr"}` : null, changes: movers.length ? String(movers.length) : null }} />
+
+      {pane === "overview" && <div role="tabpanel" id="pane-overview" aria-labelledby="tab-overview" className="space-y-8">
       {/* The month as a receipt, and beside it the shape of where the money went */}
       <section aria-label={zh ? `${monthName}概览` : `${monthName} at a glance`} className="grid items-start gap-8 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-12">
         <MonthReceipt m={active} cur={cur} zh={zh} asOf={d.as_of} leaksYearly={rev.leaks.total_yearly_cents} />
@@ -168,7 +218,9 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
           </div>
         </div>
       </section>
+      </div>}
 
+      {pane === "leaks" && <div role="tabpanel" id="pane-leaks" aria-labelledby="tab-leaks">
       {/* Silent leaks */}
       <section className="surface overflow-hidden">
         <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-6">
@@ -233,7 +285,10 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
           </div>
         )}
       </section>
+      </div>}
 
+      {pane === "changes" && <div role="tabpanel" id="pane-changes" aria-labelledby="tab-changes" className="space-y-8">
+      <SpendingCard d={d} onCategory={onCategory} />
       {/* Category swings and the largest charges */}
       <div className="grid gap-8 lg:grid-cols-2">
         <section className="min-w-0">
@@ -294,10 +349,12 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
           )}
         </section>
       </div>
-      <section aria-labelledby="close-worksheet" className="space-y-3 border-t pt-8">
-        <h2 id="close-worksheet" className="text-lg font-semibold">{zh ? "对账明细" : "Ledger worksheet"}</h2>
+      </div>}
+
+      {pane === "close" && <div role="tabpanel" id="pane-close" aria-labelledby="tab-close">
+        <h2 id="close-worksheet" className="sr-only">{zh ? "对账明细" : "Ledger worksheet"}</h2>
         {studio}
-      </section>
+      </div>}
       <ShareCardDialog open={shareOpen} onOpenChange={setShareOpen} d={d} brief={active} />
     </div>
   );

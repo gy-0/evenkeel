@@ -445,7 +445,7 @@ test("goal caps, month spending bars and upcoming bills work interactively", asy
   await expect(page.getByText(/\$[\d,]+ of \$[\d,]+/).first()).toBeVisible();
 
   // A spending category under Money → Months jumps straight to Transactions filtered to it
-  await page.goto("/?demo=maya&tab=money&view=months");
+  await page.goto("/?demo=maya&tab=money&view=months#changes");
   await page.getByLabel("This month's spending").getByRole("button", { name: /Food & drink/ }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
   // Clearing sits with the filters themselves.
@@ -506,6 +506,8 @@ test("monthly brief shows dollar allocation, month switching and silent leaks", 
   await page.goto("/?demo=maya&tab=review");
   await expect(page.getByRole("heading", { name: "Monthly brief" })).toBeVisible();
   await expect(page.getByText("Where every dollar went")).toBeVisible();
+  // leaks have their own tab, its label carrying the yearly cost
+  await page.getByRole("tab", { name: /^Leaks/ }).click();
   await expect(page.getByText("Money slipping through the cracks")).toBeVisible();
   await expect(page.getByText(/Netflix price rise/)).toBeVisible();
 

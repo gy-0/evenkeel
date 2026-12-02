@@ -5,7 +5,7 @@
 import { expect, test } from "@playwright/test";
 
 test("the spending pace tick answers 'usual by today', never the whole month mid-month", async ({ page }) => {
-  await page.goto("/?demo=maya&tab=money/months");
+  await page.goto("/?demo=maya&tab=money/months#changes");
   const card = page.getByLabel("This month's spending");
   await expect(card).toBeVisible();
   const ticks = card.locator('div[title*="Usual"]');

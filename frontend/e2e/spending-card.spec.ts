@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
  *  triangle that stays visible even over a saturated bar. */
 
 test("category bars are ink, with amber only on pace overruns", async ({ page }) => {
-  await page.goto("/?demo=maya&tab=money/months");
+  await page.goto("/?demo=maya&tab=money/months#changes");
   const card = page.locator('[aria-label*="spending"], [aria-label*="支出"]').first();
   await expect(card).toBeVisible();
   const bars = card.locator('[class*="inset-y-0"][class*="rounded-full"]');
@@ -24,7 +24,7 @@ test("category bars are ink, with amber only on pace overruns", async ({ page })
 });
 
 test("pace marks are visible triangles above the bars", async ({ page }) => {
-  await page.goto("/?demo=maya&tab=money/months");
+  await page.goto("/?demo=maya&tab=money/months#changes");
   const card = page.locator('[aria-label*="spending"], [aria-label*="支出"]').first();
   await expect(card).toBeVisible();
   const ticks = card.locator('[class*="border-t-foreground"]');

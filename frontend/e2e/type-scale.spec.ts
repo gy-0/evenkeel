@@ -14,7 +14,7 @@ test("a section heading is the same size and weight on Today, Months and Account
   await page.goto("/?demo=maya");
   const today = await look(page, "Recent transactions");
   const institutions = await look(page, "Institutions");
-  await page.goto("/?demo=maya&tab=money/months");
+  await page.goto("/?demo=maya&tab=money/months#changes");
   const months = await look(page, "Biggest category swings");
   await page.goto("/?demo=maya&tab=money/accounts");
   const accounts = await look(page, /^Accounts$/);

@@ -43,7 +43,7 @@ test("an untouched prior month is offered for closing, and the nudge switches to
       await route.continue().catch(() => {});
     }
   });
-  await page.goto("/?demo=maya&tab=money/months");
+  await page.goto("/?demo=maya&tab=money/months#close");
   await expect(page.getByRole("button", { name: /Close it now|现在归档/ })).toBeVisible();
   await page.getByRole("button", { name: /Close it now|现在归档/ }).click();
   // the close switched to the prior month: the nudge disappears and the selector follows

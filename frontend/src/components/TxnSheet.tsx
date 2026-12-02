@@ -325,7 +325,7 @@ function EditForm({ t, zh, onEdit, onRule, onDone }: { t: Txn; zh: boolean; onEd
         </Select></label>
       <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">{zh ? "备注" : "Note"}</span><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder={zh ? "比如：和 Sam 平摊" : "e.g. split with Sam"} /></label>
       <label className="flex items-start gap-2.5 text-sm">
-        <input type="checkbox" className="mt-0.5 size-4 accent-[oklch(0.2_0.006_70)]" checked={all} onChange={(e) => setAll(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 size-4 accent-[oklch(0.2_0_0)]" checked={all} onChange={(e) => setAll(e.target.checked)} />
         {zh
           ? <span>对 <b>{txnName(t, zh)}</b> 过去和以后的每笔交易都这样处理</span>
           : <span>Do the same for every transaction from <b>{txnName(t, zh)}</b>, past and future</span>}

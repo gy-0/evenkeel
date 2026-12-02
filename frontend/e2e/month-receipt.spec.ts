@@ -64,3 +64,25 @@ function monthName(ym: string) {
   const [y, m] = ym.split("-").map(Number);
   return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1] + " " + y;
 }
+
+test.describe("printing", () => {
+  test.use({ reducedMotion: "no-preference" });
+  test("the receipt rises out of the slot header first, in a smooth feed rather than steps", async ({ page }) => {
+    await page.goto("/?demo=maya&tab=money/months");
+    const paper = page.getByTestId("month-receipt").locator(".receipt");
+    await paper.waitFor();
+    // sample the paper's offset every frame while it prints
+    const ys = await paper.evaluate((el) => new Promise<number[]>((done) => {
+      const out: number[] = []; const t0 = performance.now();
+      const tick = () => { out.push(new DOMMatrix(getComputedStyle(el).transform).m42); if (performance.now() - t0 < 2400) requestAnimationFrame(tick); else done(out); };
+      requestAnimationFrame(tick);
+    }));
+    const moving = ys.filter((y) => y > 0.5);
+    expect(moving.length).toBeGreaterThan(20);                        // it was printing, frame after frame
+    expect(Math.max(...ys)).toBeGreaterThan(100);                     // it started below the slot and rose
+    for (let i = 1; i < moving.length; i++) expect(moving[i]).toBeLessThanOrEqual(moving[i - 1] + 0.5); // only ever upward
+    const distinct = new Set(moving.map((y) => Math.round(y))).size;
+    expect(distinct).toBeGreaterThan(20);                             // a continuous feed, not a handful of jumps
+    await expect.poll(() => paper.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+  });
+});

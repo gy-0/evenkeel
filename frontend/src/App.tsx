@@ -319,8 +319,9 @@ export default function App() {
     if (!booted.current && !data) return;
     const where = `tab=${tab}${tab === "money" ? `&view=${moneyView}` : tab === "plan" ? `&view=${planView}` : ""}`;
     const url = source?.kind === "demo" && data ? `?demo=${source.persona_id}&${where}` : data ? `?${where}` : window.location.pathname;
-    const keepClose = tab === "money" && moneyView === "months" && window.location.hash === "#close";
-    window.history.replaceState(null, "", url + (keepClose ? "#close" : ""));
+    // The Months page keeps its pane (#leaks, #changes, #close) in the hash.
+    const keepPane = tab === "money" && moneyView === "months" && /^#(leaks|changes|close)$/.test(window.location.hash);
+    window.history.replaceState(null, "", url + (keepPane ? window.location.hash : ""));
   }, [source, data, tab, moneyView, planView]);
 
   useEffect(() => { if (data?.prefs?.plus_interest) setPlusInterest(true); }, [data?.prefs?.plus_interest]);
@@ -706,8 +707,8 @@ export default function App() {
           <PageFade k={`${tab}/${tab === "money" ? moneyView : tab === "plan" ? planView : ""}`}>
           {tab === "home" && <Home onInstitution={openInstitution} onTransaction={(txn, account) => showTransactions({ txn, account })} d={data} safe={safe} onTab={navigate} hidden={hiddenNow} onAsk={askAbout} checkingBanks={checkingBanks} onRefresh={source ? refreshSource : undefined}
             onSyncDismissed={src.kind === "account" ? (keys) => savePrefs({ dismissed_attention: keys }) : undefined}
-            onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })} onMoneyIn={() => showTransactions({ kind: "income" })} />}
-          {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)} onCategory={(cat) => showTransactions({ category: cat })}
+            onRecurring={openRecurringKey} onMoneyIn={() => showTransactions({ kind: "income" })} />}
+          {tab === "money" && <Money d={data} view={moneyView} onView={(v) => navigate(`money/${v}`)}
             accounts={<Accounts d={data} initialOpen={openAccount} onCloseOpen={() => setOpenAccount(null)} initialGroup={accountsGroup} focusInstitution={focusInstitution}
               onShowTransactions={(id) => showTransactions({ account: id })} onSearchTxn={(q) => showTransactions({ query: q })} />}
             transactions={<Activity initialMonth={closePlace.ledgerMonth} key={`${closeScope}|${closePlace.ledgerMonth ?? "all"}|${activityAccount ?? "all"}|${activityQuery ?? ""}|${activityCategory ?? "all"}|${activityKind ?? "all"}`} d={data} onReview={src.kind === "account" ? async (key, reviewed) => {
@@ -719,10 +720,10 @@ export default function App() {
               onSignUp={() => signUp(accountsOn ? "Create a free account to rename, re-file and annotate transactions. Your banks come with you." : undefined, accountsOn ? "创建免费账户，给交易改名、重新分类、加备注。你的银行数据会跟过来。" : undefined)}
               onAsk={askAbout} />}
             bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
-            months={<Review key={closeScope} place={closePlace} d={data} onLedger={(month) => showTransactions({ month })} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey}
-              onCategory={(cat) => showTransactions({ category: cat })} onSearchTxn={(q) => showTransactions({ query: q })} />} />}
+            months={<Review key={closeScope} place={closePlace} d={data} onLedger={(month) => showTransactions({ month })} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
+              onSearchTxn={(q) => showTransactions({ query: q })} />} />}
           {tab === "plan" && <Plan d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
-            onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
+            onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey}
             cardProfile={cardProfileOf(data)} profileKey={profileTick} onCardProfile={updateCardProfile}
             planner={<Planner d={data} onAsk={askAbout} />} />}
           {askOpened && askBody && (

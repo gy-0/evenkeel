@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { MonthlyBrief } from "@/api";
 import { BRAND } from "@/brand";
 import { day, money, month } from "@/format";
@@ -8,7 +9,8 @@ type Line = { key: string; label: string; cents: number; sign?: "+" | "−" };
 /**
  * The month as a till receipt: money in, what went out in three lines, what was kept.
  * Every line is a field of the backend's month brief, so in − out = kept to the cent (the receipt test checks it).
- * It prints: the paper feeds down out of a slot, in steps, the way a thermal printer pushes it.
+ * It prints the way a till does: the paper rises out of the slot header first, at a steady feed with a quick start
+ * and stop, the print head glowing while it runs; then it is torn off and settles. Nothing moves under reduced motion.
  */
 export default function MonthReceipt({ m, cur, zh, asOf, leaksYearly }: { m: MonthlyBrief; cur: string; zh: boolean; asOf: string; leaksYearly: number }) {
   const L = (en: string, cn: string) => (zh ? cn : en);
@@ -24,9 +26,7 @@ export default function MonthReceipt({ m, cur, zh, asOf, leaksYearly }: { m: Mon
 
   return (
     <figure className="receipt-feed" aria-label={L(`Receipt for ${month(m.month, false)}`, `${month(m.month, false)}月结小票`)} data-testid="month-receipt">
-      <div className="receipt-slot" aria-hidden="true" />
-      <div className="receipt-window">
-        <div className="receipt" key={m.month}>
+      <Printer key={m.month}>
           <header className="text-center">
             <p className="receipt-brand">{BRAND}</p>
             <p>{L("Monthly close", "月结")} · {month(m.month, false)}{m.partial && L(" · so far", " · 进行中")}</p>
@@ -61,9 +61,56 @@ export default function MonthReceipt({ m, cur, zh, asOf, leaksYearly }: { m: Mon
           <hr className="receipt-rule" />
           <Barcode seed={m.month + m.net_cents} />
           <p className="mt-2 text-center opacity-70">{L("Printed", "打印于")} {day(asOf)}</p>
-        </div>
-      </div>
+      </Printer>
     </figure>
+  );
+}
+
+/** Feed: a quick start, a steady middle, a quick stop — a motor, not a spring. */
+const feed = (t: number) => {
+  const a = 0.14, b = 0.82, v = 1 / (1 - a / 2 - (1 - b) / 2);
+  if (t < a) return (v * t * t) / (2 * a);
+  if (t < b) return v * (a / 2 + (t - a));
+  const u = 1 - t;
+  return 1 - (v * u * u) / (2 * (1 - b));
+};
+
+function Printer({ children }: { children: React.ReactNode }) {
+  const win = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const w = win.current, p = paper.current;
+    if (!w || !p || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    p.style.transform = "translateY(100%)";
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const h = p.offsetHeight;
+      const ms = Math.min(1900, Math.max(1000, h * 2.6));
+      const t0 = performance.now();
+      w.dataset.printing = "true";
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / ms);
+        p.style.transform = `translateY(${(1 - feed(t)) * h}px)`;
+        if (t < 1) { raf = requestAnimationFrame(step); return; }
+        delete w.dataset.printing;
+        p.style.transform = "";
+        p.animate([{ transform: "none" }, { transform: "translateY(-5px) rotate(-0.6deg)" }, { transform: "none" }],
+          { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
+      };
+      raf = requestAnimationFrame(step);
+    }, { threshold: 0.2 });
+    io.observe(w);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
+  return (
+    <>
+      <div ref={win} className="receipt-window">
+        <div ref={paper} className="receipt">{children}</div>
+      </div>
+      <div className="receipt-slot" aria-hidden="true" />
+    </>
   );
 }
 

@@ -154,7 +154,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
           <div className="mt-5 flex items-center gap-4">
             <input type="range" min={0} max={6} step={0.5} value={months} onChange={(e) => setMonths(Number(e.target.value))}
               aria-label={zh ? "安全垫月数" : "Cushion in months"} aria-valuetext={zh ? `${months} 个月` : `${months} months`}
-              className={cn("h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-[oklch(0.2_0.006_70)]", "range-next")}
+              className={cn("h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-[oklch(0.2_0_0)]", "range-next")}
               style={{ "--fill": `${(months / 6) * 100}%` } as React.CSSProperties} />
             <span className="tnum w-24 shrink-0 text-right font-display text-[28px] leading-none">{months}<span className="ml-1 font-sans text-sm text-muted-foreground">{zh ? "个月" : months === 1 ? "month" : "months"}</span></span>
           </div>

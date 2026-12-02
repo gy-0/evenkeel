@@ -129,9 +129,9 @@ test("bills (next): the list is a card and rows still open the bill", async ({ p
   await expect(list.locator("li").first()).toBeVisible();
 });
 
-test("one palette: ink on warm-neutral surfaces, and no accent colours to choose from", async ({ page }) => {
+test("one palette: ink on pure neutral surfaces, and no accent colours to choose from", async ({ page }) => {
   // Owner decision: a single visual system. ?accent= and ?design= from old links are ignored.
-  // 2026-12-02: ink actions on warm-neutral (not beige-paper, not cool-violet) surfaces; violet only for the brand.
+  // 2026-12-02: ink actions on pure neutral surfaces. The owner rejected beige and off-white paper outright, even a hint of warmth; violet only for the brand.
   await page.goto("/?demo=maya&design=next&accent=ocean");
   await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it
   await expect(page.locator("html")).not.toHaveAttribute("data-accent", /.+/);
@@ -140,7 +140,7 @@ test("one palette: ink on warm-neutral surfaces, and no accent colours to choose
   expect(primary).toBe(ink);                                   // the action colour is ink
   const chroma = (c: string) => { const lch = /oklch\(([\d.]+) ([\d.]+)/.exec(c); if (lch) return Number(lch[2]); const lab = /oklab\(([\d.]+) (-?[\d.]+) (-?[\d.]+)/.exec(c); if (lab) return Math.hypot(Number(lab[2]), Number(lab[3])); return NaN; };
   expect(chroma(ink)).toBeLessThan(0.02);                      // near-neutral, never a hue
-  expect(chroma(paper)).toBeLessThan(0.006);                   // a hint of warmth, never beige paper
+  expect(chroma(paper)).toBeLessThan(0.002);                   // no warmth at all: never beige or off-white paper
   await page.goto("/?demo=maya&design=classic");
   await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it
   expect(await probe("--primary")).toBe(ink);
@@ -383,7 +383,7 @@ test("the cash sleeve speaks in ink greys: only the bare safe end carries colour
 test("spending by category: the bars speak ink, amber only where a category runs hot", async ({ page }) => {
   // Colour marks only what needs attention (the item-5 ink semantics): a normal category is ink,
   // and amber flags the one running ahead of its usual pace — never a per-category palette.
-  await page.goto("/?demo=maya&tab=money/months");
+  await page.goto("/?demo=maya&tab=money/months#changes");
   const card = page.getByLabel("This month's spending");
   await expect(card).toBeVisible();
   const fills = card.locator("div.absolute.inset-y-0.left-0");

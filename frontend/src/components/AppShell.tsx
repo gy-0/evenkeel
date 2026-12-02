@@ -118,7 +118,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         </div>
         {onSearch && (
           <div className="px-3 pb-3">
-            <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-card px-3 text-sm text-muted-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.05)] transition-colors hover:text-foreground">
+            <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-card px-3 text-sm text-muted-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.05)] transition-colors hover:text-foreground">
               <Search className="size-4" /><span className="flex-1 text-left">{zh ? "搜索或提问…" : "Search or ask…"}</span>
               <kbd className="rounded border px-1.5 font-sans text-[10px] font-medium text-muted-foreground">⌘K</kbd>
             </button>
@@ -131,7 +131,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               <div key={n.id} className="flex flex-col">
                 <button onClick={() => onTab(n.id)} data-dest={n.id} aria-current={on ? "page" : undefined}
                   className={cn("group flex h-9 items-center gap-3 rounded-[10px] px-3 text-[14px] transition-colors duration-150",
-                    on ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0.006_70/0.06)]" : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}>
+                    on ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.06)]" : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}>
                   {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className="size-4" strokeWidth={on ? 2.2 : 1.8} />}
                   <span className="flex-1 text-left">{zh ? n.zh : n.label}</span>
                 </button>

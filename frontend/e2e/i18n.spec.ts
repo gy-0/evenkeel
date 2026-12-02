@@ -98,6 +98,7 @@ test("recurring and transaction sheets read in Chinese", async ({ page }) => {
 test("the monthly brief headline and leaks come from the Chinese twins", async ({ page }) => {
   await page.goto("/?demo=maya&tab=review");
   await expect(page.getByText("每一块钱都去了哪")).toBeVisible();
+  await page.getByRole("tab", { name: /^漏洞/ }).click();
   await expect(page.getByText("这些钱正在悄悄流走")).toBeVisible();
   await expect(page.getByRole("button", { name: /Netflix 涨价了/ })).toBeVisible();
 });

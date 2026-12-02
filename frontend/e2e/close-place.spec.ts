@@ -39,5 +39,7 @@ test("switching away from a household clears its old bookmark even when reopenin
   await expect(page.getByRole("dialog")).toBeVisible();await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Money",exact:true}).first().click();
   await page.getByRole("navigation",{name:"Money sections"}).getByRole("button",{name:"Months",exact:true}).click();
+  // a fresh household opens the brief on its overview; the worksheet is one tab away
+  await page.getByRole("tab",{name:"Reconcile"}).click();
   await expect(selector).toHaveValue(first);await expect(studio.getByRole("button",{name:"Check totals",exact:true})).toHaveAttribute("aria-current","step");
 });
