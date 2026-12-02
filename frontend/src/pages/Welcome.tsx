@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import MonthCloseExcerpt from "@/components/MonthCloseExcerpt";
 import {
   Check, ChevronDown, EyeOff, Loader2, Lock, ShieldCheck, Trash2, X,
@@ -11,7 +11,8 @@ import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
 import BankStatementPreview from "@/components/BankStatementPreview";
 import SilkRibbon from "@/components/SilkRibbon";
-import AskDemo from "@/components/AskDemo";
+import AskDemo, { type Phase } from "@/components/AskDemo";
+import AskAurora from "@/components/AskAurora";
 import { HoverArrow } from "@/components/motion";
 import SafeCalculator from "@/components/FreeTools";
 import { COPY, type Lang } from "@/copy";
@@ -71,6 +72,10 @@ export default function Welcome(p: {
   // Plus is only offered for sale when checkout really works; until then the page says so plainly.
   const [plusLive, setPlusLive] = useState(false);
   useEffect(() => { getJson<{ enabled: boolean }>("/api/billing/status").then((b) => setPlusLive(!!b.enabled)).catch(() => {}); }, []);
+
+  // The Ask stage's light follows the demo: bright while it thinks, calm once the answer is read.
+  const [askEnergy, setAskEnergy] = useState(0.15);
+  const onAskPhase = useCallback((ph: Phase) => setAskEnergy(ph === "thinking" ? 1 : ph === "answer" ? 0.55 : 0.15), []);
 
   const display = zh ? "font-semibold tracking-[-0.01em]" : "tracking-[-0.015em]";
   const hero = zh
@@ -201,27 +206,35 @@ export default function Welcome(p: {
         </section>
 
         {/* Ask: the question a balance cannot answer. This is the front-end demo again, not a live API call. */}
-        <section id="ask-demo" className="relative scroll-mt-20 border-t border-border/70">
-          <div className="mx-auto grid max-w-[1240px] items-center gap-8 px-5 py-12 sm:px-8 lg:grid-cols-[0.86fr_1.14fr] lg:gap-14 lg:py-16">
+        <section id="ask-demo" data-ask-stage className="ask-stage dark relative isolate scroll-mt-20 overflow-hidden text-white">
+          <AskAurora energy={askEnergy} className="absolute inset-0 -z-10" />
+          <div className="mx-auto grid max-w-[1240px] items-center gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:py-28">
             <div>
-              <p className="section-kicker">Ask {BRAND}</p>
-              <h2 className={cn("mt-4 font-display leading-[1.06] tracking-[-0.035em]", display, zh ? "text-[31px] sm:text-[42px]" : "text-[36px] sm:text-[46px]")}>
+              <p className="flex items-center gap-2.5 text-sm font-medium text-white/80">
+                <span className={cn("ai-orb size-5", askEnergy > 0.5 && "is-thinking")} aria-hidden="true" />Ask {BRAND}
+              </p>
+              <h2 className={cn("mt-5 font-display leading-[1.02] tracking-[-0.035em] text-white", display, zh ? "text-[30px] sm:text-[46px] lg:text-[44px] xl:text-[50px]" : "text-[42px] sm:text-[58px]")}>
                 {zh
-                  ? <>不是“有没有这笔钱？”<span className="block text-muted-foreground">关键是“该不该花？”</span></>
-                  : <>Not “do I have the money?”<span className="block text-muted-foreground">You can see that. “Should I?”</span></>}
+                  ? <>不是“有没有这笔钱？”<span className="mt-1 block"><span className="text-white/45">关键是</span><span className="ask-should">“该不该花？”</span></span></>
+                  : <>Not “do I have the money?”<span className="mt-1 block"><span className="text-white/45">You can see that. </span><span className="ask-should">“Should I?”</span></span></>}
               </h2>
-              <p className="mt-5 max-w-[30rem] text-[15.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-6 max-w-[30rem] text-[16.5px] leading-relaxed text-white/75">
                 {zh
-                  ? <>用你自己的话问，用你自己的语言。{BRAND} 会把问题放到你的收入、平时的花法、即将到期的账单和债务成本里，再给你一个明确的判断和理由。</>
-                  : <>{BRAND} weighs the question against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call and the reasoning behind it.</>}
+                  ? <>用你自己的话问，用你自己的语言。{BRAND} 会把问题放到你的收入、平时的花法、即将到期的账单和债务成本里，给你一个明确的判断和理由。</>
+                  : <>Ask in your own words, in your own language. {BRAND} weighs it against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call and the reasoning behind it.</>}
               </p>
-              <p className="mt-4 max-w-[30rem] text-[15.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-4 max-w-[30rem] text-[14.5px] leading-relaxed text-white/50">
                 {zh
-                  ? "这不是一张余额截图。下面的对话来自 Maya 演示家庭的同一份账本，答案是算出来的，不是写好的宣传语。"
-                  : "This isn't a balance screenshot. The conversation below comes from the Maya demo household's own ledger; the answers are calculated, not campaign copy."}
+                  ? "这段对话来自 Maya 演示家庭的同一份账本，答案是算出来的，不是写好的宣传语。"
+                  : "The conversation here comes from the Maya demo household's own ledger. The answers are calculated, not campaign copy."}
               </p>
+              <div className="mt-8 flex flex-wrap gap-2">
+                {(zh ? ["这个月还能出去吃几顿？", "先还卡还是先存钱？", "能换车吗？"] : ["Can I take a week off?", "Pay the card or save first?", "Is my rent too high?"]).map((s) => (
+                  <span key={s} className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[13px] text-white/75 backdrop-blur">{s}</span>
+                ))}
+              </div>
             </div>
-            <AskDemo zh={zh} className="mx-auto w-full max-w-[560px]" />
+            <AskDemo zh={zh} night onPhase={onAskPhase} className="mx-auto w-full max-w-[560px]" />
           </div>
         </section>
 

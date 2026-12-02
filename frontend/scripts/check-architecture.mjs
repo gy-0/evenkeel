@@ -110,6 +110,8 @@ rule("i18n", "use const { zh, L } = useLang()",
     "components/fx/celebrate.ts": "confetti", "components/fx/ProgressiveBlur.tsx": "an alpha mask, not a colour",
     "components/fx/Gauge.tsx": "the gauge's own defaults on its dark face", "components/MerchantLogo.tsx": "logo plates behind brand marks",
     "components/CreditHealth.tsx": "the engraved figure on the card face", "theme.ts": "the browser's own bar colour (needs a concrete value)",
+    "components/BrandHeroCard.tsx": "each bank's own brand colour in the hero's account bar",
+    "components/AskAurora.tsx": "the shader palette, uploaded to WebGL as numbers",
   };
   rule("ADR-025", "use a token (var(--…)) for UI colour",
     (rel, src) => !/\.tsx?$/.test(rel) || OWN_COLOURS[rel] || rel.startsWith("components/ui/") ? [] : [...src

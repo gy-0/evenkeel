@@ -88,7 +88,9 @@ test("desktop landing stays within its height budget", async ({ page }) => {
     // The ceiling follows the page's sections: the owner asked for the Ask demo back, and that section is
     // 615px at this width, taking "/" from 3,627 to 4,242. Re-based so this check keeps catching growth
     // instead of failing on the section we deliberately added.
-    expect(h, `${path} is ${h}px tall`).toBeLessThanOrEqual(4300);
+    // 2026-12-02: the Ask demo is a full-bleed lit stage again (744px) and the hero card lists all six accounts
+    // instead of one safe-to-spend figure; "/" measured 4,588. Re-based with the same small margin.
+    expect(h, `${path} is ${h}px tall`).toBeLessThanOrEqual(4650);
   }
 });
 

@@ -71,11 +71,17 @@ export const HERO_TURNS: DemoTurn[] = [
   },
 ];
 
-type Phase = "typing" | "thinking" | "answer" | "hold";
+export type Phase = "typing" | "thinking" | "answer" | "hold";
 const TONE = { good: "text-positive", note: "text-brand", warn: "text-warning" };
 const cjk = (s: string) => /[぀-ヿ一-鿿]/.test(s);
 
-export default function AskDemo({ turns = HERO_TURNS, zh = false, className }: { turns?: DemoTurn[]; zh?: boolean; className?: string }) {
+export default function AskDemo({ turns = HERO_TURNS, zh = false, className, night = false, onPhase }: {
+  turns?: DemoTurn[]; zh?: boolean; className?: string;
+  /** Glass card for the dark Ask stage. */
+  night?: boolean;
+  /** Lets the stage around the card breathe with it. */
+  onPhase?: (p: Phase) => void;
+}) {
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<Phase>("typing");
   const [typed, setTyped] = useState(0);
@@ -122,15 +128,18 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className }: {
     return () => window.clearTimeout(id);
   }, [phase, typed, step, shown, visible, q, answer, words.length, steps.length, turns.length]);
 
+  useEffect(() => { onPhase?.(phase); }, [phase, onPhase]);
+
   const asked = phase !== "typing";
   return (
     <div ref={root} className={cn("relative w-full", className)} aria-label={zh ? `Ask ${BRAND}，示例问题演示` : `Ask ${BRAND}, playing example questions`}>
-      <div className="relative flex h-[460px] flex-col overflow-hidden rounded-[22px] border border-border bg-card/90 shadow-float backdrop-blur-xl sm:h-[470px]">
+      <div className={cn("relative flex h-[460px] flex-col overflow-hidden rounded-[22px] border backdrop-blur-xl sm:h-[470px]",
+        night ? "ask-glass border-white/[0.12] text-white" : "border-border bg-card/90 shadow-float")}>
         <span className={cn("ask-aurora", phase === "thinking" && "on")} aria-hidden="true" />
-        <div className="relative flex items-center gap-2.5 border-b border-border px-5 py-3.5">
+        <div className={cn("relative flex items-center gap-2.5 border-b px-5 py-3.5", night ? "border-white/10" : "border-border")}>
           <span className={cn("ai-orb size-6", phase === "thinking" && "is-thinking")} aria-hidden="true" />
           <p className="text-sm font-semibold">Ask {BRAND}</p>
-          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{zh ? "演示" : "Demo"} · Maya</span>
+          <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[11px] font-medium", night ? "bg-white/10 text-white/70" : "bg-muted text-muted-foreground")}>{zh ? "演示" : "Demo"} · Maya</span>
         </div>
 
         <div className="relative flex-1 space-y-4 overflow-hidden px-5 pt-5">
@@ -138,8 +147,8 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className }: {
             {!asked && (
               <motion.div key="ctx" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }}
                 className="absolute inset-x-5 top-1/2 flex -translate-y-1/2 flex-col items-center gap-3 text-center">
-                <div className="flex -space-x-2">{MAYA_BANKS.map(([n, d]) => <MerchantLogo key={d} name={n} logo={`/api/logo/${d}`} size="sm" className="ring-2 ring-card" />)}</div>
-                <p className="text-sm text-muted-foreground">
+                <div className="flex -space-x-2">{MAYA_BANKS.map(([n, d]) => <MerchantLogo key={d} name={n} logo={`/api/logo/${d}`} size="sm" className={night ? "ring-2 ring-[var(--ask-ink)]" : "ring-2 ring-card"} />)}</div>
+                <p className={cn("text-sm", night ? "text-white/60" : "text-muted-foreground")}>
                   {zh ? <>5 家银行的 6 个账户 · 一整年的交易<br />用任何语言提问。</> : <>6 accounts at 5 banks · a year of transactions<br />Ask anything. In any language.</>}
                 </p>
               </motion.div>
@@ -149,13 +158,13 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className }: {
             <motion.div key={`${i}-${zh}`} className="space-y-4" exit={{ opacity: 0, y: -8, transition: { duration: 0.25 } }}>
               {asked && (
                 <motion.div initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.35, ease: EASE_OUT }} className="flex justify-end">
-                  <span className="max-w-[88%] rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-foreground">{q}</span>
+                  <span className={cn("max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2 text-sm", night ? "ask-bubble text-white" : "bg-primary text-primary-foreground")}>{q}</span>
                 </motion.div>
               )}
               {phase === "thinking" && (
                 <div className="space-y-1.5">
                   {steps.slice(0, step + 1).map((s, k) => (
-                    <motion.p key={s} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className={cn("flex items-center gap-2 text-sm", k < step && "text-muted-foreground")}>
+                    <motion.p key={s} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className={cn("flex items-center gap-2 text-sm", k < step && (night ? "text-white/50" : "text-muted-foreground"))}>
                       {k < step ? <span className="flex size-4 items-center justify-center rounded-full bg-positive/15 text-[10px] text-positive">✓</span> : <span className="ai-orb is-thinking size-4" />}
                       <span className={k === step ? "ai-shimmer font-medium" : ""}>{s}</span>
                     </motion.p>
@@ -165,16 +174,16 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className }: {
               {(phase === "answer" || phase === "hold") && (
                 <div>
                   <motion.p initial={{ opacity: 0, y: 6, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45, ease: EASE_OUT }}
-                    className={cn("font-display text-[30px] leading-[1.1] tracking-[-0.01em]", TONE[turn.tone])}>{headline}</motion.p>
-                  <p className="mt-2 text-[14.5px] leading-relaxed text-foreground">
+                    className={cn("font-display text-[30px] leading-[1.1] tracking-[-0.01em]", night ? "ask-verdict" : TONE[turn.tone])}>{headline}</motion.p>
+                  <p className={cn("mt-2 text-[14.5px] leading-relaxed", night ? "text-white/85" : "text-foreground")}>
                     {words.slice(0, shown).join("")}
                     {shown < words.length && <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-positive/70" />}
                   </p>
                   {phase === "hold" && (
                     <div className="mt-4 grid grid-cols-3 gap-2">
                       {facts.map(([k, v], n) => (
-                        <motion.div key={k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: n * 0.07 }} className="rounded-xl bg-muted px-2.5 py-2">
-                          <p className="text-[10.5px] leading-snug text-muted-foreground">{k}</p>
+                        <motion.div key={k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: n * 0.07 }} className={cn("rounded-xl px-2.5 py-2", night ? "bg-white/[0.06] ring-1 ring-white/[0.07]" : "bg-muted")}>
+                          <p className={cn("text-[10.5px] leading-snug", night ? "text-white/55" : "text-muted-foreground")}>{k}</p>
                           <p className="tnum text-[13px] font-semibold">{v}</p>
                         </motion.div>
                       ))}
@@ -188,17 +197,17 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className }: {
 
         <div className="relative px-4 pb-4 pt-2">
           <div className="ask-glow rounded-2xl">
-            <div className="flex items-center gap-2 rounded-2xl bg-card py-2 pl-4 pr-2">
+            <div className={cn("flex items-center gap-2 rounded-2xl py-2 pl-4 pr-2", night ? "bg-[var(--ask-field)]" : "bg-card")}>
               <span className="min-w-0 flex-1 truncate py-1.5 text-[15px]">
-                {phase === "typing" ? <>{q.slice(0, typed)}<span className="ml-px inline-block h-4 w-px translate-y-0.5 animate-pulse bg-positive" /></> : <span className="text-muted-foreground">{zh ? "接着问…" : "Ask a follow-up…"}</span>}
+                {phase === "typing" ? <>{q.slice(0, typed)}<span className="ml-px inline-block h-4 w-px translate-y-0.5 animate-pulse bg-positive" /></> : <span className={night ? "text-white/45" : "text-muted-foreground"}>{zh ? "接着问…" : "Ask a follow-up…"}</span>}
               </span>
-              <span className={cn("flex size-8 items-center justify-center rounded-xl transition-colors", phase === "typing" && typed > 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}><ArrowUp className="size-4" /></span>
+              <span className={cn("flex size-8 items-center justify-center rounded-xl transition-colors", phase === "typing" && typed > 0 ? (night ? "ask-send text-white" : "bg-primary text-primary-foreground") : (night ? "bg-white/10 text-white/50" : "bg-muted text-muted-foreground"))}><ArrowUp className="size-4" /></span>
             </div>
           </div>
         </div>
       </div>
       <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true" data-ask-dots>
-        {turns.map((_, k) => <span key={k} className={cn("h-1 rounded-full transition-all duration-300", k === i ? "w-6 bg-primary" : "w-1.5 bg-border")} />)}
+        {turns.map((_, k) => <span key={k} className={cn("h-1 rounded-full transition-all duration-300", k === i ? cn("w-6", night ? "bg-white" : "bg-primary") : cn("w-1.5", night ? "bg-white/25" : "bg-border"))} />)}
       </div>
     </div>
   );

@@ -664,3 +664,39 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
   border-bottom: 1px solid transparent;
 }
 [data-brand] [data-testid="bank-preview"] { border-color: var(--border); box-shadow: var(--shadow-card); }
+
+/* ---- The Ask stage: deep navy, lit by the WebGL field in AskAurora ----
+   The fallback is the same light painted in CSS, so reduced-motion, no-WebGL and the first paint before the
+   shader compiles all look like the section, not a flat block. */
+.ask-stage { --ask-ink: #0b1d36; --ask-field: #0c1f3a; background: #0a2540; color-scheme: dark; }
+.ask-stage-fallback {
+  background:
+    radial-gradient(42% 52% at 74% 50%, rgb(143 107 255 / .55), transparent 70%),
+    radial-gradient(30% 40% at 86% 28%, rgb(255 111 177 / .38), transparent 70%),
+    radial-gradient(34% 44% at 62% 74%, rgb(17 197 143 / .36), transparent 70%),
+    radial-gradient(40% 30% at 18% 92%, rgb(59 140 255 / .30), transparent 70%),
+    #0a2540;
+}
+@media (max-width: 1023px) {
+  .ask-stage-fallback { background:
+    radial-gradient(60% 34% at 50% 70%, rgb(143 107 255 / .5), transparent 70%),
+    radial-gradient(40% 24% at 80% 60%, rgb(255 111 177 / .34), transparent 70%),
+    radial-gradient(46% 26% at 22% 82%, rgb(17 197 143 / .34), transparent 70%), #0a2540; }
+}
+/* Fades the field into the pages above and below, so the section edge is a dusk, not a cut. */
+.ask-stage::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, #0a2540 0, transparent 14%, transparent 86%, #0a2540 100%); }
+
+.ask-glass {
+  background: linear-gradient(180deg, rgb(13 33 62 / .58), rgb(8 24 46 / .74));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 50px 120px -40px rgb(0 0 0 / .75), 0 0 0 1px rgb(255 255 255 / .03);
+}
+.ask-bubble { background: linear-gradient(135deg, #3b8cff, #8f6bff 60%, #c56bff); box-shadow: 0 8px 24px -10px rgb(143 107 255 / .7); }
+.ask-send { background: linear-gradient(135deg, #3b8cff, #8f6bff); }
+.ask-verdict, .ask-should {
+  background: linear-gradient(100deg, #6ef0c2 0%, #7cb6ff 34%, #b49bff 64%, #ff9ccc 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.ask-should { background-size: 200% 100%; animation: ask-should-drift 9s ease-in-out infinite alternate; }
+@keyframes ask-should-drift { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .ask-should { animation: none; } }

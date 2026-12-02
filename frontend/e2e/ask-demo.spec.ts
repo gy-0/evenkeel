@@ -47,3 +47,15 @@ test("the Ask demo holds its shape on a phone", async ({ page }) => {
   expect(box!.width).toBeLessThanOrEqual(390);
   expect(box!.height).toBeGreaterThan(400);
 });
+
+test("the Ask demo sits on its own lit stage, with a still picture when motion is reduced", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const stage = page.locator("#ask-demo");
+  await stage.scrollIntoViewIfNeeded();
+  // The navy stage and its CSS light are there whether or not WebGL runs.
+  await expect(stage.locator("[data-ask-aurora] .ask-stage-fallback")).toHaveCount(1);
+  const bg = await stage.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bg).toBe("rgb(10, 37, 64)");
+  await expect(stage.getByRole("heading", { level: 2 })).toContainText("Should I?");
+});
