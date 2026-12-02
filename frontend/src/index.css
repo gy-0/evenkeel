@@ -368,6 +368,25 @@
 /* Display figures: Instrument Serif for headline money (pricing, totals), Geist for dense UI numbers. */
 @utility figure { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: -0.025em; line-height: 0.92; --font-num: var(--font-display); }
 
+/* ---- Type scale: seven levels, chosen once, used everywhere ----
+   display  the headline money figure (Instrument Serif, tabular)
+   title    a page title (Instrument Serif, 32px)
+   h2       a section heading on any page (Sans 20px, weight 550)
+   h3       a group or card label inside a section (Sans 15px, weight 550)
+   body 15 · small 13 · caption 12 (muted). Hierarchy below that comes from colour, never from going smaller.
+   Weights sit between the usual 400/600 (Instrument Sans is variable): confident, not loud. */
+@utility type-display { font-family: var(--font-display); --font-num: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 400;
+  font-size: clamp(3.2rem, 7vw, 5.5rem); line-height: .95; letter-spacing: -0.03em; }
+@utility type-title { font-family: var(--font-display); font-weight: 400; font-size: 2rem; line-height: 1.05; letter-spacing: -0.02em; }
+@utility type-h2 { font-family: var(--font-sans); font-size: 1.25rem; font-weight: 550; line-height: 1.25; letter-spacing: -0.012em; }
+@utility type-h3 { font-family: var(--font-sans); font-size: 0.9375rem; font-weight: 550; line-height: 1.35; letter-spacing: -0.005em; }
+@utility type-body { font-size: 0.9375rem; line-height: 1.55; }
+@utility type-small { font-size: 0.8125rem; line-height: 1.45; }
+@utility type-caption { font-size: 0.75rem; line-height: 1.4; color: var(--muted-foreground); }
+/* The landing page's one section-heading tier: 32px on a phone, 44px on a desktop. */
+@utility type-section { font-family: var(--font-display); font-weight: 400; font-size: clamp(2rem, 1.45rem + 1.7vw, 2.75rem); line-height: 1.04; letter-spacing: -0.03em; }
+.lang-zh .type-section { font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem); }
+
 /* Datelines and section labels: small caps, wide tracking, the way a statement or a well-set report labels things. */
 /* Labels read like a person wrote them: sentence case, normal spacing, quiet colour. (All-caps tracked labels were dropped: they read as template.) */
 @utility kicker { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted-foreground); }

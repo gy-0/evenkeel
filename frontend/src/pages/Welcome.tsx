@@ -77,7 +77,6 @@ export default function Welcome(p: {
   const [askEnergy, setAskEnergy] = useState(0.15);
   const onAskPhase = useCallback((ph: Phase) => setAskEnergy(ph === "thinking" ? 1 : ph === "answer" ? 0.55 : 0.15), []);
 
-  const display = zh ? "font-semibold tracking-[-0.01em]" : "tracking-[-0.015em]";
   const hero = zh
     ? {
         line1: "所有的钱，",
@@ -208,7 +207,7 @@ export default function Welcome(p: {
               <p className="flex items-center gap-2.5 text-sm font-medium text-white/80">
                 <span className={cn("ai-orb size-5", askEnergy > 0.5 && "is-thinking")} aria-hidden="true" />Ask {BRAND}
               </p>
-              <h2 className={cn("mt-5 font-display leading-[1.02] tracking-[-0.035em] text-white", display, zh ? "text-[30px] sm:text-[46px] lg:text-[44px] xl:text-[50px]" : "text-[40px] sm:text-[52px] lg:text-[48px] xl:text-[54px]")}>
+              <h2 className={cn("mt-5 font-display type-section text-white", zh && "font-semibold")}>
                 {zh
                   ? <>不是“有没有这笔钱？”<span className="mt-1 block"><span className="text-white/45">关键是</span><span className="ask-should whitespace-nowrap">“该不该花？”</span></span></>
                   : <>Not “do I have the money?”<span className="mt-1 block"><span className="text-white/45">You can see that. </span><span className="ask-should whitespace-nowrap">“Should I?”</span></span></>}
@@ -218,7 +217,7 @@ export default function Welcome(p: {
                   ? <>用你自己的话问，用你自己的语言。{BRAND} 会把问题放到你的收入、平时的花法、即将到期的账单和债务成本里，给你一个明确的判断和理由。</>
                   : <>Ask in your own words, in your own language. {BRAND} weighs it against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call and the reasoning behind it.</>}
               </p>
-              <p className="mt-4 max-w-[30rem] text-[14.5px] leading-relaxed text-white/50">
+              <p className="type-body mt-4 max-w-[30rem] text-white/50">
                 {zh
                   ? "这段对话来自 Maya 演示家庭的同一份账本，答案是算出来的，不是写好的宣传语。"
                   : "The conversation here comes from the Maya demo household's own ledger. The answers are calculated, not campaign copy."}
@@ -238,11 +237,11 @@ export default function Welcome(p: {
           <div className="mx-auto grid max-w-[1240px] items-center gap-8 px-5 py-9 sm:px-8 lg:grid-cols-[0.78fr_1.22fr] lg:gap-16 lg:py-12">
             <div>
               <p className="section-kicker">{hero.proofKicker}</p>
-              <h2 className="mt-4 max-w-[24rem] font-display text-[38px] font-normal leading-[1.02] tracking-[-0.045em] sm:text-[42px]">{hero.proofH}</h2>
-              <p className="mt-5 max-w-[28rem] text-[15.5px] leading-relaxed text-muted-foreground">{hero.proofP}</p>
+              <h2 className={cn("mt-4 max-w-[24rem] font-display type-section", zh && "font-semibold")}>{hero.proofH}</h2>
+              <p className="type-body mt-5 max-w-[28rem] text-muted-foreground">{hero.proofP}</p>
               <ul className="mt-6 space-y-3">
                 {hero.proofList.map((x) => (
-                  <li key={x} className="flex items-start gap-2.5 text-[14px] text-muted-foreground">
+                  <li key={x} className="type-body flex items-start gap-2.5 text-muted-foreground">
                     <Check className="mt-[3px] size-[13px] shrink-0 text-foreground" strokeWidth={2.6} aria-hidden="true" />{x}
                   </li>
                 ))}
@@ -257,7 +256,7 @@ export default function Welcome(p: {
         {/* 2. How it works */}
         <section id="product" className={cn("scroll-mt-16 border-t", LINE)}>
           <div className={cn("mx-auto grid max-w-[1240px] gap-6 border-x px-5 py-8 sm:px-8 lg:grid-cols-[0.62fr_3fr] lg:gap-10 lg:py-12", LINE)}>
-            <h2 className={cn("font-display text-[32px] leading-[1.05] sm:text-[38px]", display)}>{c.how.h}</h2>
+            <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.how.h}</h2>
             <ol className="grid gap-5 sm:grid-cols-3 sm:gap-8">
               {c.how.steps.map(([t, b], i) => (
                 <li key={t} className="grid grid-cols-[auto_1fr] gap-x-3 sm:block sm:pr-2">
@@ -278,7 +277,7 @@ export default function Welcome(p: {
         <section id="security" className={cn("scroll-mt-16 border-t", LINE)}>
           <div className={cn("mx-auto grid max-w-[1240px] gap-8 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.35fr] lg:gap-14 lg:py-12", LINE)}>
             <div>
-              <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.trust.h}</h2>
+              <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.trust.h}</h2>
               <div className="mt-6 grid grid-cols-2 gap-6 text-sm">
                 <div>
                   <p className="font-medium">{c.trust.canH}</p>
@@ -310,7 +309,7 @@ export default function Welcome(p: {
         <section id="pricing" className={cn("scroll-mt-16 border-t", LINE)}>
           <div className={cn("mx-auto grid max-w-[1240px] gap-6 border-x px-5 py-9 sm:px-8 lg:grid-cols-[0.62fr_2fr] lg:gap-10 lg:py-12", LINE)}>
             <div>
-              <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.pricing.h}</h2>
+              <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.pricing.h}</h2>
               <p className="mt-3 max-w-xl text-muted-foreground">{c.pricing.p}</p>
               <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground" data-testid="pricing-note">{plusLive ? c.pricing.cancel : c.pricing.soonNote}</p>
             </div>
@@ -349,7 +348,7 @@ export default function Welcome(p: {
         {/* 7. FAQ */}
         <section id="faq" className={cn("scroll-mt-16 border-t bg-muted/50", LINE)}>
           <div className={cn("mx-auto grid max-w-[1240px] gap-6 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.6fr] lg:py-12", LINE)}>
-            <h2 className={cn("font-display text-[34px] leading-[1.02] sm:text-[44px]", display)}>{c.faq.h}</h2>
+            <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.faq.h}</h2>
             <div className="surface divide-y divide-border">
               {c.faq.items.map(([q, a], i) => (
                 <details key={q} className="group px-5 py-3.5" open={i === 0}>

@@ -326,7 +326,7 @@ export function PageHeader({ title, actions }: { title: string; description?: Re
     <>
       {inSection ? <h1 className="sr-only">{o?.title ?? title}</h1> : (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-[22px] font-semibold tracking-[-0.01em]">{title}</h1>
+          <h1 className="type-title">{title}</h1>
           {actions}
         </div>
       )}

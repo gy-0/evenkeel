@@ -90,7 +90,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       />
 
       {studio}
-      <h2 className="text-lg font-semibold">{zh ? "收支趋势" : "Spending trends"}</h2>
+      <h2 className="type-h2">{zh ? "收支趋势" : "Spending trends"}</h2>
       {/* Month chips */}
       <div ref={monthFade.ref} className={cn("-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden", monthFade.fadeClass)} role="group" aria-label={zh ? "选择月份" : "Select month"}>
         {months.map((m, idx) => (
@@ -187,7 +187,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       {/* Where every dollar went */}
       <Reveal as="section">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="text-[15px] font-semibold">{zh ? "每一块钱都去了哪" : "Where every dollar went"}</h2>
+          <h2 className="type-h2">{zh ? "每一块钱都去了哪" : "Where every dollar went"}</h2>
           {rev.profile.cushion_months !== null && (
             <p className="tnum text-[13px] text-muted-foreground">
               {zh ? `现金够撑 ${rev.profile.cushion_months} 个月必需开支` : `Cash cushion: ${rev.profile.cushion_months} months of essentials`}
@@ -255,7 +255,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       <Reveal delay={60} as="section" className="surface overflow-hidden">
         <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-6">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold">
+            <h2 className="type-h2">
               {leaks.total_yearly_cents > 0 ? (zh ? "这些钱正在悄悄流走" : "Money slipping through the cracks") : (zh ? "没有发现悄悄流走的钱" : "No silent leaks detected")}
             </h2>
             <p className="mt-1 max-w-lg text-sm leading-relaxed text-muted-foreground">
@@ -320,7 +320,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       <Reveal delay={100} className="grid gap-8 lg:grid-cols-2">
         <section className="min-w-0">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="text-[15px] font-semibold">{zh ? "变化最大的类别" : "Biggest category swings"}</h2>
+            <h2 className="type-h2">{zh ? "变化最大的类别" : "Biggest category swings"}</h2>
             <p className="text-[13px] text-muted-foreground">{zh ? "和前 3 个月的平均水平比" : "Against your prior 3-month average"}</p>
           </div>
           {movers.length === 0 ? (
@@ -352,7 +352,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
 
         <section className="min-w-0">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="text-[15px] font-semibold">{zh ? "最大的几笔支出" : "Largest charges"}</h2>
+            <h2 className="type-h2">{zh ? "最大的几笔支出" : "Largest charges"}</h2>
             <p className="text-[13px] text-muted-foreground">{monthName}</p>
           </div>
           {active.top_charges.length === 0 ? (
