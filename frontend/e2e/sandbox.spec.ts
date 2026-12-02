@@ -6,18 +6,29 @@ import { test, expect } from "@playwright/test";
  *  Double-charging either one would misstate every 24-month projection by thousands. */
 
 test("a self-employed baseline nets income and un-counts tax installments", async ({ page }) => {
+  // The demo's monthly figures follow the day, so read the server's profile and check the arithmetic against it.
+  let prof: { income_cents: number; spending_cents: number; tax_paid_cents: number } | null = null;
+  let rate = 0;
+  await page.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    prof = d.review.profile;
+    rate = d.cash.safe.self_employed ? (d.cash.safe.tax_rate_pct ?? 25) / 100 : 0;
+    await route.fulfill({ response, json: d });
+  });
   await page.goto("/?demo=maya&tab=plan&view=whatif");
   const desc = page.getByText(/Baseline: \$[\d,]+\/mo in/);
   await expect(desc).toBeVisible({ timeout: 15_000 });
   const text = (await desc.textContent())!;
   const inc = Number(text.match(/\$([\d,]+)\/mo in/)![1].replace(/,/g, ""));
   const out = Number(text.match(/in · \$([\d,]+)\/mo out/)![1].replace(/,/g, ""));
-  // Maya: gross ≈ $5,229 × (1 − 25%) ≈ $3,922 in; spending $5,662 − $1,366 tax installments ≈ $4,296 out.
-  // Assert the shape, not the exact demo numbers: net income strictly below gross, out strictly below the gross-out.
-  expect(inc).toBeLessThan(9500);
-  expect(inc).toBeGreaterThan(6000);
-  expect(out).toBeLessThan(5000);
-  expect(out).toBeGreaterThan(3500);
+  // Maya is self-employed: income is net of her tax rate, and her tax installments leave spending.
+  expect(rate).toBeGreaterThan(0);
+  expect(prof!.tax_paid_cents).toBeGreaterThan(0);
+  expect(Math.abs(inc - (prof!.income_cents * (1 - rate)) / 100)).toBeLessThanOrEqual(1);
+  expect(Math.abs(out - (prof!.spending_cents - prof!.tax_paid_cents) / 100)).toBeLessThanOrEqual(1);
+  expect(inc).toBeLessThan(prof!.income_cents / 100);
+  expect(out).toBeLessThan(prof!.spending_cents / 100);
 });
 
 test("the sabbatical preset visibly hurts Maya's path", async ({ page }) => {

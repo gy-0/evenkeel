@@ -15,7 +15,8 @@ async function open(page: Page, lang: "en" | "zh" = "en") {
   });
   if (lang === "zh") await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
   await page.goto("/?demo=maya&tab=money/transactions");
-  await expect(page.getByTestId("spend-calendar")).toBeVisible({ timeout: 15000 });
+  // attached, not visible: on a phone the calendar waits behind its button in the search row
+  await expect(page.getByTestId("spend-calendar")).toBeAttached({ timeout: 15000 });
   return d as unknown as D;
 }
 
@@ -67,6 +68,12 @@ test.describe("phone", () => {
   test("the calendar fits a phone in Chinese", async ({ page }) => {
     await open(page, "zh");
     const cal = page.getByTestId("spend-calendar");
+    // on a phone the rows start high: the calendar waits behind a button in the search row
+    await expect(cal).toBeHidden();
+    const toggle = page.getByRole("button", { name: "每天花了多少" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(cal.getByRole("heading", { name: "每天花了多少" })).toBeVisible();
     const box = (await cal.boundingBox())!;
     expect(box.width).toBeLessThanOrEqual(375);

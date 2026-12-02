@@ -4,6 +4,14 @@ import { expect, test } from "@playwright/test";
 // only the bare end wears the data colour, the sleeves are ink grey,
 // and the legend tells you why instead of repeating the big number.
 test("the cash sleeve covers the spoken-for in ink greys and leaves the bare end in colour, with why-labels", async ({ page }) => {
+  // The bills due before the next paycheck change with the day: read them from the server.
+  let bills: { merchant: string; cents: number }[] = [];
+  await page.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    bills = d.cash.safe.bills;
+    await route.fulfill({ response, json: d });
+  });
   await page.goto("/?demo=maya");
   await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByTestId("safe-hero")).toBeVisible({ timeout: 15_000 });
@@ -36,7 +44,11 @@ test("the cash sleeve covers the spoken-for in ink greys and leaves the bare end
   const legend = page.getByTestId("safe-hero").locator("[data-legend]");
   await expect(legend).toHaveCount(count);
   const whyTexts = await legend.allInnerTexts();
-  expect(whyTexts[0]).toMatch(/Riverside Properties \+ 5 more|Riverside Properties，另 5 笔/);
+  // the bills why names the biggest bill, and counts the rest
+  expect(bills.length).toBeGreaterThan(0);
+  const biggest = [...bills].sort((a, b) => b.cents - a.cents)[0].merchant.split(/\s+/)[0];
+  expect(whyTexts[0].toLowerCase()).toContain(biggest.toLowerCase());
+  if (bills.length > 1) expect(whyTexts[0]).toContain(`+ ${bills.length - 1} more`);
   expect(whyTexts[1]).toMatch(/25% of income|收入的 25%/);
   expect(whyTexts[2]).toMatch(/months of essentials|个月必需开支/);
   const heroText = await page.getByTestId("safe-hero").innerText();

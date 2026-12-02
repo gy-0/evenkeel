@@ -34,7 +34,10 @@ test("thin data labels estimated bills in the ribbon and explains the asterisk",
   await page.getByTestId("cash-planning").locator(":scope > summary").click();
   await expect(page.getByText(/fixed costs estimated from a single charge/)).toBeVisible({ timeout: 15_000 });
   // Rent rides the water as an estimated buoy, and opening its day shows the asterisk, not a blank month.
-  await page.getByRole("button", { name: /\(estimate\)/ }).first().click();
+  // On the lowest day the low flag stands over the buoy and opens the same day, so press the buoy from the keyboard.
+  const buoy = page.getByRole("button", { name: /\(estimate\)/ }).first();
+  await buoy.focus();
+  await buoy.press("Enter");
   const detail = page.getByRole("region", { name: "The next two weeks" }).locator('[aria-live="polite"]');
   await expect(detail.getByText(/single-charge estimate/)).toBeVisible();
   await expect(detail.locator("[data-amount]", { hasText: "*" }).first()).toBeVisible();

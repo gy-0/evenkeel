@@ -1,13 +1,27 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const openCashPlanning = (page: Page) => page.getByTestId("cash-planning").locator(":scope > summary").click();
-const DIEGO_SAFE_TEXT = "$11,697";
+// Which bills fall before the next paycheck, and so the safe figure, depend on the day (rent paid on the 1st is a
+// month away on the 2nd). Read the server's own safe-to-spend for the day instead of a constant.
+type Safe = { cents: number; bills: { merchant: string }[] };
+async function diego(page: Page): Promise<() => Safe> {
+  let safe: Safe | null = null;
+  await page.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    safe = d.cash.safe;
+    await route.fulfill({ response, json: d });
+  });
+  await page.goto("/?demo=diego");
+  return () => safe!;
+}
+const safeText = (s: Safe) => "$" + Math.floor(s.cents / 100).toLocaleString("en-US");
 
 /** The cash sleeve: today's cash as one strip, ink sleeves sliding on from the right — bills, taxes,
  *  cushion — and the bare coloured end being the safe number itself. */
 
 test("the sleeve renders one cover per reservation, each carrying its amount and legend", async ({ page }) => {
-  await page.goto("/?demo=diego");
+  const safe = await diego(page);
   await openCashPlanning(page);
   const sleeve = page.getByTestId("cash-sleeve");
   // diego's household owes bills, tax and a cushion: three sleeves
@@ -16,7 +30,9 @@ test("the sleeve renders one cover per reservation, each carrying its amount and
   await expect(sleeve.locator("button[data-cover='cushion']")).toBeVisible();
   // wide enough covers carry their amount inside; the legend explains why, never repeating the safe figure
   await expect(sleeve.locator("button[data-cover='bills']")).toContainText(/\$[\d,]+/);
-  await expect(page.getByTestId("safe-hero").locator("[data-legend='bills']")).toContainText(/rent/i);
+  // the bills legend names a bill that is actually due before the next paycheck
+  expect(safe().bills.length).toBeGreaterThan(0);
+  await expect(page.getByTestId("safe-hero").locator("[data-legend='bills']")).toContainText(safe().bills[0].merchant);
   await expect(sleeve).not.toContainText(/safe to spend/i);
 });
 
@@ -37,19 +53,19 @@ test("the bare end is the only coloured part and matches the safe figure", async
 });
 
 test("the figure counts down from cash to safe as the sleeves slide on", async ({ page }) => {
-  await page.goto("/?demo=diego");
+  const safe = await diego(page);
   const figure = page.getByTestId("safe-figure");
   await openCashPlanning(page);
   // early in the arc the figure is still near the cash; at the end it is the safe number
-  await expect(figure).not.toHaveText(DIEGO_SAFE_TEXT, { timeout: 1200 }).catch(() => {});
-  await expect(figure).toHaveText(DIEGO_SAFE_TEXT, { timeout: 4000 });
+  await expect(figure).not.toHaveText(safeText(safe()), { timeout: 1200 }).catch(() => {});
+  await expect(figure).toHaveText(safeText(safe()), { timeout: 4000 });
 });
 
 test("reduced motion settles instantly: covers present, figure already safe", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?demo=diego");
+  const safe = await diego(page);
   await openCashPlanning(page);
-  await expect(page.getByTestId("safe-figure")).toHaveText(DIEGO_SAFE_TEXT);
+  await expect(page.getByTestId("safe-figure")).toHaveText(safeText(safe()));
   const sleeve = page.getByTestId("cash-sleeve");
   await expect(sleeve.locator("button[data-cover='bills']")).toBeVisible();
   // no transform in flight: the sleeve is fully on
@@ -75,6 +91,7 @@ test("a household with nothing withheld renders no sleeves at all", async ({ pag
 test("a cover opens the breakdown sheet", async ({ page }) => {
   await page.goto("/?demo=diego");
   await openCashPlanning(page);
-  await page.getByTestId("cash-sleeve").locator("button[data-cover='bills']").click();
+  // The widest cover is the easiest target; the bills cover can be a sliver when only a small bill is due.
+  await page.getByTestId("cash-sleeve").locator("button[data-cover='cushion']").click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });

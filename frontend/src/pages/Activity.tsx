@@ -1,7 +1,7 @@
 import { txnAmount, txnCurrency } from "@/lib/balanceCoverage";
 import { useEffect, useMemo, useState } from "react";
 import { useScrollFade } from "@/useScrollFade";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, Search, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Overview, Txn } from "@/api";
 import { LedgerExport } from "@/components/LedgerExport";
@@ -233,6 +233,8 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
         <p className="text-xs text-muted-foreground">{d.source.kind === "demo" ? L("In the demo, review marks aren't saved.", "演示中的核对记录不会保存。") : L("Review a transaction in its details.", "打开交易详情即可核对。")}</p>
       </div>);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // On a phone the rows start high: the spending calendar waits behind a button in the search row.
+  const [calOpen, setCalOpen] = useState(false);
   const activeFilters = [bank !== ALL, cat !== ALL, acct !== ALL, tf !== "all", onlyUnreviewed].filter(Boolean).length;
   const dayLabel = (iso: string) => {
     const asOf = new Date(d.as_of + "T00:00:00"), x = new Date(iso + "T00:00:00");
@@ -261,6 +263,12 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
             <SlidersHorizontal className="size-4" />{L("Filters", "筛选")}
             {activeFilters > 0 && <span className="ml-0.5 grid size-5 place-items-center rounded-full bg-foreground text-[11px] font-semibold text-background">{activeFilters}</span>}
           </Button>
+          {d.transactions.length > 0 && (
+            <Button variant="outline" size="icon" className={cn("size-10 shrink-0 rounded-full sm:hidden", calOpen && "bg-foreground text-background hover:bg-foreground/90 hover:text-background")}
+              onClick={() => setCalOpen(o => !o)} aria-expanded={calOpen} aria-controls="spend-calendar-slot" aria-label={L("Daily spending", "每天花了多少")}>
+              <CalendarDays className="size-4" />
+            </Button>
+          )}
           <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
             <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               <SheetHeader className="px-0"><SheetTitle>{L("Filters", "筛选")}</SheetTitle></SheetHeader>
@@ -330,7 +338,11 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
       </div>
       {mixedCurrencies && <p className="mb-4 text-sm text-muted-foreground">{L("Totals are hidden for results in multiple currencies.", "结果包含多种币种，不合并计算总额。")}</p>}
       {rows.length > 0 && !netCur && !mixedCurrencies && <p className="text-sm text-muted-foreground">{L("Currency unknown; totals unavailable.", "币种未知，无法合计。")}</p>}
-      {d.transactions.length > 0 && <SpendCalendar d={d} zh={zh} neutral={isNeutral} onPick={pickDay} picked={jumpTo} />}
+      {d.transactions.length > 0 && (
+        <div id="spend-calendar-slot" className={cn(!calOpen && "hidden sm:block")}>
+          <SpendCalendar d={d} zh={zh} neutral={isNeutral} onPick={pickDay} picked={jumpTo} />
+        </div>
+      )}
       {rows.length > 0 && netCur && !mixedCurrencies && (
         <div className="mb-5 border-y border-border/70 py-2.5" aria-live="polite" data-testid="txn-summary">
           <FlowCompare inCents={stats.earned} outCents={Math.abs(stats.spent)} currency={netCur} />
