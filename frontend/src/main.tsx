@@ -22,15 +22,11 @@ const CardDetail = lazy(() => import("./pages/CardDetail"));
 const CardVersus = lazy(() => import("./pages/CardVersus"));
 const CardBest = lazy(() => import("./pages/CardBest"));
 const Pulse = lazy(() => import("./pages/Pulse"));
-// Scene engine preview: development only. The import graph checker sees the module,
-// while production replaces import.meta.env.DEV with false and drops the branch.
-const MotionLab = import.meta.env.DEV ? lazy(() => import("./components/scene/MotionLab")) : null;
 
 /** The few public addresses outside the app: the two legal pages, the card matcher anyone can use
  *  without an account, and an honest 404 for everything unknown. */
 function Root() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
-  if (import.meta.env.DEV && MotionLab && path === "/motion-lab-preview") return <Suspense fallback={null}><MotionLab /></Suspense>;
   const legal = /^(\/zh)?\/(privacy|terms)$/.exec(path);
   if (legal) return <Suspense fallback={null}><Legal kind={legal[2] as "privacy" | "terms"} lang={legal[1] ? "zh" : "en"} /></Suspense>;
   const pulse = /^(\/zh)?\/pulse$/.exec(path);
