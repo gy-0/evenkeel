@@ -86,8 +86,8 @@ test("desktop landing stays within its height budget", async ({ page }) => {
     await page.waitForLoadState("networkidle");
     // 2026-12-02: the scroll story is three viewports by design (one per act). It is measured on its own, held
     // to exactly three screens, and left out of the budget so this check still catches growth everywhere else.
-    await page.getByTestId("landing-scene").locator(".ps-scene").waitFor({ state: "attached" });
-    const scene = await page.evaluate(() => document.querySelector(".ps-scene")!.getBoundingClientRect().height);
+    await page.getByTestId("landing-scene").waitFor({ state: "attached" });
+    const scene = await page.evaluate(() => document.querySelector("[data-testid=landing-scene]")!.getBoundingClientRect().height);
     expect(scene).toBeLessThanOrEqual(3 * 900 + 1);
     const h = await page.evaluate(() => document.documentElement.scrollHeight) - scene;
     // The ceiling follows the page's sections: the owner asked for the Ask demo back, and that section is

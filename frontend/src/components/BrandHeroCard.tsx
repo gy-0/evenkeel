@@ -5,24 +5,26 @@ import { EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import MerchantLogo from "./MerchantLogo";
 import { Odometer } from "./motion";
+import type { Kind } from "./storyHistory";
 
 /**
  * The hero's one picture: five banks' accounts arriving in a single list and adding up to one number.
  * Balances are the Maya demo household's (a snapshot of the same synthetic ledger the demo opens), and the total
  * is computed from the rows below it, so the card can never show a sum its own lines don't support.
+ * The landing's scroll story (LandingScene) tells the same household's story from these same rows.
  */
-type Row = { bank: string; domain: string; name: Record<Lang, string>; kind: Record<Lang, string>; cents: number; tint: string };
+type Row = { bank: string; domain: string; name: Record<Lang, string>; kind: Record<Lang, string>; type: Kind; cents: number; tint: string };
 
-const ROWS: Row[] = [
-  { bank: "Chase", domain: "chase.com", name: { en: "Total Checking", zh: "Total Checking" }, kind: { en: "Checking", zh: "支票账户" }, cents: 7452075, tint: "#117aca" },
-  { bank: "Ally", domain: "ally.com", name: { en: "High Yield Savings", zh: "高息储蓄" }, kind: { en: "Savings", zh: "储蓄账户" }, cents: 1840000, tint: "#8a3b97" },
-  { bank: "Fidelity", domain: "fidelity.com", name: { en: "SEP IRA", zh: "SEP IRA" }, kind: { en: "Retirement", zh: "退休账户" }, cents: 3215000, tint: "#4a8a2c" },
-  { bank: "Fidelity", domain: "fidelity.com", name: { en: "Individual Brokerage", zh: "个人证券账户" }, kind: { en: "Investments", zh: "投资" }, cents: 860000, tint: "#6fae4a" },
-  { bank: "American Express", domain: "americanexpress.com", name: { en: "Blue Cash Preferred", zh: "Blue Cash Preferred" }, kind: { en: "Credit card", zh: "信用卡" }, cents: -78052, tint: "#2e77d0" },
-  { bank: "Nelnet", domain: "nelnet.com", name: { en: "Direct Loan", zh: "学生贷款" }, kind: { en: "Student loan", zh: "学生贷款" }, cents: -1420000, tint: "#e0782f" },
+export const ROWS: Row[] = [
+  { bank: "Chase", domain: "chase.com", name: { en: "Total Checking", zh: "Total Checking" }, kind: { en: "Checking", zh: "支票账户" }, type: "checking", cents: 7452075, tint: "#117aca" },
+  { bank: "Ally", domain: "ally.com", name: { en: "High Yield Savings", zh: "高息储蓄" }, kind: { en: "Savings", zh: "储蓄账户" }, type: "savings", cents: 1840000, tint: "#8a3b97" },
+  { bank: "Fidelity", domain: "fidelity.com", name: { en: "SEP IRA", zh: "SEP IRA" }, kind: { en: "Retirement", zh: "退休账户" }, type: "retirement", cents: 3215000, tint: "#4a8a2c" },
+  { bank: "Fidelity", domain: "fidelity.com", name: { en: "Individual Brokerage", zh: "个人证券账户" }, kind: { en: "Investments", zh: "投资" }, type: "brokerage", cents: 860000, tint: "#6fae4a" },
+  { bank: "American Express", domain: "americanexpress.com", name: { en: "Blue Cash Preferred", zh: "Blue Cash Preferred" }, kind: { en: "Credit card", zh: "信用卡" }, type: "card", cents: -78052, tint: "#2e77d0" },
+  { bank: "Nelnet", domain: "nelnet.com", name: { en: "Direct Loan", zh: "学生贷款" }, kind: { en: "Student loan", zh: "学生贷款" }, type: "loan", cents: -1420000, tint: "#e0782f" },
 ];
 
-const usd = (cents: number) => (cents < 0 ? "−" : "") + "$" + (Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const usd = (cents: number) => (cents < 0 ? "−" : "") + "$" + (Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const BANKS = new Set(ROWS.map((r) => r.bank)).size;
 
 export default function BrandHeroCard({ lang }: { lang: Lang }) {
