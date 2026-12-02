@@ -532,14 +532,8 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
 
 /* ---- Brand surfaces ---- */
 .brand-shell { background: var(--background); }
-.brand-gradient-text {
-  background: linear-gradient(100deg, var(--brand), color-mix(in oklch, var(--brand-2) 65%, var(--foreground)));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  /* A transparent fill can vanish in forced-colours mode; the fallback below keeps the words readable. */
-  -webkit-text-fill-color: transparent;
-}
-@supports not (background-clip: text) { .brand-gradient-text { color: var(--brand); -webkit-text-fill-color: currentColor; } }
-@media (forced-colors: active) { .brand-gradient-text { color: CanvasText; -webkit-text-fill-color: CanvasText; background: none; } }
+/* The headline's second line leans on Instrument Serif italic for emphasis, in ink: weight of voice, not of colour. */
+.hero-em-ink { font-style: italic; letter-spacing: -0.04em; }
 
 .brand-mark { border-radius: 30%; box-shadow: 0 0 0 1px oklch(0.22 0.035 265 / 0.08), 0 6px 18px -8px oklch(0.42 0.2 292 / 0.55); }
 .brand-word { font-family: var(--font-sans); font-weight: 650; letter-spacing: -0.035em; }
@@ -575,17 +569,6 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
   .brand-hero::before { background-size: 25vw 100%; }
 }
 
-.hero-eyebrow {
-  display: inline-flex; align-items: center; gap: .5rem;
-  border-radius: 999px; padding: .4rem .72rem;
-  font-size: 12.5px; font-weight: 550; letter-spacing: -0.005em;
-  color: var(--foreground);
-  background: var(--surface-glass);
-  border: 1px solid var(--border);
-  box-shadow: 0 1px 0 oklch(1 0 0 / 0.6) inset, 0 6px 18px -12px oklch(0.25 0.09 275 / 0.35);
-  backdrop-filter: blur(14px);
-}
-.dark .hero-eyebrow { box-shadow: 0 1px 0 oklch(1 0 0 / 0.06) inset; }
 
 .hero-h1 {
   font-family: var(--font-display);
@@ -693,10 +676,5 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
 .ask-bubble { background: #f4f6f9; color: #0a2540; box-shadow: 0 10px 30px -12px rgb(0 0 0 / .55); }
 .ask-send { background: #f4f6f9; color: #0a2540; }
 .ask-verdict { color: #7fe3c4; }
-.ask-should {
-  background: linear-gradient(100deg, #ffd27a 0%, #ffb547 40%, #ff7f6a 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  background-size: 180% 100%; animation: ask-should-drift 9s ease-in-out infinite alternate;
-}
-@keyframes ask-should-drift { to { background-position: 100% 0; } }
-@media (prefers-reduced-motion: reduce) { .ask-should { animation: none; } }
+/* "Should I?" is the one warm word on the navy stage: a solid amber, no gradient, no drift. */
+.ask-should { color: #ffc76b; }
