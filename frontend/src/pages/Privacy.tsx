@@ -1,6 +1,7 @@
 import { BRAND, SUPPORT_EMAIL } from "@/brand";
+import { analyticsOn } from "@/analytics";
 import { useState } from "react";
-import { Ban, ChevronRight, Database, Eye, KeyRound, Link2Off } from "lucide-react";
+import { Ban, BarChart3, ChevronRight, Database, Eye, KeyRound, Link2Off, MousePointerClick, ShieldOff } from "lucide-react";
 import type { Overview } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -37,6 +38,24 @@ function points(zh: boolean, isAccount: boolean): Point[] {
     { icon: "ask", title: "What the AI sees", body: `A third-party AI model writes Ask's replies. To be specific, it sees your question and the accounts, merchants and transactions it needs to answer; never account numbers or bank logins. ${BRAND}'s code computes and checks every figure in the reply. Unrecognised merchant descriptions on spending rows are also looked up by the AI so transactions can show a readable name and icon — never amounts, dates, income or person-to-person transfers.` },
     { icon: Ban, title: "Never sold, never used for ads", body: "Your data isn't sold, shared for marketing or used to train models." },
     { icon: Link2Off, title: "Logos without tracking", body: `Logos come from Plaid or are fetched by ${BRAND}'s server by website name and cached. Your browser never calls an icon service.` },
+  ];
+}
+
+/** What the product counts about visits and apply clicks, said plainly. Mirrors store.visitor_mark,
+ *  store.funnel_bump and store.referral_record on the server. */
+function counted(zh: boolean): Point[] {
+  // External analytics only runs when a key is built in and this browser hasn't opted out; say which is true here.
+  const third = analyticsOn()
+    ? (zh ? "另有一家统计服务只收到事件名和语言。" : "One analytics service receives the event name and language only.")
+    : (zh ? "不用第三方统计。" : "No third-party analytics.");
+  return zh ? [
+    { icon: BarChart3, title: "访问只计数，不认人", body: `我们记下哪天、哪个页面被打开、用的中文还是英文。不放 cookie，不存 IP。${third}算“当天有几位访客”时，用一段每天换掉的随机码，明天就认不出你。` },
+    { icon: MousePointerClick, title: "点“去申请”会被记下", body: "记下哪张卡、在页面哪个位置点的，再带一段随机码去发卡方的页面，这样推荐能被记到账上。登录时会关联你的账户；删除账户就解除关联。" },
+    { icon: ShieldOff, title: "浏览器说“不跟踪”，我们就不计数", body: "开着“不跟踪”或“全球隐私控制”时，访问一次都不计。申请点击仍会记下，因为推荐靠它结算。" },
+  ] : [
+    { icon: BarChart3, title: "Visits are counted, not people", body: `We note the day, which page opened and the language. No cookies, no stored IP addresses. ${third} Daily visitors are counted with a random code that changes every day, so tomorrow we can't recognise you.` },
+    { icon: MousePointerClick, title: "Apply clicks are recorded", body: "We note the card and where on the page you tapped, and a random code rides to the issuer's page so a referral can be credited. If you're signed in it's tied to your account; deleting the account removes the link." },
+    { icon: ShieldOff, title: "Do Not Track means no counting", body: "With Do Not Track or Global Privacy Control on, visits aren't counted at all. Apply clicks are still recorded, because that's how a referral is paid." },
   ];
 }
 
@@ -129,6 +148,23 @@ export default function Privacy({ d, onDisconnect, onDisconnectOne, onForget, on
               <li key={p.title} className="flex gap-4 px-5 py-4">
                 <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-muted text-foreground/75">
                   {p.icon === "ask" ? <span className="ai-orb size-[18px]" aria-hidden="true" /> : <p.icon className="size-[18px]" strokeWidth={1.75} />}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[15px] font-medium">{p.title}</p>
+                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{p.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="what-we-count" data-testid="what-we-count">
+          <h2 id="what-we-count" className="mb-3 text-[15px] font-semibold">{zh ? "我们统计什么" : "What we count"}</h2>
+          <ul className="surface divide-y divide-border overflow-hidden">
+            {counted(zh).map((p) => (
+              <li key={p.title} className="flex gap-4 px-5 py-4">
+                <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-muted text-foreground/75">
+                  {p.icon !== "ask" && <p.icon className="size-[18px]" strokeWidth={1.75} />}
                 </span>
                 <div className="min-w-0">
                   <p className="text-[15px] font-medium">{p.title}</p>

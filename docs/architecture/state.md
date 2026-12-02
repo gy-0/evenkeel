@@ -22,6 +22,8 @@ storage key exists that this page doesn't list.
 | `ps_usage` | Asks used per member per month (the Plus allowance) | `me` | `me` |
 | `ps_merchant_names` | cached clean display names and domains for unrecognised merchant descriptors (misses cached too) | `enrich` | `enrich` |
 | `ps_funnel` | anonymous daily counts of closed-set product events (no user ids, no amounts) | `app` | `store` |
+| `ps_visitor_salts` | today's random salt for counting unique visitors; every other day's row is deleted on the first visit of a new day | `app` | `store` |
+| `ps_visitors` | one 16-hex salted hash per browser per day (no IP, no user agent, no user id); the count is the daily unique visitors | `app` | `store` |
 | `ps_referral_clicks` | one row per click through the card gateway: token (sub-ID attribution key), card, surface, state machine clicked→approved→payable→paid/forfeited; user_id only when the clicker was signed in | `app` | `store` |
 
 Demo-only review marks use `ps.demo.reviews.<persona>` in tab session storage; neither member nor CSV transaction data is written there.

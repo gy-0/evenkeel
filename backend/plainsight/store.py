@@ -7,14 +7,16 @@ serverless deployment. Plaid access tokens are stored only inside a sealed (encr
 """
 from __future__ import annotations
 
+import hashlib
 import os
+import secrets
 import time
 import uuid
 from datetime import timedelta
 from functools import lru_cache
 
 from sqlalchemy import (JSON, BigInteger, Boolean, Column, Float, ForeignKey, Integer, LargeBinary, MetaData, String, Table, Text, create_engine,
-                        delete, insert, select, update)
+                        delete, func, insert, select, update)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
@@ -121,6 +123,16 @@ funnel = Table("ps_funnel", meta,
               Column("event", String(40), primary_key=True),
               Column("lang", String(4), primary_key=True),
               Column("count", Integer, nullable=False, default=0))
+
+# Daily unique visitors without cookies. Each day gets a fresh random salt; a visitor is sha256(salt, ip, browser)
+# cut to 16 hex. Yesterday's salt is deleted on the first visit of a new day, so a stored hash can't be tied back
+# to an address after its day ends, and the same person on two days counts twice (the honest direction to err).
+visitor_salts = Table("ps_visitor_salts", meta,
+    Column("day", String(10), primary_key=True),
+    Column("salt", String(64), nullable=False))
+visitors = Table("ps_visitors", meta,
+    Column("day", String(10), primary_key=True),
+    Column("hash", String(16), primary_key=True))
 
 referral_clicks = Table("ps_referral_clicks", meta,
     Column("token", String(24), primary_key=True),        # short random, rides along as sub-ID
@@ -230,6 +242,53 @@ def funnel_read(days: int = 30) -> list[dict]:
     rows = all_(select(funnel.c.day, funnel.c.event, funnel.c.lang, funnel.c.count)
                 .where(funnel.c.day >= since).order_by(funnel.c.day.desc(), funnel.c.event))
     return [dict(r._mapping) for r in rows] if rows and isinstance(rows[0], dict) is False else rows
+
+
+def visitor_mark(ip: str, agent: str, day: str) -> None:
+    """Count this browser once for the day. Nothing but the salted, truncated hash is written."""
+    with engine().begin() as c:
+        upsert = pg_insert if c.dialect.name == "postgresql" else sqlite_insert
+        c.execute(upsert(visitor_salts).values(day=day, salt=secrets.token_hex(32)).on_conflict_do_nothing())
+        c.execute(delete(visitor_salts).where(visitor_salts.c.day != day))
+        salt = c.execute(select(visitor_salts.c.salt).where(visitor_salts.c.day == day)).scalar_one()
+        h = hashlib.sha256(f"{salt}\n{ip}\n{agent[:300]}".encode()).hexdigest()[:16]
+        c.execute(upsert(visitors).values(day=day, hash=h).on_conflict_do_nothing())
+
+
+def traffic_month(month: str) -> dict:
+    """The monthly report an affiliate network asks for: visitors and page views per day, the en/zh split,
+    and apply clicks by card and by surface. Counts only; no row here names a person."""
+    start, end = f"{month}-01", f"{month}-31"
+    days: dict[str, dict] = {}
+    for r in all_(select(visitors.c.day, func.count().label("n")).where(visitors.c.day.between(start, end)).group_by(visitors.c.day)):
+        days.setdefault(r["day"], {})["visitors"] = r["n"]
+    lang = {"en": 0, "zh": 0}
+    events: dict[str, int] = {}
+    for r in all_(select(funnel).where(funnel.c.day.between(start, end))):
+        days.setdefault(r["day"], {})[r["event"]] = days.get(r["day"], {}).get(r["event"], 0) + r["count"]
+        events[r["event"]] = events.get(r["event"], 0) + r["count"]
+        if r["lang"] in lang and r["event"] in ("landing_viewed", "page_viewed"):
+            lang[r["lang"]] += r["count"]
+    by_card: dict[str, int] = {}
+    by_surface: dict[str, int] = {}
+    clicks = all_(select(referral_clicks.c.card_id, referral_clicks.c.surface).where(referral_clicks.c.day.between(start, end)))
+    for r in clicks:
+        by_card[r["card_id"]] = by_card.get(r["card_id"], 0) + 1
+        by_surface[r["surface"] or "unknown"] = by_surface.get(r["surface"] or "unknown", 0) + 1
+    rows = [{"day": d, "visitors": v.get("visitors", 0), **{k: n for k, n in v.items() if k != "visitors"}} for d, v in sorted(days.items())]
+    return {
+        "month": month,
+        "visitor_days": sum(r["visitors"] for r in rows),
+        "page_views": events.get("landing_viewed", 0) + events.get("page_viewed", 0),
+        "card_page_views": sum(events.get(e, 0) for e in ("card_picks_viewed", "best_page", "detail_page", "versus_page", "match_page")),
+        "apply_clicks": len(clicks),
+        "views_by_lang": lang,
+        "events": events,
+        "apply_clicks_by_card": by_card,
+        "apply_clicks_by_surface": by_surface,
+        "days": rows,
+        "method": "Visitors are counted once per browser per day with a daily-rotated salt and no cookies; a person on two days counts twice. Browsers sending Do Not Track or Global Privacy Control are not counted.",
+    }
 
 
 def referral_record(token: str, user_id: str | None, card_id: str, surface: str, day: str) -> None:

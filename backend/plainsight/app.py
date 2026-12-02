@@ -423,7 +423,10 @@ class CardClick(BaseModel):
 
 def _count_funnel(request: Request, event: str, lang: str = "") -> None:
     if request.headers.get("dnt") != "1" and request.headers.get("sec-gpc") != "1":
-        store.funnel_bump(event, clock.server_today().isoformat(), lang)
+        day = clock.server_today().isoformat()
+        store.funnel_bump(event, day, lang)
+        if event in store.FUNNEL_EVENTS:
+            store.visitor_mark(client_ip(request), request.headers.get("user-agent", ""), day)
 
 
 @app.post("/api/cards/click")
@@ -534,6 +537,37 @@ def owner_referrals_csv(request: Request, days: int = 90):
                     r.get("commission_cents") or "", r.get("rebate_cents") or "", (r.get("notes") or "").replace("\n", " ")])
     return PlainTextResponse(buf.getvalue(), media_type="text/csv",
                              headers={"content-disposition": "attachment; filename=referrals.csv"})
+
+
+def _month_or_current(month: str) -> str:
+    return month if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month or "") else clock.server_today().isoformat()[:7]
+
+
+@app.get("/api/owner/traffic")
+def owner_traffic(request: Request, month: str = ""):
+    """The monthly traffic report for affiliate applications: visitors, page views, card-page views and
+    apply clicks, by day. Counts only — see store.traffic_month for how a visitor is counted."""
+    if not _owner_ok(request):
+        return error(404, "not_found", "Not found.")
+    return store.traffic_month(_month_or_current(month))
+
+
+@app.get("/api/owner/traffic.csv")
+def owner_traffic_csv(request: Request, month: str = ""):
+    if not _owner_ok(request):
+        return error(404, "not_found", "Not found.")
+    m = _month_or_current(month)
+    report = store.traffic_month(m)
+    cols = ["visitors", "landing_viewed", "page_viewed", "demo_opened", "card_picks_viewed", "best_page", "detail_page",
+            "versus_page", "match_page", "card_apply_clicked", "signed_up", "bank_linked"]
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["day", *cols])
+    for r in report["days"]:
+        w.writerow([r["day"], *[r.get(c, 0) for c in cols]])
+    w.writerow(["total", *[sum(r.get(c, 0) for r in report["days"]) for c in cols]])
+    return PlainTextResponse(buf.getvalue(), media_type="text/csv",
+                             headers={"content-disposition": f"attachment; filename=traffic-{m}.csv", "cache-control": "no-store"})
 
 
 @app.get("/api/cards/wallet/{country}")
