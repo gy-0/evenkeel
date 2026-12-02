@@ -457,9 +457,14 @@ test("goal caps, month spending bars and upcoming bills work interactively", asy
   // An upcoming bill on Today opens its detail sheet through its buoy and the day's rows
   await nav(page, "Today").click();
   await openCashPlanning(page);
+  // Which bills fall in the next two weeks depends on the day (rent just paid on the 1st is a month away), so take
+  // the first bill buoy the ribbon shows and follow that bill.
   const ribbon = page.getByRole("region", { name: "The next two weeks" });
-  await ribbon.locator('[data-buoy][aria-label*="Riverside"]').first().click();
-  await ribbon.locator('[aria-live="polite"]').getByRole("button", { name: /Riverside/ }).click();
+  const buoy = ribbon.locator('[data-buoy]:not([data-kind="income"])').first();
+  const name = ((await buoy.getAttribute("aria-label")) ?? "").split(" $")[0];
+  expect(name.length).toBeGreaterThan(1);
+  await buoy.click();
+  await ribbon.locator('[aria-live="polite"]').getByRole("button", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Why Plainsight counts it");
 });
 

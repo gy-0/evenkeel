@@ -26,10 +26,19 @@ for (const lang of ["en", "zh"] as const) {
 }
 
 test("money drain rows carry an accessible yearly summary", async ({ page }) => {
+  // The yearly figure follows the card balance on the day, so read it from the server's leak, not a constant.
+  let yearly = 0;
+  await page.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    yearly = d.review.leaks.items.find((i: { kind: string }) => i.kind === "interest").yearly_cents;
+    await route.fulfill({ response, json: d });
+  });
   await page.goto("/?demo=maya&tab=money/months");
   const interest = page.getByTestId("drain-row-interest");
   await interest.scrollIntoViewIfNeeded();
   const label = await interest.getByRole("img").getAttribute("aria-label");
+  expect(yearly).toBeGreaterThan(0);
   expect(label).toMatch(/leaked so far/);
-  expect(label).toMatch(/\$287/);
+  expect(label).toContain(`about $${Math.round(yearly / 100).toLocaleString("en-US")} for the year`);
 });

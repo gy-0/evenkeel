@@ -15,6 +15,15 @@ test.afterEach(async ({ page }) => {
 });
 
 test("an untouched prior month is offered for closing, and the nudge switches to it", async ({ page }) => {
+  // The nudge belongs to a close that opens on the current month. In a month's first three days the Months page
+  // opens on the month just ended instead, so pin "today" to the 15th of the latest month.
+  await page.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    d.review.months[0].partial = true;
+    d.as_of = `${d.review.months[0].month}-15`;
+    await route.fulfill({ response, json: d });
+  });
   let patched: string | null = null;
   await page.route("**/api/month-close", async (route) => {
     try {

@@ -95,8 +95,12 @@ def build(persona_id: str, as_of: date | None = None) -> dict:
                 card.append((d, name, -int(rng.uniform(lo, hi) * 100), cat))
         for name, cat, old, new, dom in SUBSCRIPTIONS[persona_id]:
             if d.day == dom:
-                months_ago = (as_of.year - d.year) * 12 + as_of.month - d.month
-                card.append((d, name, -int(round((new if months_ago <= 1 else old) * 100)), cat))
+                # The new price covers the three latest charges, counted from the last charge rather than the
+                # calendar month. The price alert needs two POSTED charges at the new price; early in a month
+                # "this month and last" held only one, and a fresh charge stays pending for a couple of days.
+                last_month = as_of.month - (1 if as_of.day <= dom else 0)
+                charges_ago = (as_of.year - d.year) * 12 + last_month - d.month
+                card.append((d, name, -int(round((new if charges_ago <= 2 else old) * 100)), cat))
         d += timedelta(days=1)
     card.sort()
     # Autopay pays the previous month's statement on the 20th. Not every household clears it in full:
