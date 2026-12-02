@@ -236,7 +236,7 @@ function WhatIf({ d, onAsk, zh }: { d: Overview; onAsk: (q: string) => void; zh:
       <div className="pointer-events-none select-none blur-[5px] saturate-[0.7]" aria-hidden="true">{sandbox}</div>
       <div className="absolute inset-0 flex items-center justify-center bg-background/40 backdrop-blur-[2px]">
         <div className="mx-4 max-w-sm rounded-2xl border bg-card p-6 text-center shadow-xl">
-          <Compass className="mx-auto size-8 text-brand" />
+          <Compass className="mx-auto size-8 text-foreground/70" />
           <h3 className="mt-3 font-display text-2xl">{zh ? "假如…是 Plus 的情景模拟" : "What if… is the Plus sandbox"}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {zh

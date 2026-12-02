@@ -182,14 +182,14 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
         {missing.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{zh ? "合计不含：" : "Totals exclude: "}{missing.join(zh ? "、" : ", ")}</p>}
       </section></>}
 
-      <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">{zh ? "账户" : "Accounts"}</h2>{toggle}</div>
+      <div className="mb-3 flex items-center justify-between"><h2 className="type-h2">{zh ? "账户" : "Accounts"}</h2>{toggle}</div>
       <div className="space-y-6">
         {sections.filter((s) => s.accounts.length || s.bank?.error || s.bank?.stale).map((s) => {
           const status = bankStatus(s.bank ?? undefined, zh);
           return (
             <section key={s.key} id={by === "institution" ? `inst-${s.key}` : undefined} className="scroll-mt-20">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-                <h2 className="flex items-center gap-2.5 text-sm font-semibold">
+                <h2 className="type-h3 flex items-center gap-2.5">
                   {s.bank && <MerchantLogo name={s.bank.name} logo={s.bank.logo} size="sm" />}
                   {s.title}<span className="font-normal text-muted-foreground">{s.accounts.length}</span>
                 </h2>
@@ -375,7 +375,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">{L("Recent transactions", "最近交易")}</h3>
+              <h3 className="type-h3">{L("Recent transactions", "最近交易")}</h3>
               {txns.length > 0 && <Button variant="ghost" size="sm" className="text-accent-foreground" onClick={() => onShowTransactions(a.id)}>{L("View all", "查看全部")} <HoverArrow /></Button>}
             </div>
             {txns.length === 0 ? <p className="text-sm text-muted-foreground">{zh ? `这个账户没有交易记录${a.group === "investments" ? "，它的价值随市场涨跌" : ""}。` : `No transactions on this account${a.group === "investments" ? "; its value moves with the market" : ""}.`}</p> : (

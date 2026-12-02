@@ -11,7 +11,6 @@ import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MonthReceipt from "@/components/MonthReceipt";
 import MerchantLogo from "@/components/MerchantLogo";
 import ShareCardDialog from "@/components/ShareCardDialog";
-import { Reveal } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { catName, day, money, month } from "@/format";
 import { useAppLang } from "@/i18n";
@@ -171,10 +170,10 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       </section>
 
       {/* Silent leaks */}
-      <Reveal delay={60} as="section" className="surface overflow-hidden">
+      <section className="surface overflow-hidden">
         <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-6">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold">
+            <h2 className="type-h2">
               {leaks.total_yearly_cents > 0 ? (zh ? "这些钱正在悄悄流走" : "Money slipping through the cracks") : (zh ? "没有发现悄悄流走的钱" : "No silent leaks detected")}
             </h2>
             <p className="mt-1 max-w-lg text-sm leading-relaxed text-muted-foreground">
@@ -233,13 +232,13 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
             </Button>
           </div>
         )}
-      </Reveal>
+      </section>
 
       {/* Category swings and the largest charges */}
-      <Reveal delay={100} className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-2">
         <section className="min-w-0">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="text-[15px] font-semibold">{zh ? "变化最大的类别" : "Biggest category swings"}</h2>
+            <h2 className="type-h2">{zh ? "变化最大的类别" : "Biggest category swings"}</h2>
             <p className="text-[13px] text-muted-foreground">{zh ? "和前 3 个月的平均水平比" : "Against your prior 3-month average"}</p>
           </div>
           {movers.length === 0 ? (
@@ -271,7 +270,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
 
         <section className="min-w-0">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="text-[15px] font-semibold">{zh ? "最大的几笔支出" : "Largest charges"}</h2>
+            <h2 className="type-h2">{zh ? "最大的几笔支出" : "Largest charges"}</h2>
             <p className="text-[13px] text-muted-foreground">{monthName}</p>
           </div>
           {active.top_charges.length === 0 ? (
@@ -294,7 +293,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
             </ul>
           )}
         </section>
-      </Reveal>
+      </div>
       <section aria-labelledby="close-worksheet" className="space-y-3 border-t pt-8">
         <h2 id="close-worksheet" className="text-lg font-semibold">{zh ? "对账明细" : "Ledger worksheet"}</h2>
         {studio}

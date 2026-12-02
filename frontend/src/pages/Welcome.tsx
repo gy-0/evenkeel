@@ -79,10 +79,8 @@ export default function Welcome(p: {
   const [askEnergy, setAskEnergy] = useState(0.15);
   const onAskPhase = useCallback((ph: Phase) => setAskEnergy(ph === "thinking" ? 1 : ph === "answer" ? 0.55 : 0.15), []);
 
-  const display = zh ? "font-semibold tracking-[-0.01em]" : "tracking-[-0.015em]";
   const hero = zh
     ? {
-        eyebrow: "每一家银行，都在一处。",
         line1: "所有的钱，",
         em: "都在一处。",
         sub: "每一家银行、信用卡、贷款和投资，汇总在一个屏幕上。一个余额、一份流水，不用再挨家登录银行的 App。",
@@ -95,7 +93,6 @@ export default function Welcome(p: {
         proofList: ["只读权限，不能转账或付款", "银行密码只交给银行或 Plaid", "随时移除银行，或删除账户"],
       }
     : {
-        eyebrow: "Every bank. One place.",
         line1: "All your money,",
         em: "in one place.",
         sub: "See every bank, card, loan and investment in one screen. One balance and one transaction list, instead of logging into five different bank apps.",
@@ -141,14 +138,10 @@ export default function Welcome(p: {
           <div className="hero-copy relative z-10 mx-auto max-w-[1240px] px-5 pb-16 pt-12 sm:px-8 sm:pt-16 lg:pb-24 lg:pt-20">
             <div className="grid items-center gap-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-10">
               <div className="max-w-[40rem]">
-                <p className="hero-eyebrow">
-                  <ShieldCheck className="size-3.5 text-brand" aria-hidden="true" />
-                  {hero.eyebrow}
-                </p>
-                <h1 className="hero-h1 mt-6 text-foreground">
+                <h1 className="hero-h1 text-foreground">
                   {hero.line1}
                   {!zh && <>{" "}<br /></>}
-                  <span className={DIRECTION === "spectrum" ? "hero-em" : "brand-gradient-text"}>{hero.em}</span>
+                  <span className={DIRECTION === "spectrum" ? "hero-em" : "hero-em-ink"}>{hero.em}</span>
                 </h1>
                 <p className="mt-6 max-w-[34rem] text-[17px] leading-[1.6] text-muted-foreground sm:text-[18px]">{hero.sub}</p>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -168,7 +161,7 @@ export default function Welcome(p: {
 
                 <ul className="mt-7 hidden flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium text-muted-foreground sm:flex">
                   {hero.meta.map((m) => (
-                    <li key={m} className="flex items-center gap-1.5"><Check className="size-3.5 text-brand" strokeWidth={2.6} />{m}</li>
+                    <li key={m} className="flex items-center gap-1.5"><Check className="size-3.5 text-foreground/70" strokeWidth={2.4} />{m}</li>
                   ))}
                 </ul>
 
@@ -178,7 +171,7 @@ export default function Welcome(p: {
                     <span key={id} className="flex items-center gap-1.5">
                       {i > 0 && <span aria-hidden="true" className="text-border">·</span>}
                       <button type="button" disabled={!!p.busy} onClick={() => demo(id)}
-                        className="font-semibold text-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:decoration-brand disabled:opacity-60">
+                        className="font-semibold text-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:decoration-foreground disabled:opacity-60">
                         {c.hero.names[id] ?? p.personas.find((x) => x.id === id)?.name ?? id}
                       </button>
                       {pendingDemo === id && id !== "maya" && <Loader2 className="size-3 animate-spin" />}
@@ -186,7 +179,7 @@ export default function Welcome(p: {
                   ))}
                   <span aria-hidden="true" className="text-border">·</span>
                   <span>{c.hero.or}</span>
-                  <button type="button" disabled={!!p.busy} onClick={() => fileRef.current?.click()} className="font-semibold text-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:decoration-brand disabled:opacity-60">{hero.csv}</button>
+                  <button type="button" disabled={!!p.busy} onClick={() => fileRef.current?.click()} className="font-semibold text-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:decoration-foreground disabled:opacity-60">{hero.csv}</button>
                   <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />
                 </p>
 
@@ -202,7 +195,6 @@ export default function Welcome(p: {
               </div>
 
               <div className="relative lg:self-end lg:pl-4">
-                <div className="pointer-events-none absolute left-1/2 top-1/2 -z-0 size-[30rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,color-mix(in_oklch,var(--brand)_28%,transparent),transparent_66%)] blur-2xl" aria-hidden="true" />
                 <BrandHeroCard lang={lang} />
               </div>
             </div>
@@ -221,7 +213,7 @@ export default function Welcome(p: {
               <p className="flex items-center gap-2.5 text-sm font-medium text-white/80">
                 <span className={cn("ai-orb size-5", askEnergy > 0.5 && "is-thinking")} aria-hidden="true" />Ask {BRAND}
               </p>
-              <h2 className={cn("mt-5 font-display leading-[1.02] tracking-[-0.035em] text-white", display, zh ? "text-[30px] sm:text-[46px] lg:text-[44px] xl:text-[50px]" : "text-[40px] sm:text-[52px] lg:text-[48px] xl:text-[54px]")}>
+              <h2 className={cn("mt-5 font-display type-section text-white", zh && "font-semibold")}>
                 {zh
                   ? <>不是“有没有这笔钱？”<span className="mt-1 block"><span className="text-white/45">关键是</span><span className="ask-should whitespace-nowrap">“该不该花？”</span></span></>
                   : <>Not “do I have the money?”<span className="mt-1 block"><span className="text-white/45">You can see that. </span><span className="ask-should whitespace-nowrap">“Should I?”</span></span></>}
@@ -231,7 +223,7 @@ export default function Welcome(p: {
                   ? <>用你自己的话问，用你自己的语言。{BRAND} 会把问题放到你的收入、平时的花法、即将到期的账单和债务成本里，给你一个明确的判断和理由。</>
                   : <>Ask in your own words, in your own language. {BRAND} weighs it against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call and the reasoning behind it.</>}
               </p>
-              <p className="mt-4 max-w-[30rem] text-[14.5px] leading-relaxed text-white/50">
+              <p className="type-body mt-4 max-w-[30rem] text-white/50">
                 {zh
                   ? "这段对话来自 Maya 演示家庭的同一份账本，答案是算出来的，不是写好的宣传语。"
                   : "The conversation here comes from the Maya demo household's own ledger. The answers are calculated, not campaign copy."}
@@ -251,18 +243,17 @@ export default function Welcome(p: {
           <div className="mx-auto grid max-w-[1240px] items-center gap-8 px-5 py-9 sm:px-8 lg:grid-cols-[0.78fr_1.22fr] lg:gap-16 lg:py-12">
             <div>
               <p className="section-kicker">{hero.proofKicker}</p>
-              <h2 className="mt-4 max-w-[24rem] font-display text-[38px] font-normal leading-[1.02] tracking-[-0.045em] sm:text-[42px]">{hero.proofH}</h2>
-              <p className="mt-5 max-w-[28rem] text-[15.5px] leading-relaxed text-muted-foreground">{hero.proofP}</p>
+              <h2 className={cn("mt-4 max-w-[24rem] font-display type-section", zh && "font-semibold")}>{hero.proofH}</h2>
+              <p className="type-body mt-5 max-w-[28rem] text-muted-foreground">{hero.proofP}</p>
               <ul className="mt-6 space-y-3">
                 {hero.proofList.map((x) => (
-                  <li key={x} className="flex items-start gap-2.5 text-[14px] text-muted-foreground">
-                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink"><Check className="size-3" strokeWidth={3} /></span>{x}
+                  <li key={x} className="type-body flex items-start gap-2.5 text-muted-foreground">
+                    <Check className="mt-[3px] size-[13px] shrink-0 text-foreground" strokeWidth={2.6} aria-hidden="true" />{x}
                   </li>
                 ))}
               </ul>
             </div>
             <div className="relative">
-              <div className="pointer-events-none absolute -inset-6 -z-10 rounded-[32px] bg-[radial-gradient(70%_70%_at_80%_20%,color-mix(in_oklch,var(--brand)_16%,transparent),transparent_70%)] blur-xl" aria-hidden="true" />
               <BankStatementPreview c={c.preview} lang={lang} />
             </div>
           </div>
@@ -270,8 +261,8 @@ export default function Welcome(p: {
 
         {/* 2. How it works */}
         <section id="product" className={cn("scroll-mt-16 border-t", LINE)}>
-          <div className={cn("mx-auto grid max-w-6xl gap-6 border-x px-5 py-8 sm:px-8 lg:grid-cols-[0.62fr_3fr] lg:gap-10 lg:py-12", LINE)}>
-            <h2 className={cn("font-display text-[32px] leading-[1.05] sm:text-[38px]", display)}>{c.how.h}</h2>
+          <div className={cn("mx-auto grid max-w-[1240px] gap-6 border-x px-5 py-8 sm:px-8 lg:grid-cols-[0.62fr_3fr] lg:gap-10 lg:py-12", LINE)}>
+            <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.how.h}</h2>
             <ol className="grid gap-5 sm:grid-cols-3 sm:gap-8">
               {c.how.steps.map(([t, b], i) => (
                 <li key={t} className="grid grid-cols-[auto_1fr] gap-x-3 sm:block sm:pr-2">
@@ -284,15 +275,15 @@ export default function Welcome(p: {
           </div>
         </section>
 
-        <details id="calculator" className="group mx-auto max-w-6xl scroll-mt-16 border-x border-t border-border px-5 py-4 sm:px-8">
+        <details id="calculator" className="group mx-auto max-w-[1240px] scroll-mt-16 border-x border-t border-border px-5 py-4 sm:px-8">
           <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 font-medium">{c.calc.h}<ChevronDown className="size-4 group-open:rotate-180" /></summary>
           <SafeCalculator heading={<p className="mb-6 mt-2 text-muted-foreground">{c.calc.p}</p>} c={c.calc} onCta={canLink ? p.onLink : () => demo()} ctaLabel={canLink ? c.calc.connect : c.calc.demo} />
         </details>
 
         <section id="security" className={cn("scroll-mt-16 border-t", LINE)}>
-          <div className={cn("mx-auto grid max-w-6xl gap-8 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.35fr] lg:gap-14 lg:py-12", LINE)}>
+          <div className={cn("mx-auto grid max-w-[1240px] gap-8 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.35fr] lg:gap-14 lg:py-12", LINE)}>
             <div>
-              <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.trust.h}</h2>
+              <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.trust.h}</h2>
               <div className="mt-6 grid grid-cols-2 gap-6 text-sm">
                 <div>
                   <p className="font-medium">{c.trust.canH}</p>
@@ -322,9 +313,9 @@ export default function Welcome(p: {
 
         {/* 6. Pricing */}
         <section id="pricing" className={cn("scroll-mt-16 border-t", LINE)}>
-          <div className={cn("mx-auto grid max-w-6xl gap-6 border-x px-5 py-9 sm:px-8 lg:grid-cols-[0.62fr_2fr] lg:gap-10 lg:py-12", LINE)}>
+          <div className={cn("mx-auto grid max-w-[1240px] gap-6 border-x px-5 py-9 sm:px-8 lg:grid-cols-[0.62fr_2fr] lg:gap-10 lg:py-12", LINE)}>
             <div>
-              <h2 className={cn("font-display text-[34px] leading-[1.05] sm:text-[44px]", display)}>{c.pricing.h}</h2>
+              <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.pricing.h}</h2>
               <p className="mt-3 max-w-xl text-muted-foreground">{c.pricing.p}</p>
               <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground" data-testid="pricing-note">{plusLive ? c.pricing.cancel : c.pricing.soonNote}</p>
             </div>
@@ -362,8 +353,8 @@ export default function Welcome(p: {
 
         {/* 7. FAQ */}
         <section id="faq" className={cn("scroll-mt-16 border-t bg-muted/50", LINE)}>
-          <div className={cn("mx-auto grid max-w-6xl gap-6 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.6fr] lg:py-12", LINE)}>
-            <h2 className={cn("font-display text-[34px] leading-[1.02] sm:text-[44px]", display)}>{c.faq.h}</h2>
+          <div className={cn("mx-auto grid max-w-[1240px] gap-6 border-x px-5 py-9 sm:px-8 lg:grid-cols-[1fr_1.6fr] lg:py-12", LINE)}>
+            <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.faq.h}</h2>
             <div className="surface divide-y divide-border">
               {c.faq.items.map(([q, a], i) => (
                 <details key={q} className="group px-5 py-3.5" open={i === 0}>
@@ -377,7 +368,7 @@ export default function Welcome(p: {
       </main>
 
       <footer className={cn("border-t", LINE)}>
-        <div className={cn("mx-auto grid max-w-6xl grid-cols-2 gap-8 border-x px-5 py-10 text-sm sm:px-8 md:grid-cols-5", LINE)}>
+        <div className={cn("mx-auto grid max-w-[1240px] grid-cols-2 gap-8 border-x px-5 py-10 text-sm sm:px-8 md:grid-cols-5", LINE)}>
           <div className="col-span-2">
             <Brand />
             <p className="mt-3 max-w-xs text-muted-foreground">{c.footer.blurb}</p>
