@@ -135,6 +135,8 @@ export default function App() {
   const [navTab, setNavTab] = useState<Dest>("home");
   const [moneyView, setMoneyView] = useState<MoneyView>("accounts");
   const [planView, setPlanView] = useState<PlanView>("now");
+  // Which pane of the Plan view is open (cards, credit, debt, assumptions); null is the view's first pane.
+  const [planPane, setPlanPane] = useState<string | null>(null);
   const [askOpened, setAskOpened] = useState(false);
   const [safeLocal, setSafeLocal] = useState<SafeSettings>(localSafeSettings);
   const [profileTick, setProfileTick] = useState(0);  // bump after a card-profile save so the screen re-reads it
@@ -163,9 +165,12 @@ export default function App() {
   // One-off messages arrive as a toast instead of a banner above the page.
   useEffect(() => { if (banner) { notify(banner); setBanner(null); } }, [banner]);
   /** Go anywhere: a destination, a section inside Money or Plan, or an old tab id from a bookmark or the palette. */
-  const setTab = useCallback((t: Tab | string) => {
+  const setTab = useCallback((target: Tab | string) => {
+    // "plan/whatif#debt" opens a view on one of its panes: the pane rides in the hash, which the page reads.
+    const [t, pane] = target.split("#");
     const r = route(t);
     if (!r) return;
+    if (r.plan) setPlanPane(pane ?? r.pane ?? null);
     setNavTab(r.dest);
     startTransition(() => {
       if (r.money) setMoneyView(r.money);
@@ -275,7 +280,7 @@ export default function App() {
     if (bootStarted.current) return;
     bootStarted.current = true;
     const t = q.get("tab"), v = q.get("view");
-    if (t) setTab(v ? `${t}/${v}` : t);
+    if (t) setTab((v ? `${t}/${v}` : t) + (t === "plan" || t.startsWith("plan/") ? window.location.hash : ""));
     const demo = q.get("demo");
     const session = resumeSession();
     clearLinkSession();
@@ -319,10 +324,11 @@ export default function App() {
     if (!booted.current && !data) return;
     const where = `tab=${tab}${tab === "money" ? `&view=${moneyView}` : tab === "plan" ? `&view=${planView}` : ""}`;
     const url = source?.kind === "demo" && data ? `?demo=${source.persona_id}&${where}` : data ? `?${where}` : window.location.pathname;
-    // The Months page keeps its pane (#leaks, #changes, #close) in the hash.
-    const keepPane = tab === "money" && moneyView === "months" && /^#(leaks|changes|close)$/.test(window.location.hash);
-    window.history.replaceState(null, "", url + (keepPane ? window.location.hash : ""));
-  }, [source, data, tab, moneyView, planView]);
+    // Months keeps its pane (#leaks, #changes, #close) in the hash; Plan's pane is App state written out here.
+    const monthsPane = tab === "money" && moneyView === "months" && /^#(leaks|changes|close)$/.test(window.location.hash) ? window.location.hash : "";
+    const hash = tab === "plan" && planPane ? `#${planPane}` : monthsPane;
+    window.history.replaceState(null, "", url + hash);
+  }, [source, data, tab, moneyView, planView, planPane]);
 
   useEffect(() => { if (data?.prefs?.plus_interest) setPlusInterest(true); }, [data?.prefs?.plus_interest]);
 
@@ -722,7 +728,7 @@ export default function App() {
             bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
             months={<Review key={closeScope} place={closePlace} d={data} onLedger={(month) => showTransactions({ month })} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
               onSearchTxn={(q) => showTransactions({ query: q })} />} />}
-          {tab === "plan" && <Plan d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
+          {tab === "plan" && <Plan pane={planPane} onPane={setPlanPane} d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
             onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey}
             cardProfile={cardProfileOf(data)} profileKey={profileTick} onCardProfile={updateCardProfile}
             planner={<Planner d={data} onAsk={askAbout} />} />}
@@ -743,7 +749,7 @@ export default function App() {
                 ? (zh ? `账户和账本已删除。Plaid 没有确认断开 ${unconfirmed.join("、")}；请在 my.plaid.com 或银行连接设置中核查并撤销。` : `Your account and ledger are deleted. Plaid didn't confirm disconnecting ${unconfirmed.join(", ")}. Check my.plaid.com or your bank’s connection settings.`)
                 : (zh ? "账户、账本和银行连接已删除。" : "Your account, ledger and bank links are deleted."));
             }}
-            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/whatif")} onPlanner={() => setTab("plan/whatif")}
+            onPrefs={savePrefs} setError={setError} onPrivacy={() => setTab("privacy")} onPaycheck={() => setTab("plan/whatif#assumptions")} onPlanner={() => setTab("plan/whatif#debt")}
             memory={memory} onForgetMemory={removeMemory} onEditMemory={editMemory} />}
           </PageFade>
           </Suspense>
@@ -752,7 +758,7 @@ export default function App() {
           selfEmployed={safeSettings.tax ? safeSettings.tax.self_employed : null}
           onTaxes={(yes) => updateSafe({ tax: { self_employed: yes, rate_pct: safeSettings.tax?.rate_pct ?? DEFAULT_TAX_RATE } })}
           onActivity={() => { setReveal(null); showTransactions({}); }}
-          onDetails={() => { setReveal(null); setTab("plan/whatif"); }}
+          onDetails={() => { setReveal(null); setTab("plan/whatif#assumptions"); }}
           onSignUp={member ? undefined : () => { pendingLink.current = true; track("link_intent", { signed_in: false, from: "reveal" }); signUp("Link your bank and this number becomes yours, with bills, taxes and a cushion already set aside. It keeps itself up to date.", "连接你的银行，这个数字就变成你自己的：账单、税和安全垫都已留好，之后自动更新。"); }} />
         {authOpen && <AccountDialog open onOpenChange={(o) => { if (!o) { setAuthOpen(null); pendingLink.current = false; pricingIntent.current = null; } }} mode={authOpen.mode} reason={authOpen.reason} reasonZh={authOpen.reasonZh} onDone={(m) => onMember(m)} />}
         <CommandPalette open={palette} onOpenChange={setPalette} d={data} onTab={navigate}

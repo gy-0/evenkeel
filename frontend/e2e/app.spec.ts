@@ -201,6 +201,8 @@ test("Plan and its debt planner stay reachable from the phone tab bar", async ({
   // on a phone the three narrated views fit without scrolling; the simulators live in What if
   await page.getByRole("navigation", { name: "Plan sections" }).getByRole("button", { name: "What if", exact: false }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "What if…" })).toBeVisible();
+  // the debt planner is one tab across, not buried under the sandbox
+  await page.getByRole("tab", { name: "Debt & idle cash" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Debt & idle cash" })).toBeVisible();
 });
 

@@ -46,7 +46,7 @@ test("on a phone the what-if chart answers first; the sliders follow it", async 
 
 test("on a phone the debt payoff chart precedes its controls", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?demo=diego&tab=plan/whatif");
+  await page.goto("/?demo=diego&tab=plan/whatif#debt");
   const section = page.getByLabel("Debt payoff simulator", { exact: true }).last();
   await expect(section).toBeVisible();
   const chart = section.locator(".recharts-responsive-container").first();

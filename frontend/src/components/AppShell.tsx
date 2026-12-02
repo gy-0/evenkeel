@@ -20,7 +20,7 @@ export type MoneyView = "accounts" | "transactions" | "bills" | "months";
    the LEGACY map keeps every old link alive. */
 export type PlanView = "now" | "track" | "whatif";
 /** Anywhere the app can jump to: a destination, or a section inside Money or Plan. */
-export type Tab = Dest | `money/${MoneyView}` | `plan/${PlanView}`;
+export type Tab = Dest | `money/${MoneyView}` | `plan/${PlanView}` | `plan/${PlanView}#${string}`;
 
 type Item<T extends string> = { id: T; label: string; zh: string; icon: LucideIcon; short?: string; shortZh?: string };
 export const DESTS: Item<"home" | "money" | "plan" | "ask">[] = [
@@ -64,14 +64,15 @@ const LEGACY: Record<string, Tab> = {
   // The seven flat plan views fold into the three narrated ones; old bookmarks and alerts land where the
   // content moved. Cards and moves are the "now" story; credit and goals are how you're doing; the
   // cushion settings and both simulators live in what-if.
-  planner: "plan/whatif", "plan/debt": "plan/whatif", smoothing: "plan/whatif", paycheck: "plan/whatif", "plan/cushion": "plan/whatif",
-  plan: "plan/now", "plan/cards": "plan/now", "plan/moves": "plan/now",
-  credit: "plan/track", "plan/credit": "plan/track", "plan/goals": "plan/track",
+  planner: "plan/whatif#debt", "plan/debt": "plan/whatif#debt", smoothing: "plan/whatif#debt", paycheck: "plan/whatif#assumptions", "plan/cushion": "plan/whatif#assumptions",
+  plan: "plan/now", "plan/cards": "plan/now#cards", "plan/moves": "plan/now",
+  credit: "plan/track#credit", "plan/credit": "plan/track#credit", "plan/goals": "plan/track",
 };
-export function route(t: string | null | undefined): { dest: Dest; money?: MoneyView; plan?: PlanView } | null {
+export function route(t: string | null | undefined): { dest: Dest; money?: MoneyView; plan?: PlanView; pane?: string } | null {
   if (!t) return null;
-  const id = LEGACY[t] ?? t;
+  const [id, pane] = (LEGACY[t] ?? t).split("#");
   const [dest, view] = id.split("/");
+  if (dest === "plan" && pane && PLAN_VIEWS.some((v) => v.id === view)) return { dest, plan: view as PlanView, pane };
   if (dest === "money" && MONEY_VIEWS.some((v) => v.id === view)) return { dest, money: view as MoneyView };
   if (dest === "plan" && PLAN_VIEWS.some((v) => v.id === view)) return { dest, plan: view as PlanView };
   if (["home", "ask", "settings", "privacy"].includes(dest) && !view) return { dest: dest as Dest };

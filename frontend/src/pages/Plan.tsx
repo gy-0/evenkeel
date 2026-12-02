@@ -12,6 +12,7 @@ import CreditHealth from "@/components/CreditHealth";
 import { PLAN_VIEWS, PageHeader, PageHeaderOverride, SubNav, type PlanView, type Tab } from "@/components/AppShell";
 import { LifeSandbox } from "@/pages/Planner";
 import Goals from "@/components/Goals";
+import PaneTabs from "@/components/PaneTabs";
 import { setAsideParts } from "@/components/Today";
 import { Odometer } from "@/components/motion";
 import { day, money } from "@/format";
@@ -35,8 +36,17 @@ function suggestGoals(d: Overview): GoalSpec[] {
     });
 }
 
+/** Each Plan view's own panes, one job each; the first is the default and has no hash. */
+const PLAN_PANES: Record<PlanView, { id: string; en: string; zh: string }[]> = {
+  now: [{ id: "moves", en: "Money moves", zh: "该做的事" }, { id: "cards", en: "Cards", zh: "信用卡" }],
+  track: [{ id: "goals", en: "Goals", zh: "目标" }, { id: "credit", en: "Credit", zh: "信用" }],
+  whatif: [{ id: "sandbox", en: "Life sandbox", zh: "人生沙盘" }, { id: "debt", en: "Debt & idle cash", zh: "还债与闲钱" }, { id: "assumptions", en: "Assumptions", zh: "假设" }],
+};
+
+
 /** Plan: what to keep aside (cushion and taxes), what to aim for (goals), and what to do next (debt, idle cash, every move). */
-export default function Plan({ d, safe, settings, onSettings, view, onView, onGoal, onRemoveGoal, onAsk, onTab, onRecurring, onCategory, cardProfile, profileKey, onCardProfile, planner }: {
+export default function Plan({ pane: asked, onPane, d, safe, settings, onSettings, view, onView, onGoal, onRemoveGoal, onAsk, onTab, onRecurring, onCategory, cardProfile, profileKey, onCardProfile, planner }: {
+  pane: string | null; onPane: (pane: string | null) => void;
   d: Overview; safe: SafeToSpend | null; settings: SafeSettings; onSettings: (s: SafeSettings) => Promise<void> | void; view: PlanView; onView: (v: PlanView) => void;
   onGoal: (g: GoalSpec) => void; onRemoveGoal: (i: number) => void; onAsk: (q: string) => void; onTab: (t: Tab) => void;
   onRecurring?: (key: string) => void; onCategory?: (catName: string) => void; planner: React.ReactNode;
@@ -46,6 +56,20 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
   const kicker = zh ? "规划" : "Plan";
   const item = PLAN_VIEWS.find((v) => v.id === view)!;
   const suggestions = useMemo(() => suggestGoals(d), [d]);
+  const first = PLAN_PANES[view][0].id;
+  const pane = PLAN_PANES[view].some((p) => p.id === asked) ? asked! : first;
+  const setPane = (id: string) => onPane(id === first ? null : id);
+  const picks = d.card_picks?.cards.length ?? 0;
+  const badges: Record<string, string | null> = {
+    moves: d.review?.actions?.items.length ? String(d.review.actions.items.length) : null,
+    cards: picks ? String(picks) : null,
+    goals: d.goals?.length ? String(d.goals.length) : null,
+  };
+  const tabs = (
+    <PaneTabs label={zh ? `${item.zh}的部分` : `${item.label} sections`} testId="plan-panes" value={pane} onChange={setPane}
+      panes={PLAN_PANES[view].map((p) => ({ id: p.id, label: zh ? p.zh : p.en, badge: badges[p.id] ?? null }))} />
+  );
+  const panel = (id: string, body: React.ReactNode) => pane === id && <div role="tabpanel" id={`pane-${id}`} aria-labelledby={`tab-${id}`}>{body}</div>;
   return (
     <div>
       <SubNav label={zh ? "规划的分类" : "Plan sections"} items={PLAN_VIEWS} value={view} onChange={onView} />
@@ -57,12 +81,15 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
             description={zh ? "按一年能省下或多赚的钱排序，全部来自你的真实余额、利率和账单。点开任意一条，看它背后的数字。"
               : "Ranked by what each is worth in a year, using only your real balances, rates and bills. Open one to see the numbers behind it."} />
-          <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />
-          {!d.review?.actions?.items.length && <p className="mb-8 text-sm text-muted-foreground">{zh ? "暂时没有值得做的调整。" : "No moves worth making right now."}</p>}
-          <div className="mt-10 border-t pt-8">
+          {tabs}
+          {panel("moves", <>
+            <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />
+            {!d.review?.actions?.items.length && <p className="mb-8 text-sm text-muted-foreground">{zh ? "暂时没有值得做的调整。" : "No moves worth making right now."}</p>}
+          </>)}
+          {panel("cards", <>
             <CardMoments d={d} zh={zh} />
             <CardPicks d={d} zh={zh} cardProfile={cardProfile} profileKey={profileKey} onCardProfile={onCardProfile} />
-          </div>
+          </>)}
         </>
       )}
       {view === "track" && (
@@ -71,11 +98,10 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
               both are the same question, "how am I doing". */}
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
             description={zh ? "目标进度和信用体检——这个月做得怎么样，一眼两清。" : "Goals and credit — the month's report card at a glance."} />
-          <Goals className="max-w-2xl" goals={d.goals ?? []} suggestions={suggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal}
-            onAsk={() => onAsk(zh ? "帮我给外出吃饭设一个每月上限" : "Help me set a monthly cap for eating out")} />
-          <div className="mt-10 border-t pt-8">
-            <CreditHealth d={d} zh={zh} onAsk={onAsk} />
-          </div>
+          {tabs}
+          {panel("goals", <Goals className="max-w-2xl" goals={d.goals ?? []} suggestions={suggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal}
+            onAsk={() => onAsk(zh ? "帮我给外出吃饭设一个每月上限" : "Help me set a monthly cap for eating out")} />)}
+          {panel("credit", <CreditHealth d={d} zh={zh} onAsk={onAsk} />)}
         </>
       )}
       {view === "whatif" && !planningAvailable(d) && <p className="py-5 text-sm text-muted-foreground">{zh ? "账户余额不全，暂时无法模拟现金规划。" : "Cash simulations need complete balances; some aren't available yet."}</p>}
@@ -87,20 +113,19 @@ export default function Plan({ d, safe, settings, onSettings, view, onView, onGo
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
             description={zh ? "把一个人生决定摊开 24 个月看：换房、买车、休假、涨薪；再看看债怎么还最省。基于你真实的收支，不是拍脑袋的假设。"
               : "A life decision stretched over 24 months — the move, the car, the sabbatical — then the fastest way out of debt. Built on your real income and spending, not guesses."} />
-          <WhatIf d={d} onAsk={onAsk} zh={zh} />
-          <div className="mt-10 border-t pt-8">
-            <PageHeaderOverride.Provider value={{ kicker, title: zh ? "还债与闲钱" : "Debt & idle cash",
+          {tabs}
+          {panel("sandbox", <WhatIf d={d} onAsk={onAsk} zh={zh} />)}
+          {panel("debt", <PageHeaderOverride.Provider value={{ kicker, title: zh ? "还债与闲钱" : "Debt & idle cash",
               description: zh ? "闲在支票账户里的钱放到哪里更值，先还哪笔债最省利息。" : "Where idle checking cash earns more, and which debt to pay first to save the most interest." }}>
               {planner}
-            </PageHeaderOverride.Provider>
-          </div>
-          <div className="mt-10 border-t pt-8">
-            <h2 className="mb-1 text-[15px] font-semibold">{zh ? "你的假设" : "Your assumptions"}</h2>
+            </PageHeaderOverride.Provider>)}
+          {panel("assumptions", <div>
+            <h2 className="mb-1 type-h2">{zh ? "你的假设" : "Your assumptions"}</h2>
             <p className="mb-6 max-w-xl text-sm leading-6 text-muted-foreground">
-              {zh ? "安全垫和自雇税是所有计算的基线——这里改了，“今天”的数字和上面的模拟都会跟着变。" : "The cushion and self-employment tax are the baseline every number above starts from — change them and Today changes too."}
+              {zh ? "安全垫和自雇税是所有计算的基线。这里改了，“今天”的数字和沙盘模拟都会跟着变。" : "The cushion and self-employment tax are the baseline for every simulation here. Change them and Today changes too."}
             </p>
             <CushionTaxes d={d} safe={safe} settings={settings} onSettings={onSettings} zh={zh} />
-          </div>
+          </div>)}
         </>
       )}
     </div>

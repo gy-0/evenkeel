@@ -4,6 +4,14 @@ import { test, expect } from "@playwright/test";
 // server-computed cents, so the assertions read the rendered text rather than duplicating arithmetic.
 for (const lang of ["en", "zh"] as const) {
   test(`money drain shows daily accumulation in ${lang}`, async ({ page }) => {
+    // The drip follows the card balance on the day: under a dollar it reads in cents, over it in dollars.
+    const yearly: Record<string, number> = {};
+    await page.route("**/api/overview", async (route) => {
+      const response = await route.fetch();
+      const d = await response.json();
+      for (const i of d.review.leaks.items as { kind: string; yearly_cents: number }[]) yearly[i.kind] = i.yearly_cents;
+      await route.fulfill({ response, json: d });
+    });
     await page.addInitScript((l) => localStorage.setItem("plainsight.lang", l), lang);
     await page.goto("/?demo=maya&tab=money/months#leaks");
     const drain = page.getByTestId("money-drain");
@@ -14,9 +22,10 @@ for (const lang of ["en", "zh"] as const) {
     await expect(interest).toBeVisible();
     await expect(interest).toContainText(lang === "zh" ? "/天" : "/day");
     await expect(interest).not.toContainText("$0");
-    await expect(interest).toContainText("¢");
+    const drip = (kind: string) => (yearly[kind] / 365 < 95 ? /\d+¢/ : /\$[1-9][\d,]*/);
+    await expect(interest).toContainText(drip("interest"));
     // The smaller price-rise leak must not round away either.
-    await expect(page.getByTestId("drain-row-price_up")).toContainText("¢");
+    await expect(page.getByTestId("drain-row-price_up")).toContainText(drip("price_up"));
     // Real-world equivalence uses template counts computed from cents.
     await expect(interest).toContainText(lang === "zh" ? "箱油" : "tanks of gas");
     // The combined bar distinguishes elapsed solid from the year's remainder.

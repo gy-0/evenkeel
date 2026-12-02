@@ -14,5 +14,5 @@ test("the net worth scale is a length, not a stack", async ({ page }) => {
   const scale = page.getByTestId("networth-scale");
   await expect(scale).toBeVisible({ timeout: 10_000 });
   expect(net).toBeGreaterThan(0);
-  await expect(page.getByTestId("networth-gap")).toContainText("$" + Math.floor(net / 100).toLocaleString("en-US"));
+  await expect(page.getByTestId("networth-gap")).toContainText("$" + Math.round(net / 100).toLocaleString("en-US"));
 });

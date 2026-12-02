@@ -8,7 +8,7 @@ import { freshVisitor } from "./fresh";
 freshVisitor();
 
 test("credit screen shows card recommendations with values in cents", async ({ page }) => {
-  await page.goto("/?demo=maya&tab=plan&view=now");
+  await page.goto("/?demo=maya&tab=plan&view=now#cards");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15_000 });
   // The best-value card is flagged, carries a first-year value, and the list is honest about its basis.
@@ -21,7 +21,7 @@ test("credit screen shows card recommendations with values in cents", async ({ p
 
 test("card picks explain themselves in Chinese", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("plainsight.lang", "zh"));
-  await page.goto("/?demo=maya&tab=plan&view=now");
+  await page.goto("/?demo=maya&tab=plan&view=now#cards");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15_000 });
   await expect(picks.getByText("按你的消费更划算的信用卡")).toBeVisible();
@@ -29,7 +29,7 @@ test("card picks explain themselves in Chinese", async ({ page }) => {
 });
 
 test("a household paying card interest sees the balance-transfer fix with its savings", async ({ page }) => {
-  await page.goto("/?demo=diego&tab=plan&view=now");
+  await page.goto("/?demo=diego&tab=plan&view=now#cards");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15_000 });
   // Diego carries interest. Owner law: nobody is ever told to wait for a card — the answer IS a card.

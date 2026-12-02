@@ -10,6 +10,7 @@ import FlowCompare from "@/components/FlowCompare";
 import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MonthReceipt from "@/components/MonthReceipt";
 import MerchantLogo from "@/components/MerchantLogo";
+import PaneTabs from "@/components/PaneTabs";
 import ShareCardDialog from "@/components/ShareCardDialog";
 import SpendingCard from "@/components/SpendingCard";
 import { Button } from "@/components/ui/button";
@@ -26,34 +27,6 @@ const paneFromHash = (): Pane | null => {
 const PANE_LABEL: Record<Pane, [string, string]> = {
   overview: ["Overview", "概览"], leaks: ["Leaks", "漏洞"], changes: ["Changes", "变化"], close: ["Reconcile", "对账"],
 };
-
-/** The page's own sections as a segmented control: everything is one tap from the top, nothing is buried below. */
-function PaneTabs({ zh, pane, onPane, counts }: { zh: boolean; pane: Pane; onPane: (p: Pane) => void; counts: Partial<Record<Pane, string | null>> }) {
-  const move = (e: React.KeyboardEvent, i: number) => {
-    const j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -1;
-    if (j < 0 || j >= PANES.length) return;
-    e.preventDefault();
-    onPane(PANES[j]);
-    document.getElementById(`tab-${PANES[j]}`)?.focus();
-  };
-  return (
-    <div role="tablist" aria-label={zh ? "月度简报的部分" : "Monthly brief sections"} data-testid="month-panes"
-      className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-      {PANES.map((p, i) => {
-        const on = p === pane;
-        return (
-          <button key={p} id={`tab-${p}`} type="button" role="tab" aria-selected={on} aria-controls={`pane-${p}`} tabIndex={on ? 0 : -1}
-            onClick={() => onPane(p)} onKeyDown={(e) => move(e, i)}
-            className={cn("relative -mb-px inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium sm:px-3 transition-colors focus-visible:outline-2 focus-visible:outline-ring",
-              on ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-            {zh ? PANE_LABEL[p][1] : PANE_LABEL[p][0]}
-            {counts[p] && <span className={cn("tnum hidden rounded-full sm:inline px-1.5 py-0.5 text-[11px] leading-none", on ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>{counts[p]}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 const LEAK_ICON = { interest: Percent, price_up: Repeat2, fees: Landmark };
 
@@ -158,7 +131,9 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
         ))}
       </div>
 
-      <PaneTabs zh={zh} pane={pane} onPane={setPane} counts={{ leaks: leaks.total_yearly_cents > 0 ? `${money(leaks.total_yearly_cents, cur)}${zh ? "/年" : "/yr"}` : null, changes: movers.length ? String(movers.length) : null }} />
+      <PaneTabs label={zh ? "月度简报的部分" : "Monthly brief sections"} testId="month-panes" value={pane} onChange={setPane}
+        panes={PANES.map((p) => ({ id: p, label: zh ? PANE_LABEL[p][1] : PANE_LABEL[p][0],
+          badge: p === "leaks" && leaks.total_yearly_cents > 0 ? `${money(leaks.total_yearly_cents, cur)}${zh ? "/年" : "/yr"}` : p === "changes" && movers.length ? String(movers.length) : null }))} />
 
       {pane === "overview" && <div role="tabpanel" id="pane-overview" aria-labelledby="tab-overview" className="space-y-8">
       {/* The month as a receipt, and beside it the shape of where the money went */}

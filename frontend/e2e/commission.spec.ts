@@ -30,7 +30,7 @@ for (const zh of [false, true]) {
       picks.foregone_annual_cents = 12300;
       await route.fulfill({ response, json: data });
     });
-    await page.goto("/?demo=maya&tab=plan&view=now&b=4678&ref=private");
+    await page.goto("/?demo=maya&tab=plan&view=now&b=4678&ref=private#cards");
     const comparison = page.getByTestId("ongoing-comparison");
     await expect(comparison).toContainText("Ongoing test card");
     await expect(comparison).toContainText("$321");

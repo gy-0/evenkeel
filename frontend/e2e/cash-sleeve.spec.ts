@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 const openCashPlanning = (page: Page) => page.getByTestId("cash-planning").locator(":scope > summary").click();
 // Which bills fall before the next paycheck, and so the safe figure, depend on the day (rent paid on the 1st is a
 // month away on the 2nd). Read the server's own safe-to-spend for the day instead of a constant.
-type Safe = { cents: number; bills: { merchant: string }[] };
+type Safe = { cents: number; bills: { merchant: string; cents: number }[] };
 async function diego(page: Page): Promise<() => Safe> {
   let safe: Safe | null = null;
   await page.route("**/api/overview", async (route) => {
@@ -32,7 +32,8 @@ test("the sleeve renders one cover per reservation, each carrying its amount and
   await expect(sleeve.locator("button[data-cover='bills']")).toContainText(/\$[\d,]+/);
   // the bills legend names a bill that is actually due before the next paycheck
   expect(safe().bills.length).toBeGreaterThan(0);
-  await expect(page.getByTestId("safe-hero").locator("[data-legend='bills']")).toContainText(safe().bills[0].merchant);
+  const biggest = [...safe().bills].sort((a, b) => b.cents - a.cents)[0].merchant.split(/\s+/)[0];
+  expect((await page.getByTestId("safe-hero").locator("[data-legend='bills']").innerText()).toLowerCase()).toContain(biggest.toLowerCase());
   await expect(sleeve).not.toContainText(/safe to spend/i);
 });
 

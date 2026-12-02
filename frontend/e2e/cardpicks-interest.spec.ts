@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
  *  Value bars compare lengths before numbers; the fee is part of the bar. */
 
 test("interest-owing households see the balance-transfer card first and the picks at full strength", async ({ page }) => {
-  await page.goto("/?demo=diego&tab=plan/now");
+  await page.goto("/?demo=diego&tab=plan/now#cards");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId("interest-first-note")).toHaveCount(0);
@@ -20,7 +20,7 @@ test("interest-owing households see the balance-transfer card first and the pick
 });
 
 test("each pick shows its card face and the disclosure is said once", async ({ page }) => {
-  await page.goto("/?demo=maya&tab=plan/now");
+  await page.goto("/?demo=maya&tab=plan/now#cards");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15000 });
   const tiles = picks.locator("[data-card]");
@@ -31,7 +31,7 @@ test("each pick shows its card face and the disclosure is said once", async ({ p
 });
 
 test("the referral disclosure is said once, and no card is tagged Partner while none pays", async ({ page }) => {
-  await page.goto("/?demo=diego&tab=plan/now");
+  await page.goto("/?demo=diego&tab=plan/now#cards");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15000 });
   const disclosure = picks.getByTestId("referral-disclosure");
@@ -56,7 +56,7 @@ test("a partner card the server lists first carries the Partner tag, and the bes
     partnerId = partner.id; bestId = picks.best_year1;
     await route.fulfill({ response, json: data });
   });
-  await page.goto("/?demo=maya&tab=plan/now");
+  await page.goto("/?demo=maya&tab=plan/now#cards");
   const picks = page.getByTestId("card-picks");
   await expect(picks).toBeVisible({ timeout: 15000 });
   const rows = picks.locator("ul > li[data-card]");
@@ -69,7 +69,7 @@ test("a partner card the server lists first carries the Partner tag, and the bes
 });
 
 test("the value bar compares lengths and carries the fee notch", async ({ page }) => {
-  await page.goto("/?demo=maya&tab=plan/now");
+  await page.goto("/?demo=maya&tab=plan/now#cards");
   await expect(page.getByTestId("card-picks")).toBeVisible({ timeout: 15000 });
   const first = page.getByTestId("card-value-" + (await page.getByTestId("card-picks").evaluate((e) => {
     const v = e.querySelector('[data-testid^="card-value-"]');
