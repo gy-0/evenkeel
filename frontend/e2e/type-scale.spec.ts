@@ -35,3 +35,12 @@ test("the landing page has one section-heading tier", async ({ page }) => {
   expect(new Set(phone).size).toBe(1);
   expect(parseFloat(phone[0])).toBeLessThan(parseFloat(sizes[0]));
 });
+
+test("the headline's emphasis is italic ink in English and upright in Chinese (Han type has no italic)", async ({ page }) => {
+  await page.goto("/");
+  const en = page.locator("h1 .hero-em-ink");
+  expect(await en.evaluate((e) => getComputedStyle(e).fontStyle)).toBe("italic");
+  expect(await en.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");   // no gradient text
+  await page.goto("/zh");
+  expect(await page.locator("h1 .hero-em-ink").evaluate((e) => getComputedStyle(e).fontStyle)).toBe("normal");
+});

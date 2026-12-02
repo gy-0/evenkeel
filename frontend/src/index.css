@@ -548,6 +548,8 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
 .brand-shell { background: var(--background); }
 /* The headline's second line leans on Instrument Serif italic for emphasis, in ink: weight of voice, not of colour. */
 .hero-em-ink { font-style: italic; letter-spacing: -0.04em; }
+/* Chinese has no italic: a slanted Han face is a synthesized oblique, so the second line stays upright. */
+.lang-zh .hero-em-ink { font-style: normal; letter-spacing: inherit; }
 
 .brand-mark { border-radius: 30%; box-shadow: 0 0 0 1px oklch(0.22 0.035 265 / 0.08), 0 6px 18px -8px oklch(0.42 0.2 292 / 0.55); }
 .brand-word { font-family: var(--font-sans); font-weight: 650; letter-spacing: -0.035em; }
