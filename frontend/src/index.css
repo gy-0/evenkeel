@@ -303,6 +303,18 @@
 @keyframes rise-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .reveal { opacity: 0; }
 .reveal.is-in { animation: rise-in .7s var(--ease-out) both; animation-delay: var(--reveal-delay, 0ms); }
+/* Today's net worth curve: the line draws itself left to right, the wash under it settles in after. */
+.nw-line { stroke-dasharray: 1 1; animation: nw-draw 1.2s var(--ease-out) both; }
+.nw-area { animation: nw-wash .9s .35s var(--ease-out) both; }
+.nw-base { stroke: currentColor; stroke-opacity: .35; stroke-width: 1; stroke-dasharray: 2 5; }
+@keyframes nw-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes nw-wash { from { opacity: 0; } }
+/* Each bank's segment grows from the left, one after another. */
+.bank-seg { transform-origin: left; animation: seg-grow .8s var(--ease-out) both; }
+.bank-seg:nth-child(2) { animation-delay: 60ms; } .bank-seg:nth-child(3) { animation-delay: 120ms; } .bank-seg:nth-child(4) { animation-delay: 180ms; }
+.bank-seg:nth-child(5) { animation-delay: 240ms; } .bank-seg:nth-child(n+6) { animation-delay: 300ms; }
+@keyframes seg-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .nw-line, .nw-area, .bank-seg { animation: none; } }
 
 /* Odometer digits roll like Stripe's live GDP counter. */
 
