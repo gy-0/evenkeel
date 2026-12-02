@@ -115,7 +115,7 @@ function AskEntry({ zh, onAsk }: { zh: boolean; onAsk: (q: string) => void }) {
       </div>
       <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); send(q); }}>
         <div className="relative flex items-center gap-2 rounded-2xl border bg-white py-2 pl-4 pr-2 shadow-[var(--shadow-card)] dark:bg-card">
-          <Sparkles className="size-4 shrink-0 text-brand" />
+          <Sparkles className="size-4 shrink-0 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} aria-label={zh ? "问一个问题" : "Ask a question"} autoComplete="off" enterKeyHint="send"
             placeholder={zh ? "关于你的钱，随便问…" : "Ask anything about your money…"} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground" />
           <Button type="submit" size="icon" className="size-9 shrink-0 rounded-xl" disabled={!q.trim()} aria-label={zh ? "提问" : "Ask"}><ArrowUp /></Button>

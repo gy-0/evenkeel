@@ -71,7 +71,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
           <TabsContent value="subs">
             {subs.length > 0 && (
               <p className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-                <Scissors className="size-3.5 text-brand" />
+                <Scissors className="size-3.5" />
                 {L("Check any subscription to simulate what cancelling it saves over a year.", "勾选任意订阅，看看取消它一年能省多少。")}
               </p>
             )}
@@ -147,7 +147,7 @@ function BillCalendar({ asOf, upcoming, cur, zh, forecast, onOpen }: { asOf: str
     <section aria-label={zh ? "未来 30 天账单日历" : "Next 30 days bill calendar"} className="mb-7 rounded-2xl border bg-card p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <CalendarDays className="size-3.5 text-brand" />{zh ? "未来 30 天一览" : "Next 30 days at a glance"}
+          <CalendarDays className="size-3.5" />{zh ? "未来 30 天一览" : "Next 30 days at a glance"}
         </p>
         {selected && (
           <p className="tnum text-xs text-muted-foreground">
