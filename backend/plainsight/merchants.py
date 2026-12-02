@@ -7,7 +7,10 @@ Anything not in the table still gets its website (from the logo table) and a sea
 """
 from __future__ import annotations
 
-from urllib.parse import quote_plus
+import json
+import re
+from pathlib import Path
+from urllib.parse import quote_plus, urlparse
 
 from . import logos
 
@@ -51,6 +54,42 @@ DIRECTORY: dict[str, tuple[str, str, str, str | None, str | None]] = {
 }
 
 
+# Entries drafted in bulk by a cheaper model (`python -m plainsight.adapt_merchants`) and kept only when the link
+# answers and stays on the merchant's own site. The hand-written table above always wins.
+EXTRA_PATH = Path(__file__).with_name("merchants_extra.json")
+LABELS = ("Manage subscription", "Manage membership", "Manage account", "Manage plan", "Manage policy", "Manage billing",
+          "Cancel or change plan", "Manage orders")
+_NAME = re.compile(r"^[\w&+.,'’ !-]{2,40}$")
+
+
+def entry_problem(domain: str, row: dict) -> str | None:
+    """Why a drafted entry cannot be shown, or None when it is fit: a real domain, a short name, a label from the fixed
+    set (so it translates), and an https link on the merchant's own site."""
+    if not logos.valid_domain(domain):
+        return "bad domain"
+    if not isinstance(row, dict) or not _NAME.match(str(row.get("name") or "")):
+        return "bad name"
+    if row.get("label") not in LABELS:
+        return "label outside the fixed set"
+    url = str(row.get("manage_url") or "")
+    host = (urlparse(url).hostname or "").lower()
+    if urlparse(url).scheme != "https" or not (host == domain or host.endswith("." + domain)):
+        return "link is not https on the merchant's own site"
+    return None
+
+
+def _load_extra() -> dict[str, tuple[str, str, str, str | None, str | None]]:
+    try:
+        rows = json.loads(EXTRA_PATH.read_text())
+    except (OSError, ValueError):
+        return {}
+    return {d: (r["name"], r["manage_url"], r["label"], None, None)
+            for d, r in rows.items() if d not in DIRECTORY and entry_problem(d, r) is None}
+
+
+EXTRA = _load_extra()
+
+
 def info(name: str, logo: str | None = None, domain: str | None = None) -> dict:
     """Website, management link, phone and tip for one merchant name (as it appears on a transaction).
 
@@ -63,7 +102,7 @@ def info(name: str, logo: str | None = None, domain: str | None = None) -> dict:
             domain = cand
     out: dict = {"domain": domain, "website": f"https://{domain}" if domain else None, "manage_url": None, "manage_label": None,
                  "phone": None, "tip": None, "search_url": f"https://www.google.com/search?q={quote_plus(f'how to cancel {name.strip()[:60]} subscription')}"}
-    hit = DIRECTORY.get(domain or "")
+    hit = DIRECTORY.get(domain or "") or EXTRA.get(domain or "")
     if hit:
         display, url, label, phone, tip = hit
         out.update({"name": display, "manage_url": url, "manage_label": label, "phone": phone, "tip": tip})
