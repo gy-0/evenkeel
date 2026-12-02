@@ -12,6 +12,8 @@ export type CardTerms = {
   logo: string | null; website: string | null; confidence: string;
   /** Where the apply button sends people: the catalogue's referral link when one exists, else the issuer's site. */
   apply_url?: string | null;
+  /** This card's reviewed offer pays a referral commission on approval (the amount stays server-side). */
+  partner?: boolean;
 };
 
 /** Percentages print the way the issuer writes them: 3.75 keeps its decimals, 4 stays 4. */

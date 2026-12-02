@@ -36,11 +36,14 @@ for (const zh of [false, true]) {
     await expect(comparison).toContainText("$321");
     await expect(comparison).toContainText("$123");
     await expect(comparison).toContainText("1%");
-    // The disclosure tells the truth as it is today: no issuer pays us anything, and the sentence
-    // promises the page will say so the day a referral link exists — before the link does.
-    await expect(comparison).toContainText(zh ? "目前不从任何申请获得收入" : "earns nothing from any application today");
-    await expect(comparison).toContainText(zh ? "排序从不跟着钱走" : "money never moves the ranking");
-    await expect(comparison).toContainText(zh ? "不代表获批" : "does not submit an application");
+    // The referral disclosure is said once for the whole section, above every apply button, and it is
+    // true whether or not any card pays a commission today.
+    const disclosure = page.getByTestId("card-picks").getByTestId("referral-disclosure");
+    await expect(disclosure).toHaveCount(1);
+    await expect(disclosure).toContainText(zh ? "部分卡在你获批后会付给" : "Some cards pay");
+    await expect(disclosure).toContainText(zh ? "这些卡标有“合作”，排在前面。" : "Those are marked Partner and shown first.");
+    await expect(disclosure).toContainText(zh ? "不代表获批" : "does not submit an application");
+    await expect(page.getByTestId("card-picks")).not.toContainText(zh ? "目前不从任何申请获得收入" : "earns nothing");
     await expect(comparison.getByRole("link")).toHaveAttribute("href", `/api/cards/go/${ongoingId}?surface=picks_ongoing`);
     await page.getByRole("button", { name: zh ? "复制邀请" : "Copy invitation" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-invitation", zh

@@ -41,6 +41,7 @@ const PRIVACY: Record<"en" | "zh", Doc> = {
         "Our usage dashboard is restricted to designated operators. It counts events by day and language, such as viewing a sample month-end report or receiving a member report ZIP in the browser. These counts do not contain member IDs, balances or transaction details. A download does not tell us whether you opened the file.",
         "Do Not Track and Global Privacy Control turn off product analytics, including our own counters. If external analytics is enabled, it receives event names and language, not page addresses, transaction details or error messages.",
         "The card application link uses a separate click record. We keep the card, where the link was shown, time, a random click token and, if you are signed in, your member ID. A token can be sent to the issuer or referral partner to match a later report of approval or commission. The link does not send your bank balances, transactions or member ID. A click alone does not establish approval or payment.",
+        "Some cards pay us a referral commission when you're approved. Those cards are marked Partner and shown first in card lists. A commission never changes the figures we show for a card.",
       ] },
       { h: "Where your bank connection lives", p: [
         "The connection is an encrypted token. It is stored on our server, sealed and tied to your account.",
@@ -91,6 +92,7 @@ const PRIVACY: Record<"en" | "zh", Doc> = {
         "只有获授权的运营人员可以查看使用统计。我们按日期和语言统计操作次数，例如查看月结样例、浏览器收到会员月结 ZIP。这些计数不含会员编号、余额或交易明细。文件送达并不代表你打开过它。",
         "如果浏览器启用了“不跟踪”或“全球隐私控制”，产品统计（包括我们自己的计数）会关闭。若启用外部统计服务，它收到的是事件名称和语言，不含页面地址、交易明细或报错内容。",
         "信用卡申请链接另有点击记录，包括卡种、链接展示位置、时间、随机点击标记；已登录时还会记录会员编号。我们可能把点击标记传给发卡机构或推荐合作方，用于核对之后报告的审批或佣金。链接不会传送你的银行余额、交易或会员编号。点击不代表获批或付款。",
+        "部分卡在你获批后会付给我们推荐佣金。这些卡标有“合作”，在卡片列表里排在前面。佣金不会改变我们为任何一张卡算出的数字。",
       ] },
       { h: "银行连接保存在哪里", p: ["银行连接是一段加密令牌，加密后保存在我们的服务器上，只和你的账户绑定。"] },
       { h: "保存和删除", p: [

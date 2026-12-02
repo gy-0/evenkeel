@@ -257,6 +257,8 @@ export type CardPick = {
   notes: string; notes_zh?: string; newcomer_notes: string; newcomer_notes_zh?: string; exclusions: string; exclusions_zh?: string;
   /** Why this card is unlikely for this household: "income" below the card's requirement, "credit" file too thin. */
   ineligible?: string[];
+  /** The card's reviewed offer pays a referral commission on approval. The server lists these first; the amount never reaches the browser. */
+  partner?: boolean;
   logo?: string | null; website?: string | null; apply_url?: string | null;
 };
 export type CardPicks = {

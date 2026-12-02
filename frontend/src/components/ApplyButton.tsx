@@ -1,12 +1,12 @@
 import { track } from "@/analytics";
+import { BRAND } from "@/brand";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** The apply button — one implementation, every surface. It counts the click first because that click
- *  is the business: today the destination is the issuer's own public page (no affiliate relationships
- *  exist yet), and the count becomes the conversion evidence every program negotiation starts from.
- *  The day a referral or affiliate link lands in the catalogue, nothing here changes — the card's
- *  apply_url simply carries it. */
+ *  is the business: the count is the conversion evidence every program negotiation starts from, and when
+ *  a reviewed offer exists the server sends the click to the partner link with its sub-ID. Nothing here
+ *  changes when a referral deal lands; the server's offer manifest carries it. */
 
 /** The gateway href: every apply click passes through the server, which records the attribution token
  *  (the affiliate industry's standard hop) and 302s to the issuer or referral page. Links users share
@@ -20,16 +20,37 @@ export function applyClick(cardId: string, surface: string) {
   track("card_apply_clicked", { surface });
 }
 
-/** The monetization disclosure, one sentence next to every apply path. Today no issuer pays us anything
- *  and the sentence says what a click does and what never happens; the day a referral link exists this
- *  same slot carries its disclosure. Adjacent and unavoidable beats accurate-but-buried in a privacy policy. */
+/** The referral disclosure, the same words on every surface. Cards whose reviewed offer pays a commission
+ *  carry `partner` from the server (never the amount) and are listed first; this sentence says so plainly,
+ *  and stays true whether no card or every card is a partner. Adjacent to the apply path, not buried. */
+export function disclosureText(zh: boolean) {
+  return zh
+    ? `部分卡在你获批后会付给 ${BRAND} 推荐佣金。这些卡标有“合作”，排在前面。`
+    : `Some cards pay ${BRAND} a referral commission when you’re approved. Those are marked Partner and shown first.`;
+}
+
 export function ApplyDisclosure({ zh, className, invert }: { zh: boolean; className?: string; invert?: boolean }) {
   return (
-    <p className={cn("text-xs leading-relaxed", invert ? "opacity-75" : "text-muted-foreground", className)}>
-      {zh
-        ? "申请在发卡行自己的官网完成。点击仅用于计数；若未来某个链接产生推荐费，会在这里标明。"
-        : "You apply on the issuer’s own site. Clicks are counted; if a link ever earns us a referral fee, it will say so here."}
+    <p className={cn("text-xs leading-relaxed", invert ? "opacity-75" : "text-muted-foreground", className)} data-testid="referral-disclosure">
+      {zh ? "申请在发卡行自己的官网完成。" : "You apply on the issuer’s own site. "}{disclosureText(zh)}
     </p>
+  );
+}
+
+/** Re-sorting the server's list on the page keeps its business order: eligible partner cards stay first in the
+ *  server's order (highest commission first), and only the rest are ordered by `value`. Array.sort is stable. */
+export function partnerFirst<T extends { partner?: boolean; ineligible?: string[] }>(value: (c: T) => number) {
+  const lead = (c: T) => !!c.partner && !(c.ineligible?.length);
+  return (a: T, b: T) => Number(lead(b)) - Number(lead(a)) || (lead(a) ? 0 : value(b) - value(a));
+}
+
+/** The small mark on a partner card: neutral ink, a label rather than a recommendation. */
+export function PartnerTag({ zh, className }: { zh: boolean; className?: string }) {
+  return (
+    <span data-testid="partner-tag"
+      className={cn("inline-flex items-center rounded-full border border-foreground/25 px-1.5 py-0.5 text-[10px] font-medium leading-none text-foreground/75", className)}>
+      {zh ? "合作" : "Partner"}
+    </span>
   );
 }
 

@@ -25,6 +25,44 @@ test("no interest: picks stay full strength with dark applies", async ({ page })
   expect(parseFloat(op)).toBe(1);
 });
 
+test("the referral disclosure is said once, and no card is tagged Partner while none pays", async ({ page }) => {
+  await page.goto("/?demo=diego&tab=plan/now");
+  const picks = page.getByTestId("card-picks");
+  await expect(picks).toBeVisible({ timeout: 15000 });
+  const disclosure = picks.getByTestId("referral-disclosure");
+  await expect(disclosure).toHaveCount(1);
+  await expect(disclosure).toContainText("Some cards pay");
+  await expect(disclosure).toContainText("a referral commission when you’re approved. Those are marked Partner and shown first.");
+  await expect(picks).not.toContainText("earns nothing");
+  await expect(picks).not.toContainText("never moves the ranking");
+  await expect(picks.getByTestId("partner-tag")).toHaveCount(0);
+});
+
+test("a partner card the server lists first carries the Partner tag, and the best-value badge stays on the winner", async ({ page }) => {
+  let partnerId = "", bestId = "";
+  await page.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    const picks = data.card_picks;
+    // What the server sends when the last card's offer pays a commission: that card first, marked partner.
+    const partner = picks.cards.pop();
+    partner.partner = true; partner.ineligible = [];
+    picks.cards.unshift(partner);
+    partnerId = partner.id; bestId = picks.best_year1;
+    await route.fulfill({ response, json: data });
+  });
+  await page.goto("/?demo=maya&tab=plan/now");
+  const picks = page.getByTestId("card-picks");
+  await expect(picks).toBeVisible({ timeout: 15000 });
+  const rows = picks.locator("ul.surface > li");
+  await expect(rows.first().getByTestId("partner-tag")).toHaveText("Partner");
+  await expect(rows.first().getByTestId(`card-value-${partnerId}`)).toBeVisible();
+  await expect(picks.getByTestId("partner-tag")).toHaveCount(1);
+  expect(partnerId).not.toBe(bestId);
+  await expect(rows.nth(1)).toContainText("first-year best value");
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("the value bar compares lengths and carries the fee notch", async ({ page }) => {
   await page.goto("/?demo=maya&tab=plan/now");
   await expect(page.getByTestId("card-picks")).toBeVisible({ timeout: 15000 });

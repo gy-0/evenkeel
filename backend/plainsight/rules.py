@@ -964,11 +964,12 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["headline"] = "还没有足够的数据" if zh else "Not enough history yet"
             res["answer"] = ("连上银行、攒几个月消费记录后，我才能按你的真实消费算哪张卡最划算。" if zh else
                              "Once a few months of spending are linked, I can value cards on what you actually buy.")
-            res["method"] = ["卡片价值完全由程序按真实消费计算，排序不受任何商业关系影响。" if zh else
-                             "Card values are computed on real spending; nothing commercial touches the ordering."]
+            res["method"] = ["卡片价值完全由程序按真实消费计算。" if zh else
+                             "Card values are computed on real spending."]
             return res
         best = next((c for c in rows if c["id"] == picks.get("best_ongoing")), rows[0])
-        first_year_best = rows[0]
+        # partner cards can lead the list, so the first-year winner is looked up, never assumed to be rows[0]
+        first_year_best = next((c for c in rows if c["id"] == picks.get("best_year1")), rows[0])
         foregone = picks.get("foregone_annual_cents") or 0
         res["headline"] = best["name"] if len(best["name"]) <= 30 else best["issuer"]
         parts = []
@@ -998,8 +999,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
         ]
         if foregone >= 2500:
             res["facts"].append({"label": "普通 1% 卡每年少拿" if zh else "A 1% card leaves behind", "value": m(foregone) + ("/年" if zh else "/yr")})
-        res["method"] = [("每张卡都按你的真实消费逐类计算返现，扣除年费；积分按保守现金价值。如果某个申请链接将来带来推荐费，卡片页上会写明——但每张卡的算法不变。批卡和条款以发卡行为准。" if zh else
-                          "Every card is valued bucket by bucket on your real spending, fees deducted, points at conservative cash values. If an apply link ever earns a referral fee it says so on the card page — the math per card never changes. Approval and exact terms are the issuer's.")]
+        res["method"] = [(f"每张卡都按你的真实消费逐类计算返现，扣除年费；积分按保守现金价值。部分卡在你获批后会付给 {BRAND} 推荐佣金，这些卡标有“合作”并排在前面。批卡和条款以发卡行为准。" if zh else
+                          f"Every card is valued bucket by bucket on your real spending, fees deducted, points at conservative cash values. Some cards pay {BRAND} a referral commission when you're approved; those are marked Partner and shown first. Approval and exact terms are the issuer's.")]
         res["_ctx"] = {"card_picks": picks}
         return res
 

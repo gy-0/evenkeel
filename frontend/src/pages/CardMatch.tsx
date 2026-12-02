@@ -7,7 +7,7 @@ import { track } from "@/analytics";
 import { BRAND } from "@/brand";
 import { Brand } from "@/components/Brand";
 import PurchaseWallet from "@/components/PurchaseWallet";
-import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
+import ApplyButton, { ApplyDisclosure, PartnerTag, partnerFirst } from "@/components/ApplyButton";
 import CountrySwitch from "@/components/CountrySwitch";
 import BtPickHero from "@/components/BtPickHero";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -176,7 +176,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
 
   const best = out?.cards.find((c) => c.id === (ongoing ? out.best_ongoing : out.best_year1)) ?? out?.cards[0];
   const alternatives = (out?.cards ?? []).filter((card) => card.id !== best?.id);
-  if (ongoing) alternatives.sort((a, b) => b.value_annual_cents - a.value_annual_cents);
+  if (ongoing) alternatives.sort(partnerFirst((c) => c.value_annual_cents));
   const home = zh ? "/zh" : "/";
 
   return (
@@ -306,6 +306,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                     <div className="min-w-0 flex-1">
                       <p className="text-lg font-medium leading-tight">
                         <a href={`${zh ? "/zh" : ""}/cards/${best.id}`} className="hover:underline underline-offset-2">{best.name}</a>
+                        {best.partner && <PartnerTag zh={zh} className="ml-2 align-middle" />}
                       </p>
                       <p className="mt-0.5 text-sm text-muted-foreground">
                         {best.issuer}{best.annual_fee_cents ? ` · ${zh ? "年费" : "fee"} ${money(best.annual_fee_cents, cur)}` : ` · ${zh ? "免年费" : "no annual fee"}`}
@@ -341,6 +342,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                       <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">
                           <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="hover:underline underline-offset-2">{c.name}</a>
+                          {c.partner && <PartnerTag zh={zh} className="ml-2 align-middle" />}
                           {c.id === out.best_no_fee && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "最佳免年费" : "best no-fee"}</span>}
                           {c.ineligible?.includes("credit") && <span className="ml-2 text-[11px] text-[var(--warning)]">{zh ? "信用要求可能不符" : "credit requirement"}</span>}
                           {c.ineligible?.includes("income") && <span className="ml-2 text-[11px] text-[var(--warning)]">{zh ? "收入要求未达" : "income requirement"}</span>}
@@ -386,8 +388,8 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
 
                 <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
                   {zh
-                    ? "数字按卡片公开条款计算：返现比例、年度上限、年费和当前的开卡奖励。开卡奖励按你填的消费速度判断能否拿到。我们不收银行的推荐费——排名只看哪张卡对你最划算。"
-                    : "Figures follow each card's published terms: reward rates, annual caps, fees and the current welcome offer, with the bonus counted only when your typed-in pace reaches it. We take no placement fees from banks — the ranking is only about what pays you most."}
+                    ? "数字按卡片公开条款计算：返现比例、年度上限、年费和当前的开卡奖励。开卡奖励按你填的消费速度判断能否拿到。"
+                    : "Figures follow each card's published terms: reward rates, annual caps, fees and the current welcome offer, with the bonus counted only when your typed-in pace reaches it."}
                 </p>
                 <ApplyDisclosure zh={zh} className="mt-2" />
               </motion.div>

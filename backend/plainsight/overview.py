@@ -7,7 +7,7 @@ import statistics
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import cardmoments, clock, logos
+from . import card_offers, cardmoments, clock, logos
 from .cards import recommend as card_recommendations
 from .credit import health as credit_health
 from .explain import day, money as fmt
@@ -225,7 +225,8 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     # Credit health and the card picks come before the review: the review's money moves can then weigh interest
     # paid against what a better-matched card would earn, and never suggest a card to someone paying interest.
     result["credit"] = credit_health(result, home_txns)
-    result["card_picks"] = card_recommendations(result, home_txns, profile=settings.get("card_profile"))
+    result["card_picks"] = card_recommendations(result, home_txns, profile=settings.get("card_profile"),
+                                                commission=card_offers.commission_cents)
     # Moments are the timing layer: the same truths, attached to what is true this week — a deadline
     # the issuer printed, a gap the household is already paying for. At most two, highest value first.
     result["card_moments"] = cardmoments.moments(result)

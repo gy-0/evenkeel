@@ -4,7 +4,7 @@ import { ArrowUpRight, Plane } from "lucide-react";
 import { getJson } from "@/api";
 import { track } from "@/analytics";
 import { BUCKET_LABEL, pct, TIER_LABEL, type CardTerms } from "@/cardlib";
-import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
+import ApplyButton, { ApplyDisclosure, PartnerTag } from "@/components/ApplyButton";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import { money } from "@/format";
@@ -87,7 +87,7 @@ export default function CardVersus({ lang, pair }: { lang: "en" | "zh"; pair: [s
     <CardShell zh={zh} langLink={langLink}>
       <div className="pt-10 sm:pt-14">
         <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-          <p className="kicker">{zh ? "诚实对比 · 不收银行推荐费" : "Compared honestly · no placement fees"}</p>
+          <p className="kicker">{zh ? "按公开条款逐行对比" : "Compared line by line on published terms"}</p>
           <h1 className="mt-2 font-display text-[30px] leading-[1.08] tracking-[-0.015em] sm:text-[42px]">
             {a.name}
             <span className="mx-2 text-muted-foreground/60 sm:mx-3">{zh ? "对比" : "vs"}</span>
@@ -107,6 +107,7 @@ export default function CardVersus({ lang, pair }: { lang: "en" | "zh"; pair: [s
               <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="block">
                 <MerchantLogo name={c.issuer} logo={c.logo} size="md" />
                 <p className="mt-3 text-[14.5px] font-medium leading-snug group-hover:underline underline-offset-2">{c.name}</p>
+                {c.partner && <PartnerTag zh={zh} className="mt-1.5" />}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {c.issuer}
                   {c.annual_fee_cents ? ` · ${zh ? "年费" : "fee"} ${money(c.annual_fee_cents, cur)}` : ` · ${zh ? "免年费" : "no fee"}`}
@@ -200,8 +201,8 @@ export default function CardVersus({ lang, pair }: { lang: "en" | "zh"; pair: [s
 
         <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
           {zh
-            ? "返现比例、年度上限、开卡奖励和除外条款取自发行方公开条款，可能随发行方调整而变化。本站不收银行任何推荐费，对比没有倾向。"
-            : "Rates, caps, welcome offers and exclusions follow the issuers' published terms and can change when issuers change them. This site takes no placement fees from banks — the comparison has no thumb on the scale."}
+            ? "返现比例、年度上限、开卡奖励和除外条款取自发行方公开条款，可能随发行方调整而变化。"
+            : "Rates, caps, welcome offers and exclusions follow the issuers' published terms and can change when issuers change them."}
           <ApplyDisclosure zh={zh} className="mt-2" />
           {a.fx_fee_pct === 0 && b.fx_fee_pct !== 0 && (
             <span className="mt-1 flex items-center gap-1"><Plane className="size-3" />{zh ? `${a.name} 境外刷卡不加价。` : `${a.name} charges nothing extra abroad.`}</span>

@@ -4,7 +4,7 @@ import { ArrowUpRight, Plane } from "lucide-react";
 import { postJson, type CardPick } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
-import ApplyButton, { ApplyDisclosure } from "@/components/ApplyButton";
+import ApplyButton, { ApplyDisclosure, PartnerTag, partnerFirst } from "@/components/ApplyButton";
 import CardShell from "@/components/CardShell";
 import CountrySwitch from "@/components/CountrySwitch";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -72,8 +72,11 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
   const ranked = useMemo(() => {
     if (!out) return [];
     // for a single-category question the ongoing year is the honest ranking — welcome bonuses are a one-time story
-    return [...out.cards].sort((x, y) => y.value_annual_cents - x.value_annual_cents);
+    // (partner cards keep the server's lead; see partnerFirst)
+    return [...out.cards].sort(partnerFirst((c) => c.value_annual_cents));
   }, [out]);
+  // "best" names the highest yearly value, which is not necessarily the first row once partners lead
+  const bestId = ranked.reduce<CardPick | null>((m, c) => (!m || c.value_annual_cents > m.value_annual_cents ? c : m), null)?.id;
 
   if (!bucket) {
     // the index of comparisons
@@ -133,10 +136,11 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
                     <p className="text-[15px] font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">
                       <a href={`${zh ? "/zh" : ""}/cards/${c.id}`} className="hover:underline underline-offset-2">{c.name}</a>
                     </p>
-                    {(i === 0 || c.annual_fee_cents === 0) && (
+                    {(c.id === bestId || c.annual_fee_cents === 0 || c.partner) && (
                       <p className="mt-1 flex gap-1.5">
-                        {i === 0 && <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background">{zh ? "最划算" : "best"}</span>}
-                        {c.annual_fee_cents === 0 && i !== 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "免年费" : "no fee"}</span>}
+                        {c.partner && <PartnerTag zh={zh} />}
+                        {c.id === bestId && <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background">{zh ? "最划算" : "best"}</span>}
+                        {c.annual_fee_cents === 0 && c.id !== bestId && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{zh ? "免年费" : "no fee"}</span>}
                       </p>
                     )}
                     <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
@@ -169,8 +173,8 @@ export default function CardBest({ lang, bucket }: { lang: "en" | "zh"; bucket: 
             </div>
             <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
               {zh
-                ? `按每月 $${amount.toLocaleString("en-US")} 的${b.zh}消费计算，展示每张卡扣掉年费后的年度净值。返现比例、年度上限和细则取自发行方公开条款。排名不收银行任何费用。`
-                : `Computed at $${amount.toLocaleString("en-US")}/mo of ${b.en}, showing each card's yearly net after its fee. Rates, caps and exclusions follow the issuers' published terms. The ranking takes no money from banks.`}
+                ? `按每月 $${amount.toLocaleString("en-US")} 的${b.zh}消费计算，展示每张卡扣掉年费后的年度净值。返现比例、年度上限和细则取自发行方公开条款。`
+                : `Computed at $${amount.toLocaleString("en-US")}/mo of ${b.en}, showing each card's yearly net after its fee. Rates, caps and exclusions follow the issuers' published terms.`}
             </p>
             <ApplyDisclosure zh={zh} className="mt-2" />
           </>

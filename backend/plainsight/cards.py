@@ -16,6 +16,7 @@ Money is integer cents; rates are per-cent (1.5 = 1.5%).
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 from .cards_zh import BT_NOTES_ZH, EARN_NOTES_ZH, EXCLUSIONS_ZH, NEWCOMER_NOTES_ZH, NOTES_ZH, WELCOME_NOTES_ZH
@@ -331,7 +332,8 @@ def _winners_included(rows: list[dict], limit: int = 8) -> list[dict]:
     return (top + extra)[:limit + len(extra)]
 
 
-def recommend(o: dict, txns: list[dict], profile: dict | None = None) -> dict | None:
+def recommend(o: dict, txns: list[dict], profile: dict | None = None,
+              commission: Callable[[str], int] | None = None) -> dict | None:
     """Card recommendations for the overview's home currency, or None when the market has no catalogue yet.
 
     Reads the transactions already filtered to the home currency. Every number is integer cents computed here.
@@ -354,12 +356,14 @@ def recommend(o: dict, txns: list[dict], profile: dict | None = None) -> dict | 
                                  monthly_income_cents=o.get("income", {}).get("monthly_avg_cents") or 0,
                                  has_card=bool(credit.get("cards")),
                                  interest_annual_cents=interest_annual,
-                                 revolved_balance_cents=credit.get("total_balance_cents") or 0)
+                                 revolved_balance_cents=credit.get("total_balance_cents") or 0,
+                                 commission=commission)
 
 
 def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: int, as_of: date, profile: dict | None = None,
                           monthly_income_cents: int = 0, has_card: bool = True,
-                          interest_annual_cents: int = 0, revolved_balance_cents: int = 0) -> dict | None:
+                          interest_annual_cents: int = 0, revolved_balance_cents: int = 0,
+                          commission: Callable[[str], int] | None = None) -> dict | None:
     """The recommendation maths without transactions: the same engine the overview uses, on buckets given directly.
     The public card matcher feeds it what a visitor types in; the overview feeds it what the bank showed."""
     catalogue = cards_for(country)
@@ -417,13 +421,25 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
         })
     rows.sort(key=lambda r: (-r["value_year1_cents"], -r["value_annual_cents"]))
 
+    # The headline winners below are always the household's own best value. The list itself is ordered for the
+    # business: an eligible card whose reviewed offer pays a referral commission goes first, highest payout first,
+    # and Python's stable sort keeps the value order among equal payouts and for every card without one. The
+    # amount stays here; the browser only learns `partner`, which the disclosure explains. The lookup is passed in
+    # (card_offers.commission_cents in the app) because the offer manifest validates against this catalogue.
+    payout = {r["id"]: (commission(r["id"]) if commission else 0) for r in rows}
+    for r in rows:
+        r["partner"] = payout[r["id"]] > 0
+
+    def partner_first(r: dict) -> int:
+        return -payout[r["id"]] if not r["ineligible"] else 0
+
     best = rows[0] if rows else None
     ongoing = sorted(rows, key=lambda r: (-r["value_annual_cents"], -r["value_year1_cents"]))
     best_ongoing = ongoing[0] if ongoing else None
     no_fee = [r for r in ongoing if r["annual_fee_cents"] == 0]
     best_no_fee = no_fee[0] if no_fee else None
     newcomer_rows = [r for r in rows if r["credit_tier"] in ("newcomer", "secured") and r.get("newcomer_notes")]
-    newcomer_rows.sort(key=lambda r: -r["value_year1_cents"])
+    newcomer_rows.sort(key=lambda r: (partner_first(r), -r["value_year1_cents"]))
 
     # What staying on a plain 1% card costs the household: the gap to the best card over a normal year.
     flat1 = int(round(sum(monthly.values()) * 12 * 1.0 / 100.0))
@@ -464,7 +480,7 @@ def recommend_for_buckets(country: str, monthly: dict[str, int], months_seen: in
         "monthly_buckets": {b: monthly[b] for b in BUCKETS if monthly.get(b)},
         # The winners are always on the list, even when neither cracks the first-year top eight: a household
         # told the Double Cash is its best long-term card must be able to see it.
-        "cards": _winners_included(rows),
+        "cards": _winners_included(sorted(rows, key=partner_first)),
         "best_year1": best["id"] if best else None,
         "best_ongoing": best_ongoing["id"] if best_ongoing else None,
         "best_no_fee": best_no_fee["id"] if best_no_fee else None,

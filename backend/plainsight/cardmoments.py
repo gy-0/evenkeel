@@ -30,7 +30,9 @@ def moments(o: dict, as_of: date | None = None) -> list[dict]:
 
     # Moment: a welcome offer with a real expiry date is closing in. Urgency is only honest when the
     # deadline is printed in the issuer's own terms — which is the only kind we carry.
-    best = rows[0]
+    # The household's own first-year winner, not the head of the list: partner cards can lead the list,
+    # and this moment's copy says "your best-value card".
+    best = next((c for c in rows if c["id"] == picks.get("best_year1")), rows[0])
     welcome = best.get("welcome") or {}
     expires = welcome.get("expires")
     if expires:
