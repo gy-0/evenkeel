@@ -301,10 +301,6 @@
 :where(a, button):hover > .hover-arrow .ha-line, .group:hover .hover-arrow .ha-line { opacity: 1; }
 :where(a, button):hover > .hover-arrow .ha-tip, .group:hover .hover-arrow .ha-tip { transform: translateX(3px); }
 
-/* Plaid-style reveal: content rises 16px and fades in as it enters the viewport. */
-@keyframes rise-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-.reveal { opacity: 0; }
-.reveal.is-in { animation: rise-in .7s var(--ease-out) both; animation-delay: var(--reveal-delay, 0ms); }
 
 /* Odometer digits roll like Stripe's live GDP counter. */
 
@@ -315,8 +311,7 @@
 .dark .ask-shimmer::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,.16), transparent); }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal { opacity: 1; }
-  .reveal.is-in, .ask-shimmer::after { animation: none; }
+  .ask-shimmer::after { animation: none; }
   .hover-arrow .ha-tip, .hover-arrow .ha-line { transition: none; }
 }
 

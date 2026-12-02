@@ -11,7 +11,7 @@ import { FlowTick } from "@/components/FlowCompare";
 import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MerchantLogo from "@/components/MerchantLogo";
 import ShareCardDialog from "@/components/ShareCardDialog";
-import { Odometer, Reveal } from "@/components/motion";
+import { Odometer } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { catName, day, money, month } from "@/format";
 import { useAppLang } from "@/i18n";
@@ -185,7 +185,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       </section>
 
       {/* Where every dollar went */}
-      <Reveal as="section">
+      <section>
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="type-h2">{zh ? "每一块钱都去了哪" : "Where every dollar went"}</h2>
           {rev.profile.cushion_months !== null && (
@@ -213,16 +213,16 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
               const fill = p.key === "flexible" ? "url(#flow-hatch)" : p.key === "tax" ? "url(#flow-dots)" : undefined;
               return (
                 <motion.div
-                  key={p.key + active.month}
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: 0.55, ease: EASE_OUT }}
-                  style={{ width: `${w}%`, transformOrigin: "left", ...(fill ? { backgroundImage: fill } : {}) }}
+                  key={p.key}
+                  initial={false}
+                  animate={{ width: `${w}%` }}
+                  transition={{ duration: 0.3, ease: EASE_OUT }}
+                  style={fill ? { backgroundImage: fill } : undefined}
                   className={cn("relative flex h-full items-center rounded-full", fill ? "" : p.color)}
                   title={`${p.label}: ${money(p.cents, cur)}`}
                 >
                   {w >= 8 && (
-                    <span className={cn("tnum px-1.5 text-[10px] font-semibold leading-none", p.key === "essentials" ? "text-background" : "text-foreground/70")}>
+                    <span className={cn("tnum px-2 text-xs font-semibold leading-none", p.key === "essentials" ? "text-background" : "text-foreground/75")}>
                       {Math.round(w)}%
                     </span>
                   )}
@@ -249,10 +249,10 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
             })}
           </ul>
         </div>
-      </Reveal>
+      </section>
 
       {/* Silent leaks */}
-      <Reveal delay={60} as="section" className="surface overflow-hidden">
+      <section className="surface overflow-hidden">
         <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-6">
           <div className="min-w-0">
             <h2 className="type-h2">
@@ -314,10 +314,10 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
             </Button>
           </div>
         )}
-      </Reveal>
+      </section>
 
       {/* Category swings and the largest charges */}
-      <Reveal delay={100} className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-2">
         <section className="min-w-0">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 className="type-h2">{zh ? "变化最大的类别" : "Biggest category swings"}</h2>
@@ -375,7 +375,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
             </ul>
           )}
         </section>
-      </Reveal>
+      </div>
       <ShareCardDialog open={shareOpen} onOpenChange={setShareOpen} d={d} brief={active} />
     </div>
   );

@@ -65,7 +65,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
           const sourceMobile = [acct && acct.length > 14 ? "" : instName, acct].filter(Boolean).join(" · ");
           return <li key={JSON.stringify([t.account_id,t.id])}><button type="button" className={row} onClick={() => onTransaction(t.id, t.account_id)}>
             <time dateTime={t.date} className={`tnum shrink-0 whitespace-nowrap text-xs text-muted-foreground ${zh ? "w-[3.75rem] sm:w-16" : "w-12 sm:w-14"}`}>{day(t.date,false)}</time><MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{txnName(t,zh)}</span><span className="block truncate text-xs text-muted-foreground"><span className="sm:hidden">{sourceMobile}</span><span className="hidden sm:inline">{source}</span></span></span>
-            <span className="max-w-[45%] text-right"><span className={"tnum block text-sm font-semibold " + (t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
+            <span className="max-w-[45%] text-right"><span className={"tnum block text-sm font-semibold " + (t.pending ? "text-foreground/55 underline decoration-dashed decoration-foreground/30 underline-offset-4" : t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
               <span className="block text-xs text-muted-foreground">{t.pending && (zh ? "待入账" : "Pending")}</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></button></li>;
         })}</ul>{!recent.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无交易记录。" : "No transactions yet."}</p>}
       </section>
@@ -79,7 +79,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
             <MerchantLogo name={bankName(i.name)} logo={i.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{bankName(i.name)}</span>
               <span className="block text-xs text-muted-foreground">{i.error ? (zh ? "连接不可用" : "Connection unavailable") : zh ? accounts.length + " 个账户" : accounts.length + (accounts.length === 1 ? " account" : " accounts")}{counted < included.length && !csv && ` · ${coverageText(counted,included.length,zh)}`}{i.stale && (zh ? " · 上次余额" : " · Last known")}{i.synced_at ? ` · ${zh ? "同步于" : "Synced"} ${new Date(i.synced_at * 1000).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "short", day: "numeric" })}` : ""}</span></span>
             <span className="text-right">{!(csv && !d.source.balance_known) && totals.size > 0 && !i.error ? [...totals].map(([currency, cents]) => <span className="block" key={currency}><span className="tnum font-medium">{money(cents,currency,true)}</span><small className="block text-xs text-muted-foreground">{currency}{zh ? " 净额" : " net"}</small></span>) : <span aria-label={zh ? "暂无余额" : "Balance unavailable"}>—</span>}</span>
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></button></li>;
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" /></button></li>;
         })}</ul>{!banks.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无机构信息。" : "No institutions to show."}</p>}
       </section>
 

@@ -50,17 +50,3 @@ export function Odometer({ value, instant = false, className }: { value: string;
   }, [value, instant]);
   return <span className={cn("tnum", className)} aria-label={value} role="text"><span aria-hidden="true">{shown}</span></span>;
 }
-
-/** Plaid-style reveal: children rise 16px and fade in the first time they scroll into view. */
-export function Reveal({ children, delay = 0, className, as: Tag = "div" }: { children: React.ReactNode; delay?: number; className?: string; as?: "div" | "section" | "li" }) {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (reduced() || !("IntersectionObserver" in window)) { el.classList.add("is-in"); return; }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add("is-in"); io.disconnect(); } }, { rootMargin: "0px 0px -8% 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return <Tag ref={ref as React.Ref<never>} className={cn("reveal", className)} style={{ ["--reveal-delay" as string]: `${delay}ms` }}>{children}</Tag>;
-}
