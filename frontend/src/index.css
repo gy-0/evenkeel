@@ -309,6 +309,14 @@
 .nw-base { stroke: currentColor; stroke-opacity: .35; stroke-width: 1; stroke-dasharray: 2 5; }
 @keyframes nw-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes nw-wash { from { opacity: 0; } }
+/* Drawn card faces: fine brushing and a sheen that slides across on hover, like light over a real card. */
+.card-face { box-shadow: inset 0 1px 0 oklch(1 0 0 / .22), inset 0 0 0 1px oklch(1 0 0 / .06), 0 1px 1px oklch(0 0 0 / .08), 0 10px 22px -12px oklch(0 0 0 / .45); }
+.card-face::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, oklch(1 0 0 / .035) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 0% 0%, oklch(1 0 0 / .18), transparent 55%); }
+.card-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+  background: linear-gradient(110deg, transparent 35%, oklch(1 0 0 / .28) 50%, transparent 65%); transition: transform .9s var(--ease-out); }
+.group:hover .card-face::after { transform: translateX(120%); }
+@media (prefers-reduced-motion: reduce) { .card-face::after { display: none; } }
 /* The month receipt: thermal paper fed down out of a slot. The paper is the one warm-white surface in the app,
    because it stands for a real object; its torn edges are a zig-zag mask, its type is the till's monospace. */
 .receipt-feed { position: relative; margin: 0 auto; width: 100%; max-width: 360px; padding-top: 6px; }

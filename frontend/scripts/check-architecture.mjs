@@ -112,6 +112,7 @@ rule("i18n", "use const { zh, L } = useLang()",
     "components/CreditHealth.tsx": "the engraved figure on the card face", "theme.ts": "the browser's own bar colour (needs a concrete value)",
     "components/BrandHeroCard.tsx": "each bank's own brand colour in the hero's account bar",
     "components/AskAurora.tsx": "the shader palette, uploaded to WebGL as numbers",
+    "components/CardFace.tsx": "each card's issuer colour and the network marks",
   };
   rule("ADR-025", "use a token (var(--…)) for UI colour",
     (rel, src) => !/\.tsx?$/.test(rel) || OWN_COLOURS[rel] || rel.startsWith("components/ui/") ? [] : [...src

@@ -2,13 +2,13 @@ import { NewcomerPicks } from "@/components/NewcomerPicks";
 import { useEffect, useState } from "react";
 import { BRAND, SITE } from "@/brand";
 import { track } from "@/analytics";
-import { ArrowUpRight, BadgeCheck, ChevronDown, Plane, Sparkles } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, ChevronDown, Info, Plane, Sparkles } from "lucide-react";
 import type { CardPick, Overview } from "@/api";
 import BtPickHero from "@/components/BtPickHero";
 import ApplyButton from "@/components/ApplyButton";
 import type { CardProfile } from "@/cards";
 import { BlurFade } from "@/components/fx/BlurFade";
-import MerchantLogo from "@/components/MerchantLogo";
+import CardFace from "@/components/CardFace";
 import { money } from "@/format";
 import { cn } from "@/lib/utils";
 
@@ -51,90 +51,53 @@ function MatcherInvite({ zh }: { zh: boolean }) {
   </aside>;
 }
 
-function CardRow({ c, cur, zh, highlight, maxYear1 = 0, soft = false }: { c: CardPick; cur: string; zh: boolean; highlight?: boolean; maxYear1?: number; soft?: boolean }) {
+function CardTile({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: string; zh: boolean; highlight?: boolean; maxYear1?: number }) {
   const year1 = c.value_year1_cents;
   const blocked = c.ineligible ?? [];
+  const L = (en: string, cn_: string) => (zh ? cn_ : en);
   return (
-    <li className={cn("flex items-start gap-3.5 px-4 py-4 sm:px-5", highlight && "bg-foreground/[0.025]", blocked.length > 0 && "opacity-55")}>
-      <MerchantLogo name={c.issuer} logo={c.logo} size="md" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <p className="text-[15px] font-medium leading-tight">{c.name}</p>
-          {highlight && !blocked.length && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-1.5 py-0.5 text-[10px] font-semibold text-background">
-              <BadgeCheck className="size-2.5" />{zh ? "首年最划算" : "first-year best value"}
-            </span>
-          )}
-          {blocked.includes("income") && c.min_income_cents && (
-            <span className="text-[11px] text-[var(--warning)]">
-              {zh ? `需要年收入 ${money(c.min_income_cents, cur)}` : `needs ${money(c.min_income_cents, cur)}/yr income`}
-            </span>
-          )}
-          {blocked.includes("credit") && (
-            <span className="text-[11px] text-[var(--warning)]">{zh ? "需要更深的信用记录" : "needs an established file"}</span>
-          )}
-        </div>
-        <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-          {c.issuer}
-          {TIER_LABEL[c.credit_tier] ? ` · ${zh ? TIER_LABEL[c.credit_tier].zh : TIER_LABEL[c.credit_tier].en}` : ""}
-          {c.annual_fee_cents ? ` · ${zh ? "年费" : "fee"} ${money(c.annual_fee_cents, cur)}` : ` · ${zh ? "免年费" : "no annual fee"}`}
-          {c.fx_fee_pct === 0 && (
-            <span className="ml-1 inline-flex items-center gap-0.5 align-middle">
-              <Plane className="size-3" aria-hidden />{zh ? "无外币手续费" : "no FX fee"}
-            </span>
-          )}
-        </p>
-        {c.reason_en && <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">{zh ? c.reason_zh : c.reason_en}</p>}
-        {c.welcome && c.welcome_bonus_cents > 0 && (
-          <p className="mt-1 inline-flex items-center gap-1 text-[12.5px] text-foreground/90">
-            <Sparkles className="size-3" aria-hidden />
-            {zh
-              ? `开卡奖励约 ${money(c.welcome_bonus_cents, cur)}（${c.welcome.months} 个月内消费满 ${money(c.welcome.spend_cents, cur)}——按你的节奏够得着）`
-              : `welcome bonus ≈ ${money(c.welcome_bonus_cents, cur)} (spend ${money(c.welcome.spend_cents, cur)} in ${c.welcome.months} mo — your pace reaches it)`}
-          </p>
-        )}
-        {c.points_at_cash_floor && (
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            {zh
-              ? "你的消费几乎没有旅行类——这里的积分按现金保底价值计算；真拿去换机票酒店会更多。"
-              : "Your spending barely touches travel — points are counted at their cash floor here; they're worth more redeemed for trips."}
-          </p>
-        )}
-        {c.welcome && !c.welcome_bonus_cents && c.welcome.bonus_cents > 0 && (
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            {zh
-              ? `开卡奖励 ${money(c.welcome.bonus_cents, cur)} 需在 ${c.welcome.months} 个月内消费满 ${money(c.welcome.spend_cents, cur)}——按你现在的节奏达不到，这里没有算入。`
-              : `The ${money(c.welcome.bonus_cents, cur)} welcome bonus needs ${money(c.welcome.spend_cents, cur)} of spend in ${c.welcome.months} mo — out of reach at your pace, so it isn't counted here.`}
-          </p>
-        )}
-      </div>
-      <div className="shrink-0 text-right">
-        <p className={cn("tnum text-[17px] font-semibold", year1 > 0 ? "text-positive" : "text-muted-foreground")} data-testid={`card-value-${c.id}`}>
-          {year1 > 0 ? `+${money(year1, cur)}` : money(year1, cur)}
-        </p>
-        {/* the comparison is a length before it is a number: +$1,749 against +$1,190 shows as a longer bar
-            before either figure is read */}
-        {maxYear1 > 0 && year1 > 0 && (
-          <span className="ml-auto mt-1.5 flex h-2 w-24 overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
-            {/* gross rewards fill the bar; the ink part is what you keep after the fee, the muted tail is the bite the fee takes */}
-            <span className={cn("block h-full", highlight ? "bg-[var(--positive)]" : "bg-foreground/70")}
-              style={{ width: `${Math.max(4, (year1 / maxYear1) * 100)}%` }} />
-            {c.annual_fee_cents > 0 && (
-              <span className="block h-full bg-foreground/20"
-                style={{ width: `${Math.min(40, Math.max(2, (c.annual_fee_cents / maxYear1) * 100))}%` }} />
-            )}
+    <li className={cn("group surface flex gap-4 p-4", blocked.length > 0 && "opacity-55")} data-card={c.id}>
+      <CardFace name={c.name} issuer={c.issuer} network={c.network} className="w-24 shrink-0 self-start sm:w-32" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+      <div className="min-w-0">
+        {highlight && !blocked.length && (
+          <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[10.5px] font-semibold text-background">
+            <BadgeCheck className="size-3" aria-hidden="true" />{L("first-year best value", "首年最划算")}
           </span>
         )}
-        <p className="mt-1 text-[11px] text-muted-foreground">{zh ? "第一年" : "first year"}</p>
-        <p className="tnum mt-1 text-[12.5px] text-muted-foreground">
-          {c.value_annual_cents > 0 ? `+${money(c.value_annual_cents, cur)}` : money(c.value_annual_cents, cur)}
-          <span className="text-[11px]">{zh ? "／以后每年" : "/yr after"}</span>
+        <p className="text-[15px] font-medium leading-snug">{c.name}</p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-muted-foreground">
+          <span>{c.annual_fee_cents ? L(`${money(c.annual_fee_cents, cur)} fee`, `年费 ${money(c.annual_fee_cents, cur)}`) : L("No annual fee", "免年费")}</span>
+          {TIER_LABEL[c.credit_tier] && <span>· {zh ? TIER_LABEL[c.credit_tier].zh : TIER_LABEL[c.credit_tier].en}</span>}
+          {c.fx_fee_pct === 0 && <span className="inline-flex items-center gap-0.5">· <Plane className="size-3" aria-hidden="true" />{L("no FX fee", "无外币手续费")}</span>}
         </p>
-        {blocked.length === 0 && (
-          <div className="mt-2 flex justify-end">
-            <ApplyButton cardId={c.id} surface="picks" zh={zh} size="sm" tone={soft ? "light" : "dark"} />
-          </div>
+        {blocked.includes("income") && c.min_income_cents && <p className="mt-1 text-[12px] text-[var(--warning)]">{L(`Needs ${money(c.min_income_cents, cur)}/yr income`, `需要年收入 ${money(c.min_income_cents, cur)}`)}</p>}
+        {blocked.includes("credit") && <p className="mt-1 text-[12px] text-[var(--warning)]">{L("Needs an established file", "需要更深的信用记录")}</p>}
+      </div>
+      <div className="mt-auto">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+          <p className={cn("tnum text-[20px] font-semibold leading-none", year1 > 0 ? "text-positive" : "text-muted-foreground")} data-testid={`card-value-${c.id}`}>
+            {year1 > 0 ? `+${money(year1, cur)}` : money(year1, cur)}
+          </p>
+          <p className="tnum text-[12px] text-muted-foreground">{L("first year", "第一年")} · {L("then ", "之后每年 ")}{c.value_annual_cents > 0 ? `+${money(c.value_annual_cents, cur)}` : money(c.value_annual_cents, cur)}{L("/yr", "")}</p>
+        </div>
+        {maxYear1 > 0 && year1 > 0 && (
+          // The comparison is a length before it is a number; the pale tail is what the annual fee takes.
+          <span className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
+            <span className={cn("block h-full", highlight ? "bg-[var(--positive)]" : "bg-foreground/70")} style={{ width: `${Math.max(4, (year1 / maxYear1) * 100)}%` }} />
+            {c.annual_fee_cents > 0 && <span className="block h-full bg-foreground/20" style={{ width: `${Math.min(40, Math.max(2, (c.annual_fee_cents / maxYear1) * 100))}%` }} />}
+          </span>
         )}
+        {c.welcome && c.welcome_bonus_cents > 0 && (
+          <p className="mt-2 text-[12.5px] leading-snug">
+            <Sparkles className="mr-1 inline size-3 align-[-1px] text-positive" aria-hidden="true" />
+            {L(`Includes a ≈${money(c.welcome_bonus_cents, cur)} welcome bonus`, `含开卡奖励约 ${money(c.welcome_bonus_cents, cur)}`)}
+            <span className="text-muted-foreground"> {L(`(spend ${money(c.welcome.spend_cents, cur)} in ${c.welcome.months} mo)`, `（${c.welcome.months} 个月消费满 ${money(c.welcome.spend_cents, cur)}）`)}</span>
+          </p>
+        )}
+        {c.reason_en && <p className="mt-1 text-[12.5px] text-muted-foreground">{zh ? c.reason_zh : c.reason_en}</p>}
+      </div>
+      {blocked.length === 0 && <div className="flex justify-end"><ApplyButton cardId={c.id} surface="picks" zh={zh} size="sm" tone="dark" /></div>}
       </div>
     </li>
   );
@@ -157,6 +120,10 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
   const interest = (d.credit?.interest_ytd_cents ?? 0) > 0;
   void profileKey;
   const tier = cardProfile?.credit_tier;
+  // The disclosure is said once, in the first place an apply button appears.
+  const btShown = interest && !!picks.bt_pick;
+  const ongoingShown = !!(ongoing && !ongoing.ineligible?.length && gain != null && gain > 0);
+  const noteShown = btShown || ongoingShown;
   const newcomer = !!cardProfile?.newcomer;
   const TIERS: { id: "limited" | "fair" | "good" | "excellent"; en: string; zh_: string }[] = [
     { id: "limited", en: "just starting", zh_: "刚开始建立" },
@@ -180,9 +147,9 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
           <BtPickHero pick={picks.bt_pick} surface="bt_pick" zh={zh} cur={cur} testid="bt-pick" applicationNote={<ApplicationNote zh={zh} />} />
         )}
         {interest && !picks.bt_pick && (
-          <p className="mb-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] px-3.5 py-2.5 text-[13px] leading-relaxed">
-            {L("You paid card interest this year — a 0% intro-APR balance-transfer card stops the interest while you pay the balance down, and the picks below still earn on new spending you clear each month.",
-               "你今年付过信用卡利息——0% 余额转账卡能让利息立刻停下，欠款慢慢还；下面的卡照常为你的日常新消费赚钱（每月全额还清即可）。")}
+          <p className="mb-3 rounded-lg bg-muted px-3.5 py-2.5 text-[13px] leading-relaxed">
+            {L("A 0% intro-APR balance-transfer card stops this year's card interest while you pay the balance down; the picks below earn on new spending.",
+               "0% 余额转账卡能让今年的信用卡利息立刻停下，欠款慢慢还；下面的卡为你的日常新消费赚钱。")}
           </p>
         )}
 
@@ -196,7 +163,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
               ? L("About " + money(gain, cur) + " more per year than a flat 1% card, excluding welcome bonuses.", "不含开卡奖励，比固定 1% 返现卡每年约多 " + money(gain, cur) + "。")
               : L("Without welcome bonuses, this does not beat a flat 1% card.", "不含开卡奖励，这张卡的净收益没有超过固定 1% 返现卡。")}</p>
             {gain > 0 && <div className="mt-3 space-y-2">
-              <ApplicationNote zh={zh} />
+              {!btShown && <ApplicationNote zh={zh} />}
               <ApplyButton cardId={ongoing.id} surface="picks_ongoing" zh={zh} />
             </div>}
           </div>
@@ -224,13 +191,10 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
           </div>
         )}
 
-        <div className="mb-2"><ApplicationNote zh={zh} /></div>
-        {interest && (
-          <p className="mb-2 text-[13px] text-muted-foreground" data-testid="interest-first-note">{L("Interest first: every reward below is smaller than what the interest already costs.", "还息优先：下面任何卡的奖励，都小于利息已经在吃掉的钱。")}</p>
-        )}
-        <ul className={cn("surface divide-y divide-border overflow-hidden", interest && "opacity-60")}>
+        {!noteShown && <div className="mb-3 flex gap-2"><Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><ApplicationNote zh={zh} /></div>}
+        <ul className="grid gap-4 sm:grid-cols-2">
           {(showAll ? picks.cards : picks.cards.slice(0, 4)).map((c) => (
-            <CardRow key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} soft={interest} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents + (x.annual_fee_cents || 0)), 1)} />
+            <CardTile key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents + (x.annual_fee_cents || 0)), 1)} />
           ))}
         </ul>
         {picks.cards.length > 4 && (
@@ -247,7 +211,6 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
           <NewcomerPicks picks={picks} zh={zh} />
         )}
 
-        <p className="mt-2 text-[12px] text-muted-foreground">{L("In each bar, the dark part is what you keep after the fee; the pale tail is the bite the annual fee takes.", "每条价值条里，深色部分是扣除年费后你留下的，浅色尾端是被年费吃掉的部分。")}</p>
         <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
           {L("Estimates from how your spending is labelled by the bank; categories like warehouse clubs may not earn the grocery rate. Points are counted at conservative cash values. Approval and exact terms are up to the issuer — check the issuer's page before applying.",
              "估算是按银行给你消费的分类算的；仓储超市等商户可能拿不到食品杂货的高返现。积分按保守现金价值计算。批卡和具体条款以发卡行为准——申请前请到发卡行官网核实。")}
