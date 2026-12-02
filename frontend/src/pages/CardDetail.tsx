@@ -4,7 +4,7 @@ import { ArrowUpRight, BadgeCheck, Plane, ShieldAlert } from "lucide-react";
 import { getJson } from "@/api";
 import { track } from "@/analytics";
 import { BRAND } from "@/brand";
-import { applyClick, applyHref, ApplyDisclosure } from "@/components/ApplyButton";
+import { applyClick, applyHref, ApplyDisclosure, PartnerTag } from "@/components/ApplyButton";
 import { BUCKET_LABEL, pct, TIER_LABEL, type CardTerms } from "@/cardlib";
 import CardShell from "@/components/CardShell";
 import MerchantLogo from "@/components/MerchantLogo";
@@ -55,6 +55,7 @@ export default function CardDetail({ lang, cardId }: { lang: "en" | "zh"; cardId
               <p className="mt-2 text-[15px] text-muted-foreground">
                 {t.issuer} · {t.network}
                 {TIER_LABEL[t.credit_tier] && ` · ${zh ? "适合" : "for"} ${zh ? TIER_LABEL[t.credit_tier].zh : TIER_LABEL[t.credit_tier].en}`}
+                {t.partner && <PartnerTag zh={zh} className="ml-2 align-middle" />}
               </p>
             </div>
           </div>

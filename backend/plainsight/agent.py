@@ -271,6 +271,8 @@ def _card_match(o: dict, bucket: str | None) -> dict:
             out["welcome_note"] = "the welcome bonus is out of reach at the household's pace, so it is not counted"
         if c.get("ineligible"):
             out["likely_ineligible"] = c["ineligible"]
+        if c.get("partner"):
+            out["partner"] = f"pays {BRAND} a referral commission on approval"
         if bucket and bucket in (c.get("buckets") or {}):
             b = c["buckets"][bucket]
             out[f"{bucket}_rate"] = f"{b['rate_pct']:g}%"
@@ -302,7 +304,7 @@ def _card_match(o: dict, bucket: str | None) -> dict:
     res = {"question": "card_match", "intent": "card_match", "currency": cur, "as_of": o["as_of"], "headline": None,
            "answer": "", "facts": facts, "items": items, "transactions": [], "card_details": details,
            "suggestions": [],
-           "method": ["Card values come from the card engine's arithmetic on the household's real spending; no affiliate relationship touches the ordering. Approval and exact terms are the issuer's."]}
+           "method": [f"Card values come from the card engine's arithmetic on the household's real spending. Cards marked partner pay {BRAND} a referral commission when the household is approved, and they are listed first. Approval and exact terms are the issuer's."]}
     if newcomer and picks.get("show_newcomer") and not bucket:
         res["newcomer_starting_points"] = [{"name": c["name"], "note": c.get("newcomer_notes", ""),
                                             "note_zh": c.get("newcomer_notes_zh", "")} for c in newcomer]

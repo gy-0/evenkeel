@@ -1,11 +1,11 @@
 import { NewcomerPicks } from "@/components/NewcomerPicks";
 import { useEffect, useState } from "react";
-import { BRAND, SITE } from "@/brand";
+import { SITE } from "@/brand";
 import { track } from "@/analytics";
-import { ArrowUpRight, BadgeCheck, ChevronDown, Info, Plane, Sparkles } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, ChevronDown, Plane, Sparkles } from "lucide-react";
 import type { CardPick, Overview } from "@/api";
 import BtPickHero from "@/components/BtPickHero";
-import ApplyButton from "@/components/ApplyButton";
+import ApplyButton, { disclosureText, PartnerTag } from "@/components/ApplyButton";
 import type { CardProfile } from "@/cards";
 import { BlurFade } from "@/components/fx/BlurFade";
 import CardFace from "@/components/CardFace";
@@ -26,11 +26,11 @@ const TIER_LABEL: Record<string, { en: string; zh: string }> = {
 };
 
 function ApplicationNote({ zh }: { zh: boolean }) {
-  // Honest as of today: no issuer pays us anything, so there is nothing to hide — only what a click does.
-  // The day a referral link exists this sentence must change before the link does.
-  return <p className="text-xs leading-relaxed text-muted-foreground">{zh
-    ? "申请在发卡行自己的官网完成；点开链接不会提交申请，也不代表获批。点击仅用于计数，" + BRAND + " 目前不从任何申请获得收入；若未来某个链接产生推荐费，会在这里标明，排序从不跟着钱走。"
-    : "You apply on the issuer’s own site; opening a link does not submit an application or mean you’re approved. Clicks are counted, and " + BRAND + " earns nothing from any application today; if a link ever earns a referral fee it will say so here, and money never moves the ranking."}</p>;
+  // Said once, above every apply button in the section: what a click does, and the referral disclosure
+  // in the same words every card surface uses.
+  return <p className="text-xs leading-relaxed text-muted-foreground" data-testid="referral-disclosure">{zh
+    ? "申请在发卡行自己的官网完成；点开链接不会提交申请，也不代表获批。"
+    : "You apply on the issuer’s own site; opening a link does not submit an application or mean you’re approved. "}{disclosureText(zh)}</p>;
 }
 
 function MatcherInvite({ zh }: { zh: boolean }) {
@@ -65,7 +65,7 @@ function CardTile({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: s
             <BadgeCheck className="size-3" aria-hidden="true" />{L("first-year best value", "首年最划算")}
           </span>
         )}
-        <p className="text-[15px] font-medium leading-snug">{c.name}</p>
+        <p className="flex flex-wrap items-center gap-x-2 text-[15px] font-medium leading-snug">{c.name}{c.partner && <PartnerTag zh={zh} />}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-muted-foreground">
           <span>{c.annual_fee_cents ? L(`${money(c.annual_fee_cents, cur)} fee`, `年费 ${money(c.annual_fee_cents, cur)}`) : L("No annual fee", "免年费")}</span>
           {TIER_LABEL[c.credit_tier] && <span>· {zh ? TIER_LABEL[c.credit_tier].zh : TIER_LABEL[c.credit_tier].en}</span>}
@@ -114,16 +114,13 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
   if (!hasPicks) return null;
   const cur = d.currency;
   const L = (en: string, cn_: string) => (zh ? cn_ : en);
-  const best = picks.cards[0];
+  // partner cards can lead the list, so "first-year best value" names the server's winner, not the first row
+  const best = picks.cards.find((c) => c.id === picks.best_year1) ?? picks.cards[0];
   const ongoing = picks.cards.find(c => c.id === picks.best_ongoing);
   const gain = picks.foregone_annual_cents;
   const interest = (d.credit?.interest_ytd_cents ?? 0) > 0;
   void profileKey;
   const tier = cardProfile?.credit_tier;
-  // The disclosure is said once, in the first place an apply button appears.
-  const btShown = interest && !!picks.bt_pick;
-  const ongoingShown = !!(ongoing && !ongoing.ineligible?.length && gain != null && gain > 0);
-  const noteShown = btShown || ongoingShown;
   const newcomer = !!cardProfile?.newcomer;
   const TIERS: { id: "limited" | "fair" | "good" | "excellent"; en: string; zh_: string }[] = [
     { id: "limited", en: "just starting", zh_: "刚开始建立" },
@@ -142,9 +139,10 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
                `按你最近 ${picks.months_observed} 个月的真实消费计算`)}
           </p>
         </div>
+        <div className="mb-3"><ApplicationNote zh={zh} /></div>
 
         {interest && picks.bt_pick && (
-          <BtPickHero pick={picks.bt_pick} surface="bt_pick" zh={zh} cur={cur} testid="bt-pick" applicationNote={<ApplicationNote zh={zh} />} />
+          <BtPickHero pick={picks.bt_pick} surface="bt_pick" zh={zh} cur={cur} testid="bt-pick" applicationNote={null} />
         )}
         {interest && !picks.bt_pick && (
           <p className="mb-3 rounded-lg bg-muted px-3.5 py-2.5 text-[13px] leading-relaxed">
@@ -162,8 +160,7 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
             <p className="mt-1 text-sm text-muted-foreground">{gain > 0
               ? L("About " + money(gain, cur) + " more per year than a flat 1% card, excluding welcome bonuses.", "不含开卡奖励，比固定 1% 返现卡每年约多 " + money(gain, cur) + "。")
               : L("Without welcome bonuses, this does not beat a flat 1% card.", "不含开卡奖励，这张卡的净收益没有超过固定 1% 返现卡。")}</p>
-            {gain > 0 && <div className="mt-3 space-y-2">
-              {!btShown && <ApplicationNote zh={zh} />}
+            {gain > 0 && <div className="mt-3">
               <ApplyButton cardId={ongoing.id} surface="picks_ongoing" zh={zh} />
             </div>}
           </div>
@@ -191,7 +188,6 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
           </div>
         )}
 
-        {!noteShown && <div className="mb-3 flex gap-2"><Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><ApplicationNote zh={zh} /></div>}
         <ul className="grid gap-4 sm:grid-cols-2">
           {(showAll ? picks.cards : picks.cards.slice(0, 4)).map((c) => (
             <CardTile key={c.id} c={c} cur={cur} zh={zh} highlight={c.id === best.id} maxYear1={Math.max(...picks.cards.map((x) => x.value_year1_cents + (x.annual_fee_cents || 0)), 1)} />

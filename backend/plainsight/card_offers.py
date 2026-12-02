@@ -26,6 +26,9 @@ class ManifestError(ValueError):
 class Offer(NamedTuple):
     url: str
     sub_id: str | None
+    # What the network pays per approved application, in integer cents, from the signed partner terms.
+    # 0 means no commission is agreed. Server-side only: it orders the picks and never reaches the browser.
+    commission_cents: int = 0
 
 
 def _unique(pairs):
@@ -45,9 +48,13 @@ def load(path: Path) -> dict[str, Offer]:
     offers = {}
     urls = set()
     for card_id, row in raw.items():
-        if not isinstance(row, dict) or row.keys() != {"url", "sub_id"}:
-            raise ManifestError(f"{card_id}: expected url and sub_id")
+        if not isinstance(row, dict) or not {"url", "sub_id"} <= row.keys() <= {"url", "sub_id", "commission_cents"}:
+            raise ManifestError(f"{card_id}: expected url, sub_id and optional commission_cents")
         url, param = row["url"], row["sub_id"]
+        commission = row.get("commission_cents", 0)
+        # bool is an int in Python; a true/false here is a typo, not a payout
+        if isinstance(commission, bool) or not isinstance(commission, int) or not 0 <= commission <= 10_000_000:
+            raise ManifestError(f"{card_id}: commission_cents must be whole cents, 0 or more")
         # Accept only already-encoded URLs that RedirectResponse will transmit unchanged.
         if (not isinstance(url, str) or not 0 < len(url) <= 4096 or
                 not url.isascii() or quote(url, safe=":/%#?=@[]!$&'()*+,;") != url or re.search(r"%(?![0-9a-fA-F]{2})", url)):
@@ -64,7 +71,7 @@ def load(path: Path) -> dict[str, Offer]:
         if param and any(k.lower() == param.lower() for k, _ in parse_qsl(p.query, keep_blank_values=True)):
             raise ManifestError(f"{card_id}: URL already has the requested sub_id")
         urls.add(url)
-        offers[card_id] = Offer(url, param)
+        offers[card_id] = Offer(url, param, commission)
     return offers
 
 
@@ -75,6 +82,12 @@ def active() -> dict[str, Offer]:
     except (OSError, ValueError, RecursionError):
         logging.getLogger(__name__).error("Card offer manifest unavailable or invalid; using catalogue destinations")
         return {}
+
+
+def commission_cents(card_id: str) -> int:
+    """The agreed payout per approval for this card, 0 when no reviewed offer carries one."""
+    offer = active().get(card_id)
+    return offer.commission_cents if offer else 0
 
 
 def tracked_url(offer: Offer, token: str) -> str:

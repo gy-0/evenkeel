@@ -42,6 +42,7 @@ const PRIVACY: Record<"en" | "zh", Doc> = {
         "To count daily visitors without cookies, we store a short code made from your network address and browser with a random value that is replaced every day. We do not store the address or browser itself, and once the day's value is deleted the code cannot be traced back. The same person on two days counts as two visits.",
         "Do Not Track and Global Privacy Control turn off product analytics, including our own counters. If external analytics is enabled, it receives event names and language, not page addresses, transaction details or error messages.",
         "The card application link uses a separate click record. We keep the card, where the link was shown, time, a random click token and, if you are signed in, your member ID. A token can be sent to the issuer or referral partner to match a later report of approval or commission. The link does not send your bank balances, transactions or member ID. A click alone does not establish approval or payment.",
+        "Some cards pay us a referral commission when you're approved. Those cards are marked Partner and shown first in card lists. A commission never changes the figures we show for a card.",
       ] },
       { h: "Where your bank connection lives", p: [
         "The connection is an encrypted token. It is stored on our server, sealed and tied to your account.",
@@ -93,6 +94,7 @@ const PRIVACY: Record<"en" | "zh", Doc> = {
         "为了不用 cookie 也能统计每天的访客数，我们会用你的网络地址和浏览器，加上一段每天更换的随机值，算出一段短码保存下来。地址和浏览器本身不保存；当天的随机值删除后，这段短码就无法再追溯到你。同一个人两天来访，算两次。",
         "如果浏览器启用了“不跟踪”或“全球隐私控制”，产品统计（包括我们自己的计数）会关闭。若启用外部统计服务，它收到的是事件名称和语言，不含页面地址、交易明细或报错内容。",
         "信用卡申请链接另有点击记录，包括卡种、链接展示位置、时间、随机点击标记；已登录时还会记录会员编号。我们可能把点击标记传给发卡机构或推荐合作方，用于核对之后报告的审批或佣金。链接不会传送你的银行余额、交易或会员编号。点击不代表获批或付款。",
+        "部分卡在你获批后会付给我们推荐佣金。这些卡标有“合作”，在卡片列表里排在前面。佣金不会改变我们为任何一张卡算出的数字。",
       ] },
       { h: "银行连接保存在哪里", p: ["银行连接是一段加密令牌，加密后保存在我们的服务器上，只和你的账户绑定。"] },
       { h: "保存和删除", p: [

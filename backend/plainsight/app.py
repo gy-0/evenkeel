@@ -608,6 +608,8 @@ def card_terms(card_id: str):
                     # links land here the day a program accepts us); the issuer's plain site otherwise.
                     # Either way the click is counted through /api/cards/click — the pipe is the business.
                     "apply_url": cards.apply_url_for(c),
+                    # whether a reviewed offer pays a referral commission; the amount never leaves the server
+                    "partner": card_offers.commission_cents(c["id"]) > 0,
                     "confidence": c.get("confidence", "medium"),
                     # The curated fights this card is in — the detail page links them, and the crawler
                     # following those links is how the versus pages earn their place in the index.
@@ -638,7 +640,8 @@ def cards_match(req: CardMatchRequest, request: Request):
     interest_annual = int(round(balance_cents * cards.TYPICAL_APR_PCT / 100.0)) if balance_cents else 0
     out = cards.recommend_for_buckets(req.country, monthly, 0, clock.today(), profile,
                                       monthly_income_cents=income_cents, has_card=True,
-                                      interest_annual_cents=interest_annual, revolved_balance_cents=balance_cents)
+                                      interest_annual_cents=interest_annual, revolved_balance_cents=balance_cents,
+                                      commission=card_offers.commission_cents)
     if out is None:
         return error(422, "no_catalogue", "No card catalogue for that market yet.")
     # What the visitor declared is an estimate: months_observed is 0 and the rows say so.
@@ -898,8 +901,8 @@ if STATIC.exists():
             if best_bucket:
                 en_name = cards.BUCKET_NAMES[best_bucket]
                 zh_name = cards.BUCKET_NAMES_ZH[best_bucket]
-                title, desc = ((f"{zh_name}最划算的信用卡", f"按你的{zh_name}消费，哪张卡每年带回最多？用真实卡片的完整规则算，不收银行推荐费。") if zh_page else
-                               (f"Best credit card for {en_name}", f"Which card pays you most on {en_name}? Computed with every card's full rules — no placement fees, no sponsored order."))
+                title, desc = ((f"{zh_name}最划算的信用卡", f"按你的{zh_name}消费，哪张卡每年带回最多？用真实卡片的完整规则算，每张卡的年度净值一目了然。") if zh_page else
+                               (f"Best credit card for {en_name}", f"Which card pays you most on {en_name}? Computed with every card's full rules, each card's yearly net value side by side."))
             else:
                 title, desc = (("各类消费最划算的信用卡", "买菜、吃饭、加油、旅行……每一类消费，哪张卡最划算？用真实规则算出来。") if zh_page else
                                ("Best credit cards by spending category", "Groceries, dining, gas, travel — which card pays most for each, computed with the cards' full rules."))

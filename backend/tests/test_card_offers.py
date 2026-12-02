@@ -69,5 +69,21 @@ def test_no_subid_and_audit_without_urls(manifest, capsys):
     assert BASE not in report
 
 
+def test_commission_is_optional_whole_cents(manifest):
+    write(manifest)
+    assert offers.active()[CARD].commission_cents == 0 and offers.commission_cents(CARD) == 0
+    manifest.write_text(json.dumps({CARD: {'url': BASE, 'sub_id': 'subId1', 'commission_cents': 15000}}))
+    offers.active.cache_clear()
+    assert offers.commission_cents(CARD) == 15000
+    assert offers.commission_cents('chase-sapphire-preferred') == 0
+
+
+@pytest.mark.parametrize('bad', [-1, 1.5, '15000', True, None, 10_000_001])
+def test_commission_rejects_anything_but_whole_cents(manifest, bad):
+    manifest.write_text(json.dumps({CARD: {'url': BASE, 'sub_id': 'subId1', 'commission_cents': bad}}))
+    with pytest.raises(ValueError):
+        offers.load(manifest)
+
+
 def test_shipped_mapping_valid():
     offers.load(offers.MANIFEST)

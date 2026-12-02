@@ -42,7 +42,11 @@ def test_best_pages_are_pages_and_junk_buckets_are_404(client):
 def test_best_page_meta_is_honest_about_the_method(client):
     r = client.get("/cards/best/groceries")
     assert "Best credit card for groceries" in r.text
-    assert "no placement fees" in r.text.lower() or "placement" in r.text
+    assert "every card's full rules" in r.text or "every card&#x27;s full rules" in r.text or "every card&#39;s full rules" in r.text
+    # Partner cards can pay a referral commission and lead the list, so the meta never promises otherwise.
+    for claim in ("no placement fees", "no sponsored order"):
+        assert claim not in r.text.lower()
+    assert "不收银行推荐费" not in client.get("/zh/cards/best/groceries").text
 
 
 from pathlib import Path
