@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import MonthCloseExcerpt from "@/components/MonthCloseExcerpt";
 import {
   Check, ChevronDown, EyeOff, Loader2, Lock, ShieldCheck, Trash2, X,
@@ -21,6 +21,8 @@ import { isDark } from "@/theme";
 import { cn } from "@/lib/utils";
 
 const DEMO_IDS = ["maya", "diego", "priya", "sam"];
+// The scroll theater is its own chunk: the hero paints without it, and its stage carries a still poster until the shader starts.
+const LandingScene = lazy(() => import("@/components/LandingScene"));
 
 const direction = import.meta.env.VITE_BRAND_DIRECTION;
 const DIRECTION = direction === "nocturne" || direction === "spectrum" ? direction : "aurora";
@@ -107,7 +109,7 @@ export default function Welcome(p: {
       };
 
   return (
-    <div data-brand={DIRECTION} className={cn("brand-shell min-h-dvh overflow-x-hidden bg-background text-foreground", useDarkPalette && "dark", zh && "lang-zh")}>
+    <div data-brand={DIRECTION} className={cn("brand-shell min-h-dvh overflow-x-clip bg-background text-foreground", useDarkPalette && "dark", zh && "lang-zh")}>
       <header className="sticky top-0 z-50 border-b border-border/70 bg-background/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-4 px-5 sm:px-8">
           <a href={zh ? "/zh" : "/"} aria-label={BRAND}><Brand /></a>
@@ -206,6 +208,10 @@ export default function Welcome(p: {
             </div>
           </div>
         </section>
+
+        <Suspense fallback={<div className="h-[300svh]" aria-hidden="true" />}>
+          <LandingScene lang={lang} />
+        </Suspense>
 
         {/* Ask: the question a balance cannot answer. This is the front-end demo again, not a live API call. */}
         <section id="ask-demo" data-ask-stage className="ask-stage dark relative isolate scroll-mt-20 overflow-hidden text-white">

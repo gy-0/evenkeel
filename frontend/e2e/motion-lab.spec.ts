@@ -121,13 +121,16 @@ test.describe("motion lab", () => {
     await context.close();
   });
 
-  test("the scene engine stays out of the production bundle", () => {
+  test("the scene engine ships as one lazy chunk, never in the entry", () => {
+    // The landing now uses the theater, so it is in the build, but only as a chunk the landing imports on demand.
     const dir = new URL("../dist/assets/", import.meta.url);
     const hits = readdirSync(dir).filter((name) => {
       if (!name.endsWith(".js")) return false;
       return readFileSync(new URL(name, dir), "utf8").includes("ps-scene");
     });
-    expect(hits).toEqual([]);
+    expect(hits).toHaveLength(1);
+    const entry = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8");
+    expect(entry).not.toContain(hits[0]);
   });
 
   test("stays inside the standalone size and request budget", async () => {

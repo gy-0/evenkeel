@@ -248,6 +248,10 @@ void main() {
     c = actLeft(uv, t, bg);
   }
 
+  // Brand palette: one colour matrix carries the acts' teal → violet, gold → pink and blue → cyan,
+  // and the near-black green ground to navy, so the theater sits with the landing's ribbon and purple.
+  c = max(mat3(0.5686, 0.4927, 0.1593, 0.7596, -0.2936, 0.5998, -0.4126, 0.8524, 0.5316) * c, 0.0);
+
   float vig = 1.0 - 0.44 * smoothstep(0.38, 1.22, length(uv * vec2(0.90, 1.0)));
   c *= vig;
   c = c / (1.0 + c * 0.30);

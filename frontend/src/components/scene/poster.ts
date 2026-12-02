@@ -34,7 +34,12 @@ const C = {
   floor: [11, 25, 21],
 } satisfies Record<string, Rgb>;
 
-const rgb = (c: Rgb) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+// The same brand matrix the shader ends on (engine.ts), so the still frame and the live stage agree.
+const M = [[0.5686, 0.7596, -0.4126], [0.4927, -0.2936, 0.8524], [0.1593, 0.5998, 0.5316]];
+const rgb = (c: Rgb) => {
+  const [r, g, b] = M.map(row => Math.round(Math.min(255, Math.max(0, row[0] * c[0] + row[1] * c[1] + row[2] * c[2]))));
+  return `rgb(${r}, ${g}, ${b})`;
+};
 
 function frame(index: number, inner: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="presentation">
@@ -91,8 +96,7 @@ ${streams
 <path d="M0 706H1600" stroke="${rgb(C.paleMint)}" stroke-width="1.4" opacity="0.28"/>
 <g fill="${rgb(C.warmWhite)}" opacity="0.55">
 ${streams.map((_, i) => `<circle cx="${800 + (i - 3) * 24}" cy="${520 + i * 26}" r="${2.2 + (i % 3)}"/>`).join("")}
-</g>
-<text x="96" y="824" fill="${rgb(C.ink)}" opacity="0.34" font-family="ui-sans-serif, system-ui" font-size="20" letter-spacing="4">MONEY IN</text>`;
+</g>`;
 }
 
 function outflow(): string {
@@ -119,11 +123,7 @@ ${wedges
 ${[210, 300, 390, 480].map((r) => `<circle cx="800" cy="760" r="${r}" opacity="${0.5 - r / 1200}"/>`).join("")}
 </g>
 <ellipse cx="800" cy="760" rx="210" ry="54" fill="${rgb(C.mint)}" opacity="0.30" filter="url(#mist0)"/>
-<ellipse cx="800" cy="754" rx="76" ry="18" fill="${rgb(C.warmWhite)}" opacity="0.44" filter="url(#soft0)"/>
-<g fill="${rgb(C.ink)}" opacity="0.20" font-family="ui-sans-serif, system-ui" font-size="17">
-  <text x="118" y="772">RENT</text><text x="360" y="648">FOOD</text><text x="740" y="596">TRANSPORT</text><text x="1110" y="648">CARD</text><text x="1320" y="772">SAVE</text>
-</g>
-<text x="96" y="824" fill="${rgb(C.ink)}" opacity="0.34" font-family="ui-sans-serif, system-ui" font-size="20" letter-spacing="4">MONEY OUT</text>`;
+<ellipse cx="800" cy="754" rx="76" ry="18" fill="${rgb(C.warmWhite)}" opacity="0.44" filter="url(#soft0)"/>`;
 }
 
 function residual(): string {
@@ -143,8 +143,7 @@ ${Array.from({ length: 8 }, (_, i) => {
 <g opacity="0.55" stroke="${rgb(C.mintLight)}" stroke-width="1">
 ${Array.from({ length: 9 }, (_, i) => `<path d="M${96 + i * 56} 706 l-34 96" opacity="0.30"/>`).join("")}
 </g>
-<rect x="0" y="600" width="1600" height="106" fill="${rgb(C.greenDark)}" opacity="0.10"/>
-<text x="96" y="824" fill="${rgb(C.ink)}" opacity="0.34" font-family="ui-sans-serif, system-ui" font-size="20" letter-spacing="4">WHAT REMAINS</text>`;
+<rect x="0" y="600" width="1600" height="106" fill="${rgb(C.greenDark)}" opacity="0.10"/>`;
 }
 
 const FRAMES = [inflow, outflow, residual];

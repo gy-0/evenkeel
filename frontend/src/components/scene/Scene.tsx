@@ -26,18 +26,18 @@ export type SceneProps = {
 
 const CSS = `
 .ps-scene {
-  --ps-bg: var(--scene-bg, #070b0a);
-  --ps-ink: var(--scene-ink, #eef4f0);
-  --ps-dim: var(--scene-dim, rgba(238, 244, 240, 0.70));
-  --ps-line: var(--scene-line, rgba(238, 244, 240, 0.16));
-  --ps-accent: var(--scene-accent, #74e0b4);
-  --ps-edge: var(--scene-edge, rgba(2, 5, 4, 0.55));
-  --ps-bottom: var(--scene-bottom, rgba(3, 7, 6, 0.62));
-  --ps-scrim: var(--scene-scrim, rgba(3, 7, 6, 0.94));
-  --ps-scrim-mid: var(--scene-scrim-mid, rgba(3, 7, 6, 0.62));
-  --ps-clear: var(--scene-clear, rgba(3, 7, 6, 0));
-  --ps-ink-shadow: var(--scene-ink-shadow, rgba(3, 7, 6, 0.55));
-  --ps-rail-bg: var(--scene-rail-bg, rgba(7, 11, 10, 0.55));
+  --ps-bg: var(--scene-bg, #090a1a);
+  --ps-ink: var(--scene-ink, #eef0fa);
+  --ps-dim: var(--scene-dim, rgba(238, 240, 250, 0.72));
+  --ps-line: var(--scene-line, rgba(238, 240, 250, 0.16));
+  --ps-accent: var(--scene-accent, #b3a6ff);
+  --ps-edge: var(--scene-edge, rgba(3, 3, 12, 0.55));
+  --ps-bottom: var(--scene-bottom, rgba(4, 4, 14, 0.62));
+  --ps-scrim: var(--scene-scrim, rgba(4, 4, 14, 0.94));
+  --ps-scrim-mid: var(--scene-scrim-mid, rgba(4, 4, 14, 0.62));
+  --ps-clear: var(--scene-clear, rgba(4, 4, 14, 0));
+  --ps-ink-shadow: var(--scene-ink-shadow, rgba(4, 4, 14, 0.55));
+  --ps-rail-bg: var(--scene-rail-bg, rgba(9, 10, 26, 0.55));
   --ps-hover: var(--scene-hover, rgba(255, 255, 255, 0.06));
   --ps-active: var(--scene-active, rgba(255, 255, 255, 0.08));
   position: relative;

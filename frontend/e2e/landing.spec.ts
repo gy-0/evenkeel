@@ -84,7 +84,12 @@ test("desktop landing stays within its height budget", async ({ page }) => {
   for (const path of ["/", "/zh"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    const h = await page.evaluate(() => document.documentElement.scrollHeight);
+    // 2026-12-02: the scroll story is three viewports by design (one per act). It is measured on its own, held
+    // to exactly three screens, and left out of the budget so this check still catches growth everywhere else.
+    await page.getByTestId("landing-scene").locator(".ps-scene").waitFor({ state: "attached" });
+    const scene = await page.evaluate(() => document.querySelector(".ps-scene")!.getBoundingClientRect().height);
+    expect(scene).toBeLessThanOrEqual(3 * 900 + 1);
+    const h = await page.evaluate(() => document.documentElement.scrollHeight) - scene;
     // The ceiling follows the page's sections: the owner asked for the Ask demo back, and that section is
     // 615px at this width, taking "/" from 3,627 to 4,242. Re-based so this check keeps catching growth
     // instead of failing on the section we deliberately added.
