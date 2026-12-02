@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import NumberFlow from "@number-flow/react";
-import { motion } from "motion/react";
 import { Area, AreaChart, ReferenceLine, YAxis } from "recharts";
 import { ChevronDown } from "lucide-react";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
@@ -9,6 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { day, money, symbol } from "@/format";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
+import SlidingIndicator from "@/components/fx/SlidingIndicator";
 import { themeColor } from "@/theme";
 
 export const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "All"] as const;
@@ -98,11 +98,11 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
     <p className="mt-4 rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{zh ? "有一周的记录后，这里会出现走势线。" : "Your trend line appears after a week of history."}</p>
   );
   const ranges = series.length > 7 && (
-    <div className="mt-3 inline-flex gap-0.5 rounded-full bg-muted p-1" role="group" aria-label={zh ? "时间范围" : "Range"}>
+    <div className="relative mt-3 inline-flex gap-0.5 rounded-full bg-muted p-1" role="group" aria-label={zh ? "时间范围" : "Range"}>
+      <SlidingIndicator active={range} className="rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" />
       {RANGES.map((r) => (
-        <button key={r} type="button" aria-pressed={range === r} onClick={() => { setRange(r); setScrub(null); }}
+        <button key={r} type="button" data-indicator={r} aria-pressed={range === r} onClick={() => { setRange(r); setScrub(null); }}
           className={cn("relative h-7 rounded-full px-3 text-xs font-medium transition-colors", range === r ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
-          {range === r && <motion.span layoutId={`${id}-range`} className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
           <span className="relative">{r}</span>
         </button>
       ))}

@@ -87,11 +87,14 @@ test.describe("phone", () => {
 
   test("the tab bar's pill follows the current page", async ({ page }) => {
     await page.goto("/?demo=maya&design=next");
-    const tabs = page.getByRole("navigation", { name: "Sections" });
+    const tabs = page.getByRole("navigation", { name: "Sections", exact: true });
     await tabs.getByRole("button", { name: "Money" }).click();
     await expect(tabs.getByRole("button", { name: "Money" })).toHaveAttribute("aria-current", "page");
-    await expect(tabs.getByRole("button", { name: "Money" }).locator("span[aria-hidden]")).toHaveCount(1);
-    await expect(tabs.getByRole("button", { name: "Today" }).locator("span[aria-hidden]")).toHaveCount(0);
+    // one pill for the whole bar (it slides between tabs); it settles over Money's icon, not Today's
+    const pill = tabs.getByTestId("sliding-indicator");
+    await expect(pill).toHaveCount(1);
+    const money = (await tabs.locator('[data-indicator="money"]').boundingBox())!;
+    await expect.poll(async () => Math.round(Math.abs((await pill.boundingBox())!.x - money.x))).toBe(0);
   });
 
   test("transactions (next): days are cards and the totals fit on a phone", async ({ page }) => {
@@ -163,9 +166,9 @@ test.describe("phone, tab bar and sheets", () => {
 
   test("the selected pill wraps the icon and never touches the label; every label sits on one line", async ({ page }) => {
     await page.goto("/?demo=maya&tab=plan/credit&design=next");
-    const nav = page.getByRole("navigation", { name: "Sections" });
+    const nav = page.getByRole("navigation", { name: "Sections", exact: true });
     const plan = nav.getByRole("button", { name: "Plan", exact: true });
-    const pill = (await plan.locator("span[aria-hidden]").boundingBox())!;
+    const pill = (await nav.getByTestId("sliding-indicator").boundingBox())!;
     const icon = (await plan.locator("svg").boundingBox())!;
     const label = (await plan.getByText("Plan", { exact: true }).boundingBox())!;
     expect(pill.y).toBeLessThanOrEqual(icon.y);

@@ -42,7 +42,7 @@ Dependencies only point down this list. Everything is integer cents; no module c
 | `i18n.ts` · `copy.ts` | the interface language; the landing page's copy |
 | `cardlib.ts` | the card-terms wire shape and the bilingual bucket/tier labels every card surface shares — detail and versus never drift apart on what a tier is called |
 | `brand.ts` | the product's name, site and contact, and the stored default member name (ADR-016) |
-| `theme.ts` · `index.css` · `lib/motion.ts` | light, dark or system and concrete theme colours; the one design (ink and paper) and its tokens; the named easing curves |
+| `theme.ts` · `index.css` · `lib/motion.ts` · `lib/viewTransition.ts` | light, dark or system and concrete theme colours; the one design (ink and paper) and its tokens; the named easing curves and move durations; a row growing into its details panel and back (View Transitions, plain update where missing) |
 | `safe.ts` · `plus.ts` · `notify.ts` · `cards.ts` | a visitor's own tax and cushion settings; the way to Plus checkout; one-off confirmations (Sonner); the visitor's declared credit profile for card picks |
 | `lib/utils.ts` | `cn()`, the class-name joiner shadcn components use |
 

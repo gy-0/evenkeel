@@ -38,7 +38,10 @@ test("the receipt adds up: money in, minus each line out, is what was kept", asy
 
 test("in a month's first three days the receipt is last month's; later it is this month's, so far", async ({ page }) => {
   const early = await openMonths(page, 3);
-  await expect(page.getByRole("button", { pressed: true }).filter({ hasText: /\d{4}/ })).not.toContainText("so far");
+  // the picker shows short month names; the full name (and "so far" for the running month) is its accessible name
+  const picked = page.getByRole("group", { name: "Select month" }).getByRole("button", { pressed: true });
+  await expect(picked).toHaveAccessibleName(/\d{4}/);
+  await expect(picked).not.toHaveAccessibleName(/so far/);
   await expect(page.getByTestId("month-receipt")).toHaveAttribute("aria-label", new RegExp(monthName(early.review.months[1].month)));
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await openMonths(page, 15);

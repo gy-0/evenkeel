@@ -728,7 +728,7 @@ export default function App() {
             bills={<Bills d={data} hidden={hiddenNow} onToggle={toggleHidden} initialOpenKey={openRecurring} onCloseOpen={() => setOpenRecurring(null)} />}
             months={<Review key={closeScope} place={closePlace} d={data} onLedger={(month) => showTransactions({ month })} onAsk={askAbout} onAccount={openAccountId} onRecurring={openRecurringKey} onCategory={(cat) => showTransactions({ category: cat })}
               onSearchTxn={(q) => showTransactions({ query: q })} />} />}
-          {tab === "plan" && <Plan pane={planPane} onPane={setPlanPane} d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
+          {tab === "plan" && <Plan pane={planPane} onPane={(p) => startTransition(() => setPlanPane(p))} d={data} safe={safe} settings={safeSettings} onSettings={updateSafe} view={planView} onView={(v) => navigate(`plan/${v}`)}
             onGoal={addGoal} onRemoveGoal={removeGoal} onAsk={askAbout} onTab={navigate} onRecurring={openRecurringKey}
             cardProfile={cardProfileOf(data)} profileKey={profileTick} onCardProfile={updateCardProfile}
             planner={<Planner d={data} onAsk={askAbout} />} />}

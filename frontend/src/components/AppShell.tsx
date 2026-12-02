@@ -1,5 +1,5 @@
 import { BRAND } from "@/brand";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
@@ -8,6 +8,7 @@ import { getAppLang, useAppLang, useLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import SlidingIndicator from "@/components/fx/SlidingIndicator";
 import { useScrollFade } from "@/useScrollFade";
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 import { Brand } from "./Brand";
@@ -212,13 +213,13 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
 
       {/* Mobile tab bar: Today, Money, the Ask orb in the middle, Plan, Me. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Sections">
+        <SlidingIndicator active={inMe ? "settings" : (["home", "money", "plan"] as string[]).includes(tab) ? tab : null} className="rounded-full bg-[var(--acc-soft)]" />
         {(() => {
           const render = (id: Dest, label: string, Icon: LucideIcon, onClick: () => void, on: boolean) => (
             <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}
               className={cn("relative flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors", "gap-1",
                 on ? cn("text-foreground") : "text-muted-foreground")}>
-              <span className={cn("relative grid place-items-center", "h-8 w-16")}>
-                {on && <motion.span layoutId="tabbar-pill" aria-hidden="true" className="absolute inset-0 rounded-full bg-[var(--acc-soft)]" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />}
+              <span data-indicator={id} className={cn("relative grid place-items-center", "h-8 w-16")}>
                 <Icon className={cn("relative size-5", on && "text-[var(--acc-ink)]")} strokeWidth={on ? 2.2 : 1.8} />
               </span>
               <span className="relative max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
@@ -295,14 +296,14 @@ export function SubNav<T extends string>({ label, items, value, onChange }: { la
   }, [picked, reduce, ref]);
   return (
     <nav ref={ref} aria-label={label} className={cn("-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden", fadeClass)}>
-      <ul className="inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
+      <ul className="relative inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
+        <SlidingIndicator active={picked} className="rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" />
         {items.map((it) => {
           const on = it.id === picked;
           const full = zh ? it.zh : it.label, short = (zh ? it.shortZh : it.short) ?? full;
           return (
             <li key={it.id} className="relative">
-              {on && <motion.span layoutId={reduce ? undefined : `subnav-${label}`} className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-              <button onClick={() => { setPicked(it.id); onChange(it.id); }} aria-current={on ? "page" : undefined}
+              <button data-indicator={it.id} onClick={() => { setPicked(it.id); onChange(it.id); }} aria-current={on ? "page" : undefined}
                 className={cn("relative flex h-11 sm:h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span>
               </button>

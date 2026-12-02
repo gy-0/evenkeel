@@ -12,7 +12,7 @@ import CreditHealth from "@/components/CreditHealth";
 import { PLAN_VIEWS, PageHeader, PageHeaderOverride, SubNav, type PlanView, type Tab } from "@/components/AppShell";
 import { LifeSandbox } from "@/pages/Planner";
 import Goals from "@/components/Goals";
-import PaneTabs from "@/components/PaneTabs";
+import PaneTabs, { PanePanel } from "@/components/PaneTabs";
 import { setAsideParts } from "@/components/Today";
 import { Odometer } from "@/components/motion";
 import { day, money } from "@/format";
@@ -69,10 +69,15 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
     <PaneTabs label={zh ? `${item.zh}的部分` : `${item.label} sections`} testId="plan-panes" value={pane} onChange={setPane}
       panes={PLAN_PANES[view].map((p) => ({ id: p.id, label: zh ? p.zh : p.en, badge: badges[p.id] ?? null }))} />
   );
-  const panel = (id: string, body: React.ReactNode) => pane === id && <div role="tabpanel" id={`pane-${id}`} aria-labelledby={`tab-${id}`}>{body}</div>;
+  const panel = (id: string, body: React.ReactNode) => pane === id && body;
+  const order = PLAN_PANES[view].map((p) => p.id);
   return (
     <div>
       <SubNav label={zh ? "规划的分类" : "Plan sections"} items={PLAN_VIEWS} value={view} onChange={onView} />
+      {/* The segmented control already names the view: its heading is for screen readers, so the tab row
+          sits right under it instead of a second, larger copy of the same words. */}
+      <PageHeaderOverride.Provider value={{ kicker, title: zh ? item.zh : item.label }}>
+      <PanePanel value={view} order={PLAN_VIEWS.map((v) => v.id)} labelled={false}>
       {view === "now" && (
         <>
           {/* The answer-first landing: the year's impact is the hero, the ranked moves are the substance,
@@ -82,6 +87,7 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
             description={zh ? "按一年能省下或多赚的钱排序，全部来自你的真实余额、利率和账单。点开任意一条，看它背后的数字。"
               : "Ranked by what each is worth in a year, using only your real balances, rates and bills. Open one to see the numbers behind it."} />
           {tabs}
+          <PanePanel value={pane} order={order}>
           {panel("moves", <>
             <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />
             {!d.review?.actions?.items.length && <p className="mb-8 text-sm text-muted-foreground">{zh ? "暂时没有值得做的调整。" : "No moves worth making right now."}</p>}
@@ -90,6 +96,7 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
             <CardMoments d={d} zh={zh} />
             <CardPicks d={d} zh={zh} cardProfile={cardProfile} profileKey={profileKey} onCardProfile={onCardProfile} />
           </>)}
+          </PanePanel>
         </>
       )}
       {view === "track" && (
@@ -99,9 +106,11 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
           <PageHeader kicker={kicker} title={zh ? item.zh : item.label}
             description={zh ? "目标进度和信用体检——这个月做得怎么样，一眼两清。" : "Goals and credit — the month's report card at a glance."} />
           {tabs}
+          <PanePanel value={pane} order={order}>
           {panel("goals", <Goals className="max-w-2xl" goals={d.goals ?? []} suggestions={suggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal}
             onAsk={() => onAsk(zh ? "帮我给外出吃饭设一个每月上限" : "Help me set a monthly cap for eating out")} />)}
           {panel("credit", <CreditHealth d={d} zh={zh} onAsk={onAsk} />)}
+          </PanePanel>
         </>
       )}
       {view === "whatif" && !planningAvailable(d) && <p className="py-5 text-sm text-muted-foreground">{zh ? "账户余额不全，暂时无法模拟现金规划。" : "Cash simulations need complete balances; some aren't available yet."}</p>}
@@ -114,6 +123,7 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
             description={zh ? "把一个人生决定摊开 24 个月看：换房、买车、休假、涨薪；再看看债怎么还最省。基于你真实的收支，不是拍脑袋的假设。"
               : "A life decision stretched over 24 months — the move, the car, the sabbatical — then the fastest way out of debt. Built on your real income and spending, not guesses."} />
           {tabs}
+          <PanePanel value={pane} order={order}>
           {panel("sandbox", <WhatIf d={d} onAsk={onAsk} zh={zh} />)}
           {panel("debt", <PageHeaderOverride.Provider value={{ kicker, title: zh ? "还债与闲钱" : "Debt & idle cash",
               description: zh ? "闲在支票账户里的钱放到哪里更值，先还哪笔债最省利息。" : "Where idle checking cash earns more, and which debt to pay first to save the most interest." }}>
@@ -126,8 +136,11 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
             </p>
             <CushionTaxes d={d} safe={safe} settings={settings} onSettings={onSettings} zh={zh} />
           </div>)}
+          </PanePanel>
         </>
       )}
+      </PanePanel>
+      </PageHeaderOverride.Provider>
     </div>
   );
 }

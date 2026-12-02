@@ -10,7 +10,8 @@ import FlowCompare from "@/components/FlowCompare";
 import MonthlyCloseStudio from "@/components/MonthlyCloseStudio";
 import MonthReceipt from "@/components/MonthReceipt";
 import MerchantLogo from "@/components/MerchantLogo";
-import PaneTabs from "@/components/PaneTabs";
+import PaneTabs, { PanePanel } from "@/components/PaneTabs";
+import SlidingIndicator from "@/components/fx/SlidingIndicator";
 import ShareCardDialog from "@/components/ShareCardDialog";
 import SpendingCard from "@/components/SpendingCard";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,25 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
     ...active.movers_down.map((m) => ({ ...m, up: false })),
   ];
 
+  const monthPicker = (
+    <div ref={monthFade.ref} className={cn("relative -mx-1 flex gap-0.5 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", monthFade.fadeClass)} role="group" aria-label={zh ? "选择月份" : "Select month"}>
+      <SlidingIndicator active={months[selected]?.month ?? null} className="rounded-md bg-muted" />
+      {months.map((m, idx) => {
+        const on = idx === selected;
+        const short = new Date(`${m.month}-15T12:00:00`).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "short" });
+        return (
+          <button key={m.month} type="button" data-indicator={m.month} aria-pressed={on} onClick={() => setPeriod(m.month)}
+            aria-label={month(m.month, false) + (m.partial ? (zh ? "，进行中" : ", so far") : "")}
+            className={cn("relative inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium tnum transition-colors",
+              on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            {short}
+            {m.partial && <span aria-hidden className="ml-1 size-1 rounded-full bg-current opacity-60" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -110,32 +130,15 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
         description={zh ? "核对各账户的月度流水，再查看开支变化。" : "Check the month’s ledger, then look at what changed in your spending."}
       />
 
-      {/* Month chips */}
-      <div ref={monthFade.ref} className={cn("-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden", monthFade.fadeClass)} role="group" aria-label={zh ? "选择月份" : "Select month"}>
-        {months.map((m, idx) => (
-          <button
-            key={m.month}
-            type="button"
-            aria-pressed={idx === selected}
-            onClick={() => setPeriod(m.month)}
-            className={cn(
-              "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition-colors sm:h-9",
-              idx === selected
-                ? "border-transparent bg-foreground text-background"
-                : "border-border bg-card text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {month(m.month, false)}
-            {m.partial && <span className="text-[11px] font-normal opacity-70">{zh ? "进行中" : "so far"}</span>}
-          </button>
-        ))}
-      </div>
+      {/* Months: a compact picker on the tab row (its own short row on a phone), not a third band of pills */}
+      <div className="-mb-5 sm:hidden">{monthPicker}</div>
 
-      <PaneTabs label={zh ? "月度简报的部分" : "Monthly brief sections"} testId="month-panes" value={pane} onChange={setPane}
+      <PaneTabs label={zh ? "月度简报的部分" : "Monthly brief sections"} testId="month-panes" value={pane} onChange={setPane} trailing={monthPicker}
         panes={PANES.map((p) => ({ id: p, label: zh ? PANE_LABEL[p][1] : PANE_LABEL[p][0],
           badge: p === "leaks" && leaks.total_yearly_cents > 0 ? `${money(leaks.total_yearly_cents, cur)}${zh ? "/年" : "/yr"}` : p === "changes" && movers.length ? String(movers.length) : null }))} />
 
-      {pane === "overview" && <div role="tabpanel" id="pane-overview" aria-labelledby="tab-overview" className="space-y-8">
+      <PanePanel value={pane} order={PANES}>
+      {pane === "overview" && <div className="space-y-8">
       {/* The month as a receipt, and beside it the shape of where the money went */}
       <section aria-label={zh ? `${monthName}概览` : `${monthName} at a glance`} className="grid items-start gap-8 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-12">
         <MonthReceipt m={active} cur={cur} zh={zh} asOf={d.as_of} leaksYearly={rev.leaks.total_yearly_cents} />
@@ -195,7 +198,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       </section>
       </div>}
 
-      {pane === "leaks" && <div role="tabpanel" id="pane-leaks" aria-labelledby="tab-leaks">
+      {pane === "leaks" && <div>
       {/* Silent leaks */}
       <section className="surface overflow-hidden">
         <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-6">
@@ -262,7 +265,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       </section>
       </div>}
 
-      {pane === "changes" && <div role="tabpanel" id="pane-changes" aria-labelledby="tab-changes" className="space-y-8">
+      {pane === "changes" && <div className="space-y-8">
       <SpendingCard d={d} onCategory={onCategory} />
       {/* Category swings and the largest charges */}
       <div className="grid gap-8 lg:grid-cols-2">
@@ -326,10 +329,11 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       </div>
       </div>}
 
-      {pane === "close" && <div role="tabpanel" id="pane-close" aria-labelledby="tab-close">
+      {pane === "close" && <div>
         <h2 id="close-worksheet" className="sr-only">{zh ? "对账明细" : "Ledger worksheet"}</h2>
         {studio}
       </div>}
+      </PanePanel>
       <ShareCardDialog open={shareOpen} onOpenChange={setShareOpen} d={d} brief={active} />
     </div>
   );

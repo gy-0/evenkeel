@@ -1,7 +1,7 @@
 import { bankTotals, coverage, coverageText, hasBalance, missingBalance, txnAmount } from "@/lib/balanceCoverage";
 import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, YAxis } from "recharts";
 import { ChevronRight, Globe } from "lucide-react";
 import type { Account, Overview, Txn } from "@/api";
@@ -15,6 +15,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 import { useSheetSide } from "@/components/Today";
 import TxnSheet from "@/components/TxnSheet";
+import { morph, sheetEl } from "@/lib/viewTransition";
 import { AnimatePresence, motion } from "motion/react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { catName, day, money } from "@/format";
@@ -283,6 +284,8 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
   const [armed, setArmed] = useState(false);
   useEffect(() => { setArmed(false); }, [a?.id]);
   const [txn, setTxn] = useState<Txn | null>(null);
+  // The row that was opened: the details grow out of it and shrink back into it.
+  const rowEl = useRef<HTMLElement | null>(null);
   // On a phone the account comes up as a drawer: pull it down to go back.
   const BS = useBottomSheet(useSheetSide() === "bottom");
   if (!a) return <BS.Root open={false} onOpenChange={() => onClose()}><BS.Content side="right" /></BS.Root>;
@@ -382,11 +385,11 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
               <ul className="divide-y">
                 {txns.map((t) => (
                   <li key={t.id}>
-                    <button type="button" onClick={() => setTxn(t)} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
+                    <button type="button" onClick={(e) => { const row = e.currentTarget; rowEl.current = row; morph(row, () => setTxn(t), sheetEl, "open"); }} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
                       className="press -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-muted/50">
-                    <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="sm" />
-                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{txnName(t, zh)}</p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {catName(t.category_name, zh)}</p></div>
-                    <span className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-positive")}>{txnAmount(t,d,zh)}</span>
+                    <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="sm" /></span>
+                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium"><span data-vt="title">{txnName(t, zh)}</span></p><p className="text-xs text-muted-foreground">{day(t.date, false)} · {catName(t.category_name, zh)}</p></div>
+                    <span data-vt="amount" className={cn("tnum text-sm font-medium", t.amount_cents > 0 && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT" && t.subcategory !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" && "text-positive")}>{txnAmount(t,d,zh)}</span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
                     </button>
                   </li>
@@ -397,7 +400,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
         </div>
       </BS.Content>
     </BS.Root>
-    <TxnSheet t={txn} d={d} onClose={() => setTxn(null)} onSignUp={() => setTxn(null)}
+    <TxnSheet t={txn} d={d} onClose={() => morph(sheetEl(), () => setTxn(null), () => rowEl.current?.isConnected ? rowEl.current : null, "close")} onSignUp={() => setTxn(null)}
       onSearch={(q) => { setTxn(null); if (onSearch) { onClose(); onSearch(q); } }} />
     </>
   );

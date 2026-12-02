@@ -1,6 +1,7 @@
 import type { Overview } from "@/api";
 import { MONEY_VIEWS, PageHeaderOverride, SubNav, type MoneyView } from "@/components/AppShell";
 import { useLang } from "@/i18n";
+import { PanePanel } from "@/components/PaneTabs";
 
 /**
  * Money: where it is and where it went. Accounts (with net worth over time), transactions, bills and
@@ -21,10 +22,12 @@ export default function Money({ d, view, onView, accounts, transactions, bills, 
       <PageHeaderOverride.Provider value={{
         kicker: zh ? "钱" : "Money", title: view === "months" ? undefined : zh ? item.zh : item.label, description: description[view],
       }}>
-        {view === "accounts" && accounts}
-        {view === "transactions" && transactions}
-        {view === "bills" && bills}
-        {view === "months" && months}
+        <PanePanel value={view} order={MONEY_VIEWS.map((v) => v.id)} labelled={false}>
+          {view === "accounts" && accounts}
+          {view === "transactions" && transactions}
+          {view === "bills" && bills}
+          {view === "months" && months}
+        </PanePanel>
       </PageHeaderOverride.Provider>
     </div>
   );

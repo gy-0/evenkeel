@@ -118,7 +118,7 @@
   --sidebar-border: oklch(0.25 0 0 / 0.09);
   --sidebar-ring: oklch(0.205 0 0 / 0.45);
   --font-num: 'Geist Variable', var(--font-sans);
-  --ease-out: cubic-bezier(.25, 1, .5, 1);
+  --ease-out: cubic-bezier(.32, .72, 0, 1);
   --motion-fast: 140ms;
   --motion-base: 260ms;
   --motion-slow: 680ms;
@@ -742,3 +742,27 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
 .ask-verdict { color: #7fe3c4; }
 /* "Should I?" is the one warm word on the navy stage: a solid amber, no gradient, no drift. */
 .ask-should { color: #ffc76b; }
+
+/* Card continuity (lib/viewTransition.ts): a transaction row grows into its details panel and back.
+   The moving box is opaque and grows its corners; pointer input passes through to the real page. */
+::view-transition { pointer-events: none; }
+html[data-morph]::view-transition-group(*) { animation-duration: var(--morph-d); animation-timing-function: var(--ease-out); }
+html[data-morph]::view-transition-old(root), html[data-morph]::view-transition-new(root) { animation-duration: var(--morph-d); }
+html[data-morph="open"]::view-transition-image-pair(vt-card), html[data-morph="close"]::view-transition-image-pair(vt-card) {
+  background: var(--morph-bg); overflow: clip; animation: morph-radius var(--morph-d) var(--ease-out) both; }
+@keyframes morph-radius { from { border-radius: var(--morph-r0); } to { border-radius: var(--morph-r1); } }
+/* what only the start has leaves in the first 30%; what only the end has arrives after half the move */
+html[data-morph]::view-transition-old(vt-card) { animation: morph-out calc(var(--morph-d) * .3) linear both; }
+html[data-morph]::view-transition-new(vt-card) { animation: morph-in calc(var(--morph-d) * .45) linear calc(var(--morph-d) * .5) both; }
+@keyframes morph-out { to { opacity: 0; } }
+@keyframes morph-in { from { opacity: 0; } }
+/* the logo, title and amount are one image scaled by height from the left, never two cross-faded:
+   opening keeps the large end image, closing the large start image */
+html[data-morph]::view-transition-old(vt-logo), html[data-morph]::view-transition-new(vt-logo),
+html[data-morph]::view-transition-old(vt-title), html[data-morph]::view-transition-new(vt-title),
+html[data-morph]::view-transition-old(vt-amount), html[data-morph]::view-transition-new(vt-amount) {
+  animation: none; mix-blend-mode: normal; height: 100%; width: auto; object-fit: contain; object-position: left center; }
+html[data-morph="open"]::view-transition-old(vt-logo), html[data-morph="open"]::view-transition-old(vt-title), html[data-morph="open"]::view-transition-old(vt-amount),
+html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]::view-transition-new(vt-title), html[data-morph="close"]::view-transition-new(vt-amount) { display: none; }
+/* the panel that grew out of its row does not also slide in on its own */
+[data-morphed] { animation: none !important; }

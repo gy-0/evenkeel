@@ -1,5 +1,5 @@
 import { txnAmount, txnCurrency } from "@/lib/balanceCoverage";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useScrollFade } from "@/useScrollFade";
 import { CalendarDays, Search, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { catName, day, money, month } from "@/format";
+import { morph, sheetEl } from "@/lib/viewTransition";
 import TxnSheet from "@/components/TxnSheet";
 import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -83,6 +84,8 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
   const { zh, L } = useLang();
   const chipFade = useScrollFade<HTMLDivElement>();
   const [editingId, setEditingId] = useState<string | null>(null);
+  // The row that was opened: the details grow out of it and shrink back into it.
+  const rowEl = useRef<HTMLElement | null>(null);
   const review = useTransactionReview(d, onReview);
   const rowKey = (t: Txn) => review.key(t) ?? JSON.stringify([t.account_id, t.id]);
   const editing = d.transactions.find(t => editingId ? rowKey(t) === editingId : t.id === initialTxnId && (!initialAccount || t.account_id === initialAccount)) ?? null;
@@ -370,14 +373,14 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
                   const neutral = isNeutral(t);
                   return (
                     <li key={rowKey(t)} className="transition-colors hover:bg-muted/40">
-                      <button type="button" onClick={() => { review.clearError(); setEditingId(rowKey(t)); }} aria-describedby={`source-${encodeURIComponent(rowKey(t))}`} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
+                      <button type="button" onClick={(e) => { const row = e.currentTarget; rowEl.current = row; morph(row, () => { review.clearError(); setEditingId(rowKey(t)); }, sheetEl, "open"); }} aria-describedby={`source-${encodeURIComponent(rowKey(t))}`} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
                         className={cn("flex w-full items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", "px-4 active:bg-muted/60")}>
-                        <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} />
+                        <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} /></span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium"><span>{txnName(t, zh)}</span>{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
+                          <span className="block truncate text-sm font-medium"><span data-vt="title">{txnName(t, zh)}</span>{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
                           <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground"><span className="sm:hidden">{mobileAcctLabel(t.account_name, sources.get(t.account_id)?.label) || L("Account unavailable", "账户未知")}</span><span className="hidden sm:inline">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · <CategoryIcon category={t.category} className="-mt-0.5 mr-1 inline size-3" />{catName(t.category_name, zh)}</span>{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
-                        <span className={cn("tnum shrink-0 text-sm font-semibold", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</span>
+                        <span data-vt="amount" className={cn("tnum shrink-0 text-sm font-semibold", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</span>
                       </button>
                     </li>
                   );
@@ -392,7 +395,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
         <Button size="sm" variant="outline" disabled={review.busy} onClick={() => review.toggle(editing)}>{review.busy ? L("Saving…", "保存中…") : review.reviewed(editing) ? L("Mark unreviewed", "标为未核对") : L("Mark reviewed", "标为已核对")}</Button>
         {editing.pending && <p className="text-xs text-muted-foreground">{L("When this posts, it will need review again.", "入账后需重新核对。")}</p>}
         {review.failed && <p role="alert" className="text-xs">{L("Couldn’t save the review. Refresh and try again.", "未能保存核对记录，请刷新后重试。")}</p>}
-      </div>} t={editing} d={d} onClose={() => { setEditingId(null); onCloseTxn?.(); }} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} onAsk={onAsk}
+      </div>} t={editing} d={d} onClose={() => morph(sheetEl(), () => { setEditingId(null); onCloseTxn?.(); }, () => rowEl.current?.isConnected ? rowEl.current : null, "close")} onEdit={onEdit} onRule={onRule} onSignUp={onSignUp} onAsk={onAsk}
         onSearch={(text) => { setOnlyUnreviewed(false); setQ(text); setBank(ALL); setCat(ALL); setAcct(ALL); setKind("all"); setTf("all"); setLimit(60); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
     </div>
   );

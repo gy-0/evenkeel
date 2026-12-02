@@ -94,7 +94,7 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
 
   return (
     <BS.Root open={!!t} onOpenChange={(o) => !o && onClose()}>
-      <Content {...(BS.drawer ? {} : { side: "right" as const })}
+      <Content {...(BS.drawer ? {} : { side: "right" as const })} data-vt-sheet=""
         className={cn("bg-background motion-reduce:animate-none! motion-reduce:transition-none!", !BS.drawer && "w-full gap-0 overflow-y-auto p-0 data-[side=right]:sm:max-w-[460px]")}
         onOpenAutoFocus={e => {
           opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -109,12 +109,12 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
               <div ref={heading} tabIndex={-1} style={{ outline: "none" }}>
                 <BS.Description className="mb-3 text-xs font-medium">{L("Transaction details", "交易明细")}</BS.Description>
                 <div className="flex items-center gap-3">
-                  <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="lg" />
-                  <BS.Title className="min-w-0 break-words text-xl font-medium leading-tight">{shown}</BS.Title>
+                  <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="lg" /></span>
+                  <BS.Title className="min-w-0 break-words text-xl font-medium leading-tight"><span data-vt="title">{shown}</span></BS.Title>
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap items-baseline gap-x-2">
-                <p className={cn(cur ? "figure text-[clamp(36px,13vw,62px)]" : "text-2xl font-medium", "max-w-full break-words leading-none tabular-nums", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</p>
+                <p data-vt="amount" className={cn(cur ? "figure text-[clamp(36px,13vw,62px)]" : "text-2xl font-medium", "max-w-full break-words leading-none tabular-nums", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</p>
                 {cur && <span className="text-sm text-muted-foreground">{cur}</span>}
               </div>
               <div className="mb-5 mt-2 flex flex-wrap items-center gap-x-2 text-sm tabular-nums">
