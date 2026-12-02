@@ -8,6 +8,8 @@ import { LedgerExport } from "@/components/LedgerExport";
 import FlowCompare from "@/components/FlowCompare";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
+import CategoryIcon from "@/components/CategoryIcon";
+import SpendCalendar from "@/components/SpendCalendar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -134,6 +136,23 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
   }, [d, q, cat, acct, bank, sources, zh, kind, tf, startDate, endDate]);
 
   const rows = onlyUnreviewed && review.enabled ? matches.filter(t => !review.reviewed(t)) : matches;
+
+  // A calendar tap jumps to that day. If filters hide the day, clear them; if it sits past "Show more", show through it.
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
+  const pickDay = (date: string) => {
+    if (!rows.some(t => t.date === date)) clearFilters();
+    setJumpTo(date);
+  };
+  useEffect(() => {
+    if (!jumpTo) return;
+    const idx = rows.findIndex(t => t.date === jumpTo);
+    if (idx < 0) return;
+    const through = idx + rows.filter(t => t.date === jumpTo).length;
+    if (through > limit) { setLimit(through + 20); return; }
+    const el = document.getElementById(`day-${jumpTo}`);
+    el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    (el?.querySelector("li button") as HTMLElement | null)?.focus({ preventScroll: true });
+  }, [jumpTo, rows, limit]);
 
   const groups: [string, Txn[]][] = [];
   for (const t of rows.slice(0, limit)) {
@@ -311,6 +330,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
       </div>
       {mixedCurrencies && <p className="mb-4 text-sm text-muted-foreground">{L("Totals are hidden for results in multiple currencies.", "结果包含多种币种，不合并计算总额。")}</p>}
       {rows.length > 0 && !netCur && !mixedCurrencies && <p className="text-sm text-muted-foreground">{L("Currency unknown; totals unavailable.", "币种未知，无法合计。")}</p>}
+      {d.transactions.length > 0 && <SpendCalendar d={d} zh={zh} neutral={isNeutral} onPick={pickDay} picked={jumpTo} />}
       {rows.length > 0 && netCur && !mixedCurrencies && (
         <div className="mb-5 border-y border-border/70 py-2.5" aria-live="polite" data-testid="txn-summary">
           <FlowCompare inCents={stats.earned} outCents={Math.abs(stats.spent)} currency={netCur} />
@@ -328,7 +348,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
           const dayCur = ts.every(t => txnCurrency(t, d) === firstCur) ? firstCur : null;
           const dayTotal = dayCur ? ts.reduce((sum, t) => sum + t.amount_cents, 0) : null;
           return (
-            <section key={date} className={undefined}>
+            <section key={date} id={`day-${date}`} className="scroll-mt-28 lg:scroll-mt-4">
               <h3 className={"sticky top-14 z-10 -mx-1 flex items-baseline justify-between bg-background/90 px-2 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-[top] duration-300 lg:top-0 [body:has(header[data-hidden])_&]:top-0"}>
                 <span className="font-semibold text-foreground">{dayLabel(date)}</span>
                 {dayTotal !== null && dayCur && rows[limit]?.date !== date && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
@@ -343,7 +363,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
                         <MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{txnName(t, zh)}{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
-                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground"><span className="sm:hidden">{mobileAcctLabel(t.account_name, sources.get(t.account_id)?.label) || L("Account unavailable", "账户未知")}</span><span className="hidden sm:inline">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · {catName(t.category_name, zh)}</span>{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
+                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground"><span className="sm:hidden">{mobileAcctLabel(t.account_name, sources.get(t.account_id)?.label) || L("Account unavailable", "账户未知")}</span><span className="hidden sm:inline">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · <CategoryIcon category={t.category} className="-mt-0.5 mr-1 inline size-3" />{catName(t.category_name, zh)}</span>{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
                         </span>
                         <span className={cn("tnum shrink-0 text-sm font-semibold", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</span>
                       </button>
