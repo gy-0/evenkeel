@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plainsight in blue</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Inter+Tight:wght@200;300;400&display=swap">
+<style>
+/* Layout: three phones on a pale sky, each phone one job — Today (all your money), the month, the card. One world, light only. */
+:root {
+  color-scheme: light;
+  --sky: #eef2f9;          /* page: cool, faintly blue */
+  --paper: #ffffff;        /* phone surface */
+  --mist: #f4f7fc;         /* inset panels */
+  --ink: #111827;          /* figures and titles */
+  --slate: #6b7385;        /* captions */
+  --hair: #e6ebf3;         /* rules */
+  --blue: #3c6ff0;         /* the one accent */
+  --pass-a: #c9d8ff;       /* pass card gradient */
+  --pass-b: #87a6ff;
+  --green: #16a05a;        /* good news words only */
+  --amber: #e9a23b;
+  --red: #e0524a;
+  --f-figure: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --f-text: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { background: var(--sky); color: var(--ink); font-family: var(--f-text); -webkit-font-smoothing: antialiased; }
+body {
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: radial-gradient(1200px 600px at 50% -10%, #ffffff 0%, var(--sky) 60%) fixed, var(--sky);
+}
+.tnum { font-variant-numeric: tabular-nums; }
+header.page { max-width: 1180px; margin: 0 auto 36px; display: grid; gap: 10px; }
+header.page h1 { font: 300 34px/1.1 var(--f-figure); letter-spacing: -0.02em; text-wrap: balance; }
+header.page p { color: var(--slate); font-size: 14px; line-height: 1.6; max-width: 70ch; }
+.asks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.asks span { font-size: 12.5px; background: var(--paper); border: 1px solid var(--hair); border-radius: 999px; padding: 6px 12px; color: var(--slate); }
+.asks b { color: var(--ink); font-weight: 500; }
+
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 44px; max-width: 1180px; margin: 0 auto; }
+.phone {
+  width: 360px; max-width: 100%; height: 780px; background: var(--paper); border-radius: 46px; position: relative; overflow: hidden;
+  box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 40px 80px -30px rgba(40,70,140,.28), 0 12px 30px -12px rgba(40,70,140,.14);
+  display: flex; flex-direction: column;
+}
+.status { display: flex; justify-content: space-between; align-items: center; padding: 18px 30px 0; font: 600 15px var(--f-text); }
+.status svg { height: 12px; }
+.screen { flex: 1; display: flex; flex-direction: column; padding: 18px 22px 0; gap: 14px; min-height: 0; }
+.top { display: flex; align-items: center; justify-content: space-between; }
+.top .t { font-size: 15px; font-weight: 500; }
+.top .t span { color: var(--slate); font-weight: 400; }
+.round { width: 44px; height: 44px; border-radius: 50%; border: 1.4px solid var(--ink); display: grid; place-items: center; background: var(--paper); }
+.round svg { width: 18px; height: 18px; }
+.cap { color: var(--slate); font-size: 13px; }
+.big { font: 300 54px/1 var(--f-figure); letter-spacing: -0.035em; }
+.big small { font-size: 26px; letter-spacing: -0.02em; color: var(--slate); }
+.blue { color: var(--blue); }
+.green { color: var(--green); }
+
+/* Today: the card fan stands where the reference's aircraft stands */
+.hero { position: relative; height: 312px; }
+.hero .corner { position: absolute; display: grid; gap: 3px; }
+.hero .tl { left: 0; top: 0; } .hero .tr { right: 0; top: 0; text-align: right; }
+.hero .bl { left: 0; bottom: 0; } .hero .br { right: 0; bottom: 0; text-align: right; }
+.fan { position: absolute; left: 50%; top: 64%; width: 128px; height: 80px; transform: translate(-50%, -50%); perspective: 900px; }
+.card {
+  position: absolute; inset: 0; border-radius: 12px; transform-origin: 50% 120%;
+  background: linear-gradient(145deg, #ffffff 0%, #eef2f8 46%, #dfe6f1 100%);
+  box-shadow: 0 1px 0 #fff inset, 0 18px 30px -14px rgba(30,50,100,.45), 0 2px 6px rgba(30,50,100,.12);
+  border: 1px solid rgba(255,255,255,.9); padding: 10px 11px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.card .stripe { position: absolute; left: 0; right: 0; bottom: 14px; height: 3px; opacity: .9; }
+.card .mono { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 600 10px var(--f-text); }
+.card .n { font-size: 9.5px; color: var(--slate); text-align: right; }
+.card .chip { width: 18px; height: 13px; border-radius: 3px; background: linear-gradient(135deg,#e9edf4,#c9d1de); border: 1px solid #fff; }
+.fan .card:nth-child(1) { transform: rotate(-26deg) translateY(-6px); }
+.fan .card:nth-child(2) { transform: rotate(-13deg) translateY(-14px); }
+.fan .card:nth-child(3) { transform: rotate(0deg) translateY(-18px); }
+.fan .card:nth-child(4) { transform: rotate(13deg) translateY(-14px); }
+.fan .card:nth-child(5) { transform: rotate(26deg) translateY(-6px); }
+.dots { position: absolute; inset: 30px 30px 40px; background-image: radial-gradient(#d9e0ec 1px, transparent 1.2px); background-size: 14px 14px; mask-image: radial-gradient(closest-side, #000 30%, transparent 100%); }
+
+.strip { background: var(--mist); border-radius: 18px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; font-size: 12.5px; }
+.strip .seg { display: flex; gap: 4px; margin-top: 8px; }
+.strip .seg i { height: 3px; flex: 1; border-radius: 2px; background: var(--blue); }
+.strip .seg i.off { background: #cfd8e8; }
+.strip ul { list-style: none; padding: 0; display: grid; gap: 4px; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); margin-right: 6px; vertical-align: 1px; }
+
+/* The pass: one gradient card per screen, perforated like a ticket */
+.pass {
+  margin: 2px -4px 0; border-radius: 22px 22px 0 0; flex: 1; position: relative; color: #142046;
+  background: linear-gradient(160deg, var(--pass-a) 0%, #a9c0ff 45%, var(--pass-b) 100%);
+  padding: 18px 20px 96px; display: flex; flex-direction: column; gap: 14px;
+}
+.pass .head { display: flex; justify-content: space-between; align-items: flex-start; }
+.pass .kicker { font-size: 12px; display: flex; gap: 8px; align-items: center; color: rgba(20,32,70,.75); }
+.pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.55); color: #2b4bb8; font-weight: 500; }
+.pass h3 { font: 400 21px/1.2 var(--f-text); letter-spacing: -0.01em; margin-top: 6px; }
+.glassbtn { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.8); display: grid; place-items: center; }
+.glassbtn svg { width: 14px; height: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgba(255,255,255,.55); padding-top: 12px; }
+.tiles > div + div { border-left: 1px solid rgba(255,255,255,.55); padding-left: 12px; }
+.tiles .l { font-size: 11.5px; color: rgba(20,32,70,.7); }
+.tiles .v { font: 300 25px/1.15 var(--f-figure); letter-spacing: -0.02em; margin-top: 4px; }
+.tiles .v small { font-size: 11px; font-family: var(--f-text); color: rgba(20,32,70,.65); margin-left: 2px; }
+.perf { position: relative; border-top: 1.5px dashed rgba(255,255,255,.75); margin: 2px -20px 0; }
+.perf::before, .perf::after { content: ""; position: absolute; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--paper); }
+.perf::before { left: -9px; } .perf::after { right: -9px; }
+.stub { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.stub .l { font-size: 11px; color: rgba(20,32,70,.65); }
+.stub .v { font-size: 13.5px; font-weight: 500; margin-top: 3px; }
+.spark { background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.85); border-radius: 12px; padding: 8px 10px 6px; display: grid; gap: 4px; }
+.spark svg { width: 120px; height: 30px; display: block; }
+.spark span { font-size: 10px; text-align: center; color: rgba(20,32,70,.6); }
+
+/* Tab bar: text pills and the Ask orb as the round button */
+.tabs { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 22px 26px; display: flex; align-items: center; justify-content: space-between;
+  background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.92) 40%); }
+.tabs nav { display: flex; gap: 2px; }
+.tabs a { font-size: 15px; color: #8a93a6; padding: 10px 16px; border-radius: 999px; text-decoration: none; }
+.tabs a.on { background: var(--paper); color: var(--blue); box-shadow: 0 6px 16px -6px rgba(40,70,140,.35); }
+.orbbtn { width: 50px; height: 50px; border-radius: 50%; border: 1.4px solid var(--ink); display: grid; place-items: center; background: var(--paper); }
+.orb { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(from 200deg, #7aa2ff, #b48cff, #ff9ec7, #ffd27a, #8be0c8, #7aa2ff); filter: saturate(1.1); box-shadow: inset 0 -3px 6px rgba(0,0,0,.12), inset 0 3px 5px rgba(255,255,255,.7); }
+
+/* Month: the "route" panel */
+.sky { position: relative; height: 330px; margin: 0 -22px; background: linear-gradient(180deg, #ffffff 0%, #e6eefe 30%, #cddcfb 100%); overflow: hidden; }
+.sky svg.path { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tag { position: absolute; background: rgba(255,255,255,.92); border-radius: 10px; padding: 6px 9px; font-size: 11.5px; box-shadow: 0 6px 14px -8px rgba(30,50,100,.35); display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.tag.dark { background: #15192a; color: #fff; }
+.tag .logo { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 600 8.5px var(--f-text); }
+.tag b { font-weight: 600; }
+.panel { background: var(--paper); border-radius: 22px; margin-top: -40px; position: relative; padding: 16px 18px; box-shadow: 0 10px 30px -18px rgba(30,50,100,.35); border: 1px solid var(--hair); display: grid; gap: 10px; }
+.panel .h { display: flex; justify-content: space-between; align-items: baseline; }
+.panel .h b { font-weight: 400; font-size: 16px; }
+.panel .h span { font-size: 12px; color: var(--blue); }
+.panel svg { width: 100%; height: 56px; display: block; }
+.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--slate); }
+.trio { display: grid; grid-template-columns: repeat(3,1fr); border-top: 1px solid var(--hair); padding-top: 10px; }
+.trio .l { font-size: 11px; color: var(--slate); }
+.trio .v { font: 300 22px/1.2 var(--f-figure); letter-spacing: -0.02em; margin-top: 2px; }
+.trio .v small { font: 400 11px var(--f-text); color: var(--slate); }
+
+/* Card: the big card stands where the seat map stands */
+.bigcard { position: relative; height: 270px; display: grid; place-items: center; }
+.amex { width: 250px; height: 158px; border-radius: 16px; transform: rotateX(18deg) rotateZ(-8deg); position: relative;
+  background: linear-gradient(135deg, #f6f9ff 0%, #dbe6fb 45%, #b9cdf5 100%); border: 1px solid #fff;
+  box-shadow: 0 30px 50px -24px rgba(30,60,140,.55), 0 2px 0 #fff inset; padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between; color: #1c2b55; }
+.amex .row1 { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 500; }
+.amex .chip { width: 30px; height: 22px; border-radius: 5px; background: linear-gradient(135deg,#f0e6c8,#cdb67a); }
+.amex .num { font: 300 17px var(--f-figure); letter-spacing: .14em; }
+.amex .row3 { display: flex; justify-content: space-between; font-size: 10.5px; color: #4a5b86; }
+.ring { position: absolute; width: 300px; height: 300px; border-radius: 50%; border: 1px dashed #d6deec; }
+.bands { display: grid; gap: 6px; }
+.bands .bar { display: flex; gap: 3px; height: 8px; position: relative; }
+.bands .bar i { border-radius: 4px; }
+.bands .marker { position: absolute; top: -5px; width: 4px; height: 18px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
+.bands .lab { display: flex; font-size: 10.5px; color: var(--slate); }
+.seg3 { display: grid; grid-template-columns: repeat(3,1fr); background: rgba(255,255,255,.35); border: 1px solid rgba(255,255,255,.7); border-radius: 16px; padding: 4px; gap: 2px; }
+.seg3 div { text-align: center; padding: 8px 4px; border-radius: 12px; font-size: 12.5px; color: #24356a; }
+.seg3 div small { display: block; font-size: 11px; color: rgba(20,32,70,.6); margin-top: 1px; }
+.seg3 .on { background: var(--paper); color: var(--blue); box-shadow: 0 6px 14px -8px rgba(30,50,100,.45); }
+.seg3 .on small { color: var(--blue); opacity: .75; }
+.foot { display: flex; justify-content: space-between; font-size: 12.5px; }
+
+@media (max-width: 420px) { .row { gap: 28px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .fan .card { transition: transform .6s cubic-bezier(.32,.72,0,1); }
+  .hero:hover .fan .card:nth-child(1) { transform: rotate(-34deg) translateY(-2px); }
+  .hero:hover .fan .card:nth-child(5) { transform: rotate(34deg) translateY(-2px); }
+}
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Plainsight in blue</h1>
+  <p>A mock of Plainsight's own screens in the airy blue style you picked. Net worth, banks, cards and transactions come from the Maya demo household; the month's pace, bill count and minimum payment are illustrative. Three screens: Today (every account on one screen), this month's spending, and the credit card. This is a design comp only; nothing in the product has changed yet.</p>
+  <div class="asks">
+    <span>Accent: <b>blue</b> (brand is purple today)</span>
+    <span>Big figures: <b>light sans</b> (today they are Instrument Serif)</span>
+    <span>Page tint: <b>faint cool blue</b> (today pure neutral grey)</span>
+  </div>
+</header>
+
+<main class="row">
+
+  <!-- 1 · Today -->
+  <section class="phone" aria-label="Today">
+    <div class="status"><span class="tnum">9:41</span><svg viewBox="0 0 64 12" fill="#111827"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><path d="M28 4a9 9 0 0 1 12 0l-1.5 1.6a7 7 0 0 0-9 0zM31 7.2a5 5 0 0 1 6 0L34 10.5z"/><rect x="44" y="1" width="18" height="10" rx="3" fill="none" stroke="#111827"/><rect x="46" y="3" width="13" height="6" rx="1.5"/></svg></div>
+    <div class="screen">
+      <div class="top">
+        <p class="t">Maya <span>· Thu Dec 3 ⌄</span></p>
+        <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="1.6"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>
+      </div>
+      <div class="hero">
+        <div class="dots"></div>
+        <div class="corner tl"><p class="big tnum">$122,417<small>.66</small></p><p class="cap">Net worth · 5 banks</p></div>
+        <div class="fan" aria-hidden="true">
+          <div class="card"><div class="mono" style="background:#368727">F</div><div class="n tnum">Fidelity · $40,750</div><span class="stripe" style="background:#368727"></span></div>
+          <div class="card"><div class="mono" style="background:#5b2c8f">A</div><div class="n tnum">Ally · $18,400</div><span class="stripe" style="background:#5b2c8f"></span></div>
+          <div class="card"><div class="mono" style="background:#117aca">C</div><div class="chip"></div><div class="n tnum">Chase · $78,999</div><span class="stripe" style="background:#117aca"></span></div>
+          <div class="card"><div class="mono" style="background:#2e77bc">AX</div><div class="n tnum">Amex · −$1,531</div><span class="stripe" style="background:#2e77bc"></span></div>
+          <div class="card"><div class="mono" style="background:#8db33a">N</div><div class="n tnum">Nelnet · −$14,200</div><span class="stripe" style="background:#8db33a"></span></div>
+        </div>
+        <div class="corner bl"><p class="blue" style="font-size:22px;font-weight:400">Synced</p><p class="cap">2 min ago · 6 accounts</p></div>
+        <div class="corner br"><p style="font:300 22px var(--f-figure)" class="tnum">+$69,460</p><p class="cap">Past year · <span class="green">Up 131%</span></p></div>
+      </div>
+      <div class="strip">
+        <div><span class="dot"></span>Paycheck in <span class="tnum" style="color:var(--slate);margin-left:8px">Dec 15</span><div class="seg"><i></i><i></i><i class="off"></i><i class="off"></i></div></div>
+        <ul><li>☀︎ <span class="tnum">3</span> bills due <span style="color:var(--slate)">this week</span></li><li>✓ Rent <span class="green">paid</span></li></ul>
+      </div>
+      <div class="pass">
+        <div class="head">
+          <div><p class="kicker">Plainsight ledger <span class="pill">Demo</span></p><h3>All your money, in one place</h3></div>
+          <div class="glassbtn"><svg viewBox="0 0 16 16" fill="none" stroke="#142046" stroke-width="1.5"><path d="M6 10 10 6M7 6h3v3"/></svg></div>
+        </div>
+        <div class="tiles">
+          <div><p class="l">Cash</p><p class="v tnum">$97.4<small>k</small></p></div>
+          <div><p class="l">Assets</p><p class="v tnum">$138<small>k</small></p></div>
+          <div><p class="l">Owed</p><p class="v tnum">$15.7<small>k</small></p></div>
+        </div>
+        <div class="perf"></div>
+        <div class="stub">
+          <div><p class="l">Last moved · pending</p><p class="v">Trader Joe's</p><p class="l tnum" style="margin-top:2px">−$85.32 · Amex ·· 8821</p></div>
+          <div class="spark"><svg viewBox="0 0 120 30"><g fill="#2b4bb8">
+            <rect x="0" y="16" width="3" height="14"/><rect x="5" y="14" width="3" height="16"/><rect x="10" y="17" width="3" height="13"/><rect x="15" y="12" width="3" height="18"/><rect x="20" y="13" width="3" height="17"/><rect x="25" y="10" width="3" height="20"/><rect x="30" y="11" width="3" height="19"/><rect x="35" y="9" width="3" height="21"/><rect x="40" y="12" width="3" height="18"/><rect x="45" y="8" width="3" height="22"/><rect x="50" y="9" width="3" height="21"/><rect x="55" y="7" width="3" height="23"/><rect x="60" y="10" width="3" height="20"/><rect x="65" y="6" width="3" height="24"/><rect x="70" y="7" width="3" height="23"/><rect x="75" y="5" width="3" height="25"/><rect x="80" y="8" width="3" height="22"/><rect x="85" y="4" width="3" height="26"/><rect x="90" y="5" width="3" height="25"/><rect x="95" y="3" width="3" height="27"/><rect x="100" y="6" width="3" height="24"/><rect x="105" y="2" width="3" height="28"/><rect x="110" y="3" width="3" height="27"/><rect x="115" y="1" width="3" height="29"/></g></svg><span>Cash, 30 days</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabs"><nav><a class="on" href="#">Today</a><a href="#">Money</a><a href="#">Plan</a></nav><div class="orbbtn" aria-label="Ask"><div class="orb"></div></div></div>
+  </section>
+
+  <!-- 2 · The month -->
+  <section class="phone" aria-label="This month">
+    <div class="status"><span class="tnum">11:05</span><svg viewBox="0 0 64 12" fill="#111827"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><path d="M28 4a9 9 0 0 1 12 0l-1.5 1.6a7 7 0 0 0-9 0zM31 7.2a5 5 0 0 1 6 0L34 10.5z"/><rect x="44" y="1" width="18" height="10" rx="3" fill="none" stroke="#111827"/><rect x="46" y="3" width="13" height="6" rx="1.5"/></svg></div>
+    <div class="screen">
+      <div class="top">
+        <p class="t">December <span>· Month so far</span></p>
+        <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div><p class="big tnum">$2,434</p><p class="cap tnum">spent · 3 days · 5 banks</p></div>
+        <div style="text-align:right"><p class="blue" style="font-size:20px">Calm</p><p class="cap tnum">usual $2,900</p><p class="cap">by today · <span class="green">under</span></p></div>
+      </div>
+      <div class="sky">
+        <svg class="path" viewBox="0 0 360 330" fill="none">
+          <defs><linearGradient id="rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#16a05a"/><stop offset="1" stop-color="#3c6ff0"/></linearGradient></defs>
+          <g stroke="#ffffff" stroke-opacity=".7" stroke-width="1"><path d="M0 250 C 90 230, 160 270, 360 210"/><path d="M0 290 C 120 260, 220 300, 360 260"/><path d="M40 0 C 60 120, 20 220, 70 330"/><path d="M230 0 C 250 110, 300 190, 280 330"/></g>
+          <path d="M70 270 C 120 230, 150 140, 210 120 S 290 70, 300 40" stroke="url(#rt)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M70 270 C 120 230, 150 140, 210 120 S 290 70, 300 40" stroke="#3c6ff0" stroke-opacity=".15" stroke-width="12" stroke-linecap="round"/>
+          <circle cx="70" cy="270" r="5" fill="#16a05a" stroke="#fff" stroke-width="2"/><circle cx="210" cy="120" r="4" fill="#fff" stroke="#3c6ff0" stroke-width="2"/><circle cx="300" cy="40" r="6" fill="#3c6ff0" stroke="#fff" stroke-width="2.5"/>
+        </svg>
+        <div class="tag dark" style="left:22px;top:282px"><b>Paycheck</b> <span class="tnum" style="opacity:.75">+$6,439 · Dec 1</span></div>
+        <div class="tag" style="left:150px;top:92px"><span class="logo" style="background:#7a6a58">R</span><b>Rent</b><span class="tnum" style="color:var(--slate)">−$1,850</span></div>
+        <div class="tag" style="left:28px;top:150px"><span class="logo" style="background:#2fa37f">P</span><b>Health plan</b><span class="tnum" style="color:var(--slate)">−$478</span></div>
+        <div class="tag" style="right:18px;top:14px"><span class="logo" style="background:#d2402f">TJ</span><b>Today</b><span class="tnum" style="color:var(--slate)">−$85</span></div>
+      </div>
+      <div class="panel">
+        <div class="h"><b>Cash this month</b><span class="tnum">$78,999 in checking</span></div>
+        <svg viewBox="0 0 300 56" preserveAspectRatio="none"><defs><linearGradient id="pl" x1="0" x2="1"><stop offset="0" stop-color="#16a05a"/><stop offset=".35" stop-color="#3c6ff0"/><stop offset="1" stop-color="#3c6ff0"/></linearGradient></defs>
+          <path d="M0 50 L300 50" stroke="#e6ebf3" stroke-dasharray="3 4"/>
+          <path d="M4 46 C 20 46, 22 12, 40 12 L 70 12 C 80 22, 90 22, 100 24 L 140 25 C 160 26, 200 28, 230 30" stroke="url(#pl)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <path d="M230 30 C 250 31, 270 30, 296 32" stroke="#3c6ff0" stroke-opacity=".35" stroke-width="2" stroke-dasharray="3 4" fill="none"/>
+          <circle cx="4" cy="46" r="3" fill="#16a05a"/><circle cx="230" cy="30" r="3.5" fill="#fff" stroke="#3c6ff0" stroke-width="2"/></svg>
+        <div class="axis tnum"><span>Dec 1 $72,560</span><span>Today</span><span>Dec 31 forecast</span></div>
+        <div class="trio">
+          <div><p class="l">Came in</p><p class="v tnum">$6.4<small>k</small></p></div>
+          <div><p class="l">Bills left</p><p class="v tnum">3<small> · $612</small></p></div>
+          <div><p class="l">Next pay</p><p class="v tnum">12<small> days</small></p></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabs"><nav><a href="#">Today</a><a class="on" href="#">Money</a><a href="#">Plan</a></nav><div class="orbbtn" aria-label="Ask"><div class="orb"></div></div></div>
+  </section>
+
+  <!-- 3 · The card -->
+  <section class="phone" aria-label="Credit card">
+    <div class="status"><span class="tnum">14:20</span><svg viewBox="0 0 64 12" fill="#111827"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><path d="M28 4a9 9 0 0 1 12 0l-1.5 1.6a7 7 0 0 0-9 0zM31 7.2a5 5 0 0 1 6 0L34 10.5z"/><rect x="44" y="1" width="18" height="10" rx="3" fill="none" stroke="#111827"/><rect x="46" y="3" width="13" height="6" rx="1.5"/></svg></div>
+    <div class="screen">
+      <div class="top">
+        <p class="t">Card limits <span>· 1 card</span></p>
+        <div class="round" style="border-color:#e9a23b"><svg viewBox="0 0 24 24" fill="none" stroke="#e9a23b" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div><p class="big tnum">13%</p><p class="cap tnum">$1,531 of $12,000 used</p></div>
+        <div style="text-align:right"><p class="blue" style="font-size:20px">Good</p><p class="cap">under 30%</p><p class="cap green">on track</p></div>
+      </div>
+      <div class="bands">
+        <div class="lab tnum"><span style="width:10%">0</span><span style="width:20%;text-align:right">10%</span><span style="width:20%;text-align:right">30%</span><span style="width:50%;text-align:right">100%</span></div>
+        <div class="bar"><i style="width:10%;background:#dfe5ef"></i><i style="width:20%;background:#a9bbe0"></i><i style="width:20%;background:#f3e2c3"></i><i style="width:50%;background:#f6d5d3"></i><span class="marker" style="left:calc(13% - 2px)"></span></div>
+      </div>
+      <div class="bigcard">
+        <div class="ring"></div>
+        <div class="amex">
+          <div class="row1"><span>Blue Cash Preferred</span><span style="font-size:10px;color:#4a5b86">American Express</span></div>
+          <div class="chip"></div>
+          <p class="num tnum">•••• 8821</p>
+          <div class="row3"><span class="tnum">Balance $1,531</span><span class="tnum">Due Dec 21</span></div>
+        </div>
+      </div>
+      <div class="pass" style="padding-bottom:96px">
+        <div class="head">
+          <div><p class="kicker">This statement <span class="pill">Autopay on</span></p><h3>Pay <span class="tnum">$331</span> to reach 10%</h3></div>
+          <div class="glassbtn"><svg viewBox="0 0 16 16" fill="none" stroke="#142046" stroke-width="1.5"><path d="M6 10 10 6M7 6h3v3"/></svg></div>
+        </div>
+        <div class="seg3 tnum">
+          <div>Minimum<small>$40</small></div>
+          <div class="on">To 10%<small>$331</small></div>
+          <div>In full<small>$1,531</small></div>
+        </div>
+        <div class="foot"><span>✓ Last 12 paid <span class="green">on time</span></span><span class="tnum" style="color:rgba(20,32,70,.7)">From Chase ·· 0042</span></div>
+      </div>
+    </div>
+    <div class="tabs"><nav><a href="#">Today</a><a href="#">Money</a><a class="on" href="#">Plan</a></nav><div class="orbbtn" aria-label="Ask"><div class="orb"></div></div></div>
+  </section>
+
+</main>
+</body>
+</html>
