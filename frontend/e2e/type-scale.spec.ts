@@ -36,10 +36,13 @@ test("the landing page has one section-heading tier", async ({ page }) => {
   expect(parseFloat(phone[0])).toBeLessThan(parseFloat(sizes[0]));
 });
 
-test("the headline's emphasis is italic ink in English and upright in Chinese (Han type has no italic)", async ({ page }) => {
+test("the headline's emphasis is upright and in the one accent blue, in English and Chinese", async ({ page }) => {
+  // 2026-12-03 (Nordic aviation pass): the serif italic is retired; emphasis is the accent colour, not a slant
   await page.goto("/");
   const en = page.locator("h1 .hero-em-ink");
-  expect(await en.evaluate((e) => getComputedStyle(e).fontStyle)).toBe("italic");
+  expect(await en.evaluate((e) => getComputedStyle(e).fontStyle)).toBe("normal");
+  const accent = await page.evaluate(() => { const el = document.createElement("i"); el.style.color = "var(--acc)"; document.body.append(el); const c = getComputedStyle(el).color; el.remove(); return c; });
+  expect(await en.evaluate((e) => getComputedStyle(e).color)).toBe(accent);
   expect(await en.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");   // no gradient text
   await page.goto("/zh");
   expect(await page.locator("h1 .hero-em-ink").evaluate((e) => getComputedStyle(e).fontStyle)).toBe("normal");

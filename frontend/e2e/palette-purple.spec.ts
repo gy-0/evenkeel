@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { toOklch } from "./color";
 
 // Owner decision (2026-12-02): "I don't like this purple everywhere." The interface is ink on pure neutral
 // surfaces; violet stays the brand (the logo mark and Ask) and nothing that is merely an action or a selection.
@@ -51,9 +52,9 @@ test("primary buttons in the app are the airy blue, not the brand violet", async
     page.evaluate(() => getComputedStyle(document.body).color),
     page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--brand)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }),
   ]);
-  const m = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(bg)!;
-  expect(Number(m[2])).toBeGreaterThan(0.12);                  // a real blue, not ink
-  expect(Math.abs(Number(m[3]) - 262)).toBeLessThan(12);
+  const blue = toOklch(bg);
+  expect(blue.c).toBeGreaterThan(0.12);                        // a real blue, not ink
+  expect(Math.abs(blue.h - 260)).toBeLessThan(12);
   expect(bg).not.toBe(ink);
   expect(bg).not.toBe(brand);
   expect(brand).toMatch(/oklch\([\d.]+ 0\.[12]\d* 2[89]\d/);   // the brand itself is still violet, kept for the mark and Ask

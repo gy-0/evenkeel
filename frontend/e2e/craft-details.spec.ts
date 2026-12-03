@@ -33,8 +33,8 @@ test("Today: a pending amount reads as not yet posted, in lighter ink with a das
   await expect(recent.locator("li").first()).toBeVisible();
   const pendingRow = recent.locator("li", { hasText: "Pending" }).first();
   test.skip(!(await pendingRow.count()), "no pending charge in today's demo data");
-  const amount = pendingRow.locator(".tnum.font-semibold").first();
+  const amount = pendingRow.locator(".tnum.font-medium").first();
   expect(await amount.evaluate((e) => getComputedStyle(e).textDecorationStyle)).toBe("dashed");
-  const posted = recent.locator("li", { hasNotText: "Pending" }).first().locator(".tnum.font-semibold").first();
+  const posted = recent.locator("li", { hasNotText: "Pending" }).first().locator(".tnum.font-medium").first();
   expect(await posted.evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("none");
 });

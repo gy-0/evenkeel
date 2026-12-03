@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
 test("the account sheet stacks the figure over a full-width chart with no overlapping", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money/accounts");
   await page.getByRole("button", { name: /Total Checking/ }).first().click();
-  const fig = page.locator(".figure").first();
+  const fig = page.locator(".hero-metric").first();
   await expect(fig).toBeVisible();
   const chart = page.locator(".recharts-wrapper").first();
   await expect(chart).toBeVisible();

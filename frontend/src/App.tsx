@@ -671,7 +671,7 @@ export default function App() {
           })} sourceLabel={sourceLabel} sourceNote={sourceNote} actionLabel={src.kind === "account" ? (zh ? "添加银行" : "Add a bank") : (zh ? "切换" : "Switch")} actionKind={src.kind === "account" ? "add" : "switch"}
         onAction={() => { if (src.kind === "account") { linkBank(); return; } setData(null); setSource(null); setTab("home"); }}
         bell={member ? <NotificationBell /> : null}
-        cta={!member && accountsOn ? <Button size="sm" className="obsidian-pill rounded-full !bg-[var(--obsidian)] !text-[var(--obsidian-ink)] !shadow-none" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{zh ? "免费创建账户" : "Create a free account"}</span></Button> : null}>
+        cta={!member && accountsOn ? <Button size="sm" className="rounded-full" onClick={() => signUp()}><span className="lg:hidden">{zh ? "注册" : "Sign up"}</span><span className="hidden lg:inline">{zh ? "免费创建账户" : "Create a free account"}</span></Button> : null}>
         <div className="space-y-3 empty:hidden" aria-live="polite">
           {connecting ? <ConnectProgress bank={connecting} />
             : busy && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" />{busy}</p>}

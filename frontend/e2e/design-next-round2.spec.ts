@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { toOklch } from "./color";
 
 test.afterEach(async ({ page }) => {
   // Drain in-flight route handlers before teardown: context.close() disposes route.fetch()
@@ -105,7 +106,7 @@ test.describe("phone", () => {
   const flow = await summary.innerText();
   expect(flow).toMatch(/\+\$[0-9]/);   // money in, signed green figure
   expect(flow).toMatch(/−\$[0-9]/);   // money out, signed ink figure
-await expect(page.locator("ul.rounded-2xl").first()).toBeVisible();
+await expect(page.locator("ul.recessed").first()).toBeVisible();
   });
 });
 
@@ -146,12 +147,13 @@ test("one palette: the airy blue action on a faint cool page, and no accent colo
   await expect(page.locator("html")).not.toHaveAttribute("data-accent", /.+/);
   const probe = (v: string) => page.evaluate((name) => { const el = document.createElement("i"); el.style.background = `var(${name})`; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }, v);
   const [primary, ink, paper] = [await probe("--primary"), await probe("--foreground"), await probe("--background")];
-  const lch = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(c); return m ? { l: Number(m[1]), c: Number(m[2]), h: Number(m[3]) } : { l: NaN, c: NaN, h: NaN }; };
+  const lch = toOklch;
   expect(lch(primary).c).toBeGreaterThan(0.12);                 // the action colour is the blue
-  expect(Math.abs(lch(primary).h - 262)).toBeLessThan(12);
+  expect(Math.abs(lch(primary).h - 260)).toBeLessThan(12);
   expect(lch(ink).c).toBeLessThan(0.02);                        // text stays near-neutral ink
-  expect(lch(paper).c).toBeLessThan(0.012);                     // the page is only a breath of colour
-  expect(Math.abs(lch(paper).h - 255)).toBeLessThan(20);        // and that breath is cool blue, never warm
+  // 2026-12-03 (Nordic aviation pass): the canvas is airy white; if it ever carries a breath of colour, it is cool
+  expect(lch(paper).c).toBeLessThan(0.012);
+  if (lch(paper).c > 0.003) expect(Math.abs(lch(paper).h - 255)).toBeLessThan(20);
   expect(lch(paper).l).toBeGreaterThan(0.95);
   await page.goto("/?demo=maya&design=classic");
   await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it

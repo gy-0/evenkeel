@@ -301,7 +301,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
             className={cn(
               "h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors",
               kind === c.id
-                ? cn("bg-foreground text-background")
+                ? cn("obsidian-pill")
                 : "border bg-card text-muted-foreground hover:text-foreground",
             )}
           >
