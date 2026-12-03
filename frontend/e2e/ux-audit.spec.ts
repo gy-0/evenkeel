@@ -37,9 +37,11 @@ async function scan(page: Page): Promise<Omit<Finding, "page">[]> {
 
     // Something an ancestor deliberately scrolls or clips sideways is allowed past the edge.
     const contained = (el: Element) => {
+      // Inside any on-screen box that clips or scrolls sideways (a carousel holding its next card off to the
+      // right, say), an element past the edge is waiting to be scrolled to, not spilling off the page.
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
         const o = getComputedStyle(a).overflowX;
-        if (o !== "visible") return a.getBoundingClientRect().right <= vw + 1;
+        if (o !== "visible" && a.getBoundingClientRect().right <= vw + 1) return true;
       }
       return false;
     };

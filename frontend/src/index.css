@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/instrument-sans";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter-tight";
 @import "@fontsource/instrument-serif/400.css";
 @import "@fontsource/instrument-serif/400-italic.css";
 
@@ -107,7 +107,8 @@
   --brand-gradient: linear-gradient(105deg, var(--brand) 4%, var(--brand-2) 42%, var(--brand-4) 72%, var(--brand-3) 100%);
   --radius: 0.875rem;
   --surface-glass: oklch(1 0 0 / 0.72);
-  --today-chrome: calc(156px + env(safe-area-inset-bottom)); /* phone header, page top padding and the tab bar: what Today's first screen shares the viewport with */
+  --today-chrome: calc(156px + env(safe-area-inset-bottom));
+  --wallet-rest: 470px; /* everything on Today's first screen but the wallet card: the card gets the height left over */ /* phone header, page top padding and the tab bar: what Today's first screen shares the viewport with */
   --surface-tint: oklch(0.962 0.012 258);
   --hero-wash: radial-gradient(1200px 600px at 50% -10%, oklch(0.995 0.003 255) 0%, oklch(0.972 0.008 255) 60%);
   --sidebar: oklch(0.985 0.005 255);
@@ -118,7 +119,7 @@
   --sidebar-accent-foreground: oklch(0.5 0.19 262);
   --sidebar-border: oklch(0.42 0.04 262 / 0.09);
   --sidebar-ring: oklch(0.56 0.19 262 / 0.5);
-  --font-num: 'Geist Variable', var(--font-sans);
+  --font-num: 'Inter Tight Variable', var(--font-sans);
   --ease-out: cubic-bezier(.32, .72, 0, 1);
   --motion-fast: 140ms;
   --motion-base: 260ms;
@@ -418,7 +419,7 @@
 
 /* Display figures: Geist at a light weight for headline money (owner, 2026-12-03: the airy blue mock's thin numerals),
    Geist at text weights for dense UI numbers. */
-@utility figure { font-family: 'Geist Variable', var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 300; letter-spacing: -0.04em; line-height: 0.95; --font-num: 'Geist Variable', var(--font-sans); }
+@utility figure { font-family: 'Inter Tight Variable', var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 300; letter-spacing: -0.035em; line-height: 0.95; --font-num: 'Inter Tight Variable', var(--font-sans); }
 
 /* ---- Type scale: seven levels, chosen once, used everywhere ----
    display  the headline money figure (Geist 300, tabular; the airy blue direction, 2026-12-03)
@@ -427,9 +428,9 @@
    h3       a group or card label inside a section (Sans 15px, weight 550)
    body 15 · small 13 · caption 12 (muted). Hierarchy below that comes from colour, never from going smaller.
    Weights sit between the usual 400/600 (Instrument Sans is variable): confident, not loud. */
-@utility type-display { font-family: 'Geist Variable', var(--font-sans); --font-num: 'Geist Variable', var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 300;
+@utility type-display { font-family: 'Inter Tight Variable', var(--font-sans); --font-num: 'Inter Tight Variable', var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 300;
   font-size: clamp(3.2rem, 7vw, 5.5rem); line-height: .95; letter-spacing: -0.045em; }
-@utility type-title { font-family: 'Geist Variable', var(--font-sans); font-weight: 300; font-size: 2rem; line-height: 1.05; letter-spacing: -0.035em; }
+@utility type-title { font-family: 'Inter Tight Variable', var(--font-sans); font-weight: 300; font-size: 2rem; line-height: 1.05; letter-spacing: -0.035em; }
 @utility type-h2 { font-family: var(--font-sans); font-size: 1.25rem; font-weight: 550; line-height: 1.25; letter-spacing: -0.012em; }
 @utility type-h3 { font-family: var(--font-sans); font-size: 0.9375rem; font-weight: 550; line-height: 1.35; letter-spacing: -0.005em; }
 @utility type-body { font-size: 0.9375rem; line-height: 1.55; }
@@ -818,37 +819,45 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
   :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(20) { --i: 19; }
 
 /* ---- The airy blue direction (owner, 2026-12-03; docs/design/airy-blue-mock.html) ---- */
-/* Today's hero object: the banks as real cards in their own colours, stacked in 3D like a wallet, the biggest in
-   front. Each card has a gloss, a visible edge for thickness and one soft shadow on the ground beneath the stack. */
-/* The card size follows the room the stack is given (a short phone gets smaller cards), up to its full size. */
-.bank-stack { container-type: size; --w: min(196px, 88cqh); --h: calc(var(--w) * 0.628); --gap: calc(var(--w) * 0.138); perspective: 1200px; }
-@media (min-width: 640px) { .bank-stack { --w: min(232px, 82cqh); } }
-.bank-stack-dots { background-image: radial-gradient(color-mix(in oklab, var(--muted-foreground) 30%, transparent) 1px, transparent 1.3px); background-size: 14px 14px;
-  mask-image: radial-gradient(closest-side, #000 20%, transparent 100%); }
-.bank-stack-stage { position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--h); transform-style: preserve-3d;
-  transform: translate(-42%, -30%) rotateX(54deg) rotateZ(-36deg); }
-.bank-stack-card { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 11px 12px;
-  border-radius: 13px; color: white; overflow: hidden; cursor: pointer;
-  transform: translate3d(0, calc(var(--back) * var(--gap) * -1), calc(var(--k) * 9px));
-  background: linear-gradient(135deg, color-mix(in oklab, var(--c) 72%, white) 0%, var(--c) 48%, color-mix(in oklab, var(--c) 72%, black) 100%);
-  box-shadow: 1px 4px 0 color-mix(in oklab, var(--c) 50%, black), 0 1px 0 oklch(1 0 0 / 0.4) inset, 0 0 0 0.5px oklch(1 0 0 / 0.25) inset;
-  text-shadow: 0 1px 1px oklch(0 0 0 / 0.25); }
-.bank-stack-card::before { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(115deg, transparent 28%, oklch(1 0 0 / 0.3) 44%, transparent 62%); }
-.bank-stack-chip { width: 26px; height: 19px; border-radius: 4px; background: linear-gradient(135deg, oklch(0.93 0.05 90), oklch(0.78 0.08 80)); box-shadow: 0 0 0 0.5px oklch(0 0 0 / 0.2) inset; }
-.bank-stack-shadow { position: absolute; inset: 6% 2% -4% 6%; border-radius: 18px; background: oklch(0.35 0.1 262 / 0.38); filter: blur(16px);
-  transform: translate3d(10px, 14px, -2px); }
-.dark .bank-stack-shadow { background: oklch(0 0 0 / 0.6); }
-@media (prefers-reduced-motion: no-preference) {
-  .bank-stack-card { transition: transform 500ms var(--ease-out); }
-  .bank-stack-card:hover, .bank-stack-card:focus-visible { transform: translate3d(0, calc(var(--back) * var(--gap) * -1 - 12px), calc(var(--k) * 9px + 16px)); }
+/* Today's wallet: one bank card faces you, its neighbours wait behind it on either side (BankWallet sets --x, --s
+   and --dim from the scroll position). Native horizontal scrolling with snap, so a swipe feels like the phone's own. */
+.wallet-track { display: flex; overflow-x: auto; overflow-y: visible; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+  padding: 8px calc(50cqw - var(--slot) / 2) 22px; margin-bottom: -8px; --slot: min(74cqw, 300px, var(--slot-cap, 300px)); outline: none; }
+.wallet-track::-webkit-scrollbar { display: none; }
+.wallet-slot { flex: 0 0 var(--slot); min-width: 0; scroll-snap-align: center; position: relative; }
+.wallet-card { position: relative; display: flex; width: 100%; aspect-ratio: 1.586; flex-direction: column; justify-content: space-between; gap: 6px;
+  padding: 13px 15px 12px; border-radius: 18px; color: white; overflow: hidden; cursor: pointer; text-shadow: 0 1px 1px oklch(0 0 0 / 0.2);
+  transform: translateX(var(--x, 0)) scale(var(--s, 1));
+  filter: brightness(calc(1 - var(--dim, 0) * 0.25)) saturate(calc(1 - var(--dim, 0) * 0.8));
+  background: linear-gradient(140deg, color-mix(in oklab, var(--c) 70%, white) 0%, var(--c) 50%, color-mix(in oklab, var(--c) 68%, black) 100%);
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.35) inset, 0 0 0 0.5px oklch(1 0 0 / 0.25) inset, 0 22px 36px -20px color-mix(in oklab, var(--c) 60%, black), 0 3px 8px -4px oklch(0.3 0.06 262 / 0.25); }
+.wallet-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.22) 46%, transparent 62%); }
+.wallet-chip { width: 26px; height: 19px; border-radius: 4px; background: linear-gradient(135deg, oklch(0.93 0.05 90), oklch(0.78 0.08 80)); box-shadow: 0 0 0 0.5px oklch(0 0 0 / 0.2) inset; }
+.wallet-card { container-type: inline-size; padding: min(13px, 4.6cqw) min(15px, 5.2cqw) min(12px, 4.2cqw); }
+.wallet-label { font-size: clamp(9.5px, 4cqw, 11px); }
+.wallet-accts { font-size: clamp(10px, 4.3cqw, 11.5px); }
+/* A small card (a short phone, or alerts above Today) keeps only the biggest account; the rest are a tap away. */
+@container (max-width: 230px) { .wallet-acct + .wallet-acct, .wallet-more { display: none; } }
+.wallet-figure { font-family: 'Inter Tight Variable', var(--font-sans); font-weight: 300; letter-spacing: -0.03em; font-size: min(28px, 10.5cqw); }
+.bank-wallet { container-type: inline-size; }
+@media (max-width: 639px) {
+  .bank-wallet[data-fill] { --slot-cap: max(168px, calc((100svh - var(--today-chrome) - var(--wallet-rest)) * 1.586)); }
+  .bank-wallet[data-tight] { --slot-cap: 200px; }
 }
+/* A short phone keeps Today to one screen by folding away the strip and the pass's title; both live on Plan and Money. */
+@media (max-width: 639px) { [data-crowd] .today-roomy { display: none; } }
+@media (max-width: 639px) and (max-height: 780px) { .today-roomy { display: none; } :root { --wallet-rest: 392px; } }
+@media (min-width: 640px) { .bank-wallet { max-width: 620px; margin-inline: auto; width: 100%; }
+  .wallet-track { mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); } }
 
 /* The pass: the one gradient card on a screen, perforated like a ticket. */
 .pass-card { position: relative; border-radius: 24px; background: var(--pass-gradient); color: var(--pass-ink);
   box-shadow: 0 24px 50px -28px oklch(0.45 0.15 266 / 0.6); }
 .pass-card .pass-label { color: color-mix(in oklab, var(--pass-ink) 70%, transparent); }
 .pass-card .pass-rule { border-color: oklch(1 0 0 / 0.55); }
+.pass-spark { background: oklch(1 0 0 / 0.3); border: 1px solid oklch(1 0 0 / 0.6); color: var(--acc-ink); transition: background-color 150ms; }
+.pass-spark:hover { background: oklch(1 0 0 / 0.45); }
+.dark .pass-spark { background: oklch(1 0 0 / 0.08); border-color: oklch(1 0 0 / 0.16); color: var(--pass-ink); }
 .pass-perf { position: relative; border-top: 1.5px dashed oklch(1 0 0 / 0.75); }
 .pass-perf::before, .pass-perf::after { content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--background); }
 .pass-perf::before { left: -10px; } .pass-perf::after { right: -10px; }

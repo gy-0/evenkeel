@@ -1,7 +1,7 @@
 import { BRAND } from "@/brand";
 import { useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState } from "react";
-import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronDown, ChevronsUpDown, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { getAppLang, useAppLang, useLang } from "@/i18n";
@@ -91,6 +91,9 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   const ActionIcon = actionKind === "switch" ? ArrowLeftRight : Plus;
   const inMe = tab === "settings" || tab === "privacy";
   const initial = (sourceLabel.trim()[0] ?? "P").toUpperCase();
+  // The phone title: the household's first name (a demo label reads "Maya, freelance product designer") and the place.
+  const who = sourceLabel.split(/[,，·]/)[0].trim() || BRAND;
+  const here = ({ home: zh ? "今天" : "Today", money: zh ? "钱" : "Money", plan: zh ? "规划" : "Plan", ask: "Ask", settings: zh ? "我" : "Me", privacy: zh ? "隐私" : "Privacy" } as Record<Dest, string>)[tab];
   const BS = useBottomSheet();
   // Preview: on a phone the top bar slides away while scrolling down and comes back on the way up (never on Ask,
   // which is laid out between the two bars).
@@ -193,15 +196,18 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
 
       {/* Mobile top bar */}
       <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between bg-background px-4 transition-transform motion-reduce:transition-none focus-within:translate-y-0 duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
-        <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`}><Brand /></button>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="xs" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="px-2 text-xs text-muted-foreground">
-            {zh ? "EN" : "中文"}
-          </Button>
+        {/* Who and where, the way a real app's title reads (the approved mock's "Maya · Thu Dec 3 ⌄"); it opens Me. */}
+        <button onClick={() => setMe(true)} aria-label={zh ? `${who}：我的设置` : `${who}: your settings`} className="flex min-w-0 items-center gap-1.5 text-[15px] font-medium">
+          <span className="truncate">{who}</span><span className="shrink-0 font-normal text-muted-foreground">· {here}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="grid size-9 place-items-center rounded-full border-[1.25px] border-foreground/75 text-[12px] font-medium">
+            {zh ? "EN" : "中"}
+          </button>
           {onSearch && (
-            <Button data-vt-search="" variant="ghost" size="icon-sm" onClick={onSearch} aria-label={zh ? "搜索或提问" : "Search or ask"} className="text-muted-foreground">
+            <button type="button" data-vt-search="" onClick={onSearch} aria-label={zh ? "搜索或提问" : "Search or ask"} className="grid size-9 place-items-center rounded-full border-[1.25px] border-foreground/75">
               <Search data-vt="logo" className="size-4" />
-            </Button>
+            </button>
           )}
           {bell ?? cta}
         </div>

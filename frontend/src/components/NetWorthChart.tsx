@@ -131,7 +131,7 @@ export function NetChange({ from, to, cur, zh, note, testId, corner = false }: {
 }
 
 /** A small trend in the corner of Today. It is a glance, not a trading screen; tapping it opens the full curve. */
-export function NetWorthSpark({ points, range, zh, onOpen, mini = false }: { points: NetPoint[]; range: RangeKey; zh: boolean; onOpen: () => void; mini?: boolean }) {
+export function NetWorthSpark({ points, range, zh, onOpen, mini = false, onPass = false }: { points: NetPoint[]; range: RangeKey; zh: boolean; onOpen: () => void; mini?: boolean; onPass?: boolean }) {
   const shown = sliceRange(points, range);
   const W = 300, H = 64;
   const vals = shown.map((p) => p.net_cents), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
@@ -139,6 +139,14 @@ export function NetWorthSpark({ points, range, zh, onOpen, mini = false }: { poi
   const up = vals[vals.length - 1] >= vals[0];
   const label = zh ? `${rangeLabel(range, true)}净资产走势，点按查看详情` : `Net worth over the ${rangeLabel(range, false)}; open the full chart`;
   const line = <path d={d} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pathLength={1} className="nw-line" />;
+  // On the pass's stub the trend is frosted glass on the blue, drawn in the pass's own ink, as the approved mock has it.
+  if (onPass) return (
+    <button type="button" onClick={onOpen} data-testid={mini ? "net-worth-spark-mini" : "net-worth-spark"} aria-label={label}
+      className="pass-spark grid gap-1 rounded-xl px-2.5 pb-1.5 pt-2 text-center">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("h-7 overflow-visible", mini ? "w-[104px]" : "w-[200px]")} aria-hidden="true">{line}</svg>
+      <span className="pass-label text-[10px]">{zh ? `净资产 · ${rangeLabel(range, true)}` : `Net worth · ${rangeLabel(range, false)}`}</span>
+    </button>
+  );
   // On a phone the trend rides beside the change line: a glance, one tap to the full chart.
   if (mini) return (
     <button type="button" onClick={onOpen} data-testid="net-worth-spark-mini" aria-label={label}
