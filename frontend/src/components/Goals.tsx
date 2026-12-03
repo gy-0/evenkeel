@@ -73,12 +73,12 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
     </span>
   );
   return (
-    <div className={cn("space-y-5", className)} data-testid="goals">
+    <div className={cn(goals.length === 0 ? "grid gap-5 lg:grid-cols-2 lg:items-start lg:gap-6" : "space-y-5", className)} data-testid="goals">
       {goals.length === 0 && (
         <BlurFade>
           <section className="relative overflow-hidden rounded-3xl bg-card p-6 [box-shadow:var(--shadow-card)]">
             <div className="relative">
-              <span className="grid size-10 place-items-center rounded-[12px] bg-[var(--acc-soft)] text-[var(--acc-ink)]"><Target className="size-5" strokeWidth={1.75} /></span>
+              <span className="grid size-11 place-items-center rounded-full bg-[var(--tab-active)] text-[var(--acc)]"><Target className="size-5" strokeWidth={1.5} /></span>
               <h2 className="mt-4 text-lg font-semibold">{zh ? "给容易超支的类别设个上限" : "Put a cap on what runs away"}</h2>
               <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
                 {zh ? "直接问就能设，比如“外出吃饭每月不超过 $300”。进度每天更新。" : "Just ask, e.g. “keep eating out under $300 a month”. Progress updates every day."}
@@ -125,17 +125,17 @@ export default function Goals({ goals, suggestions = [], cur, onAdd, onRemove, o
       {goals.length === 0 && suggestions.length > 0 && onAdd && (
         <BlurFade delay={0.08}>
           <section>
-            <h3 className="mb-3 text-sm font-medium text-muted-foreground">{zh ? "按你的花销，一键设上限" : "Quick caps from your spending"}</h3>
-            <ul className="grid gap-3 sm:grid-cols-3">
+            <h3 className="micro mb-3 lg:mt-1">{zh ? "按你的花销，一键设上限" : "Quick caps from your spending"}</h3>
+            <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
               {suggestions.map((s) => (
                 <li key={s.label}>
                   <button type="button" onClick={(e) => { flyFrom.current = { label: s.label, rect: e.currentTarget.getBoundingClientRect() }; onAdd(s); }}
-                    className="group flex w-full items-center justify-between gap-3 rounded-2xl bg-card p-4 text-left [box-shadow:var(--shadow-card)] transition-all press">
+                    className="recessed group flex w-full items-center justify-between gap-3 p-4 text-left transition-colors press hover:bg-[color-mix(in_oklab,var(--recessed),var(--acc)_6%)]">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{catName(s.label, zh)}</span>
-                      <span className="tnum mt-0.5 block text-xs text-muted-foreground">{money(s.cents, cur)}{zh ? "/月" : "/mo"}</span>
+                      <span className="tnum mt-0.5 block text-[13px] text-[var(--ink-2)]">{money(s.cents, cur)}{zh ? "/月" : "/mo"}</span>
                     </span>
-                    <span className="hit-expand grid size-8 shrink-0 place-items-center rounded-full bg-muted text-foreground transition-colors group-hover:bg-foreground group-hover:text-background"><Plus className="size-4" /></span>
+                    <span className="hit-expand grid size-8 shrink-0 place-items-center rounded-full bg-card text-[var(--acc)] shadow-[var(--shadow-card)] transition-colors group-hover:bg-[var(--acc)] group-hover:text-white"><Plus className="size-4" /></span>
                   </button>
                 </li>
               ))}

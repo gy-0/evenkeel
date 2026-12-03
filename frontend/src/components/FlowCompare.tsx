@@ -62,7 +62,7 @@ export default function FlowCompare({ inCents, outCents, currency, compact = fal
             </span>
             <span className={cn("relative block overflow-hidden rounded-full bg-foreground/8", h, barW)} aria-hidden="true">
               <span
-                className={cn("absolute inset-y-0 left-0 rounded-full", isIn ? "bg-[var(--positive)]" : "bg-foreground/70")}
+                className={cn("absolute inset-y-0 left-0 rounded-full", isIn ? "bg-[var(--positive)]" : "bg-[var(--ink-2)]")}
                 style={{ width: r.pct + "%" }}
               />
               {longer && notchPct > 0.5 && notchPct < 99 && (

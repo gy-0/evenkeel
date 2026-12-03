@@ -83,11 +83,11 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
 
   const kept = Math.max(0, active.net_cents);
   const denom = Math.max(active.income_cents, active.spending_cents, 1);
-  // Ink for what had to be spent, lighter ink for the rest; green only for what was kept.
+  // Slate for what had to be spent, lighter slate for the rest; the one blue only for what was kept (no black slab).
   const flowParts = [
-    { key: "essentials", label: zh ? "必需开支" : "Essentials", cents: active.essentials_cents, color: "bg-foreground" },
-    { key: "flexible", label: zh ? "弹性开支" : "Flexible", cents: active.flexible_cents, color: "bg-foreground/45" },
-    ...(active.tax_fees_cents > 0 ? [{ key: "tax", label: zh ? "税和手续费" : "Taxes & fees", cents: active.tax_fees_cents, color: "bg-foreground/25" }] : []),
+    { key: "essentials", label: zh ? "必需开支" : "Essentials", cents: active.essentials_cents, color: "bg-[var(--ink-2)]" },
+    { key: "flexible", label: zh ? "弹性开支" : "Flexible", cents: active.flexible_cents, color: "bg-[var(--ink-3)]/55" },
+    ...(active.tax_fees_cents > 0 ? [{ key: "tax", label: zh ? "税和手续费" : "Taxes & fees", cents: active.tax_fees_cents, color: "bg-[var(--ink-3)]/30" }] : []),
     ...(kept > 0 ? [{ key: "kept", label: zh ? "存下" : "Kept", cents: kept, color: "bg-positive" }] : []),
   ];
   const vsUsual = (cents: number, usual: number) => zh ? `${money(cents, cur)}，平时 ${money(usual, cur)}` : `${money(cents, cur)} vs. ${money(usual, cur)} usual`;

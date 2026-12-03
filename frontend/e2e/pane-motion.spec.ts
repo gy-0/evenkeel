@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Continuity: switching a pane moves one underline from the old tab to the new one, and the new panel
+// Continuity: switching a pane moves one pill from the old tab to the new one, and the new panel
 // arrives from the chosen tab's side. First and last frames match the resting layout exactly.
 const mark = (page: Page) => page.getByTestId("month-panes").getByTestId("sliding-indicator");
 const box = async (page: Page, name: RegExp) => {
@@ -9,7 +9,7 @@ const box = async (page: Page, name: RegExp) => {
   return { tab: tab!, m: m! };
 };
 
-test("the underline is one element that slides, stretches, and lands on the tab", async ({ page }) => {
+test("the pane pill is one element that slides, stretches, and lands on the tab", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money/months");
   const at = await box(page, /^Overview/);
   // at rest it sits exactly under the selected tab
@@ -60,7 +60,7 @@ test("reduced motion: no slide, no shift; the state still changes", async ({ pag
   expect(await page.locator("#pane-changes").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41)).toBe(0);
 });
 
-test("Plan panes use the same underline and keyboard still moves between tabs", async ({ page }) => {
+test("Plan panes use the same pill and keyboard still moves between tabs", async ({ page }) => {
   await page.goto("/?demo=maya&tab=plan/whatif");
   await page.getByRole("tab", { name: /^Life sandbox/ }).focus();
   await page.keyboard.press("ArrowRight");

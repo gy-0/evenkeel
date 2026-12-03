@@ -107,7 +107,7 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
             description={zh ? "目标进度和信用体检——这个月做得怎么样，一眼两清。" : "Goals and credit — the month's report card at a glance."} />
           {tabs}
           <PanePanel value={pane} order={order}>
-          {panel("goals", <Goals className="max-w-2xl" goals={d.goals ?? []} suggestions={suggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal}
+          {panel("goals", <Goals goals={d.goals ?? []} suggestions={suggestions} cur={d.currency} onAdd={onGoal} onRemove={onRemoveGoal}
             onAsk={() => onAsk(zh ? "帮我给外出吃饭设一个每月上限" : "Help me set a monthly cap for eating out")} />)}
           {panel("credit", <CreditHealth d={d} zh={zh} onAsk={onAsk} />)}
           </PanePanel>
