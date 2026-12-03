@@ -68,3 +68,16 @@ def test_the_interest_truth_speaks_first_and_replaces_reward_moments():
 def test_trivial_interest_does_not_trigger_the_truth():
     ms = cardmoments.moments(_overview(foregone=40000, interest=1000), as_of=date(2026, 11, 29))
     assert not [m for m in ms if m["kind"] == "interest_first"]
+
+
+def test_the_foregone_moment_names_the_card_whose_gap_it_is():
+    """The gap is the best ongoing card over a flat 1% card; a first-year winner (big welcome bonus) must not
+    borrow that number. Seen on Maya's demo: the banner named one card with another card's $1,246.61."""
+    year1 = {"id": "bonus-card", "name": "Bonus Card", "welcome": {}, "welcome_bonus_cents": 105000}
+    steady = {"id": "steady-card", "name": "Steady Card", "welcome": {}, "welcome_bonus_cents": 0}
+    o = {"currency": "USD", "credit": {"interest_ytd_cents": 0},
+         "card_picks": {"cards": [year1, steady], "foregone_annual_cents": 124661, "best_year1": "bonus-card", "best_ongoing": "steady-card"}}
+    m = next(m for m in cardmoments.moments(o, as_of=date(2026, 12, 3)) if m["kind"] == "foregone")
+    assert m["card_id"] == "steady-card"
+    assert "Steady Card" in m["detail_en"] and "Steady Card" in m["detail_zh"]
+    assert "Bonus Card" not in m["detail_en"]

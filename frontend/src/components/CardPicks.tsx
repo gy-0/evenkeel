@@ -61,7 +61,7 @@ function CardTile({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: s
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
       <div className="min-w-0">
         {highlight && !blocked.length && (
-          <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[10.5px] font-semibold text-background">
+          <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-[var(--tab-active)] px-2 py-0.5 text-[11px] font-medium text-[var(--acc)]">
             <BadgeCheck className="size-3" aria-hidden="true" />{L("first-year best value", "首年最划算")}
           </span>
         )}
@@ -83,9 +83,9 @@ function CardTile({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: s
         </div>
         {maxYear1 > 0 && year1 > 0 && (
           // The comparison is a length before it is a number; the pale tail is what the annual fee takes.
-          <span className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-foreground/8" aria-hidden="true">
-            <span className={cn("block h-full", highlight ? "bg-[var(--positive)]" : "bg-foreground/70")} style={{ width: `${Math.max(4, (year1 / maxYear1) * 100)}%` }} />
-            {c.annual_fee_cents > 0 && <span className="block h-full bg-foreground/20" style={{ width: `${Math.min(40, Math.max(2, (c.annual_fee_cents / maxYear1) * 100))}%` }} />}
+          <span className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--recessed)]" aria-hidden="true">
+            <span className={cn("block h-full", highlight ? "bg-[var(--acc)]" : "bg-[var(--acc)]/45")} style={{ width: `${Math.max(4, (year1 / maxYear1) * 100)}%` }} />
+            {c.annual_fee_cents > 0 && <span className="block h-full bg-[var(--ink-3)]/40" style={{ width: `${Math.min(40, Math.max(2, (c.annual_fee_cents / maxYear1) * 100))}%` }} />}
           </span>
         )}
         {c.welcome && c.welcome_bonus_cents > 0 && (
@@ -152,15 +152,15 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
         )}
 
         {ongoing && !ongoing.ineligible?.length && gain != null && (
-          <div className="surface mb-4 px-5 py-4" data-testid="ongoing-comparison">
-            <p className="text-sm font-medium">{ongoing.name}</p>
-            <p className="mt-1 text-[15px]">{L(
-              "Estimated yearly rewards after fees: " + money(ongoing.value_annual_cents, cur),
-              "预计每年扣除年费后的奖励：" + money(ongoing.value_annual_cents, cur))}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{gain > 0
-              ? L("About " + money(gain, cur) + " more per year than a flat 1% card, excluding welcome bonuses.", "不含开卡奖励，比固定 1% 返现卡每年约多 " + money(gain, cur) + "。")
-              : L("Without welcome bonuses, this does not beat a flat 1% card.", "不含开卡奖励，这张卡的净收益没有超过固定 1% 返现卡。")}</p>
-            {gain > 0 && <div className="mt-3">
+          <div className="recessed mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-5 py-4" data-testid="ongoing-comparison">
+            <div className="min-w-0">
+              <p className="micro">{L("Best for everyday spending", "日常消费最划算")} · <span className="text-foreground">{ongoing.name}</span></p>
+              <p className="tnum mt-1 text-[30px] font-light leading-none tracking-[-0.03em]">{money(ongoing.value_annual_cents, cur)}<span className="ml-1 text-[13px] font-normal tracking-normal text-[var(--ink-2)]">{L("a year after fees", "/年（已扣年费）")}</span></p>
+              <p className="mt-2 text-[13px] leading-5 text-[var(--ink-2)]">{gain > 0
+                ? L("About " + money(gain, cur) + " more per year than a flat 1% card, excluding welcome bonuses.", "不含开卡奖励，比固定 1% 返现卡每年约多 " + money(gain, cur) + "。")
+                : L("Without welcome bonuses, this does not beat a flat 1% card.", "不含开卡奖励，这张卡的净收益没有超过固定 1% 返现卡。")}</p>
+            </div>
+            {gain > 0 && <div className="shrink-0">
               <ApplyButton cardId={ongoing.id} surface="picks_ongoing" zh={zh} />
             </div>}
           </div>
@@ -175,14 +175,14 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
                   onClick={() => onCardProfile({ credit_tier: tier === t.id ? undefined : t.id })}
                   aria-pressed={tier === t.id}
                   className={cn("press rounded-full border px-2.5 py-1 leading-none transition-colors",
-                    tier === t.id ? "border-transparent bg-[var(--tab-active)] text-[var(--acc)]" : "border-border text-muted-foreground hover:text-foreground")}>
+                    tier === t.id ? "border-transparent bg-[var(--tab-active)] text-[var(--acc)]" : "border-transparent bg-[var(--recessed)] text-[var(--ink-2)] hover:text-foreground")}>
                   {zh ? t.zh_ : t.en}
                 </button>
               ))}
             </span>
             <button type="button" onClick={() => onCardProfile({ newcomer: !newcomer })} aria-pressed={newcomer}
               className={cn("press rounded-full border px-2.5 py-1 leading-none transition-colors",
-                newcomer ? "border-transparent bg-[var(--tab-active)] text-[var(--acc)]" : "border-border text-muted-foreground hover:text-foreground")}>
+                newcomer ? "border-transparent bg-[var(--tab-active)] text-[var(--acc)]" : "border-transparent bg-[var(--recessed)] text-[var(--ink-2)] hover:text-foreground")}>
               {L("new to the country", "刚来到这个国家")}
             </button>
           </div>

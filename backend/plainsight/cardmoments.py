@@ -56,17 +56,20 @@ def moments(o: dict, as_of: date | None = None) -> list[dict]:
 
     # Moment: the gap between a plain card and their best match, stated once as money they already
     # spent and didn't earn on. This is the engine's core truth told as a moment.
+    # The gap is measured against the best *ongoing* card (cards.py), so the moment names that card: naming
+    # the first-year winner would credit one card with another card's number.
     foregone = picks.get("foregone_annual_cents") or 0
-    if foregone >= 20000 and not interest_ytd and best.get("id"):
+    ongoing = next((c for c in rows if c["id"] == picks.get("best_ongoing")), best)
+    if foregone >= 20000 and not interest_ytd and ongoing.get("id"):
         out.append({
             "kind": "foregone",
-            "card_id": best["id"],
-            "card_name": best["name"],
+            "card_id": ongoing["id"],
+            "card_name": ongoing["name"],
             "value_cents": foregone,
             "title_en": f"Your spending pattern is worth about {fmt(foregone, cur)} more a year",
             "title_zh": f"你现在的消费模式，每年其实可以多拿回约 {fmt(foregone, cur)}",
-            "detail_en": f"Same spending, same you — the {best['name']} just pays more for it. Valued on your real transactions.",
-            "detail_zh": f"消费习惯不用变——{best['name']} 只是为同样的消费付得更多。按你的真实交易计算。",
+            "detail_en": f"Same spending, same you — the {ongoing['name']} just pays more for it. Valued on your real transactions.",
+            "detail_zh": f"消费习惯不用变——{ongoing['name']} 只是为同样的消费付得更多。按你的真实交易计算。",
         })
 
     # Moment M3 — the interest truth, with the door held open. Interest is the real enemy and the math
