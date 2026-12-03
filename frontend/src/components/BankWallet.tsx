@@ -100,7 +100,7 @@ export default function BankWallet({ banks, cur, zh, onOpen, className, fill = f
           );
         })}
       </div>
-      {banks.length > 1 && <div className="flex items-center justify-center gap-3">
+      {banks.length > 1 && <div className="relative z-[1] flex items-center justify-center gap-3">
         <button type="button" onClick={() => go(Math.max(active - 1, 0))} disabled={active === 0} aria-label={zh ? "上一张" : "Previous card"}
           className="hidden size-7 place-items-center rounded-full border border-foreground/15 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30 sm:grid"><ChevronLeft className="size-4" aria-hidden="true" /></button>
         <div className="flex items-center gap-1.5" data-testid="wallet-dots">

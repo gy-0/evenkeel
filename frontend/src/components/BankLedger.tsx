@@ -32,7 +32,13 @@ function ListHeading({ title, action, go }: { title: string; action: string; go:
 /** A phone's pass tile is a third of the screen: the mock's short form ("$138k", the k small); the exact cents stay for screen readers and desktop. */
 function Short({ text }: { text: string }) {
   const m = /^(.*?)(k)$/.exec(text);
-  return m ? <>{m[1]}<small className="ml-px text-[0.55em] tracking-normal">{m[2]}</small></> : <>{text}</>;
+  return m ? <>{m[1]}<small className="ml-px text-[0.62em] font-normal tracking-normal">{m[2]}</small></> : <>{text}</>;
+}
+/** The mock's tile form: one decimal under $100k ("$97.4k", "$15.7k"), whole thousands above ("$138k"). */
+function tile(cents: number, cur: string) {
+  const v = Math.abs(cents) / 100;
+  if (v < 1000 || v >= 100_000) return compact(cents, cur);
+  return compact(cents, cur).replace(/[\d.]+k$/, `${(v / 1000).toFixed(1).replace(/\.0$/, "")}k`);
 }
 function Cents({ text }: { text: string }) {
   const m = /^(.*?)(\.\d\d)$/.exec(text);
@@ -128,7 +134,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       </button>}
       {showCurve && <NetWorthDialog open={chartOpen} onOpenChange={setChartOpen} points={series} cur={cur} zh={zh} range={range} onRange={setRange} />}
       {/* The pass: cash, assets and debts on the one blue card; the stub carries the latest transaction and the trend */}
-      {!unknown && <div className="pass-card mt-4 px-5 pb-4 pt-4 max-sm:mt-auto sm:mt-6 sm:px-7 sm:pt-5" data-testid="pass-card">
+      {!unknown && <div className={"pass-card mt-4 px-5 pb-4 pt-4 max-sm:mt-auto sm:mt-6 sm:px-7 sm:pt-5" + (fill ? " max-sm:-mb-7 max-sm:pb-11" : "")} data-testid="pass-card">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="pass-label flex items-center gap-2 text-[12px]">{zh ? `${BRAND} 总账` : `${BRAND} ledger`}{d.source.kind === "demo" && <span className="rounded-full bg-white/40 px-2 py-px text-[11px] font-medium">{zh ? "示例" : "Demo"}</span>}</p>
@@ -137,7 +143,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
           <button type="button" onClick={() => onTab("money/accounts")} aria-label={zh ? "查看所有账户" : "See all accounts"} className="grid size-9 shrink-0 place-items-center rounded-full border border-white/80 bg-white/45 transition-colors hover:bg-white/70"><ArrowUpRight className="size-4" aria-hidden="true" /></button>
         </div>
         <dl className="pass-rule mt-3 grid grid-cols-3 border-t pt-3">{([[zh ? "现金" : "Cash", d.cash.balance_cents, Wallet], [zh ? "资产" : "Assets", assets, TrendingUp], [zh ? "负债" : "Liabilities", debts, CreditCard]] as const).map(([label,cents,Icon], i) =>
-          <div key={label} className={"min-w-0 " + (i ? "pass-rule border-l pl-3 sm:pl-5" : "")}><dt className="pass-label flex items-center gap-1.5 text-[11.5px] sm:text-[13px]"><Icon className="size-3.5 shrink-0" aria-hidden="true" />{label}</dt><dd className="figure mt-1.5 whitespace-nowrap text-[18px] leading-none min-[420px]:text-[21px] sm:text-[2rem]">{typeof cents === "number" && <span className="sm:hidden" aria-hidden="true"><Short text={compact(cents, cur)} /></span>}<span className={typeof cents === "number" ? "sr-only sm:not-sr-only" : undefined}><Cents text={money(typeof cents === "number" ? cents : null,cur,true)} /></span></dd></div>)}</dl>
+          <div key={label} className={"min-w-0 " + (i ? "pass-rule border-l pl-3 sm:pl-5" : "")}><dt className="pass-label flex items-center gap-1.5 text-[11.5px] sm:text-[13px]"><Icon className="size-3.5 shrink-0" aria-hidden="true" />{label}</dt><dd className="figure mt-1.5 whitespace-nowrap text-[18px] leading-none min-[420px]:text-[21px] sm:text-[2rem]">{typeof cents === "number" && <span className="sm:hidden" aria-hidden="true"><Short text={tile(cents, cur)} /></span>}<span className={typeof cents === "number" ? "sr-only sm:not-sr-only" : undefined}><Cents text={money(typeof cents === "number" ? cents : null,cur,true)} /></span></dd></div>)}</dl>
         {(latest || showCurve) && <>
           <div className="pass-perf -mx-5 mt-4 sm:-mx-7" aria-hidden="true" />
           <div className="mt-3 flex items-end justify-between gap-3">

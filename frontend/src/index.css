@@ -822,7 +822,7 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 /* Today's wallet: one bank card faces you, its neighbours wait behind it on either side (BankWallet sets --x, --s
    and --dim from the scroll position). Native horizontal scrolling with snap, so a swipe feels like the phone's own. */
 .wallet-track { display: flex; overflow-x: auto; overflow-y: visible; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
-  padding: 8px calc(50cqw - var(--slot) / 2) 22px; margin-bottom: -8px; --slot: min(74cqw, 300px, var(--slot-cap, 300px)); outline: none; }
+  padding: 8px calc(50cqw - var(--slot) / 2) 44px; margin-bottom: -30px; --slot: min(74cqw, 300px, var(--slot-cap, 300px)); outline: none; }
 .wallet-track::-webkit-scrollbar { display: none; }
 .wallet-slot { flex: 0 0 var(--slot); min-width: 0; scroll-snap-align: center; position: relative; }
 .wallet-card { position: relative; display: flex; width: 100%; aspect-ratio: 1.586; flex-direction: column; justify-content: space-between; gap: 6px;
@@ -843,7 +843,16 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 @media (max-width: 639px) {
   .bank-wallet[data-fill] { --slot-cap: max(168px, calc((100svh - var(--today-chrome) - var(--wallet-rest)) * 1.586)); }
   .bank-wallet[data-tight] { --slot-cap: 200px; }
+  /* Today on a phone is one screen: the wallet takes whatever height the figure, strip and pass leave, the card grows
+     into it (no fixed 300px ceiling) and stands centred on the mock's dotted stage, so a tall phone never shows a hole. */
+  .bank-wallet[data-fill] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; isolation: isolate; }
+  .bank-wallet[data-fill] .wallet-track { --slot: min(84cqw, 380px, var(--slot-cap)); position: relative; z-index: 1; }
+  .bank-wallet[data-fill]::before { content: ""; position: absolute; inset: 0 4%; z-index: 0; pointer-events: none;
+    background-image: radial-gradient(color-mix(in oklab, var(--primary) 22%, var(--border)) 1px, transparent 1.2px); background-size: 14px 14px;
+    mask-image: radial-gradient(closest-side, #000 35%, transparent 100%); }
 }
+/* A card waiting at the side shows its colour only: half a bank name or half a balance reads as broken. */
+.wallet-card > * { opacity: clamp(0, calc(1 - var(--dim, 0) * 3.2), 1); }
 /* A short phone keeps Today to one screen by folding away the strip and the pass's title; both live on Plan and Money. */
 @media (max-width: 639px) { [data-crowd] .today-roomy { display: none; } }
 @media (max-width: 639px) and (max-height: 780px) { .today-roomy { display: none; } :root { --wallet-rest: 392px; } }
@@ -863,7 +872,13 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 .pass-perf::before { left: -10px; } .pass-perf::after { right: -10px; }
 
 /* The phone tab bar floats: the page fades to the sky beneath it instead of meeting a hard rule. */
-.tabbar-fade::before { content: ""; position: absolute; inset: -24px 0 0; z-index: -1; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--background) 96%, transparent) 38%); }
+/* The phone tab bar sits on a white frosted sheet with rounded top corners, as in the reference: the page (on Today,
+   the pass) slides under it instead of stopping short of a floating bar. */
+.tabbar-fade { padding-top: 12px; }
+.tabbar-fade::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 30px 30px 0 0;
+  background: color-mix(in oklab, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 -1px 0 oklch(1 0 0 / 0.9) inset, 0 -14px 34px -22px oklch(0.4 0.08 262 / 0.35); }
+.dark .tabbar-fade::before { box-shadow: 0 1px 0 oklch(1 0 0 / 0.08) inset, 0 -14px 34px -22px oklch(0 0 0 / 0.6); }
 
 /* Credit: the card stands in a dashed orbit and leans back a little, as in the approved mock; the pass's choices sit in a frosted track. */
 .credit-orbit { border: 1px dashed color-mix(in oklab, var(--primary) 22%, var(--border)); }
