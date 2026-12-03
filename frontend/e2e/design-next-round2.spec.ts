@@ -29,7 +29,8 @@ test("credit (next): a gauge, a tile per factor and each card drawn as a card, f
   const used = Number(/(\d+)%/.exec(classic)![1]) / 100;
   const verdict = used < 0.1 ? "Excellent" : used < 0.3 ? "Good" : used < 0.5 ? "High" : "Very high";
   await expect(page.getByTestId("credit-utilization-status")).toHaveText(verdict);
-  await expect(credit.locator("li[data-status]")).toHaveCount(3);
+  // three factors from the server; card limits used is the hero's, so the list carries the other two
+  await expect(credit.locator("li[data-status]")).toHaveCount(2);
   await expect(credit.getByText("On track").first()).toBeVisible();
   await expect(credit.getByText("Blue Cash Preferred").first()).toBeVisible();
   await expect(credit.getByRole("button", { name: "Ask about my credit" })).toBeVisible();

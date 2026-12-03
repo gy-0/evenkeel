@@ -9,7 +9,7 @@ import { BRAND } from "@/brand";
 import CategoryIcon from "@/components/CategoryIcon";
 import { NetChange, NetWorthDialog, NetWorthSpark, rangeLabel, sliceRange, type RangeKey } from "@/components/NetWorthChart";
 import { HoverArrow, Odometer } from "@/components/motion";
-import { catName, day, money } from "@/format";
+import { catName, compact, day, money } from "@/format";
 import { txnName } from "@/lib/zh";
 
 const row = "group flex min-h-12 sm:min-h-14 w-full items-center gap-2.5 rounded-lg px-2 -mx-2 py-2 sm:py-2.5 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 active:bg-border motion-safe:transition-colors motion-safe:duration-100";
@@ -29,6 +29,11 @@ function ListHeading({ title, action, go }: { title: string; action: string; go:
     <button type="button" onClick={go} className="group inline-flex min-h-11 items-center gap-1.5 rounded text-sm font-medium text-muted-foreground hover:text-foreground">{action}<HoverArrow className="size-2.5" /></button></div>;
 }
 /** A figure with its cents set small, the way the pass prints them: "$97,398" then ".55". */
+/** A phone's pass tile is a third of the screen: the mock's short form ("$138k", the k small); the exact cents stay for screen readers and desktop. */
+function Short({ text }: { text: string }) {
+  const m = /^(.*?)(k)$/.exec(text);
+  return m ? <>{m[1]}<small className="ml-px text-[0.55em] tracking-normal">{m[2]}</small></> : <>{text}</>;
+}
 function Cents({ text }: { text: string }) {
   const m = /^(.*?)(\.\d\d)$/.exec(text);
   return m ? <>{m[1]}<small className="text-[0.55em] tracking-normal">{m[2]}</small></> : <>{text}</>;
@@ -132,7 +137,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
           <button type="button" onClick={() => onTab("money/accounts")} aria-label={zh ? "查看所有账户" : "See all accounts"} className="grid size-9 shrink-0 place-items-center rounded-full border border-white/80 bg-white/45 transition-colors hover:bg-white/70"><ArrowUpRight className="size-4" aria-hidden="true" /></button>
         </div>
         <dl className="pass-rule mt-3 grid grid-cols-3 border-t pt-3">{([[zh ? "现金" : "Cash", d.cash.balance_cents, Wallet], [zh ? "资产" : "Assets", assets, TrendingUp], [zh ? "负债" : "Liabilities", debts, CreditCard]] as const).map(([label,cents,Icon], i) =>
-          <div key={label} className={"min-w-0 " + (i ? "pass-rule border-l pl-3 sm:pl-5" : "")}><dt className="pass-label flex items-center gap-1.5 text-[11.5px] sm:text-[13px]"><Icon className="size-3.5 shrink-0" aria-hidden="true" />{label}</dt><dd className="figure mt-1.5 whitespace-nowrap text-[18px] leading-none min-[420px]:text-[21px] sm:text-[2rem]"><Cents text={money(typeof cents === "number" ? cents : null,cur,true)} /></dd></div>)}</dl>
+          <div key={label} className={"min-w-0 " + (i ? "pass-rule border-l pl-3 sm:pl-5" : "")}><dt className="pass-label flex items-center gap-1.5 text-[11.5px] sm:text-[13px]"><Icon className="size-3.5 shrink-0" aria-hidden="true" />{label}</dt><dd className="figure mt-1.5 whitespace-nowrap text-[18px] leading-none min-[420px]:text-[21px] sm:text-[2rem]">{typeof cents === "number" && <span className="sm:hidden" aria-hidden="true"><Short text={compact(cents, cur)} /></span>}<span className={typeof cents === "number" ? "sr-only sm:not-sr-only" : undefined}><Cents text={money(typeof cents === "number" ? cents : null,cur,true)} /></span></dd></div>)}</dl>
         {(latest || showCurve) && <>
           <div className="pass-perf -mx-5 mt-4 sm:-mx-7" aria-hidden="true" />
           <div className="mt-3 flex items-end justify-between gap-3">

@@ -35,7 +35,11 @@ for (const [label, vp, lang] of [["desktop", { width: 1280, height: 900 }, "en"]
     // the 10/30/50 boundaries are labelled over the bar
     await expect(gauge).toContainText("10%");
     await expect(gauge).toContainText("50%");
-    // each legend range ("0–10%", "30–50%"…) is one line
-    for (const h of await page.getByTestId("utilization-legend").locator("dt").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h).toBeLessThan(24);
+    // the "You" tag stands under the marker, on one line and inside the bar's width
+    const tag = (await page.getByTestId("credit-you").boundingBox())!;
+    expect(tag.height).toBeLessThan(30);
+    expect(tag.x).toBeGreaterThanOrEqual(bar.x - 1);
+    expect(tag.x + tag.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
+    expect(Math.abs(tag.x + tag.width / 2 - (m.x + m.width / 2))).toBeLessThan(tag.width / 2);
   });
 }

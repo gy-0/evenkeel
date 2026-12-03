@@ -23,7 +23,11 @@ test("one card: the pass offers to 10% or in full, and each choice says what it 
   await expect(pass.getByRole("heading")).toHaveText("Pay $1,531 to clear every card");
   await expect(pass).toContainText("Leaves $0 on the cards · 0% used");
   await expect(page.getByTestId("util-target-label")).toHaveCount(0);
-  await expect(pass).toContainText("No late fees in 12 months");
+  // the stub names where the money would come from, and what that account keeps
+  await expect(page.getByTestId("credit-pass-from")).toContainText(/^From .+\$[\d,]+ left after$/);
+  // the round button asks Ask about the chosen amount
+  await pass.getByTestId("credit-pass-ask").click();
+  await expect(page).toHaveURL(/tab=ask/);
 });
 
 test("over 30%: a third choice gets the total under 30%, and the amounts add up from the page's own figures", async ({ page }) => {

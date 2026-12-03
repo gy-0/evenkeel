@@ -1,8 +1,8 @@
-import { CalendarCheck2, CreditCard, Nfc, Gauge as GaugeIcon, Info, Landmark, Percent, RotateCw, type LucideIcon } from "lucide-react";
+import { CalendarCheck2, CalendarClock, CreditCard, Nfc, Gauge as GaugeIcon, Info, Landmark, Percent, RotateCw, type LucideIcon } from "lucide-react";
 import type { CreditHealth as Credit, Overview } from "@/api";
 import { BlurFade } from "@/components/fx/BlurFade";
 import { useState } from "react";
-import { BAND_COLOR, PerCardBars, UtilizationBar, utilTier, type UtilTier } from "@/components/UtilizationArc";
+import { PerCardBars, UtilizationBar, utilTier, type UtilTier } from "@/components/UtilizationArc";
 import { Odometer } from "@/components/motion";
 import { Chip, TiltCard, type Finish } from "@/components/fx/TiltCard";
 import { money } from "@/format";
@@ -77,7 +77,7 @@ function CardItem({ r, cur, zh, single }: { r: CardRow; cur: string; zh: boolean
  * The pass for this screen: what to pay before the statement closes, as three real choices. Each choice is the
  * check-up's own totals: the balance down to 30% or 10% of the limits, or all of it, and what that leaves used.
  */
-function PayPass({ c, cur, zh }: { c: Credit; cur: string; zh: boolean }) {
+function PayPass({ c, d, cur, zh, onAsk }: { c: Credit; d: Overview; cur: string; zh: boolean; onAsk: (q: string) => void }) {
   const bal = c.total_balance_cents ?? 0, lim = c.total_limit_cents ?? 0, u = c.utilization ?? 0;
   const toFair = u >= 0.3 ? Math.max(0, bal - Math.round(lim * 0.3)) : 0;
   const toGood = u >= 0.1 ? Math.max(0, bal - Math.round(lim * 0.1)) : 0;
@@ -93,31 +93,46 @@ function PayPass({ c, cur, zh }: { c: Credit; cur: string; zh: boolean }) {
   const title = o.id === "full"
     ? (zh ? <>还 <span className="tnum">{money(o.cents, cur)}</span>，全部还清</> : <>Pay <span className="tnum">{money(o.cents, cur)}</span> to clear every card</>)
     : (zh ? <>再还 <span className="tnum">{money(o.cents, cur)}</span>，降到 {o.id === "good" ? "10%" : "30%"}</> : <>Pay <span className="tnum">{money(o.cents, cur)}</span> to reach {o.id === "good" ? "10%" : "30%"}</>);
-  const late = c.late_fees_12m + c.nsf_fees_12m;
+  // Where the payment would come from: the checking account holding the most cash, and what it keeps afterwards
+  // (the lower of available and balance, as everywhere cash is counted, so an overdraft line never counts).
+  const usable = (a: Overview["accounts"][number]) => Math.min(a.balance_cents ?? 0, a.available_cents ?? a.balance_cents ?? 0);
+  const from = d.accounts.filter((a) => a.group === "cash" && a.balance_cents !== null && (!a.currency || a.currency === cur))
+    .sort((x, y) => Number(y.subtype === "checking") - Number(x.subtype === "checking") || usable(y) - usable(x))[0];
+  const ask = zh ? `这个月要不要在信用卡上还 ${money(o.cents, cur)}？` : `Should I pay ${money(o.cents, cur)} on my cards before the statement closes?`;
   return (
-    <div className="pass-card mt-6 px-5 pb-5 pt-5 sm:px-7" data-testid="credit-pass">
-      <p className="pass-label flex items-center gap-2 text-[12px]">
-        {zh ? "账单日之前" : "Before the statement closes"}
-        {u < 0.1 && <span className="rounded-full bg-white/40 px-2 py-px text-[11px] font-medium">{zh ? "已在最佳区间" : "In the best range"}</span>}
-      </p>
-      <h3 className="mt-1.5 text-[21px] leading-snug" data-testid={pick === "good" ? "util-target-label" : undefined} aria-live="polite">{title}</h3>
-      <p className="pass-label tnum mt-1 text-[12.5px]">
-        {zh ? `之后卡上还剩 ${money(left, cur)}，用了 ${pct(left / lim)}` : `Leaves ${money(left, cur)} on the cards · ${pct(left / lim)} used`}
-      </p>
+    <div className="pass-card mt-4 px-5 pb-4 pt-5 sm:px-7" data-testid="credit-pass">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="pass-label flex items-center gap-2 text-[12px]">
+            <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />{zh ? "账单日之前" : "Before the statement closes"}
+            {u < 0.1 && <span className="rounded-full bg-white/45 px-2 py-px text-[11px] font-medium text-primary">{zh ? "已在最佳区间" : "In the best range"}</span>}
+          </p>
+          <h3 className="mt-1.5 text-[21px] leading-snug" data-testid={pick === "good" ? "util-target-label" : undefined} aria-live="polite">{title}</h3>
+          <p className="pass-label tnum mt-0.5 text-[12.5px]">
+            {zh ? `之后卡上还剩 ${money(left, cur)}，用了 ${pct(left / lim)}` : `Leaves ${money(left, cur)} on the cards · ${pct(left / lim)} used`}
+          </p>
+        </div>
+        <button type="button" onClick={() => onAsk(ask)} aria-label={zh ? `问 Ask：${ask}` : `Ask: ${ask}`} data-testid="credit-pass-ask"
+          className="pass-glass press grid size-10 shrink-0 place-items-center rounded-full"><span className="ai-orb size-[18px]" aria-hidden="true" /></button>
+      </div>
       <div role="radiogroup" aria-label={zh ? "还多少" : "How much to pay"} className="pass-seg tnum mt-4 grid gap-0.5 rounded-2xl p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((x) => (
           <button key={x.id} type="button" role="radio" aria-checked={x.id === o.id} onClick={() => setPick(x.id)}
-            className="press rounded-xl px-1 py-2 text-center text-[12.5px] transition-colors data-[on=true]:bg-card data-[on=true]:text-primary data-[on=true]:shadow-[0_6px_14px_-8px_rgba(30,50,100,0.45)]" data-on={x.id === o.id}>
+            className="press rounded-xl px-1 py-2 text-center text-[12.5px] transition-[background-color,color,box-shadow] duration-200 data-[on=true]:bg-card data-[on=true]:text-primary data-[on=true]:shadow-[0_6px_14px_-8px_rgba(30,50,100,0.45)]" data-on={x.id === o.id}>
             {zh ? x.zh : x.en}<small className="block text-[11px] opacity-70">{money(x.cents, cur)}</small>
           </button>
         ))}
       </div>
-      <div className="pass-perf -mx-5 mt-4 sm:-mx-7" aria-hidden="true" />
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12.5px]">
-        <span className="inline-flex items-center gap-1.5">{late === 0 ? <><CalendarCheck2 className="size-3.5" aria-hidden="true" />{zh ? "12 个月没有滞纳金" : "No late fees in 12 months"}</>
-          : (zh ? `12 个月里有 ${late} 笔滞纳或退票费` : `${late} late or returned-payment ${late === 1 ? "fee" : "fees"} in 12 months`)}</span>
-        <span className="pass-label tnum">{zh ? `今年利息 ${money(c.interest_ytd_cents, cur)}` : `${money(c.interest_ytd_cents, cur)} interest this year`}</span>
-      </div>
+      {from && (
+        <>
+          <div className="pass-perf -mx-5 mt-4 sm:-mx-7" aria-hidden="true" />
+          <div className="mt-3 flex items-center justify-between gap-3 text-[12.5px]" data-testid="credit-pass-from">
+            <span className="inline-flex min-w-0 items-center gap-1.5"><Landmark className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{zh ? "从" : "From"} {from.name}{from.mask ? <span className="tnum"> ·· {from.mask}</span> : null}</span></span>
+            <span className="pass-label tnum shrink-0">{zh ? `还完剩 ${money(usable(from) - o.cents, cur)}` : `${money(usable(from) - o.cents, cur)} left after`}</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -136,7 +151,9 @@ export default function CreditHealth({ d, zh, onAsk }: {
   const cur = d.currency;
   if (!c) return null;
   const L = (en: string, cn_: string) => (zh ? cn_ : en);
-  const good = c.factors.filter((f) => f.status === "good").length;
+  // The hero already reads out card limits used, so the check-up lists the other factors rather than repeating it.
+  const factors = c.utilization !== null ? c.factors.filter((f) => f.id !== "utilization") : c.factors;
+  const good = factors.filter((f) => f.status === "good").length;
   return (
     <div className="max-w-2xl space-y-8" data-testid="credit-health">
       {c.utilization !== null && (
@@ -153,34 +170,22 @@ export default function CreditHealth({ d, zh, onAsk }: {
               </div>
               <div className="shrink-0 pt-6 text-right">
                 <p className="text-[20px] leading-tight" style={{ color: VERDICT_COLOR[utilTier(c.utilization)] }} data-testid="credit-utilization-status">{utilLabel(c.utilization, zh)}</p>
-                <p className="mt-1 text-[13px] text-muted-foreground">{BAND_WORDS[utilTier(c.utilization)][zh ? 1 : 0]}</p>
-                <p className="tnum text-[13px] text-muted-foreground">{zh ? `${c.cards.length} 张卡` : `${c.cards.length} ${c.cards.length === 1 ? "card" : "cards"}`}</p>
+                <p className="tnum mt-1 text-[13px] text-muted-foreground">{BAND_WORDS[utilTier(c.utilization)][zh ? 1 : 0]} · {zh ? `${c.cards.length} 张卡` : `${c.cards.length} ${c.cards.length === 1 ? "card" : "cards"}`}</p>
               </div>
             </div>
-            <div className="mt-5"><UtilizationBar value={c.utilization} label={L(`You are at ${pct(c.utilization)}`, `你在 ${pct(c.utilization)}`)} /></div>
-            <dl className="mt-3 grid grid-cols-4 gap-x-2 text-[11px]" data-testid="utilization-legend">
-              {([
-                ["best", "0–10%", L("Best", "最好")],
-                ["fine", "10–30%", L("Fine", "还行")],
-                ["high", "30–50%", L("Weighs", "拉低分数")],
-                ["severe", "50%+", L("Weighs heavily", "严重拉低")],
-              ] as const).map(([tier, range, label]) => {
-                const here = tier === utilTier(c.utilization!);
-                return (
-                  <div key={tier} className={cn("min-w-0", !here && "opacity-50")} data-tier={tier} data-current={here || undefined}>
-                    <dt className={cn("tnum flex items-center gap-1.5 whitespace-nowrap", here ? "font-semibold" : "font-medium")}><span className="h-1.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: BAND_COLOR[tier] }} aria-hidden />{range}</dt>
-                    <dd className="mt-0.5 truncate text-muted-foreground">{label}</dd>
-                  </div>
-                );
-              })}
-            </dl>
+            {/* Where you stand, tagged the way the reference tags the chosen seat: the bar's own labels name the boundaries. */}
+            <div className="relative mt-5 pb-8">
+              <UtilizationBar value={c.utilization} label={L(`You are at ${pct(c.utilization)}`, `你在 ${pct(c.utilization)}`)} />
+              <span data-testid="credit-you" className="tnum absolute bottom-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-foreground px-2 py-1 text-[11px] font-medium text-background shadow-[0_6px_14px_-8px_rgba(20,30,60,0.6)]"
+                style={{ left: `clamp(0px, calc(${Math.min(1, c.utilization) * 100}% - 2.25rem), calc(100% - 4.5rem))` }}>
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: VERDICT_COLOR[utilTier(c.utilization)] }} aria-hidden="true" />
+                {L("You", "你")} {pct(c.utilization)}
+              </span>
+            </div>
 
             {c.cards.length > 0 && (
-              <div className="mt-6" data-testid="credit-cards">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-[15px] font-medium">{L("Card by card", "逐张信用卡")}</h2>
-                  <p className="inline-flex items-center gap-1 text-[12px] text-muted-foreground"><RotateCw className="size-3" />{L("Tap a card to turn it over", "点卡片可以翻面")}</p>
-                </div>
+              <div className="mt-2" data-testid="credit-cards">
+                <h2 className="sr-only">{L("Card by card", "逐张信用卡")}</h2>
                 <div className="relative">
                   {/* the dashed orbit the mock draws around its card: the card is the subject of this screen */}
                   {c.cards.length === 1 && <div aria-hidden="true" className="credit-orbit pointer-events-none absolute left-1/2 top-1/2 size-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full" />}
@@ -189,12 +194,13 @@ export default function CreditHealth({ d, zh, onAsk }: {
                     {c.cards.map((r) => <CardItem key={r.id} r={r} cur={cur} zh={zh} single={c.cards.length === 1} />)}
                   </ul>
                 </div>
+                <p className="relative -mt-2 flex items-center justify-center gap-1 text-[12px] text-muted-foreground"><RotateCw className="size-3" aria-hidden="true" />{L("Tap a card to turn it over", "点卡片可以翻面")}</p>
               </div>
             )}
             {c.cards.filter((r) => r.limit_cents && r.utilization !== null).length > 1 && (
               <div className="surface mt-2 px-5 py-5"><PerCardBars cards={c.cards} cur={cur} zh={zh} /></div>
             )}
-            <PayPass c={c} cur={cur} zh={zh} />
+            <PayPass c={c} d={d} cur={cur} zh={zh} onAsk={onAsk} />
           </section>
         </BlurFade>
       )}
@@ -215,14 +221,14 @@ export default function CreditHealth({ d, zh, onAsk }: {
         </BlurFade>
       )}
 
-      <BlurFade delay={0.08}>
+      {factors.length > 0 && <BlurFade delay={0.08}>
         <section>
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 className="text-[15px] font-semibold">{L("Your check-up", "体检结果")}</h2>
-            <p className="text-[13px] text-muted-foreground">{zh ? `${c.factors.length} 项里有 ${good} 项状态良好` : `${good} of ${c.factors.length} in good shape`}</p>
+            <p className="text-[13px] text-muted-foreground">{zh ? `${factors.length} 项里有 ${good} 项状态良好` : `${good} of ${factors.length} in good shape`}</p>
           </div>
           <ul className="surface divide-y divide-border overflow-hidden">
-            {c.factors.map((f) => {
+            {factors.map((f) => {
               const s = STATUS[f.status as keyof typeof STATUS];
               const Icon = FACTOR_ICON[f.id] ?? CreditCard;
               return (
@@ -240,7 +246,7 @@ export default function CreditHealth({ d, zh, onAsk }: {
             })}
           </ul>
         </section>
-      </BlurFade>
+      </BlurFade>}
 
       <BlurFade delay={0.16}>
         <div className="flex gap-3 border-t pt-5 text-[13px] leading-relaxed text-muted-foreground">

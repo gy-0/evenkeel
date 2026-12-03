@@ -872,3 +872,6 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 .pass-seg { background: oklch(1 0 0 / 0.35); border: 1px solid oklch(1 0 0 / 0.7); color: var(--pass-ink); }
 .dark .pass-seg { background: oklch(1 0 0 / 0.08); border-color: oklch(1 0 0 / 0.16); }
 @media (prefers-reduced-motion: reduce) { .credit-card-lean { transform: none; } }
+.pass-glass { background: oklch(1 0 0 / 0.5); border: 1px solid oklch(1 0 0 / 0.8); transition: background-color 150ms; }
+.pass-glass:hover { background: oklch(1 0 0 / 0.7); }
+.dark .pass-glass { background: oklch(1 0 0 / 0.1); border-color: oklch(1 0 0 / 0.2); }
