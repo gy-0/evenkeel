@@ -864,3 +864,11 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 
 /* The phone tab bar floats: the page fades to the sky beneath it instead of meeting a hard rule. */
 .tabbar-fade::before { content: ""; position: absolute; inset: -24px 0 0; z-index: -1; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--background) 96%, transparent) 38%); }
+
+/* Credit: the card stands in a dashed orbit and leans back a little, as in the approved mock; the pass's choices sit in a frosted track. */
+.credit-orbit { border: 1px dashed color-mix(in oklab, var(--primary) 22%, var(--border)); }
+.credit-card-lean { transform: rotateX(10deg) rotateZ(-5deg); }
+.credit-card-lean button { will-change: transform; }
+.pass-seg { background: oklch(1 0 0 / 0.35); border: 1px solid oklch(1 0 0 / 0.7); color: var(--pass-ink); }
+.dark .pass-seg { background: oklch(1 0 0 / 0.08); border-color: oklch(1 0 0 / 0.16); }
+@media (prefers-reduced-motion: reduce) { .credit-card-lean { transform: none; } }

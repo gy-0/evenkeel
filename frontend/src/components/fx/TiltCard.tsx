@@ -8,7 +8,7 @@ import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring,
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type Finish = "graphite" | "titanium" | "midnight" | "champagne";
+export type Finish = "graphite" | "titanium" | "midnight" | "champagne" | "sky";
 
 /** Brushed-metal faces: a base gradient, fine brushing lines and a soft vignette. Text colour follows the metal. */
 export const FINISH: Record<Finish, { face: string; ink: "light" | "dark" }> = {
@@ -23,6 +23,11 @@ export const FINISH: Record<Finish, { face: string; ink: "light" | "dark" }> = {
   midnight: {
     face: "linear-gradient(135deg, #1d2a44 0%, #0e1628 50%, #18233a 75%, #0a1020 100%)",
     ink: "light",
+  },
+  /** Airy blue: pale periwinkle metal, the approved mock's card. */
+  sky: {
+    face: "linear-gradient(135deg, #f6f9ff 0%, #dbe6fb 45%, #b9cdf5 100%)",
+    ink: "dark",
   },
   champagne: {
     face: "linear-gradient(135deg, #e9dcc4 0%, #c9b28c 42%, #e2d3b6 68%, #b59c74 100%)",
@@ -61,7 +66,7 @@ export function TiltCard({ finish, front, back, label, className }: { finish: Fi
   const m = FINISH[finish];
 
   const face = (children: ReactNode, backSide?: boolean) => (
-    <div className={cn("absolute inset-0 overflow-hidden rounded-[20px] [backface-visibility:hidden]", m.ink === "light" ? "text-white" : "text-[#1c1b19]")}
+    <div className={cn("absolute inset-0 overflow-hidden rounded-[20px] [backface-visibility:hidden]", m.ink === "light" ? "text-white" : finish === "sky" ? "text-[#1c2b55]" : "text-[#1c1b19]")}
       style={{ background: `${BRUSH}, ${m.face}`, transform: backSide ? "rotateY(180deg)" : undefined,
         boxShadow: "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(0,0,0,0.25), inset 0 0 0 1px rgba(255,255,255,0.06)" }}>
       <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ background: glare, opacity: glow }} />
@@ -86,7 +91,7 @@ export function TiltCard({ finish, front, back, label, className }: { finish: Fi
 
 /** An EMV chip drawn in metal: contacts, not a yellow rectangle. */
 export function Chip({ finish }: { finish: Finish }) {
-  const gold = finish === "champagne" || finish === "titanium";
+  const gold = finish === "champagne" || finish === "titanium" || finish === "sky";
   return (
     <svg viewBox="0 0 44 34" className="h-[30px] w-[40px] drop-shadow-[0_1px_0_rgba(255,255,255,0.25)]" aria-hidden="true">
       <defs>
