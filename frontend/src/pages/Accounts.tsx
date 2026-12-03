@@ -110,7 +110,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
       {c.status === "partial" && <p className="mb-2 text-sm text-muted-foreground">{coverageText(c.counted,c.total,zh)}</p>}
       <BalanceHeader id="networth" label={c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "净资产" : "Net worth")} cents={net} currency={cur} asOf={d.as_of}
         series={(d.net_worth.daily ?? []).map((p) => ({ date: p.date, cents: p.net_cents }))} />
-      <section className="mb-8 rounded-2xl border bg-card p-5">
+      <section className="recessed mb-8 p-5">
         <div className="flex items-baseline justify-between gap-4 text-sm">
           <span className="text-muted-foreground">{zh ? "资产" : "Assets"} <b className="tnum ml-1 font-medium text-foreground">{money(d.net_worth.assets_cents, cur)}</b></span>
           <span className="text-muted-foreground">{zh ? "负债" : "Debts"} <b className="tnum ml-1 font-medium text-foreground">{money(d.net_worth.liabilities_cents, cur)}</b></span>
@@ -198,9 +198,9 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
               </div>
               {!noCsvBalance(d) && !s.bank?.error && s.accounts.some(a => !hasBalance(a)) && <p className="mb-2 px-1 text-xs text-muted-foreground">{coverageText(s.accounts.filter(hasBalance).length,s.accounts.length,zh)}</p>}
               {status && <p className="mb-2 px-1 text-xs text-muted-foreground">{status}</p>}
-              {s.accounts.length > 0 && <ul className="overflow-hidden rounded-2xl border bg-card">
+              {s.accounts.length > 0 && <ul className="recessed overflow-hidden">
                 {s.accounts.map((a) => (
-                  <li key={a.id} className="border-b last:border-b-0">
+                  <li key={a.id} className="border-b border-[var(--background)] last:border-b-0">
                     <AccountRow a={a} d={d} zh={zh} institution={instOf(a)} showInstitution={by === "type"} onOpen={() => setOpenId(a.id)} />
                   </li>
                 ))}
@@ -232,7 +232,7 @@ function Sparkline({ points, up }: { points: number[]; up: boolean }) {
   const path = points.map((v, i) => `${i ? "L" : "M"}${((i / (points.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="hidden h-7 w-24 sm:block" aria-hidden="true">
-      <path d={path} fill="none" stroke={up ? themeColor("--chart-1", "#10b981") : themeColor("--muted-foreground", "#94a3b8")} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={path} fill="none" stroke={up ? themeColor("--acc", "#4A84E8") : themeColor("--ink-3", "#A3ACB9")} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
@@ -245,7 +245,7 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
   const status = showInstitution ? bankStatus(institution, zh) : null;
   const good = debt ? change < 0 : change > 0;
   return (
-    <button onClick={onOpen} className="group flex w-full items-center gap-3 px-4 py-4 text-left transition-colors duration-200 hover:bg-muted/50 sm:gap-4 sm:px-5">
+    <button onClick={onOpen} className="group flex w-full items-center gap-3 px-4 py-4 text-left transition-colors duration-200 hover:bg-[color-mix(in_oklab,var(--recessed),var(--foreground)_3%)] sm:gap-4 sm:px-5">
       <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="sm" className="sm:size-10 sm:text-sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{a.name}</p>
@@ -332,7 +332,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
           {!balanceKnown ? <p className="text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : missingBalance(a,zh)}</p> : <div className="space-y-5">
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">{debt ? L("Balance owed", "欠款") : L("Balance", "余额")}</p>
-              <p className="figure mt-1.5 text-[52px]"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
+              <p className="hero-metric mt-1.5"><Odometer key={a.id} value={money(a.balance_cents, a.currency, true)} /></p>
               {pts.length > 1 && (
                 <p className={cn("tnum mt-2 text-sm", (debt ? change < 0 : change > 0) ? "text-positive" : "text-muted-foreground")}>
                   {zh ? `${rangeText}${change >= 0 ? "增加" : "减少"}了 ${money(Math.abs(change), a.currency)}` : `${change >= 0 ? "+" : "−"}${money(Math.abs(change), a.currency)} over ${rangeText}`}

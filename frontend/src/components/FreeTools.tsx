@@ -112,7 +112,7 @@ export default function SafeCalculator({ c, onCta, ctaLabel, heading }: { c: Cop
       <div className="surface flex flex-col p-6 sm:p-7" aria-live="polite" data-testid="calc-result">
         <p className="text-sm text-muted-foreground">{c.result}</p>
         <motion.p key={r.safeCents} initial={{ opacity: 0.4, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
-          className={cn("figure mt-1 text-[56px]", r.safeCents > 0 ? "text-foreground" : "text-muted-foreground")} data-cents={r.safeCents}>{dollars(r.safeCents)}</motion.p>
+          className={cn("hero-metric mt-1", r.safeCents > 0 ? "text-foreground" : "text-muted-foreground")} data-cents={r.safeCents}>{dollars(r.safeCents)}</motion.p>
         <p className="mt-2 text-[15px] text-muted-foreground">
           {r.shortCents > 0 ? c.short(dollars(r.shortCents)) : c.perDay(dollars(r.perDayCents), days)}
         </p>

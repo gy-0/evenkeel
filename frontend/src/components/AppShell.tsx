@@ -296,15 +296,15 @@ export function SubNav<T extends string>({ label, items, value, onChange }: { la
   }, [picked, reduce, ref]);
   return (
     <nav ref={ref} aria-label={label} className={cn("-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden", fadeClass)}>
-      <ul className="relative inline-flex min-w-max gap-1 rounded-full bg-muted p-1">
-        <SlidingIndicator active={picked} className="rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" />
+      <ul className="seg relative inline-flex min-w-max">
+        <SlidingIndicator active={picked} className="seg-thumb" />
         {items.map((it) => {
           const on = it.id === picked;
           const full = zh ? it.zh : it.label, short = (zh ? it.shortZh : it.short) ?? full;
           return (
             <li key={it.id} className="relative">
               <button data-indicator={it.id} onClick={() => { setPicked(it.id); onChange(it.id); }} aria-current={on ? "page" : undefined}
-                className={cn("relative flex h-11 sm:h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("relative flex h-11 sm:h-8 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors", on ? "text-foreground" : "text-[var(--ink-2)] hover:text-foreground")}>
                 <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span>
               </button>
             </li>

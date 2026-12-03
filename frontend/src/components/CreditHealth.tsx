@@ -157,7 +157,7 @@ export default function CreditHealth({ d, zh, onAsk }: {
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-[13px] text-muted-foreground">{L("Card limits used", "信用卡额度用了")}</p>
-                <span data-testid="credit-utilization" className="mt-1 block"><Odometer value={pct(c.utilization)} instant className="figure text-[64px] leading-none sm:text-[80px]" /></span>
+                <span data-testid="credit-utilization" className="mt-1 block"><Odometer value={pct(c.utilization)} instant className="hero-metric" /></span>
                 <p className="tnum mt-2 text-[13px] text-muted-foreground">
                   {zh ? <>总额度 {money(c.total_limit_cents, cur)}，已用 <span className="text-foreground">{money(c.total_balance_cents, cur)}</span></>
                     : <><span className="text-foreground">{money(c.total_balance_cents, cur)}</span> of {money(c.total_limit_cents, cur)} used</>}

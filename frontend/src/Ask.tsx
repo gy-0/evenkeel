@@ -244,7 +244,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
         <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
           <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 dark:bg-card shadow-[var(--shadow-card)]">
             {turns.length === 0 && <span className="ask-shimmer" aria-hidden="true" />}
-            <Sparkles className="size-4 shrink-0 text-brand" />
+            <Sparkles className="size-4 shrink-0 text-[var(--acc)]" />
             <div className="relative min-w-0 flex-1">
               <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
                 onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} maxLength={300}

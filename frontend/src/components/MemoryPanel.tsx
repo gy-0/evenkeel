@@ -48,9 +48,9 @@ export default function MemoryPanel({ memory, onAdd, onRemove, onEdit, open, onC
         <motion.div ref={ref} initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
           role="dialog" aria-label={zh ? `${BRAND} 记得的事` : `Things ${BRAND} remembers`}
-          className="fixed inset-x-3 top-20 z-30 mx-auto max-w-[420px] rounded-2xl border bg-card shadow-xl sm:absolute sm:inset-x-auto sm:right-6 sm:top-16 sm:mx-0 sm:w-[380px] sm:max-w-none">
+          className="fixed inset-x-3 top-20 z-30 mx-auto max-w-[420px] rounded-[26px] border bg-card shadow-[var(--shadow-float)] sm:absolute sm:inset-x-auto sm:right-6 sm:top-16 sm:mx-0 sm:w-[380px] sm:max-w-none">
           <div className="flex items-center gap-2 border-b px-4 py-3">
-            <Brain className="size-4 text-brand" />
+            <Brain className="size-4 text-[var(--acc)]" />
             <h3 className="text-sm font-semibold">{zh ? "记得的事" : "Things I remember"}</h3>
             <button onClick={onClose} aria-label={zh ? "关闭" : "Close"} className="ml-auto rounded-lg p-1 text-muted-foreground hover:bg-accent"><X className="size-4" /></button>
           </div>

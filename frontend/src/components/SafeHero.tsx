@@ -47,7 +47,7 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
         </div>
         <button type="button" onClick={onOpen}
           aria-label={zh ? `能放心花 ${money(s.cents, cur)}，查看怎么算的` : `Safe to spend ${money(s.cents, cur)}. See how it's worked out`}
-          className={cn("figure -ml-1 mt-2 block rounded-xl px-1 text-left text-[48px] leading-[0.95] tracking-[-0.03em] transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[60px]",
+          className={cn("hero-metric -ml-1 mt-2 block rounded-xl px-1 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[60px]",
             over ? "text-foreground/70" : "text-foreground")}>
           <span data-testid="safe-figure"><Odometer value={money(shownCents, cur)} instant={running} /></span>
         </button>

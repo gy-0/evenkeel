@@ -329,7 +329,7 @@ function RecurringSheet({ r, d, zh, ignored, onClose, onToggle }: { r: Recurring
                   <SheetDescription className="text-left capitalize">{cadenceName(r.cadence, zh)} · {account?.name ?? catName(r.category_name, zh)}</SheetDescription>
                 </div>
               </div>
-              <p className="figure mt-5 text-[52px] leading-none">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</p>
+              <p className="hero-metric mt-5">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</p>
               <p className="mt-2 text-sm text-muted-foreground">{zh ? `每次扣款 · 按现在的节奏一年 ${money(r.monthly_cents * 12, cur, true)}` : `per charge · ${money(r.monthly_cents * 12, cur, true)} a year at the current rhythm`}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{r.kind === "subscription" ? L("Subscription", "订阅") : r.kind === "tax" ? L("Estimated tax", "预缴税") : L("Bill", "账单")}</Badge>

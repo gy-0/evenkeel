@@ -368,7 +368,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
                 <span className="font-semibold text-foreground">{dayLabel(date)}</span>
                 {dayTotal !== null && dayCur && rows[limit]?.date !== date && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
               </h3>
-              <ul className={"divide-y divide-border/60 overflow-hidden rounded-2xl bg-card [box-shadow:var(--shadow-card)]"}>
+              <ul className="recessed divide-y divide-[var(--background)] overflow-hidden">
                 {ts.map((t) => {
                   const neutral = isNeutral(t);
                   return (

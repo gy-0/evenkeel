@@ -77,7 +77,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
                 </span>
               </MorphingDialogTrigger>
               <MorphingDialogContainer>
-                <MorphingDialogContent labelledBy={`move-${a.id}`} className="w-full max-w-lg rounded-[28px] bg-card p-6 text-foreground shadow-2xl ring-1 ring-border sm:p-7">
+                <MorphingDialogContent labelledBy={`move-${a.id}`} className="w-full max-w-lg rounded-[26px] bg-card p-6 text-foreground shadow-[var(--shadow-float)] ring-1 ring-border sm:p-7">
                   <MoveDetail a={a} zh={zh} cur={d.currency} onGo={() => openMove(a, { onTab, onRecurring, onCategory })}
                     onAsk={onAsk ? () => onAsk(zh ? a.ask_zh ?? a.ask : a.ask) : undefined} />
                 </MorphingDialogContent>
@@ -111,7 +111,7 @@ function MoveDetail({ a, zh, cur, onGo, onAsk }: { a: MoneyAction; zh: boolean; 
       </div>
       <MorphingDialogReveal>
         <p className="mt-5 text-[13px] text-muted-foreground">{zh ? "一年大约" : "Worth about"}</p>
-        <p data-vt="amount" className="figure w-fit text-[52px] leading-none">{money(a.yearly_cents, cur)}<span className="ml-1 font-sans text-base text-muted-foreground">{zh ? "/年" : "a year"}</span></p>
+        <p data-vt="amount" className="hero-metric w-fit">{money(a.yearly_cents, cur)}<span className="ml-1 font-sans text-base text-muted-foreground">{zh ? "/年" : "a year"}</span></p>
         <p className="mt-4 text-[15px] leading-relaxed text-foreground/80">{zh ? a.detail_zh : a.detail}</p>
         {a.confidence !== "high" && <p className="mt-2 text-xs text-muted-foreground">{zh ? "这是估算：利率、余额和价格都可能变化。" : "An estimate: rates, balances and prices can change."}</p>}
         <div className="mt-6 flex flex-wrap gap-2">

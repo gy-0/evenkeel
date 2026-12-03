@@ -236,7 +236,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
       <section aria-label={zh ? "能放心花的算式" : "Safe to spend, worked out"} className={cn("relative h-fit overflow-hidden rounded-3xl border bg-card p-6 lg:sticky lg:top-10",
         "border-0 [box-shadow:var(--shadow-card)]")}>
         <p className="text-sm font-medium text-muted-foreground">{safeHeading(safe, zh)}</p>
-        <p className={cn("figure mt-2 text-[56px]", preview < 0 && "text-foreground/70")} data-testid="plan-safe">
+        <p className={cn("hero-metric mt-2", preview < 0 && "text-foreground/70")} data-testid="plan-safe">
           <Odometer value={money(preview, cur)} />
         </p>
         <ol className="mt-5 divide-y border-y text-sm">
@@ -273,7 +273,7 @@ function WhatIf({ d, onAsk, zh }: { d: Overview; onAsk: (q: string) => void; zh:
     <div className="relative overflow-hidden rounded-2xl">
       <div className="pointer-events-none select-none blur-[5px] saturate-[0.7]" aria-hidden="true">{sandbox}</div>
       <div className="absolute inset-0 flex items-center justify-center bg-background/40 backdrop-blur-[2px]">
-        <div className="mx-4 max-w-sm rounded-2xl border bg-card p-6 text-center shadow-xl">
+        <div className="mx-4 max-w-sm rounded-[26px] border bg-card p-6 text-center shadow-[var(--shadow-float)]">
           <Compass className="mx-auto size-8 text-foreground/70" />
           <h3 className="mt-3 font-display text-2xl">{zh ? "假如…是 Plus 的情景模拟" : "What if… is the Plus sandbox"}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">

@@ -58,7 +58,7 @@ export default function BrandHeroCard({ lang }: { lang: Lang }) {
         </div>
         <div className="hero-card-body pb-4">
           <p className="text-sm font-semibold">{zh ? "净资产" : "Net worth"}</p>
-          <p className="hero-amount mt-2 text-[52px] sm:text-[60px]">
+          <p className="hero-amount mt-2 text-[44px]">
             {summed ? <Odometer value={usd(net)} /> : <span className="text-muted-foreground/30">$0.00</span>}
           </p>
           <p className="mt-2 text-[12.5px] text-muted-foreground">

@@ -106,7 +106,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
 
   const monthPicker = (
     <div ref={monthFade.ref} className={cn("relative -mx-1 flex gap-0.5 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", monthFade.fadeClass)} role="group" aria-label={zh ? "选择月份" : "Select month"}>
-      <SlidingIndicator active={months[selected]?.month ?? null} className="rounded-md bg-muted" />
+      <SlidingIndicator active={months[selected]?.month ?? null} className="rounded-md bg-[var(--tab-active)]" />
       {months.map((m, idx) => {
         const on = idx === selected;
         const short = new Date(`${m.month}-15T12:00:00`).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "short" });
@@ -131,7 +131,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       />
 
       {/* Months: a compact picker on the tab row (its own short row on a phone), not a third band of pills */}
-      <div className="-mb-5 sm:hidden">{monthPicker}</div>
+      <div className="mb-1 sm:hidden">{monthPicker}</div>
 
       <PaneTabs label={zh ? "月度简报的部分" : "Monthly brief sections"} testId="month-panes" value={pane} onChange={setPane} trailing={monthPicker}
         panes={PANES.map((p) => ({ id: p, label: zh ? PANE_LABEL[p][1] : PANE_LABEL[p][0],
