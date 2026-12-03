@@ -31,7 +31,7 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
     <div className={cn("mt-4 grid gap-3", cards.length > 1 && "sm:grid-cols-2")}>
       {cards.map((c, i) => (
         <motion.section key={c.id} initial={live ? { opacity: 0, y: 10 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: live ? 0.35 + i * 0.12 : 0, duration: 0.45, ease: EASE_OUT }}
-          className={cn("answer-card rounded-xl border bg-card p-4 shadow-[var(--shadow-card)]", ((cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1) || cards.some((x) => x.type === "txns")) && "sm:col-span-2")}>
+          className={cn("answer-card rounded-[20px] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border", ((cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1) || cards.some((x) => x.type === "txns")) && "sm:col-span-2")}>
           <h4 className="mb-3 text-xs font-semibold text-muted-foreground">{pick(c.title, c.title_zh)}</h4>
           {c.type === "bars" && <Bars c={c} cur={cur} live={live} zh={zh} />}
           {c.type === "meter" && <Meter c={c} live={live} zh={zh} />}
@@ -97,7 +97,7 @@ function Txns({ c, cur, zh }: { c: Extract<Card, { type: "txns" }>; cur: string;
   }, [c.rows, cat, sort, zh]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = all ? rows : rows.slice(0, 8);
   const total = -rows.reduce((s, r) => s + r.cents, 0);
-  const chip = (on: boolean) => cn("shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors", on ? "border-ink bg-ink text-white dark:border-white dark:bg-white dark:text-foreground" : "text-muted-foreground hover:text-foreground");
+  const chip = (on: boolean) => cn("shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors", on ? "bg-[var(--tab-active)] text-[var(--acc)]" : "bg-[var(--recessed)] text-[var(--ink-2)] hover:text-foreground");
   return (
     <div data-testid="txns-card">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -155,7 +155,7 @@ function Meter({ c, live, zh }: { c: Extract<Card, { type: "meter" }>; live: boo
   const tone = now < c.marks[0] ? "bg-warning" : now < c.marks[1] ? "bg-foreground/60" : "bg-positive";
   return (
     <div>
-      <p className="font-display text-3xl leading-none">
+      <p className="tnum text-[30px] font-light leading-none tracking-[-0.03em]">
         {c.after !== null && c.after !== c.before ? <><span className="text-muted-foreground">{c.before}</span> → {c.after}</> : c.before}
         <span className="ml-1.5 font-sans text-sm text-muted-foreground">{zh && c.unit_zh ? c.unit_zh : c.unit}</span>
       </p>
@@ -180,7 +180,7 @@ function Split({ c, cur, live, zh }: { c: Extract<Card, { type: "split" }>; cur:
   const sum = Math.max(c.parts.reduce((s, p) => s + Math.max(0, p.cents), 0), c.total, 1);
   return (
     <div>
-      <p className="tnum font-display text-3xl leading-none">{money(c.total, cur)}<span className="ml-1.5 font-sans text-sm text-muted-foreground">{zh ? "总收入" : "total income"}</span></p>
+      <p className="tnum text-[30px] font-light leading-none tracking-[-0.03em]">{money(c.total, cur)}<span className="ml-1.5 font-sans text-sm text-muted-foreground">{zh ? "总收入" : "total income"}</span></p>
       <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted dark:bg-white/10">
         {c.parts.map((p, i) => (
           <motion.div key={p.label} initial={live ? { width: 0 } : false} animate={{ width: `${(Math.max(0, p.cents) / sum) * 100}%` }}

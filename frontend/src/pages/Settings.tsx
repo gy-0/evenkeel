@@ -212,8 +212,8 @@ function Row({ title, description, note, below, children }: { title: React.React
 /** A row that goes somewhere else in the app. */
 function LinkRow({ icon: Icon, title, description, onClick }: { icon: LucideIcon; title: string; description: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="group flex w-full items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-muted/40">
-      <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-muted text-foreground/75"><Icon className="size-[18px]" strokeWidth={1.75} /></span>
+    <button type="button" onClick={onClick} className="group flex w-full items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-[var(--recessed)]">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--tab-active)] text-[var(--acc)]"><Icon className="size-[18px]" strokeWidth={1.5} /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-medium">{title}</span>
         <span className="mt-0.5 block text-[13px] leading-relaxed text-muted-foreground">{description}</span>

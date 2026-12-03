@@ -52,9 +52,9 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
   return (
     <div>
       <PageHeader title={L("Recurring", "账单与订阅")} description={L("Bills and subscriptions, spotted in charges that repeat on a steady rhythm.", "从按固定节奏重复出现的扣款里，找出你的账单和订阅。")} />
-      <div className={"mb-6 grid grid-cols-3 gap-2 [&>div]:rounded-2xl [&>div]:bg-card [&>div]:px-3.5! [&>div]:[box-shadow:var(--shadow-card)]"}>
-        <Summary label={L("Bills", "账单")} value={`${money(monthly(bills), cur)}${L("/mo", "/月")}`} note={zh ? `${bills.length} 项固定支出` : `${bills.length} recurring ${bills.length === 1 ? "payment" : "payments"}`} />
-        <Summary label={L("Subscriptions", "订阅")} value={`${money(monthly(subs), cur)}${L("/mo", "/月")}`} note={zh ? `一年 ${money(monthly(subs) * 12, cur)}` : `${money(monthly(subs) * 12, cur)} a year`} />
+      <div className="recessed mb-6 grid grid-cols-3 divide-x divide-[var(--background)] px-1 sm:px-2">
+        <Summary label={L("Bills", "账单")} value={money(monthly(bills), cur)} suffix={L("/mo", "/月")} note={zh ? `${bills.length} 项固定支出` : `${bills.length} recurring ${bills.length === 1 ? "payment" : "payments"}`} />
+        <Summary label={L("Subscriptions", "订阅")} value={money(monthly(subs), cur)} suffix={L("/mo", "/月")} note={zh ? `一年 ${money(monthly(subs) * 12, cur)}` : `${money(monthly(subs) * 12, cur)} a year`} />
         <Summary label={L("Due, 30 days", "30 天内到期")} value={money(upcoming.reduce((s, r) => s + r.amount_cents, 0), cur)} note={zh ? `${upcoming.length} 笔` : `${upcoming.length} ${upcoming.length === 1 ? "payment" : "payments"}`} />
       </div>
       {upcoming.length > 0 && <BillCalendar asOf={d.as_of} upcoming={upcoming} cur={cur} zh={zh} forecast={d.forecast} onOpen={(r) => setOpenKey(key(r))} />}
@@ -169,9 +169,9 @@ function BillCalendar({ asOf, upcoming, cur, zh, forecast, onOpen }: { asOf: str
               title={has ? `${day(d.iso, false)}: ${money(d.total, cur, true)}` : day(d.iso, false)}
               className={cn(
                 "flex h-12 flex-col items-center justify-center rounded-[10px] border text-xs transition-colors",
-                !has && "border-transparent bg-muted/35 text-muted-foreground/50",
-                has && !active && cn("border-transparent bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.06)] hover:bg-muted", heavy ? "font-semibold" : "font-medium"),
-                active && "border-foreground bg-foreground font-semibold text-background",
+                !has && "border-transparent bg-transparent text-[var(--ink-3)]",
+                has && !active && cn("border-transparent bg-[var(--recessed)] text-foreground hover:bg-[var(--tab-active)]", "font-medium"),
+                active && "border-transparent bg-[var(--acc)] font-medium text-white",
               )}
             >
               <span className="tnum leading-none">{d.dayNum}</span>
@@ -179,13 +179,13 @@ function BillCalendar({ asOf, upcoming, cur, zh, forecast, onOpen }: { asOf: str
                 <span className="mt-1 flex h-4 w-full items-end justify-center">
                   <span
                     aria-hidden="true"
-                    className={cn("w-1 rounded-[1px]", active ? "bg-background" : riskDates.has(d.iso) ? "bg-[var(--warning)]" : heavy ? "bg-foreground" : "bg-foreground/45")}
+                    className={cn("w-1 rounded-[1px]", active ? "bg-white" : riskDates.has(d.iso) ? "bg-[var(--warning)]" : heavy ? "bg-[var(--acc)]" : "bg-[var(--acc)]/45")}
                     style={{ height: `${Math.max(3, Math.round(Math.sqrt(d.total / peak) * 16))}px` }}
                   />
                 </span>
               )}
               {has && d.total >= 20_000 && (
-                <span className={cn("tnum mt-0.5 text-[9px] leading-none", active ? "text-background/80" : "text-muted-foreground")}>{compact(d.total, cur)}</span>
+                <span className={cn("tnum mt-0.5 text-[9px] leading-none", active ? "text-white/80" : "text-muted-foreground")}>{compact(d.total, cur)}</span>
               )}
             </button>
           );
@@ -215,12 +215,13 @@ function BillCalendar({ asOf, upcoming, cur, zh, forecast, onOpen }: { asOf: str
   );
 }
 
-function Summary({ label, value, note }: { label: string; value: string; note: string }) {
+/** An inline compound metric: the value at 20px, its unit an 11px muted suffix, so "/mo" never pushes the figure off a phone. */
+function Summary({ label, value, suffix, note }: { label: string; value: string; suffix?: string; note: string }) {
   return (
-    <div className="min-w-0 px-2 py-4 first:pl-0 last:pr-0 sm:px-5 sm:first:pl-0">
-      <p className="truncate text-xs text-muted-foreground">{label}</p>
-      <p className="figure mt-1.5 truncate text-[24px] sm:text-[34px]">{value}</p>
-      <p className="mt-0.5 truncate text-xs text-muted-foreground">{note}</p>
+    <div className="min-w-0 px-3 py-3.5 sm:px-5 sm:py-4">
+      <p className="micro truncate">{label}</p>
+      <p className="tnum mt-1 whitespace-nowrap text-[20px] font-light tracking-[-0.02em] sm:text-[26px]">{value}{suffix && <span className="ml-0.5 text-[11px] font-normal tracking-normal text-[var(--ink-2)]">{suffix}</span>}</p>
+      <p className="micro mt-0.5 truncate">{note}</p>
     </div>
   );
 }
@@ -249,7 +250,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
                 className={cn(
                   "relative flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors before:absolute before:-inset-2.5 before:content-['']",
                   trimmed
-                    ? "border-foreground bg-foreground text-background"
+                    ? "border-transparent bg-[var(--tab-active)] text-[var(--acc)]"
                     : "border-input bg-background hover:border-foreground/40",
                 )}
               >

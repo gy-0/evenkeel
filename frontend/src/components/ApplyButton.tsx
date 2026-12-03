@@ -68,9 +68,9 @@ export default function ApplyButton({ cardId, surface, zh, size = "md", tone = "
       rel="noreferrer"
       onClick={() => applyClick(cardId, surface)}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full font-medium transition-transform hover:scale-[1.03]",
+        "inline-flex items-center gap-1 rounded-full font-medium transition-transform",
         size === "sm" ? "h-8 px-3.5 text-[12px]" : "h-9 px-4 text-[13px]",
-        tone === "dark" ? "bg-foreground text-background" : "border bg-card text-foreground hover:border-foreground/30",
+        tone === "dark" ? "bg-primary text-primary-foreground active:scale-[0.97]" : "border bg-card text-foreground hover:border-foreground/30",
       )}
       data-testid={`apply-${surface}`}
     >

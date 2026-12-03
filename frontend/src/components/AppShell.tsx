@@ -1,7 +1,7 @@
 import { BRAND } from "@/brand";
 import { useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState } from "react";
-import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronDown, ChevronsUpDown, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronDown, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { getAppLang, useAppLang, useLang } from "@/i18n";
@@ -115,84 +115,66 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
     <div className="min-h-dvh bg-background">
       <a href="#ledger-main" onClick={e => {e.preventDefault(); document.getElementById("ledger-main")?.focus();}}
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-foreground focus:px-4 focus:py-3 focus:text-background">{zh ? "跳到主要内容" : "Skip to main content"}</a>
-      {/* Desktop sidebar: a paper column, a shade deeper than the page, with a hairline edge. */}
-      <aside data-vt-shell="" className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-sidebar text-foreground lg:flex">
-        <div className="flex h-16 items-center justify-between pl-5 pr-3">
-          <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`}><Brand /></button>
-          {bell}
-        </div>
-        {onSearch && (
-          <div className="px-3 pb-3">
-            <button data-vt-search="" onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-card px-3 text-sm text-muted-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.05)] transition-colors hover:text-foreground">
-              <Search data-vt="logo" className="size-4" /><span data-vt="title" className="flex-1 text-left">{zh ? "搜索或提问…" : "Search or ask…"}</span>
-              <kbd className="rounded border px-1.5 font-sans text-[10px] font-medium text-muted-foreground">⌘K</kbd>
-            </button>
+      {/* Desktop (owner, 2026-12-03): no sidebar. A floating glass bar: the brand on the left, the four places in one
+          capsule in the middle with a sliding pill, and search, banks, language and "me" on the right. */}
+      <header data-vt-shell="" className="sticky top-0 z-30 hidden px-6 pt-3 lg:block">
+        <div className="mx-auto grid h-14 max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center gap-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`} className="press rounded-full px-1"><Brand /></button>
           </div>
-        )}
-        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3" aria-label="Sections">
-          {DESTS.map((n) => {
-            const on = tab === n.id;
-            return (
-              <div key={n.id} className="flex flex-col">
-                <button onClick={() => onTab(n.id)} data-dest={n.id} aria-current={on ? "page" : undefined}
-                  className={cn("group flex h-9 items-center gap-3 rounded-[10px] px-3 text-[14px] transition-colors duration-150",
-                    on ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border),0_1px_2px_oklch(0.2_0_0/0.06)]" : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}>
-                  {n.id === "ask" ? <span className={cn("ai-orb size-4", !on && "opacity-80")} aria-hidden="true" /> : <n.icon className="size-4" strokeWidth={on ? 2.2 : 1.8} />}
-                  <span className="flex-1 text-left">{zh ? n.zh : n.label}</span>
+          <nav aria-label="Sections" className="dock-capsule relative flex items-center rounded-full p-1">
+            <SlidingIndicator active={(DESTS.map((n) => n.id) as string[]).includes(tab) ? tab : null} className="rounded-full bg-[var(--tab-active)]" />
+            {DESTS.map((n) => {
+              const on = tab === n.id;
+              return (
+                <button key={n.id} onClick={() => onTab(n.id)} data-dest={n.id} data-indicator={n.id} aria-current={on ? "page" : undefined}
+                  className={cn("relative flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[14px] transition-colors duration-150",
+                    on ? "font-medium text-[var(--acc)]" : "text-[var(--ink-2)] hover:text-foreground")}>
+                  {n.id === "ask" && <span className={cn("ai-orb size-4", on && "is-thinking")} aria-hidden="true" />}
+                  {zh ? n.zh : n.label}
                 </button>
-                {/* Where the money is: each bank's balance, one tap from its accounts. */}
-                {n.id === "money" && institutions.length > 0 && (
-                  <ul className="mb-2 ml-[22px] mt-1 border-l pl-2" aria-label={zh ? "已连接机构" : "Institutions"}>
-                    {institutions.map((i) => (
-                      <li key={i.id}>
-                        <button data-vt-bank={i.id} onClick={() => (onInstitution ? onInstitution(i.id) : onTab("money/accounts"))} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-foreground/[0.04]">
-                          <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-4.5 shrink-0 text-[8px]" /></span>
-                          <span className="min-w-0 flex-1 text-[12.5px] leading-tight text-muted-foreground"><span data-vt="title">{i.name}</span></span>
-                          {i.incomplete && <span className="text-xs text-muted-foreground">{zh ? "余额不全" : "Incomplete"}</span>}
-                          {i.cents !== null && <span className={cn("tnum shrink-0 text-xs", i.cents < 0 ? "text-muted-foreground" : "text-foreground")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), i.currency ?? currency)}</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-        <div className="m-3 space-y-2">
-          {cta && <div className="[&>button]:h-9 [&>button]:w-full [&>button]:rounded-[10px]">{cta}</div>}
-          <div className="flex items-center gap-1">
+              );
+            })}
+          </nav>
+          <div className="flex min-w-0 items-center justify-end gap-1.5">
+            {onSearch && (
+              <button data-vt-search="" onClick={onSearch} aria-label={zh ? "搜索或提问…" : "Search or ask…"}
+                className="press flex h-9 items-center gap-2 rounded-full bg-[var(--recessed)] pl-3 pr-2 text-[13px] text-[var(--ink-2)] transition-colors hover:text-foreground">
+                <Search data-vt="logo" className="size-4" strokeWidth={1.5} /><span data-vt="title" className="hidden xl:inline">{zh ? "搜索或提问" : "Search or ask"}</span>
+                <kbd className="rounded-md bg-card px-1.5 py-0.5 font-sans text-[10px] font-medium text-[var(--ink-3)]">⌘K</kbd>
+              </button>
+            )}
+            {institutions.length > 0 && <BanksMenu institutions={institutions} currency={currency} zh={zh} onPick={(id) => (onInstitution ? onInstitution(id) : onTab("money/accounts"))} />}
+            <button type="button" onClick={onAction} className="press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--recessed)] hover:text-foreground">
+              <ActionIcon className="size-4" strokeWidth={1.5} />{actionLabel}
+            </button>
+            <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}
+              className="press grid size-9 shrink-0 place-items-center rounded-full bg-[var(--recessed)] text-[12px] font-medium">
+              {zh ? "EN" : "中"}
+            </button>
+            {bell}
+            {cta && <div className="[&>button]:h-9 [&>button]:rounded-full">{cta}</div>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button aria-label={zh ? "我的：设置与隐私" : "Me: settings and privacy"} aria-current={inMe ? "page" : undefined}
-                  className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] p-1.5 text-left transition-colors hover:bg-foreground/[0.04]", inMe && "bg-foreground/[0.05]")}>
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/[0.07] text-sm font-semibold text-foreground">{initial}</span>
-                  <span className="min-w-0 flex-1">
-                    {/* who this is carries the whole demo's empathy — "Diego, delivery rider" truncated to
-                        "delivery ride…" reads as a typo, so the name gets two lines before any clamping */}
-                    <span className="block text-sm font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">{sourceLabel}</span>
-                    {sourceNote && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{sourceNote}</span>}
-                  </span>
-                  <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+                  className={cn("press grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-semibold ring-1 transition-colors", inMe ? "bg-[var(--tab-active)] text-[var(--acc)] ring-[var(--acc)]/30" : "bg-card text-foreground ring-border hover:bg-[var(--recessed)]")}>
+                  {initial}
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="w-56">
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{zh ? "我" : "Me"}</DropdownMenuLabel>
+              <DropdownMenuContent align="end" className="w-64 rounded-2xl p-1.5">
+                <DropdownMenuLabel className="px-2 py-1.5">
+                  <span className="block text-sm font-medium leading-snug text-foreground">{sourceLabel}</span>
+                  {sourceNote && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{sourceNote}</span>}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
                 {ME.map((m) => <DropdownMenuItem key={m.id} onSelect={() => onTab(m.id)}><m.icon />{zh ? m.zh : m.label}</DropdownMenuItem>)}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setLang(zh ? "en" : "zh")}><Globe />{zh ? "English" : "中文"}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" className="h-8 flex-1" onClick={onAction}><ActionIcon />{actionLabel}</Button>
-            <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
-              <Globe className="size-3.5" />{zh ? "EN" : "中文"}
-            </button>
-          </div>
         </div>
-      </aside>
+      </header>
 
       {/* Mobile top bar */}
       <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between bg-background px-4 transition-transform motion-reduce:transition-none focus-within:translate-y-0 duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
@@ -213,8 +195,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         </div>
       </header>
 
-      <main id="ledger-main" tabIndex={-1} className="outline-none lg:pl-60">
-        <div className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</div>
+      <main id="ledger-main" tabIndex={-1} className="outline-none">
+        <div className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 lg:px-6 lg:pb-16 lg:pt-8">{children}</div>
       </main>
 
       {/* Mobile tab bar (the airy blue direction, 2026-12-03): the four places as text pills in one capsule, the
@@ -274,6 +256,45 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           </div>
         </BS.Content>
       </BS.Root>
+    </div>
+  );
+}
+
+/** Where the money is, from anywhere on desktop: each bank's balance, one tap from its accounts. */
+function BanksMenu({ institutions, currency, zh, onPick }: {
+  institutions: { id: string; name: string; logo?: string | null; cents: number | null; incomplete?: boolean; currency?: string }[]; currency: string; zh: boolean; onPick: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest("[data-banks]")) setOpen(false); };
+    document.addEventListener("pointerdown", close); document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+  return (
+    <div data-banks="" className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-label={zh ? "银行" : "Banks"}
+        className={cn("press flex h-9 items-center gap-1.5 rounded-full pl-1.5 pr-2.5 text-[13px] font-medium transition-colors hover:bg-[var(--recessed)]", open && "bg-[var(--recessed)]")}>
+        <span className="flex -space-x-1.5">{institutions.slice(0, 3).map((i) => <MerchantLogo key={i.id} name={i.name} logo={i.logo} size="sm" className="size-6 shrink-0 text-[9px] ring-2 ring-background" />)}</span>
+        {zh ? "银行" : "Banks"}<ChevronDown className={cn("size-3.5 text-[var(--ink-3)] transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-2xl bg-popover p-1.5 shadow-[var(--shadow-float)] ring-1 ring-border">
+          <p className="micro px-2.5 pb-1 pt-1.5">{zh ? "已连接机构" : "Institutions"}</p>
+          <ul aria-label={zh ? "已连接机构" : "Institutions"}>
+            {institutions.map((i) => (
+              <li key={i.id}>
+                <button data-vt-bank={i.id} onClick={() => { setOpen(false); onPick(i.id); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--recessed)]">
+                  <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-7 shrink-0 text-[10px]" /></span>
+                  <span className="min-w-0 flex-1 text-[13.5px] leading-tight"><span data-vt="title">{i.name}</span>
+                    {i.incomplete && <span className="mt-0.5 block text-xs text-muted-foreground">{zh ? "余额不全" : "Incomplete"}</span>}</span>
+                  {i.cents !== null && <span className={cn("tnum shrink-0 text-[13px]", i.cents < 0 ? "text-muted-foreground" : "text-foreground")}>{i.cents < 0 ? "−" : ""}{compact(Math.abs(i.cents), i.currency ?? currency)}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

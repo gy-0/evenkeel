@@ -241,8 +241,8 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
             ))}
           </div>
         )}
-        <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-          <div className="relative flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 dark:bg-card shadow-[var(--shadow-card)]">
+        <form className="ask-glow rounded-[22px]" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
+          <div className="relative flex items-center gap-2 rounded-[22px] bg-card py-2 pl-4 pr-2 shadow-[var(--shadow-card)] ring-1 ring-border">
             {turns.length === 0 && <span className="ask-shimmer" aria-hidden="true" />}
             <Sparkles className="size-4 shrink-0 text-[var(--acc)]" />
             <div className="relative min-w-0 flex-1">
@@ -345,7 +345,7 @@ function GoalButton({ goal, onGoal, currency }: { goal: GoalSpec; onGoal: (g: Go
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-muted-foreground">{done ? (zh ? "已开始跟踪" : "Now tracking") : (zh ? "建议的目标" : "Proposed goal")}</p>
-          <p className="mt-0.5 truncate text-sm font-medium">{goal.label} · <span className="tnum font-display text-base">{monthly}</span>{zh ? "/月" : "/mo"}</p>
+          <p className="mt-0.5 truncate text-sm font-medium">{goal.label} · <span className="tnum text-base">{monthly}</span>{zh ? "/月" : "/mo"}</p>
         </div>
         <Button size="sm" className={cn("shrink-0 rounded-full px-4", done && "pointer-events-none opacity-0")} onClick={() => { onGoal(goal); setDone(true); }}>
           {zh ? "开始跟踪" : "Track it"}
@@ -396,7 +396,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
       {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} currency={cur} />}
       {res.memory && !res.memory.duplicate && onMemory && <MemoryChip fact={res.memory.fact} zh={!!zh} onSave={onMemory} />}
       {res.plus_gate && (
-        <div className="mt-4 rounded-xl border border-dashed px-4 py-3.5" data-testid="ask-plus-gate">
+        <div className="recessed mt-4 px-4 py-3.5" data-testid="ask-plus-gate">
           <p className="text-sm text-muted-foreground">
             {zh ? "24 个月推演引擎是 Plus 的一部分。" : "The 24-month projection engine is part of Plus."}
           </p>

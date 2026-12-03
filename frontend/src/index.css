@@ -88,23 +88,23 @@
   --input: rgba(15, 23, 42, 0.14);
   --ring: rgba(74, 132, 232, 0.5);
   /* Data palette. Cash is a steady ink-blue, so a chart never reads as "the brand" or as "money in". */
-  --chart-1: oklch(0.50 0.11 250);
+  --chart-1: #4A84E8;
   --chart-2: oklch(0.72 0.15 205);
   --chart-3: oklch(0.64 0.23 345);
   --chart-4: oklch(0.78 0.16 75);
   --chart-5: oklch(0.68 0.15 165);
-  --positive: #28B47E;
+  --positive: #3C78E0;
   --negative: #D96857;
   --warning: #E59F24;
-  --brand: oklch(0.52 0.20 286);
+  --brand: #4A84E8;
   /* The ribbon palette. Saturated, adjacent hues so the folds stay distinguishable when they blur. */
-  --brand-2: oklch(0.63 0.25 345);
-  --brand-3: oklch(0.75 0.15 205);
-  --brand-4: oklch(0.81 0.16 76);
-  --brand-5: oklch(0.72 0.16 162);
-  --brand-soft: oklch(0.955 0.025 286);
-  --brand-ink: oklch(0.36 0.16 286);
-  --brand-gradient: linear-gradient(105deg, var(--brand) 4%, var(--brand-2) 42%, var(--brand-4) 72%, var(--brand-3) 100%);
+  --brand-2: #85B2F6;
+  --brand-3: #5D92ED;
+  --brand-4: #D3E3FC;
+  --brand-5: #2B59A8;
+  --brand-soft: #EBF3FE;
+  --brand-ink: #2B59A8;
+  --brand-gradient: linear-gradient(145deg, #85B2F6 0%, #4A84E8 55%, #2B59A8 100%);
   --radius: 0.875rem;
   --surface-glass: oklch(1 0 0 / 0.72);
   --today-chrome: calc(160px + env(safe-area-inset-bottom));
@@ -188,21 +188,21 @@
   --border: rgba(255, 255, 255, 0.08);
   --input: rgba(255, 255, 255, 0.12);
   --ring: rgba(110, 157, 240, 0.55);
-  --chart-1: oklch(0.72 0.11 250);
+  --chart-1: #6E9DF0;
   --chart-2: oklch(0.78 0.13 205);
   --chart-3: oklch(0.74 0.19 345);
   --chart-4: oklch(0.82 0.15 78);
   --chart-5: oklch(0.76 0.13 165);
-  --positive: #3CC08D;
+  --positive: #7EA9F2;
   --negative: #E07A6A;
   --warning: #EAAA3C;
-  --brand: oklch(0.70 0.17 290);
-  --brand-2: oklch(0.70 0.22 345);
-  --brand-3: oklch(0.80 0.13 205);
-  --brand-4: oklch(0.84 0.14 78);
-  --brand-5: oklch(0.78 0.14 162);
-  --brand-soft: oklch(0.28 0.06 288);
-  --brand-ink: oklch(0.86 0.08 292);
+  --brand: #6E9DF0;
+  --brand-2: #8DB2F4;
+  --brand-3: #5D92ED;
+  --brand-4: #2B59A8;
+  --brand-5: #172844;
+  --brand-soft: #1A2A44;
+  --brand-ink: #B9D0F8;
   --surface-glass: oklch(0.23 0.02 262 / 0.62);
   --surface-tint: #131A26;
   --hero-wash: #0B0F17;
@@ -468,7 +468,7 @@
 /* the drawn track stays 8px slim, but a transparent border stretches the input's own box to 32px so a thumb
    drag starts from a forgiving touch target — the border is hit-testable yet invisible, unlike a margin,
    which would push the layout apart */
-.range-next { height: 8px; background: linear-gradient(to right, var(--foreground) var(--fill, 0%), var(--muted) var(--fill, 0%));
+.range-next { height: 6px; background: linear-gradient(to right, var(--acc) var(--fill, 0%), var(--seg-track) var(--fill, 0%));
   border-block: 12px solid transparent; background-clip: padding-box; box-sizing: content-box; margin-block: -12px; }
 .range-next::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 9999px; background: #fff;
   border: 0; box-shadow: 0 0 0 1px oklch(0.25 0 0 / 0.1), 0 4px 10px -2px oklch(0.25 0 0 / 0.3); transition: transform .15s; }

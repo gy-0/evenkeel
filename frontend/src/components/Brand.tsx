@@ -2,7 +2,7 @@ import { useId } from "react";
 import { BRAND } from "@/brand";
 import { cn } from "@/lib/utils";
 
-/** Plainsight's mark: a sun rising over open ground, set in the brand gradient. */
+/** Plainsight's mark: a sun rising over open ground, set in the airy blue gradient. */
 export function BrandMark({ className }: { className?: string }) {
   const raw = useId();
   const id = `psg-${raw.replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -10,10 +10,9 @@ export function BrandMark({ className }: { className?: string }) {
     <svg viewBox="0 0 64 64" className={cn("brand-mark size-7 shrink-0", className)} aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="4" y1="60" x2="58" y2="6" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="oklch(0.505 0.245 286)" />
-          <stop offset="0.46" stopColor="oklch(0.63 0.25 330)" />
-          <stop offset="0.76" stopColor="oklch(0.72 0.20 24)" />
-          <stop offset="1" stopColor="oklch(0.83 0.16 82)" />
+          <stop offset="0" stopColor="var(--brand-5)" />
+          <stop offset="0.55" stopColor="var(--brand)" />
+          <stop offset="1" stopColor="var(--brand-2)" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="17" fill={`url(#${id})`} />

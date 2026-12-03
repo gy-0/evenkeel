@@ -149,7 +149,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
               {[null, "USD", "CAD", "CNY"].filter((c, idx, arr) => c !== cur && arr.indexOf(c) === idx).map((c) => (
                 <button key={c ?? "orig"} type="button" onClick={() => setFxTarget(c)}
                   className={cn("h-6 shrink-0 whitespace-nowrap rounded-full px-2.5 font-medium transition-colors",
-                    fxTarget === c ? "bg-foreground text-background dark:text-foreground" : "border bg-background text-muted-foreground hover:text-foreground")}>
+                    fxTarget === c ? "bg-[var(--tab-active)] text-[var(--acc)]" : "border bg-background text-muted-foreground hover:text-foreground")}>
                   {c ?? (zh ? `仅 ${cur}` : `${cur} only`)}
                 </button>
               ))}
@@ -296,7 +296,7 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
   const pts = seriesOf(d, a, days);
   const first = pts[0]?.value ?? a.balance_cents;
   const change = balanceKnown && first !== null ? a.balance_cents - first : 0;
-  const config = { value: { label: zh ? "余额" : "Balance", color: debt ? themeColor("--warning", "#f59e0b") : themeColor("--foreground", "#10b981") } } satisfies ChartConfig;
+  const config = { value: { label: zh ? "余额" : "Balance", color: debt ? themeColor("--warning", "#f59e0b") : themeColor("--acc", "#4A84E8") } } satisfies ChartConfig;
   const txns = d.transactions.filter((t) => t.account_id === a.id).slice(0, 12);
   // "Credit used" only means something on a credit card; a chequing account's overdraft line is not a credit limit.
   const used = balanceKnown && a.group === "credit" && a.limit_cents ? Math.min(100, (a.balance_cents / a.limit_cents) * 100) : null;
@@ -344,21 +344,21 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
                 <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={range} initial={{ opacity: 0, filter: "blur(2px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} exit={{ opacity: 0, filter: "blur(2px)" }}
                   transition={{ duration: 0.18, ease: EASE_OUT }}>
-                <div onPointerMove={() => { if (!armed) setArmed(true); }}>
+                <div className="feather-x" onPointerMove={() => { if (!armed) setArmed(true); }}>
                   <ChartContainer config={config} className="aspect-auto h-20 w-full">
                   <AreaChart data={pts} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
-                    <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
+                    <defs><linearGradient id="acct-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.18} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
                     <YAxis hide domain={["auto", "auto"]} />
                     <ChartTooltip cursor={{ strokeDasharray: "3 3" }} active={armed} content={<ChartTooltipContent hideIndicator labelFormatter={(_, p) => day(p?.[0]?.payload?.date)}
                       formatter={(v) => <span className="tnum font-medium">{money(Number(v), a.currency, true)}</span>} />} />
-                    <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.8} fill="url(#acct-fill)" isAnimationActive={false} />
+                    <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.5} fill="url(#acct-fill)" isAnimationActive={false} />
                   </AreaChart>
                 </ChartContainer>
                   </div>
                 </motion.div>
                 </AnimatePresence>
-                <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)} className="mt-1.5 w-full justify-between">
-                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-6 flex-1 whitespace-nowrap rounded-full px-0 text-[11px] data-[state=on]:bg-foreground data-[state=on]:text-background">{zh ? (k === "1Y" ? "1年" : `${k.replace("M", "")}个月`) : k}</ToggleGroupItem>)}
+                <ToggleGroup type="single" size="sm" value={range} onValueChange={(v) => v && setRange(v)} className="seg mt-2 w-full justify-between">
+                  {RANGES.map(([k]) => <ToggleGroupItem key={k} value={k} className="h-7 flex-1 whitespace-nowrap rounded-full px-0 text-[12px]">{zh ? (k === "1Y" ? "1年" : `${k.replace("M", "")}个月`) : k}</ToggleGroupItem>)}
                 </ToggleGroup>
               </div>
             )}

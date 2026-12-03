@@ -135,7 +135,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
                         <span className={cn("block whitespace-nowrap text-center text-[11px]", isToday ? "font-semibold text-foreground" : "text-muted-foreground")}>
                           {isToday ? (zh ? "今天" : "Today") : dt.toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" })}
                         </span>
-                        <span className={cn("figure mx-auto mt-0.5 flex size-7 items-center justify-center rounded-full text-[19px]", isToday && "bg-foreground text-background")}>{dt.getDate()}</span>
+                        <span className={cn("figure mx-auto mt-0.5 flex size-7 items-center justify-center rounded-full text-[19px]", isToday && "bg-[var(--acc)] text-white")}>{dt.getDate()}</span>
                       </button>
                     </li>
                   );

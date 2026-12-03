@@ -175,14 +175,14 @@ export default function CardPicks({ d, zh, cardProfile, profileKey, onCardProfil
                   onClick={() => onCardProfile({ credit_tier: tier === t.id ? undefined : t.id })}
                   aria-pressed={tier === t.id}
                   className={cn("press rounded-full border px-2.5 py-1 leading-none transition-colors",
-                    tier === t.id ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground")}>
+                    tier === t.id ? "border-transparent bg-[var(--tab-active)] text-[var(--acc)]" : "border-border text-muted-foreground hover:text-foreground")}>
                   {zh ? t.zh_ : t.en}
                 </button>
               ))}
             </span>
             <button type="button" onClick={() => onCardProfile({ newcomer: !newcomer })} aria-pressed={newcomer}
               className={cn("press rounded-full border px-2.5 py-1 leading-none transition-colors",
-                newcomer ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground")}>
+                newcomer ? "border-transparent bg-[var(--tab-active)] text-[var(--acc)]" : "border-border text-muted-foreground hover:text-foreground")}>
               {L("new to the country", "刚来到这个国家")}
             </button>
           </div>

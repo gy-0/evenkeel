@@ -34,7 +34,7 @@ export default function PaneTabs<T extends string>({ label, panes, value, onChan
               className={cn("relative inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:px-3",
                 on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
               {p.label}
-              {p.badge && <span className={cn("tnum hidden rounded-full px-1.5 py-0.5 text-[11px] leading-none sm:inline", on ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>{p.badge}</span>}
+              {p.badge && <span className={cn("tnum hidden rounded-full px-1.5 py-0.5 text-[11px] leading-none sm:inline", on ? "bg-[var(--tab-active)] text-[var(--acc)]" : "bg-muted text-muted-foreground")}>{p.badge}</span>}
             </button>
           );
         })}

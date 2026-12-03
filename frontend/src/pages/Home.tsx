@@ -1,7 +1,7 @@
 import { coverage, planningAvailable } from "@/lib/balanceCoverage";
 import { BRAND } from "@/brand";
 import { useState } from "react";
-import { ArrowRight, ArrowUp, BookOpenText, ChevronDown, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpenText, ChevronDown, ChevronRight, ReceiptText, Sparkles, WalletCards, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
 import { PullToRefresh } from "@/components/fx/PullToRefresh";
 import NeedsYou, { attentionItems, type NeedItem } from "@/components/NeedsYou";
@@ -51,17 +51,23 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
     <div className="space-y-7 sm:space-y-10">
       {d.source.kind === "account" && onRefresh && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"><span className="text-muted-foreground">{zh ? "银行提供的数据可能有延迟。" : "Your bank may report changes with a delay."}</span><Button variant="outline" size="sm" disabled={checkingBanks} onClick={onRefresh}>{checkingBanks ? (zh ? "正在检查…" : "Checking…") : (zh ? "检查银行更新" : "Check for bank updates")}</Button></div>}
       <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
-      {d.source.kind !== "csv" && d.transactions.length > 0 && <section className="flex flex-wrap items-center justify-between gap-4 border-t pt-5" aria-labelledby="close-link-title">
-        <div><h2 id="close-link-title" className="text-lg font-semibold">{zh ? "跨行月结" : "Monthly close"}</h2><p className="mt-1 text-sm text-muted-foreground">{zh ? "按月核对流水，把消费、转账和信用卡还款分开。" : "Review a month across banks, with spending, transfers and card payments kept separate."}</p></div>
-        <Button variant="outline" onClick={() => onTab("money/months")}>{zh ? "打开月结工作台" : "Open monthly close"}<ArrowRight aria-hidden="true" /></Button>
+      {d.source.kind !== "csv" && d.transactions.length > 0 && <section aria-labelledby="close-link-title">
+        <button type="button" onClick={() => onTab("money/months")} className="recessed press group flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-[color-mix(in_oklab,var(--recessed),var(--acc)_5%)] sm:p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-[var(--acc)] shadow-[var(--shadow-card)]"><ReceiptText className="size-5" strokeWidth={1.5} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1"><h2 id="close-link-title" className="text-[16px] font-medium">{zh ? "跨行月结" : "Monthly close"}</h2>
+            <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">{zh ? "按月核对流水，把消费、转账和信用卡还款分开。" : "Review a month across banks, with spending, transfers and card payments kept separate."}</span></span>
+          <span className="sr-only">{zh ? "打开月结工作台" : "Open monthly close"}</span>
+          <ChevronRight className="size-4 shrink-0 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} aria-hidden="true" />
+        </button>
       </section>}
-      {planningKnown && <details className="group/planning border-t pt-2" data-testid="cash-planning">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded py-3 [&::-webkit-details-marker]:hidden">
-          <span><span className="block text-lg font-semibold">{zh ? "现金规划" : "Cash planning"}</span>
-            <span className="text-sm text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · view assumptions") : (zh ? "可支配金额、近期账单和待办事项" : "Safe to spend, upcoming bills and decisions")}</span></span>
-          <ChevronDown aria-hidden="true" className="size-5 group-open/planning:rotate-180" />
+      {planningKnown && <details className="group/planning recessed px-4 transition-colors open:bg-transparent open:px-0 sm:px-5 sm:open:px-0" data-testid="cash-planning">
+        <summary className="flex cursor-pointer list-none items-center gap-4 py-4 [&::-webkit-details-marker]:hidden sm:py-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-[var(--acc)] shadow-[var(--shadow-card)]"><WalletCards className="size-5" strokeWidth={1.5} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[16px] font-medium">{zh ? "现金规划" : "Cash planning"}</span>
+            <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · view assumptions") : (zh ? "可支配金额、近期账单和待办事项" : "Safe to spend, upcoming bills and decisions")}</span></span>
+          <ChevronDown aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0 text-[var(--ink-3)] transition-transform group-open/planning:rotate-180" />
         </summary>
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+        <div className="mb-5 mt-1 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
           <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-1"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>
           <div className="order-3 lg:order-none lg:col-span-2 lg:row-start-2">
             <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/track#credit")}
@@ -92,12 +98,12 @@ function MonthCard({ d, zh, onOpen }: { d: Overview; zh: boolean; onOpen: () => 
   return (
     <div className="relative">
       <button type="button" onClick={onOpen} data-testid="month-card"
-        className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-muted px-4 py-3.5 pr-12 text-left transition-colors hover:bg-muted">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-positive dark:bg-white/10"><BookOpenText className="size-4" /></span>
+        className="recessed press group flex w-full items-center gap-3 px-4 py-3.5 pr-12 text-left transition-colors hover:bg-[color-mix(in_oklab,var(--recessed),var(--acc)_5%)]">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-[var(--acc)] shadow-[var(--shadow-card)]"><BookOpenText className="size-4" strokeWidth={1.5} /></span>
         <span className="min-w-0 flex-1 text-sm font-medium">{zh ? `你的${month(last, true)}回顾` : `Your ${new Date(Date.UTC(y, m - 2, 1)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })} in review`}</span>
-        <ArrowRight className="size-4 text-positive transition-transform group-hover:translate-x-0.5" />
+        <ArrowRight className="size-4 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
       </button>
-      <button type="button" onClick={dismiss} aria-label={zh ? "关闭月度回顾" : "Dismiss the month in review"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+      <button type="button" onClick={dismiss} aria-label={zh ? "关闭月度回顾" : "Dismiss the month in review"} className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-[var(--ink-3)] hover:bg-card hover:text-foreground"><X className="size-4" /></button>
     </div>
   );
 }
@@ -113,17 +119,17 @@ function AskEntry({ zh, onAsk }: { zh: boolean; onAsk: (q: string) => void }) {
         <span className="ai-orb size-5" aria-hidden="true" />
         <h2 className="text-[15px] font-medium">Ask {BRAND}</h2>
       </div>
-      <form className="ask-glow rounded-2xl" onSubmit={(e) => { e.preventDefault(); send(q); }}>
-        <div className="relative flex items-center gap-2 rounded-2xl border bg-white py-2 pl-4 pr-2 shadow-[var(--shadow-card)] dark:bg-card">
+      <form className="ask-glow rounded-full" onSubmit={(e) => { e.preventDefault(); send(q); }}>
+        <div className="relative flex items-center gap-2 rounded-full bg-card py-1.5 pl-5 pr-1.5 shadow-[var(--shadow-card)] ring-1 ring-border">
           <Sparkles className="size-4 shrink-0 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} aria-label={zh ? "问一个问题" : "Ask a question"} autoComplete="off" enterKeyHint="send"
             placeholder={zh ? "关于你的钱，随便问…" : "Ask anything about your money…"} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground" />
-          <Button type="submit" size="icon" className="size-9 shrink-0 rounded-xl" disabled={!q.trim()} aria-label={zh ? "提问" : "Ask"}><ArrowUp /></Button>
+          <Button type="submit" size="icon" className="size-10 shrink-0 rounded-full" disabled={!q.trim()} aria-label={zh ? "提问" : "Ask"}><ArrowUp /></Button>
         </div>
       </form>
       <div className="mt-3 flex flex-wrap gap-2">
         {examples.map((s) => (
-          <button key={s} type="button" onClick={() => send(s)} className={cn("chip rounded-full border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground")}>{s}</button>
+          <button key={s} type="button" onClick={() => send(s)} className={cn("chip press rounded-full bg-[var(--recessed)] px-3.5 py-2 text-[13px] text-[var(--ink-2)] transition-colors hover:bg-[var(--tab-active)] hover:text-[var(--acc)]")}>{s}</button>
         ))}
       </div>
     </section>

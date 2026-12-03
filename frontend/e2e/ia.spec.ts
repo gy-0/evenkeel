@@ -24,7 +24,7 @@ test.describe("desktop", () => {
     await expect(sections(page).locator("button[data-dest]")).toHaveCount(4);
     const names = async () => (await sections(page).locator("button[data-dest]").allInnerTexts()).map((t) => t.trim());
     expect(await names()).toEqual(["Today", "Money", "Plan", "Ask"]);
-    await page.locator("aside").getByRole("button", { name: "切换到中文" }).click();
+    await page.locator("header[data-vt-shell]").getByRole("button", { name: "切换到中文" }).click();
     expect(await names()).toEqual(["今天", "钱", "规划", "Ask"]);
   });
 

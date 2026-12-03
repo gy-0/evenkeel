@@ -8,7 +8,7 @@ export default function CountrySwitch({ country, onChange, zh }: { country: "us"
       {(["us", "ca"] as const).map((c) => (
         <button key={c} type="button" onClick={() => onChange(c)}
           className={cn("h-9 rounded-full px-4 text-sm font-medium transition-colors",
-            country === c ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
+            country === c ? "bg-[var(--tab-active)] text-[var(--acc)]" : "bg-muted text-muted-foreground hover:text-foreground")}>
           {c === "us" ? (zh ? "美国" : "United States") : (zh ? "加拿大" : "Canada")}
         </button>
       ))}

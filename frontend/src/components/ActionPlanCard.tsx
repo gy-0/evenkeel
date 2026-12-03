@@ -1,4 +1,5 @@
 import { ArrowRight, X } from "lucide-react";
+import { SplitHeroHeader } from "@/components/kit";
 import { track } from "@/analytics";
 import type { MoneyAction, Overview } from "@/api";
 import type { Tab } from "@/components/AppShell";
@@ -37,44 +38,38 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
   const maxYearly = Math.max(...items.map((a) => a.yearly_cents), 1);
   return (
     <section aria-label={zh ? "下一步最省钱的行动" : "Next best money moves"} className={cn("surface overflow-hidden", className)}>
-      <div className="grid gap-5 px-5 pb-5 pt-6 sm:grid-cols-[1fr_auto] sm:items-end sm:px-7">
-        <div>
-          <h2 className="font-display text-[30px] leading-none tracking-[-0.01em]">{zh ? "下一步最该做的几件事" : "Your next best money moves"}</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            {zh ? "按一年能省下或多赚的钱排序，全部来自你的真实余额、利率和账单记录。" : "Ranked by annual impact, using only your real balances, rates and recurring history."}
-          </p>
-        </div>
-        <div className="sm:text-right">
-          <p className="text-[13px] text-muted-foreground">{zh ? "一年可能的影响" : "Potential yearly impact"}</p>
-          <p className="tnum mt-1 font-display text-[44px] leading-none text-positive">{money(plan.total_yearly_cents, d.currency)}</p>
-        </div>
+      <div className="px-5 pb-5 pt-5 sm:px-7 sm:pt-6">
+        <SplitHeroHeader
+          label={<h2 className="micro">{zh ? "下一步最该做的几件事" : "Your next best money moves"}</h2>}
+          figure={<p className="hero-metric">{money(plan.total_yearly_cents, d.currency)}<span className="ml-1 text-[15px] font-normal tracking-normal text-[var(--ink-2)]">/{zh ? "年" : "yr"}</span></p>}
+          status={zh ? `${items.length} 件事` : `${items.length} ${items.length === 1 ? "move" : "moves"}`}
+          statusNote={zh ? "一年可能的影响" : "Potential yearly impact"} />
+        <p className="mt-3 max-w-xl text-[13px] leading-5 text-muted-foreground">
+          {zh ? "按一年能省下或多赚的钱排序，全部来自你的真实余额、利率和账单记录。" : "Ranked by annual impact, using only your real balances, rates and recurring history."}
+        </p>
       </div>
 
-      <ol className="divide-y border-t">
+      <ol className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
         {items.map((a, i) => (
           <li key={a.id} onClickCapture={() => track("move_opened", { kind: a.kind, yearly: Math.round(a.yearly_cents / 100) })}>
             <MorphingDialog>
               <MorphingDialogTrigger className="group flex w-full items-start gap-4 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.025] sm:px-7" label={zh ? a.title_zh : a.title}>
-                <span className="tnum mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-medium text-foreground">{i + 1}</span>
+                <span className="tnum mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--tab-active)] text-[12px] font-medium text-[var(--acc)]">{i + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span data-vt="title" className="font-medium">{zh ? a.title_zh : a.title}</span>
-                    {a.confidence !== "high" && <Badge variant="outline" className="text-[10px] font-medium text-muted-foreground">{zh ? "估算" : "estimate"}</Badge>}
-                  </span>
-                  <span className="mt-1 block max-w-3xl text-sm leading-6 text-muted-foreground">{zh ? a.detail_zh : a.detail}</span>
-                </span>
-                <span className="flex shrink-0 items-center gap-3">
-                  <span className="flex flex-col items-end gap-1.5">
-                    {/* Money the household stands to gain is money in — the one green, as Home already speaks it. */}
-                    <span data-vt="amount" className="tnum whitespace-nowrap text-[15px] font-medium text-positive">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">/{zh ? "年" : "yr"}</span></span>
-                    {/* The bar under the amount is the ranking made visible: $872 against $60 is a length
-                        difference before it is a number, and length is read by people who don't read. */}
-                    <span className="h-[3px] w-14 overflow-hidden rounded-full bg-foreground/8 sm:w-20" aria-hidden="true">
-                      <span className="block h-full rounded-full bg-positive/70" style={{ width: `${Math.max(6, (a.yearly_cents / maxYearly) * 100)}%` }} />
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span data-vt="title" className="font-medium leading-snug">{zh ? a.title_zh : a.title}</span>
+                      {a.confidence !== "high" && <Badge variant="outline" className="text-[10px] font-medium text-muted-foreground">{zh ? "估算" : "estimate"}</Badge>}
                     </span>
+                    <span data-vt="amount" className="tnum shrink-0 whitespace-nowrap text-[15px] font-medium text-[var(--acc)]">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[11px] font-normal text-[var(--ink-2)]">/{zh ? "年" : "yr"}</span></span>
                   </span>
-                  <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                  <span className="mt-1 block max-w-3xl text-[13px] leading-5 text-muted-foreground">{zh ? a.detail_zh : a.detail}</span>
+                  {/* The bar is the ranking made visible: $872 against $60 is a length difference before it is a number. */}
+                  <span className="mt-2.5 block h-[3px] w-full overflow-hidden rounded-full bg-[var(--recessed)]" aria-hidden="true">
+                    <span className="block h-full rounded-full bg-[var(--acc)]/70" style={{ width: `${Math.max(4, (a.yearly_cents / maxYearly) * 100)}%` }} />
+                  </span>
                 </span>
+                <ArrowRight className="mt-0.5 size-4 shrink-0 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
               </MorphingDialogTrigger>
               <MorphingDialogContainer>
                 <MorphingDialogContent labelledBy={`move-${a.id}`} className="w-full max-w-lg rounded-[26px] bg-card p-6 text-foreground shadow-[var(--shadow-float)] ring-1 ring-border sm:p-7">

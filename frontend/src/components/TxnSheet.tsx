@@ -120,7 +120,7 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
               <div className="mb-5 mt-2 flex flex-wrap items-center gap-x-2 text-sm tabular-nums">
                 <span className="font-medium">{t.pending ? L("Pending", "处理中") : L("Posted", "已入账")}</span><span aria-hidden="true">·</span><span className="text-muted-foreground">{day(t.date)}</span>
               </div>
-              <dl className="border-y py-3 text-sm">
+              <dl className="recessed px-4 py-3.5 text-sm">
                 <div className="flex justify-between gap-4"><dt className="shrink-0 text-muted-foreground">{L("Bank account", "银行账户")}</dt><dd className="min-w-0 break-words text-right"><strong className="font-medium">{bank?.name || L("Bank not specified", "未注明银行")}</strong><span className="block">{t.account_name || acct?.name || L("Account not specified", "未注明账户")}</span></dd></div>
                 <div className="mt-2 flex justify-between gap-4"><dt className="text-muted-foreground">{L("Category", "类别")}</dt><dd className="text-right">{catName(t.category_name, zh)}{rec && cur && ` · ${cadenceName(rec.cadence, zh)}`}</dd></div>
               </dl>
@@ -132,7 +132,7 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
             <div className="space-y-4 px-6 pb-5 sm:px-8">
               {/* The subscription, and the one link that manages it */}
               {rec && (
-                <section className="border-y py-4">
+                <section className="recessed px-4 py-4">
                   <p className="text-xs font-medium text-muted-foreground">{rec.kind === "subscription" ? L("Subscription", "订阅") : L("Recurring bill", "固定账单")}</p>
                   <div className="mt-2 flex items-baseline justify-between gap-3">
                     <p className="text-sm">{L("Next charge", "下次扣款")} <b>{day(rec.next_date, false)}</b>{rec.variable ? L(" (about)", "（大约）") : ""}</p>
@@ -158,11 +158,11 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
 
               {/* What you usually spend there */}
               {history && history.count > 1 && (
-                <details className="group border-y">
+                <details className="group recessed px-4 open:pb-3">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium">{L("Spending history", "消费记录")}<span className="ml-auto text-xs font-normal text-muted-foreground">{L("Past year", "过去一年")}</span><ChevronDown className="size-4 group-open:rotate-180" /></summary>
                   <div className="grid grid-cols-3 gap-2">
                     {[[L("Visits", "次数"), String(history.count)], [L("Spent", "共花了"), money(history.total, cur)], [L("Typical", "平均每次"), money(history.avg, cur)]].map(([k, v]) => (
-                      <div key={k} className="rounded-xl bg-muted/60 px-3 py-2.5"><p className="text-[11px] text-muted-foreground">{k}</p><p className="figure mt-1 text-[22px]">{v}</p></div>
+                      <div key={k} className="rounded-xl bg-card px-3 py-2.5"><p className="micro">{k}</p><p className="tnum mt-1 text-[20px] font-light tracking-[-0.02em]">{v}</p></div>
                     ))}
                   </div>
                   {history.months.length > 1 && (
@@ -173,7 +173,7 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
                           <div key={m.m} className="flex flex-1 flex-col items-center gap-1">
                             <div
                               style={{ height: `${Math.max(6, (m.cents / max) * 48)}px`, transformOrigin: "bottom" }}
-                              className={cn("w-full rounded-t", m.m === t.date.slice(0, 7) ? "bg-foreground" : "bg-foreground/15")} />
+                              className={cn("w-full rounded-t", m.m === t.date.slice(0, 7) ? "bg-[var(--acc)]" : "bg-[var(--acc)]/20")} />
                             <span className="text-[10px] text-muted-foreground">{month(m.m)}</span>
                           </div>
                         );
@@ -194,7 +194,7 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
               {/* Things to do */}
               <section>
                 <p className="mb-2 text-xs font-medium text-muted-foreground">{L("Actions", "可以做什么")}</p>
-                <div className="grid grid-cols-2 gap-x-3 border-y">
+                <div className="recessed grid grid-cols-2 gap-x-3 px-3">
                   <Action icon={SquarePen} label={L("Rename or re-file", "改名或重新分类")} onClick={() => (onEdit ? setEditing((v) => !v) : (onClose(), onSignUp(zh ? "创建免费账户，改过的名字和分类就永久生效，还会跨设备同步。" : "Create a free account and renamed merchants and re-filed categories stick — on every device.")))} />
                   <Action icon={Search} label={L("All from here", "这家的全部交易")} onClick={() => { onClose(); onSearch(t.display_name || t.merchant || pretty(t.name)); }} />
                   {onAsk && <Action icon={Sparkles} label={L("Ask about it", "用 Ask 问问")} onClick={() => { onClose(); onAsk(zh ? `我在 ${shown} 的花费正常吗？` : `Is my spending at ${shown} normal?`); }} />}
@@ -203,7 +203,7 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
                 </div>
                 {flagState === "error" && <p role="alert" className="text-sm">{L("Couldn’t save. Try again.", "未能保存，请重试。")}</p>}
                 {flagged && bank && (
-                  <p className="mt-3 rounded-xl bg-muted p-3 text-sm text-warning">
+                  <p className="recessed mt-3 p-3 text-sm text-warning">
                     {zh
                       ? `如果还是觉得不对，打 ${bank.name} 卡背面的电话申请争议处理。大多数银行允许在账单出来后 60 天内提出。`
                       : `If it still looks wrong, call the number on the back of your ${bank.name} card and ask to dispute it. Most banks give you 60 days from the statement.`}
@@ -241,7 +241,7 @@ function IncomeSection({ t, zh, L, onEdit, onSignUp }: {
     try { await onEdit({ id: t.id, income }); } catch { setFailed(true); } finally { setBusy(false); }
   };
   return (
-    <section className="border-y py-4" aria-busy={busy}>
+    <section className="recessed px-4 py-4" aria-busy={busy}>
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-xs font-medium text-muted-foreground">{L("Money in", "进账")}</p>
         {corrected && (

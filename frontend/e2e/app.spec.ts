@@ -485,10 +485,11 @@ test("mobile users can open global search and reach Settings and Privacy from Me
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 });
 
-test("the sidebar names every bank in full, never truncated", async ({ page }) => {
+test("the banks menu names every bank in full, never truncated", async ({ page }) => {
   // "American Expre…" is a lie about which bank the money sits at; long names wrap instead.
   await page.goto("/?demo=maya");
-  const amex = page.locator('aside ul[aria-label="Institutions"]').getByRole("button", { name: /American/ });
+  await page.locator("header[data-vt-shell]").getByRole("button", { name: /^Banks/ }).click();
+  const amex = page.locator('header[data-vt-shell] ul[aria-label="Institutions"]').getByRole("button", { name: /American/ });
   await expect(amex).toContainText("American Express");
   const clipped = await amex.evaluate((el) => {
     const name = el.querySelector("span.min-w-0");
@@ -497,9 +498,10 @@ test("the sidebar names every bank in full, never truncated", async ({ page }) =
   expect(clipped).toBe(false);
 });
 
-test("the sidebar institution jump opens accounts grouped by bank", async ({ page }) => {
+test("the top bar's bank jump opens accounts grouped by bank", async ({ page }) => {
   await page.goto("/?demo=maya");
-  await page.locator("aside").getByRole("button", { name: /Chase/ }).click();
+  await page.locator("header[data-vt-shell]").getByRole("button", { name: /^Banks/ }).click();
+  await page.locator("header[data-vt-shell] ul").getByRole("button", { name: /Chase/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeAttached();
   await expect(page.getByRole("radio", { name: "By institution" })).toHaveAttribute("data-state", "on");
 });
@@ -614,11 +616,11 @@ test("monthly share defaults to a public invitation and downloads an undated PNG
 test("app supports in-app Chinese language toggle and opt-in FX reference view", async ({ page }) => {
   await page.goto("/?demo=maya&tab=accounts");
   await expect(page.getByRole("button", { name: "CNY" })).toHaveCount(0);  // hidden for a one-currency English user
-  await page.locator("aside").getByRole("button", { name: "切换到中文" }).click();
+  await page.locator("header[data-vt-shell]").getByRole("button", { name: "切换到中文" }).click();
   await page.getByRole("button", { name: "CNY" }).click();
   await expect(page.getByText(/CNY/).first()).toBeVisible();
-  await expect(page.locator("aside")).toContainText("规划");
-  await page.locator("aside").getByRole("button", { name: /^今天/ }).click();
+  await expect(page.locator("header[data-vt-shell]")).toContainText("规划");
+  await page.locator("header[data-vt-shell]").getByRole("button", { name: /^今天/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "总净资产" })).toBeVisible();
   await openCashPlanning(page);
   await expect(page.getByRole("heading", { level: 2, name: /能放心花/ })).toBeVisible();

@@ -1,7 +1,7 @@
 import { BRAND } from "@/brand";
 import { track } from "@/analytics";
 import { useMemo, useRef, useState } from "react";
-import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import { RotateCcw } from "lucide-react";
 import type { DebtItem, Overview } from "@/api";
 import { PageHeader } from "@/components/AppShell";
@@ -76,7 +76,7 @@ function futureMonthLabel(asOf: string, addMonths: number, zh: boolean): string 
 const TITLE = "text-[15px] font-semibold";
 const LABEL = "text-[13px] text-muted-foreground";
 const PILL = "inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium transition-colors sm:h-8";
-const pill = (on: boolean) => cn(PILL, on ? "border-transparent bg-foreground text-background" : "border-border bg-card text-muted-foreground hover:text-foreground");
+const pill = (on: boolean) => cn(PILL, on ? "border-transparent bg-[var(--tab-active)] text-[var(--acc)]" : "border-border bg-card text-muted-foreground hover:text-foreground");
 const ASK = "h-10 rounded-full px-4 text-foreground sm:h-8 sm:px-3.5 sm:text-[13px]";
 
 /** Debt & idle cash: the optimizer half of Plan. What-if scenarios live in their own Plan view ("whatif"). */
@@ -298,7 +298,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
                   <stop offset="100%" stopColor="var(--color-accelerated)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid vertical={false} stroke="var(--border)" />
+              {/* frameless: no gridlines */}
               <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} ticks={ticks} interval={0} tickFormatter={axisMonth} />
               <YAxis width={54} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, cur)} />
               {moneyTooltip(config, cur)}
@@ -311,7 +311,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
               <Area dataKey="accelerated" type="monotone" stroke="none" fill="var(--card)" fillOpacity={1} isAnimationActive={false} legendType="none" tooltipType="none" />
               <Area dataKey="accelerated" type="monotone" stroke="none" fill="url(#debt-fast)" isAnimationActive={false} legendType="none" tooltipType="none" />
               <Area dataKey="baseline" type="monotone" stroke="var(--color-baseline)" strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="4 4" fill="none" isAnimationActive={false} />
-              <Area dataKey="accelerated" type="monotone" stroke="var(--color-accelerated)" strokeWidth={2.2} fill="none" isAnimationActive={false} />
+              <Area dataKey="accelerated" type="monotone" stroke="var(--color-accelerated)" strokeWidth={1.5} fill="none" isAnimationActive={false} />
               {freeAt != null && freeLabel != null && (
                 <ReferenceDot x={freeLabel} y={0} r={5.5} fill="var(--color-accelerated)" stroke="var(--background)" strokeWidth={2.5}
                   label={{ value: zh ? "自由" : "free", position: "top", fill: "var(--color-accelerated)", fontSize: 11, fontWeight: 600, dy: -4 }} />
@@ -528,13 +528,13 @@ export function LifeSandbox({ d, cur, zh, prof, onAsk }: { d: Overview; cur: str
                     </>)}
                   </linearGradient>
                 </defs>
-                <CartesianGrid vertical={false} stroke="var(--border)" />
+                {/* frameless: no gridlines */}
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={2} tickFormatter={axisMonth} />
                 <YAxis width={58} tickLine={false} axisLine={false} tickFormatter={(v: number) => compact(v, cur)} />
-                <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.35} strokeWidth={1.5} />
+                <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.18} strokeWidth={1} strokeDasharray="2 4" />
                 {moneyTooltip(config, cur)}
                 <Area dataKey="baseline" type="monotone" stroke="var(--color-baseline)" strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="4 4" fill="none" isAnimationActive={false} />
-                <Area dataKey="scenario" type="monotone" stroke="var(--color-scenario)" strokeWidth={2} fill="url(#life-fill)" isAnimationActive={false} />
+                <Area dataKey="scenario" type="monotone" stroke="var(--color-scenario)" strokeWidth={1.5} fill="url(#life-fill)" isAnimationActive={false} />
               </AreaChart>
             </ChartContainer>
             <ChartKey solid={config.scenario.label} dashed={config.baseline.label} note={zh ? "横轴：月" : undefined} />

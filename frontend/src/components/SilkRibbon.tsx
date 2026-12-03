@@ -19,13 +19,13 @@ import { cn } from "@/lib/utils";
 export type RibbonPalette = "aurora" | "nocturne" | "spectrum";
 
 const PALETTES: Record<RibbonPalette, [number, number, number][]> = {
-  // violet → magenta → amber → cyan, the brand gradient in ribbon order
+  // the airy sky (2026-12-03): pale ice → periwinkle → deep flight blue, no violet
   aurora: [
-    [0.36, 0.18, 0.96],
-    [0.72, 0.20, 0.82],
-    [0.98, 0.34, 0.52],
-    [1.00, 0.66, 0.24],
-    [0.30, 0.78, 0.96],
+    [0.83, 0.89, 0.99],
+    [0.52, 0.70, 0.96],
+    [0.29, 0.52, 0.91],
+    [0.36, 0.57, 0.93],
+    [0.17, 0.35, 0.66],
   ],
   // night: cooler, more luminous ends so it glows against blue-black
   nocturne: [

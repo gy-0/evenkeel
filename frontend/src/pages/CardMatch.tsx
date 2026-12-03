@@ -234,7 +234,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                 {TIERS.map((t) => (
                   <button key={t.key} type="button" onClick={() => setTier(t.key)}
                     className={cn("h-8 rounded-full px-3 text-xs font-medium transition-colors",
-                      tier === t.key ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
+                      tier === t.key ? "bg-[var(--tab-active)] text-[var(--acc)]" : "bg-muted text-muted-foreground hover:text-foreground")}>
                     {zh ? t.zh : t.en}
                   </button>
                 ))}

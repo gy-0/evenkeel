@@ -267,7 +267,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
             {activeFilters > 0 && <span className="ml-0.5 grid size-5 place-items-center rounded-full bg-foreground text-[11px] font-semibold text-background">{activeFilters}</span>}
           </Button>
           {d.transactions.length > 0 && (
-            <Button variant="outline" size="icon" className={cn("size-10 shrink-0 rounded-full sm:hidden", calOpen && "bg-foreground text-background hover:bg-foreground/90 hover:text-background")}
+            <Button variant="outline" size="icon" className={cn("size-10 shrink-0 rounded-full sm:hidden", calOpen && "border-transparent bg-[var(--tab-active)] text-[var(--acc)] hover:bg-[var(--tab-active)] hover:text-background")}
               onClick={() => setCalOpen(o => !o)} aria-expanded={calOpen} aria-controls="spend-calendar-slot" aria-label={L("Daily spending", "每天花了多少")}>
               <CalendarDays className="size-4" />
             </Button>
@@ -364,7 +364,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
           const dayTotal = dayCur ? ts.reduce((sum, t) => sum + t.amount_cents, 0) : null;
           return (
             <section key={date} id={`day-${date}`} className="scroll-mt-28 lg:scroll-mt-4">
-              <h3 className={"sticky top-14 z-10 -mx-1 flex items-baseline justify-between bg-background/90 px-2 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-[top] duration-300 lg:top-0 [body:has(header[data-hidden])_&]:top-0"}>
+              <h3 className={"sticky top-14 lg:top-[72px] z-10 -mx-1 flex items-baseline justify-between bg-background/90 px-2 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-[top] duration-300 lg:top-0 [body:has(header[data-hidden])_&]:top-0"}>
                 <span className="font-semibold text-foreground">{dayLabel(date)}</span>
                 {dayTotal !== null && dayCur && rows[limit]?.date !== date && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
               </h3>
