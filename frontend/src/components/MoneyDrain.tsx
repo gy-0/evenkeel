@@ -6,10 +6,12 @@ import { money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { EASE_OUT } from "@/lib/motion";
 
+// Ink at three strengths, the way the safe-to-spend sleeves drain: a leak is money going out, not a category to
+// colour-code, so no chart hues. The icon and label name each kind; the shade only keeps them apart on the bar.
 const KIND_META = {
-  interest: { icon: Percent, color: "var(--chart-2)" },
-  price_up: { icon: Repeat2, color: "var(--chart-3)" },
-  fees: { icon: Landmark, color: "var(--chart-5)" },
+  interest: { icon: Percent, color: "color-mix(in oklab, var(--foreground) 88%, var(--card))" },
+  price_up: { icon: Repeat2, color: "color-mix(in oklab, var(--foreground) 55%, var(--card))" },
+  fees: { icon: Landmark, color: "color-mix(in oklab, var(--foreground) 32%, var(--card))" },
 } as const;
 
 type Kind = keyof typeof KIND_META;
@@ -78,7 +80,7 @@ export default function MoneyDrain({ leaks, currency, asOf }: { leaks: { total_y
           <span className="ml-2 text-muted-foreground font-normal">{zh ? `今年至今已漏 ${money(leakedToDate, currency)}` : `${money(leakedToDate, currency)} gone so far this year`}</span></p>
         <p className="tnum text-[12px] text-muted-foreground">{zh ? "全年" : "Full year"}</p>
       </div>
-      <div className="mt-2 flex h-3.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={zh ? `三种渗漏合计，实心是今年已经漏掉的` : "All three leaks combined; solid is what has already leaked"}>
+      <div className="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={zh ? `三种渗漏合计，实心是今年已经漏掉的` : "All three leaks combined; solid is what has already leaked"}>
         {(() => {
           // The top bar divides elapsed-vs-to-come inside each kind's share; kinds share the bar by yearly weight.
           const total = rows.reduce((s, r) => s + r.yearly, 0);
@@ -86,7 +88,7 @@ export default function MoneyDrain({ leaks, currency, asOf }: { leaks: { total_y
             const w = (r.yearly / total) * 100;
             return (
               <span key={r.kind} className="relative h-full" style={{ width: `${w}%` }}>
-                <span className="absolute inset-0 block opacity-30" style={{ background: KIND_META[r.kind].color }} />
+                <span className="absolute inset-0 block opacity-[0.16]" style={{ background: KIND_META[r.kind].color }} />
                 <motion.span className="absolute inset-y-0 left-0 block" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }}
                   transition={{ duration: 0.8, ease: EASE_OUT }} style={{ width: `${elapsedRatio * 100}%`, transformOrigin: "left", background: KIND_META[r.kind].color }} />
               </span>
@@ -107,13 +109,14 @@ export default function MoneyDrain({ leaks, currency, asOf }: { leaks: { total_y
           return (
             <li key={r.kind} data-testid={`drain-row-${r.kind}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 sm:grid-cols-[150px_minmax(0,1fr)_auto]">
               <span className="flex items-center gap-1.5 text-[13px]">
-                <Icon className="size-3.5" strokeWidth={1.75} style={{ color: KIND_META[r.kind].color }} aria-hidden="true" />
+                <span className="size-2 shrink-0 rounded-full" style={{ background: KIND_META[r.kind].color }} aria-hidden="true" />
+                <Icon className="size-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 {label}
                 <span className="tnum ml-1 whitespace-nowrap text-muted-foreground">{dailyRate(r.yearly, yearLen, currency, zh)}</span>
               </span>
-              <div className="relative h-2 rounded-full bg-muted col-span-2 sm:col-span-1" role="img"
+              <div className="relative col-span-2 h-1.5 overflow-hidden rounded-full sm:col-span-1" role="img"
                 aria-label={zh ? `${label}：今年已漏 ${money(gone, currency)}，全年约 ${money(r.yearly, currency)}` : `${label}: ${money(gone, currency)} leaked so far, about ${money(r.yearly, currency)} for the year`}>
-                <span className="absolute inset-0 rounded-full opacity-25" style={{ background: KIND_META[r.kind].color }} />
+                <span className="absolute inset-0 rounded-full opacity-[0.16]" style={{ background: KIND_META[r.kind].color }} />
                 <motion.span className="absolute inset-y-0 left-0 rounded-full" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }}
                   transition={{ duration: 0.7, delay: 0.1 + i * 0.12, ease: EASE_OUT }}
                   style={{ width: `${elapsedRatio * 100}%`, transformOrigin: "left", background: KIND_META[r.kind].color }} />

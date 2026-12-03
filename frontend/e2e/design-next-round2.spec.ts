@@ -28,7 +28,7 @@ test("credit (next): a gauge, a tile per factor and each card drawn as a card, f
   // the verdict follows the day's utilization (maya's card balance moves with the calendar), read from the page
   const used = Number(/(\d+)%/.exec(classic)![1]) / 100;
   const verdict = used < 0.1 ? "Excellent" : used < 0.3 ? "Good" : used < 0.5 ? "High" : "Very high";
-  await expect(credit.getByText(new RegExp(`^${verdict}\\.`))).toBeVisible();
+  await expect(page.getByTestId("credit-utilization-status")).toHaveText(verdict);
   await expect(credit.locator("li[data-status]")).toHaveCount(3);
   await expect(credit.getByText("On track").first()).toBeVisible();
   await expect(credit.getByText("Blue Cash Preferred").first()).toBeVisible();

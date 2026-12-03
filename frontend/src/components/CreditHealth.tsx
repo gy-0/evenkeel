@@ -1,7 +1,8 @@
-import { CalendarCheck2, Check, CreditCard, Nfc, Gauge as GaugeIcon, Info, Landmark, Percent, RotateCw, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, CalendarCheck2, CreditCard, Nfc, Gauge as GaugeIcon, Info, Landmark, Percent, RotateCw, type LucideIcon } from "lucide-react";
 import type { CreditHealth as Credit, Overview } from "@/api";
 import { BlurFade } from "@/components/fx/BlurFade";
-import { PerCardBars, UtilizationArc, TIER_COLOR, utilTier } from "@/components/UtilizationArc";
+import { BAND_COLOR, PerCardBars, UtilizationBar, TIER_COLOR, utilTier } from "@/components/UtilizationArc";
+import { Odometer } from "@/components/motion";
 import { Chip, TiltCard, type Finish } from "@/components/fx/TiltCard";
 import { money } from "@/format";
 import { cn } from "@/lib/utils";
@@ -42,44 +43,50 @@ export default function CreditHealth({ d, zh, onAsk }: {
     <div className="max-w-4xl space-y-8" data-testid="credit-health">
       {c.utilization !== null && (
         <BlurFade>
-          <section aria-label={L("Card limits used", "信用卡额度使用率")}
-            className="surface @container relative overflow-hidden px-6 pb-7 pt-7 sm:px-10 sm:pt-9">
-            {/* side by side only when the text column keeps room for the legend; otherwise the gauge leads */}
-            <div className="relative grid items-center gap-8 @2xl:grid-cols-[minmax(0,1fr)_240px] @2xl:gap-12">
-              <div className="@container/text order-2 @2xl:order-1">
+          <section aria-label={L("Card limits used", "信用卡额度使用率")} className="surface @container px-6 py-7 sm:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+              <div>
                 <p className="text-[13px] text-muted-foreground">{L("Card limits used", "信用卡额度用了")}</p>
-                <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.01em]">
-                  {zh ? <>{utilLabel(c.utilization, zh)}。{money(c.total_limit_cents, cur)} 额度里用了 {money(c.total_balance_cents, cur)}。</>
-                    : <>{utilLabel(c.utilization, zh)}. {money(c.total_balance_cents, cur)} owed on {money(c.total_limit_cents, cur)} of limits.</>}
-                </p>
-                <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 text-[12px] @md/text:grid-cols-4" data-testid="utilization-legend">
-                  {([
-                    ["best", "0–10%", L("Best", "最好")],
-                    ["fine", "10–30%", L("Fine", "还行")],
-                    ["high", "30–50%", L("Weighs on a score", "拉低信用分")],
-                    ["severe", "50%+", L("Weighs heavily", "严重拉低")],
-                  ] as const).map(([tier, range, label]) => {
-                    const here = tier === utilTier(c.utilization!);
-                    return (
-                      <div key={tier} className={cn(!here && "opacity-45")} data-tier={tier} data-current={here || undefined}>
-                        <dt className="tnum flex items-center gap-1.5 whitespace-nowrap font-medium">
-                          {tier === "best"
-                            ? <Check className="size-3 text-foreground" strokeWidth={3} aria-hidden />
-                            : <span className="size-1.5 rounded-full" style={{ backgroundColor: TIER_COLOR[tier] }} aria-hidden />}
-                          {range}
-                        </dt>
-                        <dd className="mt-0.5 leading-snug text-muted-foreground">{label}</dd>
-                      </div>
-                    );
-                  })}
-                </dl>
-                <div className="mt-6 border-t pt-4">
-                  <PerCardBars cards={c.cards} cur={cur} zh={zh} />
+                <div className="mt-1.5 flex items-center gap-3">
+                  <span data-testid="credit-utilization"><Odometer value={pct(c.utilization)} instant className="figure text-[56px] leading-none" /></span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium" data-testid="credit-utilization-status">
+                    <span className="size-1.5 rounded-full" style={{ backgroundColor: TIER_COLOR[utilTier(c.utilization)] }} aria-hidden />{utilLabel(c.utilization, zh)}
+                  </span>
                 </div>
               </div>
-              <div className="relative order-1 mx-auto w-full max-w-[260px] text-foreground @2xl:order-2">
-                <UtilizationArc value={c.utilization} targetPct={c.utilization >= 0.1 ? 0.1 : undefined} targetLabel={c.utilization >= 0.1 && c.total_limit_cents ? (zh ? `再还 ${money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round(c.total_limit_cents * 0.1)), cur)}，降到 10%` : `Pay ${money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round(c.total_limit_cents * 0.1)), cur)} to get to 10%`) : undefined} />
-              </div>
+              <p className="tnum pb-1.5 text-[14px] text-muted-foreground">
+                <span className="font-medium text-foreground">{money(c.total_balance_cents, cur)}</span> {L("of", "/")} {money(c.total_limit_cents, cur)} {L("in limits", "总额度")}
+              </p>
+            </div>
+            <UtilizationBar value={c.utilization} label={L(`You are at ${pct(c.utilization)}`, `你在 ${pct(c.utilization)}`)} />
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-[12px] @md:grid-cols-4" data-testid="utilization-legend">
+              {([
+                ["best", "0–10%", L("Best", "最好")],
+                ["fine", "10–30%", L("Fine", "还行")],
+                ["high", "30–50%", L("Weighs on a score", "拉低信用分")],
+                ["severe", "50%+", L("Weighs heavily", "严重拉低")],
+              ] as const).map(([tier, range, label]) => {
+                const here = tier === utilTier(c.utilization!);
+                return (
+                  <div key={tier} className={cn("flex items-start gap-2", !here && "opacity-55")} data-tier={tier} data-current={here || undefined}>
+                    <span className="mt-1 h-2 w-3 shrink-0 rounded-full" style={{ backgroundColor: BAND_COLOR[tier] }} aria-hidden />
+                    <div>
+                      <dt className={cn("tnum whitespace-nowrap", here ? "font-semibold" : "font-medium")}>{range}</dt>
+                      <dd className="mt-0.5 leading-snug text-muted-foreground">{label}</dd>
+                    </div>
+                  </div>
+                );
+              })}
+            </dl>
+            {c.utilization >= 0.1 && !!c.total_limit_cents && Math.max(0, (c.total_balance_cents ?? 0) - Math.round((c.total_limit_cents ?? 0) * 0.1)) > 0 && (
+              <p className="mt-5 flex items-center gap-2.5 rounded-xl bg-muted px-4 py-3 text-[13px]" data-testid="util-target-label">
+                <ArrowDownRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span>{zh ? <>再还 <b className="tnum font-semibold">{money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round((c.total_limit_cents ?? 0) * 0.1)), cur)}</b>，总使用率就降到 10% 以下的最佳区间。</>
+                  : <>Pay <b className="tnum font-semibold">{money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round((c.total_limit_cents ?? 0) * 0.1)), cur)}</b> to bring the total under 10%, the best range.</>}</span>
+              </p>
+            )}
+            <div className="mt-6 border-t pt-5">
+              <PerCardBars cards={c.cards} cur={cur} zh={zh} />
             </div>
           </section>
         </BlurFade>
