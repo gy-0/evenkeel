@@ -6,9 +6,10 @@ import { test, expect } from "@playwright/test";
 test("the account sheet stacks the figure over a full-width chart with no overlapping", async ({ page }) => {
   await page.goto("/?demo=maya&tab=money/accounts");
   await page.getByRole("button", { name: /Total Checking/ }).first().click();
-  const fig = page.locator(".hero-metric").first();
+  const sheet = page.getByRole("dialog");
+  const fig = sheet.locator(".hero-metric").first();   // the sheet's own figure, not the page's net worth behind it
   await expect(fig).toBeVisible();
-  const chart = page.locator(".recharts-wrapper").first();
+  const chart = sheet.locator(".recharts-wrapper").first();
   await expect(chart).toBeVisible();
   const fb = (await fig.boundingBox())!;
   const cb = (await chart.boundingBox())!;
