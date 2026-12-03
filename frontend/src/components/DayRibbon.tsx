@@ -198,7 +198,7 @@ export function DayRibbon({ d, zh, onBills, onBill, onCard }: { d: Overview; zh:
                     <span aria-hidden="true" className="w-px self-stretch bg-foreground/70" />
                     <span className="rounded-r-md rounded-bl-md border border-foreground/15 bg-background/95 px-1.5 py-1 shadow-sm backdrop-blur-sm">
                       <span className="block text-[9px] font-medium uppercase leading-none tracking-wide text-muted-foreground">{zh ? "最低" : "Lowest"}</span>
-                      <span className="tnum mt-0.5 block whitespace-nowrap text-[13px] font-semibold leading-none">{money(min, cur, true)}</span>
+                      <span className="tnum mt-0.5 block whitespace-nowrap text-[13px] font-medium leading-none">{money(min, cur, true)}</span>
                       <span className="mt-0.5 block whitespace-nowrap text-[10px] leading-none text-muted-foreground">{day(days[lowI].date, false)}</span>
                     </span>
                   </button>

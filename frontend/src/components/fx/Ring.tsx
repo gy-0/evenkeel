@@ -14,7 +14,7 @@ export function Ring({ value, color, size = 44, stroke = 5, children }: { value:
           initial={{ strokeDashoffset: reduce ? c * (1 - v) : c }} animate={{ strokeDashoffset: c * (1 - Math.max(v, 0.02)) }}
           transition={{ duration: 0.9, ease: EASE_OUT, delay: 0.2 }} />
       </svg>
-      {children && <span className="absolute inset-0 grid place-items-center text-[11px] font-semibold tnum">{children}</span>}
+      {children && <span className="absolute inset-0 grid place-items-center text-[11px] font-medium tnum">{children}</span>}
     </span>
   );
 }

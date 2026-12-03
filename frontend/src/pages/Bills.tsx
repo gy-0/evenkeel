@@ -280,7 +280,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
               </Button>
             )}
             <div className="shrink-0 whitespace-nowrap text-right">
-              <p className="tnum text-sm font-semibold">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</p>
+              <p className="tnum text-sm font-medium">{r.variable ? "~" : ""}{money(r.amount_cents, cur, true)}</p>
               {r.cadence !== "monthly" && <p className="tnum text-xs text-muted-foreground">{money(r.monthly_cents, cur)}{zh ? "/月" : "/mo"}</p>}
             </div>
             <DropdownMenu>

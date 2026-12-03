@@ -184,7 +184,7 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className, nig
                       {facts.map(([k, v], n) => (
                         <motion.div key={k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: n * 0.07 }} className={cn("rounded-xl px-2.5 py-2", night ? "bg-white/[0.06] ring-1 ring-white/[0.07]" : "bg-muted")}>
                           <p className={cn("text-[10.5px] leading-snug", night ? "text-white/55" : "text-muted-foreground")}>{k}</p>
-                          <p className="tnum text-[13px] font-semibold">{v}</p>
+                          <p className="tnum text-[13px] font-medium">{v}</p>
                         </motion.div>
                       ))}
                     </div>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import NumberFlow from "@number-flow/react";
-import { Area, AreaChart, ReferenceLine, YAxis } from "recharts";
+import { Area, AreaChart, YAxis } from "recharts";
 import { ChevronDown } from "lucide-react";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -10,6 +10,7 @@ import { useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import SlidingIndicator from "@/components/fx/SlidingIndicator";
 import { themeColor } from "@/theme";
+import { FramelessVisualCanvas } from "@/components/kit";
 
 export const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "All"] as const;
 export type Range = (typeof RANGES)[number];
@@ -54,14 +55,15 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   const pctMeaningful = first > 0 && shown > 0 && first >= shown * 0.2;
   const tone = up ? "text-positive" : "text-negative";
   // In the preview the line is ink; only a fall keeps its red.
-  const stroke = up ? (themeColor("--chart-1", "#10b981")) : themeColor("--negative", "#e11d48");
+  // Splines are the one accent blue (frameless canvas, 2026-12-03); the change line carries up or down.
+  const stroke = themeColor("--acc", "#4A84E8");
   const config = { cents: { label, color: stroke } } satisfies ChartConfig;
   // the digits animate; the symbol and the minus come from format.ts, so C$ and − read as on every other screen
   const fmt = { maximumFractionDigits: 0, signDisplay: "never" } as const;
   const lo = Math.min(...points.map((p) => p.cents)), hi = Math.max(...points.map((p) => p.cents));
   const pad = Math.max((hi - lo) * 0.12, 100);
   const figure = (big: boolean) => (
-    <p className={cn("figure leading-none tracking-[-0.02em]", big ? "mt-1 text-[44px] sm:text-[56px]" : "mt-1 text-[40px] sm:text-[52px]")} data-testid={`${id}-figure`} data-value={shown}>
+    <p className={cn("hero-metric", big ? "mt-1" : "mt-1.5")} data-testid={`${id}-figure`} data-value={shown}>
       {/* the animated digits live in a shadow root that screen readers can't read, so the value is also given as text */}
       <span className="sr-only">{money(shown, currency)}</span>
       <NumberFlow value={shown / 100} format={fmt} prefix={(shown < 0 ? "−" : "") + symbol(currency)} locales="en-US" willChange aria-hidden="true" />
@@ -75,7 +77,7 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
     </span>
   );
   const chart = enough ? (
-    <div className="mt-4" onMouseLeave={() => setScrub(null)} onTouchEnd={() => setScrub(null)}>
+    <FramelessVisualCanvas className="mt-4"><div onMouseLeave={() => setScrub(null)} onTouchEnd={() => setScrub(null)}>
       <ChartContainer config={config} className="aspect-auto h-44 w-full touch-pan-y sm:h-56">
         <AreaChart data={points} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}
           onMouseMove={(e) => { const i = Number(e?.activeTooltipIndex); if (Number.isFinite(i)) setScrub(i); }}>
@@ -86,23 +88,22 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
             </linearGradient>
           </defs>
           <YAxis hide domain={[lo - pad, hi + pad]} />
-          <ReferenceLine y={first} stroke="currentColor" strokeOpacity={0.25} strokeDasharray="2 4" />
           <ChartTooltip cursor={{ stroke: "currentColor", strokeOpacity: 0.3 }} content={() => null} />
-          <Area dataKey="cents" type="monotone" stroke={stroke} strokeWidth={2} fill={`url(#${id}-fill)`} isAnimationActive={false}
+          <Area dataKey="cents" type="monotone" stroke={stroke} strokeWidth={1.5} fill={`url(#${id}-fill)`} isAnimationActive={false}
             activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--background)", fill: stroke }} />
         </AreaChart>
       </ChartContainer>
       <div className="mt-1 flex justify-between text-[11px] text-muted-foreground"><span>{day(points[0].date, false)}</span><span>{zh ? "今天" : "Today"}</span></div>
-    </div>
+    </div></FramelessVisualCanvas>
   ) : (
-    <p className="mt-4 rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{zh ? "有一周的记录后，这里会出现走势线。" : "Your trend line appears after a week of history."}</p>
+    <p className="recessed mt-4 px-4 py-6 text-center text-sm text-muted-foreground">{zh ? "有一周的记录后，这里会出现走势线。" : "Your trend line appears after a week of history."}</p>
   );
   const ranges = series.length > 7 && (
-    <div className="relative mt-3 inline-flex gap-0.5 rounded-full bg-muted p-1" role="group" aria-label={zh ? "时间范围" : "Range"}>
-      <SlidingIndicator active={range} className="rounded-full bg-background shadow-sm ring-1 ring-black/5 dark:bg-white/10" />
+    <div className="seg relative mt-3 inline-flex" role="group" aria-label={zh ? "时间范围" : "Range"}>
+      <SlidingIndicator active={range} className="seg-thumb" />
       {RANGES.map((r) => (
         <button key={r} type="button" data-indicator={r} aria-pressed={range === r} onClick={() => { setRange(r); setScrub(null); }}
-          className={cn("relative h-7 rounded-full px-3 text-xs font-medium transition-colors", range === r ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+          data-on={range === r || undefined} className="seg-item flex-none px-3 py-1 text-xs hover:text-foreground">
           <span className="relative">{r}</span>
         </button>
       ))}
@@ -115,7 +116,7 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   // full chart (to scrub a day or change the range); the period is a small menu on the change line.
   return (
     <section aria-label={label} className="mb-6">
-      <p className="text-sm font-medium text-muted-foreground">{label}</p>
+      <p className="micro">{label}</p>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           {figure(false)}

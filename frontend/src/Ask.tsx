@@ -217,7 +217,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
                     : (
                       <button className="ask-a ask-collapsed flex w-full items-baseline gap-3 rounded-2xl rounded-tl-md bg-muted/70 px-4 py-2.5 text-left text-sm hover:bg-muted"
                         onClick={() => setOpen((s) => new Set(s).add(t.id))} aria-expanded="false">
-                        {t.res.headline && <b className={cn("tnum shrink-0 font-semibold", verdictColor(t.res.verdict))}>{t.res.headline}</b>}
+                        {t.res.headline && <b className={cn("tnum shrink-0 font-medium", verdictColor(t.res.verdict))}>{t.res.headline}</b>}
                         <span className="min-w-0 truncate text-muted-foreground">{t.res.answer}</span>
                         <ChevronDown className="ml-auto size-4 shrink-0 self-center text-muted-foreground" />
                       </button>
@@ -387,7 +387,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
             <motion.div key={f.label} initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.5 + i * 0.06 : 0, duration: 0.3 }}
               className="rounded-xl bg-muted/60 px-3 py-2">
               <dt className="text-[11px] leading-snug text-muted-foreground">{f.label}</dt>
-              <dd className="tnum text-sm font-semibold">{f.value}</dd>
+              <dd className="tnum text-sm font-medium">{f.value}</dd>
             </motion.div>
           ))}
         </dl>

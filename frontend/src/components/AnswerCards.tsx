@@ -65,7 +65,7 @@ function Bars({ c, cur, live, zh }: { c: Extract<Card, { type: "bars" }>; cur: s
             <span className={cn("flex min-w-0 items-center gap-2 truncate", r.highlight ? "font-medium" : "text-muted-foreground")}>
               {r.logo !== undefined && <MerchantLogo name={r.label} logo={r.logo} size="sm" className="size-5" />}{zh && r.label_zh ? r.label_zh : pretty(r.label)}
             </span>
-            <span className={cn("tnum shrink-0", r.highlight ? "font-semibold" : "text-muted-foreground")}>{money(r.cents, cur, true)}</span>
+            <span className={cn("tnum shrink-0", r.highlight ? "font-medium" : "text-muted-foreground")}>{money(r.cents, cur, true)}</span>
           </div>
           <div className="relative h-2 rounded-full bg-muted dark:bg-white/10">
             <motion.div {...grow(i, live)} style={{ width: `${(Math.abs(r.cents) / max) * 100}%`, transformOrigin: "left" }}

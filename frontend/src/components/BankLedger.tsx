@@ -7,6 +7,7 @@ import MerchantLogo from "@/components/MerchantLogo";
 import BankWallet, { type WalletBank } from "@/components/BankWallet";
 import { BRAND } from "@/brand";
 import CategoryIcon from "@/components/CategoryIcon";
+import { TopMetaBar } from "@/components/kit";
 import { NetChange, NetWorthDialog, NetWorthSpark, rangeLabel, sliceRange, type RangeKey } from "@/components/NetWorthChart";
 import { HoverArrow, Odometer } from "@/components/motion";
 import { catName, compact, day, money } from "@/format";
@@ -100,6 +101,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
   const latestAcct = latest && (csv && zh ? "导入账户" : latest.account_name?.replace(/\s*••\s*\S+\s*$/, ""));
 
   const [dollars, centsPart] = (() => { const t = money(net, cur, true), m = /^(.*?)(\.\d\d)$/.exec(t); return m ? [m[1], m[2]] : [t, ""]; })();
+  const [, sign, digits] = /^(\D*)(.*)$/.exec(dollars) ?? ["", "", dollars];
   const basis = c.status === "partial" ? coverageText(c.counted, c.total, zh) : csv ? (zh ? "按导入余额计算" : "From imported balances") : null;
 
   return <>
@@ -107,17 +109,16 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
         it moved, the wallet of bank cards you can swipe through, a strip of what's next, and the pass at the bottom
         carrying cash, assets, debts and the latest transaction. */}
     <section aria-labelledby="net-position" className={"relative flex flex-col sm:mb-4 " + (fill ? "max-sm:h-[calc(100svh-var(--today-chrome))]" : "")} data-crowd={crowd === 2 || undefined} data-testid="home-position">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]"><h1 id="net-position" className="text-muted-foreground">{c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "总净资产" : "Total net worth")}{!unknown && counted > 0 && <span> · {zh ? `${counted} 个账户` : `${counted} ${counted === 1 ? "account" : "accounts"}`}</span>}{!unknown && <span> · {cur}</span>}</h1>
-        <time className="text-muted-foreground" dateTime={d.as_of}>{day(d.as_of)}</time></div>
+      <TopMetaBar trailing={<time dateTime={d.as_of}>{day(d.as_of)}</time>}><h1 id="net-position">{c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "总净资产" : "Total net worth")}{!unknown && counted > 0 && <span> · {zh ? `${counted} 个账户` : `${counted} ${counted === 1 ? "account" : "accounts"}`}</span>}{!unknown && <span> · {cur}</span>}</h1></TopMetaBar>
       {unknown ? <div className="mt-2"><p className="font-display text-3xl">{zh ? "暂无余额" : "Balances unavailable"}</p>
         <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p></div> :
       <>
-        <p data-testid="position-amount" className="figure mt-1.5 text-[54px] leading-none sm:text-[72px]"><Odometer value={dollars} />{centsPart && <small className="text-[26px] tracking-[-0.02em] text-muted-foreground sm:text-[34px]">{centsPart}</small>}</p>
+        <p data-testid="position-amount" className="hero-metric mt-2">{sign && <span className="mr-[0.06em] align-[0.38em] text-[0.5em] text-[var(--ink-2)]">{sign}</span>}<Odometer value={digits} />{centsPart && <small className="text-[0.5em] tracking-[-0.01em] text-[var(--ink-3)]">{centsPart}</small>}</p>
         {(basis || d.other_currencies?.length) ? <p className="mt-1 text-xs text-muted-foreground">{basis ?? (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p> : null}
       </>}
       <div className="mt-3 flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className={"text-[15px] leading-tight " + (status.tone === "warn" ? "text-warning" : "text-[var(--acc-ink)]")}>{status.word}</p>
+          <p className={"status-hi leading-tight " + (status.tone === "warn" ? "!text-warning" : "")}>{status.word}</p>
           <p className="mt-0.5 text-xs text-muted-foreground" data-testid="bank-timing">{bankTiming(d,banks,zh)}{d.source.kind === "account" && banks.length > 0 && <> · <a className="inline-block py-1 font-medium text-foreground underline underline-offset-4" href="#ledger-banks" onClick={e => { e.preventDefault(); document.getElementById("ledger-banks")?.focus(); }}>{zh ? "查看各家机构" : "View institutions"}</a></>}</p>
         </div>
         {showCurve && <NetChange corner from={inRange[0].net_cents} to={inRange[inRange.length - 1].net_cents} cur={cur} zh={zh} note={rangeLabel(range, zh)} testId="net-change" />}
@@ -126,7 +127,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       {!unknown && missing.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{zh ? "合计不含：" : "Total excludes: "}{missing.join(zh ? "、" : ", ")}</p>}
       {other && <p className="mt-2 text-sm text-muted-foreground">{zh ? "未分类的账户不计入净资产。" : "Unclassified accounts are excluded from net worth."}</p>}
       {!unknown && (nextIn || weekBills.length > 0) && <button type="button" onClick={() => onTab("plan")} data-testid="today-strip"
-        className="today-roomy mb-3 mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[18px] bg-[var(--acc-soft)] px-4 py-2 text-left text-[13px] transition-colors hover:bg-[color-mix(in_oklab,var(--acc-soft),var(--acc)_8%)]">
+        className="today-roomy mb-3 mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 recessed px-4 py-2.5 text-left text-[13px] transition-colors hover:bg-[color-mix(in_oklab,var(--recessed),var(--acc)_6%)]">
         {nextIn ? <span className="min-w-0"><span className="block truncate"><span className="mr-2 inline-block size-[7px] rounded-full bg-[var(--acc)] align-[1px]" aria-hidden="true" />{zh ? "下次进账" : "Next income"}</span>
           <span className="block truncate pl-[15px] text-xs text-muted-foreground">{day(nextIn.date, nextIn.date.slice(0, 4) !== d.as_of.slice(0, 4))}</span></span> : <span />}
         {weekBills.length > 0 && <span className="text-right"><span className="block"><span className="tnum">{weekBills.length}</span> {zh ? "笔账单本周到期" : weekBills.length === 1 ? "bill due this week" : "bills due this week"}</span>
@@ -134,7 +135,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       </button>}
       {showCurve && <NetWorthDialog open={chartOpen} onOpenChange={setChartOpen} points={series} cur={cur} zh={zh} range={range} onRange={setRange} />}
       {/* The pass: cash, assets and debts on the one blue card; the stub carries the latest transaction and the trend */}
-      {!unknown && <div className={"pass-card mt-4 px-5 pb-4 pt-4 max-sm:mt-auto sm:mt-6 sm:px-7 sm:pt-5" + (fill ? " max-sm:-mb-7 max-sm:pb-11" : "")} data-testid="pass-card">
+      {!unknown && <div className={"pass-card mt-4 px-5 pb-4 pt-4 max-sm:mt-auto sm:mt-6 sm:px-7 sm:pt-5"} data-testid="pass-card">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="pass-label flex items-center gap-2 text-[12px]">{zh ? `${BRAND} 总账` : `${BRAND} ledger`}{d.source.kind === "demo" && <span className="rounded-full bg-white/40 px-2 py-px text-[11px] font-medium">{zh ? "示例" : "Demo"}</span>}</p>
@@ -175,7 +176,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
           return <li key={JSON.stringify([t.account_id,t.id])}><button type="button" className={row} onClick={() => onTransaction(t.id, t.account_id)}>
             <MerchantLogo name={txnName(t,zh)} logo={t.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{txnName(t,zh)}</span>
               <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><CategoryIcon category={t.category} /><span className="truncate">{catName(t.category_name,zh)}<span className="hidden sm:inline">{source && ` · ${source}`}</span></span></span></span>
-            <span className="max-w-[45%] text-right"><span className={"tnum block text-sm font-semibold " + (t.pending ? "text-foreground/55 underline decoration-dashed decoration-foreground/30 underline-offset-4" : t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
+            <span className="max-w-[45%] text-right"><span className={"tnum block text-sm font-medium " + (t.pending ? "text-foreground/55 underline decoration-dashed decoration-foreground/30 underline-offset-4" : t.amount_cents > 0 ? "text-positive" : "")}>{txnAmount(t,d,zh)}</span>
               <span className="block text-xs text-muted-foreground">{t.pending && (zh ? "待入账" : "Pending")}</span></span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground/60 group-hover:text-foreground" /></button></li>;
         })}</ul></li>)}</ul>{!recent.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无交易记录。" : "No transactions yet."}</p>}
       </section>

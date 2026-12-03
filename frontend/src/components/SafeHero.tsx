@@ -53,7 +53,7 @@ export default function SafeHero({ s, cur, zh, onOpen }: { s: SafeToSpend; cur: 
         </button>
         {showPerDay(s) && !over && (
           <motion.p className="mt-2 text-[15px] text-muted-foreground" initial={false} animate={{ opacity: running ? 0 : 1 }} transition={{ duration: 0.35 }} aria-hidden={running || undefined}>
-            {zh ? "每天约 " : "About "}<b className="tnum font-semibold text-foreground">{money(s.per_day_cents, cur)}</b>{zh ? `，到${when}` : ` a day until ${when}`}
+            {zh ? "每天约 " : "About "}<b className="tnum font-medium text-foreground">{money(s.per_day_cents, cur)}</b>{zh ? `，到${when}` : ` a day until ${when}`}
           </motion.p>
         )}
 

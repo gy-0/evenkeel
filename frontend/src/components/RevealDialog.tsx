@@ -1,4 +1,5 @@
 import { coverage, coverageText, planningAvailable } from "@/lib/balanceCoverage";
+import { HeroAmount } from "@/components/kit";
 import { EASE_OUT } from "@/lib/motion";
 import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
@@ -87,7 +88,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
               <p className="font-medium">{stale ? (zh ? "部分银行数据未能更新" : "Some bank data couldn’t be refreshed") : syncing ? (zh ? "交易记录仍在同步" : "Transaction history is still syncing") : history ? (zh ? "已有交易可查看" : "Transactions available") : (zh ? "暂未收到交易记录" : "No transactions received")}</p>
               <p className="text-muted-foreground">{history ? (syncing ? (zh ? `已到 ${d.transactions.length.toLocaleString()} 笔，其余历史正在补齐。` : `${d.transactions.length.toLocaleString()} ${d.transactions.length === 1 ? "entry has" : "entries have"} arrived; earlier history is still filling in.`) : (zh ? `账本已有 ${d.transactions.length.toLocaleString()} 笔交易可查看。` : `Your ledger has ${d.transactions.length.toLocaleString()} ${d.transactions.length === 1 ? "entry" : "entries"} to view.`)) : (zh ? "账本中尚无流水。稍后可在首页刷新。" : "Your ledger has no entries yet. Check again from Today.")}</p>
             </div>}
-            {!planning && <div data-testid="reveal-position"><p className="mt-3 text-sm text-muted-foreground">{zh ? "已计入的净资产" : "Net worth"}{hasPosition && ` · ${cur}`}</p>{hasPosition && <p className="figure text-[48px] leading-tight">{money(d.net_worth.net_cents, cur, true)}</p>}<p className="mt-1 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : !hasPosition ? (zh ? "目前没有可计入的余额。" : "No balances available for this total.") : zh ? "资产减去负债；不同币种不混算。" : "Assets minus liabilities, without combining currencies."}</p></div>}
+            {!planning && <div data-testid="reveal-position"><p className="mt-3 text-sm text-muted-foreground">{zh ? "已计入的净资产" : "Net worth"}{hasPosition && ` · ${cur}`}</p>{hasPosition && <p className="mt-1"><HeroAmount text={money(d.net_worth.net_cents, cur, true)} /></p>}<p className="mt-1 text-sm text-muted-foreground">{c.status === "partial" ? coverageText(c.counted,c.total,zh) : !hasPosition ? (zh ? "目前没有可计入的余额。" : "No balances available for this total.") : zh ? "资产减去负债；不同币种不混算。" : "Assets minus liabilities, without combining currencies."}</p></div>}
             {planning && <p className={cn("figure mt-2 text-[64px] leading-[0.95] tracking-[-0.03em] sm:text-[76px]", over && stage === rows.length ? "text-muted-foreground" : "text-foreground")} data-testid="reveal-figure" data-cents={safe.cents}>
               <Odometer value={money(shown, cur)} />
             </p>}

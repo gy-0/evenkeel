@@ -127,7 +127,7 @@ export default function SafeCalculator({ c, onCta, ctaLabel, heading }: { c: Cop
           <div className="flex items-center gap-2.5 border-t border-border pt-2">
             <span className="size-2 shrink-0 rounded-full bg-foreground" />
             <dt className="flex-1 font-medium">{c.lSafe}</dt>
-            <dd className="tnum font-semibold text-foreground" data-testid="calc-exact" data-cents={r.rawCents}>{r.rawCents < 0 ? "− " + exact(-r.rawCents) : exact(r.rawCents)}</dd>
+            <dd className="tnum font-medium text-foreground" data-testid="calc-exact" data-cents={r.rawCents}>{r.rawCents < 0 ? "− " + exact(-r.rawCents) : exact(r.rawCents)}</dd>
           </div>
         </dl>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">

@@ -201,12 +201,12 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           <span className="truncate">{who}</span><span className="shrink-0 font-normal text-muted-foreground">· {here}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="grid size-9 place-items-center rounded-full border-[1.25px] border-foreground/75 text-[12px] font-medium">
+          <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="grid size-9 place-items-center rounded-full bg-[var(--recessed)] text-[12px] font-medium">
             {zh ? "EN" : "中"}
           </button>
           {onSearch && (
-            <button type="button" data-vt-search="" onClick={onSearch} aria-label={zh ? "搜索或提问" : "Search or ask"} className="grid size-9 place-items-center rounded-full border-[1.25px] border-foreground/75">
-              <Search data-vt="logo" className="size-4" />
+            <button type="button" data-vt-search="" onClick={onSearch} aria-label={zh ? "搜索或提问" : "Search or ask"} className="grid size-9 place-items-center rounded-full bg-[var(--recessed)]">
+              <Search data-vt="logo" className="size-4" strokeWidth={1.5} />
             </button>
           )}
           {bell ?? cta}
@@ -220,12 +220,12 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       {/* Mobile tab bar (the airy blue direction, 2026-12-03): the four places as text pills in one capsule, the
           selected one a raised white pill in blue; Ask is the round button beside it, wearing the orb. */}
       <nav className="tabbar-fade fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden" aria-label="Sections">
-        <div className="relative flex min-w-0 flex-1 items-center rounded-full p-1">
-          <SlidingIndicator active={inMe ? "settings" : (["home", "money", "plan"] as string[]).includes(tab) ? tab : null} className="rounded-full bg-card shadow-[0_4px_14px_-6px_oklch(0.45_0.12_262/0.35)]" />
+        <div className="dock-capsule relative flex min-w-0 flex-1 items-center rounded-full p-1">
+          <SlidingIndicator active={inMe ? "settings" : (["home", "money", "plan"] as string[]).includes(tab) ? tab : null} className="rounded-full bg-[var(--tab-active)]" />
           {(() => {
             const render = (id: Dest, label: string, onClick: () => void, on: boolean) => (
               <button key={id} onClick={onClick} aria-current={on ? "page" : undefined} data-indicator={id}
-                className={cn("relative min-w-0 flex-1 whitespace-nowrap rounded-full px-2 py-2.5 text-[15px] transition-colors", on ? "font-medium text-[var(--acc-ink)]" : "text-muted-foreground")}>
+                className={cn("relative min-w-0 flex-1 whitespace-nowrap rounded-full px-2 py-2 text-[15px] transition-colors", on ? "font-medium text-[var(--acc)]" : "text-[var(--ink-2)]")}>
                 {label}
               </button>
             );
@@ -241,8 +241,8 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           })()}
         </div>
         <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={`Ask ${BRAND}`} aria-current={tab === "ask" ? "page" : undefined}
-          className="grid size-[52px] shrink-0 place-items-center rounded-full border-[1.25px] border-foreground/80 bg-card transition-transform active:scale-95">
-          <span className={cn("ai-orb size-6", tab === "ask" && "is-thinking")} aria-hidden="true" />
+          className="dock-capsule grid size-[44px] shrink-0 place-items-center rounded-full transition-transform active:scale-95">
+          <span className={cn("ai-orb size-[22px]", tab === "ask" && "is-thinking")} aria-hidden="true" />
         </button>
       </nav>
       <BS.Root open={me} onOpenChange={setMe}>

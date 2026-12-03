@@ -144,7 +144,7 @@ export function CashSleeve({ s, cur, zh, onOpen, active = true }: { s: SafeToSpe
             animate={{ scaleX: 1 }}
             transition={{ duration: SLEEVE_SLIDE_MS / 1000, ease: EASE_OUT, delay: reduce ? 0 : (i * SLEEVE_STAGGER_MS) / 1000 }}>
             <motion.span aria-hidden="true"
-              className={cn("tnum pointer-events-none absolute inset-0 flex items-center justify-center whitespace-nowrap px-1 font-semibold text-foreground",
+              className={cn("tnum pointer-events-none absolute inset-0 flex items-center justify-center whitespace-nowrap px-1 font-medium text-foreground",
                 narrow[c.key] ? "hidden" : "text-xs sm:text-sm")}
               initial={reduce ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -159,7 +159,7 @@ export function CashSleeve({ s, cur, zh, onOpen, active = true }: { s: SafeToSpe
           <li key={c.key} className="min-w-0" data-legend={c.key}>
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className={cn("size-2 shrink-0 rounded-[3px]", c.color)} aria-hidden="true" />{c.label}
-              {narrow[c.key] && <span className="tnum font-semibold text-foreground">{money(c.cents, cur)}</span>}
+              {narrow[c.key] && <span className="tnum font-medium text-foreground">{money(c.cents, cur)}</span>}
             </span>
             <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={c.why}>{c.why}</span>
           </li>

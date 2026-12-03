@@ -330,7 +330,7 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
             const orig = debts.find((x) => x.id === item.id)!;
             return (
               <li key={item.id} className="flex items-center gap-3.5 px-5 py-3.5 sm:px-6">
-                <span className="tnum grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold">{idx + 1}</span>
+                <span className="tnum grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-medium">{idx + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-medium">{item.name}</p>
                   <p className="tnum truncate text-[13px] text-muted-foreground">

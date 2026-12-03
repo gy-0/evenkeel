@@ -83,7 +83,7 @@ export default function FlowCompare({ inCents, outCents, currency, compact = fal
       {!bare && (
         <div className="flex items-center gap-2">
           <span className={cn("shrink-0 text-right text-muted-foreground", compact ? "w-6 text-[11px]" : "w-8 text-xs")}>{zh ? "净" : "net"}</span>
-          <span className={cn("tnum font-semibold", compact ? "text-[11px]" : "text-sm", net > 0 ? "text-positive" : net < 0 ? "text-foreground" : "text-muted-foreground")}>
+          <span className={cn("tnum font-medium", compact ? "text-[11px]" : "text-sm", net > 0 ? "text-positive" : net < 0 ? "text-foreground" : "text-muted-foreground")}>
             {net === 0 ? (zh ? "进出相抵" : "breaks even") : <>{net > 0 ? "+" : "−"}{money(Math.abs(net), currency, true)}</>}
           </span>
         </div>

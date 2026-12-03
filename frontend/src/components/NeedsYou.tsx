@@ -81,7 +81,7 @@ export default function NeedsYou({ items, max = 3, memberDismissed, onSyncDismis
                   <span className="min-w-0 flex-1">
                     <span className="flex items-start justify-between gap-3">
                       <span className="text-[15px] font-medium leading-snug">{a.title}</span>
-                      {figure && <span className={cn("tnum shrink-0 text-[15px] font-semibold leading-snug", figure.tone)}>{figure.text}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">{figure.sub}</span></span>}
+                      {figure && <span className={cn("tnum shrink-0 text-[15px] font-medium leading-snug", figure.tone)}>{figure.text}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">{figure.sub}</span></span>}
                     </span>
                     {a.kind === "price_up" && d?.from_cents != null && d?.to_cents != null ? (
                       <span className="mt-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">

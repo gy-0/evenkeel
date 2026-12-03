@@ -112,8 +112,8 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
         series={(d.net_worth.daily ?? []).map((p) => ({ date: p.date, cents: p.net_cents }))} />
       <section className="mb-8 rounded-2xl border bg-card p-5">
         <div className="flex items-baseline justify-between gap-4 text-sm">
-          <span className="text-muted-foreground">{zh ? "资产" : "Assets"} <b className="tnum ml-1 font-semibold text-foreground">{money(d.net_worth.assets_cents, cur)}</b></span>
-          <span className="text-muted-foreground">{zh ? "负债" : "Debts"} <b className="tnum ml-1 font-semibold text-foreground">{money(d.net_worth.liabilities_cents, cur)}</b></span>
+          <span className="text-muted-foreground">{zh ? "资产" : "Assets"} <b className="tnum ml-1 font-medium text-foreground">{money(d.net_worth.assets_cents, cur)}</b></span>
+          <span className="text-muted-foreground">{zh ? "负债" : "Debts"} <b className="tnum ml-1 font-medium text-foreground">{money(d.net_worth.liabilities_cents, cur)}</b></span>
         </div>
         {/* The scale: assets reach right from the left, debts left from the right, both measured against total
             assets. The space neither side covers IS the net worth — thin gap, thin margin, wide gap, solid ground. */}
@@ -194,7 +194,7 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
                   {s.bank && <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={s.bank.name} logo={s.bank.logo} size="sm" /></span>}
                   <span data-vt="title">{s.title}</span><span className="font-normal text-muted-foreground">{s.accounts.length}</span>
                 </h2>
-                {!noCsvBalance(d) && !s.bank?.error && <div className="tnum flex flex-wrap gap-x-3 text-sm font-semibold">{[...bankTotals(s.accounts)].map(([currency, cents]) => <span key={currency}>{money(cents, currency, true)}</span>)}</div>}
+                {!noCsvBalance(d) && !s.bank?.error && <div className="tnum flex flex-wrap gap-x-3 text-sm font-medium">{[...bankTotals(s.accounts)].map(([currency, cents]) => <span key={currency}>{money(cents, currency, true)}</span>)}</div>}
               </div>
               {!noCsvBalance(d) && !s.bank?.error && s.accounts.some(a => !hasBalance(a)) && <p className="mb-2 px-1 text-xs text-muted-foreground">{coverageText(s.accounts.filter(hasBalance).length,s.accounts.length,zh)}</p>}
               {status && <p className="mb-2 px-1 text-xs text-muted-foreground">{status}</p>}
@@ -264,7 +264,7 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
         <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
       )}
       <div className="w-24 shrink-0 whitespace-nowrap text-right sm:w-32">
-        <p className="tnum text-[13px] font-semibold sm:text-sm">{money(debt ? -a.balance_cents : a.balance_cents, a.currency, true)}</p>
+        <p className="tnum text-[13px] font-medium sm:text-sm">{money(debt ? -a.balance_cents : a.balance_cents, a.currency, true)}</p>
         {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-positive" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} {zh ? "30天" : "30d"}</p>}
       </div>
       </>}

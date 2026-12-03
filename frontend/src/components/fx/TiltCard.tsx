@@ -1,5 +1,5 @@
 /**
- * A payment card you can handle: it tilts toward the pointer or finger on a spring, a glare follows it across the
+ * A payment card you can handle: it lies flat (no tilt: owner, 2026-12-03), a glare follows the pointer across the
  * metal, and a tap turns it over. The technique (CSS custom properties driven by smoothed pointer position, a radial
  * glare and an edge highlight) follows React Bits' TiltedCard and react-parallax-tilt; the finishes are our own.
  * Under reduced motion it stays flat and still flips.
@@ -46,11 +46,8 @@ export function TiltCard({ finish, front, back, label, className }: { finish: Fi
   const sx = useSpring(px, { stiffness: 180, damping: 18, mass: 0.6 });
   const sy = useSpring(py, { stiffness: 180, damping: 18, mass: 0.6 });
   const glow = useSpring(hover, { stiffness: 200, damping: 25 });
-  const rotX = useTransform(sy, [0, 1], [9, -9]);
-  const rotY = useTransform(sx, [0, 1], [-12, 12]);
   const flip = useSpring(0, { stiffness: 140, damping: 20, mass: 0.9 });
-  const rotateY = useTransform([rotY, flip], ([r, f]: number[]) => (reduce ? 0 : r) + f);
-  const rotateX = useTransform(rotX, (r) => (reduce ? 0 : r));
+  const rotateY = flip;
   const gx = useTransform(sx, (v) => `${v * 100}%`), gy = useTransform(sy, (v) => `${v * 100}%`);
   const glare = useMotionTemplate`radial-gradient(circle at ${gx} ${gy}, rgba(255,255,255,0.38), rgba(255,255,255,0.08) 32%, transparent 60%)`;
   const sheen = useMotionTemplate`linear-gradient(115deg, transparent calc(${gx} - 30%), rgba(255,255,255,0.18) ${gx}, transparent calc(${gx} + 30%))`;
@@ -80,7 +77,7 @@ export function TiltCard({ finish, front, back, label, className }: { finish: Fi
       <motion.button ref={ref} type="button" onClick={turn} aria-pressed={flipped} aria-label={label}
         onPointerMove={move} onPointerEnter={() => hover.set(1)} onPointerLeave={leave} onPointerCancel={leave}
         className="relative block aspect-[1.586] w-full touch-pan-y rounded-[20px] text-left outline-none [transform-style:preserve-3d] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        style={{ rotateX, rotateY, boxShadow: "0 1px 1px rgba(0,0,0,0.08), 0 12px 24px -10px rgba(0,0,0,0.35), 0 30px 60px -30px rgba(0,0,0,0.45)" }}
+        style={{ rotateY, boxShadow: "0 1px 1px rgba(15,23,42,0.06), 0 14px 30px -16px rgba(15,23,42,0.28)" }}
         whileTap={reduce ? undefined : { scale: 0.98 }}>
         {face(front)}
         {face(back, true)}

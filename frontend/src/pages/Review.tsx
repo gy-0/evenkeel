@@ -176,7 +176,7 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
                     className={cn("relative flex h-full items-center rounded-full", fill ? "" : p.color)}
                     title={`${p.label}: ${money(p.cents, cur)}`}
                   >
-                    {w >= 8 && <span className={cn("tnum px-2 text-xs font-semibold leading-none", p.key === "essentials" ? "text-background" : "text-foreground/75")}>{Math.round(w)}%</span>}
+                    {w >= 8 && <span className={cn("tnum px-2 text-xs font-medium leading-none", p.key === "essentials" ? "text-background" : "text-foreground/75")}>{Math.round(w)}%</span>}
                   </motion.div>
                 );
               })}

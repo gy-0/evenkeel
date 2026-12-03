@@ -2,6 +2,7 @@ import { CalendarCheck2, CalendarClock, CreditCard, Nfc, Gauge as GaugeIcon, Inf
 import type { CreditHealth as Credit, Overview } from "@/api";
 import { BlurFade } from "@/components/fx/BlurFade";
 import { useState } from "react";
+import { TactileSegmentedControl } from "@/components/kit";
 import { PerCardBars, UtilizationBar, utilTier, type UtilTier } from "@/components/UtilizationArc";
 import { Odometer } from "@/components/motion";
 import { Chip, TiltCard, type Finish } from "@/components/fx/TiltCard";
@@ -57,17 +58,17 @@ function CardItem({ r, cur, zh, single }: { r: CardRow; cur: string; zh: boolean
     <div className="flex h-full flex-col text-[13px]">
       <div aria-hidden="true" className="-mx-5 -mt-1 h-9 bg-[#1c2b55]/80" />
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5">
-        <div><dt className="opacity-60">{L("Balance", "欠款")}</dt><dd className="tnum font-semibold">{money(r.balance_cents, cur)}</dd></div>
-        <div><dt className="opacity-60">{L("Limit", "额度")}</dt><dd className="tnum font-semibold">{r.limit_cents ? money(r.limit_cents, cur) : L("Not shared", "未提供")}</dd></div>
-        {r.utilization !== null && <div><dt className="opacity-60">{L("Used", "使用率")}</dt><dd className="tnum font-semibold">{pct(r.utilization)}</dd></div>}
-        {r.utilization !== null && r.limit_cents ? <div><dt className="opacity-60">{L("Room under 30%", "30% 以内还能用")}</dt><dd className="tnum font-semibold">{money(Math.max(0, Math.floor(r.limit_cents * 0.3) - r.balance_cents), cur)}</dd></div> : null}
+        <div><dt className="opacity-60">{L("Balance", "欠款")}</dt><dd className="tnum font-medium">{money(r.balance_cents, cur)}</dd></div>
+        <div><dt className="opacity-60">{L("Limit", "额度")}</dt><dd className="tnum font-medium">{r.limit_cents ? money(r.limit_cents, cur) : L("Not shared", "未提供")}</dd></div>
+        {r.utilization !== null && <div><dt className="opacity-60">{L("Used", "使用率")}</dt><dd className="tnum font-medium">{pct(r.utilization)}</dd></div>}
+        {r.utilization !== null && r.limit_cents ? <div><dt className="opacity-60">{L("Room under 30%", "30% 以内还能用")}</dt><dd className="tnum font-medium">{money(Math.max(0, Math.floor(r.limit_cents * 0.3) - r.balance_cents), cur)}</dd></div> : null}
       </dl>
       <p className="mt-auto leading-snug opacity-80">{tip}</p>
     </div>
   );
   return (
     <li className={cn("shrink-0 snap-center [perspective:900px]", single ? "w-[78%] max-w-[320px]" : "w-[80%] sm:w-auto")}>
-      <TiltCard finish={fin} front={front} back={back} className="credit-card-lean" label={zh ? `${r.name}，点击翻面查看详情` : `${r.name}. Tap to turn over for details`} />
+      <TiltCard finish={fin} front={front} back={back} label={zh ? `${r.name}，点击翻面查看详情` : `${r.name}. Tap to turn over for details`} />
       {!single && <p className="mt-3 px-1 text-sm text-muted-foreground">{tip}</p>}
     </li>
   );
@@ -115,14 +116,8 @@ function PayPass({ c, d, cur, zh, onAsk }: { c: Credit; d: Overview; cur: string
         <button type="button" onClick={() => onAsk(ask)} aria-label={zh ? `问 Ask：${ask}` : `Ask: ${ask}`} data-testid="credit-pass-ask"
           className="pass-glass press grid size-10 shrink-0 place-items-center rounded-full"><span className="ai-orb size-[18px]" aria-hidden="true" /></button>
       </div>
-      <div role="radiogroup" aria-label={zh ? "还多少" : "How much to pay"} className="pass-seg tnum mt-4 grid gap-0.5 rounded-2xl p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map((x) => (
-          <button key={x.id} type="button" role="radio" aria-checked={x.id === o.id} onClick={() => setPick(x.id)}
-            className="press rounded-xl px-1 py-2 text-center text-[12.5px] transition-[background-color,color,box-shadow] duration-200 data-[on=true]:bg-card data-[on=true]:text-primary data-[on=true]:shadow-[0_6px_14px_-8px_rgba(30,50,100,0.45)]" data-on={x.id === o.id}>
-            {zh ? x.zh : x.en}<small className="block text-[11px] opacity-70">{money(x.cents, cur)}</small>
-          </button>
-        ))}
-      </div>
+      <TactileSegmentedControl className="mt-4" label={zh ? "还多少" : "How much to pay"} value={o.id} onChange={setPick}
+        options={options.map((x) => ({ value: x.id, label: zh ? x.zh : x.en, sub: money(x.cents, cur) }))} />
       {from && (
         <>
           <div className="pass-perf -mx-5 mt-4 sm:-mx-7" aria-hidden="true" />
@@ -212,7 +207,7 @@ export default function CreditHealth({ d, zh, onAsk }: {
             <ol className="mt-4 space-y-3">
               {c.actions.map((a, i) => (
                 <li key={i} className="flex gap-3.5 text-sm leading-relaxed">
-                  <span className="tnum grid size-6 shrink-0 place-items-center rounded-full bg-foreground text-[11px] font-semibold text-background">{i + 1}</span>
+                  <span className="tnum grid size-6 shrink-0 place-items-center rounded-full bg-foreground text-[11px] font-medium text-background">{i + 1}</span>
                   <span className="pt-0.5">{zh ? a.text_zh : a.text}</span>
                 </li>
               ))}

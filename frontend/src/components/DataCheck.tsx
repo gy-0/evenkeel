@@ -48,7 +48,7 @@ export default function DataCheck({ d, zh }: { d: Overview; zh: boolean }) {
     try { await navigator.clipboard.writeText(report()); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
   };
   const Stat = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
-    <div className="rounded-xl bg-muted/60 px-3.5 py-3"><p className="text-xs text-muted-foreground">{label}</p><p className="tnum mt-0.5 text-lg font-semibold">{value}</p>{sub && <p className="text-xs text-muted-foreground">{sub}</p>}</div>
+    <div className="rounded-xl bg-muted/60 px-3.5 py-3"><p className="text-xs text-muted-foreground">{label}</p><p className="tnum mt-0.5 text-lg font-medium">{value}</p>{sub && <p className="text-xs text-muted-foreground">{sub}</p>}</div>
   );
   return (
     <Card data-testid="data-check">

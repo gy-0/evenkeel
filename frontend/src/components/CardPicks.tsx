@@ -76,7 +76,7 @@ function CardTile({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: s
       </div>
       <div className="mt-auto">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <p className={cn("tnum text-[20px] font-semibold leading-none", year1 > 0 ? "text-positive" : "text-muted-foreground")} data-testid={`card-value-${c.id}`}>
+          <p className={cn("tnum text-[20px] font-medium leading-none", year1 > 0 ? "text-positive" : "text-muted-foreground")} data-testid={`card-value-${c.id}`}>
             {year1 > 0 ? `+${money(year1, cur)}` : money(year1, cur)}
           </p>
           <p className="tnum text-[12px] text-muted-foreground">{L("first year", "第一年")} · {L("then ", "之后每年 ")}{c.value_annual_cents > 0 ? `+${money(c.value_annual_cents, cur)}` : money(c.value_annual_cents, cur)}{L("/yr", "")}</p>

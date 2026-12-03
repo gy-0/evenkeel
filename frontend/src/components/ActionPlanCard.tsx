@@ -55,7 +55,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
           <li key={a.id} onClickCapture={() => track("move_opened", { kind: a.kind, yearly: Math.round(a.yearly_cents / 100) })}>
             <MorphingDialog>
               <MorphingDialogTrigger className="group flex w-full items-start gap-4 px-5 py-4 text-left transition-colors hover:bg-foreground/[0.025] sm:px-7" label={zh ? a.title_zh : a.title}>
-                <span className="tnum mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold text-foreground">{i + 1}</span>
+                <span className="tnum mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-medium text-foreground">{i + 1}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span data-vt="title" className="font-medium">{zh ? a.title_zh : a.title}</span>
@@ -66,7 +66,7 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
                 <span className="flex shrink-0 items-center gap-3">
                   <span className="flex flex-col items-end gap-1.5">
                     {/* Money the household stands to gain is money in — the one green, as Home already speaks it. */}
-                    <span data-vt="amount" className="tnum whitespace-nowrap text-[15px] font-semibold text-positive">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">/{zh ? "年" : "yr"}</span></span>
+                    <span data-vt="amount" className="tnum whitespace-nowrap text-[15px] font-medium text-positive">{money(a.yearly_cents, d.currency)}<span className="ml-0.5 text-[12px] font-normal text-muted-foreground">/{zh ? "年" : "yr"}</span></span>
                     {/* The bar under the amount is the ranking made visible: $872 against $60 is a length
                         difference before it is a number, and length is read by people who don't read. */}
                     <span className="h-[3px] w-14 overflow-hidden rounded-full bg-foreground/8 sm:w-20" aria-hidden="true">

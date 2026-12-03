@@ -250,7 +250,7 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
           <li data-part="safe" data-cents={preview} className="flex items-baseline gap-3 py-3">
             <span className="w-3 text-muted-foreground" aria-hidden="true">=</span>
             <span className="flex-1 font-semibold">{zh ? "能放心花" : "Safe to spend"}</span>
-            <span className="tnum whitespace-nowrap font-semibold">{preview < 0 ? "−" : ""}{money(Math.abs(preview), cur, true)}</span>
+            <span className="tnum whitespace-nowrap font-medium">{preview < 0 ? "−" : ""}{money(Math.abs(preview), cur, true)}</span>
           </li>
         </ol>
         <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">

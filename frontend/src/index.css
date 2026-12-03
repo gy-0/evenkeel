@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
 @import "@fontsource-variable/instrument-sans";
 @import "@fontsource-variable/inter-tight";
 @import "@fontsource/instrument-serif/400.css";
@@ -9,8 +10,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-display);
-    --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: var(--font-sans);
+    --font-sans: 'SF Pro Text', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', ui-sans-serif, sans-serif;
     --font-display: 'Instrument Serif', ui-serif, Georgia, 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -69,33 +70,33 @@
      cool-blue sky, one periwinkle blue for actions, selection and the words that carry status, ink for figures.
      Never warm: the sky's hue sits at 255, its chroma under 0.012. Colour otherwise comes from the banks' own
      brand colours and from money meaning (green in, red owed, amber watch). */
-  --background: oklch(0.972 0.008 255);
-  --foreground: oklch(0.2 0.012 265);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.012 265);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.012 265);
-  --primary: oklch(0.56 0.19 262);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.012 258);
-  --secondary-foreground: oklch(0.26 0.02 265);
-  --muted: oklch(0.958 0.01 258);
-  --muted-foreground: oklch(0.52 0.025 265);
-  --accent: oklch(0.945 0.02 260);
-  --accent-foreground: oklch(0.2 0.012 265);
-  --destructive: oklch(0.56 0.21 24);
-  --border: oklch(0.42 0.04 262 / 0.11);
-  --input: oklch(0.42 0.04 262 / 0.18);
-  --ring: oklch(0.56 0.19 262 / 0.5);
+  --background: #FFFFFF;
+  --foreground: #12161C;
+  --card: #FFFFFF;
+  --card-foreground: #12161C;
+  --popover: #FFFFFF;
+  --popover-foreground: #12161C;
+  --primary: #4A84E8;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F6F8FB;
+  --secondary-foreground: #12161C;
+  --muted: #F6F8FB;
+  --muted-foreground: #7A8494;
+  --accent: #EBF3FE;
+  --accent-foreground: #12161C;
+  --destructive: #D96857;
+  --border: rgba(15, 23, 42, 0.08);
+  --input: rgba(15, 23, 42, 0.14);
+  --ring: rgba(74, 132, 232, 0.5);
   /* Data palette. Cash is a steady ink-blue, so a chart never reads as "the brand" or as "money in". */
   --chart-1: oklch(0.50 0.11 250);
   --chart-2: oklch(0.72 0.15 205);
   --chart-3: oklch(0.64 0.23 345);
   --chart-4: oklch(0.78 0.16 75);
   --chart-5: oklch(0.68 0.15 165);
-  --positive: oklch(0.55 0.15 164);
-  --negative: oklch(0.56 0.20 24);
-  --warning: oklch(0.66 0.15 70);
+  --positive: #28B47E;
+  --negative: #D96857;
+  --warning: #E59F24;
   --brand: oklch(0.52 0.20 286);
   /* The ribbon palette. Saturated, adjacent hues so the folds stay distinguishable when they blur. */
   --brand-2: oklch(0.63 0.25 345);
@@ -107,27 +108,28 @@
   --brand-gradient: linear-gradient(105deg, var(--brand) 4%, var(--brand-2) 42%, var(--brand-4) 72%, var(--brand-3) 100%);
   --radius: 0.875rem;
   --surface-glass: oklch(1 0 0 / 0.72);
-  --today-chrome: calc(156px + env(safe-area-inset-bottom));
+  --today-chrome: calc(160px + env(safe-area-inset-bottom));
   --wallet-rest: 470px; /* everything on Today's first screen but the wallet card: the card gets the height left over */ /* phone header, page top padding and the tab bar: what Today's first screen shares the viewport with */
-  --surface-tint: oklch(0.962 0.012 258);
-  --hero-wash: radial-gradient(1200px 600px at 50% -10%, oklch(0.995 0.003 255) 0%, oklch(0.972 0.008 255) 60%);
-  --sidebar: oklch(0.985 0.005 255);
-  --sidebar-foreground: oklch(0.26 0.02 265);
-  --sidebar-primary: oklch(0.56 0.19 262);
+  --surface-tint: #F6F8FB;
+  --hero-wash: #FFFFFF;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #12161C;
+  --sidebar-primary: #4A84E8;
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(1 0 0);
-  --sidebar-accent-foreground: oklch(0.5 0.19 262);
-  --sidebar-border: oklch(0.42 0.04 262 / 0.09);
-  --sidebar-ring: oklch(0.56 0.19 262 / 0.5);
-  --font-num: 'Inter Tight Variable', var(--font-sans);
+  --sidebar-accent: #EBF3FE;
+  --sidebar-accent-foreground: #4A84E8;
+  --sidebar-border: rgba(15, 23, 42, 0.06);
+  --sidebar-ring: rgba(74, 132, 232, 0.5);
+  --font-figure: 'SF Pro Display', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --font-num: var(--font-figure);
   --ease-out: cubic-bezier(.32, .72, 0, 1);
   --motion-fast: 140ms;
   --motion-base: 260ms;
   --motion-slow: 680ms;
   /* One light source, one hue: soft, wide shadows tinted with the sky's blue, so white cards float on it. */
-  --shadow-card: 0 0 0 1px oklch(0.42 0.05 262 / 0.05), 0 1px 2px oklch(0.4 0.06 262 / 0.05), 0 14px 34px -16px oklch(0.42 0.1 262 / 0.22);
-  --shadow-raise: 0 0 0 1px oklch(0.42 0.05 262 / 0.05), 0 2px 6px oklch(0.4 0.06 262 / 0.06), 0 24px 48px -20px oklch(0.42 0.1 262 / 0.3);
-  --shadow-float: 0 0 0 1px oklch(0.42 0.05 262 / 0.05), 0 6px 14px oklch(0.4 0.06 262 / 0.06), 0 40px 80px -30px oklch(0.42 0.12 262 / 0.34);
+  --shadow-card: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-raise: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.12);
+  --shadow-float: 0 0 0 1px rgba(15, 23, 42, 0.05), 0 16px 36px -14px rgba(15, 23, 42, 0.16);
   --color-emerald-50: oklch(0.975 0.012 162);
   --color-emerald-100: oklch(0.95 0.022 162);
   --color-emerald-200: oklch(0.9 0.04 162);
@@ -147,44 +149,54 @@
   --grp-loans: var(--negative);
   --ink: oklch(0.21 0 0);
   /* The emphasis tone for actions, selection and status words is the one blue. */
-  --acc: oklch(0.56 0.19 262);
-  --acc-deep: oklch(0.46 0.2 263);
-  --acc-soft: oklch(0.56 0.19 262 / 0.1);
-  --acc-ink: oklch(0.5 0.19 262);
+  --acc: #4A84E8;
+  --acc-deep: #3A70D2;
+  --acc-soft: #EBF3FE;
+  --acc-ink: #4A84E8;
   /* The pass: the one gradient card on a screen, periwinkle like the approved mock */
-  --pass-gradient: linear-gradient(160deg, oklch(0.88 0.06 268) 0%, oklch(0.8 0.1 268) 45%, oklch(0.7 0.15 266) 100%);
-  --pass-ink: oklch(0.25 0.07 268);
+  --pass-gradient: linear-gradient(145deg, #F1F6FE 0%, #D3E3FC 42%, #85B2F6 78%, #5D92ED 100%);
+  --pass-ink: #12161C;
+  --ink-2: #7A8494;
+  --ink-3: #A3ACB9;
+  --recessed: #F6F8FB;
+  --tab-active: #EBF3FE;
+  --obsidian: #14181F;
+  --obsidian-ink: #FFFFFF;
+  --atmo-border: rgba(255, 255, 255, 0.58);
+  --atmo-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 16px 36px -12px rgba(74, 132, 232, 0.22);
+  --hairline-dashed: rgba(15, 23, 42, 0.12);
+  --seg-track: #EEF2F7;
 }
 
 /* Dark turns the same system around: deep night-blue, the same blue lifted for contrast. */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.17 0.018 262);
-  --foreground: oklch(0.965 0 0);
-  --card: oklch(0.215 0.02 262);
-  --card-foreground: oklch(0.965 0 0);
-  --popover: oklch(0.23 0.02 262);
-  --popover-foreground: oklch(0.965 0 0);
-  --primary: oklch(0.7 0.15 262);
-  --primary-foreground: oklch(0.16 0.03 262);
-  --secondary: oklch(0.26 0.02 262);
-  --secondary-foreground: oklch(0.965 0 0);
-  --muted: oklch(0.25 0.02 262);
-  --muted-foreground: oklch(0.72 0.02 262);
-  --accent: oklch(0.28 0.03 262);
-  --accent-foreground: oklch(0.965 0 0);
-  --destructive: oklch(0.68 0.19 22);
-  --border: oklch(1 0 0 / 0.09);
-  --input: oklch(1 0 0 / 0.14);
-  --ring: oklch(0.7 0.15 262 / 0.55);
+  --background: #0B0F17;
+  --foreground: #EEF2F8;
+  --card: #131A26;
+  --card-foreground: #EEF2F8;
+  --popover: #131A26;
+  --popover-foreground: #EEF2F8;
+  --primary: #6E9DF0;
+  --primary-foreground: #0B0F17;
+  --secondary: #172030;
+  --secondary-foreground: #EEF2F8;
+  --muted: #172030;
+  --muted-foreground: #8E98A8;
+  --accent: #1A2A44;
+  --accent-foreground: #EEF2F8;
+  --destructive: #E07A6A;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: rgba(110, 157, 240, 0.55);
   --chart-1: oklch(0.72 0.11 250);
   --chart-2: oklch(0.78 0.13 205);
   --chart-3: oklch(0.74 0.19 345);
   --chart-4: oklch(0.82 0.15 78);
   --chart-5: oklch(0.76 0.13 165);
-  --positive: oklch(0.76 0.14 164);
-  --negative: oklch(0.70 0.17 24);
-  --warning: oklch(0.80 0.13 75);
+  --positive: #3CC08D;
+  --negative: #E07A6A;
+  --warning: #EAAA3C;
   --brand: oklch(0.70 0.17 290);
   --brand-2: oklch(0.70 0.22 345);
   --brand-3: oklch(0.80 0.13 205);
@@ -193,27 +205,37 @@
   --brand-soft: oklch(0.28 0.06 288);
   --brand-ink: oklch(0.86 0.08 292);
   --surface-glass: oklch(0.23 0.02 262 / 0.62);
-  --surface-tint: oklch(0.22 0.02 262);
-  --hero-wash: var(--background);
-  --sidebar: oklch(0.19 0.02 262);
-  --sidebar-foreground: oklch(0.93 0 0);
-  --sidebar-primary: oklch(0.7 0.15 262);
+  --surface-tint: #131A26;
+  --hero-wash: #0B0F17;
+  --sidebar: #0B0F17;
+  --sidebar-foreground: #EEF2F8;
+  --sidebar-primary: #6E9DF0;
   --sidebar-primary-foreground: oklch(0.18 0 0);
-  --sidebar-accent: oklch(0.27 0.03 262);
-  --sidebar-accent-foreground: oklch(0.965 0 0);
-  --sidebar-border: oklch(1 0 0 / 0.08);
+  --sidebar-accent: #172030;
+  --sidebar-accent-foreground: #EEF2F8;
+  --sidebar-border: rgba(255, 255, 255, 0.06);
   --sidebar-ring: oklch(0.965 0 0 / 0.5);
-  --shadow-float: 0 0 0 1px oklch(1 0 0 / 0.05), 0 4px 8px oklch(0 0 0 / 0.3), 0 34px 70px -34px oklch(0.05 0 0 / 0.9);
-  --shadow-raise: 0 0 0 1px oklch(1 0 0 / 0.04), 0 18px 38px -14px oklch(0.04 0 0 / 0.8);
-  --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 22px -8px oklch(0 0 0 / 0.55);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 20px 44px -18px rgba(0, 0, 0, 0.7);
+  --shadow-raise: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 28px -14px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.08);
   --grp-other: oklch(0.62 0 0);
   --ink: oklch(0.22 0 0);
-  --acc: oklch(0.7 0.15 262);
-  --acc-deep: oklch(0.78 0.12 262);
-  --acc-soft: oklch(0.7 0.15 262 / 0.14);
-  --acc-ink: oklch(0.78 0.12 262);
-  --pass-gradient: linear-gradient(160deg, oklch(0.42 0.1 268) 0%, oklch(0.36 0.12 268) 100%);
-  --pass-ink: oklch(0.96 0.02 268);
+  --acc: #6E9DF0;
+  --acc-deep: #8DB2F4;
+  --acc-soft: rgba(110, 157, 240, 0.14);
+  --acc-ink: #8DB2F4;
+  --pass-gradient: linear-gradient(145deg, #172844 0%, #1F3C6E 55%, #2B59A8 100%);
+  --pass-ink: #EEF2F8;
+  --ink-2: #8E98A8;
+  --ink-3: #5E6878;
+  --recessed: #131A26;
+  --tab-active: rgba(110, 157, 240, 0.16);
+  --obsidian: #EEF2F8;
+  --obsidian-ink: #0B0F17;
+  --atmo-border: rgba(255, 255, 255, 0.10);
+  --atmo-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 36px -12px rgba(0, 0, 0, 0.5);
+  --hairline-dashed: rgba(255, 255, 255, 0.14);
+  --seg-track: #172030;
 }
 
 @layer base {
@@ -275,7 +297,7 @@
   animation: ask-spin 6s linear infinite; opacity: .32; transition: opacity .3s;
 }
 .ask-glow:focus-within::before { opacity: 1; }
-.ask-glow:focus-within::after { opacity: .6; }
+.ask-glow::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .ask-glow::before, .ask-glow::after { animation: none; } }
 
 /* Horizontal scrollers hide their scrollbar; the edge fades are the only sign more content exists.
@@ -312,11 +334,10 @@
 /* Today's net worth curve: the line draws itself left to right, the wash under it settles in after. */
 .nw-line { stroke-dasharray: 1 1; animation: nw-draw 1.2s var(--ease-out) both; }
 .nw-area { animation: nw-wash .9s .35s var(--ease-out) both; }
-.nw-base { stroke: currentColor; stroke-opacity: .35; stroke-width: 1; stroke-dasharray: 2 5; }
 @keyframes nw-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes nw-wash { from { opacity: 0; } }
 /* Drawn card faces: fine brushing and a sheen that slides across on hover, like light over a real card. */
-.card-face { box-shadow: inset 0 1px 0 oklch(1 0 0 / .22), inset 0 0 0 1px oklch(1 0 0 / .06), 0 1px 1px oklch(0 0 0 / .08), 0 10px 22px -12px oklch(0 0 0 / .45); }
+.card-face { box-shadow: inset 0 1px 0 oklch(1 0 0 / .22), inset 0 0 0 1px oklch(1 0 0 / .06), 0 1px 1px oklch(0 0 0 / .06), 0 8px 18px -12px oklch(0 0 0 / .22); }
 .card-face::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(90deg, oklch(1 0 0 / .035) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 0% 0%, oklch(1 0 0 / .18), transparent 55%); }
 .card-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
@@ -379,7 +400,7 @@
   background:
     radial-gradient(circle at 34% 28%, rgba(255,255,255,.92) 0 7%, rgba(255,255,255,0) 24%),
     conic-gradient(from var(--ask-angle), #34d399, #60a5fa, #a78bfa, #f472b6, #fbbf24, #34d399);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 -18% 28% rgba(4,18,32,.28), 0 2px 8px rgba(7,31,56,.24);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 -18% 28% rgba(4,18,32,.28);
   animation: ask-spin 4.5s linear infinite; }
 .ai-orb::after { content: ""; position: absolute; inset: 26%; border-radius: inherit; background: rgba(255,255,255,.82); filter: blur(2.5px); }
 .ai-orb.is-thinking { animation: ask-spin 1.1s linear infinite, orb-breathe 1.6s ease-in-out infinite; }
@@ -419,7 +440,7 @@
 
 /* Display figures: Geist at a light weight for headline money (owner, 2026-12-03: the airy blue mock's thin numerals),
    Geist at text weights for dense UI numbers. */
-@utility figure { font-family: 'Inter Tight Variable', var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 300; letter-spacing: -0.035em; line-height: 0.95; --font-num: 'Inter Tight Variable', var(--font-sans); }
+@utility figure { font-family: var(--font-figure); font-variant-numeric: tabular-nums; font-weight: 300; letter-spacing: -0.035em; line-height: 0.95; --font-num: var(--font-figure); }
 
 /* ---- Type scale: seven levels, chosen once, used everywhere ----
    display  the headline money figure (Geist 300, tabular; the airy blue direction, 2026-12-03)
@@ -428,9 +449,9 @@
    h3       a group or card label inside a section (Sans 15px, weight 550)
    body 15 · small 13 · caption 12 (muted). Hierarchy below that comes from colour, never from going smaller.
    Weights sit between the usual 400/600 (Instrument Sans is variable): confident, not loud. */
-@utility type-display { font-family: 'Inter Tight Variable', var(--font-sans); --font-num: 'Inter Tight Variable', var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 300;
+@utility type-display { font-family: var(--font-figure); --font-num: var(--font-figure); font-variant-numeric: tabular-nums; font-weight: 300;
   font-size: clamp(3.2rem, 7vw, 5.5rem); line-height: .95; letter-spacing: -0.045em; }
-@utility type-title { font-family: 'Inter Tight Variable', var(--font-sans); font-weight: 300; font-size: 2rem; line-height: 1.05; letter-spacing: -0.035em; }
+@utility type-title { font-family: var(--font-figure); font-weight: 300; font-size: 2rem; line-height: 1.05; letter-spacing: -0.035em; }
 @utility type-h2 { font-family: var(--font-sans); font-size: 1.25rem; font-weight: 550; line-height: 1.25; letter-spacing: -0.012em; }
 @utility type-h3 { font-family: var(--font-sans); font-size: 0.9375rem; font-weight: 550; line-height: 1.35; letter-spacing: -0.005em; }
 @utility type-body { font-size: 0.9375rem; line-height: 1.55; }
@@ -464,23 +485,21 @@
 [data-slot=button]:active:not(:disabled) { transform: scale(0.97); }
 [data-slot=button][data-variant=default] {
   background: var(--primary); color: var(--primary-foreground);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0.25 0 0 / 0.22), 0 0 0 1px var(--primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 @media (hover: hover) { [data-slot=button][data-variant=default]:hover:not(:disabled) { background: color-mix(in oklch, var(--primary) 88%, var(--background)); } }
 [data-slot=button][data-variant=outline]:not([class*="text-white"]) {
-  background: var(--card); border-color: var(--border);
-  box-shadow: 0 1px 2px oklch(0.2 0 0 / 0.06), inset 0 -1px 0 oklch(0.2 0 0 / 0.04);
+  background: var(--card); border-color: var(--border); box-shadow: none;
 }
 .press { transition: transform 160ms var(--ease-out); }
 .press:active { transform: scale(0.97); }
 .surface { background: var(--card); border-radius: 20px; box-shadow: var(--shadow-card); }
-.ink-btn { background: var(--primary); color: var(--primary-foreground);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 1px 2px oklch(0 0 0 / 0.2), 0 0 0 1px var(--primary); }
+.ink-btn { background: var(--primary); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16); }
 
 /* Fields, after coss UI: a hairline border, a soft drop and a faint inner bottom edge; focus is a calm 3px halo. */
 :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea], [data-slot=input-group]) {
   background-color: var(--card); border-color: var(--input);
-  box-shadow: 0 1px 2px oklch(0.2 0 0 / 0.05), inset 0 -1px 0 oklch(0.2 0 0 / 0.035);
+  box-shadow: none;
   transition: box-shadow 150ms ease, border-color 150ms ease;
 }
 :is([data-slot=input], [data-slot=select-trigger], [data-slot=textarea]):focus-visible,
@@ -493,21 +512,20 @@
 /* Menus and selects float: rounded, layered shadow, rounded rows. */
 :is([data-slot=select-content], [data-slot=dropdown-menu-content], [data-slot=popover-content]) {
   border-radius: 14px; border-color: var(--border);
-  box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.04), 0 4px 12px -2px oklch(0 0 0 / 0.08), 0 16px 32px -8px oklch(0 0 0 / 0.14);
+  box-shadow: var(--shadow-float);
 }
 :is([data-slot=select-item], [data-slot=dropdown-menu-item]) { border-radius: 8px; }
 /* Segmented controls (tabs, toggle groups): a sunken track and a raised white thumb. */
-[data-slot=tabs-list] { background: var(--muted); box-shadow: inset 0 1px 2px oklch(0.2 0 0 / 0.06); }
+[data-slot=tabs-list] { background: var(--seg-track); box-shadow: none; }
 [data-slot=tabs-trigger][data-state=active] {
-  background: var(--card); color: var(--foreground);
-  box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.06), 0 1px 2px oklch(0.2 0 0 / 0.1), 0 2px 6px -2px oklch(0.2 0 0 / 0.12);
+  background: var(--card); color: var(--foreground); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 [data-slot=toggle-group-item][data-state=on] {
-  background: var(--card); color: var(--foreground);
-  box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.06), 0 1px 2px oklch(0.2 0 0 / 0.1);
+  background: var(--card); color: var(--foreground); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
+.dark :is([data-slot=tabs-trigger][data-state=active], [data-slot=toggle-group-item][data-state=on]) { background: #22304A; box-shadow: none; }
 /* Toast elevation */
-[data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.06), 0 8px 24px -8px oklch(0 0 0 / 0.2) !important; }
+[data-sonner-toast] { border-radius: 16px !important; font-family: var(--font-sans); box-shadow: var(--shadow-float) !important; }
 [data-sonner-toast] [data-button] { background: var(--primary) !important; color: var(--primary-foreground) !important; border-radius: 9999px !important; }
 /* `--acc*` keep their names for "the emphasis tone" (now ink) so components keep one vocabulary. */
 /* Keyboard focus is always findable: a solid foreground outline (>= 3:1 on light and dark surfaces), not a faint halo. */
@@ -830,7 +848,7 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
   transform: translateX(var(--x, 0)) scale(var(--s, 1));
   filter: brightness(calc(1 - var(--dim, 0) * 0.25)) saturate(calc(1 - var(--dim, 0) * 0.8));
   background: linear-gradient(140deg, color-mix(in oklab, var(--c) 70%, white) 0%, var(--c) 50%, color-mix(in oklab, var(--c) 68%, black) 100%);
-  box-shadow: 0 1px 0 oklch(1 0 0 / 0.35) inset, 0 0 0 0.5px oklch(1 0 0 / 0.25) inset, 0 22px 36px -20px color-mix(in oklab, var(--c) 60%, black), 0 3px 8px -4px oklch(0.3 0.06 262 / 0.25); }
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.35) inset, 0 0 0 0.5px oklch(1 0 0 / 0.25) inset, 0 18px 30px -20px color-mix(in oklab, var(--c) 45%, transparent), 0 2px 6px -3px rgba(15, 23, 42, 0.14); }
 .wallet-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.22) 46%, transparent 62%); }
 .wallet-chip { width: 26px; height: 19px; border-radius: 4px; background: linear-gradient(135deg, oklch(0.93 0.05 90), oklch(0.78 0.08 80)); box-shadow: 0 0 0 0.5px oklch(0 0 0 / 0.2) inset; }
 .wallet-card { container-type: inline-size; padding: min(13px, 4.6cqw) min(15px, 5.2cqw) min(12px, 4.2cqw); }
@@ -838,7 +856,7 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 .wallet-accts { font-size: clamp(10px, 4.3cqw, 11.5px); }
 /* A small card (a short phone, or alerts above Today) keeps only the biggest account; the rest are a tap away. */
 @container (max-width: 230px) { .wallet-acct + .wallet-acct, .wallet-more { display: none; } }
-.wallet-figure { font-family: 'Inter Tight Variable', var(--font-sans); font-weight: 300; letter-spacing: -0.03em; font-size: min(28px, 10.5cqw); }
+.wallet-figure { font-family: var(--font-figure); font-weight: 300; letter-spacing: -0.03em; font-size: min(28px, 10.5cqw); }
 .bank-wallet { container-type: inline-size; }
 @media (max-width: 639px) {
   .bank-wallet[data-fill] { --slot-cap: max(168px, calc((100svh - var(--today-chrome) - var(--wallet-rest)) * 1.586)); }
@@ -860,14 +878,15 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
   .wallet-track { mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); } }
 
 /* The pass: the one gradient card on a screen, perforated like a ticket. */
-.pass-card { position: relative; border-radius: 24px; background: var(--pass-gradient); color: var(--pass-ink);
-  box-shadow: 0 24px 50px -28px oklch(0.45 0.15 266 / 0.6); }
+/* The pass is the screen's atmospheric card (same skin as .atmo-card): at most one per viewport. */
+.pass-card { position: relative; border-radius: 26px; background: var(--pass-gradient); color: var(--pass-ink);
+  border: 1px solid var(--atmo-border); box-shadow: var(--atmo-shadow); }
 .pass-card .pass-label { color: color-mix(in oklab, var(--pass-ink) 70%, transparent); }
 .pass-card .pass-rule { border-color: oklch(1 0 0 / 0.55); }
 .pass-spark { background: oklch(1 0 0 / 0.3); border: 1px solid oklch(1 0 0 / 0.6); color: var(--acc-ink); transition: background-color 150ms; }
 .pass-spark:hover { background: oklch(1 0 0 / 0.45); }
 .dark .pass-spark { background: oklch(1 0 0 / 0.08); border-color: oklch(1 0 0 / 0.16); color: var(--pass-ink); }
-.pass-perf { position: relative; border-top: 1.5px dashed oklch(1 0 0 / 0.75); }
+.pass-perf { position: relative; border-top: 1px dashed rgba(255, 255, 255, 0.7); }
 .pass-perf::before, .pass-perf::after { content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--background); }
 .pass-perf::before { left: -10px; } .pass-perf::after { right: -10px; }
 
@@ -875,18 +894,51 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 /* The phone tab bar sits on a white frosted sheet with rounded top corners, as in the reference: the page (on Today,
    the pass) slides under it instead of stopping short of a floating bar. */
 .tabbar-fade { padding-top: 12px; }
-.tabbar-fade::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 30px 30px 0 0;
-  background: color-mix(in oklab, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
-  box-shadow: 0 -1px 0 oklch(1 0 0 / 0.9) inset, 0 -14px 34px -22px oklch(0.4 0.08 262 / 0.35); }
-.dark .tabbar-fade::before { box-shadow: 0 1px 0 oklch(1 0 0 / 0.08) inset, 0 -14px 34px -22px oklch(0 0 0 / 0.6); }
+.tabbar-fade::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to top, var(--background) 40%, color-mix(in oklab, var(--background) 0%, transparent)); }
+/* The floating dock: a white capsule of text tabs and, detached beside it, the round Ask button. */
+.dock-capsule { background: color-mix(in oklab, var(--card) 92%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 10px 28px -12px rgba(15, 23, 42, 0.18); }
+.dark .dock-capsule { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 28px -12px rgba(0, 0, 0, 0.6); }
 
 /* Credit: the card stands in a dashed orbit and leans back a little, as in the approved mock; the pass's choices sit in a frosted track. */
 .credit-orbit { border: 1px dashed color-mix(in oklab, var(--primary) 22%, var(--border)); }
-.credit-card-lean { transform: rotateX(10deg) rotateZ(-5deg); }
-.credit-card-lean button { will-change: transform; }
-.pass-seg { background: oklch(1 0 0 / 0.35); border: 1px solid oklch(1 0 0 / 0.7); color: var(--pass-ink); }
-.dark .pass-seg { background: oklch(1 0 0 / 0.08); border-color: oklch(1 0 0 / 0.16); }
-@media (prefers-reduced-motion: reduce) { .credit-card-lean { transform: none; } }
 .pass-glass { background: oklch(1 0 0 / 0.5); border: 1px solid oklch(1 0 0 / 0.8); transition: background-color 150ms; }
 .pass-glass:hover { background: oklch(1 0 0 / 0.7); }
 .dark .pass-glass { background: oklch(1 0 0 / 0.1); border-color: oklch(1 0 0 / 0.2); }
+
+/* ═══════════ Nordic aviation minimalism + soft tactile glass (owner, 2026-12-03) ═══════════
+   An airy white canvas, recessed #F6F8FB wells, one #4A84E8 accent, and at most one atmospheric gradient card per
+   viewport. Hairlines over shadows; hero figures light (300/400), never bold; $ and cents de-emphasised. */
+.atmo-card { position: relative; border-radius: 26px; background: var(--pass-gradient); color: var(--pass-ink);
+  border: 1px solid var(--atmo-border); box-shadow: var(--atmo-shadow); }
+.atmo-divider { position: relative; border-top: 1px dashed var(--hairline-dashed); }
+.atmo-card .atmo-divider { border-top-color: rgba(255, 255, 255, 0.7); }
+.dark .atmo-card .atmo-divider { border-top-color: rgba(255, 255, 255, 0.16); }
+.atmo-divider[data-notch]::before, .atmo-divider[data-notch]::after { content: ""; position: absolute; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--background); }
+.atmo-divider[data-notch]::before { left: -10px; } .atmo-divider[data-notch]::after { right: -10px; }
+.recessed { background: var(--recessed); border-radius: 18px; }
+.obsidian-pill { background: var(--obsidian); color: var(--obsidian-ink); border-radius: 999px; }
+/* Tactile segmented control: a quiet track, a white pill that lifts a hair. On blue the track is frosted glass. */
+.seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--seg-track); }
+.atmo-card .seg, .pass-card .seg { background: rgba(255, 255, 255, 0.36); }
+.dark :is(.atmo-card, .pass-card) .seg { background: rgba(255, 255, 255, 0.08); }
+.seg-item { position: relative; flex: 1; min-width: 0; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 500;
+  color: var(--ink-2); transition: color 150ms var(--ease-out); white-space: nowrap; }
+.seg-item[aria-checked=true], .seg-item[aria-selected=true], .seg-item[data-on] { color: var(--foreground); }
+.seg-thumb { border-radius: 999px; background: #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
+.dark .seg-thumb { background: #22304A; box-shadow: none; }
+/* HUD pill floating over a frameless chart */
+.hud-pill { background: rgba(255, 255, 255, 0.84); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-radius: 999px; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 4px 14px -6px rgba(15, 23, 42, 0.14); }
+.dark .hud-pill { background: rgba(19, 26, 38, 0.84); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
+/* Frameless chart: the plot fades out at its left and right edges instead of ending at a frame. */
+.feather-x { -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+/* Micro labels: small, muted, sentence case (AGENTS.md copy rule), a touch of tracking in Latin only. */
+@utility micro { font-size: 11px; line-height: 1.3; font-weight: 500; letter-spacing: 0.02em; color: var(--ink-2); }
+.lang-zh .micro, :lang(zh) .micro { font-size: 12px; font-weight: 400; letter-spacing: 0; }
+/* Hero metric: 36–44px, light, tight; the currency sign and cents step back. */
+@utility hero-metric { font-family: var(--font-figure); font-variant-numeric: tabular-nums; font-weight: 300; font-size: clamp(36px, 9vw, 44px);
+  line-height: 1.05; letter-spacing: -0.03em; --font-num: var(--font-figure); }
+.status-hi { font-size: 16px; font-weight: 500; color: var(--acc); }
+@utility tabular { font-variant-numeric: tabular-nums; }
