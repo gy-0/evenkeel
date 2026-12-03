@@ -43,15 +43,16 @@ export default function CreditHealth({ d, zh, onAsk }: {
       {c.utilization !== null && (
         <BlurFade>
           <section aria-label={L("Card limits used", "信用卡额度使用率")}
-            className="surface relative overflow-hidden px-6 pb-7 pt-7 sm:px-10 sm:pt-9">
-            <div className="relative grid items-start gap-8 sm:grid-cols-[1fr_minmax(0,300px)]">
-              <div className="order-2 sm:order-1">
+            className="surface @container relative overflow-hidden px-6 pb-7 pt-7 sm:px-10 sm:pt-9">
+            {/* side by side only when the text column keeps room for the legend; otherwise the gauge leads */}
+            <div className="relative grid items-center gap-8 @2xl:grid-cols-[minmax(0,1fr)_240px] @2xl:gap-12">
+              <div className="@container/text order-2 @2xl:order-1">
                 <p className="text-[13px] text-muted-foreground">{L("Card limits used", "信用卡额度用了")}</p>
                 <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.01em]">
-                  {zh ? <>{utilLabel(c.utilization, zh)}。欠 {money(c.total_balance_cents, cur)}，总额度 {money(c.total_limit_cents, cur)}。</>
+                  {zh ? <>{utilLabel(c.utilization, zh)}。{money(c.total_limit_cents, cur)} 额度里用了 {money(c.total_balance_cents, cur)}。</>
                     : <>{utilLabel(c.utilization, zh)}. {money(c.total_balance_cents, cur)} owed on {money(c.total_limit_cents, cur)} of limits.</>}
                 </p>
-                <dl className="mt-6 grid max-w-lg grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 text-[12px] sm:grid-cols-4" data-testid="utilization-legend">
+                <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 text-[12px] @md/text:grid-cols-4" data-testid="utilization-legend">
                   {([
                     ["best", "0–10%", L("Best", "最好")],
                     ["fine", "10–30%", L("Fine", "还行")],
@@ -61,7 +62,7 @@ export default function CreditHealth({ d, zh, onAsk }: {
                     const here = tier === utilTier(c.utilization!);
                     return (
                       <div key={tier} className={cn(!here && "opacity-45")} data-tier={tier} data-current={here || undefined}>
-                        <dt className="tnum flex items-center gap-1.5 font-medium">
+                        <dt className="tnum flex items-center gap-1.5 whitespace-nowrap font-medium">
                           {tier === "best"
                             ? <Check className="size-3 text-foreground" strokeWidth={3} aria-hidden />
                             : <span className="size-1.5 rounded-full" style={{ backgroundColor: TIER_COLOR[tier] }} aria-hidden />}
@@ -76,8 +77,8 @@ export default function CreditHealth({ d, zh, onAsk }: {
                   <PerCardBars cards={c.cards} cur={cur} zh={zh} />
                 </div>
               </div>
-              <div className="relative order-1 mx-auto w-full max-w-[300px] text-foreground sm:order-2 sm:pt-4">
-                <UtilizationArc value={c.utilization} targetPct={c.utilization >= 0.1 ? 0.1 : undefined} targetLabel={c.utilization >= 0.1 && c.total_limit_cents ? (zh ? `还 ${money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round(c.total_limit_cents * 0.1)), cur)} 就到这里` : `pay ${money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round(c.total_limit_cents * 0.1)), cur)} to be here`) : undefined} />
+              <div className="relative order-1 mx-auto w-full max-w-[260px] text-foreground @2xl:order-2">
+                <UtilizationArc value={c.utilization} targetPct={c.utilization >= 0.1 ? 0.1 : undefined} targetLabel={c.utilization >= 0.1 && c.total_limit_cents ? (zh ? `再还 ${money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round(c.total_limit_cents * 0.1)), cur)}，降到 10%` : `Pay ${money(Math.max(0, (c.total_balance_cents ?? 0) - Math.round(c.total_limit_cents * 0.1)), cur)} to get to 10%`) : undefined} />
               </div>
             </div>
           </section>

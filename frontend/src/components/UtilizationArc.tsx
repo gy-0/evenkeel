@@ -9,14 +9,17 @@ import { useEffect } from "react";
  * weighs is also how the load is spread across cards. The arc shows the aggregate against the bands a score
  * cares about, and beneath it each card's own bar. Everything here renders the server's cents; nothing computes.
  *
- * Severity semantics (visual engagement audit §7): the dial reads neutral → amber → red, escalating.
+ * Severity semantics (visual engagement audit §7): the gauge reads neutral → amber → red, escalating.
  * Utilization under 30% is ink — normal doesn't need a reward, abnormal needs to be seen. Green never
  * appears here; it belongs to money coming in.
  */
 
-const R = 84, CX = 100, CY = 100, LEN = Math.PI * R;
+const R = 80, CX = 100, CY = 96, W = 10;
 const pt = (f: number, r = R) => { const a = Math.PI * (1 - f); return [CX + r * Math.cos(a), CY - r * Math.sin(a)] as const; };
 const arc = (a: number, b: number) => { const [x1, y1] = pt(a), [x2, y2] = pt(b); return `M ${x1} ${y1} A ${R} ${R} 0 0 1 ${x2} ${y2}`; };
+// The track is the four bands themselves, cut apart where a score's lines fall, so no separate tick marks are needed.
+const BANDS = [[0, 0.1], [0.1, 0.3], [0.3, 0.5], [0.5, 1]] as const;
+const GAP = 0.006; // half the cut between two bands, as a fraction of the half circle
 
 export type UtilTier = "best" | "fine" | "high" | "severe";
 /** The bands a credit score cares about: best under 10%, fine under 30%, weighing 30–50%, severe over 50%. */
@@ -32,7 +35,18 @@ export const TIER_COLOR: Record<UtilTier, string> = {
   high: "var(--warning)",
   severe: "var(--negative)",
 };
+const TRACK: Record<UtilTier, string> = {
+  best: "color-mix(in oklab, var(--foreground) 9%, transparent)",
+  fine: "color-mix(in oklab, var(--foreground) 9%, transparent)",
+  high: "color-mix(in oklab, var(--warning) 22%, transparent)",
+  severe: "color-mix(in oklab, var(--negative) 20%, transparent)",
+};
 
+/**
+ * One gauge: the bands as a cut track and the used share as one stroke over it, in the colour of the band it ends in.
+ * The figure sits inside the bowl of the arc; what to pay to reach the target is a line of text under it, and the
+ * target itself is a notch cut through the fill.
+ */
 export function UtilizationArc({ value, targetPct, targetLabel }: { value: number; targetPct?: number; targetLabel?: string }) {
   const reduce = useReducedMotion();
   const v = Math.max(0, Math.min(1, value));
@@ -41,51 +55,27 @@ export function UtilizationArc({ value, targetPct, targetLabel }: { value: numbe
   const p = useMotionValue(reduce ? v : 0);
   useEffect(() => {
     if (reduce) { p.set(v); return; }
-    const a = animate(p, v, { duration: 1.4, ease: EASE_OUT, delay: 0.2 });
+    const a = animate(p, v, { duration: 1.2, ease: EASE_OUT, delay: 0.15 });
     return () => a.stop();
   }, [v, reduce, p]);
-  const offset = useTransform(p, (f) => LEN * (1 - Math.max(f, 0.008)));
-  const kx = useTransform(p, (f) => pt(f)[0]);
-  const ky = useTransform(p, (f) => pt(f)[1]);
-  const knob = <motion.circle r="9" fill="var(--background)" stroke={color} strokeWidth="3.5" cx={kx} cy={ky} style={{ filter: `drop-shadow(0 1px 3px ${color}55)` }} />;
+  const offset = useTransform(p, (f) => 1 - f);
+  const showTarget = targetPct !== undefined && targetPct > 0 && targetPct < v && !!targetLabel;
+  const [n1x, n1y] = showTarget ? pt(targetPct!, R - W / 2 - 1) : [0, 0];
+  const [n2x, n2y] = showTarget ? pt(targetPct!, R + W / 2 + 1) : [0, 0];
   return (
-    <div className="relative" data-testid="utilization-arc" data-tier={tier}>
-      <svg viewBox="0 0 200 112" className="w-full overflow-visible" aria-hidden="true">
-        <defs>
-          {/* the track states where the lines are: neutral under 30%, amber to 50%, red beyond — quiet background,
-              escalating in hue, so the zone you're in and the fill that marks you share one meaning */}
-          <linearGradient id="util-track" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--foreground)" stopOpacity="0.13" />
-            <stop offset="30%" stopColor="var(--foreground)" stopOpacity="0.13" />
-            <stop offset="30.5%" stopColor="var(--warning)" stopOpacity="0.16" />
-            <stop offset="50%" stopColor="var(--warning)" stopOpacity="0.16" />
-            <stop offset="50.5%" stopColor="var(--negative)" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="var(--negative)" stopOpacity="0.18" />
-          </linearGradient>
-        </defs>
-        <path d={arc(0, 1)} stroke="url(#util-track)" strokeWidth={12} strokeLinecap="round" fill="none" />
-        <motion.path d={arc(0, 1)} stroke={color} strokeWidth={12} strokeLinecap="round" fill="none" strokeDasharray={LEN} style={{ strokeDashoffset: offset }} />
-        {/* the 10%, 30% and 50% lines, the boundaries a score cares about */}
-        {[0.1, 0.3, 0.5].map((m) => { const [x1, y1] = pt(m, R + 10), [x2, y2] = pt(m, R + 17); return <line key={m} x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" strokeOpacity={0.5} strokeWidth="1.5" strokeLinecap="round" />; })}
-        {knob}
-        {targetPct !== undefined && targetPct > 0 && targetPct < 1 && targetLabel && !reduce && (() => {
-          const [tx, ty] = pt(targetPct);
-          return (
-            <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.7, duration: 0.5 }}>
-              <motion.circle cx={tx} cy={ty} r="4" fill="var(--foreground)"
-                animate={{ r: [4, 5.5, 4], opacity: [0.9, 0.5, 0.9] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut", delay: 1.7 }} data-testid="util-target-dot" />
-              <circle cx={tx} cy={ty} r="1.8" fill="var(--foreground)" />
-            </motion.g>
-          );
-        })()}
-      </svg>
-      <div className="absolute inset-x-0 bottom-1 text-center">
-        <p className="figure text-[56px] leading-none" data-testid="credit-utilization">{Math.round(value * 100)}%</p>
+    <div data-testid="utilization-arc" data-tier={tier}>
+      <div className="relative">
+        <svg viewBox="0 -6 200 108" className="w-full overflow-visible" aria-hidden="true">
+          {BANDS.map(([a, b]) => <path key={a} d={arc(a === 0 ? 0 : a + GAP, b === 1 ? 1 : b - GAP)} stroke={TRACK[utilTier((a + b) / 2)]} strokeWidth={W} fill="none" />)}
+          {/* the used share, one continuous stroke over the cuts */}
+          <motion.path d={arc(0, 1)} stroke={color} strokeWidth={W} fill="none" pathLength={1} strokeDasharray="1 1" style={{ strokeDashoffset: offset }} />
+          {/* where to aim: a notch cut through the fill at the target line */}
+          {showTarget && <line data-testid="util-target-dot" x1={n1x} y1={n1y} x2={n2x} y2={n2y} stroke="var(--card)" strokeWidth={2} />}
+        </svg>
+        <p className="figure absolute inset-x-0 bottom-0 text-center text-[52px] leading-[0.8]" data-testid="credit-utilization">{Math.round(value * 100)}%</p>
       </div>
-      {targetPct !== undefined && targetPct < value && targetLabel && (
-        <p className="mt-2 text-center text-[12px] text-muted-foreground" data-testid="util-target-label">
-          <span className="mr-1 inline-block size-1.5 rounded-full bg-foreground/70 align-middle" aria-hidden />{targetLabel}
-        </p>
+      {showTarget && (
+        <p className="mt-4 text-center text-[13px] text-muted-foreground" data-testid="util-target-label">{targetLabel}</p>
       )}
     </div>
   );
@@ -106,17 +96,19 @@ export function PerCardBars({ cards, cur, zh }: {
         return (
           <li key={c.id} data-severity={tier}>
             <div className="flex items-baseline justify-between gap-3 text-[12px]">
-              <span className="min-w-0 truncate text-muted-foreground">
-                {c.name}{c.mask ? <span className="tnum"> ·· {c.mask}</span> : ""}
+              <span className="min-w-0 truncate text-foreground/80">
+                {c.name}{c.mask ? <span className="tnum text-muted-foreground"> ·· {c.mask}</span> : ""}
               </span>
               <span className="tnum shrink-0 text-muted-foreground">
                 {money(c.balance_cents, cur)} <span className="opacity-60">/ {money(c.limit_cents!, cur)}</span>
-                <span className={cn("ml-1.5 font-medium", tier === "severe" ? "text-negative" : u >= 0.3 ? "text-foreground" : "text-muted-foreground")}>{Math.round(u * 100)}%</span>
               </span>
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
-              <motion.div className="h-full rounded-full" style={{ backgroundColor: TIER_COLOR[tier] }}
-                initial={{ width: 0 }} animate={{ width: `${Math.min(100, u * 100)}%` }} transition={{ duration: 1, ease: EASE_OUT, delay: 0.3 }} />
+            <div className="mt-1.5 flex items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <motion.div className="h-full rounded-full" style={{ backgroundColor: TIER_COLOR[tier] }}
+                  initial={{ width: 0 }} animate={{ width: `${Math.min(100, u * 100)}%` }} transition={{ duration: 1, ease: EASE_OUT, delay: 0.3 }} />
+              </div>
+              <span className={cn("tnum w-10 shrink-0 text-right text-[12px] font-medium", tier === "severe" ? "text-negative" : u >= 0.3 ? "text-foreground" : "text-muted-foreground")}>{Math.round(u * 100)}%</span>
             </div>
           </li>
         );
