@@ -110,7 +110,7 @@ export default function RevealDialog({ d, safe, bank, open, onClose, selfEmploye
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="space-y-4 px-6 pb-6 pt-4 sm:px-8">
           {!planning && canPlan && <button type="button" onClick={() => setPlanning(true)} className="min-h-10 text-sm font-medium underline underline-offset-4">{zh ? "现金规划" : "Cash planning"}</button>}
           {planning && !asked && (
-            <div className="rounded-2xl bg-muted/60 p-4" data-testid="reveal-question">
+            <div className="recessed p-4" data-testid="reveal-question">
               {answer === null ? (
                 <>
                   <p className="text-sm font-medium">{zh ? "你自己交税吗？" : "Do you pay your own taxes?"}</p>

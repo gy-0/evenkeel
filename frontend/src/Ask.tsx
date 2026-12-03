@@ -171,7 +171,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
             <Button variant="ghost" size="sm" onClick={() => setMemoryOpen((v) => !v)} aria-expanded={memoryOpen}
               className={cn(memoryOpen && "bg-accent")} title={zh ? `${BRAND} 记得的事` : `Things ${BRAND} remembers`}>
               <Brain /><span className="sr-only sm:not-sr-only">{zh ? "记得的事" : "Memory"}</span>
-              {memory.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] font-semibold tabular-nums text-foreground">{memory.length}</span>}
+              {memory.length > 0 && <span className="rounded-full bg-[var(--tab-active)] px-1.5 text-[11px] font-semibold tabular-nums text-[var(--acc)]">{memory.length}</span>}
             </Button>
           )}
           {turns.length > 0 && (
@@ -207,7 +207,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
                     <Thinking question={t.question} />
                   )}
                   {t.state === "error" && (
-                    <div className="ask-a rounded-2xl rounded-tl-md bg-muted px-4 py-3 text-sm">
+                    <div className="ask-a rounded-2xl rounded-tl-md bg-[var(--recessed)] px-4 py-3 text-sm">
                       <p className="text-destructive" role="alert">{t.err?.message ?? "Something went wrong."}</p>
                       <Button variant="link" size="sm" className="h-auto px-0" onClick={() => { setTurns((ts) => ts.filter((x) => x.id !== t.id)); ask(t.question); }}>{zh ? "再试一次" : "Try again"}</Button>
                     </div>
@@ -215,7 +215,7 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
                   {t.state === "done" && t.res && (expanded
                     ? <Answer res={t.res} latest={latest} onGoal={onGoal} onMemory={onMemory} zh={zh} member={endpoint.includes("/me/")} onCollapse={latest ? undefined : () => setOpen((s) => { const n = new Set(s); n.delete(t.id); return n; })} />
                     : (
-                      <button className="ask-a ask-collapsed flex w-full items-baseline gap-3 rounded-2xl rounded-tl-md bg-muted/70 px-4 py-2.5 text-left text-sm hover:bg-muted"
+                      <button className="ask-a ask-collapsed flex w-full items-baseline gap-3 rounded-2xl rounded-tl-md bg-[var(--recessed)] px-4 py-2.5 text-left text-sm hover:bg-[var(--tab-active)]"
                         onClick={() => setOpen((s) => new Set(s).add(t.id))} aria-expanded="false">
                         {t.res.headline && <b className={cn("tnum shrink-0 font-medium", verdictColor(t.res.verdict))}>{t.res.headline}</b>}
                         <span className="min-w-0 truncate text-muted-foreground">{t.res.answer}</span>
@@ -374,7 +374,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
       <p className="mt-3 max-w-[68ch] text-[15.5px] leading-[1.7] text-foreground/90"><Streamed text={res.answer} live={latest} /></p>
       {res.memory_note && (
         <motion.aside initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.4 : 0, duration: 0.35 }}
-          className="mt-3 rounded-xl bg-muted px-3.5 py-2.5">
+          className="recessed mt-3 px-3.5 py-2.5">
           <p className="flex items-start gap-2 text-[13.5px] leading-snug text-foreground/85">
             <span className="mt-0.5 shrink-0"><Brain className="size-3.5 text-muted-foreground" /></span>
             <span>{res.memory_note.text}</span>
@@ -385,9 +385,9 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {res.facts.filter((f) => f.label !== "You asked about").slice(0, 6).map((f, i) => (
             <motion.div key={f.label} initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.5 + i * 0.06 : 0, duration: 0.3 }}
-              className="rounded-xl bg-muted/60 px-3 py-2">
+              className="recessed px-3 py-2">
               <dt className="text-[11px] leading-snug text-muted-foreground">{f.label}</dt>
-              <dd className="tnum text-sm font-medium">{f.value}</dd>
+              <dd className="tnum mt-0.5 text-[17px] font-light tracking-[-0.02em]">{f.value}</dd>
             </motion.div>
           ))}
         </dl>
@@ -402,7 +402,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
           </p>
           {member && (
             <button type="button" onClick={() => { void goPlus("year"); }} data-testid="ask-gate-plus"
-              className="mt-2 inline-flex h-9 items-center rounded-full bg-foreground px-4 text-sm font-medium text-background transition-transform hover:scale-[1.02]">
+              className="mt-2 inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-transform hover:scale-[1.02]">
               {zh ? "了解 Plus" : "See Plus"}
             </button>
           )}
