@@ -65,28 +65,28 @@
 
 :root {
   color-scheme: light;
-  /* Ink on warm-neutral surfaces (owner, 2026-12-02: "I don't like purple everywhere"). The interface is
-     graphite and near-white with the faintest warmth, never beige paper (chroma stays under 0.005).
-     Colour comes from the banks' own brand colours and from money meaning (green in, red owed, amber watch).
-     Violet is the brand: the logo mark and Ask, nothing that is merely "an action". */
-  --background: oklch(0.984 0 0);
-  --foreground: oklch(0.205 0 0);
-  --card: oklch(0.999 0 0);
-  --card-foreground: oklch(0.205 0 0);
-  --popover: oklch(0.999 0 0);
-  --popover-foreground: oklch(0.205 0 0);
-  --primary: oklch(0.205 0 0);
+  /* Airy blue (owner, 2026-12-03, approving docs/design/airy-blue-mock.html): white surfaces floating on a faint
+     cool-blue sky, one periwinkle blue for actions, selection and the words that carry status, ink for figures.
+     Never warm: the sky's hue sits at 255, its chroma under 0.012. Colour otherwise comes from the banks' own
+     brand colours and from money meaning (green in, red owed, amber watch). */
+  --background: oklch(0.972 0.008 255);
+  --foreground: oklch(0.2 0.012 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.012 265);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.012 265);
+  --primary: oklch(0.56 0.19 262);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.958 0 0);
-  --secondary-foreground: oklch(0.24 0 0);
-  --muted: oklch(0.958 0 0);
-  --muted-foreground: oklch(0.50 0 0);
-  --accent: oklch(0.948 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.955 0.012 258);
+  --secondary-foreground: oklch(0.26 0.02 265);
+  --muted: oklch(0.958 0.01 258);
+  --muted-foreground: oklch(0.52 0.025 265);
+  --accent: oklch(0.945 0.02 260);
+  --accent-foreground: oklch(0.2 0.012 265);
   --destructive: oklch(0.56 0.21 24);
-  --border: oklch(0.25 0 0 / 0.10);
-  --input: oklch(0.25 0 0 / 0.16);
-  --ring: oklch(0.205 0 0 / 0.45);
+  --border: oklch(0.42 0.04 262 / 0.11);
+  --input: oklch(0.42 0.04 262 / 0.18);
+  --ring: oklch(0.56 0.19 262 / 0.5);
   /* Data palette. Cash is a steady ink-blue, so a chart never reads as "the brand" or as "money in". */
   --chart-1: oklch(0.50 0.11 250);
   --chart-2: oklch(0.72 0.15 205);
@@ -106,26 +106,27 @@
   --brand-ink: oklch(0.36 0.16 286);
   --brand-gradient: linear-gradient(105deg, var(--brand) 4%, var(--brand-2) 42%, var(--brand-4) 72%, var(--brand-3) 100%);
   --radius: 0.875rem;
-  --surface-glass: oklch(0.995 0 0 / 0.72);
-  --surface-tint: oklch(0.965 0 0);
-  --hero-wash: linear-gradient(180deg, oklch(0.992 0 0) 0%, oklch(0.984 0 0) 100%);
-  --sidebar: oklch(0.970 0 0);
-  --sidebar-foreground: oklch(0.24 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --surface-glass: oklch(1 0 0 / 0.72);
+  --today-chrome: calc(156px + env(safe-area-inset-bottom)); /* phone header, page top padding and the tab bar: what Today's first screen shares the viewport with */
+  --surface-tint: oklch(0.962 0.012 258);
+  --hero-wash: radial-gradient(1200px 600px at 50% -10%, oklch(0.995 0.003 255) 0%, oklch(0.972 0.008 255) 60%);
+  --sidebar: oklch(0.985 0.005 255);
+  --sidebar-foreground: oklch(0.26 0.02 265);
+  --sidebar-primary: oklch(0.56 0.19 262);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.940 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.25 0 0 / 0.09);
-  --sidebar-ring: oklch(0.205 0 0 / 0.45);
+  --sidebar-accent: oklch(1 0 0);
+  --sidebar-accent-foreground: oklch(0.5 0.19 262);
+  --sidebar-border: oklch(0.42 0.04 262 / 0.09);
+  --sidebar-ring: oklch(0.56 0.19 262 / 0.5);
   --font-num: 'Geist Variable', var(--font-sans);
   --ease-out: cubic-bezier(.32, .72, 0, 1);
   --motion-fast: 140ms;
   --motion-base: 260ms;
   --motion-slow: 680ms;
-  /* One light source, one hue: layered warm-neutral shadows, small to large (no violet, no pure black). */
-  --shadow-card: 0 0 0 1px oklch(0.25 0 0 / 0.06), 0 1px 2px oklch(0.25 0 0 / 0.05), 0 8px 24px -12px oklch(0.25 0 0 / 0.12);
-  --shadow-raise: 0 0 0 1px oklch(0.25 0 0 / 0.05), 0 2px 4px oklch(0.25 0 0 / 0.05), 0 16px 32px -14px oklch(0.25 0 0 / 0.18);
-  --shadow-float: 0 0 0 1px oklch(0.25 0 0 / 0.05), 0 4px 8px oklch(0.25 0 0 / 0.04), 0 30px 60px -28px oklch(0.25 0 0 / 0.28);
+  /* One light source, one hue: soft, wide shadows tinted with the sky's blue, so white cards float on it. */
+  --shadow-card: 0 0 0 1px oklch(0.42 0.05 262 / 0.05), 0 1px 2px oklch(0.4 0.06 262 / 0.05), 0 14px 34px -16px oklch(0.42 0.1 262 / 0.22);
+  --shadow-raise: 0 0 0 1px oklch(0.42 0.05 262 / 0.05), 0 2px 6px oklch(0.4 0.06 262 / 0.06), 0 24px 48px -20px oklch(0.42 0.1 262 / 0.3);
+  --shadow-float: 0 0 0 1px oklch(0.42 0.05 262 / 0.05), 0 6px 14px oklch(0.4 0.06 262 / 0.06), 0 40px 80px -30px oklch(0.42 0.12 262 / 0.34);
   --color-emerald-50: oklch(0.975 0.012 162);
   --color-emerald-100: oklch(0.95 0.022 162);
   --color-emerald-200: oklch(0.9 0.04 162);
@@ -144,34 +145,37 @@
   --grp-credit: var(--chart-4);
   --grp-loans: var(--negative);
   --ink: oklch(0.21 0 0);
-  /* "The emphasis tone" for actions and selection is ink, so a selected tab or a progress fill never borrows the brand. */
-  --acc: var(--foreground);
-  --acc-deep: oklch(0.14 0 0);
-  --acc-soft: oklch(0.205 0 0 / 0.06);
-  --acc-ink: var(--foreground);
+  /* The emphasis tone for actions, selection and status words is the one blue. */
+  --acc: oklch(0.56 0.19 262);
+  --acc-deep: oklch(0.46 0.2 263);
+  --acc-soft: oklch(0.56 0.19 262 / 0.1);
+  --acc-ink: oklch(0.5 0.19 262);
+  /* The pass: the one gradient card on a screen, periwinkle like the approved mock */
+  --pass-gradient: linear-gradient(160deg, oklch(0.88 0.06 268) 0%, oklch(0.8 0.1 268) 45%, oklch(0.7 0.15 266) 100%);
+  --pass-ink: oklch(0.25 0.07 268);
 }
 
-/* Dark turns the same system around: warm charcoal, light ink actions, the brand still only on the mark and Ask. */
+/* Dark turns the same system around: deep night-blue, the same blue lifted for contrast. */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.165 0 0);
+  --background: oklch(0.17 0.018 262);
   --foreground: oklch(0.965 0 0);
-  --card: oklch(0.205 0 0);
+  --card: oklch(0.215 0.02 262);
   --card-foreground: oklch(0.965 0 0);
-  --popover: oklch(0.22 0 0);
+  --popover: oklch(0.23 0.02 262);
   --popover-foreground: oklch(0.965 0 0);
-  --primary: oklch(0.965 0 0);
-  --primary-foreground: oklch(0.18 0 0);
-  --secondary: oklch(0.25 0 0);
+  --primary: oklch(0.7 0.15 262);
+  --primary-foreground: oklch(0.16 0.03 262);
+  --secondary: oklch(0.26 0.02 262);
   --secondary-foreground: oklch(0.965 0 0);
-  --muted: oklch(0.24 0 0);
-  --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(0.27 0 0);
+  --muted: oklch(0.25 0.02 262);
+  --muted-foreground: oklch(0.72 0.02 262);
+  --accent: oklch(0.28 0.03 262);
   --accent-foreground: oklch(0.965 0 0);
   --destructive: oklch(0.68 0.19 22);
   --border: oklch(1 0 0 / 0.09);
   --input: oklch(1 0 0 / 0.14);
-  --ring: oklch(0.965 0 0 / 0.5);
+  --ring: oklch(0.7 0.15 262 / 0.55);
   --chart-1: oklch(0.72 0.11 250);
   --chart-2: oklch(0.78 0.13 205);
   --chart-3: oklch(0.74 0.19 345);
@@ -187,14 +191,14 @@
   --brand-5: oklch(0.78 0.14 162);
   --brand-soft: oklch(0.28 0.06 288);
   --brand-ink: oklch(0.86 0.08 292);
-  --surface-glass: oklch(0.22 0 0 / 0.62);
-  --surface-tint: oklch(0.21 0 0);
+  --surface-glass: oklch(0.23 0.02 262 / 0.62);
+  --surface-tint: oklch(0.22 0.02 262);
   --hero-wash: var(--background);
-  --sidebar: oklch(0.185 0 0);
+  --sidebar: oklch(0.19 0.02 262);
   --sidebar-foreground: oklch(0.93 0 0);
-  --sidebar-primary: oklch(0.965 0 0);
+  --sidebar-primary: oklch(0.7 0.15 262);
   --sidebar-primary-foreground: oklch(0.18 0 0);
-  --sidebar-accent: oklch(0.26 0 0);
+  --sidebar-accent: oklch(0.27 0.03 262);
   --sidebar-accent-foreground: oklch(0.965 0 0);
   --sidebar-border: oklch(1 0 0 / 0.08);
   --sidebar-ring: oklch(0.965 0 0 / 0.5);
@@ -203,9 +207,12 @@
   --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 22px -8px oklch(0 0 0 / 0.55);
   --grp-other: oklch(0.62 0 0);
   --ink: oklch(0.22 0 0);
-  --acc-deep: oklch(0.85 0 0);
-  --acc-soft: oklch(1 0 0 / 0.08);
-  --acc-ink: var(--foreground);
+  --acc: oklch(0.7 0.15 262);
+  --acc-deep: oklch(0.78 0.12 262);
+  --acc-soft: oklch(0.7 0.15 262 / 0.14);
+  --acc-ink: oklch(0.78 0.12 262);
+  --pass-gradient: linear-gradient(160deg, oklch(0.42 0.1 268) 0%, oklch(0.36 0.12 268) 100%);
+  --pass-ink: oklch(0.96 0.02 268);
 }
 
 @layer base {
@@ -409,19 +416,20 @@
 .lang-zh .font-display { font-family: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", var(--font-sans); letter-spacing: -0.02em; }
 .lang-zh .font-display .tnum, .lang-zh .tnum.font-display { font-family: var(--font-display); }
 
-/* Display figures: Instrument Serif for headline money (pricing, totals), Geist for dense UI numbers. */
-@utility figure { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: -0.025em; line-height: 0.92; --font-num: var(--font-display); }
+/* Display figures: Geist at a light weight for headline money (owner, 2026-12-03: the airy blue mock's thin numerals),
+   Geist at text weights for dense UI numbers. */
+@utility figure { font-family: 'Geist Variable', var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 300; letter-spacing: -0.04em; line-height: 0.95; --font-num: 'Geist Variable', var(--font-sans); }
 
 /* ---- Type scale: seven levels, chosen once, used everywhere ----
-   display  the headline money figure (Instrument Serif, tabular)
-   title    a page title (Instrument Serif, 32px)
+   display  the headline money figure (Geist 300, tabular; the airy blue direction, 2026-12-03)
+   title    a page title (Geist 300, 32px)
    h2       a section heading on any page (Sans 20px, weight 550)
    h3       a group or card label inside a section (Sans 15px, weight 550)
    body 15 · small 13 · caption 12 (muted). Hierarchy below that comes from colour, never from going smaller.
    Weights sit between the usual 400/600 (Instrument Sans is variable): confident, not loud. */
-@utility type-display { font-family: var(--font-display); --font-num: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 400;
-  font-size: clamp(3.2rem, 7vw, 5.5rem); line-height: .95; letter-spacing: -0.03em; }
-@utility type-title { font-family: var(--font-display); font-weight: 400; font-size: 2rem; line-height: 1.05; letter-spacing: -0.02em; }
+@utility type-display { font-family: 'Geist Variable', var(--font-sans); --font-num: 'Geist Variable', var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 300;
+  font-size: clamp(3.2rem, 7vw, 5.5rem); line-height: .95; letter-spacing: -0.045em; }
+@utility type-title { font-family: 'Geist Variable', var(--font-sans); font-weight: 300; font-size: 2rem; line-height: 1.05; letter-spacing: -0.035em; }
 @utility type-h2 { font-family: var(--font-sans); font-size: 1.25rem; font-weight: 550; line-height: 1.25; letter-spacing: -0.012em; }
 @utility type-h3 { font-family: var(--font-sans); font-size: 0.9375rem; font-weight: 550; line-height: 1.35; letter-spacing: -0.005em; }
 @utility type-body { font-size: 0.9375rem; line-height: 1.55; }
@@ -808,3 +816,42 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
   :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(18) { --i: 17; }
   :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(19) { --i: 18; }
   :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(20) { --i: 19; }
+
+/* ---- The airy blue direction (owner, 2026-12-03; docs/design/airy-blue-mock.html) ---- */
+/* Today's hero object: the banks as real cards in their own colours, stacked in 3D like a wallet, the biggest in
+   front. Each card has a gloss, a visible edge for thickness and one soft shadow on the ground beneath the stack. */
+/* The card size follows the room the stack is given (a short phone gets smaller cards), up to its full size. */
+.bank-stack { container-type: size; --w: min(196px, 88cqh); --h: calc(var(--w) * 0.628); --gap: calc(var(--w) * 0.138); perspective: 1200px; }
+@media (min-width: 640px) { .bank-stack { --w: min(232px, 82cqh); } }
+.bank-stack-dots { background-image: radial-gradient(color-mix(in oklab, var(--muted-foreground) 30%, transparent) 1px, transparent 1.3px); background-size: 14px 14px;
+  mask-image: radial-gradient(closest-side, #000 20%, transparent 100%); }
+.bank-stack-stage { position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--h); transform-style: preserve-3d;
+  transform: translate(-42%, -30%) rotateX(54deg) rotateZ(-36deg); }
+.bank-stack-card { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 11px 12px;
+  border-radius: 13px; color: white; overflow: hidden; cursor: pointer;
+  transform: translate3d(0, calc(var(--back) * var(--gap) * -1), calc(var(--k) * 9px));
+  background: linear-gradient(135deg, color-mix(in oklab, var(--c) 72%, white) 0%, var(--c) 48%, color-mix(in oklab, var(--c) 72%, black) 100%);
+  box-shadow: 1px 4px 0 color-mix(in oklab, var(--c) 50%, black), 0 1px 0 oklch(1 0 0 / 0.4) inset, 0 0 0 0.5px oklch(1 0 0 / 0.25) inset;
+  text-shadow: 0 1px 1px oklch(0 0 0 / 0.25); }
+.bank-stack-card::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 28%, oklch(1 0 0 / 0.3) 44%, transparent 62%); }
+.bank-stack-chip { width: 26px; height: 19px; border-radius: 4px; background: linear-gradient(135deg, oklch(0.93 0.05 90), oklch(0.78 0.08 80)); box-shadow: 0 0 0 0.5px oklch(0 0 0 / 0.2) inset; }
+.bank-stack-shadow { position: absolute; inset: 6% 2% -4% 6%; border-radius: 18px; background: oklch(0.35 0.1 262 / 0.38); filter: blur(16px);
+  transform: translate3d(10px, 14px, -2px); }
+.dark .bank-stack-shadow { background: oklch(0 0 0 / 0.6); }
+@media (prefers-reduced-motion: no-preference) {
+  .bank-stack-card { transition: transform 500ms var(--ease-out); }
+  .bank-stack-card:hover, .bank-stack-card:focus-visible { transform: translate3d(0, calc(var(--back) * var(--gap) * -1 - 12px), calc(var(--k) * 9px + 16px)); }
+}
+
+/* The pass: the one gradient card on a screen, perforated like a ticket. */
+.pass-card { position: relative; border-radius: 24px; background: var(--pass-gradient); color: var(--pass-ink);
+  box-shadow: 0 24px 50px -28px oklch(0.45 0.15 266 / 0.6); }
+.pass-card .pass-label { color: color-mix(in oklab, var(--pass-ink) 70%, transparent); }
+.pass-card .pass-rule { border-color: oklch(1 0 0 / 0.55); }
+.pass-perf { position: relative; border-top: 1.5px dashed oklch(1 0 0 / 0.75); }
+.pass-perf::before, .pass-perf::after { content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--background); }
+.pass-perf::before { left: -10px; } .pass-perf::after { right: -10px; }
+
+/* The phone tab bar floats: the page fades to the sky beneath it instead of meeting a hard rule. */
+.tabbar-fade::before { content: ""; position: absolute; inset: -24px 0 0; z-index: -1; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--background) 96%, transparent) 38%); }

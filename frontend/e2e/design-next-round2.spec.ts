@@ -135,21 +135,26 @@ test("bills (next): the list is a card and rows still open the bill", async ({ p
   await expect(list.locator("li").first()).toBeVisible();
 });
 
-test("one palette: ink on pure neutral surfaces, and no accent colours to choose from", async ({ page }) => {
+test("one palette: the airy blue action on a faint cool page, and no accent colours to choose from", async ({ page }) => {
   // Owner decision: a single visual system. ?accent= and ?design= from old links are ignored.
-  // 2026-12-02: ink actions on pure neutral surfaces. The owner rejected beige and off-white paper outright, even a hint of warmth; violet only for the brand.
+  // 2026-12-02 the owner rejected beige and off-white paper outright, even a hint of warmth.
+  // 2026-12-03 he chose the airy blue direction (docs/design/airy-blue-mock.html): one periwinkle blue for actions,
+  // a faint cool-blue page, white cards. Still one palette, still no warmth; violet stays the brand mark only.
   await page.goto("/?demo=maya&design=next&accent=ocean");
   await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it
   await expect(page.locator("html")).not.toHaveAttribute("data-accent", /.+/);
   const probe = (v: string) => page.evaluate((name) => { const el = document.createElement("i"); el.style.background = `var(${name})`; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }, v);
   const [primary, ink, paper] = [await probe("--primary"), await probe("--foreground"), await probe("--background")];
-  expect(primary).toBe(ink);                                   // the action colour is ink
-  const chroma = (c: string) => { const lch = /oklch\(([\d.]+) ([\d.]+)/.exec(c); if (lch) return Number(lch[2]); const lab = /oklab\(([\d.]+) (-?[\d.]+) (-?[\d.]+)/.exec(c); if (lab) return Math.hypot(Number(lab[2]), Number(lab[3])); return NaN; };
-  expect(chroma(ink)).toBeLessThan(0.02);                      // near-neutral, never a hue
-  expect(chroma(paper)).toBeLessThan(0.002);                   // no warmth at all: never beige or off-white paper
+  const lch = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(c); return m ? { l: Number(m[1]), c: Number(m[2]), h: Number(m[3]) } : { l: NaN, c: NaN, h: NaN }; };
+  expect(lch(primary).c).toBeGreaterThan(0.12);                 // the action colour is the blue
+  expect(Math.abs(lch(primary).h - 262)).toBeLessThan(12);
+  expect(lch(ink).c).toBeLessThan(0.02);                        // text stays near-neutral ink
+  expect(lch(paper).c).toBeLessThan(0.012);                     // the page is only a breath of colour
+  expect(Math.abs(lch(paper).h - 255)).toBeLessThan(20);        // and that breath is cool blue, never warm
+  expect(lch(paper).l).toBeGreaterThan(0.95);
   await page.goto("/?demo=maya&design=classic");
   await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it
-  expect(await probe("--primary")).toBe(ink);
+  expect(await probe("--primary")).toBe(primary);
 });
 
 test("credit (next): a card turns over on tap to show its details", async ({ page }) => {
@@ -164,18 +169,24 @@ test("credit (next): a card turns over on tap to show its details", async ({ pag
 test.describe("phone, tab bar and sheets", () => {
   test.use(IPHONE);
 
-  test("the selected pill wraps the icon and never touches the label; every label sits on one line", async ({ page }) => {
+  test("the tab bar is text pills in one capsule: the selected pill wraps its label, every label sits on one line, Ask is the round button", async ({ page }) => {
+    // the airy blue direction (owner, 2026-12-03): text tabs, a raised white pill on the selected one, Ask beside them wearing the orb
     await page.goto("/?demo=maya&tab=plan/credit&design=next");
     const nav = page.getByRole("navigation", { name: "Sections", exact: true });
     const plan = nav.getByRole("button", { name: "Plan", exact: true });
+    await expect(plan).toHaveAttribute("aria-current", "page");
     const pill = (await nav.getByTestId("sliding-indicator").boundingBox())!;
-    const icon = (await plan.locator("svg").boundingBox())!;
-    const label = (await plan.getByText("Plan", { exact: true }).boundingBox())!;
-    expect(pill.y).toBeLessThanOrEqual(icon.y);
-    expect(pill.y + pill.height).toBeGreaterThanOrEqual(icon.y + icon.height);
-    expect(pill.y + pill.height).toBeLessThanOrEqual(label.y);              // no overlap with the text
-    const ys = await nav.locator("button > span:last-child").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
-    expect(new Set(ys).size).toBe(1);
+    const label = (await plan.boundingBox())!;
+    expect(pill.x).toBeLessThanOrEqual(label.x + 1);
+    expect(pill.x + pill.width).toBeGreaterThanOrEqual(label.x + label.width - 1);
+    const heights = await nav.locator("button[data-indicator]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    expect(heights).toHaveLength(4);
+    for (const h of heights) expect(h).toBeLessThan(48);                       // one line each
+    const ask = nav.getByRole("button", { name: /^Ask / });
+    const box = (await ask.boundingBox())!;
+    expect(Math.abs(box.width - box.height)).toBeLessThan(1);                  // round
+    expect(box.x).toBeGreaterThan(label.x);                                    // at the right end
+    await expect(ask.locator(".ai-orb")).toBeVisible();
   });
 
   test("Me opens a drawer you can drag down to close", async ({ page }) => {
@@ -221,7 +232,8 @@ test("accounts: charts and the asset bar use the data palette, never brand green
   expect(cashBar).toBe(await token("--chart-1"));              // data is drawn in the data palette (ADR-028)
   const hue = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(c); return m ? Number(m[3]) : NaN; };
   expect(Math.abs(hue(cashBar) - 160)).toBeGreaterThan(40);    // and green stays "money in" only
-  expect(await token("--acc")).toBe(ink);                      // the emphasis tone for actions is still ink
+  expect(await token("--acc")).toBe(await token("--primary"));   // the emphasis tone for actions is the one blue
+  expect(await token("--acc")).not.toBe(ink);
 });
 
 test("needs you (next): items show the merchant and the figure that matters, not tinted icons", async ({ page }) => {
@@ -352,20 +364,21 @@ test("Ask (next): how an answer was worked out opens smoothly and shows plain st
   await expect(page.locator(".ask-method").last()).not.toContainText("(");   // no call syntax like name(args)
 });
 
-test("the tab bar spaces its five tabs evenly at every width", async ({ page }) => {
+test("the tab bar's four text tabs share the capsule evenly at every width, with Ask beside it", async ({ page }) => {
   for (const width of [360, 390, 768, 1000]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/?demo=maya");
     const nav = page.getByRole("navigation", { name: "Sections" }).last();
     await expect(nav).toBeVisible();
-    const centres = await nav.evaluate((n) => [...n.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return r.left + r.width / 2; }));
-    expect(centres).toHaveLength(5);
-    const gaps = centres.slice(1).map((x, i) => x - centres[i]);
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(2);   // equal, give or take rounding
+    const widths = await nav.evaluate((n) => [...n.querySelectorAll("button[data-indicator]")].map((b) => b.getBoundingClientRect().width));
+    expect(widths).toHaveLength(4);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(2);   // equal, give or take rounding
+    expect(await nav.getByRole("button", { name: /^Ask / }).count()).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
 
-test("the cash sleeve speaks in ink greys: only the bare safe end carries colour", async ({ page }) => {
+test("the cash sleeve speaks in ink greys: only the bare safe end carries colour, and it is not the action blue", async ({ page }) => {
   // Owner decision evolution (2026-11-30, audit P0 #1): the drain metaphor — coloured means yours, grey means
   // spoken for. The sleeve iteration keeps it: sleeves are ink at 45/25/12%, only the bare end wears --chart-1.
   await page.goto("/?demo=maya");
@@ -383,7 +396,7 @@ test("the cash sleeve speaks in ink greys: only the bare safe end carries colour
   const bare = await sleeve.getByTestId("cash-sleeve-safe").evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(chroma(bare)).toBeGreaterThan(0.05);                               // the bare end is the one colour
   const primary = await page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--primary)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
-  expect(chroma(primary)).toBeLessThan(0.02);                               // actions stay ink
+  expect(bare).not.toBe(primary);                                           // money left to spend never reads as a button
 });
 
 test("spending by category: the bars speak ink, amber only where a category runs hot", async ({ page }) => {

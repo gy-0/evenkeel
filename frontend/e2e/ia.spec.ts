@@ -40,18 +40,20 @@ test.describe("desktop", () => {
 test.describe("phone", () => {
   test.use(IPHONE);
 
-  test("bottom nav: Today, Money, Ask orb, Plan, Me — Ask keeps its name in Chinese (owner decision)", async ({ page }) => {
+  test("bottom nav: Today, Money, Plan, Me, then the Ask orb — Ask keeps its name in Chinese (owner decision)", async ({ page }) => {
+    // airy blue tab bar (owner, 2026-12-03): four text tabs in a capsule, Ask the round orb button at the end
     await page.goto("/?demo=maya");
-    await expect(sections(page).getByRole("button")).toHaveText(["Today", "Money", "Ask", "Plan", "Me"]);
+    const names = () => sections(page).getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.textContent?.trim()));
+    await expect.poll(names).toEqual(["Today", "Money", "Plan", "Me", "Ask Plainsight"]);
     await page.getByRole("button", { name: "切换到中文" }).click();
-    await expect(sections(page).getByRole("button")).toHaveText(["今天", "钱", "Ask", "规划", "我"]);
+    await expect.poll(names).toEqual(["今天", "钱", "规划", "我", "Ask Plainsight"]);
     await expect(sections(page)).not.toContainText("问问");
     await sections(page).getByRole("button", { name: "Ask Plainsight" }).click();
     await expect(page).toHaveURL(/tab=ask/);
     await expect(page.getByText("关于你的钱，想知道什么？")).toBeVisible();
   });
 
-  test("Today fits a phone screen and a half for the demo", async ({ page }) => {
+  test("Today opens on one composed screen: the pass ends just above the tab bar, and the page stays short", async ({ page }) => {
     for (const lang of ["en", "zh"]) {
       await page.addInitScript((l) => localStorage.setItem("plainsight.lang", l), lang);
       await page.goto("/?demo=maya");
@@ -59,7 +61,15 @@ test.describe("phone", () => {
       await expect(page.getByTestId("cash-planning")).toHaveJSProperty("open", false);
       // Keep both bank and activity summaries compact in either language.
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      expect(height, `${lang} Today height`).toBeLessThanOrEqual(1600);
+      // Owner, 2026-12-03: the first screen is one composition (figure, card stack, strip, pass), so the pass ends
+      // on screen just above the tab bar, carrying the latest transaction. The page was capped at 1600px before
+      // the first screen became a full screen of its own.
+      const pass = (await page.getByTestId("pass-card").boundingBox())!;
+      const bar = (await page.getByRole("navigation", { name: "Sections" }).last().boundingBox())!;
+      expect(pass.y + pass.height, `${lang} pass ends above the tab bar`).toBeLessThanOrEqual(bar.y + 1);
+      expect(bar.y - (pass.y + pass.height), `${lang} pass sits close to the tab bar`).toBeLessThan(48);
+      await expect(page.getByTestId("pass-latest")).toBeInViewport({ ratio: 1 });
+      expect(height, `${lang} Today height`).toBeLessThanOrEqual(2100);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     }
   });

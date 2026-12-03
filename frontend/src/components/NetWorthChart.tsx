@@ -116,8 +116,13 @@ export default function NetWorthChart({ points, cur, zh, range, onRange, onScrub
 }
 
 /** The change over a range, from the series' own first and last day (or the scrubbed day). */
-export function NetChange({ from, to, cur, zh, note, testId }: { from: number; to: number; cur: string; zh: boolean; note: string; testId?: string }) {
+export function NetChange({ from, to, cur, zh, note, testId, corner = false }: { from: number; to: number; cur: string; zh: boolean; note: string; testId?: string; corner?: boolean }) {
   const delta = to - from, pct = from > 0 ? Math.round((delta / from) * 1000) / 10 : null;
+  // Today's lower-right corner: the change as a light figure, the range and percentage as its caption.
+  if (corner) return <div className="shrink-0 text-right" data-testid={testId}>
+    <p className="figure tnum text-[19px] leading-tight sm:text-[22px]"><span className="sr-only">{delta >= 0 ? (zh ? "增加" : "Up") : (zh ? "减少" : "Down")} </span>{delta >= 0 ? "+" : "−"}{money(Math.abs(delta), cur, true)}</p>
+    <p className="mt-0.5 text-xs text-muted-foreground">{note}{pct !== null && <> · <span className={delta >= 0 ? "text-positive" : "text-destructive"}>{delta >= 0 ? (zh ? "涨" : "up") : (zh ? "跌" : "down")} {Math.abs(pct)}%</span></>}</p>
+  </div>;
   return <p className="flex flex-wrap items-center gap-x-2 text-sm" data-testid={testId}>
     <span className={"tnum inline-flex items-center gap-1 font-semibold " + (delta >= 0 ? "text-positive" : "text-destructive")}>
       {delta >= 0 ? <ArrowUpRight className="size-4" aria-hidden="true" /> : <ArrowDownRight className="size-4" aria-hidden="true" />}

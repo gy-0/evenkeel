@@ -1,7 +1,7 @@
 import { BRAND } from "@/brand";
 import { useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState } from "react";
-import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, CircleUserRound, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronsUpDown, Compass, Globe, Goal, Landmark, ListOrdered, Plus, Search, Settings2, ShieldCheck, Sparkles, Sun, Wallet, type LucideIcon } from "lucide-react";
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { getAppLang, useAppLang, useLang } from "@/i18n";
@@ -192,7 +192,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       </aside>
 
       {/* Mobile top bar */}
-      <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background px-4 transition-transform motion-reduce:transition-none focus-within:translate-y-0 duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
+      <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between bg-background px-4 transition-transform motion-reduce:transition-none focus-within:translate-y-0 duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
         <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`}><Brand /></button>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="xs" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"} className="px-2 text-xs text-muted-foreground">
@@ -211,39 +211,33 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         <div className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</div>
       </main>
 
-      {/* Mobile tab bar: Today, Money, the Ask orb in the middle, Plan, Me. */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Sections">
-        <SlidingIndicator active={inMe ? "settings" : (["home", "money", "plan"] as string[]).includes(tab) ? tab : null} className="rounded-full bg-[var(--acc-soft)]" />
-        {(() => {
-          const render = (id: Dest, label: string, Icon: LucideIcon, onClick: () => void, on: boolean) => (
-            <button key={id} onClick={onClick} aria-current={on ? "page" : undefined}
-              className={cn("relative flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors", "gap-1",
-                on ? cn("text-foreground") : "text-muted-foreground")}>
-              <span data-indicator={id} className={cn("relative grid place-items-center", "h-8 w-16")}>
-                <Icon className={cn("relative size-5", on && "text-[var(--acc-ink)]")} strokeWidth={on ? 2.2 : 1.8} />
-              </span>
-              <span className="relative max-w-full truncate whitespace-nowrap px-0.5">{label}</span>
-            </button>
-          );
-          const d = (id: "home" | "money" | "plan") => DESTS.find((n) => n.id === id)!;
-          return (
-            <>
-              <div className="flex min-w-0 flex-[2]">   {/* two tabs: each of the five gets a fifth of the bar */}
-                {render("home", zh ? d("home").zh : d("home").label, d("home").icon, () => onTab("home"), tab === "home")}
-                {render("money", zh ? d("money").zh : d("money").label, d("money").icon, () => onTab("money"), tab === "money")}
-              </div>
-              <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={zh ? `Ask ${BRAND}` : `Ask ${BRAND}`} aria-current={tab === "ask" ? "page" : undefined}
-                className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 transition-transform active:scale-95", "py-2")}>
-                {<span className="grid h-8 w-16 place-items-center"><span className={cn("ai-orb size-5", tab === "ask" && "is-thinking")} aria-hidden="true" /></span>}
-                <span className={cn("whitespace-nowrap text-[11px] font-medium", tab === "ask" ? "text-foreground" : "text-muted-foreground")}>Ask</span>
+      {/* Mobile tab bar (the airy blue direction, 2026-12-03): the four places as text pills in one capsule, the
+          selected one a raised white pill in blue; Ask is the round button beside it, wearing the orb. */}
+      <nav className="tabbar-fade fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden" aria-label="Sections">
+        <div className="relative flex min-w-0 flex-1 items-center rounded-full p-1">
+          <SlidingIndicator active={inMe ? "settings" : (["home", "money", "plan"] as string[]).includes(tab) ? tab : null} className="rounded-full bg-card shadow-[0_4px_14px_-6px_oklch(0.45_0.12_262/0.35)]" />
+          {(() => {
+            const render = (id: Dest, label: string, onClick: () => void, on: boolean) => (
+              <button key={id} onClick={onClick} aria-current={on ? "page" : undefined} data-indicator={id}
+                className={cn("relative min-w-0 flex-1 whitespace-nowrap rounded-full px-2 py-2.5 text-[15px] transition-colors", on ? "font-medium text-[var(--acc-ink)]" : "text-muted-foreground")}>
+                {label}
               </button>
-              <div className="flex min-w-0 flex-[2]">   {/* two tabs: each of the five gets a fifth of the bar */}
-                {render("plan", zh ? d("plan").zh : d("plan").label, d("plan").icon, () => onTab("plan"), tab === "plan")}
-                {render("settings", zh ? "我" : "Me", CircleUserRound, () => setMe(true), inMe)}
-              </div>
-            </>
-          );
-        })()}
+            );
+            const d = (id: "home" | "money" | "plan") => DESTS.find((n) => n.id === id)!;
+            return (
+              <>
+                {render("home", zh ? d("home").zh : d("home").label, () => onTab("home"), tab === "home")}
+                {render("money", zh ? d("money").zh : d("money").label, () => onTab("money"), tab === "money")}
+                {render("plan", zh ? d("plan").zh : d("plan").label, () => onTab("plan"), tab === "plan")}
+                {render("settings", zh ? "我" : "Me", () => setMe(true), inMe)}
+              </>
+            );
+          })()}
+        </div>
+        <button onClick={() => onAsk ? onAsk() : onTab("ask")} aria-label={`Ask ${BRAND}`} aria-current={tab === "ask" ? "page" : undefined}
+          className="grid size-[52px] shrink-0 place-items-center rounded-full border-[1.25px] border-foreground/80 bg-card transition-transform active:scale-95">
+          <span className={cn("ai-orb size-6", tab === "ask" && "is-thinking")} aria-hidden="true" />
+        </button>
       </nav>
       <BS.Root open={me} onOpenChange={setMe}>
         <BS.Content side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)] lg:hidden" drawerClassName="lg:hidden">

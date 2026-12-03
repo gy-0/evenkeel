@@ -47,7 +47,7 @@ test('the keyboard moves from all activity to the first ledger entry and opens t
 
 test.describe('375px Chinese ledger', () => {
   test.use({viewport:{width:375,height:812},hasTouch:true,reducedMotion:'reduce'});
-  test('stale balances stay separate by currency; the first transaction is tappable without scrolling', async ({page}) => {
+  test('stale balances stay separate by currency; the latest transaction is tappable on the first screen', async ({page}) => {
     await page.addInitScript(() => localStorage.setItem('plainsight.lang','zh'));
     await sample(page, d => {
       d.source = {kind:'account'};
@@ -66,11 +66,15 @@ test.describe('375px Chinese ledger', () => {
     const bank = page.getByTestId('home-institutions').locator('li').first();
     for (const fragment of ['−$123.45','USD 净额','C$0','CAD 净额','仅计入 2 个']) await expect(bank).toContainText(fragment);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Today is one screen (owner, 2026-12-03): the newest transaction rides on the pass's stub, above the fold;
+    // the full list follows below it.
     const row = page.getByTestId('home-recent').locator('li button').first();
-    await expect(row).toBeInViewport({ratio:1});
     await expect(row).toHaveCSS('transition-duration','0s');
-    const name = await row.locator('.font-semibold').first().innerText();
-    await row.tap();
+    const name = await row.locator('span.truncate').first().innerText();
+    const latest = page.getByTestId('pass-latest');
+    await expect(latest).toBeInViewport({ratio:1});
+    await expect(latest).toContainText(name);
+    await latest.tap();
     await expect(page.getByRole('dialog')).toContainText(name);
   });
 });

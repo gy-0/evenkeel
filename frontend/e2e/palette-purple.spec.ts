@@ -40,7 +40,8 @@ async function violets(page: Page) {
 
 const hueOf = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
 
-test("primary buttons are ink, not the brand violet", async ({ page }) => {
+test("primary buttons in the app are the airy blue, not the brand violet", async ({ page }) => {
+  // owner decision 2026-12-03: the airy blue direction; app actions turn blue, the violet stays the brand mark
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?demo=maya");
   const cta = page.locator('[data-slot=button][data-variant=default]').first();
@@ -50,13 +51,16 @@ test("primary buttons are ink, not the brand violet", async ({ page }) => {
     page.evaluate(() => getComputedStyle(document.body).color),
     page.evaluate(() => { const el = document.createElement("i"); el.style.background = "var(--brand)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }),
   ]);
-  expect(bg).toBe(ink);                 // the action colour is the text colour
+  const m = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(bg)!;
+  expect(Number(m[2])).toBeGreaterThan(0.12);                  // a real blue, not ink
+  expect(Math.abs(Number(m[3]) - 262)).toBeLessThan(12);
+  expect(bg).not.toBe(ink);
   expect(bg).not.toBe(brand);
   expect(brand).toMatch(/oklch\([\d.]+ 0\.[12]\d* 2[89]\d/);   // the brand itself is still violet, kept for the mark and Ask
-  // the landing CTA follows: solid ink, no violet gradient or glow
+  // the landing CTA follows: the same solid action blue, no violet gradient or glow
   await page.goto("/");
   const hero = await hueOf(page, ".brand-cta");
-  expect(hero).toBe(await page.evaluate(() => getComputedStyle(document.body).color));
+  expect(hero).toBe(bg);
   expect(await page.locator(".brand-cta").first().evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
 });
 
