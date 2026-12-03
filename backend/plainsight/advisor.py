@@ -112,7 +112,11 @@ def health(o: dict, txns: list[dict]) -> dict:
         d = p["high_apr_debt"][0]
         notes.append(f"{d['name']} carries {m(d['balance_cents'])} at {d['apr']}% APR, the most expensive money you have")
     if p["irregular"]:
-        notes.append(f"income is irregular ({p['months_without_income']} of the last {p['months']} months had none), so the cushion matters more")
+        # "irregular" is month-to-month variability (overview.py); only cite months with no income when there were some,
+        # or the sentence contradicts itself ("0 of the last 6 months had none").
+        why = (f"{p['months_without_income']} of the last {p['months']} months had none" if p["months_without_income"]
+               else "it swings a lot from month to month")
+        notes.append(f"income is irregular ({why}), so the cushion matters more")
     answer = (notes[0][0].upper() + notes[0][1:] + ("; " + "; ".join(notes[1:]) if len(notes) > 1 else "") + ".") if notes else "There isn't enough history yet for a full picture."
     return {"intent": "health", "currency": cur, "as_of": o["as_of"], "headline": f"{p['savings_rate']}% saved" if p["savings_rate"] is not None else None,
             "answer": answer, "facts": facts, "facts_zh": facts_zh, "items": [], "transactions": [], "suggestions": [], "profile": p,

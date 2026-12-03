@@ -173,15 +173,16 @@ function Meter({ c, live, zh }: { c: Extract<Card, { type: "meter" }>; live: boo
   );
 }
 
-/* Categorical data wears the data palette (owner 2026-11-28): the whole point of a split is that the
-   parts are different things — four shades of one ink said the opposite. */
-const SPLIT = ["bg-[var(--chart-1)]", "bg-[var(--chart-2)]", "bg-[var(--chart-5)]", "bg-[var(--chart-3)]"];
+/* The income split reads like Months' "where every dollar went" (2026-12-03): slate for what had to be spent,
+   lighter slate for the rest, the one blue for what was kept, so the same three parts look the same everywhere
+   and nothing is green (owner: the green text "不太符合"). A fourth part, if any, takes the data cyan. */
+const SPLIT = ["bg-[var(--ink-2)]", "bg-[var(--ink-3)]", "bg-[var(--acc)]", "bg-[var(--chart-2)]"];
 function Split({ c, cur, live, zh }: { c: Extract<Card, { type: "split" }>; cur: string; live: boolean; zh: boolean }) {
   const sum = Math.max(c.parts.reduce((s, p) => s + Math.max(0, p.cents), 0), c.total, 1);
   return (
     <div>
       <p className="tnum text-[30px] font-light leading-none tracking-[-0.03em]">{money(c.total, cur)}<span className="ml-1.5 font-sans text-sm text-muted-foreground">{zh ? "总收入" : "total income"}</span></p>
-      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted dark:bg-white/10">
+      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-[var(--recessed)]">
         {c.parts.map((p, i) => (
           <motion.div key={p.label} initial={live ? { width: 0 } : false} animate={{ width: `${(Math.max(0, p.cents) / sum) * 100}%` }}
             transition={{ delay: live ? 0.3 + i * 0.12 : 0, duration: 0.7, ease: EASE_OUT }} className={cn("h-full border-r-2 border-card last:border-r-0", SPLIT[i])} />
@@ -252,7 +253,7 @@ function Bar({ i, h, live, partial, last, up }: { i: number; h: number; live: bo
   return (
     <motion.div initial={live ? { scaleY: 0 } : false} animate={{ scaleY: 1 }} transition={{ delay: live ? 0.2 + i * 0.06 : 0, duration: 0.6, ease: EASE_OUT }}
       style={{ height: `${h}%`, transformOrigin: up ? "bottom" : "top" }}
-      className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-negative/70" : last ? "bg-foreground" : "bg-foreground/35", partial && "hatch-partial")} />
+      className={cn("w-full", up ? "rounded-t-md" : "rounded-b-md", !up ? "bg-negative/70" : last ? "bg-[var(--acc)]" : "bg-[var(--acc)]/30", partial && "hatch-partial")} />
   );
 }
 
