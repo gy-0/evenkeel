@@ -219,9 +219,9 @@ function BillCalendar({ asOf, upcoming, cur, zh, forecast, onOpen }: { asOf: str
 function Summary({ label, value, suffix, note }: { label: string; value: string; suffix?: string; note: string }) {
   return (
     <div className="min-w-0 px-3 py-3.5 sm:px-5 sm:py-4">
-      <p className="micro truncate">{label}</p>
-      <p className="tnum mt-1 whitespace-nowrap text-[20px] font-light tracking-[-0.02em] sm:text-[26px]">{value}{suffix && <span className="block text-[11px] sm:ml-0.5 sm:inline font-normal tracking-normal text-[var(--ink-2)]">{suffix}</span>}</p>
-      <p className="micro mt-0.5 truncate">{note}</p>
+      <p className="micro truncate">{label}{suffix && <span className="sm:hidden"> {suffix}</span>}</p>
+      <p className="tnum mt-1 whitespace-nowrap text-[20px] font-light tracking-[-0.02em] sm:text-[26px]">{value}{suffix && <span className="ml-0.5 hidden text-[11px] font-normal tracking-normal text-[var(--ink-2)] sm:inline">{suffix}</span>}</p>
+      <p className="micro mt-0.5 line-clamp-2">{note}</p>
     </div>
   );
 }

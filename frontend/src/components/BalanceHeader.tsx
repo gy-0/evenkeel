@@ -66,7 +66,8 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
     <p className={cn("hero-metric", big ? "mt-1" : "mt-1.5")} data-testid={`${id}-figure`} data-value={shown}>
       {/* the animated digits live in a shadow root that screen readers can't read, so the value is also given as text */}
       <span className="sr-only">{money(shown, currency)}</span>
-      <NumberFlow value={shown / 100} format={fmt} prefix={(shown < 0 ? "−" : "") + symbol(currency)} locales="en-US" willChange aria-hidden="true" />
+      <span aria-hidden="true">{shown < 0 ? "−" : ""}<span className="mr-[0.04em] align-[0.42em] text-[0.46em] text-[var(--ink-2)]">{symbol(currency)}</span></span>
+      <NumberFlow value={shown / 100} format={fmt} locales="en-US" willChange aria-hidden="true" />
     </p>
   );
   const delta = enough && (
