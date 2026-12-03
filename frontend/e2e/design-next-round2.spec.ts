@@ -69,7 +69,7 @@ test.describe("phone", () => {
   test("the top bar slides away while scrolling down and comes back on the way up", async ({ page }) => {
     await page.goto("/?demo=maya&tab=money/transactions&design=next");
     await expect(page.getByTestId("txn-summary")).toBeVisible();
-    const bar = page.locator("header.sticky");
+    const bar = page.locator("header.sticky:not([data-vt-shell])");
     const scroll = (y: number) => page.evaluate((to) => new Promise<void>((done) => { window.scrollTo(0, to); requestAnimationFrame(() => requestAnimationFrame(() => done())); }), y);
     for (const y of [200, 500, 900]) await scroll(y);
     await expect(bar).toHaveAttribute("data-hidden", "true");
@@ -82,7 +82,7 @@ test.describe("phone", () => {
     await page.goto("/?demo=maya&tab=money/transactions&design=classic");
     await expect(page.locator("html")).not.toHaveClass(/design-/);   // one design: nothing switches it
     await expect(page.getByTestId("txn-summary")).toBeVisible();
-    const bar = page.locator("header.sticky");
+    const bar = page.locator("header.sticky:not([data-vt-shell])");
     for (const y of [200, 500, 900]) { await page.evaluate((to) => window.scrollTo(0, to), y); await page.waitForTimeout(120); }
     await expect(bar).toHaveAttribute("data-hidden", "true");
   });
@@ -233,7 +233,7 @@ test("accounts: charts and the asset bar use the data palette, never brand green
   const cashBar = await page.locator('[title^="Cash "]').first().evaluate((e) => getComputedStyle(e).backgroundColor);
   const token = (name: string) => page.evaluate((n) => { const el = document.createElement("i"); el.style.background = `var(${n})`; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }, name);
   expect(cashBar).toBe(await token("--chart-1"));              // data is drawn in the data palette (ADR-028)
-  const hue = (c: string) => { const m = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(c); return m ? Number(m[3]) : NaN; };
+  const hue = (c: string) => toOklch(c).h;
   expect(Math.abs(hue(cashBar) - 160)).toBeGreaterThan(40);    // and green stays "money in" only
   expect(await token("--acc")).toBe(await token("--primary"));   // the emphasis tone for actions is the one blue
   expect(await token("--acc")).not.toBe(ink);

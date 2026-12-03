@@ -118,11 +118,9 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       {/* Desktop (owner, 2026-12-03): no sidebar. A floating glass bar: the brand on the left, the four places in one
           capsule in the middle with a sliding pill, and search, banks, language and "me" on the right. */}
       <header data-vt-shell="" className="sticky top-0 z-30 hidden px-6 pt-3 lg:block">
-        <div className="mx-auto grid h-14 max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center gap-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`} className="press rounded-full px-1"><Brand /></button>
-          </div>
-          <nav aria-label="Sections" className="dock-capsule relative flex items-center rounded-full p-1">
+        <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-5">
+          <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`} className="press shrink-0 rounded-full px-1"><Brand /></button>
+          <nav aria-label="Sections" className="dock-capsule relative flex shrink-0 items-center rounded-full p-1">
             <SlidingIndicator active={(DESTS.map((n) => n.id) as string[]).includes(tab) ? tab : null} className="rounded-full bg-[var(--tab-active)]" />
             {DESTS.map((n) => {
               const on = tab === n.id;
@@ -136,7 +134,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               );
             })}
           </nav>
-          <div className="flex min-w-0 items-center justify-end gap-1.5">
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
             {onSearch && (
               <button data-vt-search="" onClick={onSearch} aria-label={zh ? "搜索或提问…" : "Search or ask…"}
                 className="press flex h-9 items-center gap-2 rounded-full bg-[var(--recessed)] pl-3 pr-2 text-[13px] text-[var(--ink-2)] transition-colors hover:text-foreground">
@@ -145,15 +143,15 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
               </button>
             )}
             {institutions.length > 0 && <BanksMenu institutions={institutions} currency={currency} zh={zh} onPick={(id) => (onInstitution ? onInstitution(id) : onTab("money/accounts"))} />}
-            <button type="button" onClick={onAction} className="press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--recessed)] hover:text-foreground">
-              <ActionIcon className="size-4" strokeWidth={1.5} />{actionLabel}
+            <button type="button" onClick={onAction} aria-label={actionLabel} title={actionLabel} className="press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--recessed)] hover:text-foreground">
+              <ActionIcon className="size-4" strokeWidth={1.5} /><span className="hidden xl:inline">{actionLabel}</span>
             </button>
             <button type="button" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}
               className="press grid size-9 shrink-0 place-items-center rounded-full bg-[var(--recessed)] text-[12px] font-medium">
               {zh ? "EN" : "中"}
             </button>
             {bell}
-            {cta && <div className="[&>button]:h-9 [&>button]:rounded-full">{cta}</div>}
+            {cta && <div className="shrink-0 [&>button]:h-9 [&>button]:rounded-full">{cta}</div>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button aria-label={zh ? "我的：设置与隐私" : "Me: settings and privacy"} aria-current={inMe ? "page" : undefined}

@@ -41,7 +41,7 @@ async function violets(page: Page) {
 
 const hueOf = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
 
-test("primary buttons in the app are the airy blue, not the brand violet", async ({ page }) => {
+test("primary buttons in the app are the airy blue, and nothing is violet any more", async ({ page }) => {
   // owner decision 2026-12-03: the airy blue direction; app actions turn blue, the violet stays the brand mark
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?demo=maya");
@@ -56,8 +56,9 @@ test("primary buttons in the app are the airy blue, not the brand violet", async
   expect(blue.c).toBeGreaterThan(0.12);                        // a real blue, not ink
   expect(Math.abs(blue.h - 260)).toBeLessThan(12);
   expect(bg).not.toBe(ink);
-  expect(bg).not.toBe(brand);
-  expect(brand).toMatch(/oklch\([\d.]+ 0\.[12]\d* 2[89]\d/);   // the brand itself is still violet, kept for the mark and Ask
+  // owner, 2026-12-03 ("那个紫紫的颜色…不太符合"): the brand left violet too and is the same airy blue family
+  const b = toOklch(brand);
+  expect(b.h >= 265 && b.h <= 310 && b.c > 0.08, brand).toBe(false);
   // the landing CTA follows: the same solid action blue, no violet gradient or glow
   await page.goto("/");
   const hero = await hueOf(page, ".brand-cta");
@@ -74,7 +75,7 @@ for (const [name, url] of [["Today", "/?demo=maya"], ["Months", "/?demo=maya&tab
     expect(hits, hits.join("\n")).toHaveLength(0);
     // the detector itself sees the brand violet when it is used as an interface colour
     await page.evaluate(() => { const b = document.createElement("button"); b.id = "violet-probe"; b.textContent = "probe"; document.body.prepend(b);
-      const s = document.createElement("style"); s.textContent = "#violet-probe { background: var(--brand); color: white; }"; document.head.append(s); });
+      const s = document.createElement("style"); s.textContent = "#violet-probe { background: oklch(0.55 0.2 290); color: white; }"; document.head.append(s); });
     expect(await violets(page)).toHaveLength(1);
   });
 }
