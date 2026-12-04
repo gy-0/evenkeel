@@ -177,8 +177,8 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
               return (
                 <p className="tnum text-muted-foreground">
                   {zh
-                    ? <>估算合计：<b className="text-foreground">约 {formatted} {fxTarget}</b> · 按参考汇率{skipped ? `（${skipped} 个账户无法换算）` : ""}</>
-                    : <>Estimated total: <b className="text-foreground">~{formatted} {fxTarget}</b> · indicative reference rate{skipped ? ` (${skipped} unmapped)` : ""}</>}
+                    ? <>估算合计：<b className="text-foreground">约 {formatted} {fxTarget}</b>（按参考汇率{skipped ? `，${skipped} 个账户无法换算` : ""}）</>
+                    : <>Estimated total: <b className="text-foreground">~{formatted} {fxTarget}</b> (indicative reference rate{skipped ? `, ${skipped} unmapped` : ""})</>}
                 </p>
               );
             })()}

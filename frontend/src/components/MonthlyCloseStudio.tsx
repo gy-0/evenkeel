@@ -212,7 +212,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
               aria-current={i === step ? "step" : undefined}
               onClick={() => setStep(i)}
               className={cn(
-                "flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-medium transition-all sm:gap-1.5 sm:px-3.5 sm:text-[12.5px]",
+                "flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-medium transition-colors motion-reduce:transition-none sm:gap-1.5 sm:px-3.5 sm:text-[12.5px]",
                 i === step
                   ? "bg-card text-foreground shadow-xs ring-1 ring-black/5 dark:ring-white/10"
                   : "text-muted-foreground hover:text-foreground",
@@ -515,7 +515,7 @@ function Coverage({ book }: { book: Close }) {
         </span>
       )}
       <span className="rounded-full bg-[var(--recessed)] px-2.5 py-0.5">
-        {L("Records", "可见")} {day(c.first_date)} – {day(c.last_date)}
+        {L("Records", "可见")} {day(c.first_date)} {L("to", "至")} {day(c.last_date)}
       </span>
       {book.rows.some((r) => r.row_source === "member_sandbox") && (
         <span className="rounded-full bg-amber-500/12 px-2.5 py-0.5 font-medium text-amber-700 dark:text-amber-300">
@@ -603,7 +603,7 @@ function CategoryBreakdown({ rows, currency }: { rows: Entry[]; currency: string
                   key={name}
                   title={`${name}: ${money(Math.abs(total), currency, true)} (${Math.round(pct)}%)`}
                   className={cn(
-                    "h-full rounded-full transition-all",
+                    "h-full rounded-full transition-colors motion-reduce:transition-none",
                     SPEND_SWATCHES[i % SPEND_SWATCHES.length],
                   )}
                   style={{ width: `${Math.max(pct, 2.5)}%` }}

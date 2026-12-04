@@ -72,7 +72,7 @@ export default function Bills({ d, hidden, onToggle, initialOpenKey, onCloseOpen
               <p className="mt-1 text-xs text-white/70">{zh ? `每月省下 ${money(trimMonthly, cur, true)}` : `${money(trimMonthly, cur, true)} saved every month`}</p>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 {trimmed[0]?.merchant_info?.manage_url && (
-                  <Button asChild size="sm" className="rounded-full bg-white text-[oklch(0.2_0_0)] hover:bg-white/90">
+                  <Button asChild size="sm" className="rounded-full bg-card text-foreground hover:bg-card/90">
                     <a href={trimmed[0].merchant_info.manage_url} target="_blank" rel="noopener noreferrer">
                       {zh ? `打开 ${recurringName(trimmed[0], zh)}` : `Open ${recurringName(trimmed[0], zh)}`} <ArrowUpRight />
                     </a>
@@ -243,7 +243,7 @@ function List({ rows, cur, zh, onToggle, onOpen, ignored, empty, trimKeys, onTog
         const rk = key(r);
         const trimmed = !!trimKeys?.includes(rk);
         return (
-        <li key={rk} className={cn("surface group flex flex-col justify-between gap-3 rounded-[22px] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)]", trimmed && "ring-2 ring-[var(--acc)] bg-[var(--acc-soft)]/50")}>
+        <li key={rk} className={cn("surface group flex flex-col justify-between gap-3 rounded-[22px] p-4 transition-colors motion-reduce:transition-none duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)]", trimmed && "ring-2 ring-[var(--acc)] bg-[var(--acc-soft)]/50")}>
           <div className="flex items-start gap-2.5">
             {onToggleTrim && (
               <button

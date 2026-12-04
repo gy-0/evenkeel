@@ -1,3 +1,6 @@
+/* Hallmark · checked: 2026-12-04 · genre: modern-minimal (inferred) · shape: app screen
+ * floor: contrast(40), motion(10a,27), tokens(7a,48), copy(19,63), balance(F3,F6)
+ * built: the project · redesign: polish · v2.0.0 */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -77,8 +80,8 @@
   --card-foreground: #111622;
   --popover: #FFFFFF;
   --popover-foreground: #111622;
-  --primary: #3D7BF0;
-  --primary-foreground: #FFFFFF;
+  --primary: #2F6AE0;
+  --primary-foreground: #F8FAFF;
   --secondary: #F0F5FC;
   --secondary-foreground: #111622;
   --muted: #F1F5FB;
@@ -116,7 +119,7 @@
   --sidebar: #FFFFFF;
   --sidebar-foreground: #12161C;
   --sidebar-primary: #4A84E8;
-  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-primary-foreground: oklch(0.99 0.005 250);
   --sidebar-accent: #EBF3FE;
   --sidebar-accent-foreground: #4A84E8;
   --sidebar-border: rgba(15, 23, 42, 0.06);
@@ -144,16 +147,16 @@
   --color-emerald-950: oklch(0.22 0.035 162);
   --ribbon-line: var(--chart-1);
   --grp-cash: var(--chart-1);
-  --grp-other: oklch(0.72 0 0);
+  --grp-other: oklch(0.72 0.012 250);
   --grp-inv: var(--chart-2);
   --grp-credit: var(--chart-4);
   --grp-loans: var(--negative);
-  --ink: oklch(0.21 0 0);
+  --ink: oklch(0.21 0.015 250);
   /* The emphasis tone for actions, selection and status words is the one blue. */
-  --acc: #4A84E8;
-  --acc-deep: #3A70D2;
+  --acc: #2F6AE0;
+  --acc-deep: #2457BD;
   --acc-soft: #EBF3FE;
-  --acc-ink: #4A84E8;
+  --acc-ink: #2F6AE0;
   /* The pass: the one gradient card on a screen, luminous periwinkle sky like Ciel 852 */
   --pass-gradient: radial-gradient(92% 78% at 10% 8%, rgba(220, 237, 255, 0.72) 0%, transparent 56%), radial-gradient(84% 72% at 88% 12%, rgba(164, 206, 255, 0.42) 0%, transparent 52%), linear-gradient(142deg, #E2EEFF 0%, #BEDAFF 40%, #7BB0FA 76%, #4583EE 100%);
   --pass-ink: #111827;
@@ -327,7 +330,8 @@
 @utility ease-out-quart { transition-timing-function: var(--ease-out); }
 
 @layer base {
-  h1, h2, h3 { letter-spacing: -0.01em; }
+  html, body { overflow-x: clip; }
+  h1, h2, h3 { letter-spacing: -0.01em; text-wrap: balance; }
   body { font-feature-settings: "ss01", "cv11"; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   button, a, [role="tab"], [role="menuitem"] { transition-timing-function: var(--ease-out); }
@@ -855,8 +859,8 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
   transform: translateX(calc(var(--x, 0px) + var(--tx, 0px) * -0.5)) scale(calc(var(--s, 1) * 0.96));
   opacity: calc(0.65 - var(--dim, 0) * 0.48);
   transition: opacity 220ms var(--ease-out); }
-.wallet-card { position: relative; display: flex; width: 100%; aspect-ratio: 1.586; flex-direction: column; justify-content: space-between; gap: 6px;
-  border-radius: 22px; color: white; overflow: hidden; cursor: pointer; text-shadow: 0 1px 2px oklch(0 0 0 / 0.22);
+.wallet-card { position: relative; display: flex; width: 100%; aspect-ratio: 1.586; flex-direction: column; justify-content: space-between; gap: 8px;
+  border-radius: 22px; color: var(--primary-foreground); overflow: hidden; cursor: pointer; text-shadow: 0 1px 2px oklch(0 0 0 / 0.22);
   will-change: transform;
   transform: perspective(1200px) translateX(var(--x, 0)) translateZ(var(--tz, 0px)) rotateY(calc(var(--ry, 0deg) + var(--tilt-y, 0deg))) rotateX(var(--tilt-x, 0deg)) scale(var(--s, 1));
   filter: brightness(calc(1 - var(--dim, 0) * 0.14)) saturate(calc(1 - var(--dim, 0) * 0.32));
@@ -883,7 +887,7 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 .wallet-accts { font-size: clamp(10.5px, 4.1cqw, 12px); }
 /* A small card (a short phone, or alerts above Today) keeps only the biggest account; the rest are a tap away. */
 @container (max-width: 230px) { .wallet-acct + .wallet-acct, .wallet-more { display: none; } }
-.wallet-figure { font-family: var(--font-figure); font-weight: 300; letter-spacing: -0.035em; font-size: min(32px, 11cqw); }
+.wallet-figure { font-family: var(--font-figure); font-variant-numeric: tabular-nums; font-weight: 300; letter-spacing: -0.035em; font-size: min(32px, 11cqw); }
 .bank-wallet { container-type: inline-size; }
 @media (max-width: 639px) {
   .bank-wallet[data-fill] { container-type: size; --slot-cap: max(168px, calc((100cqh - 52px) * 1.586)); }
@@ -996,14 +1000,14 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 .cal-heat-0 { background: color-mix(in oklab, var(--recessed) 75%, transparent); color: var(--muted-foreground); }
 .cal-heat-1 { background: #EDF4FF; color: #294D8A; }
 .cal-heat-2 { background: #D9E9FF; color: #1A3E7A; }
-.cal-heat-3 { background: linear-gradient(145deg, #7BB0FA, #4E8CF2); color: #FFFFFF; }
-.cal-heat-4 { background: linear-gradient(145deg, #3D7BF0, #2563EB); color: #FFFFFF; box-shadow: 0 6px 14px -6px rgba(61, 123, 240, 0.55); }
-.cal-heat-peak { background: linear-gradient(145deg, #F59E0B, #D97706); color: #FFFFFF; box-shadow: 0 6px 14px -6px rgba(245, 158, 11, 0.55); }
+.cal-heat-3 { background: linear-gradient(145deg, #7BB0FA, #4E8CF2); color: var(--primary-foreground); }
+.cal-heat-4 { background: linear-gradient(145deg, #2F6AE0, #1D4ED8); color: var(--primary-foreground); box-shadow: 0 6px 14px -6px rgba(47, 106, 224, 0.55); }
+.cal-heat-peak { background: linear-gradient(145deg, #D97706, #B45309); color: var(--primary-foreground); box-shadow: 0 6px 14px -6px rgba(217, 119, 6, 0.55); }
 .dark .cal-heat-1 { background: rgba(30, 58, 108, 0.45); color: #BFDBFE; }
 .dark .cal-heat-2 { background: rgba(37, 99, 235, 0.45); color: #DBEAFE; }
 .swipe-deck-stage { background: linear-gradient(180deg, rgba(232, 242, 255, 0.65) 0%, rgba(255, 255, 255, 0.94) 100%); }
 .dark .swipe-deck-stage { background: linear-gradient(180deg, rgba(22, 36, 62, 0.7) 0%, rgba(16, 22, 36, 0.92) 100%); }
-.swipe-confirm-btn { background: var(--acc); color: #FFFFFF; box-shadow: 0 10px 24px -8px rgba(61, 123, 240, 0.55); }
+.swipe-confirm-btn { background: var(--acc); color: var(--primary-foreground); box-shadow: 0 10px 24px -8px rgba(47, 106, 224, 0.55); }
 .dark .move-atmo-head { border-bottom-color: rgba(255, 255, 255, 0.10); }
 
 /* Tactile segmented control: a quiet sky-tinted track, a crisp porcelain white pill that lifts. */
@@ -1014,8 +1018,8 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 .seg-item { position: relative; flex: 1; min-width: 0; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 500;
   color: var(--ink-2); transition: color 150ms var(--ease-out); white-space: nowrap; }
 .seg-item[aria-checked=true], .seg-item[aria-selected=true], .seg-item[data-on] { color: var(--foreground); }
-.seg-thumb { border-radius: 999px; background: #fff; box-shadow: 0 2px 8px -1px rgba(24, 52, 98, 0.12), 0 0 0 0.5px rgba(24, 52, 98, 0.04); }
-.dark .seg-thumb { background: #22304A; box-shadow: none; }
+.seg-thumb { border-radius: 999px; background: var(--card); box-shadow: 0 2px 8px -1px rgba(24, 52, 98, 0.12), 0 0 0 0.5px rgba(24, 52, 98, 0.04); }
+.dark .seg-thumb { background: #22304A; color: var(--foreground); box-shadow: none; }
 /* HUD pill floating over a frameless chart */
 .hud-pill { background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(24, 52, 98, 0.06), 0 6px 18px -6px rgba(42, 96, 194, 0.18); }

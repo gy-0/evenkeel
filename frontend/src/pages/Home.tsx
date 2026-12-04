@@ -73,7 +73,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
               <button
                 type="button"
                 onClick={() => onTab("money/months")}
-                className="surface press group flex h-full w-full flex-col justify-between gap-4 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-6"
+                className="surface press group flex h-full w-full flex-col justify-between gap-4 rounded-[24px] p-5 text-left transition-colors motion-reduce:transition-none duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -190,7 +190,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
         );
       })()}
 
-      {planningKnown && <details className="group/planning surface overflow-hidden rounded-[24px] transition-all duration-200 hover:shadow-[var(--shadow-raise)]" data-testid="cash-planning">
+      {planningKnown && <details className="group/planning surface overflow-hidden rounded-[24px] transition-colors motion-reduce:transition-none duration-200 hover:shadow-[var(--shadow-raise)]" data-testid="cash-planning">
         <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden sm:px-6 sm:py-4.5">
           <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15"><WalletCards className="size-4.5" strokeWidth={1.7} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold tracking-[-0.015em]">{zh ? "现金规划与两周曲线" : "Cash planning"}</span>

@@ -285,7 +285,7 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
                   <button
                     type="button"
                     onClick={onOpenSafe}
-                    className="group relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-b from-emerald-500/[0.06] to-transparent px-4 py-4 text-left transition-all hover:border-emerald-500/40"
+                    className="group relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-b from-emerald-500/[0.06] to-transparent px-4 py-4 text-left transition-colors motion-reduce:transition-none hover:border-emerald-500/40"
                   >
                     <dt className="flex items-center justify-between text-[12px] font-medium text-emerald-700 dark:text-emerald-300">
                       <span className="inline-flex items-center gap-1.5">
@@ -306,7 +306,7 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
                 <button
                   type="button"
                   onClick={() => (verifiedSavedCents > 0 ? setShowLedger((v) => !v) : onTab("plan/now"))}
-                  className="group relative overflow-hidden rounded-2xl border border-[var(--acc)]/20 bg-gradient-to-b from-[var(--acc)]/[0.06] to-transparent px-4 py-4 text-left transition-all hover:border-[var(--acc)]/40"
+                  className="group relative overflow-hidden rounded-2xl border border-[var(--acc)]/20 bg-gradient-to-b from-[var(--acc)]/[0.06] to-transparent px-4 py-4 text-left transition-colors motion-reduce:transition-none hover:border-[var(--acc)]/40"
                 >
                   <dt className="flex items-center justify-between text-[12px] font-medium text-[var(--acc)]">
                     <span className="inline-flex items-center gap-1.5">
@@ -532,7 +532,7 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
                       aria-pressed={active}
                       onClick={() => toggleCut(k)}
                       className={cn(
-                        "flex items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition-all",
+                        "flex items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition-colors motion-reduce:transition-none",
                         active
                           ? "border-emerald-500/50 bg-emerald-500/[0.08] text-foreground shadow-2xs"
                           : "border-border/80 bg-card text-foreground hover:border-[var(--acc)]/40",
