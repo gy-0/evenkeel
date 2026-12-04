@@ -12,17 +12,18 @@ test("evolution: proactive money radar on Today -> Debt Simulator inline APR & 0
   await expect(radar).toBeVisible();
   await expect(radar).toContainText(/interest|leaks|utilization/i);
 
-  // Instant 0.1s "Before You Spend" decision check
+  // Instant 0.1s "Before You Spend" decision check (via spring tab)
+  await page.getByTestId("cfo-tab-spend").click();
   const spendCheck = page.getByTestId("instant-spend-check");
   await expect(spendCheck).toBeVisible();
   await spendCheck.locator("input").fill("250");
   await expect(spendCheck).toContainText(/Comfortable|Tight fit|Over safe limit/i);
 
-  // Interactive recurring-cut simulator + persistent Verified Savings logging
+  // Interactive recurring-cut simulator + persistent Verified Savings logging (via spring tab)
   await page.getByTestId("cfo-cut-toggle").click();
   const panel = page.getByTestId("cfo-cut-panel");
   await expect(panel).toBeVisible();
-  await expect(panel).not.toContainText(/RENT|IRS|TUITION/i);
+  await expect(panel).not.toContainText(/RENT|IRS|TUITION|INTEREST/i);
   await panel.locator('button[aria-pressed="false"]').first().click();
   await expect(panel).toContainText(/Simulate 24m in Ask/i);
   await page.getByTestId("log-savings-btn").click();

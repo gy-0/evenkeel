@@ -56,15 +56,27 @@ function Metrics({ c }: { c: Extract<Card, { type: "metrics" }> }) {
   return (
     <dl className={cn("grid gap-2.5", c.items.length >= 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
       {c.items.map((it, i) => (
-        <div key={it.label + i} className="rounded-xl bg-[var(--recessed)] px-3 py-2.5">
-          <dt className="text-[11px] leading-snug text-muted-foreground">{it.label}</dt>
+        <div
+          key={it.label + i}
+          className={cn(
+            "rounded-2xl border px-3.5 py-3",
+            it.tone === "positive"
+              ? "border-emerald-500/20 bg-emerald-500/[0.05]"
+              : it.tone === "negative"
+                ? "border-rose-500/20 bg-rose-500/[0.05]"
+                : it.tone === "warning"
+                  ? "border-amber-500/25 bg-amber-500/[0.06]"
+                  : "border-border/60 bg-[var(--recessed)]/50",
+          )}
+        >
+          <dt className="text-[11px] font-medium leading-snug text-muted-foreground">{it.label}</dt>
           <dd className={cn(
-            "tnum mt-1 text-[18px] font-medium leading-tight tracking-[-0.02em]",
-            it.tone === "positive" && "text-positive",
-            it.tone === "negative" && "text-negative",
-            it.tone === "warning" && "text-warning",
+            "tnum mt-1.5 text-[20px] font-medium leading-tight tracking-[-0.025em]",
+            it.tone === "positive" && "text-emerald-600 dark:text-emerald-400",
+            it.tone === "negative" && "text-rose-600 dark:text-rose-400",
+            it.tone === "warning" && "text-amber-600 dark:text-amber-400",
           )}>{it.value}</dd>
-          {it.sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{it.sub}</p>}
+          {it.sub && <p className="mt-1 text-[11px] text-muted-foreground">{it.sub}</p>}
         </div>
       ))}
     </dl>
@@ -100,12 +112,12 @@ function ActionSteps({ c }: { c: Extract<Card, { type: "steps" }> }) {
   return (
     <ol className="space-y-2.5">
       {c.steps.map((st, i) => (
-        <li key={st.title + i} className="flex items-start gap-3 rounded-xl bg-[var(--recessed)]/65 px-3.5 py-2.5">
+        <li key={st.title + i} className="flex items-start gap-3 rounded-2xl border border-border/60 bg-[var(--recessed)]/45 px-3.5 py-3">
           <span className="tnum mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--tab-active)] text-[11px] font-semibold text-[var(--acc)]">{i + 1}</span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13.5px] font-medium text-foreground">{st.title}</p>
-              {st.impact && <span className="tnum rounded-full bg-positive/12 px-2 py-0.5 text-[11px] font-medium text-positive">{st.impact}</span>}
+              <p className="text-[13.5px] font-semibold text-foreground">{st.title}</p>
+              {st.impact && <span className="tnum rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{st.impact}</span>}
             </div>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">{st.detail}</p>
           </div>
@@ -117,8 +129,8 @@ function ActionSteps({ c }: { c: Extract<Card, { type: "steps" }> }) {
 
 export function Tip({ text }: { text: string }) {
   return (
-    <div className="mt-3 flex gap-3 rounded-xl bg-muted px-4 py-3 text-sm text-foreground">
-      <Lightbulb className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+    <div className="mt-3 flex gap-3 rounded-2xl border border-[var(--acc)]/20 bg-[var(--acc-soft)]/50 px-4 py-3 text-sm text-foreground">
+      <Lightbulb className="mt-0.5 size-4 shrink-0 text-[var(--acc)]" />
       <p>{text}</p>
     </div>
   );
@@ -136,9 +148,9 @@ function Bars({ c, cur, live, zh }: { c: Extract<Card, { type: "bars" }>; cur: s
             </span>
             <span className={cn("tnum shrink-0", r.highlight ? "font-medium" : "text-muted-foreground")}>{money(r.cents, cur, true)}</span>
           </div>
-          <div className="relative h-2 rounded-full bg-muted dark:bg-white/10">
+          <div className="relative h-2 rounded-full bg-muted/80 dark:bg-white/10">
             <motion.div {...grow(i, live)} style={{ width: `${(Math.abs(r.cents) / max) * 100}%`, transformOrigin: "left" }}
-              className={cn("h-full rounded-full", r.highlight ? "bg-foreground" : r.muted ? "bg-foreground/15" : "bg-foreground/45")} />
+              className={cn("h-full rounded-full", r.highlight ? "bg-[var(--acc)]" : r.muted ? "bg-foreground/15" : "bg-[var(--acc)]/55")} />
             {r.mark_cents ? <span className="absolute -top-0.5 h-3 w-0.5 rounded bg-ink dark:bg-white/50" style={{ left: `${(r.mark_cents / max) * 100}%` }} title="A usual month" /> : null}
           </div>
         </div>
