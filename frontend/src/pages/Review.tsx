@@ -140,15 +140,19 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       <PanePanel value={pane} order={PANES}>
       {pane === "overview" && <div className="space-y-8">
       {/* The month as a receipt, and beside it the shape of where the money went */}
-      <section aria-label={zh ? `${monthName}概览` : `${monthName} at a glance`} className="grid items-start gap-8 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-12">
+      <section aria-label={zh ? `${monthName}概览` : `${monthName} at a glance`} className="grid items-start gap-7 lg:grid-cols-[370px_minmax(0,1fr)] lg:gap-10">
         <MonthReceipt m={active} cur={cur} zh={zh} asOf={d.as_of} leaksYearly={rev.leaks.total_yearly_cents} />
-        <div className="min-w-0 space-y-6 lg:pt-4">
+        <div className="bento-stage min-w-0 space-y-6 p-6 sm:p-7">
           <div>
-            <p className="text-[13px] text-muted-foreground">{monthName}{active.partial ? (zh ? " · 本月至今" : " · month to date") : ""}</p>
-            <p className="mt-2 max-w-xl text-[17px] leading-relaxed">{active.partial
+            <span className="inline-flex items-center rounded-full bg-[var(--acc-soft)] px-3 py-1 text-xs font-medium text-[var(--acc)]">
+              {monthName}{active.partial ? (zh ? " · 本月至今" : " · month to date") : ""}
+            </span>
+            <p className="mt-3 max-w-xl text-[18px] font-medium leading-relaxed tracking-[-0.015em]">{active.partial
               ? (zh ? `本月目前已花出 ${money(active.spending_cents, cur)}。${active.income_cents > 0 ? `已进账 ${money(active.income_cents, cur)}。` : "收入到账后再看结余。"}` : `${money(active.spending_cents, cur)} out so far. ${active.income_cents > 0 ? `${money(active.income_cents, cur)} has come in.` : "The month's balance can wait until income lands."}`)
               : (zh ? active.summary_zh ?? active.summary : active.summary)}</p>
-            <FlowCompare inCents={active.income_cents} outCents={active.spending_cents} currency={cur} className="mt-4" />
+            <div className="mt-5 rounded-2xl bg-[var(--recessed)]/70 p-4">
+              <FlowCompare inCents={active.income_cents} outCents={active.spending_cents} currency={cur} />
+            </div>
           </div>
           <div>
             <h2 className="mb-3 text-[15px] font-semibold">{zh ? "每一块钱都去了哪" : "Where every dollar went"}</h2>
@@ -200,8 +204,8 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
 
       {pane === "leaks" && <div>
       {/* Silent leaks */}
-      <section className="surface overflow-hidden">
-        <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-6">
+      <section className="surface overflow-hidden rounded-[26px]">
+        <div className="move-atmo-head grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-7">
           <div className="min-w-0">
             <h2 className="type-h2">
               {leaks.total_yearly_cents > 0 ? (zh ? "这些钱正在悄悄流走" : "Money slipping through the cracks") : (zh ? "没有发现悄悄流走的钱" : "No silent leaks detected")}

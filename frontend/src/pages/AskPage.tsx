@@ -9,10 +9,10 @@ export default function AskPage({ body, endpoint, hidden, prefill, onPrefillCons
   // On a phone the conversation is pinned between the top bar (56px) and the tab bar, so the page itself never scrolls:
   // a swipe moves the conversation only, and never drags the whole screen when it reaches an end.
   return (
-    <div className="mx-auto max-w-3xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[calc(65px+env(safe-area-inset-bottom))] max-sm:top-14 max-sm:z-20 max-sm:bg-background max-sm:px-4 max-sm:pt-3">
+    <div className="mx-auto max-w-4xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[calc(65px+env(safe-area-inset-bottom))] max-sm:top-14 max-sm:z-20 max-sm:bg-background max-sm:px-4 max-sm:pt-3 sm:bento-stage sm:p-6">
       <Ask body={body} endpoint={endpoint} hidden={hidden} prefill={prefill} onPrefillConsumed={onPrefillConsumed} onGoal={onGoal}
         memory={memory} onMemory={onMemory} onForgetMemory={onForgetMemory} onEditMemory={onEditMemory} fill page
-        className="max-sm:h-full sm:h-[calc(100dvh-10rem)] sm:min-h-[400px] lg:h-[calc(100dvh-9rem)]" />
+        className="max-sm:h-full sm:h-[calc(100dvh-13rem)] sm:min-h-[420px] lg:h-[calc(100dvh-12rem)]" />
     </div>
   );
 }

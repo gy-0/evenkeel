@@ -233,27 +233,26 @@ function CushionTaxes({ d, safe, settings, onSettings, zh }: { d: Overview; safe
         </section>
       </div>
 
-      <section aria-label={zh ? "能放心花的算式" : "Safe to spend, worked out"} className={cn("relative h-fit overflow-hidden rounded-3xl border bg-card p-6 lg:sticky lg:top-10",
-        "border-0 [box-shadow:var(--shadow-card)]")}>
-        <p className="text-sm font-medium text-muted-foreground">{safeHeading(safe, zh)}</p>
-        <p className={cn("hero-metric mt-2", preview < 0 && "text-foreground/70")} data-testid="plan-safe">
+      <section aria-label={zh ? "能放心花的算式" : "Safe to spend, worked out"} className="pass-card relative h-fit overflow-hidden p-6 sm:p-7 lg:sticky lg:top-20">
+        <p className="pass-label text-sm font-medium">{safeHeading(safe, zh)}</p>
+        <p className={cn("hero-metric mt-2", preview < 0 && "opacity-75")} data-testid="plan-safe">
           <Odometer value={money(preview, cur)} />
         </p>
-        <ol className="mt-5 divide-y border-y text-sm">
+        <ol className="pass-rule mt-5 divide-y divide-[var(--pass-rule)] border-y text-sm">
           {rows.map(([k, label, cents], i) => (
             <li key={k} data-part={k} data-cents={cents} className="flex items-baseline gap-3 py-2.5">
-              <span className="w-3 text-muted-foreground" aria-hidden="true">{i === 0 ? "" : "−"}</span>
+              <span className="pass-label w-3" aria-hidden="true">{i === 0 ? "" : "−"}</span>
               <span className="flex-1">{label}</span>
               <span className="tnum whitespace-nowrap font-medium">{money(Math.abs(cents), cur, true)}</span>
             </li>
           ))}
           <li data-part="safe" data-cents={preview} className="flex items-baseline gap-3 py-3">
-            <span className="w-3 text-muted-foreground" aria-hidden="true">=</span>
+            <span className="pass-label w-3" aria-hidden="true">=</span>
             <span className="flex-1 font-semibold">{zh ? "能放心花" : "Safe to spend"}</span>
-            <span className="tnum whitespace-nowrap font-medium">{preview < 0 ? "−" : ""}{money(Math.abs(preview), cur, true)}</span>
+            <span className="tnum whitespace-nowrap font-semibold">{preview < 0 ? "−" : ""}{money(Math.abs(preview), cur, true)}</span>
           </li>
         </ol>
-        <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
+        <p className="pass-label mt-3 text-xs" aria-live="polite">
           {saving ? (zh ? "正在重新计算…" : "Recalculating…") : (zh ? `已留好：${setAsideParts({ ...safe, cushion_cents: cushion }, cur, zh).join(" · ")}` : `Set aside: ${setAsideParts({ ...safe, cushion_cents: cushion }, cur, zh).join(" · ")}`)}
         </p>
       </section>
