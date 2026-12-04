@@ -5,12 +5,10 @@ import { ArrowLeftRight, BookOpenText, CalendarClock, ChevronDown, Compass, Glob
 import MerchantLogo from "./MerchantLogo";
 import { compact } from "@/format";
 import { getAppLang, useAppLang, useLang } from "@/i18n";
-import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import SlidingIndicator from "@/components/fx/SlidingIndicator";
 import { useScrollFade } from "@/useScrollFade";
-import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 import { Brand } from "./Brand";
 
 /** Four places to go, as the product spec has it, plus the two that live under "me". */
@@ -86,7 +84,6 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   institutions?: { id: string; name: string; logo?: string | null; cents: number | null; incomplete?: boolean; currency?: string }[]; currency?: string; onSearch?: () => void; bell?: React.ReactNode; cta?: React.ReactNode;
 }) {
   const [lang, setLang] = useAppLang();
-  const [me, setMe] = useState(false);
   const zh = lang === "zh";
   const ActionIcon = actionKind === "switch" ? ArrowLeftRight : Plus;
   const inMe = tab === "settings" || tab === "privacy";
@@ -94,7 +91,6 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
   // The phone title: the household's first name (a demo label reads "Maya, freelance product designer") and the place.
   const who = sourceLabel.split(/[,，·]/)[0].trim() || BRAND;
   const here = ({ home: zh ? "今天" : "Today", money: zh ? "钱" : "Money", plan: zh ? "规划" : "Plan", ask: "Ask", settings: zh ? "我" : "Me", privacy: zh ? "隐私" : "Privacy" } as Record<Dest, string>)[tab];
-  const BS = useBottomSheet();
   // Preview: on a phone the top bar slides away while scrolling down and comes back on the way up (never on Ask,
   // which is laid out between the two bars).
   const [barHidden, setBarHidden] = useState(false);
@@ -177,7 +173,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       {/* Mobile top bar */}
       <header data-hidden={barHidden || undefined} className={cn("sticky top-0 z-30 flex h-14 items-center justify-between bg-background px-4 transition-transform motion-reduce:transition-none focus-within:translate-y-0 duration-300 ease-out lg:hidden", barHidden && "-translate-y-full")}>
         {/* Who and where, the way a real app's title reads (the approved mock's "Maya · Thu Dec 3 ⌄"); it opens Me. */}
-        <button onClick={() => setMe(true)} aria-label={zh ? `${who}：我的设置` : `${who}: your settings`} className="flex min-w-0 items-center gap-1.5 text-[15px] font-medium">
+        <button onClick={() => onTab("settings")} aria-label={zh ? `${who}：我的设置` : `${who}: your settings`} className="flex min-w-0 items-center gap-1.5 text-[15px] font-medium">
           <span className="truncate">{who}</span><span className="shrink-0 font-normal text-muted-foreground">· {here}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
         <div className="flex shrink-0 items-center gap-2">
@@ -215,7 +211,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
                 {render("home", zh ? d("home").zh : d("home").label, () => onTab("home"), tab === "home")}
                 {render("money", zh ? d("money").zh : d("money").label, () => onTab("money"), tab === "money")}
                 {render("plan", zh ? d("plan").zh : d("plan").label, () => onTab("plan"), tab === "plan")}
-                {render("settings", zh ? "我" : "Me", () => setMe(true), inMe)}
+                {render("settings", zh ? "我" : "Me", () => onTab("settings"), inMe)}
               </>
             );
           })()}
@@ -225,35 +221,6 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
           <span className={cn("ai-orb size-[22px]", tab === "ask" && "is-thinking")} aria-hidden="true" />
         </button>
       </nav>
-      <BS.Root open={me} onOpenChange={setMe}>
-        <BS.Content side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)] lg:hidden" drawerClassName="lg:hidden">
-          <BS.Header className="flex-row items-center gap-3">
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold", "bg-muted text-foreground")}>{initial}</span>
-            <div className="min-w-0 text-left">
-              <BS.Title className="truncate">{sourceLabel}</BS.Title>
-              <BS.Description className="truncate">{sourceNote ?? (zh ? "我的" : "Me")}</BS.Description>
-            </div>
-          </BS.Header>
-          <ul className="divide-y border-y px-4">
-            {ME.map((m) => (
-              <li key={m.id}>
-                <button onClick={() => { setMe(false); onTab(m.id); }} aria-current={tab === m.id ? "page" : undefined} className="flex w-full items-center gap-3 py-3.5 text-left text-[15px]">
-                  <m.icon className="size-5 text-muted-foreground" />{zh ? m.zh : m.label}
-                </button>
-              </li>
-            ))}
-            <li>
-              <button onClick={() => setLang(zh ? "en" : "zh")} className="flex w-full items-center gap-3 py-3.5 text-left text-[15px]">
-                <Globe className="size-5 text-muted-foreground" /><span className="flex-1">{zh ? "语言" : "Language"}</span><span className="text-sm text-muted-foreground">{zh ? "中文 · 切换到 English" : "English · 切换到中文"}</span>
-              </button>
-            </li>
-          </ul>
-          <div className="flex flex-col gap-2 px-4 pt-2">
-            <Button variant="outline" className="h-11 rounded-full" onClick={() => { setMe(false); onAction(); }}><ActionIcon />{actionLabel}</Button>
-            {cta && <div className="[&>button]:h-11 [&>button]:w-full" onClick={() => setMe(false)}>{cta}</div>}
-          </div>
-        </BS.Content>
-      </BS.Root>
     </div>
   );
 }

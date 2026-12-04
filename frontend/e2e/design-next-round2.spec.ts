@@ -192,14 +192,12 @@ test.describe("phone, tab bar and sheets", () => {
     await expect(ask.locator(".ai-orb")).toBeVisible();
   });
 
-  test("Me opens a drawer you can drag down to close", async ({ page }) => {
+  test("Me tab navigates directly to the Settings page with no floating drawer", async ({ page }) => {
     await page.goto("/?demo=maya&design=next");
     await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Me" }).click();
-    const drawer = page.locator("[data-vaul-drawer]");
-    await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole("button", { name: "Settings" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(drawer).toBeHidden();
+    await expect(page).toHaveURL(/tab=settings/);
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await expect(page.locator("[data-vaul-drawer]")).toHaveCount(0);
   });
 });
 
