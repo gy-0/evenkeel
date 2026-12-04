@@ -5,14 +5,15 @@
 @import "@fontsource-variable/instrument-sans";
 @import "@fontsource-variable/inter-tight";
 @import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
+    --font-heading: var(--font-display);
     --font-sans: 'SF Pro Text', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', ui-sans-serif, sans-serif;
-    /* Display type is the figure sans (owner, 2026-12-03): the Instrument Serif headline face is retired. */
-    --font-display: 'SF Pro Display', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
+    --font-display: 'Instrument Serif', ui-serif, Georgia, 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
