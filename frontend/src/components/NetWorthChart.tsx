@@ -24,6 +24,55 @@ export function sliceRange(points: NetPoint[], key: RangeKey): NetPoint[] {
 }
 export const rangeLabel = (key: RangeKey, zh: boolean) => RANGES.find((x) => x.key === key)!.long[zh ? "zh" : "en"];
 
+/** Resample any series to N normalized Y-coordinates so switching ranges morphs smoothly instead of redrawing. */
+function resample(vals: number[], n: number, H: number, PAD: number): number[] {
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const pos = (i / (n - 1)) * (vals.length - 1);
+    const loIdx = Math.floor(pos), hiIdx = Math.min(vals.length - 1, Math.ceil(pos));
+    const t = pos - loIdx;
+    const v = vals[loIdx] + (vals[hiIdx] - vals[loIdx]) * t;
+    out.push(PAD + (1 - (v - lo) / span) * (H - PAD * 2));
+  }
+  return out;
+}
+
+function useMorphPath(vals: number[], W: number, H: number, PAD: number) {
+  const N = 72;
+  const target = useMemo(() => (vals.length >= 2 ? resample(vals, N, H, PAD) : []), [vals, H, PAD]);
+  const [ys, setYs] = useState<number[]>(target);
+  const currRef = useRef<number[]>(target);
+  useEffect(() => {
+    if (target.length < 2) return;
+    if (currRef.current.length !== target.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      currRef.current = target;
+      setYs(target);
+      return;
+    }
+    const from = currRef.current;
+    const start = performance.now();
+    const dur = 420;
+    let raf = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      const next = from.map((y0, i) => y0 + (target[i] - y0) * e);
+      currRef.current = next;
+      setYs(next);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+
+  const path = useMemo(() => {
+    if (ys.length < 2) return "";
+    return ys.map((y, i) => `${i ? "L" : "M"}${((i / (ys.length - 1)) * W).toFixed(1)},${y.toFixed(1)}`).join("");
+  }, [ys, W]);
+  return { path, area: path ? `${path}L${W},${H}L0,${H}Z` : "" };
+}
+
 /**
  * Net worth as a line you can run a finger along. The figure above it follows the finger (onScrub),
  * the way a brokerage chart does. Arrow keys move the same cursor; Escape lets go.
@@ -38,14 +87,14 @@ export default function NetWorthChart({ points, cur, zh, range, onRange, onScrub
   useEffect(() => { setAt(null); onScrub(null); }, [range, onScrub]);
 
   const W = 1000, H = 240, PAD = 14;
-  const { path, area, xs, ys } = useMemo(() => {
-    const vals = shown.map((p) => p.net_cents);
+  const vals = useMemo(() => shown.map((p) => p.net_cents), [shown]);
+  const { path, area } = useMorphPath(vals, W, H, PAD);
+  const { xs, ys } = useMemo(() => {
     const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
     const xs = shown.map((_, i) => (shown.length === 1 ? W / 2 : (i / (shown.length - 1)) * W));
     const ys = vals.map((v) => PAD + (1 - (v - lo) / span) * (H - PAD * 2));
-    const path = xs.map((x, i) => `${i ? "L" : "M"}${x.toFixed(1)},${ys[i].toFixed(1)}`).join("");
-    return { path, area: `${path}L${W},${H}L0,${H}Z`, xs, ys };
-  }, [shown]);
+    return { xs, ys };
+  }, [shown, vals]);
 
   if (shown.length < 2) return null;
   const first = shown[0].net_cents, last = shown[shown.length - 1].net_cents;
@@ -86,13 +135,13 @@ export default function NetWorthChart({ points, cur, zh, range, onRange, onScrub
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id={grad} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="currentColor" stopOpacity="0.18" />
+              <stop offset="0" stopColor="currentColor" stopOpacity="0.2" />
               <stop offset="1" stopColor="currentColor" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <path d={area} fill={`url(#${grad})`} className="nw-area" key={"a" + range} />
-          <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"
-            vectorEffect="non-scaling-stroke" pathLength={1} className="nw-line" key={"l" + range} />
+          <path d={area} fill={`url(#${grad})`} />
+          <path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+            vectorEffect="non-scaling-stroke" />
         </svg>
         {at !== null && <>
           <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-[var(--acc)]/30" style={{ left: `${(xs[at] / W) * 100}%` }} />

@@ -76,12 +76,16 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
     .reduce((n, a) => n + (a.balance_cents ?? 0), 0) })).filter(x => x.cents > 0);
   const heldTotal = held.reduce((n, x) => n + x.cents, 0);
   // Today's wallet: each bank as a card carrying its net total in the ledger currency (as the institutions list shows
-  // it) and each account's own balance, debts signed negative the same way the totals count them.
+  // it) and each account's own balance, debts signed negative the same way the totals count them. Credit cards also
+  // carry their limit, available credit, APR and next predicted payment date directly onto the card face.
   const wallet: WalletBank[] = banks.filter(i => !i.error).map(i => {
     const own = d.accounts.filter(a => bankId(a) === i.id && a.group !== "other");
     const t = bankTotals(own), noBalance = csv && !d.source.balance_known;
+    const dueMatch = d.upcoming.find(r => r.next_date >= d.as_of && (r.merchant.toLowerCase().includes(i.name.toLowerCase()) || own.some(a => a.group === "credit" && r.merchant.toLowerCase().includes(a.name.replace(/\s*[•·]+\s*\d+\s*$/, "").toLowerCase()))));
     return { id: i.id, name: bankName(i.name), logo: i.logo, color: i.color, cents: noBalance ? null : t.get(cur) ?? null,
+      dueDate: dueMatch?.next_date ?? null,
       accounts: noBalance ? [] : own.filter(hasBalance).map(a => ({ id: a.id, name: a.name.replace(/\s*[•·]+\s*\d+\s*$/, ""), mask: a.mask, currency: a.currency!,
+        group: a.group, limit_cents: a.limit_cents ?? null, available_cents: a.available_cents ?? null, apr: a.apr ?? null,
         cents: a.group === "credit" || a.group === "loans" ? -(a.balance_cents ?? 0) : (a.balance_cents ?? 0) })).sort((x, y) => Math.abs(y.cents) - Math.abs(x.cents)) };
   }).sort((x, y) => Math.abs(y.cents ?? 0) - Math.abs(x.cents ?? 0));
 

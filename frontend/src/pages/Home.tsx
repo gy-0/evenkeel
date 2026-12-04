@@ -52,20 +52,27 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
       {d.source.kind === "account" && onRefresh && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"><span className="text-muted-foreground">{zh ? "银行提供的数据可能有延迟。" : "Your bank may report changes with a delay."}</span><Button variant="outline" size="sm" disabled={checkingBanks} onClick={onRefresh}>{checkingBanks ? (zh ? "正在检查…" : "Checking…") : (zh ? "检查银行更新" : "Check for bank updates")}</Button></div>}
       <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
       {d.source.kind !== "csv" && d.transactions.length > 0 && <section aria-labelledby="close-link-title">
-        <button type="button" onClick={() => onTab("money/months")} className="recessed press group flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-[color-mix(in_oklab,var(--recessed),var(--acc)_5%)] sm:p-5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-[var(--acc)] shadow-[var(--shadow-card)]"><ReceiptText className="size-5" strokeWidth={1.5} aria-hidden="true" /></span>
+        <button type="button" onClick={() => onTab("money/months")} className="surface press group flex w-full items-center gap-4 rounded-[22px] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15"><ReceiptText className="size-5" strokeWidth={1.6} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1"><h2 id="close-link-title" className="text-[16px] font-medium">{zh ? "跨行月结" : "Monthly close"}</h2>
             <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">{zh ? "按月核对流水，把消费、转账和信用卡还款分开。" : "Review a month across banks, with spending, transfers and card payments kept separate."}</span></span>
-          <span className="sr-only">{zh ? "打开月结工作台" : "Open monthly close"}</span>
-          <ChevronRight className="size-4 shrink-0 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} aria-hidden="true" />
+          <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[var(--acc-soft)] px-3 py-1.5 text-xs font-medium text-[var(--acc)] transition-colors group-hover:bg-[var(--acc)] group-hover:text-white sm:inline-flex">
+            {zh ? "打开月结" : "Open"}<ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2} aria-hidden="true" />
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-[var(--acc)] transition-transform group-hover:translate-x-0.5 sm:hidden" strokeWidth={1.75} aria-hidden="true" />
         </button>
       </section>}
-      {planningKnown && <details className="group/planning recessed px-4 transition-colors open:bg-transparent open:px-0 sm:px-5 sm:open:px-0" data-testid="cash-planning">
+      {planningKnown && <details className="group/planning surface rounded-[22px] px-4 transition-all duration-200 hover:shadow-[var(--shadow-raise)] open:border-transparent open:bg-transparent open:px-0 open:shadow-none sm:px-5 sm:open:px-0" data-testid="cash-planning">
         <summary className="flex cursor-pointer list-none items-center gap-4 py-4 [&::-webkit-details-marker]:hidden sm:py-5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-[var(--acc)] shadow-[var(--shadow-card)]"><WalletCards className="size-5" strokeWidth={1.5} aria-hidden="true" /></span>
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15"><WalletCards className="size-5" strokeWidth={1.6} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[16px] font-medium">{zh ? "现金规划" : "Cash planning"}</span>
             <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · view assumptions") : (zh ? "可支配金额、近期账单和待办事项" : "Safe to spend, upcoming bills and decisions")}</span></span>
-          <ChevronDown aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0 text-[var(--ink-3)] transition-transform group-open/planning:rotate-180" />
+          <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[var(--recessed)] px-3 py-1.5 text-xs font-medium text-foreground/80 transition-colors group-hover/planning:bg-[var(--acc-soft)] group-hover/planning:text-[var(--acc)] sm:inline-flex">
+            <span className="group-open/planning:hidden">{zh ? "展开查看" : "Expand"}</span>
+            <span className="hidden group-open/planning:inline">{zh ? "收起" : "Collapse"}</span>
+            <ChevronDown aria-hidden="true" strokeWidth={2} className="size-3.5 transition-transform group-open/planning:rotate-180" />
+          </span>
+          <ChevronDown aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-[var(--acc)] transition-transform group-open/planning:rotate-180 sm:hidden" />
         </summary>
         <div className="mb-5 mt-1 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
           <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-1"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>

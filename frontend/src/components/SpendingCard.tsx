@@ -3,9 +3,8 @@ import type { Overview } from "@/api";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { catName, money, month } from "@/format";
 import { useLang } from "@/i18n";
-import { cn } from "@/lib/utils";
 
-/** This month so far, category by category, against a usual month. Each row opens its transactions. */
+const CAT_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-5)", "var(--chart-3)", "var(--chart-4)", "var(--muted-foreground)"] as const;
 export default function SpendingCard({ d, onCategory }: { d: Overview; onCategory?: (catName: string) => void }) {
   const cur = d.currency;
   const { zh } = useLang();
@@ -34,22 +33,23 @@ export default function SpendingCard({ d, onCategory }: { d: Overview; onCategor
       <CardContent>
         {cats.length === 0 && <p className="text-sm text-muted-foreground">{zh ? "这个月还没有支出。" : "No spending yet this month."}</p>}
         <ul className="-mx-2 space-y-1">
-          {cats.map((c) => {
+          {cats.map((c, idx) => {
             const pace = paceOf(c);
             const over = pace != null && c.cents > pace * 1.15;
             const clickable = !!onCategory && c.id !== "_rest";
+            const barColor = over ? "var(--warning)" : CAT_COLORS[idx % CAT_COLORS.length];
             const inner = (
               <>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-1 truncate">
+                  <span className="flex min-w-0 items-center gap-2 truncate">
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: barColor }} aria-hidden="true" />
                     <span className="truncate">{catName(c.name, zh)}</span>
                     {clickable && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/0 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-muted-foreground" />}
                   </span>
                   <span className="tnum shrink-0 font-medium">{money(c.cents, cur)}</span>
                 </div>
-                <div className="relative h-2.5 rounded-full bg-muted">
-                  {/* Ink for every category: colour marks only what needs attention, not a numbered legend. */}
-                  <div className={cn("absolute inset-y-0 left-0 rounded-full", over ? "bg-warning" : "bg-foreground/75")} style={{ width: `${(c.cents / max) * 100}%` }} />
+                <div className="relative h-2 rounded-full bg-muted">
+                  <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-300" style={{ width: `${(c.cents / max) * 100}%`, background: barColor }} />
                   {pace != null && (
                     <div className="absolute -top-[5px] h-0 w-0 border-x-[4px] border-t-[5px] border-x-transparent border-t-foreground/50" style={{ left: `calc(${Math.min(100, (pace / max) * 100)}% - 4px)` }} title={zh ? `平时到今天：${money(pace, cur)}` : `Usual pace by today: ${money(pace, cur)}`} />
                   )}

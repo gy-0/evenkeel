@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import MerchantLogo from "@/components/MerchantLogo";
 import { Chip } from "@/components/fx/TiltCard";
-import { money } from "@/format";
+import { day, money } from "@/format";
 import { cn } from "@/lib/utils";
 
-export type WalletAccount = { id: string; name: string; mask: string | null; cents: number; currency: string };
-export type WalletBank = { id: string; name: string; logo?: string | null; color?: string | null; cents: number | null; accounts: WalletAccount[] };
+export type WalletAccount = {
+  id: string; name: string; mask: string | null; cents: number; currency: string;
+  group?: "cash" | "credit" | "investments" | "loans" | "other";
+  limit_cents?: number | null; available_cents?: number | null; apr?: number | null;
+};
+export type WalletBank = { id: string; name: string; logo?: string | null; color?: string | null; cents: number | null; dueDate?: string | null; accounts: WalletAccount[] };
 
 /** A figure set the way the pass prints it: dollars in the light figure face, cents small. */
 function Figure({ text }: { text: string }) {
@@ -126,6 +130,10 @@ export default function BankWallet({ banks, cur, zh, onOpen, className, fill = f
         {banks.map((b, i) => {
           const shown = b.accounts.slice(0, 2), more = b.accounts.length - shown.length;
           const isActive = i === active;
+          const credit = b.accounts.find((a) => a.group === "credit" && a.limit_cents && a.limit_cents > 0);
+          const creditOnly = !!credit && b.accounts.every((a) => a.group === "credit");
+          const usedPct = credit && credit.limit_cents ? Math.min(100, Math.round((Math.abs(credit.cents) / credit.limit_cents) * 100)) : null;
+          const availCents = credit && credit.limit_cents ? (credit.available_cents ?? Math.max(0, credit.limit_cents - Math.abs(credit.cents))) : null;
           return (
             <div key={b.id} className="wallet-slot" style={{ "--c": b.color ?? "var(--acc)" } as React.CSSProperties} aria-roledescription={zh ? "银行卡" : "card"} aria-label={label(i)}>
               <div className="wallet-shadow" aria-hidden="true" />
@@ -138,7 +146,7 @@ export default function BankWallet({ banks, cur, zh, onOpen, className, fill = f
                 className="wallet-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--acc)]">
                 <CardGuilloche />
                 <span className="relative z-[1] flex items-center gap-2.5">
-                  <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-white/95 shadow-sm ring-1 ring-white/60"><MerchantLogo name={b.name} logo={b.logo} size="sm" /></span>
+                  <MerchantLogo name={b.name} logo={b.logo} size="sm" className="size-7 ring-[1.5px] ring-white/85 shadow-sm" />
                   <span className="min-w-0 flex-1 truncate text-left text-[13.5px] font-medium tracking-[-0.01em]">{b.name}</span>
                   <span className="flex shrink-0 items-center gap-1.5">
                     <ContactlessMark />
@@ -146,13 +154,28 @@ export default function BankWallet({ banks, cur, zh, onOpen, className, fill = f
                   </span>
                 </span>
                 <span className="relative z-[1] block text-left">
-                  <span className="wallet-label block opacity-75">{zh ? "这家合计" : "Total here"}</span>
+                  <span className="wallet-label block opacity-75">{creditOnly ? (zh ? "当前账单欠款" : "Statement balance") : (zh ? "这家合计" : "Total here")}</span>
                   <span className="wallet-figure tnum block leading-none">{b.cents !== null ? <Figure text={money(b.cents, cur, true)} /> : "—"}</span>
                 </span>
-                <span className="wallet-accts relative z-[1] grid grid-cols-[minmax(0,1fr)] gap-0.5 text-left">
-                  {shown.map((a) => <span key={a.id} className="wallet-acct flex min-w-0 items-baseline justify-between gap-3"><span className="min-w-0 truncate opacity-82">{a.name}{a.mask ? ` ··${a.mask}` : ""}</span><span className="tnum shrink-0 font-medium">{money(a.cents, a.currency, true)}</span></span>)}
-                  {more > 0 && <span className="wallet-more opacity-70">{zh ? `还有 ${more} 个账户` : `+${more} more ${more === 1 ? "account" : "accounts"}`}</span>}
-                </span>
+                {creditOnly && credit && credit.limit_cents ? (
+                  <span className="wallet-accts relative z-[1] grid gap-1.5 text-left">
+                    <span className="flex items-center gap-2">
+                      <span className="h-[3.5px] flex-1 overflow-hidden rounded-full bg-white/22">
+                        <span className="block h-full rounded-full bg-white/90" style={{ width: `${Math.max(4, usedPct ?? 0)}%` }} />
+                      </span>
+                      <span className="tnum text-[10px] font-medium opacity-85">{usedPct}%</span>
+                    </span>
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10.5px] opacity-85">
+                      <span className="tnum truncate">{zh ? "可用" : "Avail"} {availCents !== null ? money(availCents, credit.currency) : "—"} / {money(credit.limit_cents, credit.currency)}</span>
+                      <span className="tnum shrink-0">{b.dueDate ? `${zh ? "还款" : "Due"} ${day(b.dueDate)}` : credit.apr ? `${credit.apr.toFixed(1)}% APR` : credit.mask ? `··${credit.mask}` : ""}</span>
+                    </span>
+                  </span>
+                ) : (
+                  <span className="wallet-accts relative z-[1] grid grid-cols-[minmax(0,1fr)] gap-0.5 text-left">
+                    {shown.map((a) => <span key={a.id} className="wallet-acct flex min-w-0 items-baseline justify-between gap-3"><span className="min-w-0 truncate opacity-82">{a.name}{a.mask ? ` ··${a.mask}` : ""}</span><span className="tnum shrink-0 font-medium">{money(a.cents, a.currency, true)}</span></span>)}
+                    {more > 0 && <span className="wallet-more opacity-70">{zh ? `还有 ${more} 个账户` : `+${more} more ${more === 1 ? "account" : "accounts"}`}</span>}
+                  </span>
+                )}
               </button>
             </div>
           );

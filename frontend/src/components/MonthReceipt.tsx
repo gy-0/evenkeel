@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { MonthlyBrief } from "@/api";
 import { BRAND } from "@/brand";
 import { day, money, month } from "@/format";
-import { EASE_IN_OUT_CSS, moveDuration } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Odometer } from "@/components/motion";
 
@@ -87,55 +86,43 @@ const feed = (t: number) => {
 function Printer({ page, children }: { page: string; children: React.ReactNode }) {
   const win = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
-  const tops = useRef(new Map<string, number>());
-  const shown = useRef(page);
-  // Another month on the same paper: lines that stay slide from where they were, new lines arrive after half the move.
-  useLayoutEffect(() => {
-    const p = paper.current;
-    if (!p) return;
-    const lines = [...p.querySelectorAll<HTMLElement>("[data-line]")];
-    const before = tops.current;
-    const now = new Map(lines.map((el) => [el.dataset.line!, el.offsetTop]));
-    tops.current = now;
-    if (shown.current === page) return;
-    shown.current = page;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const ms = moveDuration("indicator") * 1000;
-    for (const el of lines) {
-      const was = before.get(el.dataset.line!);
-      if (was === undefined) {
-        el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: ms, easing: "linear" });
-      } else if (was !== now.get(el.dataset.line!)) {
-        el.animate([{ transform: `translateY(${was - now.get(el.dataset.line!)!}px)` }, { transform: "none" }], { duration: ms, easing: EASE_IN_OUT_CSS });
-      }
-    }
-  }, [page]);
+  const printedOnce = useRef(false);
   useEffect(() => {
     const w = win.current, p = paper.current;
     if (!w || !p || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0;
-    p.style.transform = "translateY(100%)";
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
+    const runFeed = (fast: boolean) => {
       const h = p.offsetHeight;
-      const ms = Math.min(1900, Math.max(1000, h * 2.6));
+      const ms = fast ? 520 : Math.min(1650, Math.max(900, h * 2.3));
       const t0 = performance.now();
       w.dataset.printing = "true";
+      p.style.transform = `translateY(${h}px)`;
       const step = (now: number) => {
         const t = Math.min(1, (now - t0) / ms);
         p.style.transform = `translateY(${(1 - feed(t)) * h}px)`;
         if (t < 1) { raf = requestAnimationFrame(step); return; }
         delete w.dataset.printing;
         p.style.transform = "";
-        p.animate([{ transform: "none" }, { transform: "translateY(-5px) rotate(-0.6deg)" }, { transform: "none" }],
-          { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
+        p.animate([{ transform: "none" }, { transform: "translateY(-4px) rotate(-0.5deg)" }, { transform: "none" }],
+          { duration: 360, easing: "cubic-bezier(.2,.8,.2,1)" });
       };
       raf = requestAnimationFrame(step);
+    };
+    if (printedOnce.current) {
+      // Switching months feeds a crisp fresh receipt straight out of the printer slot — no artificial text sliding.
+      runFeed(true);
+      return () => cancelAnimationFrame(raf);
+    }
+    p.style.transform = "translateY(100%)";
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      printedOnce.current = true;
+      runFeed(false);
     }, { threshold: 0.2 });
     io.observe(w);
     return () => { io.disconnect(); cancelAnimationFrame(raf); };
-  }, []);
+  }, [page]);
   return (
     <>
       <div ref={win} className="receipt-window">

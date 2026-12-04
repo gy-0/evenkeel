@@ -12,6 +12,7 @@ import { TIER_COLOR, utilTier } from "@/components/UtilizationArc";
 import { HoverArrow, Odometer } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useBottomSheet } from "@/components/ui/adaptive-sheet";
 import { useSheetSide } from "@/components/Today";
 import TxnSheet from "@/components/TxnSheet";
@@ -287,9 +288,12 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
   const [txn, setTxn] = useState<Txn | null>(null);
   // The row that was opened: the details grow out of it and shrink back into it.
   const rowEl = useRef<HTMLElement | null>(null);
-  // On a phone the account comes up as a drawer: pull it down to go back.
-  const BS = useBottomSheet(useSheetSide() === "bottom");
-  if (!a) return <BS.Root open={false} onOpenChange={() => onClose()}><BS.Content side="right" /></BS.Root>;
+  // On a phone the account comes up as a bottom drawer; on desktop it floats centred in the viewport.
+  const isMobile = useSheetSide() === "bottom";
+  const BS = useBottomSheet(isMobile);
+  if (!a) return isMobile
+    ? <BS.Root open={false} onOpenChange={() => onClose()}><BS.Content side="bottom" /></BS.Root>
+    : <Dialog open={false} onOpenChange={() => onClose()}><DialogContent className="hidden" /></Dialog>;
   const balanceKnown = hasBalance(a) && !noCsvBalance(d);
   const status = bankStatus(institution, zh);
   const debt = isDebt(a);
@@ -316,20 +320,26 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
   const rangeText = zh
     ? (range === "1Y" ? "过去一年" : `过去 ${range.replace("M", "")} 个月`)
     : (range === "1Y" ? "the past year" : `the past ${range.replace("M", " month").replace("1 month", "month")}${range === "1M" ? "" : "s"}`);
-  return (
-    <>
-    <BS.Root open onOpenChange={(o) => !o && onClose()}>
-      <BS.Content side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        <BS.Header className="border-b px-6 py-5">
-          <div className="flex items-center gap-3">
-            <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="lg" />
-            <div className="min-w-0">
-              <BS.Title className="truncate text-lg">{a.name}</BS.Title>
-              <BS.Description>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}</BS.Description>
-            </div>
-          </div>
-        </BS.Header>
-        <div className="space-y-8 px-6 py-6">
+  const headerInner = (
+    <div className="flex items-center gap-3.5">
+      <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="lg" className="ring-2 ring-white/90 shadow-sm" />
+      <div className="min-w-0">
+        {isMobile ? (
+          <>
+            <BS.Title className="truncate text-lg">{a.name}</BS.Title>
+            <BS.Description>{institution?.name ?? ""}{institution ? " · " : ""}{kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}</BS.Description>
+          </>
+        ) : (
+          <>
+            <DialogTitle className="truncate text-xl font-medium tracking-[-0.02em] text-[var(--pass-ink)]">{a.name}</DialogTitle>
+            <DialogDescription className="text-[13px] text-[var(--pass-ink)]/75">{institution?.name ?? ""}{institution ? " · " : ""}{kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}</DialogDescription>
+          </>
+        )}
+      </div>
+    </div>
+  );
+  const bodyInner = (
+    <div className="space-y-8 px-6 py-6 sm:px-7">
           {!balanceKnown ? <p className="text-sm text-muted-foreground">{noCsvBalance(d) ? csvNotice(zh) : missingBalance(a,zh)}</p> : <div className="space-y-5">
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">{debt ? L("Balance owed", "欠款") : L("Balance", "余额")}</p>
@@ -398,9 +408,25 @@ function AccountSheet({ a, d, zh, institution, onClose, onShowTransactions, onSe
               </ul>
             )}
           </div>
-        </div>
-      </BS.Content>
-    </BS.Root>
+    </div>
+  );
+  return (
+    <>
+    {isMobile ? (
+      <BS.Root open onOpenChange={(o) => !o && onClose()}>
+        <BS.Content side="bottom" className="w-full gap-0 overflow-y-auto p-0">
+          <BS.Header className="border-b px-6 py-5">{headerInner}</BS.Header>
+          {bodyInner}
+        </BS.Content>
+      </BS.Root>
+    ) : (
+      <Dialog open onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="max-h-[86dvh] gap-0 overflow-y-auto rounded-[28px] border border-white/80 bg-card/98 p-0 shadow-[var(--shadow-float)] backdrop-blur-2xl sm:max-w-2xl">
+          <DialogHeader className="move-atmo-head px-7 py-6 text-left">{headerInner}</DialogHeader>
+          {bodyInner}
+        </DialogContent>
+      </Dialog>
+    )}
     <TxnSheet t={txn} d={d} onClose={() => morph(sheetEl(), () => setTxn(null), () => rowEl.current?.isConnected ? rowEl.current : null, "close")} onSignUp={() => setTxn(null)}
       onSearch={(q) => { setTxn(null); if (onSearch) { onClose(); onSearch(q); } }} />
     </>

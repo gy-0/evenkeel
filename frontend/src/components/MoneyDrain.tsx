@@ -6,12 +6,11 @@ import { money } from "@/format";
 import { useAppLang } from "@/i18n";
 import { EASE_OUT } from "@/lib/motion";
 
-// Ink at three strengths, the way the safe-to-spend sleeves drain: a leak is money going out, not a category to
-// colour-code, so no chart hues. The icon and label name each kind; the shade only keeps them apart on the bar.
+// Semantic airy-FinTech tones so each leak type is immediately distinguishable without monochrome bar fatigue.
 const KIND_META = {
-  interest: { icon: Percent, color: "color-mix(in oklab, var(--foreground) 88%, var(--card))" },
-  price_up: { icon: Repeat2, color: "color-mix(in oklab, var(--foreground) 55%, var(--card))" },
-  fees: { icon: Landmark, color: "color-mix(in oklab, var(--foreground) 32%, var(--card))" },
+  interest: { icon: Percent, color: "var(--warning)" },
+  price_up: { icon: Repeat2, color: "var(--acc)" },
+  fees: { icon: Landmark, color: "var(--destructive)" },
 } as const;
 
 type Kind = keyof typeof KIND_META;
@@ -97,9 +96,9 @@ export default function MoneyDrain({ leaks, currency, asOf }: { leaks: { total_y
         })()}
       </div>
 
-      {/* One accumulation row per kind: solid to today, faded for the rest of the year. */}
-      <ul className="mt-4 space-y-2.5">
-        {rows.map((r, i) => {
+      {/* One airy stat card per leak kind instead of repetitive monochrome bars. */}
+      <ul className="mt-4 grid gap-2.5 sm:grid-cols-3">
+        {rows.map((r) => {
           const daily = r.yearly / yearLen;
           const gone = Math.round(daily * dayOfYear);
           const eq = EQUIVALENTS[r.kind];
@@ -107,21 +106,20 @@ export default function MoneyDrain({ leaks, currency, asOf }: { leaks: { total_y
           const Icon = KIND_META[r.kind].icon;
           const label = r.kind === "interest" ? (zh ? "利息" : "Interest") : r.kind === "price_up" ? (zh ? "订阅涨价" : "Price rises") : (zh ? "银行手续费" : "Bank fees");
           return (
-            <li key={r.kind} data-testid={`drain-row-${r.kind}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 sm:grid-cols-[150px_minmax(0,1fr)_auto]">
-              <span className="flex items-center gap-1.5 text-[13px]">
-                <span className="size-2 shrink-0 rounded-full" style={{ background: KIND_META[r.kind].color }} aria-hidden="true" />
-                <Icon className="size-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-                {label}
-                <span className="tnum ml-1 whitespace-nowrap text-muted-foreground">{dailyRate(r.yearly, yearLen, currency, zh)}</span>
-              </span>
-              <div className="relative col-span-2 h-1.5 overflow-hidden rounded-full sm:col-span-1" role="img"
-                aria-label={zh ? `${label}：今年已漏 ${money(gone, currency)}，全年约 ${money(r.yearly, currency)}` : `${label}: ${money(gone, currency)} leaked so far, about ${money(r.yearly, currency)} for the year`}>
-                <span className="absolute inset-0 rounded-full opacity-[0.16]" style={{ background: KIND_META[r.kind].color }} />
-                <motion.span className="absolute inset-y-0 left-0 rounded-full" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }}
-                  transition={{ duration: 0.7, delay: 0.1 + i * 0.12, ease: EASE_OUT }}
-                  style={{ width: `${elapsedRatio * 100}%`, transformOrigin: "left", background: KIND_META[r.kind].color }} />
+            <li key={r.kind} data-testid={`drain-row-${r.kind}`}
+              className="rounded-2xl border border-border/70 bg-card/90 p-3.5 shadow-[var(--shadow-card)]"
+              aria-label={zh ? `${label}：今年已漏 ${money(gone, currency)}，全年约 ${money(r.yearly, currency)}` : `${label}: ${money(gone, currency)} leaked so far, about ${money(r.yearly, currency)} for the year`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-[13px] font-medium">
+                  <span className="grid size-7 place-items-center rounded-xl" style={{ background: `color-mix(in oklab, ${KIND_META[r.kind].color} 14%, transparent)`, color: KIND_META[r.kind].color }}>
+                    <Icon className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  {label}
+                </span>
+                <span className="tnum text-xs font-medium text-muted-foreground">{dailyRate(r.yearly, yearLen, currency, zh)}</span>
               </div>
-              <span className="tnum col-start-2 justify-self-start text-[12px] text-muted-foreground sm:col-start-3 sm:justify-self-end">{zh ? eq.zh(units) : eq.en(units)}</span>
+              <p className="figure tnum mt-2.5 text-[24px] leading-none">{money(r.yearly, currency)}<span className="ml-1 font-sans text-xs font-normal tracking-normal text-muted-foreground">{zh ? "/年" : "/yr"}</span></p>
+              <p className="tnum mt-1.5 text-[11.5px] text-muted-foreground">{zh ? eq.zh(units) : eq.en(units)}</p>
             </li>
           );
         })}

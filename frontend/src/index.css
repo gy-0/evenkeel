@@ -4,6 +4,7 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/instrument-sans";
 @import "@fontsource-variable/inter-tight";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -119,7 +120,7 @@
   --sidebar-accent-foreground: #4A84E8;
   --sidebar-border: rgba(15, 23, 42, 0.06);
   --sidebar-ring: rgba(74, 132, 232, 0.5);
-  --font-figure: 'SF Pro Display', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --font-figure: 'Plus Jakarta Sans Variable', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
   --font-num: var(--font-figure);
   --ease-out: cubic-bezier(.32, .72, 0, 1);
   --motion-fast: 140ms;
@@ -153,7 +154,7 @@
   --acc-soft: #EBF3FE;
   --acc-ink: #4A84E8;
   /* The pass: the one gradient card on a screen, luminous periwinkle sky like Ciel 852 */
-  --pass-gradient: radial-gradient(120% 90% at 8% 4%, rgba(255, 255, 255, 0.85) 0%, transparent 48%), linear-gradient(148deg, #F4F8FF 0%, #D4E5FF 38%, #88B8FA 74%, #4D8BF2 100%);
+  --pass-gradient: radial-gradient(92% 78% at 10% 8%, rgba(220, 237, 255, 0.72) 0%, transparent 56%), radial-gradient(84% 72% at 88% 12%, rgba(164, 206, 255, 0.42) 0%, transparent 52%), linear-gradient(142deg, #E2EEFF 0%, #BEDAFF 40%, #7BB0FA 76%, #4583EE 100%);
   --pass-ink: #111827;
   --sky-horizon: radial-gradient(110% 85% at 72% 8%, rgba(120, 174, 252, 0.34) 0%, transparent 56%), radial-gradient(85% 75% at 15% 15%, rgba(255, 255, 255, 0.92) 0%, transparent 54%), linear-gradient(180deg, #E8F2FF 0%, #D9E9FF 42%, #F3F8FF 84%, #FFFFFF 100%);
   --ink-2: #6E7B8F;
@@ -888,8 +889,8 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
     background-image: radial-gradient(color-mix(in oklab, var(--primary) 24%, var(--border)) 1px, transparent 1.2px); background-size: 14px 14px;
     mask-image: radial-gradient(closest-side, #000 35%, transparent 100%); }
 }
-/* Side cards soften text gently while keeping their 3D anodized form and guilloché crisp. */
-.wallet-card > * { opacity: clamp(0, calc(1 - var(--dim, 0) * 1.9), 1); transition: opacity 180ms var(--ease-out); }
+/* Side cards stay recognizable (logo, chip, typography) while softening softly in 3D depth. */
+.wallet-card > * { opacity: clamp(0.62, calc(1 - var(--dim, 0) * 0.38), 1); transition: opacity 180ms var(--ease-out); }
 .wallet-card > .wallet-guilloche { opacity: 0.22; }
 /* A short phone keeps Today to one screen by folding away the strip and the pass's title; both live on Plan and Money. */
 @media (max-width: 639px) { [data-crowd] .today-roomy { display: none; } }

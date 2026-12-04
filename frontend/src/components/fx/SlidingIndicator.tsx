@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
-import { EASE_OUT, moveDuration } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -55,14 +54,18 @@ export default function SlidingIndicator({ active, fit = "box", className, kind 
     const A0 = pos.get(), B0 = A0 + len.get(), A1 = P1, B1 = P1 + S1;
     if (Math.abs(A0 - A1) < 0.5 && Math.abs(B0 - B1) < 0.5) return;
     const forward = A1 > A0;
-    const Am = forward ? A0 + (A1 - A0) * 0.35 : A1;
-    const Bm = forward ? B1 : B0 + (B1 - B0) * 0.35;
-    const opts = { duration: moveDuration(kind), times: [0, 0.6, 1], ease: [EASE_OUT, EASE_OUT] as [typeof EASE_OUT, typeof EASE_OUT] };
+    const isHighlight = kind === "highlight";
+    const leadSpring = isHighlight
+      ? { type: "spring" as const, stiffness: 620, damping: 42, mass: 0.65 }
+      : { type: "spring" as const, stiffness: 520, damping: 36, mass: 0.72 };
+    const trailSpring = isHighlight
+      ? { type: "spring" as const, stiffness: 540, damping: 40, mass: 0.7 }
+      : { type: "spring" as const, stiffness: 430, damping: 34, mass: 0.78 };
     stop();
+    sy.set(1);
     running.current = [
-      animate(pos, [A0, Am, A1], opts),
-      animate(len, [B0 - A0, Bm - Am, B1 - A1], opts),
-      ...(vertical ? [] : [animate(sy, [sy.get(), 0.85, 1], opts)]),
+      animate(pos, A1, forward ? trailSpring : leadSpring),
+      animate(len, S1, forward ? leadSpring : trailSpring),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, reduce]);
