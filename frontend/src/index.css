@@ -978,6 +978,13 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
   --net-amex-bg: #016FD0;
   --net-visa-ink: #1A1F71;
   --net-discover-dot: #F76F20;
+  --orb-c1: #7C5CFF;
+  --orb-c2: #22C3EE;
+  --orb-c3: #2B5BF5;
+  --orb-bg: #FFFFFF;
+}
+.dark {
+  --orb-bg: #111827;
 }
 .cal-head-sky { background: linear-gradient(135deg, rgba(232, 242, 255, 0.68) 0%, rgba(255, 255, 255, 0.85) 100%); }
 .dark .cal-head-sky { background: linear-gradient(135deg, rgba(28, 44, 74, 0.55) 0%, rgba(18, 26, 42, 0.8) 100%); }

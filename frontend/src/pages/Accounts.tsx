@@ -19,6 +19,7 @@ import { useSheetSide } from "@/components/Today";
 import TxnSheet from "@/components/TxnSheet";
 import { morph, sheetEl } from "@/lib/viewTransition";
 import { AnimatePresence, motion } from "motion/react";
+import Tilt from "react-parallax-tilt";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { catName, day, money } from "@/format";
 import { cn } from "@/lib/utils";
@@ -248,7 +249,19 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
   const status = showInstitution ? bankStatus(institution, zh) : null;
   const good = debt ? change < 0 : change > 0;
   return (
-    <button onClick={onOpen} className="surface press group flex h-full w-full flex-col justify-between gap-4 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)]">
+    <Tilt
+      tiltMaxAngleX={6}
+      tiltMaxAngleY={6}
+      perspective={950}
+      glareEnable
+      glareMaxOpacity={0.18}
+      glarePosition="all"
+      glareBorderRadius="24px"
+      scale={1.012}
+      transitionSpeed={450}
+      className="h-full rounded-[24px]"
+    >
+    <button onClick={onOpen} className="surface press group flex h-full w-full flex-col justify-between gap-4 rounded-[24px] p-5 text-left transition-shadow duration-200 hover:shadow-[var(--shadow-raise)]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="md" className="shrink-0 ring-1 ring-border/50" />
@@ -287,6 +300,7 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
         </div>
       )}
     </button>
+    </Tilt>
   );
 }
 

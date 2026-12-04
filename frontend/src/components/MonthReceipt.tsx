@@ -4,6 +4,7 @@ import { BRAND } from "@/brand";
 import { day, money, month } from "@/format";
 import { cn } from "@/lib/utils";
 import { Odometer } from "@/components/motion";
+import Tilt from "react-parallax-tilt";
 
 type Line = { key: string; label: string; cents: number; sign?: "+" | "−" };
 
@@ -33,6 +34,7 @@ export default function MonthReceipt({ m, cur, zh, asOf, leaksYearly }: { m: Mon
   const shortDate = (iso: string) => (zh ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : `${iso.slice(5, 7)}/${iso.slice(8, 10)}`);
 
   return (
+    <Tilt tiltMaxAngleX={5} tiltMaxAngleY={7} perspective={1000} glareEnable glareMaxOpacity={0.12} scale={1.015} transitionSpeed={450}>
     <figure className="receipt-feed" aria-label={L(`Receipt for ${month(m.month, false)}`, `${month(m.month, false)}月结小票`)} data-testid="month-receipt">
       <Printer page={m.month}>
           <header className="text-center">
@@ -71,6 +73,7 @@ export default function MonthReceipt({ m, cur, zh, asOf, leaksYearly }: { m: Mon
           <p className="mt-2 text-center opacity-70">{L("Printed", "打印于")} {day(asOf)}</p>
       </Printer>
     </figure>
+    </Tilt>
   );
 }
 

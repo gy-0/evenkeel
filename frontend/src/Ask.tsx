@@ -17,6 +17,7 @@ import { day, money, pretty, symbol } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang, useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { TextShimmer } from "@/components/fx/TextShimmer";
+import WebGLOrb from "@/components/fx/WebGLOrb";
 
 export type AskAnswer = {
   question: string; intent: string; router: "rules" | "llm"; currency: string; as_of: string;
@@ -188,8 +189,18 @@ export default function Ask({ body, hidden, prefill, endpoint = "/api/ask", onGo
 
       {page && turns.length === 0 && (
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 py-4 text-center">
-          <span className="ai-orb size-10 sm:size-14" aria-hidden="true" />
-          <p className="mt-4 font-display text-[24px] leading-tight tracking-[-0.01em] sm:text-[36px]">{zh ? "关于你的钱，想知道什么？" : "What would you like to know about your money?"}</p>
+          <div className="relative size-36 sm:size-48" aria-hidden="true">
+            <WebGLOrb
+              size={0.94}
+              hoverIntensity={0.45}
+              rotateOnHover
+              followCursor
+              clickPulse
+              glow={1.15}
+              className="size-full"
+            />
+          </div>
+          <p className="mt-2 font-display text-[24px] leading-tight tracking-[-0.01em] sm:text-[36px]">{zh ? "关于你的钱，想知道什么？" : "What would you like to know about your money?"}</p>
           <p className="mt-2 hidden max-w-sm text-sm sm:block text-muted-foreground">{zh ? "能不能买、够不够用、钱去了哪。答案里的每个数字都由程序算出。" : "Whether you can afford it, whether it's enough, where it went. Every number in the answer is calculated, never invented."}</p>
         </div>
       )}

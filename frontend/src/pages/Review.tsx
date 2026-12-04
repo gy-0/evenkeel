@@ -203,22 +203,22 @@ export default function Review({ d, place, onAsk, onAccount, onRecurring, onCate
       </div>}
 
       {pane === "leaks" && <div>
-      {/* Silent leaks */}
+      {/* Silent leaks — Matte Obsidian & Warm Amber diagnostic header (distinct from Today's blue pass) */}
       <section className="surface overflow-hidden rounded-[26px]">
-        <div className="move-atmo-head grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-7">
+        <div className="grid gap-4 bg-ink p-5 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-10 sm:p-7">
           <div className="min-w-0">
-            <h2 className="type-h2">
+            <h2 className="type-h2 text-white">
               {leaks.total_yearly_cents > 0 ? (zh ? "这些钱正在悄悄流走" : "Money slipping through the cracks") : (zh ? "没有发现悄悄流走的钱" : "No silent leaks detected")}
             </h2>
-            <p className="mt-1 max-w-lg text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-1 max-w-lg text-sm leading-relaxed text-white/70">
               {zh ? "高息信用卡利息、订阅涨价和银行手续费。按今天的余额和利率估算。" : "High-APR card interest, subscription price rises and bank fees, estimated at today's balances and rates."}
             </p>
           </div>
           <div className="sm:text-right">
-            <p className="text-[13px] text-muted-foreground">{zh ? "一年大约多花" : "Estimated yearly cost"}</p>
-            <p className="figure mt-1.5 text-[44px] leading-none">{money(leaks.total_yearly_cents, cur)}<span className="ml-1 font-sans text-sm tracking-normal text-muted-foreground">{zh ? "/年" : "/yr"}</span></p>
+            <p className="text-[13px] text-white/65">{zh ? "一年大约多花" : "Estimated yearly cost"}</p>
+            <p className="figure mt-1.5 text-[44px] leading-none text-amber-300">{money(leaks.total_yearly_cents, cur)}<span className="ml-1 font-sans text-sm tracking-normal text-white/60">{zh ? "/年" : "/yr"}</span></p>
             {leaks.yield_yearly_cents > 0 && (
-              <p className="tnum mt-2 text-[12px] text-positive">
+              <p className="tnum mt-2 text-[12px] text-emerald-300">
                 {zh ? `储蓄利息一年能赚回约 ${money(leaks.yield_yearly_cents, cur)}` : `Offset by about ${money(leaks.yield_yearly_cents, cur)}/yr earned in savings interest`}
               </p>
             )}
