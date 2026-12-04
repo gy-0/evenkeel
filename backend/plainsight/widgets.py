@@ -92,6 +92,11 @@ def build(intent: str, res: dict, o: dict, txns: list[dict], ctx: dict | None = 
         if rows:
             out.append({"type": "timeline", "title": "Money coming in", "title_zh": "将要到账的钱", "rows": rows[:6]})
 
+    if intent == "debt" and ctx.get("debts"):
+        rows = [{"label": d["name"], "cents": d["balance_cents"], "highlight": i == 0} for i, d in enumerate(ctx["debts"])]
+        out.append(bars("What you owe, account by account", "各项负债明细", rows,
+                        "Ordered by interest rate, highest first", "按利率从高到低排列"))
+
     if intent == "interest" and (ctx.get("debts") or ctx.get("yields")):
         rows = [{"label": d["name"], "cents": d["yearly_cents"], "highlight": i == 0} for i, d in enumerate(ctx["debts"])]
         rows += [{"label": y["name"], "cents": y["yearly_cents"], "muted": True} for y in ctx.get("yields", [])]

@@ -22,7 +22,7 @@ from .explain import day, money as fmt
 from .money import CATEGORY_NAMES, CATEGORY_NAMES_ZH, SUB_NAMES, SUB_NAMES_ZH, counts_as_flow, is_income, merchant_key, pretty_merchant
 from .safe import safe_for
 
-INTENTS = ("spending", "afford", "health", "credit", "card_match", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
+INTENTS = ("spending", "afford", "health", "credit", "card_match", "debt", "net_worth", "cash", "bills", "subscriptions", "top_categories", "income", "cash_flow", "interest", "cancel", "payday", "deposit_pattern", "help")
 PERIODS = ("this_month", "last_month", "last_30", "last_90", "this_year")
 PERIOD_NAMES = {"this_month": "this month", "last_month": "last month", "last_30": "in the last 30 days", "last_90": "in the last 90 days", "this_year": "this year"}
 
@@ -269,14 +269,17 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "bills"
     elif re.search(r"\b(bills?|due|upcoming|coming up|recurring)\b|账单|待付|接下来.*(付|扣)|(要|该|得|需要)(付|交)|到期|没付|未付|还要交|什么时候(扣|扣款|扣费)", s) and not re.search(r"spen[dt]", s):
         intent = "bills"
-    elif re.search(r"owe.*(before|by|until|this month|next)|what do i owe", s):
+    elif re.search(r"owe.*(before|by|until|this month|next)", s):
         intent = "bills"
     elif re.search(r"credit (score|rating|report|history|health|utili[sz]ation)|\butili[sz]ation\b|(build|improve|raise|boost|fix|hurt|hurting|affect(ing)?)\b.{0,12}\bcredit\b|信用分|信用评分|征信|信用记录|信用(健康|状况)|(额度|信用卡).{0,6}(使用率|用了多少)|使用率|建立信用|养信用|提高信用", s):
         intent = "credit"
     elif re.search(r"\binterest\b|\bapr\b|\bapy\b|利息|利率|(credit card|卡).{0,24}(cost|costing|charge|charging)|cost.{0,16}(interest|卡息)", s) \
             and not re.search(r"compound interest|复利|what is (interest|apr|apy)|什么是(利息|利率)|explain interest", s):
         intent = "interest"
-    elif re.search(r"net worth|worth|assets|debt|owe|净资产|资产|负债|欠|richer or poorer|越来越(有钱|穷)", s):
+    elif re.search(r"\b(debt|debts|liabilities|liability|loans?)\b|what do i owe|how much do i owe|total owed|负债|欠款|欠了多少|欠多少|外债|贷款", s) \
+            and not re.search(r"net worth|净资产", s):
+        intent = "debt"
+    elif re.search(r"net worth|worth|assets|owe|净资产|资产|欠|richer or poorer|越来越(有钱|穷)", s):
         intent = "net_worth"
     elif re.search(r"(which|what) month.{0,20}(most|best|highest)|哪个月.{0,6}(最多|最高)", s) and re.search(r"earn|income|make|挣|赚|收入", s):
         intent = "income"
@@ -1125,6 +1128,45 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             else:
                 res["answer"] = (f"I found {first['count']} deposits from {first['source']}, most recently {m(first['last_amount_cents'])} on {day(date.fromisoformat(first['last_date']))}.{amount_line} "
                                  "Their spacing is irregular, so there is no reliable next date to predict — I would rather say that than invent one.")
+        return res
+
+    if q.intent == "debt":
+        zh = chinese(question)
+        debts = []
+        for a in o.get("accounts", []):
+            if a.get("group") not in ("credit", "loans") or a.get("currency", cur) != cur:
+                continue
+            bal = abs(a.get("balance_cents") or 0)
+            if bal <= 0:
+                continue
+            apr = a.get("apr")
+            yearly = round(bal * apr / 100) if apr else 0
+            debts.append({"name": a["name"], "balance_cents": bal, "apr": apr, "yearly_cents": yearly, "group": a.get("group")})
+        debts.sort(key=lambda d: (-(d["apr"] or 0), -d["balance_cents"]))
+        total = sum(d["balance_cents"] for d in debts)
+        res["headline"] = m(total)
+        res["_ctx"] = {"debts": debts}
+        res["method"] = ([
+            "汇总你所有信用卡和贷款账户的当前欠款余额，按年利率从高到低排列。",
+        ] if zh else [
+            "Total across all credit card and loan balances in your ledger, ordered from highest APR to lowest.",
+        ])
+        if not debts:
+            res["answer"] = "你目前没有信用卡或贷款负债。" if zh else "You currently carry no credit card or loan debt."
+            return res
+        top = debts[0]
+        if zh:
+            parts = [f"{d['name']} {m(d['balance_cents'])}" + (f"（{d['apr']}% APR）" if d["apr"] else "") for d in debts]
+            tip = f"其中 {top['name']} 利率最高（{top['apr']}%），优先还清最省利息。" if top["apr"] and top["apr"] >= 10 else ""
+            res["answer"] = f"你当前总负债 {m(total)}：{'；'.join(parts)}。{tip}"
+            res["facts"] = [{"label": d["name"] + (f"（{d['apr']}%）" if d["apr"] else ""), "value": m(d["balance_cents"])} for d in debts]
+            res["facts"].append({"label": "负债合计", "value": m(total)})
+        else:
+            parts = [f"{d['name']} ({m(d['balance_cents'])}" + (f" at {d['apr']}% APR)" if d["apr"] else ")") for d in debts]
+            tip = f" {top['name']} is the most expensive at {top['apr']}% APR — paying that down first saves the most." if top["apr"] and top["apr"] >= 10 else ""
+            res["answer"] = f"You owe {m(total)} in total: {', '.join(parts)}.{tip}"
+            res["facts"] = [{"label": d["name"] + (f" ({d['apr']}% APR)" if d["apr"] else ""), "value": m(d["balance_cents"])} for d in debts]
+            res["facts"].append({"label": "Total owed", "value": m(total)})
         return res
 
     if q.intent == "interest":

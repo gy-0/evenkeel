@@ -1,6 +1,6 @@
 import { BRAND } from "@/brand";
 import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { bankGroup, morph, paletteEl, pressedBank, searchEl } from "@/lib/viewTransition";
+import { bankGroup, morph, paletteEl, pressedBank } from "@/lib/viewTransition";
 import { Loader2 } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview, type Persona, type PlaidStatus } from "./api";
 import AppShell, { route, type Dest, type MoneyView, type PlanView, type Tab } from "./components/AppShell";
@@ -153,10 +153,7 @@ export default function App() {
   const [openRecurring, setOpenRecurring] = useState<string | null>(null);
   const [askPrefill, setAskPrefill] = useState<{ q: string; n: number } | null>(null);
   const [palette, setPalette] = useState(false);
-  // The search box grows into the palette and the palette shrinks back into it (continuity pattern d).
-  const showPalette = useCallback((open: boolean) => open
-    ? morph(searchEl(), () => setPalette(true), paletteEl, "open")
-    : morph(paletteEl(), () => setPalette(false), searchEl, "close"), []);
+  const showPalette = useCallback((open: boolean) => setPalette(open), []);
   const [member, setMemberState] = useState<Member | null>(null);
   // Session-only worksheet bookmark. Drop it on source/member changes; never keep rows, balances, or drafts.
   const closeScope = JSON.stringify([data?.source.kind, data?.source.persona?.id, data?.member?.id, member?.id]);

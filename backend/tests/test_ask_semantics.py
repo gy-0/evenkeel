@@ -659,3 +659,20 @@ def test_rules_answers_never_carry_unknown_figures(homes, pid):
                 if abs(cents) < 2000:
                     continue  # sub-$20 figures are cop-outs, examples and small real rows; not worth the false positives
                 assert fig in known or fig.lstrip("-−") in known, (q, fig, "traces to nothing in the overview")
+
+
+def test_debt_question_answers_liabilities_not_net_worth(homes):
+    """Asking about debt or what you owe must headline total liabilities, not net worth or upcoming bills."""
+    o = homes["maya"]
+    expected_debt = explain.money(o["net_worth"]["liabilities_cents"], o["currency"])
+    expected_nw = explain.money(o["net_worth"]["net_cents"], o["currency"])
+    for q in ("我负债有多少？", "How much debt do I have?", "What do I owe?", "我欠了多少钱？"):
+        r = ask.answer(q, o, use_llm=False)
+        assert r["intent"] == "debt", (q, r["intent"])
+        assert r["headline"] == expected_debt, (q, r["headline"])
+        assert r["widgets"] and r["widgets"][0]["type"] == "bars"
+    nw = ask.answer("我的净资产怎么构成的？", o, use_llm=False)
+    assert nw["intent"] == "net_worth"
+    assert nw["headline"] == expected_nw
+    bills = ask.answer("What bills do I owe this month?", o, use_llm=False)
+    assert bills["intent"] == "bills"

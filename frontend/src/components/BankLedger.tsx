@@ -115,7 +115,7 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
         carrying cash, assets, debts and the latest transaction. */}
     <section aria-labelledby="net-position" className={"relative flex flex-col lg:grid lg:grid-cols-12 lg:items-stretch lg:gap-6 sm:mb-4 " + (fill ? "max-sm:h-[calc(100svh-var(--today-chrome))]" : "")} data-crowd={crowd === 2 || undefined} data-testid="home-position">
       {/* Left 7 cols on desktop: Atmospheric Sky Bento Stage with giant Net Worth + 3D Bank Wallet */}
-      <div className="flex flex-col lg:col-span-7 lg:bento-stage lg:p-7">
+      <div className="flex flex-col max-sm:min-h-0 max-sm:flex-1 lg:col-span-7 lg:bento-stage lg:p-7">
         <TopMetaBar trailing={<time dateTime={d.as_of}>{day(d.as_of)}</time>}><h1 id="net-position">{c.status === "partial" ? (zh ? "已知净资产" : "Partial net worth") : (zh ? "总净资产" : "Total net worth")}{!unknown && counted > 0 && <span> · {zh ? `${counted} 个账户` : `${counted} ${counted === 1 ? "account" : "accounts"}`}</span>}{!unknown && <span> · {cur}</span>}</h1></TopMetaBar>
         {unknown ? <div className="mt-2"><p className="font-display text-3xl">{zh ? "暂无余额" : "Balances unavailable"}</p>
           <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p></div> :
@@ -166,11 +166,21 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
         </div>}
 
         {!unknown && (nextIn || weekBills.length > 0) && <button type="button" onClick={() => onTab("plan")} data-testid="today-strip"
-          className="today-roomy surface mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[22px] px-5 py-3.5 text-left text-[13px] transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] lg:mt-0">
-          {nextIn ? <span className="min-w-0"><span className="flex items-center gap-2 font-medium"><span className="inline-block size-2 shrink-0 rounded-full bg-[var(--acc)]" aria-hidden="true" /><span className="truncate">{zh ? "下次进账" : "Next income"}</span></span>
-            <span className="mt-0.5 block truncate pl-4 text-xs text-muted-foreground">{day(nextIn.date, nextIn.date.slice(0, 4) !== d.as_of.slice(0, 4))}</span></span> : <span />}
-          {weekBills.length > 0 && <span className="text-right"><span className="block font-medium"><span className="tnum">{weekBills.length}</span> {zh ? "笔账单本周到期" : weekBills.length === 1 ? "bill due this week" : "bills due this week"}</span>
-            <span className="tnum mt-0.5 block text-xs text-muted-foreground">{money(weekBills.reduce((n, b) => n + b.amount_cents, 0), cur, true)}</span></span>}
+          className="today-roomy group mt-3 flex items-center justify-between gap-3 rounded-full border border-border/70 bg-card/90 px-4 py-2.5 text-left text-[13px] shadow-[var(--shadow-card)] backdrop-blur-md transition-all hover:border-[var(--acc)]/40 hover:shadow-[var(--shadow-raise)] lg:mt-0">
+          {nextIn ? <span className="flex min-w-0 items-center gap-2.5">
+            <span className="inline-flex shrink-0 items-center rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              {zh ? "进账" : "Payday"}
+            </span>
+            <span className="truncate font-medium">{day(nextIn.date, nextIn.date.slice(0, 4) !== d.as_of.slice(0, 4))}</span>
+          </span> : <span />}
+          {weekBills.length > 0 && <span className="flex shrink-0 items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+              <span className="tnum">{weekBills.length}</span>
+              {zh ? "笔账单" : weekBills.length === 1 ? "bill" : "bills"}
+            </span>
+            <span className="tnum font-semibold text-foreground">{money(weekBills.reduce((n, b) => n + b.amount_cents, 0), cur, true)}</span>
+            <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--acc)]" aria-hidden="true" />
+          </span>}
         </button>}
       </div>
       {showCurve && <NetWorthDialog open={chartOpen} onOpenChange={setChartOpen} points={series} cur={cur} zh={zh} range={range} onRange={setRange} />}

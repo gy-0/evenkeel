@@ -147,24 +147,19 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
 
       {d.member?.plan !== "plus" && (
         <section aria-label={zh ? `${BRAND} Plus 会员` : `${BRAND} Plus`}
-          className="overflow-hidden rounded-[26px] bg-ink p-5 text-white shadow-[var(--shadow-float)] sm:p-6">
+          className="surface overflow-hidden rounded-[24px] p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-white/15">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                 <Crown className="size-3" aria-hidden="true" />
                 {BRAND} Plus
               </span>
-              <h2 className="mt-2.5 text-lg font-semibold tracking-[-0.02em] text-white">
-                {zh ? "把多行账本升级成你的 24 个月财富导航" : "Turn your ledger into a 24-month financial forecast"}
+              <h2 className="mt-2 text-[17px] font-semibold tracking-[-0.02em]">
+                {zh ? "24 个月现金流预测 · 无限 Ask · 月结归档" : "24-month forecasts · Unlimited Ask · Monthly ZIP"}
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-white/65 sm:text-[13px]">
-                {zh
-                  ? "解锁 24 个月现金流/净资产情景推演、跨行月结完整 ZIP 归档、无限次 Ask 财务顾问与涨价异常提醒。"
-                  : "Unlock 24-month what-if cash & net-worth scenarios, full monthly close ZIP packages, and unlimited Ask advisor."}
-              </p>
             </div>
-            <Button onClick={() => onTab("plan/whatif")} className="shrink-0 rounded-full bg-white text-ink shadow-sm hover:bg-white/90">
-              {zh ? "体验 24 个月预测" : "Explore Plus forecast"} <ArrowRight className="size-4" aria-hidden="true" />
+            <Button onClick={() => onTab("plan/whatif")} className="shrink-0 rounded-full">
+              {zh ? "体验推演" : "Explore Plus"} <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
           </div>
         </section>

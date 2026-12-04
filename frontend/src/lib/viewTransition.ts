@@ -76,9 +76,8 @@ export function morph(from: HTMLElement | null, update: () => void, to: () => HT
 /** The open details panel (TxnSheet marks itself). */
 export const sheetEl = () => document.querySelector<HTMLElement>("[data-vt-sheet]");
 
-/** The open command palette, and whichever search box is on screen (sidebar field on a desktop, header icon on a phone). */
+/** The open command palette. */
 export const paletteEl = () => document.querySelector<HTMLElement>("[data-vt-palette]");
-export const searchEl = () => [...document.querySelectorAll<HTMLElement>("[data-vt-search]")].find((e) => e.getBoundingClientRect().width > 0) ?? null;
 
 // The element the person last pressed (pointer or key), so a jump can start from what was actually used.
 let pressed: Element | null = null;
