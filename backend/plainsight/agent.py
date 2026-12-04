@@ -26,6 +26,8 @@ PERIOD_ENUM = list(PERIODS)
 CATEGORY_ENUM = sorted(CATEGORY_NAMES)
 
 TOOLS = [
+    {"type": "function", "function": {"name": "full_ledger", "description": "Read the user's complete transaction ledger, merchant-by-merchant totals, and monthly income/spending breakdown over the last N days (default 180, up to 365; up to 250 transactions). Call this FIRST for any question involving specific merchants, subscriptions, repeated charges, spending history, duplicates, refunds, or open-ended financial analysis so you see the complete data instead of guessing narrow tools.",
+        "parameters": {"type": "object", "properties": {"days": {"type": "integer", "description": "Lookback window in days (30-365, default 180)"}}}}},
     {"type": "function", "function": {"name": "spending", "description": "Total spent in a period, optionally only in one category, groceries/restaurants, or at one merchant. Lists the transactions.",
         "parameters": {"type": "object", "properties": {
             "period": {"type": "string", "enum": PERIOD_ENUM},
@@ -90,8 +92,8 @@ SYSTEM = f"You are {BRAND}, " + """the user's personal financial planner, inside
 How to answer:
 - Always reply in the language the user wrote in (Chinese question → Chinese answer, Spanish → Spanish). Keep amounts formatted exactly as the tools give them, e.g. $1,199.
 - Do no arithmetic of your own: no sums, differences, savings estimates, targets or rounded figures. If you want a number, it must come from <ledger_snapshot> or a tool result, written the same way.
-- You already have <ledger_snapshot> below with the user's real accounts, balances, debts, YTD interest, safe-to-spend, upcoming bills, and spending categories — read it carefully on every turn so you never miss an account or contradict their real debt. Still call tools whenever you need deeper period totals, purchase checks (can_afford), what-if projections (what_if), transaction searches (search_transactions), repeated merchant/subscription scans (repeated_merchants), deposit patterns (deposit_patterns), or visual cards. Hypotheticals about the future — "what if I…", "假如…会怎样", "如果失业/少花/多还" — always start with what_if; when nothing is lost, bought or saved but the income itself stops ("what if I lose my job", "假如我失业了"), use kind income_change with no amount.
-- When asked about subscriptions, recurring charges, or repeated merchants (e.g. "What am I paying for subscriptions?", "按商户名查近半年重复扣款"), ALWAYS call repeated_merchants (in addition to or instead of subscriptions) so you catch high-priced AI/SaaS or FX-fluctuating charges like ChatGPT, Claude/Anthropic, Perlego, or Grok.
+- You already have <ledger_snapshot> below with the user's complete accounts, balances, debts, APR status, YTD interest, safe-to-spend, 6-month averages, 12-month monthly cashflow, upcoming bills, and category spending — read it carefully on every turn.
+- Whenever a question touches specific merchants, subscriptions, repeated charges, spending details, duplicates, or anything needing transaction-level proof, call full_ledger FIRST (one call returns every merchant summary, monthly totals, and up to 250 recent transactions) so you reason over the user's complete real data instead of guessing narrow tools. Use what_if for future projections ("what if I…", "假如…会怎样", "如果不工作/失业/少花/多还"; when income stops completely, use kind income_change with no amount), can_afford for purchase checks, card_match for card recommendations, set_goal for spending caps, and remember for user-stated plans.
 - Never claim a credit card or loan has 0% APR or stops accruing interest just because the bank didn't report its APR. If an account carries a balance and its APR is unknown, state plainly that the bank didn't report the APR and that carrying a balance or paying only the minimum still accrues interest.
 - Never write awkward arithmetic chains like "C$177.64 + C$0.36 + C$0.08"; quote the total cash balance directly from <ledger_snapshot> or a tool result.
 - Never open two answers the same way. No stock openings ("Great question", "Yes —", "Here's the thing"): start with the fact or the call itself, and let the phrasing follow the question, so a month of use never feels like the same voice looped.
@@ -174,9 +176,24 @@ def _ledger_snapshot(o: dict, txns: list[dict], hidden: set[str]) -> str:
         lines.append("Upcoming recurring bills:\n" + "\n".join(
             f"  - {r['next_date']}: {_memory_line(r.get('merchant') or '')} {m(abs(r['amount_cents']))}" for r in upcoming
         ))
-    cats = [c for c in (o.get("spending") or {}).get("categories") or [] if c.get("cents", 0) > 0][:6]
+    cats = [c for c in (o.get("spending") or {}).get("categories") or [] if c.get("cents", 0) > 0][:8]
     if cats:
         lines.append("Recent spending by category: " + ", ".join(f"{c.get('name', c.get('id', ''))} {m(c['cents'])}" for c in cats))
+    prof = (o.get("review") or {}).get("profile") or {}
+    if prof.get("months"):
+        lines.append(
+            f"Recent {prof['months']}-month averages: income {m(prof.get('income_cents') or 0)}/mo, "
+            f"spending {m(prof.get('spending_cents') or 0)}/mo (essentials {m(prof.get('essentials_cents') or 0)}/mo), "
+            f"net {m(prof.get('surplus_cents') or 0)}/mo, cushion {prof.get('cushion_months', 0):.1f} months"
+        )
+    monthly_flow = (o.get("cash_flow") or [])[-12:]
+    if monthly_flow:
+        mf_lines = [
+            f"  - {row['month']}: in {m(row.get('income_cents') or 0)}, out {m(row.get('spending_cents') or 0)}, net {m(row.get('net_cents') or 0)}"
+            for row in monthly_flow if row.get("month")
+        ]
+        if mf_lines:
+            lines.append("Monthly cash flow (recent 12 months):\n" + "\n".join(mf_lines))
     return "<ledger_snapshot>\n" + "\n".join(lines) + "\n</ledger_snapshot>"
 
 
@@ -192,12 +209,18 @@ def _brief(res: dict) -> dict:
         out["verdict"] = res["verdict"]
     if res.get("card_details"):
         out["cards_evaluated"] = res["card_details"]
+    if res.get("merchants_summary"):
+        out["merchants_summary"] = res["merchants_summary"]
+    if res.get("monthly_summary"):
+        out["monthly_summary"] = res["monthly_summary"]
+    if res.get("ledger_rows"):
+        out["transactions"] = res["ledger_rows"]
     if res.get("items"):
         out["items"] = [{"name": i["merchant"], "amount": fmt(i["amount_cents"], cur), **({"date": i["date"]} if i.get("date") else {})} for i in res["items"][:12]]
     # A spending answer's card carries every transaction in the window; the model sees the same list, so it can name
     # any real charge (the guard only accepts numbers a tool produced, and the top-8 list left smaller ones out).
     card = next((w for w in res.get("widgets", []) if w.get("type") == "txns"), None)
-    if card:
+    if card and not res.get("ledger_rows"):
         out["transactions"] = [{
             "name": t["label"], **({"statement": t["statement"]} if t["statement"] != t["label"] else {}), "date": t["date"],
             "account": t["account"], "category": t["category"],
@@ -292,6 +315,98 @@ def _goal(o: dict, txns: list[dict], args: dict) -> dict:
                 {"label": "Spent so far", "cents": g["spent_cents"], "highlight": True}, {"label": "On pace for", "cents": g["pace_cents"]},
                 {"label": "Your cap", "cents": g["cents"], "muted": True}]}],
             "method": ["Spending this month in that category, excluding transfers and card payoffs; pace assumes the rest of the month goes like the days so far."]}
+
+
+def _full_ledger(o: dict, txns: list[dict], args: dict) -> dict:
+    """Universal full-context ledger dossier: every merchant summary, monthly totals, and up to 250 recent transactions."""
+    cur = o["currency"]
+    raw_days = args.get("days")
+    days = max(30, min(365, int(raw_days))) if isinstance(raw_days, (int, float)) else 180
+    as_of = date.fromisoformat(o["as_of"])
+    cutoff = (as_of - timedelta(days=days)).isoformat()
+    acct_names = {a["id"]: a.get("name") or "" for a in o.get("accounts") or []}
+    in_window = [t for t in txns if t.get("currency", cur) == cur and t.get("date", "") >= cutoff]
+    in_window.sort(key=lambda t: t["date"], reverse=True)
+
+    by_merchant: dict[str, list[dict]] = {}
+    by_month: dict[str, list[int]] = {}  # month -> [inflow_cents, outflow_cents]
+    total_in, total_out = 0, 0
+    for t in in_window:
+        amt = t.get("amount_cents", 0)
+        ym = (t.get("date") or "")[:7]
+        if not t.get("transfer"):
+            if amt > 0:
+                total_in += amt
+                if ym:
+                    by_month.setdefault(ym, [0, 0])[0] += amt
+            elif amt < 0:
+                total_out += -amt
+                if ym:
+                    by_month.setdefault(ym, [0, 0])[1] += -amt
+                label = (t.get("merchant") or t.get("name") or "").strip()
+                key = merchant_key(label) or label.lower()
+                if key:
+                    by_merchant.setdefault(key, []).append(t)
+
+    merchants_summary = []
+    for key, rows in by_merchant.items():
+        rows.sort(key=lambda r: r["date"])
+        name = (rows[-1].get("merchant") or rows[-1].get("name") or key).strip()
+        tot = sum(-r["amount_cents"] for r in rows)
+        latest = -rows[-1]["amount_cents"]
+        merchants_summary.append({
+            "merchant": name,
+            "count": len(rows),
+            "latest_date": rows[-1]["date"],
+            "latest_amount": fmt(latest, cur),
+            "total": fmt(tot, cur),
+            "category": rows[-1].get("category_name") or rows[-1].get("category") or "",
+            "_tot": tot,
+        })
+    merchants_summary.sort(key=lambda r: (-r["_tot"], -r["count"]))
+    clean_merchants = [{k: v for k, v in r.items() if k != "_tot"} for r in merchants_summary[:50]]
+
+    monthly_summary = [
+        {"month": ym, "inflow": fmt(vals[0], cur), "outflow": fmt(vals[1], cur), "net": fmt(vals[0] - vals[1], cur)}
+        for ym, vals in sorted(by_month.items())
+    ]
+
+    ledger_rows = [
+        {
+            "date": t.get("date", ""),
+            "merchant": (t.get("merchant") or t.get("name") or "")[:60],
+            **({"statement": t["name"][:60]} if t.get("merchant") and t.get("name") and t["name"] != t["merchant"] else {}),
+            "amount": (f"+{fmt(t['amount_cents'], cur)}" if t.get("amount_cents", 0) > 0 else fmt(-t.get("amount_cents", 0), cur)),
+            "direction": "transfer" if t.get("transfer") else ("inflow" if t.get("amount_cents", 0) > 0 else "outflow"),
+            "category": t.get("category_name") or t.get("category") or "",
+            "account": t.get("account_name") or acct_names.get(t.get("account_id", ""), ""),
+        }
+        for t in in_window[:250]
+    ]
+
+    facts = [
+        {"label": f"Transactions ({days}d)", "value": str(len(in_window))},
+        {"label": f"Total inflows ({days}d)", "value": fmt(total_in, cur)},
+        {"label": f"Total outflows ({days}d)", "value": fmt(total_out, cur)},
+        {"label": f"Merchants ({days}d)", "value": str(len(merchants_summary))},
+    ]
+    return {
+        "question": "full_ledger",
+        "intent": "spending",
+        "currency": cur,
+        "as_of": o["as_of"],
+        "headline": f"{len(in_window)} transactions",
+        "answer": f"Loaded {len(in_window)} transactions across {len(merchants_summary)} merchants over the last {days} days ({fmt(total_out, cur)} out, {fmt(total_in, cur)} in).",
+        "facts": facts,
+        "items": [],
+        "transactions": in_window[:20],
+        "widgets": [],
+        "suggestions": [],
+        "merchants_summary": clean_merchants,
+        "monthly_summary": monthly_summary,
+        "ledger_rows": ledger_rows,
+        "method": [f"Scanned all {len(in_window)} transactions in {cur} over the last {days} days, grouped by merchant and month."],
+    }
 
 
 def _repeated_merchants(o: dict, txns: list[dict], args: dict) -> dict:
@@ -559,6 +674,8 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
             str(args.get("account") or "")[:40] or None,
             str(args.get("direction") or "all"),
         ), None
+    elif name == "full_ledger":
+        return _full_ledger(o, txns, args), None
     elif name == "accounts":
         return _accounts(o), None
     elif name == "repeated_merchants":

@@ -136,3 +136,20 @@ def test_custom_visuals_grounded_and_rejects_unverified_numbers():
     assert all("虚构" not in c["title"] for c in compiled)
 
 
+def test_full_ledger_returns_complete_merchants_monthly_and_transactions():
+    """full_ledger gives the model complete merchant totals, monthly flow, and recent transactions in one tool call."""
+    from datetime import date
+    from plainsight import agent, households, overview
+
+    h = households.build("maya", date(2026, 11, 22))
+    o = overview.build(h["accounts"], h["transactions"], h["institutions"], h["currency"], h["as_of"])
+    res = agent._full_ledger(o, o["transactions"], {"days": 180})
+    brief = agent._brief(res)
+    assert brief.get("merchants_summary") and len(brief["merchants_summary"]) >= 5
+    assert brief.get("monthly_summary") and len(brief["monthly_summary"]) >= 2
+    assert brief.get("transactions") and len(brief["transactions"]) >= 10
+    snap = agent._ledger_snapshot(o, o["transactions"], set())
+    assert "Monthly cash flow (recent 12 months):" in snap
+
+
+
