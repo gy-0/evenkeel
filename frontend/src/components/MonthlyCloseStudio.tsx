@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Download, FileArchive } from "lucide-react";
+import { ArrowRight, ChevronDown, Download, FileArchive } from "lucide-react";
 import { downloadApiFile, getJson, postJson, type ApiError, type Overview } from "@/api";
 import { Button } from "@/components/ui/button";
 import { track } from "@/analytics";
@@ -121,16 +121,15 @@ export default function MonthlyCloseStudio({ d, period, onPeriod, step, onStep, 
       aria-labelledby="close-title"
       className="surface scroll-mt-20 overflow-hidden"
     >
-      <div className="px-5 pt-5 sm:px-7 sm:pt-7">
-        <h2 id="close-title" className="type-title">
-          {L("Monthly close", "跨行月结")}
-        </h2>
-        <p className="mb-5 mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          {L(
-            "Compare posted activity with your statements. Set aside transfers and pending charges before you file the month.",
-            "用银行对账单核对已入账流水，单独查看转账和待入账款项，再保存本月记录。",
-          )}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
+        <div>
+          <h2 id="close-title" className="text-[19px] font-semibold tracking-[-0.02em]">
+            {L("Monthly close", "跨行月结")}
+          </h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            {L("Review income, spending, and transfers cleanly.", "收支、转账与待入账一目了然。")}
+          </p>
+        </div>
       </div>
       {d.source.kind === "csv" ? (
         <div className="border-t p-5 sm:px-7">
@@ -203,63 +202,66 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
   const reviewCards = book?.rows.filter((r) => !r.filing && (r.bucket === "income" || Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket))) ?? [];
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4 px-5 pb-5 sm:px-7">
-        <label className="grid gap-1.5 text-xs text-muted-foreground">
-          {L("Close month", "对账月份")}
-          <select
-            className="min-h-10 rounded-lg border bg-background px-3 text-base font-medium text-foreground"
-            value={ym}
-            onChange={(e) => {
-              setYm(e.target.value);
-              setBook(null);
-            }}
-          >
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {month(m, false)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className="text-sm text-muted-foreground">
-          {demo ? L("Demo household · sample data", "演示家庭 · 模拟流水") : L("Linked account activity", "已连接账户流水")}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-7">
+        <nav ref={stepNav} className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-[var(--recessed)] p-1 sm:rounded-full" aria-label={L("Close steps", "对账步骤")}>
+          {labels.map((label, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-current={i === step ? "step" : undefined}
+              onClick={() => setStep(i)}
+              className={cn(
+                "flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-medium transition-all sm:gap-1.5 sm:px-3.5 sm:text-[12.5px]",
+                i === step
+                  ? "bg-card text-foreground shadow-xs ring-1 ring-black/5 dark:ring-white/10"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span className="tnum text-[11px] opacity-65" aria-hidden="true">{i + 1}.</span>
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2.5">
+          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="sr-only">{L("Close month", "对账月份")}</span>
+            <select
+              className="h-9 rounded-full border border-border/80 bg-card px-3.5 text-[13px] font-medium text-foreground focus:border-[var(--acc)] focus:outline-none"
+              value={ym}
+              onChange={(e) => {
+                setYm(e.target.value);
+                setBook(null);
+              }}
+            >
+              {months.map((m) => (
+                <option key={m} value={m}>
+                  {month(m, false)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="hidden rounded-full bg-[var(--recessed)] px-2.5 py-1 text-[11.5px] text-muted-foreground sm:inline-flex">
+            {demo ? L("Sample", "示例") : L("Live banks", "真实银行")}
+          </span>
+        </div>
       </div>
       {book?.prior_untouched && book.prior_untouched !== ym && (
-        <p className="border-t px-5 py-3 text-sm text-muted-foreground sm:px-7">
+        <p className="border-t border-border/60 bg-[var(--acc-soft)]/35 px-5 py-2.5 text-[13px] text-muted-foreground sm:px-7">
           {L(
-            `${month(book.prior_untouched, false)} has ended and its ledger has entries that haven't been checked yet.`,
-            `${month(book.prior_untouched, false)}已结束，这个月的流水还没有核对过。`,
+            `${month(book.prior_untouched, false)} hasn’t been reviewed yet.`,
+            `${month(book.prior_untouched, false)}还未复核归档。`,
           )}{" "}
           <button
             type="button"
             onClick={() => setYm(book.prior_untouched!)}
-            className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground"
+            className="font-semibold text-[var(--acc)] hover:underline"
           >
-            {L("Close it now", "现在归档")}
+            {L("Close it now →", "现在归档 →")}
           </button>
         </p>
       )}
-      <nav ref={stepNav} className="flex border-y bg-muted/30 px-2 sm:px-5" aria-label={L("Close steps", "对账步骤")}>
-        {labels.map((label, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-current={i === step ? "step" : undefined}
-            onClick={() => setStep(i)}
-            className={cn(
-              "flex min-h-12 flex-1 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-1 text-xs sm:flex-none sm:gap-2 sm:px-4 sm:text-sm",
-              i === step ? "border-foreground font-semibold" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <span className="tnum text-xs" aria-hidden="true">
-              {i + 1}.
-            </span>
-            {label}
-          </button>
-        ))}
-      </nav>
-      <div className="space-y-5 p-5 sm:p-7">
+      <div className="space-y-5 border-t border-border/60 p-5 sm:p-7">
         {failed ? (
           <div role="alert">
             <p className="mb-3 text-sm">{L("This month’s ledger couldn’t be loaded.", "未能读取这个月的流水。")}</p>
@@ -268,40 +270,44 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
             </Button>
           </div>
         ) : !book || book.month !== ym ? (
-          <p role="status">{L("Reading ledger…", "正在读取流水…")}</p>
+          <p role="status" className="py-6 text-center text-sm text-muted-foreground">{L("Reading ledger…", "正在读取流水…")}</p>
         ) : step === 0 ? (
           <>
             <Coverage book={book} />
-            {book.currencies.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                {L(
-                  "Transfers and card settlements appear in posted totals, but do not count as income or spending. Currencies are never combined.",
-                  "转账与信用卡还款计入已入账合计，但不算作收入或开支。各币种分别核算。",
-                )}
-              </p>
-            )}
             {book.currencies.map((c) => (
               <CurrencySheet key={c.currency} c={c} rows={book.rows.filter((r) => r.currency === c.currency)} />
             ))}
-            <AssetMovement book={book} />
-            <StatementCheck d={d} month={ym} />
+            <div className="space-y-2.5">
+              <AssetMovement book={book} />
+              <details className="group/stmt rounded-2xl border border-border/70 bg-card/70">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[13.5px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
+                  <span>{L("Compare with bank statement balance", "核对银行账单期末余额")}</span>
+                  <ChevronDown className="size-4 text-muted-foreground transition-transform group-open/stmt:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="border-t border-border/60 px-4 pb-4 pt-3">
+                  <StatementCheck d={d} month={ym} />
+                </div>
+              </details>
+            </div>
             {!book.rows.length && (
-              <p className="text-sm">
+              <p className="text-sm text-muted-foreground">
                 {L(
-                  "No entries for this month in the available ledger. Check another month or compare with your bank statement.",
-                  "当前可见流水中没有这个月的记录。请选择其他月份，或对照银行账单。",
+                  "No entries for this month in the available ledger.",
+                  "当前可见流水中没有这个月的记录。",
                 )}
               </p>
             )}
-            <Button onClick={() => advance(queue.length ? 1 : 2)}>
-              {queue.length
-                ? L(
-                    queue.length === 1 ? "Review 1 flagged entry" : `Review ${queue.length} flagged entries`,
-                    `复核 ${queue.length} 笔待查流水`,
-                  )
-                : L("View export options", "查看导出选项")}{" "}
-              <ArrowRight />
-            </Button>
+            <div className="pt-1">
+              <Button className="rounded-full px-5" onClick={() => advance(queue.length ? 1 : 2)}>
+                {queue.length
+                  ? L(
+                      queue.length === 1 ? "Review 1 flagged entry" : `Review ${queue.length} flagged entries`,
+                      `复核 ${queue.length} 笔待查流水`,
+                    )
+                  : L("View export options", "查看导出选项")}{" "}
+                <ArrowRight />
+              </Button>
+            </div>
           </>
         ) : step === 1 ? (
           <div className="space-y-5">
@@ -384,158 +390,131 @@ function AssetMovement({ book }: { book: Close }) {
       <dd className="text-sm">{signed && cents > 0 ? "+" : ""}{money(cents, currency, true)}</dd>
     </div>
   );
+  const summaryLine = rows
+    .map((r) => `${r.currency} · ${r.accounts === 1 ? L("1 acct", "1 账户") : L(`${r.accounts} accts`, `${r.accounts} 个账户`)} · ${(r.assets_net_cents > 0 ? "+" : "") + money(r.assets_net_cents, r.currency, true)}`)
+    .join(" / ");
   return (
-    <section data-testid="asset-movement" className="space-y-4">
-      <div>
-        <h3 className="font-semibold">{L("How your assets and debts moved", "资产与欠款的变动")}</h3>
+    <details data-testid="asset-movement" className="group/assets rounded-2xl border border-border/70 bg-card/70">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[13.5px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <span>{L("How your assets and debts moved", "资产与欠款的变动")}</span>
+          <span className="tnum text-[12px] font-normal text-muted-foreground">{summaryLine}</span>
+        </div>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open/assets:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="space-y-4 border-t border-border/60 px-4 pb-4 pt-3.5">
         <p className="text-xs leading-relaxed text-muted-foreground">
           {L(
-            "Balances are reconstructed by replaying visible entries backwards from what the bank last reported — estimates, never statement values.",
-            "余额由可见流水自银行最后报告的余额向前回放重建——只是估算，绝非对账单数字。",
+            "Reconstructed from visible entries — estimates, never statement values.",
+            "由可见流水向前回放估算——只是估算，绝非对账单数字。",
           )}
         </p>
-      </div>
-      {rows.map((r) => (
-        <div key={r.currency} className="rounded-lg border border-foreground/10 p-4">
-          <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
-            <span>{r.currency}</span>
-            <span className="font-normal text-muted-foreground">
-              {r.accounts === 1 ? L("1 account", "1 个账户") : L(`${r.accounts} accounts`, `${r.accounts} 个账户`)}
-            </span>
-            {r.partial && (
-              <span className="text-xs text-[var(--warning)]">
-                {L("partial: some accounts have no transaction evidence", "不完整：部分账户无流水佐证")}
+        {rows.map((r) => (
+          <div key={r.currency} className="rounded-xl border border-border/60 bg-[var(--recessed)]/35 p-4">
+            <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
+              <span>{r.currency}</span>
+              <span className="font-normal text-muted-foreground">
+                {r.accounts === 1 ? L("1 account", "1 个账户") : L(`${r.accounts} accounts`, `${r.accounts} 个账户`)}
               </span>
-            )}
-          </p>
-          <dl>
-            {line("Cash and investments at month start", "月初现金与投资", r.assets_open_cents, r.currency)}
-            {line("Cash and investments at month end", "月末现金与投资", r.assets_close_cents, r.currency)}
-            {line("Net change in assets", "资产净变化", r.assets_net_cents, r.currency, true, true)}
-            {line("Owed at month start", "月初欠款", r.debt_open_cents, r.currency)}
-            {line("Owed at month end", "月末欠款", r.debt_close_cents, r.currency)}
-            {line("Net change in what is owed", "欠款净变化", r.debt_net_cents, r.currency, true, true)}
-            {line("Posted income minus spending", "已入账收入减支出", r.posted_net_cents, r.currency, false, true)}
-            {line("Unexplained difference", "未解释差额", r.residual_cents, r.currency, true, true)}
-          </dl>
-          {!!r.items?.length && (
-            <div className="mt-3 border-t border-foreground/10 pt-3">
-              <p className="mb-1 text-xs font-medium">{L("Account by account", "逐账户")}</p>
-              <ul className="divide-y divide-foreground/5">
-                {r.items.map((m, i) => {
-                  const entriesMovementCents = m.owes ? -m.entries_cents : m.entries_cents;
-                  const part = (en: string, zh: string, cents: number) => (
-                    <div key={en} className="flex items-baseline justify-between gap-3">
-                      <dt className="min-w-0 flex-1 leading-snug">{L(en, zh)}</dt>
-                      <dd className="shrink-0">{(cents > 0 ? "+" : "") + money(cents, r.currency, true)}</dd>
-                    </div>
-                  );
-                  return (
-                    <li key={i} className="py-2 tabular-nums">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-[13px] font-medium">
-                          {m.name}
-                        </span>
-                        <span className="text-[13px] font-semibold">
-                          {m.net_cents === 0 ? "—" : (m.net_cents > 0 ? "+" : "") + money(m.net_cents, r.currency, true)}
-                        </span>
+              {r.partial && (
+                <span className="text-xs text-[var(--warning)]">
+                  {L("partial: some accounts have no transaction evidence", "不完整：部分账户无流水佐证")}
+                </span>
+              )}
+            </p>
+            <dl>
+              {line("Cash and investments at month start", "月初现金与投资", r.assets_open_cents, r.currency)}
+              {line("Cash and investments at month end", "月末现金与投资", r.assets_close_cents, r.currency)}
+              {line("Net change in assets", "资产净变化", r.assets_net_cents, r.currency, true, true)}
+              {line("Owed at month start", "月初欠款", r.debt_open_cents, r.currency)}
+              {line("Owed at month end", "月末欠款", r.debt_close_cents, r.currency)}
+              {line("Net change in what is owed", "欠款净变化", r.debt_net_cents, r.currency, true, true)}
+              {line("Posted income minus spending", "已入账收入减支出", r.posted_net_cents, r.currency, false, true)}
+              {line("Unexplained difference", "未解释差额", r.residual_cents, r.currency, true, true)}
+            </dl>
+            {!!r.items?.length && (
+              <div className="mt-3 border-t border-foreground/10 pt-3">
+                <p className="mb-1 text-xs font-medium">{L("Account by account", "逐账户")}</p>
+                <ul className="divide-y divide-foreground/5">
+                  {r.items.map((m, i) => {
+                    const entriesMovementCents = m.owes ? -m.entries_cents : m.entries_cents;
+                    const part = (en: string, zh: string, cents: number) => (
+                      <div key={en} className="flex items-baseline justify-between gap-3">
+                        <dt className="min-w-0 flex-1 leading-snug">{L(en, zh)}</dt>
+                        <dd className="shrink-0">{(cents > 0 ? "+" : "") + money(cents, r.currency, true)}</dd>
                       </div>
-                      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
-                        <span className="truncate">
-                          {money(m.open_cents, r.currency, true)} → {money(m.close_cents, r.currency, true)}
-                        </span>
-                        {!m.has_entries && (
-                          <span className="shrink-0 text-[var(--warning)]">{L("no ledger evidence", "无流水佐证")}</span>
+                    );
+                    return (
+                      <li key={i} className="py-2 tabular-nums">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-[13px] font-medium">{m.name}</span>
+                          <span className="text-[13px] font-semibold">
+                            {m.net_cents === 0 ? "—" : (m.net_cents > 0 ? "+" : "") + money(m.net_cents, r.currency, true)}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+                          <span className="truncate">
+                            {money(m.open_cents, r.currency, true)} → {money(m.close_cents, r.currency, true)}
+                          </span>
+                          {!m.has_entries && (
+                            <span className="shrink-0 text-[var(--warning)]">{L("no ledger evidence", "无流水佐证")}</span>
+                          )}
+                        </div>
+                        {Number.isFinite(m.entries_cents) && Number.isFinite(m.unexplained_cents) && (
+                          <dl className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+                            {part("Explained by posted entries", "由已入账流水解释", entriesMovementCents)}
+                            {part("Unexplained difference", "未解释差额", m.unexplained_cents)}
+                          </dl>
                         )}
-                      </div>
-                      {Number.isFinite(m.entries_cents) && Number.isFinite(m.unexplained_cents) && (
-                        <dl className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
-                          {part("Explained by posted entries", "由已入账流水解释", entriesMovementCents)}
-                          {part("Unexplained difference", "未解释差额", m.unexplained_cents)}
-                        </dl>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                {L(
-                  "Posted entries include transfers and card settlements that moved this account's balance. For what you owe, positive movement means the debt grew and negative movement means it shrank. The two breakdown rows add to the account's net change.",
-                  "这里的已入账流水包括真正改变该账户余额的转账与信用卡还款。欠款账户中，正值表示欠款增加，负值表示欠款减少。两行分解相加等于该账户的净变化。",
-                )}
-              </p>
-            </div>
-          )}
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            {L(
-              "The unexplained difference is interest, dividends, market movement, fees, or entries missing from this ledger. A large difference is a reason to look closer, not proof of an error.",
-              "未解释差额来自利息、分红、市值波动、手续费或未进账本的流水。差额偏大是进一步核对的信号，并不代表一定有错。",
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                  {L(
+                    "Posted entries include transfers and card settlements that moved this account's balance.",
+                    "这里的已入账流水包括改变该账户余额的转账与信用卡还款。",
+                  )}
+                </p>
+              </div>
             )}
-          </p>
-        </div>
-      ))}
-    </section>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 
 function Coverage({ book }: { book: Close }) {
   const { L } = useLang(),
     c = book.coverage;
+  const warnings: string[] = [];
+  if (c.syncing) warnings.push(L("Bank history still syncing", "银行流水仍在同步"));
+  if (c.truncated) warnings.push(L("History truncated", "部分历史超出范围"));
+  if (c.undated_count > 0) warnings.push(L(`${c.undated_count} undated`, `${c.undated_count} 笔日期不明`));
+  if (c.possible_overlap_banks?.length) warnings.push(L(`Check the logins for ${c.possible_overlap_banks.join(", ")}`, `请核对 ${c.possible_overlap_banks.join("、")} 的登录连接`));
+  if (c.stale_banks.length) warnings.push(L(`Not refreshed: ${c.stale_banks.join(", ")}`, `尚未更新：${c.stale_banks.join("、")}`));
+  if (c.missing_banks.length) warnings.push(L(`Unavailable: ${c.missing_banks.join(", ")}`, `未读取：${c.missing_banks.join("、")}`));
+  if (c.excluded_count > 0) warnings.push(L(`${c.excluded_count} excluded`, `${c.excluded_count} 笔未计入`));
+
   return (
-    <div className="text-sm leading-relaxed">
-      <h3 className="mb-1 font-semibold">{L("Ledger coverage", "流水覆盖范围")}</h3>
-      {book.period_state === "month_to_date" && <p>{L("Month to date", "本月至今")} · {day(book.as_of ?? null)}. {L("More transactions may still post.", "月底前仍可能有新交易入账。")}</p>}
-      <p className="text-muted-foreground">
-        {L("Available records", "可见记录")} · {day(c.first_date)} — {day(c.last_date)}
-        {c.history_days != null && L(` · ${c.history_days}-day history window`, ` · 可查近 ${c.history_days} 天`)}
-      </p>
-      <p className="text-muted-foreground">
-        {L(
-          "Coverage reflects visible transactions, not verified opening or closing balances.",
-          "仅反映当前可见的交易，并未核实银行对账单的期初或期末余额。",
-        )}
-      </p>
+    <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+      {book.period_state === "month_to_date" && (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--acc-soft)] px-2.5 py-0.5 font-medium text-[var(--acc)]">
+          {L("Month to date", "本月至今")} · {day(book.as_of ?? null)}
+        </span>
+      )}
+      <span className="rounded-full bg-[var(--recessed)] px-2.5 py-0.5">
+        {L("Records", "可见")} {day(c.first_date)} – {day(c.last_date)}
+      </span>
       {book.rows.some((r) => r.row_source === "member_sandbox") && (
-        <p>{L("Includes sandbox bank records.", "含银行沙盒模拟记录。")}</p>
+        <span className="rounded-full bg-amber-500/12 px-2.5 py-0.5 font-medium text-amber-700 dark:text-amber-300">
+          {L("Sandbox records", "含沙盒模拟")}
+        </span>
       )}
-      {c.undated_count > 0 && (
-        <p>
-          {L(
-            `Across the available history, ${c.undated_count} entries have no usable date and cannot be assigned to a month.`,
-            `可见历史中有 ${c.undated_count} 笔日期不明，无法归入任何月份。`,
-          )}
-        </p>
-      )}
-      {c.truncated && (
-        <p>
-          {L(
-            "Some ledger rows fall outside the available history. Totals may be incomplete.",
-            "部分流水不在可见历史范围内，合计可能不完整。",
-          )}
-        </p>
-      )}
-      {c.syncing && <p>{L("Bank history is still syncing.", "银行历史记录仍在同步。")}</p>}
-      {!!c.possible_overlap_banks?.length && (
-        <p>
-          {L(
-            `Check the logins for ${c.possible_overlap_banks.join(", ")}. An account may be counted twice in these totals.`,
-            `请核对 ${c.possible_overlap_banks.join("、")} 的登录连接。这些合计可能重复计入同一个账户。`,
-          )}
-        </p>
-      )}
-      {!!c.stale_banks.length && (
-        <p>
-          {L("Not refreshed: ", "尚未更新：")}
-          {c.stale_banks.join(", ")}
-        </p>
-      )}
-      {!!c.missing_banks.length && (
-        <p>
-          {L("Unavailable: ", "未能读取：")}
-          {c.missing_banks.join(", ")}
-        </p>
-      )}
-      {c.excluded_count > 0 && <p>{L(`Excluded from totals: ${c.excluded_count}.`, `有 ${c.excluded_count} 笔未计入合计。`)}</p>}
+      {warnings.map((w) => (
+        <span key={w} className="rounded-full bg-amber-500/12 px-2.5 py-0.5 font-medium text-amber-700 dark:text-amber-300">{w}</span>
+      ))}
     </div>
   );
 }
@@ -592,8 +571,9 @@ function CategoryBreakdown({ rows, currency }: { rows: Entry[]; currency: string
 
 function CurrencySheet({ c, rows = [] }: { c: CurrencyBook; rows?: Entry[] }) {
   const { L } = useLang();
+  const netCents = c.income_cents - c.spend_cents;
   const line = (label: string, incoming: number | null, outgoing: number | null, bold = false) => (
-    <tr className={cn("border-b last:border-0", bold && "font-semibold")} key={label}>
+    <tr className={cn("border-b border-border/60 last:border-0", bold && "font-semibold")} key={label}>
       <th scope="row" className={cn("py-2 text-left font-normal", bold && "font-semibold")}>
         {label}
       </th>
@@ -605,32 +585,74 @@ function CurrencySheet({ c, rows = [] }: { c: CurrencyBook; rows?: Entry[] }) {
     </tr>
   );
   return (
-    <div>
-    <table className="w-full text-sm">
-      <caption className="border-b pb-2 text-left">
-        <strong className="text-lg">{c.currency}</strong>
-        <span className="ml-3 text-xs text-muted-foreground">
-          {L(`${c.posted_count} posted · ${c.pending_count} pending`, `已入账 ${c.posted_count} 笔 · 待入账 ${c.pending_count} 笔`)}
-        </span>
-      </caption>
-      <thead>
-        <tr className="text-xs text-muted-foreground">
-          <th className="py-2 text-left font-normal">{L("Ledger line", "流水类别")}</th>
-          <th className="text-right font-normal">{L("Money in", "入账")}</th>
-          <th className="text-right font-normal">{L("Money out", "出账")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {line(L("Income and spending", "收入与开支"), c.income_cents, c.spend_cents)}
-        {line(L("Other activity", "其他收支"), c.other_in_cents, c.unclassified_out_cents)}
-        {line(L("Transfers", "账户转账"), c.transfer_in_cents, c.transfer_out_cents)}
-        {line(L("Card settlements", "信用卡还款"), c.card_payment_in_cents, c.card_payment_out_cents)}
-        {line(L("All posted activity", "已入账合计"), c.posted_in_cents, c.posted_out_cents, true)}
-        {(c.confirmed_income_cents || c.confirmed_spend_cents) ? line(L("Of which you confirmed", "其中您已确认"), c.confirmed_income_cents ?? 0, c.confirmed_spend_cents ?? 0) : null}
-        {line(L("Pending · not in total", "待入账 · 未计入合计"), c.pending_in_cents, c.pending_out_cents)}
-      </tbody>
-    </table>
-    <CategoryBreakdown rows={rows} currency={c.currency} />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <strong className="text-[16px] font-semibold tracking-[-0.01em]">{c.currency}</strong>
+          <span className="rounded-full bg-[var(--recessed)] px-2.5 py-0.5 text-[11.5px] text-muted-foreground">
+            {L(`${c.posted_count} posted · ${c.pending_count} pending`, `已入账 ${c.posted_count} 笔 · 待入账 ${c.pending_count} 笔`)}
+          </span>
+        </div>
+        {(c.transfer_in_cents > 0 || c.transfer_out_cents > 0 || c.card_payment_out_cents > 0) && (
+          <span className="text-[11.5px] text-muted-foreground">
+            {L("Transfers & card payments kept separate", "转账与信用卡还款已自动隔离")}
+          </span>
+        )}
+      </div>
+
+      {/* 3 calm semantic-color KPI cards */}
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-b from-emerald-500/[0.05] to-transparent px-4 py-3.5">
+          <dt className="text-[12px] font-medium text-emerald-700 dark:text-emerald-300">{L("Income", "收入")}</dt>
+          <dd className="figure tnum mt-1.5 text-[24px] leading-none text-foreground">
+            {money(c.income_cents, c.currency, true)}
+          </dd>
+        </div>
+        <div className="rounded-2xl border border-border/70 bg-[var(--recessed)]/45 px-4 py-3.5">
+          <dt className="text-[12px] font-medium text-muted-foreground">{L("Spending", "开支")}</dt>
+          <dd className="figure tnum mt-1.5 text-[24px] leading-none text-foreground">
+            {money(c.spend_cents, c.currency, true)}
+          </dd>
+        </div>
+        <div className={cn(
+          "rounded-2xl border px-4 py-3.5",
+          netCents >= 0
+            ? "border-[var(--acc)]/20 bg-gradient-to-b from-[var(--acc)]/[0.05] to-transparent"
+            : "border-rose-500/20 bg-gradient-to-b from-rose-500/[0.05] to-transparent",
+        )}>
+          <dt className="text-[12px] font-medium text-muted-foreground">{L("Net", "净结余")}</dt>
+          <dd className={cn(
+            "figure tnum mt-1.5 text-[24px] leading-none",
+            netCents >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400",
+          )}>
+            {netCents > 0 ? "+" : ""}{money(netCents, c.currency, true)}
+          </dd>
+        </div>
+      </dl>
+
+      <CategoryBreakdown rows={rows} currency={c.currency} />
+
+      {/* Clean, minimalist ledger summary table (non-zero & key lines only, airy spacing) */}
+      <div className="rounded-2xl border border-border/60 bg-card/60 px-4 py-2.5">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr className="border-b border-border/60 text-[11.5px] text-muted-foreground">
+              <th className="py-2 text-left font-medium">{L("Ledger line", "流水类别")}</th>
+              <th className="py-2 text-right font-medium">{L("Money in", "入账")}</th>
+              <th className="py-2 text-right font-medium">{L("Money out", "出账")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {line(L("Income and spending", "收入与开支"), c.income_cents, c.spend_cents)}
+            {(c.other_in_cents > 0 || c.unclassified_out_cents > 0) && line(L("Other activity", "其他收支"), c.other_in_cents, c.unclassified_out_cents)}
+            {(c.transfer_in_cents > 0 || c.transfer_out_cents > 0) && line(L("Transfers", "账户转账"), c.transfer_in_cents, c.transfer_out_cents)}
+            {(c.card_payment_in_cents > 0 || c.card_payment_out_cents > 0) && line(L("Card settlements", "信用卡还款"), c.card_payment_in_cents, c.card_payment_out_cents)}
+            {line(L("All posted activity", "已入账合计"), c.posted_in_cents, c.posted_out_cents, true)}
+            {(c.confirmed_income_cents || c.confirmed_spend_cents) ? line(L("Of which you confirmed", "其中您已确认"), c.confirmed_income_cents ?? 0, c.confirmed_spend_cents ?? 0) : null}
+            {(c.pending_in_cents > 0 || c.pending_out_cents > 0) && line(L("Pending · not in total", "待入账 · 未计入合计"), c.pending_in_cents, c.pending_out_cents)}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
