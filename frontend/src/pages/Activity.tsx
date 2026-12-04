@@ -9,7 +9,7 @@ import FlowCompare from "@/components/FlowCompare";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import CategoryIcon from "@/components/CategoryIcon";
-import AccountBadge from "@/components/AccountBadge";
+import AccountBadge, { NetworkMark } from "@/components/AccountBadge";
 import SpendCalendar from "@/components/SpendCalendar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -192,37 +192,78 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
     return { spent, earned, net };
   }, [rows, d, netCur]);
 
-  const triggerCls = "h-9 w-full min-w-0 rounded-xl border-transparent bg-[var(--recessed)]/85 px-3 text-xs font-medium shadow-none ring-1 ring-border/60 transition-all hover:bg-card hover:ring-[var(--acc)]/35 focus:ring-2 focus:ring-[var(--acc)]/40";
+  const triggerCls = (active: boolean) => cn(
+    "h-9 w-full min-w-0 rounded-xl border-transparent px-3 text-xs font-medium shadow-none ring-1 transition-all focus:ring-2 focus:ring-[var(--acc)]/40",
+    active
+      ? "bg-[var(--acc-soft)] text-[var(--acc)] ring-[var(--acc)]/35 hover:bg-[var(--acc-soft)]"
+      : "bg-[var(--recessed)]/85 text-foreground/85 ring-border/60 hover:bg-card hover:ring-[var(--acc)]/35",
+  );
   const selBank = (
     <Select value={bank} onValueChange={v => {
       setBank(v); setLimit(60);
       if (v !== ALL && sources.get(acct)?.bank?.id !== v) setAcct(ALL);
     }}>
-      <SelectTrigger className={triggerCls} aria-label={L("Institution", "金融机构")}><SelectValue /></SelectTrigger>
-      <SelectContent><SelectItem value={ALL}>{L("All institutions", "全部机构")}</SelectItem>{Array.from(new Map(d.institutions.map(i => [i.id, i])).values()).map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}</SelectContent>
+      <SelectTrigger className={triggerCls(bank !== ALL)} aria-label={L("Institution", "金融机构")}><SelectValue /></SelectTrigger>
+      <SelectContent className="rounded-2xl border-white/80 bg-card/95 p-1 shadow-[var(--shadow-float)] backdrop-blur-xl">
+        <SelectItem value={ALL} className="rounded-xl">{L("All institutions", "全部机构")}</SelectItem>
+        {Array.from(new Map(d.institutions.map(i => [i.id, i])).values()).map(i => (
+          <SelectItem key={i.id} value={i.id} className="rounded-xl">
+            <span className="inline-flex items-center gap-2">
+              <MerchantLogo name={i.name} logo={i.logo} size="sm" className="size-4.5" />
+              <span>{i.name}</span>
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
     </Select>
   );
   const selCat = (
         <Select value={cat} onValueChange={(v) => { setCat(v); setLimit(60); }}>
-          <SelectTrigger className={triggerCls} aria-label={L("Category", "类别")}><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>{L("All categories", "全部类别")}</SelectItem>{cats.map((c) => <SelectItem key={c} value={c}>{catName(c, zh)}</SelectItem>)}</SelectContent>
+          <SelectTrigger className={triggerCls(cat !== ALL)} aria-label={L("Category", "类别")}><SelectValue /></SelectTrigger>
+          <SelectContent className="rounded-2xl border-white/80 bg-card/95 p-1 shadow-[var(--shadow-float)] backdrop-blur-xl">
+            <SelectItem value={ALL} className="rounded-xl">{L("All categories", "全部类别")}</SelectItem>
+            {cats.map((c) => (
+              <SelectItem key={c} value={c} className="rounded-xl">
+                <span className="inline-flex items-center gap-2">
+                  <CategoryIcon category={c} className="size-3.5 text-muted-foreground" />
+                  <span>{catName(c, zh)}</span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
   );
   const selAcct = (
         <Select value={acct} onValueChange={(v) => { setAcct(v); setLimit(60); }}>
-          <SelectTrigger className={triggerCls} aria-label={L("Account", "账户")}><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>{L("All accounts", "全部账户")}</SelectItem>{d.accounts.filter(a => bank === ALL || sources.get(a.id)?.bank?.id === bank).map((a) => <SelectItem key={a.id} value={a.id}>{sources.get(a.id)?.label}</SelectItem>)}</SelectContent>
+          <SelectTrigger className={triggerCls(acct !== ALL)} aria-label={L("Account", "账户")}><SelectValue /></SelectTrigger>
+          <SelectContent className="rounded-2xl border-white/80 bg-card/95 p-1 shadow-[var(--shadow-float)] backdrop-blur-xl">
+            <SelectItem value={ALL} className="rounded-xl">{L("All accounts", "全部账户")}</SelectItem>
+            {d.accounts.filter(a => bank === ALL || sources.get(a.id)?.bank?.id === bank).map((a) => {
+              const s = `${sources.get(a.id)?.bank?.name ?? ""} ${a.name}`.toLowerCase();
+              const net = s.includes("amex") || s.includes("american express") || s.includes("blue cash") ? "amex"
+                : s.includes("mastercard") || s.includes("citi") ? "mastercard"
+                : s.includes("visa") || s.includes("sapphire") || a.group === "credit" ? "visa" : "bank";
+              return (
+                <SelectItem key={a.id} value={a.id} className="rounded-xl">
+                  <span className="inline-flex items-center gap-2">
+                    <NetworkMark network={net} className="h-4 w-6.5 rounded-[4px]" />
+                    <span className="truncate">{sources.get(a.id)?.label}</span>
+                  </span>
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
         </Select>
   );
   const selTf = (
         <Select value={tf} onValueChange={(v) => { setTf(v as TimeFilter); setLimit(60); }}>
-          <SelectTrigger className={triggerCls} aria-label={L("Timeframe", "时间范围")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{L("All dates", "全部时间")}</SelectItem>
-            <SelectItem value="this_month">{L("This month", "本月")}</SelectItem>
-            <SelectItem value="last_month">{L("Last month", "上个月")}</SelectItem>
-            <SelectItem value="last_90">{L("Last 90 days", "最近 90 天")}</SelectItem>
-            {monthOptions.map(m => <SelectItem key={m} value={m}>{month(m, false)}</SelectItem>)}
+          <SelectTrigger className={triggerCls(tf !== "all")} aria-label={L("Timeframe", "时间范围")}><SelectValue /></SelectTrigger>
+          <SelectContent className="rounded-2xl border-white/80 bg-card/95 p-1 shadow-[var(--shadow-float)] backdrop-blur-xl">
+            <SelectItem value="all" className="rounded-xl">{L("All dates", "全部时间")}</SelectItem>
+            <SelectItem value="this_month" className="rounded-xl">{L("This month", "本月")}</SelectItem>
+            <SelectItem value="last_month" className="rounded-xl">{L("Last month", "上个月")}</SelectItem>
+            <SelectItem value="last_90" className="rounded-xl">{L("Last 90 days", "最近 90 天")}</SelectItem>
+            {monthOptions.map(m => <SelectItem key={m} value={m} className="rounded-xl">{month(m, false)}</SelectItem>)}
           </SelectContent>
         </Select>
   );

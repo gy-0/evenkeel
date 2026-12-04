@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import confetti from "canvas-confetti";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
-import { Check, Flag, Flame, RotateCcw, Sparkles } from "lucide-react";
+import { Award, Check, Flag, Flame, RotateCcw, Sparkles } from "lucide-react";
 import AccountBadge from "@/components/AccountBadge";
 import { day, money } from "@/format";
 import { cn } from "@/lib/utils";
@@ -15,27 +15,67 @@ export type ReviewCardItem = {
   account_name: string;
   institution: string;
   bucketLabel: string;
+  bucket?: string;
+  filing_ref?: string;
   reason?: string;
 };
 
+/** Subtle synthesized tactile click via Web Audio — zero external assets, respects reduced motion. */
+function playTick(kind: "confirm" | "flag" | "clear") {
+  try {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = kind === "clear" ? "triangle" : "sine";
+    const now = ctx.currentTime;
+    if (kind === "confirm") {
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(780, now + 0.065);
+    } else if (kind === "flag") {
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.08);
+    } else {
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.08);
+      osc.frequency.setValueAtTime(783.99, now + 0.16);
+    }
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (kind === "clear" ? 0.28 : 0.09));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + (kind === "clear" ? 0.3 : 0.1));
+    setTimeout(() => void ctx.close().catch(() => {}), 350);
+  } catch { /* ignore audio autoplay blocks */ }
+}
+
 /**
- * Gamified 3D swipe-card deck for clearing monthly close exceptions ("待确认"):
- * drag right (or press →) to confirm, drag left (or press ←) to flag, with spring tilt,
- * live stamp feedback, combo streak counter, and a confetti celebration when cleared.
+ * Gamified 3D swipe-card deck for clearing monthly close entries ("待确认"):
+ * - Drag right (→) to confirm, drag left (←) to flag, with real-time tilt + live stamps + synthesized tactile pop.
+ * - Persists member confirmations to the real ledger when onPersist is supplied.
+ * - Finishes with a Monthly Close Passport Seal + confetti burst.
  */
 export default function SwipeReviewDeck({
   items,
+  monthLabel,
   zh,
+  onPersist,
   onDone,
 }: {
   items: ReviewCardItem[];
+  monthLabel?: string;
   zh: boolean;
+  onPersist?: (item: ReviewCardItem, choice: "confirm" | "flag") => Promise<void> | void;
   onDone?: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [confirmed, setConfirmed] = useState(0);
   const [flagged, setFlagged] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
   const [history, setHistory] = useState<("confirm" | "flag")[]>([]);
 
   const remaining = items.slice(index);
@@ -43,23 +83,30 @@ export default function SwipeReviewDeck({
   const cleared = index >= total;
 
   const act = useCallback((choice: "confirm" | "flag") => {
-    setIndex((curr) => {
-      if (curr >= total) return curr;
-      const next = curr + 1;
-      if (next >= total && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        void confetti({ particleCount: 70, spread: 68, origin: { y: 0.65 } });
-      }
-      return next;
-    });
+    const activeItem = items[index];
+    if (!activeItem) return;
+    if (onPersist) void Promise.resolve(onPersist(activeItem, choice)).catch(() => {});
+
+    const next = index + 1;
+    setIndex(next);
     setHistory((h) => [...h, choice]);
-    if (choice === "confirm") {
-      setConfirmed((c) => c + 1);
-      setStreak((s) => s + 1);
+    if (choice === "confirm") setConfirmed((c) => c + 1);
+    else setFlagged((f) => f + 1);
+    setStreak((s) => {
+      const ns = s + 1;
+      setBestStreak((b) => Math.max(b, ns));
+      return ns;
+    });
+
+    if (next >= total) {
+      playTick("clear");
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        void confetti({ particleCount: 75, spread: 72, origin: { y: 0.62 } });
+      }
     } else {
-      setFlagged((f) => f + 1);
-      setStreak((s) => s + 1);
+      playTick(choice);
     }
-  }, [total]);
+  }, [index, items, onPersist, total]);
 
   const undo = useCallback(() => {
     if (index === 0) return;
@@ -119,23 +166,32 @@ export default function SwipeReviewDeck({
       </div>
 
       {cleared ? (
-        <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}
-          className="flex flex-col items-center rounded-[22px] bg-card px-6 py-8 text-center shadow-[var(--shadow-raise)] ring-1 ring-border/70">
-          <span className="grid size-14 place-items-center rounded-full bg-emerald-500/12 text-emerald-600">
-            <Check className="size-7" strokeWidth={2.5} aria-hidden="true" />
-          </span>
-          <h3 className="mt-3 text-lg font-semibold">{zh ? "本月待确认全部清空！" : "All items reviewed!"}</h3>
+        <motion.div initial={{ opacity: 0, scale: 0.92, rotate: -2 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 340, damping: 22 }}
+          className="relative overflow-hidden rounded-[24px] border border-white/90 bg-card px-6 py-7 text-center shadow-[var(--shadow-float)]">
+          {/* Monthly Close Passport Seal */}
+          <div className="mx-auto flex size-16 items-center justify-center rounded-full border-2 border-dashed border-emerald-500/50 bg-emerald-500/10 text-emerald-600 shadow-inner">
+            <Award className="size-8" aria-hidden="true" />
+          </div>
+          {monthLabel && (
+            <span className="mt-3 inline-flex items-center rounded-full bg-[var(--acc-soft)] px-3 py-0.5 text-[11px] font-semibold text-[var(--acc)]">
+              {zh ? `${monthLabel} · 通关印章` : `${monthLabel} · Close stamp`}
+            </span>
+          )}
+          <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em]">{zh ? "本月待确认全部清空！" : "Monthly close cleared!"}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            {zh ? `已确认 ${confirmed} 笔 · 标记待查 ${flagged} 笔` : `${confirmed} confirmed · ${flagged} flagged for review`}
+            {zh
+              ? `已确认 ${confirmed} 笔 · 标记待查 ${flagged} 笔${bestStreak >= 2 ? ` · 最高 ${bestStreak} 连击` : ""}`
+              : `${confirmed} confirmed · ${flagged} flagged${bestStreak >= 2 ? ` · ${bestStreak}x streak` : ""}`}
           </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button type="button" onClick={() => { setIndex(0); setConfirmed(0); setFlagged(0); setStreak(0); setHistory([]); }}
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--recessed)] px-4 text-xs font-medium text-foreground/80 hover:bg-[var(--acc-soft)] hover:text-[var(--acc)]">
               <RotateCcw className="size-3.5" aria-hidden="true" />{zh ? "再玩一次" : "Review again"}
             </button>
             {onDone && (
               <button type="button" onClick={onDone}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground shadow-sm hover:opacity-95">
+                className="swipe-confirm-btn inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-medium hover:opacity-95">
                 {zh ? "进入导出归档" : "Continue to export"}
               </button>
             )}
@@ -201,7 +257,6 @@ function SwipeCard({ item, depth, isTop, zh, onSwipe }: { item: ReviewCardItem; 
         isTop ? "cursor-grab active:cursor-grabbing" : "pointer-events-none",
       )}
     >
-      {/* Live drag stamps */}
       {isTop && (
         <>
           <motion.span style={{ opacity: confirmOpacity }} className="pointer-events-none absolute left-5 top-5 rounded-xl border-2 border-emerald-500 bg-emerald-500/10 px-3 py-1 text-xs font-bold tracking-wide text-emerald-600">

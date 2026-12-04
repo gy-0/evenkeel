@@ -327,6 +327,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
             {reviewCards.length > 0 && reviewMode === "deck" ? (
               <SwipeReviewDeck
                 key={ym}
+                monthLabel={month(ym, false)}
                 zh={L("en", "zh") === "zh"}
                 items={reviewCards.map((r, idx): ReviewCardItem => ({
                   id: `${r.filing_ref ?? idx}-${r.date}`,
@@ -336,9 +337,24 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
                   currency: r.currency ?? d.currency,
                   account_name: r.account,
                   institution: r.institution,
+                  bucket: r.bucket,
+                  filing_ref: r.filing_ref,
                   bucketLabel: L(bucketNames[r.bucket]?.[0] ?? r.bucket, bucketNames[r.bucket]?.[1] ?? r.bucket),
                   reason: r.category ? catName(r.category, L("en", "zh") === "zh") : undefined,
                 }))}
+                onPersist={book.source === "member" ? async (item, choice) => {
+                  if (!item.filing_ref) return;
+                  const filing = choice === "confirm" ? (item.bucket === "income" ? "INCOME" : "GENERAL_MERCHANDISE") : "OTHER_CREDIT";
+                  const updated = await postJson<Close>("/api/me/month-close/filing", {
+                    month: book.month,
+                    ref: item.filing_ref,
+                    previous: null,
+                    filing,
+                  });
+                  if (updated && updated.source === "member" && updated.month === book.month) {
+                    setBook((current) => (current?.month === updated.month ? updated : current));
+                  }
+                } : undefined}
                 onDone={() => advance(2)}
               />
             ) : (
