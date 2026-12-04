@@ -10,6 +10,15 @@ test("evolution: proactive money radar on Today -> Debt Simulator inline APR & 0
   await expect(radar).toBeVisible();
   await expect(radar).toContainText(/interest|leaks|utilization/i);
 
+  // Personal CFO brief + interactive recurring-cut simulator
+  const brief = page.getByTestId("cfo-brief");
+  await expect(brief).toBeVisible();
+  await page.getByTestId("cfo-cut-toggle").click();
+  const panel = page.getByTestId("cfo-cut-panel");
+  await expect(panel).toBeVisible();
+  await panel.locator('button[aria-pressed="false"]').first().click();
+  await expect(panel).toContainText(/Simulate 24m in Ask/i);
+
   // Clicking the interest alert deep-links straight into Plan -> Debt & idle cash
   await radar.getByRole("button", { name: /Fix now/i }).click();
 

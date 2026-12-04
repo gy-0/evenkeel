@@ -10,6 +10,7 @@ import SafeHero from "@/components/SafeHero";
 import { openMove } from "@/components/ActionPlanCard";
 import { Button } from "@/components/ui/button";
 import BankLedger from "@/components/BankLedger";
+import CfoBrief from "@/components/CfoBrief";
 import { type Tab } from "@/components/AppShell";
 import { day, money, month } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
@@ -104,6 +105,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
     <div className="space-y-7 sm:space-y-10">
       {d.source.kind === "account" && onRefresh && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"><span className="text-muted-foreground">{zh ? "银行提供的数据可能有延迟。" : "Your bank may report changes with a delay."}</span><Button variant="outline" size="sm" disabled={checkingBanks} onClick={onRefresh}>{checkingBanks ? (zh ? "正在检查…" : "Checking…") : (zh ? "检查银行更新" : "Check for bank updates")}</Button></div>}
       <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
+      <CfoBrief d={d} zh={zh} onTab={onTab} onAsk={onAsk} />
 
       {/* Proactive Money Radar: surface high-signal interest, utilization, shortfall & leak alerts automatically */}
       {activeRadar.length > 0 && (
