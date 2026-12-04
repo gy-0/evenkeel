@@ -116,32 +116,47 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
 
   
 
-  // The trend sits beside the number as a small sparkline. Tapping it opens the
-  // full chart (to scrub a day or change the range); the period is a small menu on the change line.
+  // Atmospheric sky-horizon header (inspired by Screen 2's Flight Profile): the figure and its live
+  // emerald-to-azure trajectory sit inside a luminous sky-washed horizon card with floating HUD pills.
+  const emerald = themeColor("--emerald-beacon", "#10B981");
   return (
-    <section aria-label={label} className="mb-6">
-      <p className="micro">{label}</p>
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          {figure(false)}
-          <p className="mt-2 flex min-h-5 flex-wrap items-center gap-x-2 text-sm">
-            {delta}
+    <section aria-label={label} className="sky-horizon-card mb-6 p-5 sm:p-6">
+      <div className="horizon-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div className="relative z-[1]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="micro">{label}</p>
+            {figure(false)}
+          </div>
+          <div className="flex flex-col items-end gap-2">
+            {enough && (
+              <div className="hud-pill inline-flex items-center gap-1.5 px-3 py-1 text-xs">
+                {delta}
+              </div>
+            )}
             {series.length > 7 && (
               <DropdownMenu>
-                <DropdownMenuTrigger className="inline-flex items-center gap-0.5 rounded-md text-muted-foreground hover:text-foreground" aria-label={zh ? "换个时间段" : "Change the period"}>
+                <DropdownMenuTrigger className="inline-flex items-center gap-0.5 rounded-full bg-card/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border transition-colors hover:text-foreground" aria-label={zh ? "换个时间段" : "Change the period"}>
                   {RANGE_LABEL[range][zh ? 1 : 0]}<ChevronDown className="size-3.5" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
+                <DropdownMenuContent align="end">
                   {RANGES.map((r) => <DropdownMenuItem key={r} onSelect={() => { setRange(r); setScrub(null); }}>{RANGE_LABEL[r][zh ? 1 : 0]}</DropdownMenuItem>)}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-          </p>
+          </div>
         </div>
         {enough && (
           <button type="button" onClick={() => setOpen(true)} data-testid={`${id}-spark`}
-            className="group shrink-0 rounded-xl p-1 transition-colors hover:bg-muted/60" aria-label={zh ? `打开${label}走势图` : `Open the ${label.toLowerCase()} chart`}>
-            <Spark points={points.map((p) => p.cents)} stroke={stroke} className="h-[52px] w-[128px] sm:h-20 sm:w-[260px]" />
+            className="group relative mt-4 block w-full rounded-2xl text-left transition-transform hover:scale-[1.005]" aria-label={zh ? `打开${label}走势图` : `Open the ${label.toLowerCase()} chart`}>
+            <Spark id={id} points={points.map((p) => p.cents)} stroke={stroke} startStroke={up ? emerald : stroke} className="h-[88px] w-full sm:h-[118px]" />
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span className="tnum">{day(points[0].date, false)}</span>
+              <span className="obsidian-pill tnum inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium">
+                <span className="beacon-dot inline-block size-1.5 rounded-full bg-[var(--emerald-beacon)]" aria-hidden="true" />
+                {zh ? "今日" : "Today"} · {money(cents, currency, false)}
+              </span>
+            </div>
           </button>
         )}
       </div>
@@ -162,26 +177,38 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   );
 }
 
-/** A small, axis-free trend line: where the range started (dashed), where it is now (a dot). */
-function Spark({ points, stroke, className }: { points: number[]; stroke: string; className?: string }) {
-  const w = 260, h = 80, pad = 6;
+/** Flight-profile trajectory curve: emerald-to-azure gradient stroke, luminous light curtain fill, crisp HTML beacon dots. */
+function Spark({ id, points, stroke, startStroke, className }: { id: string; points: number[]; stroke: string; startStroke: string; className?: string }) {
+  const w = 600, h = 120, pad = 10;
   const lo = Math.min(...points), hi = Math.max(...points), span = hi - lo || 1;
   const xy = points.map((v, i) => [pad + (i / Math.max(1, points.length - 1)) * (w - pad * 2), pad + (1 - (v - lo) / span) * (h - pad * 2)] as const);
   const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const base = pad + (1 - (points[0] - lo) / span) * (h - pad * 2);
+  const [sx, sy] = xy[0];
   const [ex, ey] = xy[xy.length - 1];
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity={0.16} />
-          <stop offset="100%" stopColor={stroke} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <line x1={pad} x2={w - pad} y1={base} y2={base} stroke="currentColor" strokeOpacity={0.22} strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
-      <path d={`${line} L${ex.toFixed(1)},${h} L${pad},${h} Z`} fill="url(#spark-fill)" />
-      <path d={line} fill="none" stroke={stroke} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={ex} cy={ey} r={3.5} fill={stroke} />
-    </svg>
+    <div className={cn("relative", className)} aria-hidden="true">
+      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="size-full overflow-visible">
+        <defs>
+          <linearGradient id={`${id}-stroke`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={startStroke} />
+            <stop offset="45%" stopColor={stroke} />
+            <stop offset="100%" stopColor={stroke} />
+          </linearGradient>
+          <linearGradient id={`${id}-spark-fill`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={stroke} stopOpacity={0.22} />
+            <stop offset="75%" stopColor={stroke} stopOpacity={0.04} />
+            <stop offset="100%" stopColor={stroke} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <line x1={pad} x2={w - pad} y1={base} y2={base} stroke="currentColor" strokeOpacity={0.18} strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
+        <path d={`${line} L${ex.toFixed(1)},${h} L${pad},${h} Z`} fill={`url(#${id}-spark-fill)`} />
+        <path d={line} fill="none" stroke={`url(#${id}-stroke)`} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card"
+        style={{ left: `${(sx / w) * 100}%`, top: `${(sy / h) * 100}%`, background: startStroke }} />
+      <span className="beacon-dot pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card"
+        style={{ left: `${(ex / w) * 100}%`, top: `${(ey / h) * 100}%`, background: stroke, color: stroke }} />
+    </div>
   );
 }

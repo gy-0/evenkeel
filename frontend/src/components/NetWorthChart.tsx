@@ -134,19 +134,34 @@ export function NetChange({ from, to, cur, zh, note, testId, corner = false }: {
 
 /** A small trend in the corner of Today. It is a glance, not a trading screen; tapping it opens the full curve. */
 export function NetWorthSpark({ points, range, zh, onOpen, mini = false, onPass = false }: { points: NetPoint[]; range: RangeKey; zh: boolean; onOpen: () => void; mini?: boolean; onPass?: boolean }) {
+  const gradId = useId().replace(/:/g, "");
   const shown = sliceRange(points, range);
   const W = 300, H = 64;
   const vals = shown.map((p) => p.net_cents), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
-  const d = vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * W).toFixed(1)},${(3 + (1 - (v - lo) / span) * (H - 6)).toFixed(1)}`).join("");
+  const coords = vals.map((v, i) => [((i / Math.max(1, vals.length - 1)) * W), (6 + (1 - (v - lo) / span) * (H - 12))] as const);
+  const d = coords.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+  const area = `${d} L${W},${H} L0,${H} Z`;
+  const [ex, ey] = coords[coords.length - 1] ?? [W, H / 2];
 
   const label = zh ? `${rangeLabel(range, true)}净资产走势，点按查看详情` : `Net worth over the ${rangeLabel(range, false)}; open the full chart`;
-  const line = <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pathLength={1} className="nw-line" />;
-  // On the pass's stub the trend is frosted glass on the blue, drawn in the pass's own ink, as the approved mock has it.
+  const line = <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" pathLength={1} className="nw-line" />;
+  // On the pass's stub the trend sits in a frosted glass capsule with luminous fill and a live endpoint beacon.
   if (onPass) return (
     <button type="button" onClick={onOpen} data-testid={mini ? "net-worth-spark-mini" : "net-worth-spark"} aria-label={label}
-      className="pass-spark grid gap-1 rounded-xl px-2.5 pb-1.5 pt-2 text-center">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("h-7 overflow-visible", mini ? "w-[104px]" : "w-[200px]")} aria-hidden="true">{line}</svg>
-      <span className="pass-label text-[10px]">{zh ? `净资产 · ${rangeLabel(range, true)}` : `Net worth · ${rangeLabel(range, false)}`}</span>
+      className="pass-spark grid gap-1 rounded-2xl px-3 pb-2 pt-2.5 text-center">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("h-8 overflow-visible", mini ? "w-[110px]" : "w-[210px]")} aria-hidden="true">
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.26" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill={`url(#${gradId})`} className="nw-area" />
+        {line}
+        <circle cx={ex} cy={ey} r="4.5" fill="currentColor" opacity="0.25" />
+        <circle cx={ex} cy={ey} r="2.6" fill="currentColor" />
+      </svg>
+      <span className="pass-label text-[10px] font-medium">{zh ? `净资产 · ${rangeLabel(range, true)}` : `Net worth · ${rangeLabel(range, false)}`}</span>
     </button>
   );
   // On a phone the trend rides beside the change line: a glance, one tap to the full chart.

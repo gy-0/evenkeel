@@ -127,21 +127,21 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
       {!unknown && missing.length > 0 && <p className="mt-3 text-sm text-muted-foreground">{zh ? "合计不含：" : "Total excludes: "}{missing.join(zh ? "、" : ", ")}</p>}
       {other && <p className="mt-2 text-sm text-muted-foreground">{zh ? "未分类的账户不计入净资产。" : "Unclassified accounts are excluded from net worth."}</p>}
       {!unknown && (nextIn || weekBills.length > 0) && <button type="button" onClick={() => onTab("plan")} data-testid="today-strip"
-        className="today-roomy mb-3 mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 recessed px-4 py-2.5 text-left text-[13px] transition-colors hover:bg-[color-mix(in_oklab,var(--recessed),var(--acc)_6%)]">
-        {nextIn ? <span className="min-w-0"><span className="block truncate"><span className="mr-2 inline-block size-[7px] rounded-full bg-[var(--acc)] align-[1px]" aria-hidden="true" />{zh ? "下次进账" : "Next income"}</span>
-          <span className="block truncate pl-[15px] text-xs text-muted-foreground">{day(nextIn.date, nextIn.date.slice(0, 4) !== d.as_of.slice(0, 4))}</span></span> : <span />}
-        {weekBills.length > 0 && <span className="text-right"><span className="block"><span className="tnum">{weekBills.length}</span> {zh ? "笔账单本周到期" : weekBills.length === 1 ? "bill due this week" : "bills due this week"}</span>
-          <span className="tnum block text-xs text-muted-foreground">{money(weekBills.reduce((n, b) => n + b.amount_cents, 0), cur, true)}</span></span>}
+        className="today-roomy mb-3 mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 recessed px-4 py-3 text-left text-[13px] transition-all hover:shadow-[var(--shadow-raise)]">
+        {nextIn ? <span className="min-w-0"><span className="flex items-center gap-2 font-medium"><span className="beacon-dot relative inline-block size-[7px] shrink-0 rounded-full bg-[var(--acc)] text-[var(--acc)]" aria-hidden="true" /><span className="truncate">{zh ? "下次进账" : "Next income"}</span></span>
+          <span className="mt-0.5 block truncate pl-[15px] text-xs text-muted-foreground">{day(nextIn.date, nextIn.date.slice(0, 4) !== d.as_of.slice(0, 4))}</span></span> : <span />}
+        {weekBills.length > 0 && <span className="text-right"><span className="block font-medium"><span className="tnum">{weekBills.length}</span> {zh ? "笔账单本周到期" : weekBills.length === 1 ? "bill due this week" : "bills due this week"}</span>
+          <span className="tnum mt-0.5 block text-xs text-muted-foreground">{money(weekBills.reduce((n, b) => n + b.amount_cents, 0), cur, true)}</span></span>}
       </button>}
       {showCurve && <NetWorthDialog open={chartOpen} onOpenChange={setChartOpen} points={series} cur={cur} zh={zh} range={range} onRange={setRange} />}
       {/* The pass: cash, assets and debts on the one blue card; the stub carries the latest transaction and the trend */}
       {!unknown && <div className={"pass-card mt-4 px-5 pb-4 pt-4 max-sm:mt-auto sm:mt-6 sm:px-7 sm:pt-5"} data-testid="pass-card">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="pass-label flex items-center gap-2 text-[12px]">{zh ? `${BRAND} 总账` : `${BRAND} ledger`}{d.source.kind === "demo" && <span className="rounded-full bg-white/40 px-2 py-px text-[11px] font-medium">{zh ? "示例" : "Demo"}</span>}</p>
-            <p className="today-roomy mt-1 text-[19px] leading-tight sm:text-[22px]">{zh ? "所有的钱，一屏看清" : "All your money, in one place"}</p>
+            <p className="pass-label flex items-center gap-2 text-[12px] font-medium">{zh ? `${BRAND} 总账` : `${BRAND} ledger`}{d.source.kind === "demo" && <span className="pass-glass rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[var(--acc-deep)]">{zh ? "示例" : "Demo"}</span>}</p>
+            <p className="today-roomy mt-1 text-[19px] font-medium leading-tight tracking-[-0.015em] sm:text-[22px]">{zh ? "所有的钱，一屏看清" : "All your money, in one place"}</p>
           </div>
-          <button type="button" onClick={() => onTab("money/accounts")} aria-label={zh ? "查看所有账户" : "See all accounts"} className="grid size-9 shrink-0 place-items-center rounded-full border border-white/80 bg-white/45 transition-colors hover:bg-white/70"><ArrowUpRight className="size-4" aria-hidden="true" /></button>
+          <button type="button" onClick={() => onTab("money/accounts")} aria-label={zh ? "查看所有账户" : "See all accounts"} className="pass-glass press grid size-9 shrink-0 place-items-center rounded-full shadow-xs"><ArrowUpRight className="size-4" aria-hidden="true" /></button>
         </div>
         <dl className="pass-rule mt-3 grid grid-cols-3 border-t pt-3">{([[zh ? "现金" : "Cash", d.cash.balance_cents, Wallet], [zh ? "资产" : "Assets", assets, TrendingUp], [zh ? "负债" : "Liabilities", debts, CreditCard]] as const).map(([label,cents,Icon], i) =>
           <div key={label} className={"min-w-0 " + (i ? "pass-rule border-l pl-3 sm:pl-5" : "")}><dt className="pass-label flex items-center gap-1.5 text-[11.5px] sm:text-[13px]"><Icon className="size-3.5 shrink-0" aria-hidden="true" />{label}</dt><dd className="figure mt-1.5 whitespace-nowrap text-[18px] leading-none min-[420px]:text-[21px] sm:text-[2rem]">{typeof cents === "number" && <span className="sm:hidden" aria-hidden="true"><Short text={tile(cents, cur)} /></span>}<span className={typeof cents === "number" ? "sr-only sm:not-sr-only" : undefined}><Cents text={money(typeof cents === "number" ? cents : null,cur,true)} /></span></dd></div>)}</dl>

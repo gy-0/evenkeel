@@ -37,14 +37,14 @@ export default function ActionPlanCard({ d, onTab, onAsk, onRecurring, onCategor
   const items = limit ? plan.items.slice(0, limit) : plan.items;
   const maxYearly = Math.max(...items.map((a) => a.yearly_cents), 1);
   return (
-    <section aria-label={zh ? "下一步最省钱的行动" : "Next best money moves"} className={cn("surface overflow-hidden", className)}>
-      <div className="px-5 pb-5 pt-5 sm:px-7 sm:pt-6">
+    <section aria-label={zh ? "下一步最省钱的行动" : "Next best money moves"} className={cn("surface overflow-hidden rounded-[26px]", className)}>
+      <div className="move-atmo-head px-5 pb-5 pt-5 sm:px-7 sm:pt-6">
         <SplitHeroHeader
           label={<h2 className="micro">{zh ? "下一步最该做的几件事" : "Your next best money moves"}</h2>}
-          figure={<p className="hero-metric">{money(plan.total_yearly_cents, d.currency)}<span className="ml-1 text-[15px] font-normal tracking-normal text-[var(--ink-2)]">/{zh ? "年" : "yr"}</span></p>}
-          status={zh ? `${items.length} 件事` : `${items.length} ${items.length === 1 ? "move" : "moves"}`}
-          statusNote={zh ? "一年可能的影响" : "Potential yearly impact"} />
-        <p className="mt-3 max-w-xl text-[13px] leading-5 text-muted-foreground">
+          figure={<p className="hero-metric">{money(plan.total_yearly_cents, d.currency)}<span className="ml-1 text-[15px] font-normal tracking-normal opacity-70">/{zh ? "年" : "yr"}</span></p>}
+          status={<span className="pass-glass inline-flex items-center rounded-full px-3 py-1 text-[13px] font-medium text-[var(--acc-deep)]">{zh ? `${items.length} 件事` : `${items.length} ${items.length === 1 ? "move" : "moves"}`}</span>}
+          statusNote={<span className="text-[var(--pass-ink)]/75">{zh ? "一年可能的影响" : "Potential yearly impact"}</span>} />
+        <p className="mt-3 max-w-xl text-[13px] leading-5 opacity-75">
           {zh ? "按一年能省下或多赚的钱排序，全部来自你的真实余额、利率和账单记录。" : "Ranked by annual impact, using only your real balances, rates and recurring history."}
         </p>
       </div>

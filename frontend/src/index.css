@@ -69,24 +69,24 @@
      cool-blue sky, one periwinkle blue for actions, selection and the words that carry status, ink for figures.
      Never warm: the sky's hue sits at 255, its chroma under 0.012. Colour otherwise comes from the banks' own
      brand colours and from money meaning (green in, red owed, amber watch). */
-  --background: #FFFFFF;
-  --foreground: #12161C;
+  --background: #F8FAFE;
+  --foreground: #111622;
   --card: #FFFFFF;
-  --card-foreground: #12161C;
+  --card-foreground: #111622;
   --popover: #FFFFFF;
-  --popover-foreground: #12161C;
-  --primary: #4A84E8;
+  --popover-foreground: #111622;
+  --primary: #3D7BF0;
   --primary-foreground: #FFFFFF;
-  --secondary: #F6F8FB;
-  --secondary-foreground: #12161C;
-  --muted: #F6F8FB;
-  --muted-foreground: #7A8494;
-  --accent: #EBF3FE;
-  --accent-foreground: #12161C;
+  --secondary: #F0F5FC;
+  --secondary-foreground: #111622;
+  --muted: #F1F5FB;
+  --muted-foreground: #6E7B8F;
+  --accent: #E6F0FE;
+  --accent-foreground: #111622;
   --destructive: #D96857;
-  --border: rgba(15, 23, 42, 0.08);
-  --input: rgba(15, 23, 42, 0.14);
-  --ring: rgba(74, 132, 232, 0.5);
+  --border: rgba(15, 23, 42, 0.07);
+  --input: rgba(15, 23, 42, 0.13);
+  --ring: rgba(61, 123, 240, 0.45);
   /* Data palette. Cash is a steady ink-blue, so a chart never reads as "the brand" or as "money in". */
   --chart-1: #4A84E8;
   --chart-2: oklch(0.72 0.15 205);
@@ -126,9 +126,9 @@
   --motion-base: 260ms;
   --motion-slow: 680ms;
   /* One light source, one hue: soft, wide shadows tinted with the sky's blue, so white cards float on it. */
-  --shadow-card: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-raise: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.12);
-  --shadow-float: 0 0 0 1px rgba(15, 23, 42, 0.05), 0 16px 36px -14px rgba(15, 23, 42, 0.16);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(24, 52, 98, 0.055), 0 6px 20px -10px rgba(42, 96, 194, 0.12), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-raise: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(24, 52, 98, 0.06), 0 14px 32px -14px rgba(42, 96, 194, 0.18), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(24, 52, 98, 0.05), 0 22px 48px -16px rgba(42, 96, 194, 0.22), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
   --color-emerald-50: oklch(0.975 0.012 162);
   --color-emerald-100: oklch(0.95 0.022 162);
   --color-emerald-200: oklch(0.9 0.04 162);
@@ -152,19 +152,22 @@
   --acc-deep: #3A70D2;
   --acc-soft: #EBF3FE;
   --acc-ink: #4A84E8;
-  /* The pass: the one gradient card on a screen, periwinkle like the approved mock */
-  --pass-gradient: linear-gradient(145deg, #F1F6FE 0%, #D3E3FC 42%, #85B2F6 78%, #5D92ED 100%);
-  --pass-ink: #12161C;
-  --ink-2: #7A8494;
-  --ink-3: #A3ACB9;
-  --recessed: #F6F8FB;
-  --tab-active: #EBF3FE;
-  --obsidian: #14181F;
+  /* The pass: the one gradient card on a screen, luminous periwinkle sky like Ciel 852 */
+  --pass-gradient: radial-gradient(120% 90% at 8% 4%, rgba(255, 255, 255, 0.85) 0%, transparent 48%), linear-gradient(148deg, #F4F8FF 0%, #D4E5FF 38%, #88B8FA 74%, #4D8BF2 100%);
+  --pass-ink: #111827;
+  --sky-horizon: radial-gradient(110% 85% at 72% 8%, rgba(120, 174, 252, 0.34) 0%, transparent 56%), radial-gradient(85% 75% at 15% 15%, rgba(255, 255, 255, 0.92) 0%, transparent 54%), linear-gradient(180deg, #E8F2FF 0%, #D9E9FF 42%, #F3F8FF 84%, #FFFFFF 100%);
+  --ink-2: #6E7B8F;
+  --ink-3: #99A4B5;
+  --recessed: #FFFFFF;
+  --tab-active: #E8F1FE;
+  --obsidian: #121721;
   --obsidian-ink: #FFFFFF;
-  --atmo-border: rgba(255, 255, 255, 0.58);
-  --atmo-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 16px 36px -12px rgba(74, 132, 232, 0.22);
+  --atmo-border: rgba(255, 255, 255, 0.78);
+  --atmo-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(58, 112, 210, 0.14), 0 24px 48px -18px rgba(61, 123, 240, 0.32), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
   --hairline-dashed: rgba(15, 23, 42, 0.12);
-  --seg-track: #EEF2F7;
+  --seg-track: #EBF1FA;
+  --sky-canvas: radial-gradient(ellipse 95% 42% at 50% -6%, rgba(130, 180, 252, 0.16) 0%, rgba(214, 232, 255, 0.06) 45%, transparent 72%);
+  --emerald-beacon: #10B981;
 }
 
 /* Dark turns the same system around: deep night-blue, the same blue lifted for contrast. */
@@ -223,18 +226,21 @@
   --acc-deep: #8DB2F4;
   --acc-soft: rgba(110, 157, 240, 0.14);
   --acc-ink: #8DB2F4;
-  --pass-gradient: linear-gradient(145deg, #172844 0%, #1F3C6E 55%, #2B59A8 100%);
+  --pass-gradient: radial-gradient(120% 90% at 8% 4%, rgba(120, 174, 252, 0.18) 0%, transparent 48%), linear-gradient(148deg, #152540 0%, #1D3968 55%, #2B59A8 100%);
   --pass-ink: #EEF2F8;
+  --sky-horizon: radial-gradient(110% 85% at 72% 8%, rgba(74, 132, 232, 0.24) 0%, transparent 56%), linear-gradient(180deg, #121E33 0%, #101A2B 55%, #131A26 100%);
   --ink-2: #8E98A8;
   --ink-3: #5E6878;
   --recessed: #131A26;
   --tab-active: rgba(110, 157, 240, 0.16);
   --obsidian: #EEF2F8;
   --obsidian-ink: #0B0F17;
-  --atmo-border: rgba(255, 255, 255, 0.10);
-  --atmo-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 36px -12px rgba(0, 0, 0, 0.5);
+  --atmo-border: rgba(255, 255, 255, 0.12);
+  --atmo-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 22px 44px -16px rgba(0, 0, 0, 0.6);
   --hairline-dashed: rgba(255, 255, 255, 0.14);
   --seg-track: #172030;
+  --sky-canvas: radial-gradient(ellipse 90% 42% at 50% -8%, rgba(74, 132, 232, 0.16) 0%, transparent 70%);
+  --emerald-beacon: #34D399;
 }
 
 @layer base {
@@ -243,6 +249,8 @@
     }
   body {
     @apply bg-background text-foreground;
+    background-image: var(--sky-canvas);
+    background-attachment: fixed;
     }
   html {
     @apply font-sans;
@@ -826,102 +834,144 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
   :is([data-slot=dropdown-menu-content], [data-slot=select-content])[data-state=open] :is([role^=menuitem], [role=option]):nth-child(20) { --i: 19; }
 
 /* ---- The airy blue direction (owner, 2026-12-03; docs/design/airy-blue-mock.html) ---- */
-/* Today's wallet: one bank card faces you, its neighbours wait behind it on either side (BankWallet sets --x, --s
-   and --dim from the scroll position). Native horizontal scrolling with snap, so a swipe feels like the phone's own. */
+/* Today's 3D physical metal wallet: one sculpted anodized bank card levitates facing you with pointer-tracking
+   specular sheen and a realistic floor shadow; neighbouring cards fan back in true 3D perspective depth. */
 .wallet-track { display: flex; overflow-x: auto; overflow-y: visible; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
-  padding: 8px calc(50cqw - var(--slot) / 2) 44px; margin-bottom: -22px; --slot: min(74cqw, 300px, var(--slot-cap, 300px)); outline: none; }
+  padding: 16px calc(50cqw - var(--slot) / 2) 48px; margin-bottom: -24px; --slot: min(76cqw, 326px, var(--slot-cap, 326px)); outline: none; }
 .wallet-track::-webkit-scrollbar { display: none; }
 .wallet-slot { flex: 0 0 var(--slot); min-width: 0; scroll-snap-align: center; position: relative; }
+.wallet-stage-glow { position: absolute; inset: -6% 4% 8%; z-index: 0; pointer-events: none;
+  background: radial-gradient(62% 58% at 50% 48%, rgba(110, 166, 250, 0.20) 0%, rgba(186, 214, 255, 0.08) 48%, transparent 76%); }
+.dark .wallet-stage-glow { background: radial-gradient(62% 58% at 50% 48%, rgba(74, 132, 232, 0.22) 0%, transparent 74%); }
+.wallet-shadow { position: absolute; left: 10%; right: 10%; bottom: -16px; height: 26px; border-radius: 999px; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in oklab, var(--c) 42%, rgba(15, 23, 42, 0.34)) 0%, transparent 72%);
+  filter: blur(11px);
+  transform: translateX(calc(var(--x, 0px) + var(--tx, 0px) * -0.5)) scale(calc(var(--s, 1) * 0.96));
+  opacity: calc(0.65 - var(--dim, 0) * 0.48);
+  transition: opacity 220ms var(--ease-out); }
 .wallet-card { position: relative; display: flex; width: 100%; aspect-ratio: 1.586; flex-direction: column; justify-content: space-between; gap: 6px;
-  padding: 13px 15px 12px; border-radius: 18px; color: white; overflow: hidden; cursor: pointer; text-shadow: 0 1px 1px oklch(0 0 0 / 0.2);
-  transform: translateX(var(--x, 0)) scale(var(--s, 1));
-  filter: brightness(calc(1 - var(--dim, 0) * 0.25)) saturate(calc(1 - var(--dim, 0) * 0.8));
-  background: linear-gradient(140deg, color-mix(in oklab, var(--c) 70%, white) 0%, var(--c) 50%, color-mix(in oklab, var(--c) 68%, black) 100%);
-  box-shadow: 0 1px 0 oklch(1 0 0 / 0.35) inset, 0 0 0 0.5px oklch(1 0 0 / 0.25) inset, 0 18px 30px -20px color-mix(in oklab, var(--c) 45%, transparent), 0 2px 6px -3px rgba(15, 23, 42, 0.14); }
-.wallet-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.22) 46%, transparent 62%); }
-.wallet-chip { width: 26px; height: 19px; border-radius: 4px; background: linear-gradient(135deg, oklch(0.93 0.05 90), oklch(0.78 0.08 80)); box-shadow: 0 0 0 0.5px oklch(0 0 0 / 0.2) inset; }
-.wallet-card { container-type: inline-size; padding: min(13px, 4.6cqw) min(15px, 5.2cqw) min(12px, 4.2cqw); }
-.wallet-label { font-size: clamp(9.5px, 4cqw, 11px); }
-.wallet-accts { font-size: clamp(10px, 4.3cqw, 11.5px); }
+  border-radius: 22px; color: white; overflow: hidden; cursor: pointer; text-shadow: 0 1px 2px oklch(0 0 0 / 0.22);
+  will-change: transform;
+  transform: perspective(1200px) translateX(var(--x, 0)) translateZ(var(--tz, 0px)) rotateY(calc(var(--ry, 0deg) + var(--tilt-y, 0deg))) rotateX(var(--tilt-x, 0deg)) scale(var(--s, 1));
+  filter: brightness(calc(1 - var(--dim, 0) * 0.14)) saturate(calc(1 - var(--dim, 0) * 0.32));
+  background:
+    repeating-linear-gradient(96deg, rgba(255, 255, 255, 0.032) 0px, rgba(255, 255, 255, 0.032) 1px, transparent 1px, transparent 3px),
+    radial-gradient(125% 110% at 14% 6%, color-mix(in oklab, var(--c) 45%, white) 0%, transparent 52%),
+    radial-gradient(95% 95% at 88% 96%, color-mix(in oklab, var(--c) 48%, black) 0%, transparent 56%),
+    linear-gradient(142deg, color-mix(in oklab, var(--c) 76%, white) 0%, var(--c) 48%, color-mix(in oklab, var(--c) 62%, black) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.26),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 24px 44px -22px color-mix(in oklab, var(--c) 56%, rgba(15, 23, 42, 0.35)),
+    0 6px 16px -6px rgba(15, 23, 42, 0.16);
+  transition: box-shadow 260ms var(--ease-out), filter 260ms var(--ease-out); }
+.wallet-card::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle 220px at var(--gx, 28%) var(--gy, 18%), rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.09) 34%, transparent 66%);
+  mix-blend-mode: overlay; }
+.wallet-card::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(118deg, transparent 24%, rgba(255, 255, 255, 0.20) 44%, rgba(255, 255, 255, 0.04) 54%, transparent 68%); }
+.wallet-guilloche { position: absolute; inset: 0; pointer-events: none; opacity: 0.22; mix-blend-mode: overlay; }
+.wallet-card { container-type: inline-size; padding: min(16px, 5.2cqw) min(18px, 5.8cqw) min(14px, 4.6cqw); }
+.wallet-label { font-size: clamp(9.5px, 3.8cqw, 11px); letter-spacing: 0.02em; }
+.wallet-accts { font-size: clamp(10.5px, 4.1cqw, 12px); }
 /* A small card (a short phone, or alerts above Today) keeps only the biggest account; the rest are a tap away. */
 @container (max-width: 230px) { .wallet-acct + .wallet-acct, .wallet-more { display: none; } }
-.wallet-figure { font-family: var(--font-figure); font-weight: 300; letter-spacing: -0.03em; font-size: min(28px, 10.5cqw); }
+.wallet-figure { font-family: var(--font-figure); font-weight: 300; letter-spacing: -0.035em; font-size: min(32px, 11cqw); }
 .bank-wallet { container-type: inline-size; }
 @media (max-width: 639px) {
-  /* The card is sized from the height the wallet actually gets (a size container), less the track's padding and the
-     dots, so a title that wraps to two lines above or below can never push the dots onto the card. */
-  .bank-wallet[data-fill] { container-type: size; --slot-cap: max(168px, calc((100cqh - 46px) * 1.586)); }
+  .bank-wallet[data-fill] { container-type: size; --slot-cap: max(168px, calc((100cqh - 52px) * 1.586)); }
   .bank-wallet[data-tight] { --slot-cap: 200px; }
-  /* Today on a phone is one screen: the wallet takes whatever height the figure, strip and pass leave, the card grows
-     into it (no fixed 300px ceiling) and stands centred on the mock's dotted stage, so a tall phone never shows a hole. */
   .bank-wallet[data-fill] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; isolation: isolate; }
   .bank-wallet[data-fill] .wallet-track { --slot: min(84cqw, 380px, var(--slot-cap)); position: relative; z-index: 1; }
   .bank-wallet[data-fill]::before { content: ""; position: absolute; inset: 0 4%; z-index: 0; pointer-events: none;
-    background-image: radial-gradient(color-mix(in oklab, var(--primary) 22%, var(--border)) 1px, transparent 1.2px); background-size: 14px 14px;
+    background-image: radial-gradient(color-mix(in oklab, var(--primary) 24%, var(--border)) 1px, transparent 1.2px); background-size: 14px 14px;
     mask-image: radial-gradient(closest-side, #000 35%, transparent 100%); }
 }
-/* A card waiting at the side shows its colour only: half a bank name or half a balance reads as broken. */
-.wallet-card > * { opacity: clamp(0, calc(1 - var(--dim, 0) * 3.2), 1); }
+/* Side cards soften text gently while keeping their 3D anodized form and guilloché crisp. */
+.wallet-card > * { opacity: clamp(0, calc(1 - var(--dim, 0) * 1.9), 1); transition: opacity 180ms var(--ease-out); }
+.wallet-card > .wallet-guilloche { opacity: 0.22; }
 /* A short phone keeps Today to one screen by folding away the strip and the pass's title; both live on Plan and Money. */
 @media (max-width: 639px) { [data-crowd] .today-roomy { display: none; } }
 @media (max-width: 639px) and (max-height: 780px) { .today-roomy { display: none; } }
-@media (min-width: 640px) { .bank-wallet { max-width: 620px; margin-inline: auto; width: 100%; }
-  .wallet-track { mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); } }
+@media (min-width: 640px) { .bank-wallet { max-width: 720px; margin-inline: auto; width: 100%; }
+  .wallet-track { mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); } }
 
-/* The pass: the one gradient card on a screen, perforated like a ticket. */
-/* The pass is the screen's atmospheric card (same skin as .atmo-card): at most one per viewport. */
-.pass-card { position: relative; border-radius: 26px; background: var(--pass-gradient); color: var(--pass-ink);
+/* The pass: the one gradient card on a screen, perforated like a Ciel boarding pass. */
+.pass-card { position: relative; border-radius: 28px; background: var(--pass-gradient); color: var(--pass-ink);
   border: 1px solid var(--atmo-border); box-shadow: var(--atmo-shadow); }
-.pass-card .pass-label { color: color-mix(in oklab, var(--pass-ink) 70%, transparent); }
-.pass-card .pass-rule { border-color: oklch(1 0 0 / 0.55); }
-.pass-spark { background: oklch(1 0 0 / 0.3); border: 1px solid oklch(1 0 0 / 0.6); color: var(--acc-ink); transition: background-color 150ms; }
-.pass-spark:hover { background: oklch(1 0 0 / 0.45); }
-.dark .pass-spark { background: oklch(1 0 0 / 0.08); border-color: oklch(1 0 0 / 0.16); color: var(--pass-ink); }
-.pass-perf { position: relative; border-top: 1px dashed rgba(255, 255, 255, 0.7); }
-.pass-perf::before, .pass-perf::after { content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--background); }
+.pass-card .pass-label { color: color-mix(in oklab, var(--pass-ink) 66%, transparent); }
+.pass-card .pass-rule { border-color: rgba(255, 255, 255, 0.62); }
+.dark .pass-card .pass-rule { border-color: rgba(255, 255, 255, 0.16); }
+.pass-spark { background: rgba(255, 255, 255, 0.56); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.85); color: var(--acc-deep);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 16px -8px rgba(42, 96, 194, 0.24);
+  transition: background-color 180ms var(--ease-out), transform 180ms var(--ease-out); }
+.pass-spark:hover { background: rgba(255, 255, 255, 0.78); transform: translateY(-1px); }
+.dark .pass-spark { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); color: var(--pass-ink); box-shadow: none; }
+.pass-perf { position: relative; border-top: 1.5px dashed rgba(255, 255, 255, 0.78); }
+.dark .pass-perf { border-top-color: rgba(255, 255, 255, 0.18); }
+.pass-perf::before, .pass-perf::after { content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--background);
+  box-shadow: inset 0 0 0 1px rgba(42, 96, 194, 0.08); }
 .pass-perf::before { left: -10px; } .pass-perf::after { right: -10px; }
 
 /* The phone tab bar floats: the page fades to the sky beneath it instead of meeting a hard rule. */
-/* The phone tab bar sits on a white frosted sheet with rounded top corners, as in the reference: the page (on Today,
-   the pass) slides under it instead of stopping short of a floating bar. */
-.tabbar-fade { padding-top: 12px; }
+.tabbar-fade { padding-top: 14px; }
 .tabbar-fade::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(to top, var(--background) 40%, color-mix(in oklab, var(--background) 0%, transparent)); }
-/* The floating dock: a white capsule of text tabs and, detached beside it, the round Ask button. */
-.dock-capsule { background: color-mix(in oklab, var(--card) 92%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
-  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 10px 28px -12px rgba(15, 23, 42, 0.18); }
-.dark .dock-capsule { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 28px -12px rgba(0, 0, 0, 0.6); }
+  background: linear-gradient(to top, var(--background) 44%, color-mix(in oklab, var(--background) 0%, transparent)); }
+/* The floating crystal glass dock: a translucent porcelain capsule of text tabs and, detached beside it, the round Ask button. */
+.dock-capsule { background: color-mix(in oklab, var(--card) 84%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 0 1px rgba(24, 52, 98, 0.06), 0 14px 34px -14px rgba(42, 96, 194, 0.22), 0 2px 8px -2px rgba(15, 23, 42, 0.06); }
+.dark .dock-capsule { background: color-mix(in oklab, var(--card) 78%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 34px -12px rgba(0, 0, 0, 0.65); }
 
 /* Credit: the card stands in a dashed orbit and leans back a little, as in the approved mock; the pass's choices sit in a frosted track. */
-.credit-orbit { border: 1px dashed color-mix(in oklab, var(--primary) 22%, var(--border)); }
-.pass-glass { background: oklch(1 0 0 / 0.5); border: 1px solid oklch(1 0 0 / 0.8); transition: background-color 150ms; }
-.pass-glass:hover { background: oklch(1 0 0 / 0.7); }
+.credit-orbit { border: 1px dashed color-mix(in oklab, var(--primary) 24%, var(--border)); }
+.pass-glass { background: rgba(255, 255, 255, 0.54); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.85); transition: background-color 150ms var(--ease-out); }
+.pass-glass:hover { background: rgba(255, 255, 255, 0.78); }
 .dark .pass-glass { background: oklch(1 0 0 / 0.1); border-color: oklch(1 0 0 / 0.2); }
 
 /* ═══════════ Nordic aviation minimalism + soft tactile glass (owner, 2026-12-03) ═══════════
-   An airy white canvas, recessed #F6F8FB wells, one #4A84E8 accent, and at most one atmospheric gradient card per
-   viewport. Hairlines over shadows; hero figures light (300/400), never bold; $ and cents de-emphasised. */
-.atmo-card { position: relative; border-radius: 26px; background: var(--pass-gradient); color: var(--pass-ink);
+   An airy porcelain-sky canvas, elevated crisp white cards, one #3D7BF0 accent, and at most one atmospheric gradient
+   card per viewport. Hairlines over heavy shadows; hero figures light (300/400), never bold; $ and cents stepped back. */
+.atmo-card { position: relative; border-radius: 28px; background: var(--pass-gradient); color: var(--pass-ink);
   border: 1px solid var(--atmo-border); box-shadow: var(--atmo-shadow); }
-.atmo-divider { position: relative; border-top: 1px dashed var(--hairline-dashed); }
-.atmo-card .atmo-divider { border-top-color: rgba(255, 255, 255, 0.7); }
+.atmo-divider { position: relative; border-top: 1.5px dashed var(--hairline-dashed); }
+.atmo-card .atmo-divider { border-top-color: rgba(255, 255, 255, 0.72); }
 .dark .atmo-card .atmo-divider { border-top-color: rgba(255, 255, 255, 0.16); }
 .atmo-divider[data-notch]::before, .atmo-divider[data-notch]::after { content: ""; position: absolute; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--background); }
 .atmo-divider[data-notch]::before { left: -10px; } .atmo-divider[data-notch]::after { right: -10px; }
-.recessed { background: var(--recessed); border-radius: 18px; }
-.obsidian-pill { background: var(--obsidian); color: var(--obsidian-ink); border-radius: 999px; }
-/* Tactile segmented control: a quiet track, a white pill that lifts a hair. On blue the track is frosted glass. */
-.seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--seg-track); }
+.recessed { background: var(--recessed); border-radius: 22px; box-shadow: var(--shadow-card); }
+.obsidian-pill { background: var(--obsidian); color: var(--obsidian-ink); border-radius: 999px;
+  box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.42); }
+
+/* Atmospheric wealth horizon card (Screen 2 "Flight Profile" inspiration) */
+.sky-horizon-card { position: relative; overflow: hidden; border-radius: 26px; background: var(--sky-horizon);
+  border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: var(--shadow-raise); }
+.dark .sky-horizon-card { border-color: rgba(255, 255, 255, 0.08); }
+.horizon-grid { background-image: linear-gradient(to right, rgba(61, 123, 240, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(61, 123, 240, 0.06) 1px, transparent 1px);
+  background-size: 48px 36px; mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 80%, transparent); }
+.beacon-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; background: currentColor; opacity: 0.28; animation: beacon-pulse 2.4s ease-out infinite; }
+@keyframes beacon-pulse { 0% { transform: scale(0.8); opacity: 0.45; } 70%, 100% { transform: scale(2.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .beacon-dot::after { animation: none; } }
+
+/* Atmospheric hero banner for Plan / Money Moves (Screen 3 inspiration) */
+.move-atmo-head { background: var(--pass-gradient); color: var(--pass-ink); border-bottom: 1px solid rgba(255, 255, 255, 0.65); }
+.dark .move-atmo-head { border-bottom-color: rgba(255, 255, 255, 0.10); }
+
+/* Tactile segmented control: a quiet sky-tinted track, a crisp porcelain white pill that lifts. */
+.seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--seg-track);
+  box-shadow: inset 0 1px 2px rgba(24, 52, 98, 0.05); }
 .atmo-card .seg, .pass-card .seg { background: rgba(255, 255, 255, 0.36); }
 .dark :is(.atmo-card, .pass-card) .seg { background: rgba(255, 255, 255, 0.08); }
 .seg-item { position: relative; flex: 1; min-width: 0; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 500;
   color: var(--ink-2); transition: color 150ms var(--ease-out); white-space: nowrap; }
 .seg-item[aria-checked=true], .seg-item[aria-selected=true], .seg-item[data-on] { color: var(--foreground); }
-.seg-thumb { border-radius: 999px; background: #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
+.seg-thumb { border-radius: 999px; background: #fff; box-shadow: 0 2px 8px -1px rgba(24, 52, 98, 0.12), 0 0 0 0.5px rgba(24, 52, 98, 0.04); }
 .dark .seg-thumb { background: #22304A; box-shadow: none; }
 /* HUD pill floating over a frameless chart */
-.hud-pill { background: rgba(255, 255, 255, 0.84); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  border-radius: 999px; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 4px 14px -6px rgba(15, 23, 42, 0.14); }
+.hud-pill { background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(24, 52, 98, 0.06), 0 6px 18px -6px rgba(42, 96, 194, 0.18); }
 .dark .hud-pill { background: rgba(19, 26, 38, 0.84); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
 /* Frameless chart: the plot fades out at its left and right edges instead of ending at a frame. */
 .feather-x { -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }

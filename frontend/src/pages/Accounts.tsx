@@ -128,11 +128,11 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
               <div key={g.id} className={cn("h-full", i === debtGroups.length - 1 && "rounded-r-full")} style={{ width: `${Math.min(g.cents / Math.max(assetsTotal, 1), 1) * 100}%`, background: g.color }} title={`${g.name} ${money(g.cents, cur)}`} />
             ))}
           </div>
-          <div className="relative mt-1.5 flex text-[11px] leading-tight text-muted-foreground" style={{ height: "2.4em" }}>
+          <div className="relative mt-2 flex text-[11px] leading-tight text-muted-foreground" style={{ height: "2.8em" }}>
             {/* The label hangs exactly where the debts stop eating — the boundary IS the net worth. */}
             <span className="absolute top-0 h-2 w-px bg-foreground/40" style={{ left: `calc(${Math.max(netPositive / Math.max(assetsTotal, 1), 0) * 100}% - 0.5px)` }} aria-hidden="true" />
             {/* anchored along its own width as far as the marker is along the bar, so near either end it stays inside the card */}
-            <span className="absolute top-2 tnum whitespace-nowrap font-medium text-foreground" style={{ left: `${Math.max(netPositive / Math.max(assetsTotal, 1), 0) * 100}%`, transform: `translateX(-${Math.min(Math.max(netPositive / Math.max(assetsTotal, 1), 0), 1) * 100}%)` }} data-testid="networth-gap">
+            <span className="obsidian-pill absolute top-2 tnum whitespace-nowrap px-2.5 py-0.5 text-[11px] font-medium" style={{ left: `${Math.max(netPositive / Math.max(assetsTotal, 1), 0) * 100}%`, transform: `translateX(-${Math.min(Math.max(netPositive / Math.max(assetsTotal, 1), 0), 1) * 100}%)` }} data-testid="networth-gap">
               {netPositive >= 0 ? (zh ? `净资产 ${money(netPositive, cur)}` : `Net worth ${money(netPositive, cur)}`) : (zh ? `资不抵债 ${money(netPositive, cur)}` : `Underwater ${money(netPositive, cur)}`)}
             </span>
           </div>
