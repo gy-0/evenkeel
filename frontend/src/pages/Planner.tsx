@@ -5,7 +5,9 @@ import { Area, AreaChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "rech
 import { RotateCcw } from "lucide-react";
 import type { DebtItem, Overview } from "@/api";
 import ApplyButton, { disclosureText } from "@/components/ApplyButton";
+import AccountBadge from "@/components/AccountBadge";
 import CardFace from "@/components/CardFace";
+import MerchantLogo from "@/components/MerchantLogo";
 import { PageHeader } from "@/components/AppShell";
 import { Odometer } from "@/components/motion";
 import { Button } from "@/components/ui/button";
@@ -183,12 +185,16 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
           </dl>
           {idle && idle.accounts.length > 0 && (
             <ul className="divide-y divide-border border-t text-sm">
-              {idle.accounts.map((a) => (
-                <li key={a.id} className="flex items-baseline justify-between gap-4 py-2.5">
-                  <span className="truncate font-medium">{a.name}</span>
-                  <span className="tnum shrink-0 text-[13px] text-muted-foreground">{money(a.balance_cents, cur)} · {zh ? `年化 ${a.apy.toFixed(2)}%` : `${a.apy.toFixed(2)}% APY`}</span>
-                </li>
-              ))}
+              {idle.accounts.map((a) => {
+                const full = d.accounts.find((x) => x.id === a.id);
+                const bank = full ? d.institutions.find((i) => i.id === full.institution_id) : undefined;
+                return (
+                  <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <AccountBadge name={a.name} bankName={bank?.name} bankLogo={bank?.logo} mask={full?.mask} group={full?.group ?? "cash"} />
+                    <span className="tnum shrink-0 text-[13px] text-muted-foreground">{money(a.balance_cents, cur)} · {zh ? `年化 ${a.apy.toFixed(2)}%` : `${a.apy.toFixed(2)}% APY`}</span>
+                  </li>
+                );
+              })}
             </ul>
           )}
           <div className="mt-auto">
@@ -345,11 +351,24 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
         <ol className="divide-y divide-border">
           {fast.order.map((item, idx) => {
             const orig = effectiveDebts.find((x) => x.id === item.id)!;
+            const full = d.accounts.find((x) => x.id === item.id);
+            const bank = full ? d.institutions.find((i) => i.id === full.institution_id) : undefined;
             return (
               <li key={item.id} className="flex flex-wrap items-center gap-3.5 px-5 py-3.5 sm:flex-nowrap sm:px-6">
-                <span className="tnum grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-medium">{idx + 1}</span>
+                <span className="tnum grid size-6 shrink-0 place-items-center rounded-full bg-[var(--acc-soft)] text-[12px] font-semibold text-[var(--acc)]">{idx + 1}</span>
+                <MerchantLogo name={bank?.name ?? item.name} logo={bank?.logo} size="sm" className="size-8 shrink-0 ring-1 ring-border/60" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-medium">{item.name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-[15px] font-medium">{item.name}</p>
+                    <AccountBadge
+                      name={bank?.name ?? (full?.group === "loans" ? (zh ? "贷款" : "Loan") : (zh ? "信用卡" : "Card"))}
+                      bankName={bank?.name}
+                      bankLogo={bank?.logo}
+                      mask={full?.mask}
+                      group={full?.group ?? (/loan/i.test(item.name) ? "loans" : "credit")}
+                      compact
+                    />
+                  </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                     <span className="tnum">{money(orig.balance_cents, cur)}</span>
                     <span>·</span>

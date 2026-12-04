@@ -83,14 +83,24 @@ export default function AccountBadge({
   const cleanName = (name ?? bankName ?? "").replace(/\s*[•·]+\s*\d+\s*$/, "").trim();
   const extractedMask = mask ?? (name?.match(/[•·]+\s*(\d{2,4})\s*$/)?.[1] ?? null);
 
+  const tint =
+    group === "investments"
+      ? "bg-violet-500/8 ring-violet-500/20 dark:bg-violet-500/15"
+      : group === "loans"
+        ? "bg-amber-500/8 ring-amber-500/20 dark:bg-amber-500/15"
+        : group === "cash"
+          ? "bg-emerald-500/8 ring-emerald-500/20 dark:bg-emerald-500/15"
+          : "bg-[var(--recessed)]/90 ring-border/70";
+
   return (
     <span className={cn(
-      "inline-flex max-w-full items-center gap-1.5 rounded-full bg-[var(--recessed)]/90 py-0.5 pl-1 pr-2.5 text-[11.5px] font-medium text-foreground/85 ring-1 ring-border/70",
+      "inline-flex max-w-full items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-[11.5px] font-medium text-foreground/90 ring-1",
+      tint,
       compact && "gap-1 py-0 pl-0.5 pr-2 text-[11px]",
       className,
     )}>
-      {network === "bank" && bankLogo ? (
-        <MerchantLogo name={bankName ?? cleanName} logo={bankLogo} size="sm" className="size-4.5 ring-1 ring-white/80" />
+      {network === "bank" ? (
+        <MerchantLogo name={bankName || cleanName || "Bank"} logo={bankLogo} size="sm" className={cn("ring-1 ring-white/80 dark:ring-black/20", compact ? "size-4" : "size-4.5")} />
       ) : (
         <NetworkMark network={network} className={compact ? "h-4 w-6.5 rounded-[4px]" : undefined} />
       )}

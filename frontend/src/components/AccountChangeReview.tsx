@@ -1,6 +1,8 @@
 import { hasBalance } from "@/lib/balanceCoverage";
 import { useState } from "react";
 import type { Overview } from "@/api";
+import AccountBadge from "@/components/AccountBadge";
+import MerchantLogo from "@/components/MerchantLogo";
 import { day, money } from "@/format";
 
 /** Compare exact entries on the backend's daily axis. Never carry an endpoint forward. */
@@ -49,8 +51,17 @@ export default function AccountChangeReview({ d, zh }: { d: Overview; zh: boolea
         const net = group.reduce((sum, { a, values }) => sum + (a.group === "credit" ? -1 : 1) * (values[j] - values[i]), 0);
         return <div key={cur} className="mt-5 border-t pt-4">
           <h3 className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-semibold"><span>{cur} · {L("Net change", "净变动")}</span><span className="tnum">{signed(net, cur)}</span></h3>
-          <ul className="mt-2 divide-y">{group.map(({ a, bank, values }) => <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm">
-            <div><p className="font-medium">{a.name}{a.mask && ` •• ${a.mask}`}</p><p className="text-xs text-muted-foreground">{bank?.name}{bank && " · "}{a.group === "credit" ? L("Amount owed", "欠款") : L("Cash balance", "现金余额")}</p></div>
+          <ul className="mt-2 divide-y">{group.map(({ a, bank, values }) => <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 text-sm">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <MerchantLogo name={bank?.name ?? a.name} logo={bank?.logo} size="sm" className="size-8 shrink-0 ring-1 ring-border/60" />
+              <div className="min-w-0">
+                <p className="truncate font-medium">{a.name}{a.mask && ` •• ${a.mask}`}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <AccountBadge name={bank?.name ?? (a.group === "credit" ? L("Credit", "信用卡") : L("Cash", "现金"))} bankName={bank?.name} bankLogo={bank?.logo} mask={a.mask} group={a.group} compact />
+                  <span className="text-xs text-muted-foreground">{a.group === "credit" ? L("Amount owed", "欠款") : L("Cash balance", "现金余额")}</span>
+                </div>
+              </div>
+            </div>
             <div className="tnum"><p className="font-medium sm:text-right">{signed(values[j] - values[i], cur)}</p><p className="text-xs text-muted-foreground">{money(values[i], cur, true)} {L("to", "至")} {money(values[j], cur, true)}</p></div>
           </li>)}</ul>
         </div>;

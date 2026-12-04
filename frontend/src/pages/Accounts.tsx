@@ -268,7 +268,7 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
           <div className="min-w-0">
             <p className="truncate text-[15px] font-semibold tracking-[-0.015em]">{a.name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <AccountBadge name={showInstitution && institution ? institution.name : kind(a, zh)} bankName={institution?.name} mask={a.mask} group={a.group} compact />
+              <AccountBadge name={showInstitution && institution ? institution.name : kind(a, zh)} bankName={institution?.name} bankLogo={institution?.logo} mask={a.mask} group={a.group} compact />
               {a.currency && a.currency !== d.currency && <span className="rounded-full bg-[var(--recessed)] px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{a.currency}</span>}
             </div>
             {status && <p className="mt-1 text-xs text-muted-foreground">{status}</p>}

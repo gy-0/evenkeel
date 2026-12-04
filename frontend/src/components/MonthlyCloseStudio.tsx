@@ -8,6 +8,7 @@ import { useLang } from "@/i18n";
 import StatementCheck from "@/components/StatementCheck";
 import CloseUpgradeChoice from "@/components/CloseUpgradeChoice";
 import SwipeReviewDeck, { type ReviewCardItem } from "@/components/SwipeReviewDeck";
+import AccountBadge from "@/components/AccountBadge";
 import { cn } from "@/lib/utils";
 
 type CurrencyBook = {
@@ -278,7 +279,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
               <CurrencySheet key={c.currency} c={c} rows={book.rows.filter((r) => r.currency === c.currency)} />
             ))}
             <div className="space-y-2.5">
-              <AssetMovement book={book} />
+              <AssetMovement book={book} d={d} />
               <details className="group/stmt rounded-2xl border border-border/70 bg-card/70">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[13.5px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
                   <span>{L("Compare with bank statement balance", "核对银行账单期末余额")}</span>
@@ -380,7 +381,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
   );
 }
 
-function AssetMovement({ book }: { book: Close }) {
+function AssetMovement({ book, d }: { book: Close; d: Overview }) {
   const { L } = useLang();
   const rows = book.assets?.rows;
   if (!rows?.length) return null;
@@ -444,10 +445,19 @@ function AssetMovement({ book }: { book: Close }) {
                         <dd className="shrink-0">{(cents > 0 ? "+" : "") + money(cents, r.currency, true)}</dd>
                       </div>
                     );
+                    const clean = m.name.replace(/\s*[•·]+\s*\d+\s*$/, "").trim().toLowerCase();
+                    const acct = d.accounts.find((a) => a.name.toLowerCase() === clean || m.name.toLowerCase().includes(a.name.toLowerCase()));
+                    const bank = acct ? d.institutions.find((inst) => inst.id === acct.institution_id) : undefined;
                     return (
-                      <li key={i} className="py-2 tabular-nums">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-[13px] font-medium">{m.name}</span>
+                      <li key={i} className="py-2.5 tabular-nums">
+                        <div className="flex items-center justify-between gap-3">
+                          <AccountBadge
+                            name={m.name}
+                            bankName={bank?.name}
+                            bankLogo={bank?.logo}
+                            mask={acct?.mask}
+                            group={acct?.group ?? (m.owes ? (/loan|mortgage/i.test(m.name) ? "loans" : "credit") : (/invest|ira|401k|brokerage|rrsp|tfsa/i.test(m.name) ? "investments" : "cash"))}
+                          />
                           <span className="text-[13px] font-semibold">
                             {m.net_cents === 0 ? "—" : (m.net_cents > 0 ? "+" : "") + money(m.net_cents, r.currency, true)}
                           </span>
