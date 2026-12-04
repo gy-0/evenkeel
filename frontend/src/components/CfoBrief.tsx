@@ -168,7 +168,7 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
           : "no";
 
   // Playable recurring-cut simulator — filter out non-cuttable obligations (rent, mortgage, tax/IRS, tuition, loans)
-  const NON_CUTTABLE = /\b(rent|mortgage|irs|tax|tuition|loan|auto\s*pay|student|child\s*support|hoa|condo\s*fee|property)\b/i;
+  const NON_CUTTABLE = /\b(rent|mortgage|irs|tax|tuition|loan|auto\s*pay|student|child\s*support|hoa|condo\s*fee|property|interest\s*charge|finance\s*charge)\b/i;
   const subs = useMemo(
     () =>
       [...(d.recurring ?? [])]
