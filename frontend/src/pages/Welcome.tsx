@@ -131,18 +131,18 @@ export default function Welcome(p: {
       </header>
 
       <main>
-        {/* Hero: the ribbon is the brand; the card is the answer. */}
-        <section className="brand-hero relative overflow-hidden">
-          <div className="hero-ribbon" aria-hidden="true">
+        {/* Hero: luminous airy-blue horizon; one unified headline, one sentence, the live ledger card. */}
+        <section className="brand-hero relative flex min-h-[620px] items-center overflow-hidden bg-[image:var(--sky-horizon)]">
+          <div className="hero-ribbon opacity-75" aria-hidden="true">
             <SilkRibbon palette={DIRECTION} speed={DIRECTION === "nocturne" ? 0.72 : 0.9} tilt={DIRECTION === "spectrum" ? 0.36 : 0.52} />
           </div>
-          <div className="hero-copy relative z-10 mx-auto max-w-[1240px] px-5 pb-16 pt-12 sm:px-8 sm:pt-16 lg:pb-24 lg:pt-20">
-            <div className="grid items-center gap-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-10">
-              <div className="max-w-[40rem]">
+          <div className="hero-copy relative z-10 mx-auto w-full max-w-[1240px] px-5 py-12 sm:px-8 sm:py-14 lg:py-16">
+            <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
+              <div className="max-w-[38rem]">
                 <h1 className="hero-h1 text-foreground">
                   {hero.line1}
                   {!zh && <>{" "}<br /></>}
-                  <span className={DIRECTION === "spectrum" ? "hero-em" : "hero-em-ink"}>{hero.em}</span>
+                  <span>{hero.em}</span>
                 </h1>
                 <p className="mt-6 max-w-[34rem] text-[17px] leading-[1.6] text-muted-foreground sm:text-[18px]">{hero.sub}</p>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -222,7 +222,7 @@ export default function Welcome(p: {
               <p className="mt-6 max-w-[30rem] text-[16.5px] leading-relaxed text-white/75">
                 {zh
                   ? <>用你自己的话问，用你自己的语言。{BRAND} 会把问题放到你的收入、平时的花法、即将到期的账单和债务成本里，给你一个明确的判断和理由。</>
-                  : <>Ask in your own words, in your own language. {BRAND} weighs it against what you earn, how you usually spend, what's due and what your debt costs, then gives you a straight call and the reasoning behind it.</>}
+                  : <>Ask in your own words, in your own language. {BRAND} weighs it against what you earn, how you usually spend, what’s due and what your debt costs, then gives you a straight call and the reasoning behind it.</>}
               </p>
               <p className="type-body mt-4 max-w-[30rem] text-white/50">
                 {zh
@@ -239,36 +239,24 @@ export default function Welcome(p: {
           </div>
         </section>
 
-        {/* Account activity: Floating Bento Showcase with 3D tilt & colorful semantic proof pills */}
-        <section id="proof" className="relative scroll-mt-20 py-14 sm:py-20">
+        {/* Account activity: editorial split with live statement preview, zero eyebrow pills */}
+        <section id="proof" className="relative scroll-mt-20 py-12 sm:py-16">
           <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-            <div className="bento-stage grid items-center gap-10 p-6 sm:p-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14 lg:p-12">
+            <div className="grid items-center gap-10 lg:grid-cols-[0.84fr_1.16fr] lg:gap-16">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  {hero.proofKicker}
-                </span>
-                <h2 className={cn("mt-4 max-w-[24rem] font-display type-section", zh && "font-semibold")}>{hero.proofH}</h2>
+                <h2 className={cn("max-w-[24rem] font-display type-section text-foreground", zh && "font-semibold")}>{hero.proofH}</h2>
                 <p className="type-body mt-4 max-w-[26rem] text-muted-foreground">{hero.proofP}</p>
-                <ul className="mt-6 space-y-2.5">
-                  {hero.proofList.map((x, idx) => {
-                    const tones = [
-                      "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
-                      "bg-sky-500/12 text-sky-700 dark:text-sky-300",
-                      "bg-amber-500/12 text-amber-700 dark:text-amber-300",
-                    ];
-                    return (
-                      <li key={x} className="flex items-center gap-3 rounded-2xl bg-card/85 px-3.5 py-2.5 text-[14px] text-foreground shadow-xs ring-1 ring-border/60">
-                        <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", tones[idx % tones.length])}>
-                          <Check className="size-3.5" strokeWidth={2.6} aria-hidden="true" />
-                        </span>
-                        <span>{x}</span>
-                      </li>
-                    );
-                  })}
+                <ul className="mt-7 divide-y divide-border/70 border-y border-border/70">
+                  {hero.proofList.map((x) => (
+                    <li key={x} className="flex items-center gap-3 py-3.5 text-[14.5px] text-foreground">
+                      <Check className="size-4 shrink-0 text-[var(--acc)]" strokeWidth={2.4} aria-hidden="true" />
+                      <span>{x}</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div className="relative">
-                <Tilt tiltMaxAngleX={3.5} tiltMaxAngleY={4.5} perspective={1100} glareEnable glareMaxOpacity={0.1} glareBorderRadius="24px" scale={1.008} transitionSpeed={450}>
+                <Tilt tiltMaxAngleX={3} tiltMaxAngleY={4} perspective={1100} glareEnable glareMaxOpacity={0.08} glareBorderRadius="24px" scale={1.005} transitionSpeed={450}>
                   <BankStatementPreview c={c.preview} lang={lang} />
                 </Tilt>
               </div>
@@ -276,83 +264,60 @@ export default function Welcome(p: {
           </div>
         </section>
 
-        {/* How it works: 3 Floating 3D Step Cards with Distinct Color Accents */}
-        <section id="product" className="scroll-mt-16 py-12 sm:py-16">
+        {/* How it works: architectural hairline-divided 3-column editorial strip (no generic 3-card grid) */}
+        <section id="product" className="scroll-mt-16 border-t border-border/70 py-12 sm:py-16">
           <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
             <div className="max-w-xl">
-              <p className="text-[12px] font-semibold tracking-wide text-violet-600 dark:text-violet-400">{zh ? "三步开始" : "Three simple steps"}</p>
-              <h2 className={cn("mt-2 font-display type-section", zh && "font-semibold")}>{c.how.h}</h2>
+              <h2 className={cn("font-display type-section text-foreground", zh && "font-semibold")}>{c.how.h}</h2>
             </div>
-            <ol className="mt-8 grid gap-5 sm:grid-cols-3 lg:gap-6">
-              {c.how.steps.map(([t, b], i) => {
-                const accents = [
-                  "bg-sky-500/12 text-sky-700 dark:text-sky-300 ring-sky-500/20",
-                  "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-emerald-500/20",
-                  "bg-violet-500/12 text-violet-700 dark:text-violet-300 ring-violet-500/20",
-                ];
-                return (
-                  <li key={t}>
-                    <Tilt tiltMaxAngleX={5} tiltMaxAngleY={5} perspective={950} glareEnable glareMaxOpacity={0.12} glareBorderRadius="24px" scale={1.015} transitionSpeed={450} className="h-full rounded-[24px]">
-                      <div className="surface flex h-full flex-col justify-between rounded-[24px] p-6 transition-shadow hover:shadow-[var(--shadow-raise)] sm:p-7">
-                        <div>
-                          <span className={cn("tnum inline-flex size-10 items-center justify-center rounded-2xl text-[15px] font-semibold ring-1", accents[i % accents.length])}>
-                            0{i + 1}
-                          </span>
-                          <p className="mt-5 text-[18px] font-semibold tracking-[-0.015em]">{t}</p>
-                          <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">{b}</p>
-                        </div>
-                      </div>
-                    </Tilt>
-                  </li>
-                );
-              })}
+            <ol className="mt-10 grid gap-8 border-t border-border/70 pt-8 sm:grid-cols-3 lg:gap-12">
+              {c.how.steps.map(([t, b], i) => (
+                <li key={t} className="flex flex-col">
+                  <span className="figure tnum text-[34px] leading-none text-[var(--acc)]">
+                    0{i + 1}
+                  </span>
+                  <p className="mt-4 text-[18px] font-semibold tracking-[-0.015em] text-foreground">{t}</p>
+                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{b}</p>
+                </li>
+              ))}
             </ol>
           </div>
         </section>
 
         <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
           <details id="calculator" className="surface group scroll-mt-16 rounded-[22px] px-5 py-4 sm:px-7">
-            <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 font-medium">{c.calc.h}<ChevronDown className="size-4 transition-transform group-open:rotate-180" /></summary>
+            <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 font-medium">{c.calc.h}<ChevronDown className="size-4 transition-transform motion-reduce:transition-none group-open:rotate-180" /></summary>
             <SafeCalculator heading={<p className="mb-6 mt-2 text-muted-foreground">{c.calc.p}</p>} c={c.calc} onCta={canLink ? p.onLink : () => demo()} ctaLabel={canLink ? c.calc.connect : c.calc.demo} />
           </details>
         </div>
 
-        {/* Security & Trust: Sculpted Read-Only Vault Bento */}
-        <section id="security" className="scroll-mt-16 py-14 sm:py-20">
+        {/* Security & Trust: single-layer containment (no card-inside-card) */}
+        <section id="security" className="scroll-mt-16 py-12 sm:py-16">
           <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-            <div className="grid items-start gap-8 lg:grid-cols-[0.95fr_1.25fr] lg:gap-12">
+            <div className="grid items-start gap-10 lg:grid-cols-[0.95fr_1.25fr] lg:gap-14">
               <div className="surface rounded-[26px] p-6 sm:p-8">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  <ShieldCheck className="size-3.5" aria-hidden="true" />{zh ? "只读安全边界" : "Read-only by design"}
-                </span>
-                <h2 className={cn("mt-4 font-display type-section", zh && "font-semibold")}>{c.trust.h}</h2>
-                <div className="mt-6 grid grid-cols-2 gap-4 text-sm">
-                  <div className="rounded-2xl bg-emerald-500/[0.06] p-4 ring-1 ring-emerald-500/15">
-                    <p className="font-semibold text-emerald-800 dark:text-emerald-300">{c.trust.canH}</p>
-                    <ul className="mt-2.5 space-y-2 text-muted-foreground">{c.trust.can.map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" strokeWidth={2.3} />{x}</li>)}</ul>
+                <h2 className={cn("font-display type-section text-foreground", zh && "font-semibold")}>{c.trust.h}</h2>
+                <div className="mt-6 grid grid-cols-1 gap-6 border-t border-border/70 pt-6 text-sm sm:grid-cols-2">
+                  <div>
+                    <p className="font-semibold text-foreground">{c.trust.canH}</p>
+                    <ul className="mt-3 space-y-2.5 text-muted-foreground">{c.trust.can.map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-[var(--acc)]" strokeWidth={2.3} />{x}</li>)}</ul>
                   </div>
-                  <div className="rounded-2xl bg-rose-500/[0.05] p-4 ring-1 ring-rose-500/15">
-                    <p className="font-semibold text-rose-800 dark:text-rose-300">{c.trust.cantH}</p>
-                    <ul className="mt-2.5 space-y-2 text-muted-foreground">{c.trust.cant.map((x) => <li key={x} className="flex gap-2"><X className="mt-0.5 size-4 shrink-0 text-rose-500" />{x}</li>)}</ul>
+                  <div className="sm:border-l sm:border-border/70 sm:pl-6">
+                    <p className="font-semibold text-foreground">{c.trust.cantH}</p>
+                    <ul className="mt-3 space-y-2.5 text-muted-foreground">{c.trust.cant.map((x) => <li key={x} className="flex gap-2"><X className="mt-0.5 size-4 shrink-0 text-destructive" />{x}</li>)}</ul>
                   </div>
                 </div>
-                <p className="mt-6 text-sm text-muted-foreground">{c.trust.contact} <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground">{SUPPORT_EMAIL}</a></p>
+                <p className="mt-6 border-t border-border/70 pt-5 text-sm text-muted-foreground">{c.trust.contact} <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground">{SUPPORT_EMAIL}</a></p>
               </div>
               <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {c.trust.items.map(([t, b], i) => {
                   const Icon = [Lock, EyeOff, ShieldCheck, Trash2][i];
-                  const tones = [
-                    "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
-                    "bg-violet-500/12 text-violet-700 dark:text-violet-300",
-                    "bg-sky-500/12 text-sky-700 dark:text-sky-300",
-                    "bg-amber-500/12 text-amber-700 dark:text-amber-300",
-                  ];
                   return (
-                    <li key={t} className="surface rounded-[24px] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-6">
-                      <span className={cn("inline-grid size-10 place-items-center rounded-2xl", tones[i % tones.length])}>
-                        <Icon className="size-5" strokeWidth={1.85} />
+                    <li key={t} className="surface rounded-[24px] p-5 transition-colors motion-reduce:transition-none sm:p-6">
+                      <span className="inline-grid size-9 place-items-center rounded-xl bg-[var(--acc-soft)] text-[var(--acc)]">
+                        <Icon className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
                       </span>
-                      <p className="mt-4 text-[16px] font-semibold tracking-[-0.01em]">{t}</p>
+                      <p className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-foreground">{t}</p>
                       <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{b}</p>
                     </li>
                   );
@@ -362,15 +327,12 @@ export default function Welcome(p: {
           </div>
         </section>
 
-        {/* Pricing: Distinct Sculpted Cards */}
-        <section id="pricing" className="scroll-mt-16 py-12 sm:py-16">
+        {/* Pricing: clean editorial scale, zero eyebrow pills */}
+        <section id="pricing" className="scroll-mt-16 border-t border-border/70 py-12 sm:py-16">
           <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-            <div className="grid gap-8 lg:grid-cols-[0.65fr_2fr] lg:gap-10">
+            <div className="grid gap-8 lg:grid-cols-[0.65fr_2fr] lg:gap-12">
               <div>
-                <span className="inline-flex items-center rounded-full bg-amber-500/12 px-3 py-1 text-[12px] font-semibold text-amber-700 dark:text-amber-300">
-                  {zh ? "透明定价" : "Simple pricing"}
-                </span>
-                <h2 className={cn("mt-3 font-display type-section", zh && "font-semibold")}>{c.pricing.h}</h2>
+                <h2 className={cn("font-display type-section text-foreground", zh && "font-semibold")}>{c.pricing.h}</h2>
                 <p className="mt-3 max-w-xl text-muted-foreground">{c.pricing.p}</p>
                 <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground" data-testid="pricing-note">{plusLive ? c.pricing.cancel : c.pricing.soonNote}</p>
               </div>

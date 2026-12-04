@@ -624,20 +624,11 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
   --brand-soft: oklch(0.28 0.065 262);
   --brand-ink: oklch(0.89 0.06 262);
 }
-[data-brand="spectrum"] .hero-em {
-  background: none; color: var(--brand); padding: 0; margin: 0;
-  text-decoration: underline; text-decoration-color: var(--brand-2);
-  text-decoration-thickness: 0.045em; text-underline-offset: 0.10em;
-  text-decoration-skip-ink: none;
-}
 [data-brand="spectrum"] .hero-card { border-radius: 18px; }
 [data-brand="spectrum"] .hero-ribbon { opacity: .9; }
 
 /* ---- Brand surfaces ---- */
 .brand-shell { background: var(--background); }
-/* The headline's second line takes the one accent blue for emphasis. */
-.hero-em-ink { color: var(--acc); }
-/* Chinese has no italic: a slanted Han face is a synthesized oblique, so the second line stays upright. */
 
 .brand-mark { border-radius: 30%; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06); }
 .brand-word { font-family: var(--font-sans); font-weight: 650; letter-spacing: -0.035em; }
