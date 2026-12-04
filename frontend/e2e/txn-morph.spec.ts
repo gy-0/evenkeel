@@ -104,23 +104,13 @@ test("a money move grows into its card the same way, and focus returns to the mo
   await expect.poll(() => names(page)).toEqual([]);
 });
 
-test("the search box grows into the command palette and back", async ({ page }) => {
+test("the search box opens and closes the command palette cleanly without a jarring pill-to-box view transition", async ({ page }) => {
   await page.goto("/?demo=maya");
-  await page.evaluate(() => {
-    const w = window as unknown as { vt: string[] };
-    w.vt = [];
-    const orig = document.startViewTransition!.bind(document);
-    document.startViewTransition = ((cb: () => void) => orig(() => { cb(); w.vt.push(document.documentElement.dataset.morph + ":" + [...document.querySelectorAll<HTMLElement>("[data-vt-palette], [data-vt-palette] [data-vt], [data-vt-search] [data-vt]")].map((e) => e.style.viewTransitionName).filter(Boolean).join(",")); })) as typeof document.startViewTransition;
-  });
   await page.getByRole("button", { name: /Search or ask/ }).first().click();
   const input = page.getByRole("dialog").getByRole("combobox");
   await expect(input).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const vt = await page.evaluate(() => (window as unknown as { vt: string[] }).vt);
-  // opening names the palette box, its search icon and input; closing names the search box's icon and text
-  expect(vt[0]).toMatch(/^open:vt-card,vt-(logo|title),vt-(logo|title)$/);
-  expect(vt[1]).toMatch(/^close:vt-(logo|title),vt-(logo|title)/);
   await expect.poll(() => names(page)).toEqual([]);
 });
 

@@ -43,7 +43,11 @@ export function morph(from: HTMLElement | null, update: () => void, to: () => HT
   const html = document.documentElement;
   const mine = ++generation;
   // Read the start box now: on closing it is gone by the time the end state exists.
-  const r0 = getComputedStyle(from).borderTopLeftRadius;
+  const normRadius = (el: HTMLElement) => {
+    const raw = getComputedStyle(el).borderTopLeftRadius;
+    return parseFloat(raw) >= 4 ? raw : "16px";
+  };
+  const r0 = normRadius(from);
   const fromBg = getComputedStyle(from).backgroundColor;
   const card = dir !== "nav";
   html.dataset.morph = reduce ? "fade" : dir;
@@ -61,7 +65,7 @@ export function morph(from: HTMLElement | null, update: () => void, to: () => HT
     if (target && dir === "open") target.setAttribute("data-morphed", "");
     if (!reduce && target && visible(target)) {
       html.style.setProperty("--morph-r0", r0);
-      html.style.setProperty("--morph-r1", getComputedStyle(target).borderTopLeftRadius);
+      html.style.setProperty("--morph-r1", normRadius(target));
       // the moving box always wears the panel's own opaque background
       html.style.setProperty("--morph-bg", dir === "open" ? getComputedStyle(target).backgroundColor : fromBg);
       name(target, true, card);

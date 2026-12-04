@@ -783,8 +783,13 @@ html[data-morph="nav"]::view-transition-new(root) { animation: morph-in calc(var
 html[data-morph="nav"] [data-vt-shell] { view-transition-name: vt-shell; }
 html[data-morph="nav"]::view-transition-old(vt-shell) { display: none; }
 html[data-morph="nav"]::view-transition-new(vt-shell) { animation: none; }
+@property --morph-r0 { syntax: "<length>"; initial-value: 16px; inherits: true; }
+@property --morph-r1 { syntax: "<length>"; initial-value: 16px; inherits: true; }
 html[data-morph="open"]::view-transition-image-pair(vt-card), html[data-morph="close"]::view-transition-image-pair(vt-card) {
-  background: var(--morph-bg); overflow: clip; animation: morph-radius var(--morph-d) var(--ease-out) both; }
+  background: var(--morph-bg);
+  overflow: clip;
+  animation: morph-radius var(--morph-d) var(--ease-out) both;
+}
 @keyframes morph-radius { from { border-radius: var(--morph-r0); } to { border-radius: var(--morph-r1); } }
 /* what only the start has leaves in the first 30%; what only the end has arrives after half the move */
 html[data-morph]::view-transition-old(vt-card) { animation: morph-out calc(var(--morph-d) * .3) linear both; }

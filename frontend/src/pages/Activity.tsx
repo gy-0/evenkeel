@@ -419,7 +419,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
                   return (
                     <li key={rowKey(t)} className="transition-colors hover:bg-[var(--recessed)]/55">
                       <button type="button" onClick={(e) => { const row = e.currentTarget; rowEl.current = row; morph(row, () => { review.clearError(); setEditingId(rowKey(t)); }, sheetEl, "open"); }} aria-describedby={`source-${encodeURIComponent(rowKey(t))}`} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
-                        className={cn("flex w-full items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", "px-4 active:bg-muted/60")}>
+                        className={cn("flex w-full items-center gap-3 rounded-2xl py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", "px-4 active:bg-muted/60")}>
                         <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium"><span data-vt="title">{txnName(t, zh)}</span>{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
