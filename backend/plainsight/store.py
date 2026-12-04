@@ -54,6 +54,13 @@ passkeys = Table("ps_passkeys", meta,
     Column("transports", JSON),
     Column("created_at", Float, nullable=False),
 )
+credentials = Table("ps_credentials", meta,
+    Column("id", String(256), primary_key=True),          # "email:<addr>", "google:<sub>", "apple:<sub>"
+    Column("user_id", String(36), ForeignKey("ps_users.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("kind", String(24), nullable=False),           # "password", "google", "apple"
+    Column("secret", Text),                               # scrypt hash for password; null for OAuth
+    Column("created_at", Float, nullable=False),
+)
 sessions = Table("ps_sessions", meta,
     Column("token_hash", String(64), primary_key=True),
     Column("user_id", String(36), nullable=False, index=True),

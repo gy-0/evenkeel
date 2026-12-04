@@ -56,11 +56,13 @@ function CardTile({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: s
   const blocked = c.ineligible ?? [];
   const L = (en: string, cn_: string) => (zh ? cn_ : en);
   return (
-    <li className={cn("group surface flex gap-4 p-4", blocked.length > 0 && "opacity-55")} data-card={c.id}>
-      <CardFace name={c.name} issuer={c.issuer} network={c.network} className="w-24 shrink-0 self-start sm:w-32" />
+    <li className="group surface flex gap-4 p-4 transition-shadow hover:shadow-[var(--shadow-raise)]" data-card={c.id}>
+      <a href={`/api/cards/go/${c.id}?surface=picks-art`} target="_blank" rel="noreferrer" className="w-28 shrink-0 self-start sm:w-36" aria-label={L(`Apply for ${c.name}`, `申请 ${c.name}`)}>
+        <CardFace name={c.name} issuer={c.issuer} network={c.network} className="w-full" />
+      </a>
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
       <div className="min-w-0">
-        {highlight && !blocked.length && (
+        {highlight && (
           <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-[var(--tab-active)] px-2 py-0.5 text-[11px] font-medium text-[var(--acc)]">
             <BadgeCheck className="size-3" aria-hidden="true" />{L("first-year best value", "首年最划算")}
           </span>
@@ -71,8 +73,8 @@ function CardTile({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: s
           {TIER_LABEL[c.credit_tier] && <span>· {zh ? TIER_LABEL[c.credit_tier].zh : TIER_LABEL[c.credit_tier].en}</span>}
           {c.fx_fee_pct === 0 && <span className="inline-flex items-center gap-0.5">· <Plane className="size-3" aria-hidden="true" />{L("no FX fee", "无外币手续费")}</span>}
         </p>
-        {blocked.includes("income") && c.min_income_cents && <p className="mt-1 text-[12px] text-[var(--warning)]">{L(`Needs ${money(c.min_income_cents, cur)}/yr income`, `需要年收入 ${money(c.min_income_cents, cur)}`)}</p>}
-        {blocked.includes("credit") && <p className="mt-1 text-[12px] text-[var(--warning)]">{L("Needs an established file", "需要更深的信用记录")}</p>}
+        {blocked.includes("income") && c.min_income_cents && <p className="mt-1 text-[12px] text-muted-foreground">{L(`Typical income ${money(c.min_income_cents, cur)}/yr`, `参考年收入 ${money(c.min_income_cents, cur)}`)}</p>}
+        {blocked.includes("credit") && <p className="mt-1 text-[12px] text-muted-foreground">{L("Best with established credit", "建议有一定信用记录")}</p>}
       </div>
       <div className="mt-auto">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
@@ -97,7 +99,7 @@ function CardTile({ c, cur, zh, highlight, maxYear1 = 0 }: { c: CardPick; cur: s
         )}
         {c.reason_en && <p className="mt-1 text-[12.5px] text-muted-foreground">{zh ? c.reason_zh : c.reason_en}</p>}
       </div>
-      {blocked.length === 0 && <div className="flex justify-end"><ApplyButton cardId={c.id} surface="picks" zh={zh} size="sm" tone="dark" /></div>}
+      <div className="flex justify-end"><ApplyButton cardId={c.id} surface="picks" zh={zh} size="sm" tone="dark" /></div>
       </div>
     </li>
   );

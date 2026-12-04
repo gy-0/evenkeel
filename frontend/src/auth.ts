@@ -30,6 +30,18 @@ export async function signIn(): Promise<Member | null> {
 
 export const signOut = () => postJson("/api/auth/logout", {});
 
+export type AuthProviders = { passkey: boolean; password: boolean; google: boolean; apple: boolean };
+export const fetchProviders = () =>
+  getJson<AuthProviders>("/api/auth/providers").catch(() => ({ passkey: true, password: true, google: false, apple: false }));
+
+export async function signUpPassword(email: string, password: string, name: string): Promise<Member> {
+  return (await postJson<{ user: Member }>("/api/auth/password/register", { email, password, name })).user;
+}
+
+export async function signInPassword(email: string, password: string): Promise<Member> {
+  return (await postJson<{ user: Member }>("/api/auth/password/login", { email, password })).user;
+}
+
 /** Turn on push notifications for this device. Returns false when the browser can't or the person said no. */
 export async function enablePush(): Promise<boolean> {
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;

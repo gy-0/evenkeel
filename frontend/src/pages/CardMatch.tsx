@@ -322,7 +322,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                       <p className="figure text-[34px] leading-none">{money(ongoing ? best.value_annual_cents : best.value_year1_cents, cur)}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{ongoing ? (zh ? "之后每年净值" : "ongoing yearly net value") : (zh ? "第一年净值" : "first-year net value")}</p>
                       <div className="mt-2.5 flex justify-end">
-                        {best.ineligible?.length ? <span className="max-w-28 text-xs text-muted-foreground">{zh ? "可能不符合申请条件" : "May not meet requirements"}</span> : <ApplyButton cardId={best.id} surface="match-hero" zh={zh} size="sm" />}
+                        <ApplyButton cardId={best.id} surface="match-hero" zh={zh} size="sm" />
                       </div>
                     </div>
                   </div>
@@ -337,7 +337,7 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
 
                 <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card">
                   {alternatives.map((c) => (
-                    <li key={c.id} className={cn("flex items-center gap-3.5 px-4 py-3.5 sm:px-5", (c.ineligible?.length ?? 0) > 0 && "opacity-55")}>
+                    <li key={c.id} className="flex items-center gap-3.5 px-4 py-3.5 sm:px-5">
                       <MerchantLogo name={c.issuer} logo={c.logo} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-medium leading-snug [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">
@@ -352,11 +352,9 @@ export default function CardMatch({ lang }: { lang: "en" | "zh" }) {
                       <div className="shrink-0 text-right">
                         <p className="tnum text-[15px] font-medium">{money(ongoing ? c.value_annual_cents : c.value_year1_cents, cur)}</p>
                         <p className="text-[11px] text-muted-foreground">{ongoing ? (zh ? `首年 ${money(c.value_year1_cents, cur)}` : `first year ${money(c.value_year1_cents, cur)}`) : (zh ? `之后每年 ${money(c.value_annual_cents, cur)}` : `then ${money(c.value_annual_cents, cur)}/yr`)}</p>
-                        {(c.ineligible?.length ?? 0) === 0 && (
-                          <div className="mt-1.5 flex justify-end">
-                            <ApplyButton cardId={c.id} surface="match" zh={zh} size="sm" />
-                          </div>
-                        )}
+                        <div className="mt-1.5 flex justify-end">
+                          <ApplyButton cardId={c.id} surface="match" zh={zh} size="sm" />
+                        </div>
                       </div>
                     </li>
                   ))}

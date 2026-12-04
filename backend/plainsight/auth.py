@@ -7,13 +7,18 @@ tokens in an HttpOnly cookie; the database keeps only their SHA-256.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 import re
 import secrets
 import time
+import urllib.parse
+import uuid
 
+import httpx
 from fastapi import APIRouter, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, select, update
 from webauthn import (generate_authentication_options, generate_registration_options, options_to_json,
@@ -225,6 +230,174 @@ def logout(request: Request):
         store.run(delete(store.sessions).where(store.sessions.c.token_hash == hashlib.sha256(token.encode()).hexdigest()))
     resp = JSONResponse({"ok": True})
     resp.delete_cookie(SESSION_COOKIE, path="/")
+    return resp
+
+
+# ── Email + Password & Social OAuth (Google / Apple) ─────────────────────────
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+    return f"scrypt:{salt.hex()}:{dk.hex()}"
+
+
+def _verify_password(password: str, stored: str | None) -> bool:
+    if not stored or not stored.startswith("scrypt:"):
+        return False
+    try:
+        _, salt_hex, hash_hex = stored.split(":", 2)
+        dk = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(salt_hex), n=16384, r=8, p=1, dklen=32)
+        return hmac.compare_digest(dk.hex(), hash_hex)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+class PasswordRegister(BaseModel):
+    email: str = Field(max_length=200)
+    password: str = Field(min_length=8, max_length=128)
+    name: str = Field(default="", max_length=80)
+
+
+class PasswordLogin(BaseModel):
+    email: str = Field(max_length=200)
+    password: str = Field(min_length=1, max_length=128)
+
+
+@router.get("/api/auth/providers")
+def auth_providers():
+    return {
+        "passkey": True,
+        "password": True,
+        "google": bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")),
+        "apple": bool(os.environ.get("APPLE_CLIENT_ID") and os.environ.get("APPLE_CLIENT_SECRET")),
+    }
+
+
+@router.post("/api/auth/password/register")
+def password_register(req: PasswordRegister, request: Request):
+    if not store.configured():
+        return error(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
+    email = req.email.strip().lower()
+    if not EMAIL_RE.match(email):
+        return error(400, "invalid_email", "Enter a valid email address.")
+    cred_id = f"email:{email}"
+    if store.one(select(store.credentials).where(store.credentials.c.id == cred_id)):
+        return error(409, "email_taken", "An account with this email already exists. Sign in instead.")
+    uid = str(uuid.uuid4())
+    display = req.name.strip() or email.split("@")[0][:60] or DEFAULT_NAME
+    now = time.time()
+    store.run(
+        insert(store.users).values(id=uid, name=display, email=email, created_at=now, plan="free"),
+        insert(store.credentials).values(id=cred_id, user_id=uid, kind="password", secret=_hash_password(req.password), created_at=now),
+    )
+    u = store.one(select(store.users).where(store.users.c.id == uid))
+    resp = JSONResponse({"user": public_user(u)})
+    _start_session(resp, request, uid)
+    return resp
+
+
+@router.post("/api/auth/password/login")
+def password_login(req: PasswordLogin, request: Request):
+    if not store.configured():
+        return error(503, "accounts_unavailable", "Accounts aren't switched on for this deployment yet.")
+    email = req.email.strip().lower()
+    cred = store.one(select(store.credentials).where(store.credentials.c.id == f"email:{email}"))
+    if not cred or not _verify_password(req.password, cred.get("secret")):
+        return error(401, "invalid_credentials", "Email or password is incorrect.")
+    u = store.one(select(store.users).where(store.users.c.id == cred["user_id"]))
+    if not u:
+        return error(401, "invalid_credentials", "Email or password is incorrect.")
+    resp = JSONResponse({"user": public_user(u)})
+    _start_session(resp, request, u["id"])
+    return resp
+
+
+def _oauth_login_or_create(request: Request, provider: str, sub: str, email: str | None, name: str | None) -> RedirectResponse:
+    cred_id = f"{provider}:{sub}"
+    cred = store.one(select(store.credentials).where(store.credentials.c.id == cred_id))
+    if cred:
+        uid = cred["user_id"]
+    else:
+        existing_email = store.one(select(store.credentials).where(store.credentials.c.id == f"email:{email.lower()}")) if email else None
+        now = time.time()
+        if existing_email:
+            uid = existing_email["user_id"]
+            store.run(insert(store.credentials).values(id=cred_id, user_id=uid, kind=provider, secret=None, created_at=now))
+        else:
+            uid = str(uuid.uuid4())
+            display = (name or (email.split("@")[0] if email else "") or DEFAULT_NAME)[:60]
+            store.run(
+                insert(store.users).values(id=uid, name=display, email=email.lower() if email else None, created_at=now, plan="free"),
+                insert(store.credentials).values(id=cred_id, user_id=uid, kind=provider, secret=None, created_at=now),
+            )
+    resp = RedirectResponse(url="/", status_code=302)
+    _start_session(resp, request, uid)
+    return resp
+
+
+@router.get("/api/auth/oauth/google")
+def oauth_google_start(request: Request):
+    client_id = os.environ.get("GOOGLE_CLIENT_ID")
+    if not client_id or not os.environ.get("GOOGLE_CLIENT_SECRET"):
+        return error(503, "oauth_unconfigured", "Google sign-in isn't configured on this server yet.")
+    _, origin = relying_party(request)
+    state = secrets.token_urlsafe(24)
+    params = urllib.parse.urlencode({
+        "client_id": client_id,
+        "redirect_uri": f"{origin}/api/auth/oauth/google/callback",
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+    })
+    resp = RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+    _set_challenge(resp, request, state.encode(), "oauth_google")
+    return resp
+
+
+@router.get("/api/auth/oauth/google/callback")
+async def oauth_google_callback(request: Request, code: str = "", state: str = ""):
+    c = _get_challenge(request, "oauth_google")
+    if not c or not code or base64url_to_bytes(c["c"]).decode("utf-8", "ignore") != state:
+        return RedirectResponse("/?auth_error=google", status_code=302)
+    _, origin = relying_party(request)
+    async with httpx.AsyncClient(timeout=10) as client:
+        tok = await client.post("https://oauth2.googleapis.com/token", data={
+            "code": code,
+            "client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
+            "client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+            "redirect_uri": f"{origin}/api/auth/oauth/google/callback",
+            "grant_type": "authorization_code",
+        })
+        if tok.status_code != 200:
+            return RedirectResponse("/?auth_error=google", status_code=302)
+        access_token = tok.json().get("access_token")
+        info = await client.get("https://www.googleapis.com/oauth2/v3/userinfo", headers={"Authorization": f"Bearer {access_token}"})
+        if info.status_code != 200:
+            return RedirectResponse("/?auth_error=google", status_code=302)
+        data = info.json()
+    return _oauth_login_or_create(request, "google", str(data["sub"]), data.get("email"), data.get("given_name") or data.get("name"))
+
+
+@router.get("/api/auth/oauth/apple")
+def oauth_apple_start(request: Request):
+    client_id = os.environ.get("APPLE_CLIENT_ID")
+    if not client_id or not os.environ.get("APPLE_CLIENT_SECRET"):
+        return error(503, "oauth_unconfigured", "Sign in with Apple isn't configured on this server yet.")
+    _, origin = relying_party(request)
+    state = secrets.token_urlsafe(24)
+    params = urllib.parse.urlencode({
+        "client_id": client_id,
+        "redirect_uri": f"{origin}/api/auth/oauth/apple/callback",
+        "response_type": "code",
+        "response_mode": "form_post",
+        "scope": "name email",
+        "state": state,
+    })
+    resp = RedirectResponse(f"https://appleid.apple.com/auth/authorize?{params}", status_code=302)
+    _set_challenge(resp, request, state.encode(), "oauth_apple")
     return resp
 
 

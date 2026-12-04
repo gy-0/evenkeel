@@ -533,40 +533,47 @@ export default function App() {
     pricingIntent.current = null;
     const linkNext = pendingLink.current;
     pendingLink.current = false;
+    // Keep the loading skeleton up until linked banks finish loading so returning users never flash Onboarding.
+    if (!data) setBooting(true);
+    memberRef.current = m;
     setMember(m);
     try { localStorage.setItem("plainsight.member", "1"); } catch { /* ignore */ }
     track("signed_up");
-    const saved = savedConnections();
-    if (saved.length) {
-      setBusy(zh ? "正在把你的银行迁移到账户里…" : "Moving your banks into your account…");
-      for (const sealed of saved) { try { await postJson("/api/me/connect", { sealed }); } catch { /* duplicates and plan limits are fine */ } }
-      localStorage.removeItem(STORE);
+    try {
+      const saved = savedConnections();
+      if (saved.length) {
+        setBusy(zh ? "正在把你的银行迁移到账户里…" : "Moving your banks into your account…");
+        for (const sealed of saved) { try { await postJson("/api/me/connect", { sealed }); } catch { /* duplicates and plan limits are fine */ } }
+        localStorage.removeItem(STORE);
+      }
+      if (localGoals().length) { try { await postJson("/api/me/prefs", { goals: localGoals() }); localStorage.removeItem(GOALS); } catch { /* keep local */ } }
+      if (localMemory().length) {
+        for (const mem of localMemory()) { try { await postJson("/api/me/prefs", { memory_add: mem.text }); } catch { /* keep local */ } }
+        try { localStorage.removeItem(MEMORY); } catch { /* ignore */ }
+      }
+      if (intent === "interest") {
+        try { await postJson("/api/me/prefs", { plus_interest: true }); setPlusInterest(true); }
+        catch { notify(zh ? "未能保存开售提醒，可在账户内重试。" : "Couldn’t save the launch reminder. Try again from your account."); }
+      }
+      if (intent === "checkout") await goPlus("month");
+      if (linkNext) {
+        if (source?.kind !== "demo") await loadAccount();
+        setBusy(null);
+        void openLink();
+        return;
+      }
+      if (source?.kind === "demo") {
+        // Signing up from inside a demo: the demo stays the show, but silence would read as "nothing happened".
+        // Say what is now true — the account exists — and what the next real step is.
+        setBanner(zh ? `${m.name}，账户已创建。连接你自己的银行后，这里就是你的钱了；demo 先看个大概。`
+                     : `${m.name}, your account is ready. Link your own bank and this becomes your money. Until then, the demo stays here to browse.`);
+        setBusy(null);
+        return;
+      }
+      await loadAccount();
+    } finally {
+      setBooting(false);
     }
-    if (localGoals().length) { try { await postJson("/api/me/prefs", { goals: localGoals() }); localStorage.removeItem(GOALS); } catch { /* keep local */ } }
-    if (localMemory().length) {
-      for (const m of localMemory()) { try { await postJson("/api/me/prefs", { memory_add: m.text }); } catch { /* keep local */ } }
-      try { localStorage.removeItem(MEMORY); } catch { /* ignore */ }
-    }
-    if (intent === "interest") {
-      try { await postJson("/api/me/prefs", { plus_interest: true }); setPlusInterest(true); }
-      catch { notify(zh ? "未能保存开售提醒，可在账户内重试。" : "Couldn’t save the launch reminder. Try again from your account."); }
-    }
-    if (intent === "checkout") await goPlus("month");
-    if (linkNext) {
-      if (source?.kind !== "demo") await loadAccount();
-      setBusy(null);
-      void openLink();
-      return;
-    }
-    if (source?.kind === "demo") {
-      // Signing up from inside a demo: the demo stays the show, but silence would read as "nothing happened".
-      // Say what is now true — the account exists — and what the next real step is.
-      setBanner(zh ? `${m.name}，账户已创建。连接你自己的银行后，这里就是你的钱了；demo 先看个大概。`
-                   : `${m.name}, your account is ready. Link your own bank and this becomes your money. Until then, the demo stays here to browse.`);
-      setBusy(null);
-      return;
-    }
-    await loadAccount();
   };
   const doSignOut = async () => { cancelLink(); setPlusInterest(false); ++loadSeq.current; await signOut().catch(() => {}); try { localStorage.removeItem("plainsight.member"); } catch { /* ignore */ } setMember(null); setData(null); setSource(null); setTab("home"); };
 

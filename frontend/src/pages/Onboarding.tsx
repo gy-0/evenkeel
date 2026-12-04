@@ -40,9 +40,9 @@ export default function Onboarding({ member, canLink, busy, connecting, error, p
           <Button variant="ghost" size="sm" disabled={blocked} onClick={onSignOut}>{zh ? "退出" : "Sign out"}</Button>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-5 pb-16 pt-8 sm:pt-12">
-        <p className="text-sm text-muted-foreground">{zh ? "账户已创建" : "Your account is ready"}</p>
-        <h1 className="mt-2 break-words font-display text-5xl leading-tight sm:text-6xl">{zh ? `欢迎${name ? `，${name}` : ""}。` : `Welcome${name ? `, ${name}` : ""}.`}</h1>
+      <main className="mx-auto max-w-4xl px-5 pb-16 pt-8 sm:pt-12">
+        <p className="text-sm font-medium text-muted-foreground">{zh ? "账户已创建" : "Your account is ready"}</p>
+        <h1 className="mt-1.5 break-words font-display text-3xl leading-tight sm:text-4xl">{zh ? `欢迎${name ? `，${name}` : ""}。` : `Welcome${name ? `, ${name}` : ""}.`}</h1>
         <section aria-labelledby="first-bank" className="mt-7 rounded-[26px] bg-card p-5 shadow-[var(--shadow-card)] ring-1 ring-border sm:p-7">
           <h2 id="first-bank" className="flex items-center gap-3 font-display text-3xl"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--tab-active)] text-[var(--acc)]"><Landmark aria-hidden="true" className="size-5" strokeWidth={1.5} /></span>{zh ? "连接第一家银行" : "Link your first bank"}</h2>
           <p className="mt-3 max-w-prose leading-relaxed text-muted-foreground">{zh ? "把余额和交易集中到一个界面，从第一家银行开始。通过 Plaid 授权，只读取你选择的账户。此授权不能付款或转账。" : "Start with one bank. Choose the accounts to share through Plaid, then see their balances and transactions together. This connection can’t make payments or move money."}</p>
