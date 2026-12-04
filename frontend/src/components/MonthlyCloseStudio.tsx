@@ -7,6 +7,7 @@ import { CATEGORY_LABELS, catName, day, money, month } from "@/format";
 import { useLang } from "@/i18n";
 import StatementCheck from "@/components/StatementCheck";
 import CloseUpgradeChoice from "@/components/CloseUpgradeChoice";
+import SwipeReviewDeck, { type ReviewCardItem } from "@/components/SwipeReviewDeck";
 import { cn } from "@/lib/utils";
 
 type CurrencyBook = {
@@ -169,6 +170,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
   const [months, setMonths] = useState([ym]);
   const [failed, setFailed] = useState(false),
     [retry, setRetry] = useState(0);
+  const [reviewMode, setReviewMode] = useState<"deck" | "list">("deck");
   const stepNav = useRef<HTMLElement>(null);
   const advance = (next: number) => {
     setStep(next);
@@ -198,6 +200,7 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
   }, [demo, persona, ym, retry, d]);
   const labels = [L("Check totals", "核对收支"), L("Review entries", "复核明细"), L("Export", "导出归档")];
   const queue = book?.rows.filter((r) => !r.filing && Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket)) ?? [];
+  const reviewCards = book?.rows.filter((r) => !r.filing && (r.bucket === "income" || Object.prototype.hasOwnProperty.call(exceptionNames, r.bucket))) ?? [];
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4 px-5 pb-5 sm:px-7">
@@ -301,12 +304,52 @@ function CloseBook({ d, period: ym, onPeriod: setYm, step, onStep: setStep, onLe
             </Button>
           </>
         ) : step === 1 ? (
-          <Queue
-            key={ym}
-            book={book}
-            onBook={(updated) => setBook((current) => (current?.month === updated.month ? updated : current))}
-            onNext={() => advance(2)}
-          />
+          <div className="space-y-5">
+            {reviewCards.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="seg inline-flex" role="tablist" aria-label={L("Review view", "复核视图")}>
+                  <button type="button" role="tab" aria-selected={reviewMode === "deck"} onClick={() => setReviewMode("deck")}
+                    className={cn("seg-btn px-3.5 py-1.5 text-xs font-medium", reviewMode === "deck" && "bg-card text-foreground shadow-xs")}>
+                    {L("Swipe cards", "划卡确认")}
+                  </button>
+                  <button type="button" role="tab" aria-selected={reviewMode === "list"} onClick={() => setReviewMode("list")}
+                    className={cn("seg-btn px-3.5 py-1.5 text-xs font-medium", reviewMode === "list" && "bg-card text-foreground shadow-xs")}>
+                    {L("List view", "明细列表")}
+                  </button>
+                </div>
+                {reviewMode === "deck" && (
+                  <Button variant="outline" size="sm" onClick={() => advance(2)}>
+                    {L("View export options", "查看导出选项")} <ArrowRight />
+                  </Button>
+                )}
+              </div>
+            )}
+            {reviewCards.length > 0 && reviewMode === "deck" ? (
+              <SwipeReviewDeck
+                key={ym}
+                zh={L("en", "zh") === "zh"}
+                items={reviewCards.map((r, idx): ReviewCardItem => ({
+                  id: `${r.filing_ref ?? idx}-${r.date}`,
+                  date: r.date,
+                  merchant: r.description,
+                  amount_cents: r.amount_cents ?? 0,
+                  currency: r.currency ?? d.currency,
+                  account_name: r.account,
+                  institution: r.institution,
+                  bucketLabel: L(bucketNames[r.bucket]?.[0] ?? r.bucket, bucketNames[r.bucket]?.[1] ?? r.bucket),
+                  reason: r.category ? catName(r.category, L("en", "zh") === "zh") : undefined,
+                }))}
+                onDone={() => advance(2)}
+              />
+            ) : (
+              <Queue
+                key={ym}
+                book={book}
+                onBook={(updated) => setBook((current) => (current?.month === updated.month ? updated : current))}
+                onNext={() => advance(2)}
+              />
+            )}
+          </div>
         ) : (
           <Package onLedger={onLedger} key={ym} ym={ym} demo={demo} persona={persona} plus={d.member?.plan === "plus"} />
         )}

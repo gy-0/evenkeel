@@ -1,9 +1,10 @@
 import { txnAmount, txnCurrency } from "@/lib/balanceCoverage";
 import { DrawerContent } from "@/components/ui/drawer";
-import { SheetContent } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, Flag, Globe, Phone, Search, Sparkles, SquarePen, TrendingUp } from "lucide-react";
 import { getJson, type Overview, type Txn } from "@/api";
+import AccountBadge from "./AccountBadge";
 import MerchantLogo from "./MerchantLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,9 +71,9 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
     const months = Object.keys(byMonth).sort().slice(-6).map((m) => ({ m, cents: byMonth[m] }));
     return { count: rows.length, total, avg: rows.length ? total / rows.length : 0, months, recent: rows.slice(0, 5) };
   }, [t, d]);
-  // On a phone the details come up from the bottom as a drawer you can drag away.
-  const BS = useBottomSheet(useSheetSide() === "bottom");
-  const Content = BS.drawer ? DrawerContent : SheetContent;
+  // On a phone the details come up from the bottom as a drawer; on desktop they float centred in a sculpted Dialog.
+  const isMobile = useSheetSide() === "bottom";
+  const BS = useBottomSheet(isMobile);
   const opener = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLDivElement>(null);
   const shownInfo = info ?? instant;
@@ -92,44 +93,52 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
     } catch { setFlagState("error"); }
   };
 
-  return (
-    <BS.Root open={!!t} onOpenChange={(o) => !o && onClose()}>
-      <Content {...(BS.drawer ? {} : { side: "right" as const })} data-vt-sheet=""
-        className={cn("bg-background motion-reduce:animate-none! motion-reduce:transition-none!", !BS.drawer && "w-full gap-0 overflow-y-auto p-0 data-[side=right]:sm:max-w-[460px]")}
-        onOpenAutoFocus={e => {
-          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          e.preventDefault(); heading.current?.focus({ preventScroll: true });
-        }}
-        onCloseAutoFocus={e => {
-          if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus({ preventScroll: true }); }
-        }}>
-        {t && (
-          <>
-            <BS.Header className="gap-0 px-6 pb-0 pt-5 sm:px-8 sm:pt-9">
-              <div ref={heading} tabIndex={-1} style={{ outline: "none" }}>
-                <BS.Description className="mb-3 text-xs font-medium">{L("Transaction details", "交易明细")}</BS.Description>
-                <div className="flex items-center gap-3">
-                  <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="lg" /></span>
-                  <BS.Title className="min-w-0 break-words text-xl font-medium leading-tight"><span data-vt="title">{shown}</span></BS.Title>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap items-baseline gap-x-2">
-                <p data-vt="amount" className={cn(cur ? "figure text-[clamp(36px,13vw,62px)]" : "text-2xl font-medium", "max-w-full break-words leading-none tabular-nums", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</p>
-                {cur && <span className="text-sm text-muted-foreground">{cur}</span>}
-              </div>
-              <div className="mb-5 mt-2 flex flex-wrap items-center gap-x-2 text-sm tabular-nums">
-                <span className="font-medium">{t.pending ? L("Pending", "处理中") : L("Posted", "已入账")}</span><span aria-hidden="true">·</span><span className="text-muted-foreground">{day(t.date)}</span>
-              </div>
-              <dl className="recessed px-4 py-3.5 text-sm">
-                <div className="flex justify-between gap-4"><dt className="shrink-0 text-muted-foreground">{L("Bank account", "银行账户")}</dt><dd className="min-w-0 break-words text-right"><strong className="font-medium">{bank?.name || L("Bank not specified", "未注明银行")}</strong><span className="block">{t.account_name || acct?.name || L("Account not specified", "未注明账户")}</span></dd></div>
-                <div className="mt-2 flex justify-between gap-4"><dt className="text-muted-foreground">{L("Category", "类别")}</dt><dd className="text-right">{catName(t.category_name, zh)}{rec && cur && ` · ${cadenceName(rec.cadence, zh)}`}</dd></div>
-              </dl>
-              <p className="py-3 text-sm"><span className="block text-xs text-muted-foreground">{L("On your statement:", "账单上显示：")}</span>{" "}<span className="break-words font-mono">{t.name}</span></p>
-              {flagged && <p className="text-sm text-warning">{L("Unrecognized", "不认识这笔")}</p>}
-              {(t as Txn & { note?: string }).note && !flagged && <p className="break-words text-sm">“{(t as Txn & { note?: string }).note}”</p>}
-            </BS.Header>
+  const headerContent = t && (
+    <>
+      <div ref={heading} tabIndex={-1} style={{ outline: "none" }}>
+        {isMobile ? (
+          <BS.Description className="mb-3 text-xs font-medium">{L("Transaction details", "交易明细")}</BS.Description>
+        ) : (
+          <DialogDescription className="mb-2.5 text-xs font-medium text-[var(--pass-ink)]/70">{L("Transaction details", "交易明细")}</DialogDescription>
+        )}
+        <div className="flex items-center gap-3.5">
+          <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} size="lg" className="ring-2 ring-white/90 shadow-sm" /></span>
+          {isMobile ? (
+            <BS.Title className="min-w-0 break-words text-xl font-medium leading-tight"><span data-vt="title">{shown}</span></BS.Title>
+          ) : (
+            <DialogTitle className="min-w-0 break-words text-xl font-semibold leading-tight tracking-[-0.02em] text-[var(--pass-ink)]"><span data-vt="title">{shown}</span></DialogTitle>
+          )}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-baseline gap-x-2">
+        <p data-vt="amount" className={cn(cur ? "figure text-[clamp(36px,9vw,54px)]" : "text-2xl font-medium", "max-w-full break-words leading-none tabular-nums", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</p>
+        {cur && <span className="text-sm text-muted-foreground">{cur}</span>}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm tabular-nums">
+        <span className="font-medium">{t.pending ? L("Pending", "处理中") : L("Posted", "已入账")}</span><span aria-hidden="true">·</span><span className="text-muted-foreground">{day(t.date)}</span>
+      </div>
+    </>
+  );
 
-            <div className="space-y-4 px-6 pb-5 sm:px-8">
+  const metaSection = t && (
+    <div className="px-6 pt-5 sm:px-7">
+      <dl className="recessed rounded-2xl px-4 py-3.5 text-sm">
+        <div className="flex items-center justify-between gap-4">
+          <dt className="shrink-0 text-muted-foreground">{L("Bank account", "银行账户")}</dt>
+          <dd className="min-w-0 text-right">
+            <AccountBadge name={t.account_name || acct?.name} bankName={bank?.name} bankLogo={bank?.logo} mask={acct?.mask} group={acct?.group} />
+          </dd>
+        </div>
+        <div className="mt-2.5 flex justify-between gap-4"><dt className="text-muted-foreground">{L("Category", "类别")}</dt><dd className="text-right font-medium">{catName(t.category_name, zh)}{rec && cur && ` · ${cadenceName(rec.cadence, zh)}`}</dd></div>
+      </dl>
+      <p className="py-3 text-sm"><span className="block text-xs text-muted-foreground">{L("On your statement:", "账单上显示：")}</span>{" "}<span className="break-words font-mono text-[13px]">{t.name}</span></p>
+      {flagged && <p className="text-sm text-warning">{L("Unrecognized", "不认识这笔")}</p>}
+      {(t as Txn & { note?: string }).note && !flagged && <p className="break-words text-sm">“{(t as Txn & { note?: string }).note}”</p>}
+    </div>
+  );
+
+  const innerSections = t && (
+            <div className="space-y-4 px-6 pb-6 sm:px-7">
               {/* The subscription, and the one link that manages it */}
               {rec && (
                 <section className="recessed px-4 py-4">
@@ -213,14 +222,57 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
 
               {editing && onEdit && <EditForm t={t} zh={zh} onEdit={onEdit} onRule={onRule} onDone={onClose} />}
             </div>
-            <footer className="sticky bottom-0 mt-auto flex items-start gap-3 border-t bg-background px-6 py-3 sm:px-8">
-              {reviewAction && <div aria-live="polite" className="min-w-0 flex-1 [&>div]:mt-0 [&_button]:min-h-11 [&_button]:w-full">{reviewAction}</div>}
-              <Button className="min-h-11 flex-1" onClick={onClose}>{L("Done", "完成")}</Button>
-            </footer>
+  );
+
+  const footerContent = t && (
+    <footer className="sticky bottom-0 mt-auto flex items-start gap-3 border-t bg-card/95 px-6 py-3.5 backdrop-blur-md sm:px-7">
+      {reviewAction && <div aria-live="polite" className="min-w-0 flex-1 [&>div]:mt-0 [&_button]:min-h-11 [&_button]:w-full">{reviewAction}</div>}
+      <Button className="min-h-11 flex-1 rounded-full" onClick={onClose}>{L("Done", "完成")}</Button>
+    </footer>
+  );
+
+  const onOpenAutoFocus = (e: Event) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    e.preventDefault();
+    heading.current?.focus({ preventScroll: true });
+  };
+  const onCloseAutoFocus = (e: Event) => {
+    if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus({ preventScroll: true }); }
+  };
+
+  if (isMobile) {
+    return (
+      <BS.Root open={!!t} onOpenChange={(o) => !o && onClose()}>
+        <DrawerContent data-vt-sheet="" className="bg-background motion-reduce:animate-none! motion-reduce:transition-none!"
+          onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+          {t && (
+            <div className="max-h-[85dvh] overflow-y-auto">
+              <BS.Header className="gap-0 px-6 pb-0 pt-5">{headerContent}</BS.Header>
+              {metaSection}
+              {innerSections}
+              {footerContent}
+            </div>
+          )}
+        </DrawerContent>
+      </BS.Root>
+    );
+  }
+
+  return (
+    <Dialog open={!!t} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent data-vt-sheet=""
+        className="max-h-[86dvh] gap-0 overflow-y-auto rounded-[28px] border border-white/80 bg-card/98 p-0 shadow-[var(--shadow-float)] backdrop-blur-2xl motion-reduce:animate-none! motion-reduce:transition-none! sm:max-w-lg"
+        onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+        {t && (
+          <>
+            <DialogHeader className="move-atmo-head gap-0 px-7 pb-5 pt-6 text-left">{headerContent}</DialogHeader>
+            {metaSection}
+            {innerSections}
+            {footerContent}
           </>
         )}
-      </Content>
-    </BS.Root>
+      </DialogContent>
+    </Dialog>
   );
 }
 

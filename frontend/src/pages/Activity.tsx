@@ -9,6 +9,7 @@ import FlowCompare from "@/components/FlowCompare";
 import { PageHeader } from "@/components/AppShell";
 import MerchantLogo from "@/components/MerchantLogo";
 import CategoryIcon from "@/components/CategoryIcon";
+import AccountBadge from "@/components/AccountBadge";
 import SpendCalendar from "@/components/SpendCalendar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -66,13 +67,6 @@ const KIND_CHIPS: { id: KindFilter; label: string; zh: string }[] = [
   { id: "transfers", label: "Transfers", zh: "转账" },
 ];
 
-
-/** Mobile width can't carry the institution name, the account label AND the mask digits. The mask is the
- *  least informative part — the bank and account type are what orient the reader — so it goes first. */
-function mobileAcctLabel(accountName: string | undefined, fallback: string | undefined): string {
-  const raw = accountName || fallback || "";
-  return raw.replace(/\s*[·•]\s*[·•]?\s*\d+\s*$/, "").replace(/\s*••\s*\S+\s*$/, "");
-}
 
 export default function Activity({ d, initialMonth, onReview, initialAccount, initialQuery, initialCategory, initialKind, initialTxnId, onCloseTxn, onEdit, onRule, onSignUp, onAsk }: {
   d: Overview; initialMonth?: string | null; onReview?: SaveReview; initialAccount?: string | null; initialQuery?: string | null; initialCategory?: string | null; initialKind?: KindFilter | null;
@@ -198,30 +192,31 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
     return { spent, earned, net };
   }, [rows, d, netCur]);
 
+  const triggerCls = "h-9 w-full min-w-0 rounded-xl border-transparent bg-[var(--recessed)]/85 px-3 text-xs font-medium shadow-none ring-1 ring-border/60 transition-all hover:bg-card hover:ring-[var(--acc)]/35 focus:ring-2 focus:ring-[var(--acc)]/40";
   const selBank = (
     <Select value={bank} onValueChange={v => {
       setBank(v); setLimit(60);
       if (v !== ALL && sources.get(acct)?.bank?.id !== v) setAcct(ALL);
     }}>
-      <SelectTrigger className="w-full min-w-0 bg-card" aria-label={L("Institution", "金融机构")}><SelectValue /></SelectTrigger>
+      <SelectTrigger className={triggerCls} aria-label={L("Institution", "金融机构")}><SelectValue /></SelectTrigger>
       <SelectContent><SelectItem value={ALL}>{L("All institutions", "全部机构")}</SelectItem>{Array.from(new Map(d.institutions.map(i => [i.id, i])).values()).map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}</SelectContent>
     </Select>
   );
   const selCat = (
         <Select value={cat} onValueChange={(v) => { setCat(v); setLimit(60); }}>
-          <SelectTrigger className="h-9 w-full bg-card min-w-0" aria-label={L("Category", "类别")}><SelectValue /></SelectTrigger>
+          <SelectTrigger className={triggerCls} aria-label={L("Category", "类别")}><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value={ALL}>{L("All categories", "全部类别")}</SelectItem>{cats.map((c) => <SelectItem key={c} value={c}>{catName(c, zh)}</SelectItem>)}</SelectContent>
         </Select>
   );
   const selAcct = (
         <Select value={acct} onValueChange={(v) => { setAcct(v); setLimit(60); }}>
-          <SelectTrigger className="h-9 w-full bg-card min-w-0" aria-label={L("Account", "账户")}><SelectValue /></SelectTrigger>
+          <SelectTrigger className={triggerCls} aria-label={L("Account", "账户")}><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value={ALL}>{L("All accounts", "全部账户")}</SelectItem>{d.accounts.filter(a => bank === ALL || sources.get(a.id)?.bank?.id === bank).map((a) => <SelectItem key={a.id} value={a.id}>{sources.get(a.id)?.label}</SelectItem>)}</SelectContent>
         </Select>
   );
   const selTf = (
         <Select value={tf} onValueChange={(v) => { setTf(v as TimeFilter); setLimit(60); }}>
-          <SelectTrigger className="h-9 w-full min-w-0 bg-card" aria-label={L("Timeframe", "时间范围")}><SelectValue /></SelectTrigger>
+          <SelectTrigger className={triggerCls} aria-label={L("Timeframe", "时间范围")}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{L("All dates", "全部时间")}</SelectItem>
             <SelectItem value="this_month">{L("This month", "本月")}</SelectItem>
@@ -253,13 +248,13 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
         description={L("Search by merchant, account or institution.", "按商家、账户或金融机构搜索。")}
       />
 
-      {/* Search + Category + Account + Timeframe */}
-      {/* Search and filters: one row; on a phone the filters open in a sheet */}
+      {/* Frosted glass floating search & filter command dock */}
       {(
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="mb-4 rounded-[22px] border border-white/80 bg-card/85 p-2.5 shadow-[var(--shadow-card)] backdrop-blur-xl sm:p-3">
+          <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-1 sm:basis-full">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" placeholder={L("Search merchants, accounts or banks", "搜索商家、账户或银行")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label={L("Search transactions", "搜索交易")} className="h-10 rounded-full bg-card pl-9" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--acc)]/70" />
+            <Input type="search" placeholder={L("Search merchants, accounts or banks", "搜索商家、账户或银行")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} aria-label={L("Search transactions", "搜索交易")} className="h-10 rounded-xl border-transparent bg-[var(--recessed)]/75 pl-10 shadow-none ring-1 ring-border/60 transition-all focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-[var(--acc)]/45" />
           </div>
           <div className="hidden w-full grid-cols-4 gap-2 sm:grid">{selBank}{selAcct}{selCat}{selTf}</div>
           <Button variant="outline" className="h-10 shrink-0 rounded-full px-4 sm:hidden" onClick={() => setFiltersOpen(true)} aria-label={L("Filters", "筛选")}>
@@ -288,6 +283,7 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
               </div>
             </SheetContent>
           </Sheet>
+          </div>
         </div>
       )}
       {/* Quick filter chips */}
@@ -368,19 +364,26 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
                 <span className="font-semibold text-foreground">{dayLabel(date)}</span>
                 {dayTotal !== null && dayCur && rows[limit]?.date !== date && <span className="tnum normal-case tracking-normal">{dayTotal >= 0 ? "+" : "−"}{money(Math.abs(dayTotal), dayCur, true)}</span>}
               </h3>
-              <ul className="recessed divide-y divide-[var(--background)] overflow-hidden">
+              <ul className="surface divide-y divide-border/70 overflow-hidden rounded-[22px]">
                 {ts.map((t) => {
                   const neutral = isNeutral(t);
+                  const src = sources.get(t.account_id);
+                  const acctObj = d.accounts.find((a) => a.id === t.account_id);
                   return (
-                    <li key={rowKey(t)} className="transition-colors hover:bg-muted/40">
+                    <li key={rowKey(t)} className="transition-colors hover:bg-[var(--recessed)]/55">
                       <button type="button" onClick={(e) => { const row = e.currentTarget; rowEl.current = row; morph(row, () => { review.clearError(); setEditingId(rowKey(t)); }, sheetEl, "open"); }} aria-describedby={`source-${encodeURIComponent(rowKey(t))}`} aria-label={zh ? `打开 ${txnName(t, zh)} 的交易详情` : `Open transaction details for ${txnName(t, zh)}`}
                         className={cn("flex w-full items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", "px-4 active:bg-muted/60")}>
                         <span data-vt="logo" className="inline-flex shrink-0"><MerchantLogo name={t.display_name || t.merchant || t.name} logo={t.logo} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium"><span data-vt="title">{txnName(t, zh)}</span>{review.enabled && review.reviewed(t) && <Badge variant="outline" className="ml-2">{L("Reviewed", "已核对")}</Badge>}{t.pending && <Badge variant="outline" className="ml-2 h-5 shrink-0 whitespace-nowrap text-[10px]">{L("Pending", "处理中")}</Badge>}</span>
-                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-0.5 block truncate text-xs text-muted-foreground"><span className="sm:hidden">{mobileAcctLabel(t.account_name, sources.get(t.account_id)?.label) || L("Account unavailable", "账户未知")}</span><span className="hidden sm:inline">{sources.get(t.account_id)?.label || t.account_name || L("Account unavailable", "账户未知")} · <CategoryIcon category={t.category} className="-mt-0.5 mr-1 inline size-3" />{catName(t.category_name, zh)}</span>{(t as Txn & { note?: string }).note ? ` · ${noteText((t as Txn & { note?: string }).note!, zh)}` : ""}{(t as Txn & { edited?: boolean }).edited ? L(" · edited", " · 已编辑") : ""}</span>
+                          <span id={`source-${encodeURIComponent(rowKey(t))}`} className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <AccountBadge name={t.account_name || acctObj?.name || src?.label} bankName={src?.bank?.name} bankLogo={src?.bank?.logo} mask={acctObj?.mask} group={acctObj?.group} compact />
+                            <span className="hidden items-center gap-1 sm:inline-flex"><CategoryIcon category={t.category} className="size-3" />{catName(t.category_name, zh)}</span>
+                            {(t as Txn & { note?: string }).note ? <span>· {noteText((t as Txn & { note?: string }).note!, zh)}</span> : null}
+                            {(t as Txn & { edited?: boolean }).edited ? <span>{L("· edited", "· 已编辑")}</span> : null}
+                          </span>
                         </span>
-                        <span data-vt="amount" className={cn("tnum shrink-0 text-sm font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</span>
+                        <span data-vt="amount" className={cn("figure tnum shrink-0 text-[16px] font-medium", t.amount_cents > 0 && !neutral && "text-positive", neutral && "text-muted-foreground")}>{txnAmount(t,d,zh)}</span>
                       </button>
                     </li>
                   );
