@@ -152,4 +152,30 @@ def test_full_ledger_returns_complete_merchants_monthly_and_transactions():
     assert "Monthly cash flow (recent 12 months):" in snap
 
 
+def test_savings_log_prefs_roundtrip():
+    """Verified money-saved ROI entries persist in member prefs and can be removed."""
+    import uuid
+    from fastapi.testclient import TestClient
+    from plainsight.app import app
+
+    client = TestClient(app, base_url="https://testserver")
+    email = f"roi-saver-{uuid.uuid4().hex[:8]}@example.com"
+    r = client.post("/api/auth/password/register", json={"email": email, "password": "correct horse battery staple", "name": "ROI Tester"})
+    assert r.status_code == 200
+    assert "ps_session" in r.cookies
+
+    add = client.post("/api/me/prefs", json={"savings_add": {"title": "Cut ChatGPT Plus", "yearly_cents": 24000, "kind": "subscription"}})
+    assert add.status_code == 200
+    log = add.json()["prefs"]["savings_log"]
+    assert len(log) == 1
+    assert log[0]["title"] == "Cut ChatGPT Plus"
+    assert log[0]["yearly_cents"] == 24000
+
+    entry_id = log[0]["id"]
+    rem = client.post("/api/me/prefs", json={"savings_remove": entry_id})
+    assert rem.status_code == 200
+    assert rem.json()["prefs"]["savings_log"] == []
+
+
+
 

@@ -1,7 +1,7 @@
 import { coverage, planningAvailable } from "@/lib/balanceCoverage";
 import { BRAND } from "@/brand";
 import { useState } from "react";
-import { AlertTriangle, ArrowRight, ArrowUp, BookOpenText, CalendarClock, ChevronDown, ChevronRight, CreditCard, Crown, ReceiptText, ShieldCheck, Sparkles, WalletCards, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpenText, ChevronDown, ChevronRight, ReceiptText, Sparkles, WalletCards, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
 import { PullToRefresh } from "@/components/fx/PullToRefresh";
 import NeedsYou, { attentionItems, type NeedItem } from "@/components/NeedsYou";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import BankLedger from "@/components/BankLedger";
 import CfoBrief from "@/components/CfoBrief";
 import { type Tab } from "@/components/AppShell";
-import { day, money, month } from "@/format";
+import { money, month } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -48,153 +48,11 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
     }] : []),
   ];
 
-  const [dismissedRadar, setDismissedRadar] = useState<string[]>([]);
-  const radarSignals: { id: string; tone: "warn" | "neg" | "acc"; badge: string; title: string; detail: string; onAction: () => void; cta: string }[] = [];
-  const ytdInterest = d.credit?.interest_ytd_cents ?? 0;
-  if (ytdInterest > 0) {
-    radarSignals.push({
-      id: "interest-bleed",
-      tone: "neg",
-      badge: zh ? "正在产生利息" : "Interest alert",
-      title: zh ? `今年已付信用卡利息 ${money(ytdInterest, cur)}` : `${money(ytdInterest, cur)} paid in card interest this year`,
-      detail: zh ? "调出还债沙盘与 0% APR 止血方案" : "Open payoff simulator & 0% APR options",
-      onAction: () => onTab("plan/whatif#debt"),
-      cta: zh ? "去止血" : "Fix now",
-    });
-  }
-  const util = d.credit?.utilization ?? null;
-  if (util !== null && util >= 0.3) {
-    const pct = Math.round(util * 100);
-    radarSignals.push({
-      id: "high-util",
-      tone: "warn",
-      badge: zh ? "额度预警" : "Utilization",
-      title: zh ? `信用卡额度使用率已达 ${pct}%` : `Card utilization is at ${pct}%`,
-      detail: zh ? "降到 30% 以下有助于保护信用分" : "Bringing it under 30% helps protect your credit score",
-      onAction: () => onTab("plan/track#credit"),
-      cta: zh ? "看信用体检" : "View credit",
-    });
-  }
-  if (safe?.shortfall) {
-    radarSignals.push({
-      id: "shortfall",
-      tone: "neg",
-      badge: zh ? "现金缺口" : "Cash shortfall",
-      title: zh ? `下次进账前账单超出可用现金 ${money(-safe.cents, cur)}` : `Upcoming bills exceed cash by ${money(-safe.cents, cur)}`,
-      detail: zh ? "先保住必需账单，点开核对明细" : "Cover essentials first — tap to inspect the breakdown",
-      onAction: () => setSheet(true),
-      cta: zh ? "看明细" : "Inspect",
-    });
-  }
-  const leakCount = d.review?.leaks?.items?.length ?? 0;
-  if (leakCount > 0 && radarSignals.length < 3) {
-    const leakTotal = d.review?.leaks?.total_yearly_cents ?? 0;
-    radarSignals.push({
-      id: "leaks",
-      tone: "acc",
-      badge: zh ? "省钱雷达" : "Money radar",
-      title: zh ? `发现 ${leakCount} 处可省开支/涨价项` : `${leakCount} recurring leaks or hikes spotted`,
-      detail: leakTotal > 0 ? (zh ? `一年约可省下 ${money(leakTotal, cur)}` : `Worth about ${money(leakTotal, cur)}/yr`) : (zh ? "点开逐条确认是否退订" : "Review which charges to cut"),
-      onAction: () => onTab("money/months"),
-      cta: zh ? "去排查" : "Review",
-    });
-  }
-  const activeRadar = radarSignals.filter((s) => !dismissedRadar.includes(s.id)).slice(0, 3);
-
   const body = (
-    <div className="space-y-7 sm:space-y-10">
+    <div className="space-y-6 sm:space-y-8">
       {d.source.kind === "account" && onRefresh && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"><span className="text-muted-foreground">{zh ? "银行提供的数据可能有延迟。" : "Your bank may report changes with a delay."}</span><Button variant="outline" size="sm" disabled={checkingBanks} onClick={onRefresh}>{checkingBanks ? (zh ? "正在检查…" : "Checking…") : (zh ? "检查银行更新" : "Check for bank updates")}</Button></div>}
       <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
-      <CfoBrief d={d} zh={zh} onTab={onTab} onAsk={onAsk} />
-
-      {/* Proactive Money Radar: surface high-signal interest, utilization, shortfall & leak alerts automatically */}
-      {activeRadar.length > 0 && (
-        <section aria-label={zh ? "主动盯钱雷达" : "Proactive money radar"} className="space-y-2.5" data-testid="money-radar">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-              <AlertTriangle className="size-3.5 text-warning" aria-hidden="true" />
-              {zh ? "盯钱雷达 · 发现值得马上处理的事" : "Money radar · worth acting on now"}
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {activeRadar.map((sig) => (
-              <div key={sig.id} className="surface flex items-start justify-between gap-3 rounded-[20px] p-3.5">
-                <button type="button" onClick={sig.onAction} className="min-w-0 flex-1 text-left">
-                  <span className={cn(
-                    "inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-medium",
-                    sig.tone === "neg" ? "bg-negative/12 text-negative" : sig.tone === "warn" ? "bg-warning/15 text-warning" : "bg-[var(--tab-active)] text-[var(--acc)]",
-                  )}>{sig.badge}</span>
-                  <p className="mt-1.5 text-[13.5px] font-semibold leading-snug text-foreground">{sig.title}</p>
-                  <p className="mt-0.5 text-[12px] text-muted-foreground">{sig.detail}</p>
-                  <span className="mt-2 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--acc)]">
-                    {sig.cta}<ArrowRight className="size-3" aria-hidden="true" />
-                  </span>
-                </button>
-                <button type="button" onClick={() => setDismissedRadar((prev) => [...prev, sig.id])} aria-label={zh ? "忽略提醒" : "Dismiss alert"}
-                  className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
-                  <X className="size-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* High-frequency financial cockpit: surface Safe-to-Spend, Next bill & Best card directly on Today */}
-      {(planningKnown || upcoming.length > 0) && (
-        <section aria-label={zh ? "高频速览" : "Quick pulse"} className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="today-pulse-strip">
-          {planningKnown && safe && (
-            <button type="button" onClick={() => setSheet(true)}
-              className="surface press group flex flex-col justify-between rounded-[22px] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <ShieldCheck className="size-3.5 text-emerald-600" aria-hidden="true" />
-                  {zh ? "今日可放心花" : "Safe to spend"}
-                </span>
-                <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--acc)]" aria-hidden="true" />
-              </div>
-              <p className="figure tnum mt-2 text-[26px] leading-none">{money(safe.cents, cur)}</p>
-              <p className="mt-1.5 text-[11.5px] text-muted-foreground group-hover:text-[var(--acc)]">
-                {zh ? "已预留账单与缓冲金 →" : "Bills & cushion reserved →"}
-              </p>
-            </button>
-          )}
-          {upcoming[0] && (
-            <button type="button" onClick={() => onTab("money/bills")}
-              className="surface press group flex flex-col justify-between rounded-[22px] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <CalendarClock className="size-3.5 text-[var(--acc)]" aria-hidden="true" />
-                  {zh ? "下笔待扣账单" : "Next upcoming bill"}
-                </span>
-                <span className="tnum rounded-full bg-[var(--acc-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--acc)]">
-                  {day(upcoming[0].next_date, false)}
-                </span>
-              </div>
-              <p className="figure tnum mt-2 text-[26px] leading-none">{money(upcoming[0].amount_cents, cur)}</p>
-              <p className="mt-1.5 truncate text-[11.5px] text-muted-foreground group-hover:text-[var(--acc)]">
-                {upcoming[0].merchant} →
-              </p>
-            </button>
-          )}
-          <button type="button" onClick={() => onTab("plan/now#cards")}
-            className="surface press group flex flex-col justify-between rounded-[22px] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <CreditCard className="size-3.5 text-[var(--acc)]" aria-hidden="true" />
-                {zh ? "刷哪张卡最划算" : "Best card to swipe"}
-              </span>
-              <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--acc)]" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-[17px] font-semibold leading-snug tracking-[-0.02em]">
-              {zh ? "返现与 0% APR 组合" : "Rewards & 0% APR picks"}
-            </p>
-            <p className="mt-1.5 text-[11.5px] text-muted-foreground group-hover:text-[var(--acc)]">
-              {zh ? "按你的真实消费匹配 →" : "Matched to your real spend →"}
-            </p>
-          </button>
-        </section>
-      )}
+      <CfoBrief d={d} safe={safe} planningKnown={planningKnown} zh={zh} onTab={onTab} onAsk={onAsk} onOpenSafe={() => setSheet(true)} />
 
       {d.source.kind !== "csv" && d.transactions.length > 0 && <section aria-labelledby="close-link-title">
         <button type="button" onClick={() => onTab("money/months")} className="surface press group flex w-full items-center gap-4 rounded-[22px] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-5">
@@ -232,26 +90,6 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
         </div>
         <div className="mt-6"><AskEntry zh={zh} onAsk={onAsk} /></div>
       </details>}
-
-      {d.member?.plan !== "plus" && (
-        <section aria-label={zh ? `${BRAND} Plus 会员` : `${BRAND} Plus`}
-          className="surface overflow-hidden rounded-[24px] p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                <Crown className="size-3" aria-hidden="true" />
-                {BRAND} Plus
-              </span>
-              <h2 className="mt-2 text-[17px] font-semibold tracking-[-0.02em]">
-                {zh ? "24 个月现金流预测 · 无限 Ask · 月结归档" : "24-month forecasts · Unlimited Ask · Monthly ZIP"}
-              </h2>
-            </div>
-            <Button onClick={() => onTab("plan/whatif")} className="shrink-0 rounded-full">
-              {zh ? "体验推演" : "Explore Plus"} <ArrowRight className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </section>
-      )}
 
       {planningKnown && <SafeBreakdown s={safe} cur={cur} zh={zh} open={sheet} onOpenChange={setSheet} side={side}
         onPlan={() => { setSheet(false); onTab("plan/whatif#assumptions"); }} onBills={() => { setSheet(false); onTab("money/bills"); }} />}

@@ -174,7 +174,8 @@ def build(u: dict) -> dict:
                   # What the member asked Plainsight to remember: visible, editable, deletable. Never inferred.
                   "memory": clean_list(prefs.get("memory")),
                   # Whether this member asked to hear when Plus opens. The launch list lives in the same store.
-                  "plus_interest": bool(prefs.get("plus_interest"))}
+                  "plus_interest": bool(prefs.get("plus_interest")),
+                  "savings_log": [x for x in (prefs.get("savings_log") or []) if isinstance(x, dict) and x.get("id") and isinstance(x.get("yearly_cents"), int)]}
     if o["prefs"]["hidden"]:
         home_txns = [t for t in o["transactions"] if t["currency"] == o["currency"]]
         hidden_set = set(o["prefs"]["hidden"])
@@ -481,6 +482,9 @@ class Prefs(BaseModel):
     memory_remove: str | None = Field(default=None, max_length=40)  # its id
     # "Tell me when Plus is on sale": the demand signal for a member who hit the paywall. True sets it, false clears.
     plus_interest: bool | None = None
+    # Verified money-saved ROI ledger (visible & editable by the member): {"title", "yearly_cents", "kind"?}
+    savings_add: dict | None = None
+    savings_remove: str | None = Field(default=None, max_length=40)
 
 
 @router.post("/api/me/prefs")
@@ -567,6 +571,18 @@ def my_prefs(req: Prefs, request: Request):
             if fact and fact.lower() not in {m["text"].lower() for m in items}:
                 items = (items + [{"id": store.new_id()[:12], "text": fact}])[-50:]
         p["memory"] = items
+    if req.savings_add or req.savings_remove:
+        log = [x for x in (p.get("savings_log") or []) if isinstance(x, dict) and x.get("id") and isinstance(x.get("yearly_cents"), int)]
+        if req.savings_remove:
+            log = [x for x in log if x["id"] != req.savings_remove]
+        if isinstance(req.savings_add, dict):
+            title = str(req.savings_add.get("title") or "").strip()[:80]
+            yc = req.savings_add.get("yearly_cents")
+            kind = str(req.savings_add.get("kind") or "subscription")[:24]
+            if title and isinstance(yc, int) and not isinstance(yc, bool) and 0 < yc <= 100_000_000:
+                if title.lower() not in {x["title"].lower() for x in log}:
+                    log = (log + [{"id": store.new_id()[:12], "title": title, "yearly_cents": yc, "kind": kind, "at": int(time.time())}])[-50:]
+        p["savings_log"] = log
     store.set_prefs(u["id"], p)
     return build(u)
 

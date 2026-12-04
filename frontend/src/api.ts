@@ -126,9 +126,12 @@ export type Overview = {
   member?: Member & { limits: { banks: number; days: number; asks: number } | null; asks_used: number; banks: number; synced_at: number | null };
   prefs?: { hidden: string[]; edits: Record<string, { category?: string; merchant?: string; note?: string }>; rules: Rule[]; goals: GoalSpec[];
     tax?: TaxSetting | null; cushion_months?: number | null; memory?: MemoryFact[]; plus_interest?: boolean;
+    savings_log?: SavingsEntry[];
     /** The member's own answers about their credit standing (credit tier, newcomer), for card recommendations. */
     card_profile?: { credit_tier?: "excellent" | "good" | "fair" | "limited"; newcomer?: boolean } | null };
 };
+
+export type SavingsEntry = { id: string; title: string; yearly_cents: number; kind?: string; at?: number };
 
 /** One fact the user asked Plainsight to remember. Visible and editable; never inferred, never input to a calculation. */
 export type MemoryFact = { id: string; text: string };

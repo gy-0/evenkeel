@@ -5,19 +5,29 @@ test("evolution: proactive money radar on Today -> Debt Simulator inline APR & 0
   await page.goto("/?demo=diego");
   await expect(page.getByTestId("position-amount")).toBeVisible({ timeout: 15000 });
 
-  // Proactive Money Radar surfaces real alerts with direct CTA
+  // Proactive Money Radar surfaces inline inside Personal CFO command center
+  const brief = page.getByTestId("cfo-brief");
+  await expect(brief).toBeVisible();
   const radar = page.getByTestId("money-radar");
   await expect(radar).toBeVisible();
   await expect(radar).toContainText(/interest|leaks|utilization/i);
 
-  // Personal CFO brief + interactive recurring-cut simulator
-  const brief = page.getByTestId("cfo-brief");
-  await expect(brief).toBeVisible();
+  // Instant 0.1s "Before You Spend" decision check
+  const spendCheck = page.getByTestId("instant-spend-check");
+  await expect(spendCheck).toBeVisible();
+  await spendCheck.locator("input").fill("250");
+  await expect(spendCheck).toContainText(/Comfortable|Tight fit|Over safe limit/i);
+
+  // Interactive recurring-cut simulator + persistent Verified Savings logging
   await page.getByTestId("cfo-cut-toggle").click();
   const panel = page.getByTestId("cfo-cut-panel");
   await expect(panel).toBeVisible();
+  await expect(panel).not.toContainText(/RENT|IRS|TUITION/i);
   await panel.locator('button[aria-pressed="false"]').first().click();
   await expect(panel).toContainText(/Simulate 24m in Ask/i);
+  await page.getByTestId("log-savings-btn").click();
+  await expect(page.getByTestId("savings-ledger")).toBeVisible();
+  await expect(brief).toContainText(/Saved \$/i);
 
   // Clicking the interest alert deep-links straight into Plan -> Debt & idle cash
   await radar.getByRole("button", { name: /Fix now/i }).click();
