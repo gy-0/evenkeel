@@ -11,7 +11,6 @@ import BrandHeroCard from "@/components/BrandHeroCard";
 import ErrorBanner, { Notice } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/button";
 import BankStatementPreview from "@/components/BankStatementPreview";
-import SilkRibbon from "@/components/SilkRibbon";
 import AskDemo, { type Phase } from "@/components/AskDemo";
 import AskAurora from "@/components/AskAurora";
 import { HoverArrow } from "@/components/motion";
@@ -108,7 +107,7 @@ export default function Welcome(p: {
 
   return (
     <div data-brand={DIRECTION} className={cn("brand-shell min-h-dvh overflow-x-clip bg-background text-foreground", useDarkPalette && "dark", zh && "lang-zh")}>
-      <header className="sticky top-0 z-50 border-b border-border/70 bg-background/75 backdrop-blur-xl">
+      <header className="dusk-header sticky top-0 z-50 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-4 px-5 sm:px-8">
           <a href={zh ? "/zh" : "/"} aria-label={BRAND}><Brand /></a>
           <nav className="hidden items-center gap-7 text-[13.5px] font-medium text-muted-foreground md:flex">
@@ -131,56 +130,60 @@ export default function Welcome(p: {
       </header>
 
       <main>
-        {/* Hero: luminous airy-blue horizon; one unified headline, one sentence, the live ledger card. */}
-        <section className="brand-hero relative flex min-h-[620px] items-center overflow-hidden bg-[image:var(--sky-horizon)]">
-          <div className="hero-ribbon opacity-75" aria-hidden="true">
-            <SilkRibbon palette={DIRECTION} speed={DIRECTION === "nocturne" ? 0.72 : 0.9} tilt={DIRECTION === "spectrum" ? 0.36 : 0.52} />
-          </div>
+        {/* Hero: Dusk atmospheric valley photograph with luminous fog scrim + smoked-glass live ledger card. */}
+        <section className="brand-hero dusk-hero relative flex min-h-[650px] items-center overflow-hidden">
+          <img
+            src="/hero-dusk.jpg"
+            alt=""
+            aria-hidden="true"
+            className="dusk-hero-photo pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
+          />
+          <div className="dusk-hero-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="hero-copy relative z-10 mx-auto w-full max-w-[1240px] px-5 py-12 sm:px-8 sm:py-14 lg:py-16">
             <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
-              <div className="max-w-[38rem]">
-                <h1 className="hero-h1 text-foreground">
+              <div className="max-w-[36rem]">
+                <h1 className="hero-h1 text-[var(--dusk-ink)]">
                   {hero.line1}
                   {!zh && <>{" "}<br /></>}
                   <span>{hero.em}</span>
                 </h1>
-                <p className="mt-6 max-w-[34rem] text-[17px] leading-[1.6] text-muted-foreground sm:text-[18px]">{hero.sub}</p>
-                <div className="mt-8 flex flex-wrap items-center gap-3">
+                <p className="mt-5 max-w-[31rem] text-[17px] leading-[1.58] text-[var(--dusk-muted)] sm:text-[18px]">{hero.sub}</p>
+                <div className="mt-7 flex flex-wrap items-center gap-3">
                   {canLink && (
                     // A button keeps its own label while something else loads: the sentence about what is loading lives in
                     // the status line below, so no button ever grows past the screen.
-                    <Button size="lg" className="brand-cta h-12 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>
+                    <Button size="lg" className="brand-cta dusk-cta h-12 rounded-full px-6 text-[15px]" disabled={!!p.busy} onClick={p.onLink}>
                       {hero.connect}<span className="inline-flex w-4 justify-center">{p.busy && !pendingDemo ? <Loader2 className="size-4 animate-spin" /> : <HoverArrow />}</span>
                     </Button>
                   )}
-                  <Button size="lg" variant={canLink ? "outline" : "default"} className={cn("h-12 rounded-full px-6 text-[15px]", !canLink && "brand-cta")} disabled={!!p.busy} onClick={() => demo()}>
+                  <Button size="lg" variant={canLink ? "outline" : "default"} className={cn("h-12 rounded-full px-6 text-[15px]", canLink ? "dusk-ghost" : "brand-cta dusk-cta")} disabled={!!p.busy} onClick={() => demo()}>
                     {hero.demo}<span className="inline-flex w-4 justify-center">{pendingDemo === "maya" ? <Loader2 className="size-4 animate-spin" /> : <HoverArrow />}</span>
                   </Button>
-                  {!canLink && <Button size="lg" variant="outline" className="h-12 rounded-full px-6" disabled>{hero.connect}</Button>}
+                  {!canLink && <Button size="lg" variant="outline" className="dusk-ghost h-12 rounded-full px-6" disabled>{hero.connect}</Button>}
                 </div>
-                {p.plaid && !canLink && <p className="mt-3 text-xs text-muted-foreground">{c.hero.off}</p>}
+                {p.plaid && !canLink && <p className="mt-3 text-xs text-[var(--dusk-muted)]/85">{c.hero.off}</p>}
 
-                <ul className="mt-7 hidden flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium text-muted-foreground sm:flex">
+                <ul className="mt-6 hidden flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium text-[var(--dusk-muted)] sm:flex">
                   {hero.meta.map((m) => (
-                    <li key={m} className="flex items-center gap-1.5"><Check className="size-3.5 text-foreground/70" strokeWidth={2.4} />{m}</li>
+                    <li key={m} className="flex items-center gap-1.5"><Check className="size-3.5 text-[var(--dusk-ink)]" strokeWidth={2.4} />{m}</li>
                   ))}
                 </ul>
 
-                <p className="mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-muted-foreground">
+                <p className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-[var(--dusk-muted)]">
                   <span>{hero.more}</span>
                   {demoIds.map((id, i) => (
                     <span key={id} className="flex items-center gap-1.5">
-                      {i > 0 && <span aria-hidden="true" className="text-border">·</span>}
+                      {i > 0 && <span aria-hidden="true" className="opacity-40">·</span>}
                       <button type="button" disabled={!!p.busy} onClick={() => demo(id)}
-                        className="font-semibold text-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:decoration-foreground disabled:opacity-60">
+                        className="font-semibold text-[var(--dusk-ink)] underline decoration-current/30 underline-offset-4 transition-colors hover:decoration-current disabled:opacity-60">
                         {c.hero.names[id] ?? p.personas.find((x) => x.id === id)?.name ?? id}
                       </button>
                       {pendingDemo === id && id !== "maya" && <Loader2 className="size-3 animate-spin" />}
                     </span>
                   ))}
-                  <span aria-hidden="true" className="text-border">·</span>
+                  <span aria-hidden="true" className="opacity-40">·</span>
                   <span>{c.hero.or}</span>
-                  <button type="button" disabled={!!p.busy} onClick={() => fileRef.current?.click()} className="font-semibold text-foreground underline decoration-foreground/20 underline-offset-4 transition-colors hover:decoration-foreground disabled:opacity-60">{hero.csv}</button>
+                  <button type="button" disabled={!!p.busy} onClick={() => fileRef.current?.click()} className="font-semibold text-[var(--dusk-ink)] underline decoration-current/30 underline-offset-4 transition-colors hover:decoration-current disabled:opacity-60">{hero.csv}</button>
                   <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,text/csv" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />
                 </p>
 
@@ -396,6 +399,7 @@ export default function Welcome(p: {
           <div className="col-span-2">
             <Brand />
             <p className="mt-3 max-w-xs text-muted-foreground">{c.footer.blurb}</p>
+            <p className="mt-3 text-[11px] text-muted-foreground/70">{zh ? "首屏摄影：Thomas Bresson（CC BY 3.0）" : "Hero photo: Thomas Bresson · CC BY 3.0"}</p>
           </div>
           <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.product}</p><a href="#product" className="block hover:text-foreground">{c.nav.how}</a><a href="#pricing" className="block hover:text-foreground">{c.nav.pricing}</a><a href="#faq" className="block hover:text-foreground">{c.nav.faq}</a></div>
           <div className="space-y-2 text-muted-foreground"><p className="font-medium text-foreground">{c.footer.explore}</p><button type="button" disabled={!!p.busy} onClick={() => demo()} className="block hover:text-foreground">{c.footer.demo}</button><a href={lang === "zh" ? "/zh/cards" : "/cards"} className="block hover:text-foreground">{c.nav.cards}</a></div>
