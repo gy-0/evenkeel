@@ -64,6 +64,15 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
   const days = recent.reduce<[string, typeof recent][]>((out, t) => { const last = out[out.length - 1]; if (last?.[0] === t.date) last[1].push(t); else out.push([t.date, [t]]); return out; }, []);
   const accountMap = new Map(d.accounts.map(a => [a.id, a]));
   const other = d.accounts.some(a => a.currency === cur && a.group === "other");
+  const secondaryCurrencies = Array.from(
+    d.accounts
+      .filter(a => a.currency && a.currency !== cur && a.group !== "other" && hasBalance(a))
+      .reduce((map, a) => {
+        const signed = a.group === "credit" || a.group === "loans" ? -(a.balance_cents ?? 0) : (a.balance_cents ?? 0);
+        map.set(a.currency!, (map.get(a.currency!) ?? 0) + signed);
+        return map;
+      }, new Map<string, number>()),
+  );
 
   // The curve and the change beside the figure are both the backend's daily series, read as is.
   const series = d.net_worth.daily ?? [];
@@ -122,6 +131,17 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
         <>
           <p data-testid="position-amount" className="hero-metric mt-2">{sign && <span className="mr-[0.06em] align-[0.38em] text-[0.5em] text-[var(--ink-2)]">{sign}</span>}<Odometer value={digits} />{centsPart && <small className="text-[0.5em] tracking-[-0.01em] text-[var(--ink-3)]">{centsPart}</small>}</p>
           {(basis || d.other_currencies?.length) ? <p className="mt-1 text-xs text-muted-foreground">{basis ?? (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p> : null}
+          {secondaryCurrencies.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="secondary-currencies">
+              {secondaryCurrencies.map(([secCur, secCents]) => (
+                <button key={secCur} type="button" onClick={() => onTab("money/accounts")}
+                  className="tnum inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/80 px-2.5 py-1 text-[11.5px] font-medium text-foreground shadow-2xs transition-colors hover:border-[var(--acc)]/40 hover:text-[var(--acc)]">
+                  <span className="text-muted-foreground">{secCur}</span>
+                  <span>{money(secCents, secCur, true)}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </>}
         <div className="mt-3 flex items-end justify-between gap-4">
           <div className="min-w-0">

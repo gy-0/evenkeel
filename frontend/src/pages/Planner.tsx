@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from "react";
 import { Area, AreaChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import { RotateCcw } from "lucide-react";
 import type { DebtItem, Overview } from "@/api";
+import ApplyButton, { disclosureText } from "@/components/ApplyButton";
+import CardFace from "@/components/CardFace";
 import { PageHeader } from "@/components/AppShell";
 import { Odometer } from "@/components/motion";
 import { Button } from "@/components/ui/button";
@@ -204,8 +206,16 @@ function IdleCashRadar({ d, cur, zh, idle, onAsk }: {
 function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string; zh: boolean; debts: DebtItem[]; onAsk: (q: string) => void }) {
   const [extraDollars, setExtraDollars] = useState(300);
   const [strategy, setStrategy] = useState<Strategy>("avalanche");
-  const base = useMemo(() => simulateDebts(debts, 0, strategy), [debts, strategy]);
-  const fast = useMemo(() => simulateDebts(debts, extraDollars * 100, strategy), [debts, extraDollars, strategy]);
+  const [aprOverrides, setAprOverrides] = useState<Record<string, number>>({});
+  const effectiveDebts = useMemo(
+    () => debts.map((item) => (aprOverrides[item.id] !== undefined ? { ...item, apr: aprOverrides[item.id], apr_estimated: false } : item)),
+    [debts, aprOverrides],
+  );
+  const hasCustomApr = Object.keys(aprOverrides).length > 0;
+  const base = useMemo(() => simulateDebts(effectiveDebts, 0, strategy), [effectiveDebts, strategy]);
+  const fast = useMemo(() => simulateDebts(effectiveDebts, extraDollars * 100, strategy), [effectiveDebts, extraDollars, strategy]);
+  const bt = d.card_picks?.bt_pick ?? null;
+  const topCard = d.card_picks?.cards?.[0] ?? null;
 
   if (!debts.length) {
     return (
@@ -322,20 +332,47 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
         </div>
       </div>
 
-      {/* Payoff order */}
+      {/* Payoff order with inline editable APR (for real Plaid cards where APR isn't reported) */}
       <div className="border-t">
-        <h3 className={cn(LABEL, "px-5 pb-1 pt-5 sm:px-6")}>{zh ? "建议还清顺序" : "Payoff order"}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-1 pt-5 sm:px-6">
+          <h3 className={LABEL}>{zh ? "建议还清顺序 · 可直接修改年利率" : "Payoff order · edit any card's APR"}</h3>
+          {hasCustomApr && (
+            <button type="button" onClick={() => setAprOverrides({})} className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--acc)] hover:underline">
+              <RotateCcw className="size-3" aria-hidden="true" />{zh ? "恢复默认利率" : "Reset rates"}
+            </button>
+          )}
+        </div>
         <ol className="divide-y divide-border">
           {fast.order.map((item, idx) => {
-            const orig = debts.find((x) => x.id === item.id)!;
+            const orig = effectiveDebts.find((x) => x.id === item.id)!;
             return (
-              <li key={item.id} className="flex items-center gap-3.5 px-5 py-3.5 sm:px-6">
+              <li key={item.id} className="flex flex-wrap items-center gap-3.5 px-5 py-3.5 sm:flex-nowrap sm:px-6">
                 <span className="tnum grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-medium">{idx + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-medium">{item.name}</p>
-                  <p className="tnum truncate text-[13px] text-muted-foreground">
-                    {money(orig.balance_cents, cur)} · {zh ? `年利率 ${item.apr.toFixed(2)}%` : `${item.apr.toFixed(2)}% APR`}{orig.apr_estimated ? (zh ? " (估算)" : " (est.)") : ""}
-                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                    <span className="tnum">{money(orig.balance_cents, cur)}</span>
+                    <span>·</span>
+                    <label className="inline-flex items-center gap-1">
+                      <span className="sr-only">{zh ? `${item.name} 年利率` : `${item.name} APR`}</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.1"
+                        min="0"
+                        max="49.99"
+                        value={Number(orig.apr.toFixed(2))}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (!Number.isNaN(v) && v >= 0 && v <= 49.99) {
+                            setAprOverrides((prev) => ({ ...prev, [item.id]: v }));
+                          }
+                        }}
+                        className="tnum h-7 w-18 rounded-lg border border-border bg-card px-2 text-right text-[12.5px] font-medium text-foreground focus:border-[var(--acc)] focus:outline-none"
+                      />
+                      <span className="text-[12px]">% APR{orig.apr_estimated ? (zh ? " (估算)" : " (est.)") : ""}</span>
+                    </label>
+                  </div>
                 </div>
                 <p className="shrink-0 whitespace-nowrap text-right">
                   <span className="tnum block text-[15px] font-medium">{item.paidMonth ? futureMonthLabel(d.as_of, item.paidMonth, zh) : (zh ? "10 年以上" : "10y+")}</span>
@@ -346,6 +383,44 @@ function DebtSimulator({ d, cur, zh, debts, onAsk }: { d: Overview; cur: string;
           })}
         </ol>
       </div>
+
+      {/* 0% APR balance-transfer / card bridge right next to debt payoff */}
+      {(bt || topCard) && (
+        <div className="border-t bg-[var(--tab-active)]/35 px-5 py-4 sm:px-6" data-testid="debt-card-bridge">
+          {bt ? (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <a href={`/api/cards/go/${bt.id}?surface=debt-bridge-art`} target="_blank" rel="noreferrer" className="hidden w-24 shrink-0 sm:block" aria-label={zh ? `申请 ${bt.name}` : `Apply for ${bt.name}`}>
+                  <CardFace name={bt.name} issuer={bt.issuer} network={/mastercard/i.test(bt.name) ? "mastercard" : /amex|american express/i.test(bt.name + bt.issuer) ? "amex" : "visa"} className="w-full" />
+                </a>
+                <div className="min-w-0">
+                  <p className="text-[12px] font-medium text-[var(--acc)]">{zh ? "0% 利率余额转移 · 更快止血" : "0% APR balance transfer · cut interest faster"}</p>
+                  <p className="mt-0.5 text-[15px] font-medium leading-snug">
+                    {bt.name} · <span className="tnum text-positive">{zh ? `预计省息 ${money(bt.savings_cents, cur)}` : `Save ~${money(bt.savings_cents, cur)}`}</span>
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    {zh ? `${bt.intro_months} 个月 0% 免息期（已扣转账费）。` : `0% intro APR for ${bt.intro_months} months, after transfer fee. `}{disclosureText(zh)}
+                  </p>
+                </div>
+              </div>
+              <div className="shrink-0">
+                <ApplyButton cardId={bt.id} surface="debt-bridge" zh={zh} size="sm" tone="dark" />
+              </div>
+            </div>
+          ) : topCard ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-[12px] font-medium text-[var(--acc)]">{zh ? "日常消费返现抵消部分压力" : "Offset everyday spend while paying debt down"}</p>
+                <p className="mt-0.5 text-[14px] font-medium">{topCard.name} · <span className="tnum text-positive">+{money(topCard.value_year1_cents, cur)}</span> {zh ? "首年价值" : "first-year value"}</p>
+                <p className="mt-0.5 text-[12px] text-muted-foreground">{disclosureText(zh)}</p>
+              </div>
+              <div className="shrink-0">
+                <ApplyButton cardId={topCard.id} surface="debt-bridge" zh={zh} size="sm" tone="dark" />
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4 text-[12px] leading-5 text-muted-foreground sm:px-6">
         <p>{zh ? "按今天的余额、利率和最低还款额模拟。" : "A simulation at today's balances, rates and minimum payments."}</p>
         <Button variant="outline" className={ASK} onClick={() => onAsk(zh ? "我应该先还哪笔债？每个月多还多少划算？" : "Which debt should I pay off first and how much interest am I paying?")}>

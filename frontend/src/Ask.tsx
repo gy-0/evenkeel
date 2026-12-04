@@ -392,7 +392,12 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
           ))}
         </dl>
       )}
-      {res.tip && <Tip text={res.tip} />}
+      {res.tip && (
+        <div className="space-y-1.5">
+          <Tip text={res.tip} />
+          {onMemory && <PinTip text={res.tip} zh={!!zh} onSave={onMemory} />}
+        </div>
+      )}
       {res.goal && onGoal && <GoalButton goal={res.goal} onGoal={onGoal} currency={cur} />}
       {res.memory && !res.memory.duplicate && onMemory && <MemoryChip fact={res.memory.fact} zh={!!zh} onSave={onMemory} />}
       {res.plus_gate && (
@@ -460,6 +465,26 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
         {onCollapse && <Button variant="ghost" size="xs" onClick={onCollapse}>{zh ? "收起" : "Collapse"}</Button>}
       </div>
     </div>
+  );
+}
+
+function PinTip({ text, zh, onSave }: { text: string; zh: boolean; onSave: (fact: string) => void }) {
+  const [saved, setSaved] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={saved}
+      onClick={() => { onSave(text.slice(0, 140)); setSaved(true); }}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors",
+        saved
+          ? "border-positive/30 bg-positive/10 text-positive"
+          : "border-border bg-card text-muted-foreground hover:border-[var(--acc)]/40 hover:text-[var(--acc)]",
+      )}
+    >
+      {saved ? <Check className="size-3" aria-hidden="true" /> : <Target className="size-3" aria-hidden="true" />}
+      {saved ? (zh ? "已钉进我的财务计划" : "Pinned to my plan") : (zh ? "一键钉进我的财务计划" : "Pin to my plan")}
+    </button>
   );
 }
 
