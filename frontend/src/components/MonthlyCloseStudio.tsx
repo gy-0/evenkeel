@@ -519,6 +519,15 @@ function Coverage({ book }: { book: Close }) {
   );
 }
 
+const SPEND_SWATCHES = [
+  "bg-[var(--acc)]",
+  "bg-cyan-500",
+  "bg-violet-500",
+  "bg-amber-500",
+  "bg-rose-400",
+  "bg-slate-400",
+] as const;
+
 function CategoryBreakdown({ rows, currency }: { rows: Entry[]; currency: string }) {
   const { L, zh } = useLang();
   const flows = rows.filter(
@@ -535,36 +544,94 @@ function CategoryBreakdown({ rows, currency }: { rows: Entry[]; currency: string
     const key = label(r);
     sums.set(key, (sums.get(key) ?? 0) + (r.amount_cents ?? 0));
   }
-  const merged = [...sums.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-  const top = merged.slice(0, 6);
-  const rest = merged.slice(6);
-  const restTotal = rest.reduce((s, [, v]) => s + v, 0);
-  const biggest = Math.max(...top.map(([, v]) => Math.abs(v)), 1);
+  const inflows = [...sums.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const outflows = [...sums.entries()].filter(([, v]) => v < 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const topOut = outflows.slice(0, 5);
+  const restOut = outflows.slice(5);
+  const restOutTotal = restOut.reduce((s, [, v]) => s + v, 0);
+  const spendItems: [string, number][] = restOut.length > 0
+    ? [...topOut, [L(`${restOut.length} other`, `其余 ${restOut.length} 类`), restOutTotal]]
+    : topOut;
+  const totalOutAbs = Math.max(spendItems.reduce((s, [, v]) => s + Math.abs(v), 0), 1);
+
   return (
-    <div className="mt-3 border-t border-foreground/10 pt-3" data-testid={"flow-breakdown-" + currency}>
-      <p className="mb-1.5 text-xs font-medium">{L("Where the money came from and went", "钱从哪来、到哪去")}</p>
-      <ul className="space-y-1.5">
-        {top.map(([name, total]) => (
-          <li key={name} className="text-xs">
-            <span className="flex items-baseline justify-between gap-3 tabular-nums">
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">{name}</span>
-              <span className="font-medium">{(total > 0 ? "+" : "") + money(total, currency, true)}</span>
-            </span>
-            <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-foreground/5" aria-hidden="true">
+    <div
+      className="space-y-4 rounded-2xl border border-border/60 bg-card/60 p-4 sm:p-5"
+      data-testid={"flow-breakdown-" + currency}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+          {L("Where the money came from and went", "钱从哪来、到哪去")}
+        </p>
+        {inflows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {inflows.map(([name, total]) => (
               <span
-                className="block h-full rounded-full"
-                style={{ width: Math.max((Math.abs(total) / biggest) * 100, 2) + "%", background: total > 0 ? "var(--positive)" : "var(--chart-2)" }}
-              />
-            </span>
-          </li>
-        ))}
-        {rest.length > 0 && (
-          <li className="flex items-baseline justify-between gap-3 text-xs tabular-nums">
-            <span className="text-muted-foreground">{L(`${rest.length} smaller categories`, `其余 ${rest.length} 类`)}</span>
-            <span className="font-medium">{(restTotal > 0 ? "+" : "") + money(restTotal, currency, true)}</span>
-          </li>
+                key={name}
+                className="tnum inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[12px] font-medium text-emerald-700 dark:text-emerald-300"
+              >
+                <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                {name} +{money(total, currency, true)}
+              </span>
+            ))}
+          </div>
         )}
-      </ul>
+      </div>
+
+      {spendItems.length > 0 && (
+        <>
+          {/* Single unified stacked proportion bar */}
+          <div
+            className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--recessed)] p-0.5"
+            role="img"
+            aria-label={L("Spending share by category", "各类支出占比")}
+          >
+            {spendItems.map(([name, total], i) => {
+              const pct = (Math.abs(total) / totalOutAbs) * 100;
+              return (
+                <span
+                  key={name}
+                  title={`${name}: ${money(Math.abs(total), currency, true)} (${Math.round(pct)}%)`}
+                  className={cn(
+                    "h-full rounded-full transition-all",
+                    SPEND_SWATCHES[i % SPEND_SWATCHES.length],
+                  )}
+                  style={{ width: `${Math.max(pct, 2.5)}%` }}
+                />
+              );
+            })}
+          </div>
+
+          {/* Spacious, scannable legend grid with percentages */}
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {spendItems.map(([name, total], i) => {
+              const pct = Math.round((Math.abs(total) / totalOutAbs) * 100);
+              return (
+                <li
+                  key={name}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-[var(--recessed)]/45 px-3.5 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={cn("size-2.5 shrink-0 rounded-full", SPEND_SWATCHES[i % SPEND_SWATCHES.length])}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate text-[13.5px] font-medium text-foreground">{name}</span>
+                  </div>
+                  <div className="flex shrink-0 items-baseline gap-2 tabular-nums">
+                    <span className="text-[13.5px] font-semibold text-foreground">
+                      {money(Math.abs(total), currency, true)}
+                    </span>
+                    <span className="rounded-full bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      {pct < 1 ? "<1%" : `${pct}%`}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
