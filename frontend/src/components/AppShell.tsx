@@ -113,7 +113,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-foreground focus:px-4 focus:py-3 focus:text-background">{zh ? "跳到主要内容" : "Skip to main content"}</a>
       {/* Desktop (owner, 2026-12-03): no sidebar. A floating glass bar: the brand on the left, the four places in one
           capsule in the middle with a sliding pill, and search, banks, language and "me" on the right. */}
-      <header data-vt-shell="" className="sticky top-0 z-30 hidden px-6 pt-3 lg:block">
+      <header data-vt-shell="" className="sticky top-0 z-30 hidden bg-background/88 px-6 pb-2.5 pt-3 backdrop-blur-xl lg:block">
         <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-5">
           <button onClick={() => onTab("home")} aria-label={zh ? `${BRAND} 今天` : `${BRAND} today`} className="press shrink-0 rounded-full px-1"><Brand /></button>
           <nav aria-label="Sections" className="dock-capsule relative flex shrink-0 items-center rounded-full p-1">

@@ -1,18 +1,19 @@
 import { coverage, planningAvailable } from "@/lib/balanceCoverage";
 import { BRAND } from "@/brand";
 import { useState } from "react";
-import { ArrowRight, ArrowUp, BookOpenText, ChevronDown, ChevronRight, ReceiptText, Sparkles, WalletCards, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpenText, CalendarClock, ChevronDown, ChevronRight, ReceiptText, Sparkles, WalletCards, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
 import { PullToRefresh } from "@/components/fx/PullToRefresh";
 import NeedsYou, { attentionItems, type NeedItem } from "@/components/NeedsYou";
 import { DayRibbon, SafeBreakdown, useSheetSide } from "@/components/Today";
 import SafeHero from "@/components/SafeHero";
 import { openMove } from "@/components/ActionPlanCard";
+import MerchantLogo from "@/components/MerchantLogo";
 import { Button } from "@/components/ui/button";
 import BankLedger from "@/components/BankLedger";
 import CfoBrief from "@/components/CfoBrief";
 import { type Tab } from "@/components/AppShell";
-import { money, month } from "@/format";
+import { day, money, month } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -54,22 +55,144 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
       <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
       <CfoBrief d={d} safe={safe} planningKnown={planningKnown} zh={zh} onTab={onTab} onAsk={onAsk} onOpenSafe={() => setSheet(true)} />
 
-      {d.source.kind !== "csv" && d.transactions.length > 0 && <section aria-labelledby="close-link-title">
-        <button type="button" onClick={() => onTab("money/months")} className="surface press group flex w-full items-center gap-4 rounded-[22px] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15"><ReceiptText className="size-5" strokeWidth={1.6} aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1"><h2 id="close-link-title" className="text-[16px] font-medium">{zh ? "跨行月结" : "Monthly close"}</h2>
-            <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">{zh ? "按月核对流水，把消费、转账和信用卡还款分开。" : "Review a month across banks, with spending, transfers and card payments kept separate."}</span></span>
-          <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[var(--acc-soft)] px-3 py-1.5 text-xs font-medium text-[var(--acc)] transition-colors group-hover:bg-[var(--acc)] group-hover:text-white sm:inline-flex">
-            {zh ? "打开月结" : "Open"}<ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2} aria-hidden="true" />
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-[var(--acc)] transition-transform group-hover:translate-x-0.5 sm:hidden" strokeWidth={1.75} aria-hidden="true" />
-        </button>
-      </section>}
-      {planningKnown && <details className="group/planning surface rounded-[22px] px-4 transition-all duration-200 hover:shadow-[var(--shadow-raise)] open:border-transparent open:bg-transparent open:px-0 open:shadow-none sm:px-5 sm:open:px-0" data-testid="cash-planning">
-        <summary className="flex cursor-pointer list-none items-center gap-4 py-4 [&::-webkit-details-marker]:hidden sm:py-5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15"><WalletCards className="size-5" strokeWidth={1.6} aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1"><span className="block text-[16px] font-medium">{zh ? "现金规划" : "Cash planning"}</span>
-            <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · view assumptions") : (zh ? "可支配金额、近期账单和待办事项" : "Safe to spend, upcoming bills and decisions")}</span></span>
+      {/* Live 2-column Bento strip: Monthly Pulse + Upcoming 14-day Bills (replaces empty full-width banner) */}
+      {d.source.kind !== "csv" && d.transactions.length > 0 && (() => {
+        const latestMonth = d.review?.months?.[0];
+        const inc = latestMonth?.income_cents ?? 0;
+        const spd = latestMonth?.spending_cents ?? 0;
+        const net = inc - spd;
+        const totalVol = Math.max(inc + spd, 1);
+        const incPct = Math.round((inc / totalVol) * 100);
+        const nextBills = upcoming.slice(0, 3);
+        const billsSum = upcoming.reduce((s, r) => s + Math.abs(r.amount_cents), 0);
+        return (
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section aria-labelledby="close-link-title" className="h-full">
+              <button
+                type="button"
+                onClick={() => onTab("money/months")}
+                className="surface press group flex h-full w-full flex-col justify-between gap-4 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-6"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15">
+                      <ReceiptText className="size-4.5" strokeWidth={1.7} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 id="close-link-title" className="text-[15.5px] font-semibold tracking-[-0.015em]">
+                        {zh ? "跨行月结" : "Monthly close"}
+                      </h2>
+                      <p className="text-[12px] text-muted-foreground">
+                        {latestMonth ? month(latestMonth.month, false) : (zh ? "按月核对收支与转账" : "Income, spend & transfers")}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--acc-soft)] px-3 py-1 text-[12px] font-medium text-[var(--acc)] transition-colors group-hover:bg-[var(--acc)] group-hover:text-white">
+                    {zh ? "打开月结" : "Open"}
+                    <ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2} aria-hidden="true" />
+                  </span>
+                </div>
+
+                {latestMonth ? (
+                  <div className="space-y-3">
+                    <dl className="grid grid-cols-3 gap-2.5">
+                      <div className="rounded-xl bg-emerald-500/[0.06] px-3 py-2 ring-1 ring-emerald-500/15">
+                        <dt className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">{zh ? "收入" : "In"}</dt>
+                        <dd className="tnum mt-0.5 text-[15px] font-semibold text-foreground">{money(inc, cur)}</dd>
+                      </div>
+                      <div className="rounded-xl bg-[var(--recessed)]/65 px-3 py-2 ring-1 ring-border/60">
+                        <dt className="text-[11px] font-medium text-muted-foreground">{zh ? "开支" : "Out"}</dt>
+                        <dd className="tnum mt-0.5 text-[15px] font-semibold text-foreground">{money(spd, cur)}</dd>
+                      </div>
+                      <div className={cn("rounded-xl px-3 py-2 ring-1", net >= 0 ? "bg-[var(--acc)]/[0.06] ring-[var(--acc)]/15" : "bg-rose-500/[0.06] ring-rose-500/15")}>
+                        <dt className="text-[11px] font-medium text-muted-foreground">{zh ? "净结余" : "Net"}</dt>
+                        <dd className={cn("tnum mt-0.5 text-[15px] font-semibold", net >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+                          {net > 0 ? "+" : ""}{money(net, cur)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[12px] text-muted-foreground">
+                        <span>{zh ? "收支占比" : "Income vs spending"}</span>
+                        <span className="tnum">{inc > 0 ? `${incPct}% ${zh ? "入" : "in"}` : (zh ? "本月尚无入账收入" : "No income posted yet")}</span>
+                      </div>
+                      <div className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--recessed)] p-0.5" aria-hidden="true">
+                        {inc > 0 && <span className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.max(incPct, 4)}%` }} />}
+                        {spd > 0 && <span className="h-full rounded-full bg-[var(--acc)]" style={{ width: `${Math.max(100 - incPct, 4)}%` }} />}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[13px] leading-relaxed text-muted-foreground">
+                    {zh ? "按月核对已入账流水，把消费、转账和信用卡还款清晰分开。" : "Review a month across banks, with spending, transfers and card payments kept separate."}
+                  </p>
+                )}
+              </button>
+            </section>
+
+            <section aria-label={zh ? "近期账单" : "Upcoming bills"} className="h-full">
+              <div className="surface flex h-full flex-col justify-between gap-4 rounded-[24px] p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-300">
+                      <CalendarClock className="size-4.5" strokeWidth={1.7} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-[15.5px] font-semibold tracking-[-0.015em]">{zh ? "近期账单" : "Upcoming bills"}</h2>
+                      <p className="tnum text-[12px] text-muted-foreground">
+                        {upcoming.length > 0
+                          ? (zh ? `${upcoming.length} 笔待扣 · 共 ${money(billsSum, cur)}` : `${upcoming.length} due soon · ${money(billsSum, cur)}`)
+                          : (zh ? "近期暂无即将扣款的固定账单" : "No recurring bills due soon")}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onTab("money/bills")}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--recessed)] px-3 py-1 text-[12px] font-medium text-foreground/80 transition-colors hover:bg-[var(--acc-soft)] hover:text-[var(--acc)]"
+                  >
+                    {zh ? "全部账单" : "All bills"}
+                    <ChevronRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+
+                {nextBills.length > 0 ? (
+                  <ul className="divide-y divide-border/60">
+                    {nextBills.map((r) => (
+                      <li key={recurringKey(r)}>
+                        <button
+                          type="button"
+                          onClick={() => (onRecurring ? onRecurring(recurringKey(r)) : onTab("money/bills"))}
+                          className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-[var(--recessed)]/60"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <MerchantLogo name={r.merchant} logo={r.logo} size="sm" className="size-7 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="truncate text-[13.5px] font-medium text-foreground">{r.merchant}</p>
+                              <p className="text-[11.5px] text-muted-foreground">{day(r.next_date, false)}</p>
+                            </div>
+                          </div>
+                          <span className="tnum shrink-0 text-[13.5px] font-semibold text-foreground">{money(Math.abs(r.amount_cents), cur)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[13px] text-muted-foreground">
+                    {zh ? "所有即将到期的订阅与账单都会自动汇总到这里。" : "Upcoming subscriptions and recurring bills will appear here automatically."}
+                  </p>
+                )}
+              </div>
+            </section>
+          </div>
+        );
+      })()}
+
+      {planningKnown && <details className="group/planning surface overflow-hidden rounded-[24px] transition-all duration-200 hover:shadow-[var(--shadow-raise)]" data-testid="cash-planning">
+        <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden sm:px-6 sm:py-4.5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15"><WalletCards className="size-4.5" strokeWidth={1.7} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold tracking-[-0.015em]">{zh ? "现金规划与两周曲线" : "Cash planning"}</span>
+            <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · view assumptions") : (zh ? "展开查看可支配拆分、未来两周日历曲线与待办" : "Safe to spend breakdown, 14-day timeline & decisions")}</span></span>
           <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[var(--recessed)] px-3 py-1.5 text-xs font-medium text-foreground/80 transition-colors group-hover/planning:bg-[var(--acc-soft)] group-hover/planning:text-[var(--acc)] sm:inline-flex">
             <span className="group-open/planning:hidden">{zh ? "展开查看" : "Expand"}</span>
             <span className="hidden group-open/planning:inline">{zh ? "收起" : "Collapse"}</span>
@@ -77,18 +200,20 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
           </span>
           <ChevronDown aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-[var(--acc)] transition-transform group-open/planning:rotate-180 sm:hidden" />
         </summary>
-        <div className="mb-5 mt-1 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-          <div className="order-1 lg:order-none lg:col-start-1 lg:row-start-1"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>
-          <div className="order-3 lg:order-none lg:col-span-2 lg:row-start-2">
+        <div className="space-y-6 border-t border-border/60 bg-[var(--recessed)]/30 p-5 sm:p-6">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+            <div className="min-w-0"><SafeHero s={safe} cur={cur} zh={zh} onOpen={() => setSheet(true)} /></div>
+            <div className="min-w-0 space-y-4">
+              <MonthCard d={d} zh={zh} onOpen={() => onTab("money/months")} />
+              <NeedsYou items={needs} cur={cur} memberDismissed={d.member ? (d.prefs as { dismissed_attention?: string[] } | undefined)?.dismissed_attention : undefined} onSyncDismissed={onSyncDismissed} />
+            </div>
+          </div>
+          <div className="min-w-0 overflow-hidden rounded-[22px] bg-card p-4 shadow-xs ring-1 ring-border/60 sm:p-5">
             <DayRibbon d={d} zh={zh} onBills={() => onTab("money/bills")} onCard={() => onTab("plan/track#credit")}
               onBill={(label) => { const r = upcoming.find((u) => u.merchant === label); if (r && onRecurring) onRecurring(recurringKey(r)); else onTab("money/bills"); }} />
           </div>
-          <div className="order-2 space-y-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:pt-1">
-            <MonthCard d={d} zh={zh} onOpen={() => onTab("money/months")} />
-            <NeedsYou items={needs} cur={cur} memberDismissed={d.member ? (d.prefs as { dismissed_attention?: string[] } | undefined)?.dismissed_attention : undefined} onSyncDismissed={onSyncDismissed} />
-          </div>
+          <AskEntry zh={zh} onAsk={onAsk} />
         </div>
-        <div className="mt-6"><AskEntry zh={zh} onAsk={onAsk} /></div>
       </details>}
 
       {planningKnown && <SafeBreakdown s={safe} cur={cur} zh={zh} open={sheet} onOpenChange={setSheet} side={side}
