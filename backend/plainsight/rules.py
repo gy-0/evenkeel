@@ -258,7 +258,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "afford"
     elif re.search(r"run out of money|going broke|go broke|money.{0,10}run out|钱会?花光|花光钱|破产|钱不够花|钱够不够用|够不够用|还能撑多久|撑多久|撑得过|gonna be okay|going to be okay|make it to (payday|next paycheck)|paycheck away from|one paycheck|overdraft|透支", s):
         intent = "health"
-    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够", s):
+    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|what should i do|what do i do|what.{0,8}next step|give me.{0,12}advice|any advice|action plan|how (can|do|should) i (improve|fix|manage|save more|get out of debt|handle|plan)|help me (with )?(my )?(money|finances|budget|debt)?|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够|我该怎么办|该怎么办|怎么办|给我.{0,6}建议|有什么建议|理财建议|省钱建议|下一步(做什么|怎么办)|怎么(改善|省钱|理财|规划|还债)|帮我规划", s):
         intent = "health"
     elif re.search(r"cancel|退订|取消|stop paying (for|to)|stop (my )?subscription", s) and merchant:
         intent = "cancel"
@@ -302,7 +302,7 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "income"
     elif re.search(r"(in|inside) (my )?(savings?|checking|bank account)|savings? account|储蓄账户|存款账户|存款有", s):
         intent = "cash"
-    elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus|结余|存下|现金流|剩下", s):
+    elif re.search(r"save[d]?|saving|cash ?flow|net\b|left over|surplus|结余|存下|能存|存多少|存钱|现金流|剩下", s):
         intent = "cash_flow"
     elif re.search(r"balance|how much (cash|money) (do i have|is there)|in (my )?(checking|bank)|cash|余额|现金|可用|还有多少钱|有多少钱", s):
         intent = "cash"

@@ -9,6 +9,7 @@ import json
 import logging
 import re
 import secrets
+import time
 from pathlib import Path
 
 from fastapi import Query, FastAPI, Request
@@ -655,11 +656,15 @@ WECHAT_IMPORT_LIMIT = HourlyLimit(per_key=10, total=200)
 
 @app.post("/api/ask")
 def ask_question(req: AskRequest, request: Request):
+    t0 = time.monotonic()
     o = build_overview(req, limit_key=client_ip(request))
     if isinstance(o, JSONResponse):
         return o
     use_llm = ai.enabled() and LLM_LIMIT.allow(client_ip(request))
-    return ask.answer(req.question.strip(), o, req.hidden, req.history, use_llm=use_llm, memory=memory_module.clean_list(req.memory))
+    q_text = req.question.strip()
+    res = ask.answer(q_text, o, req.hidden, req.history, use_llm=use_llm, memory=memory_module.clean_list(req.memory))
+    _me._record_ask_log(user_id=None, source=req.source or "demo", question=q_text, res=res, latency_ms=int((time.monotonic() - t0) * 1000))
+    return res
 
 
 def build_overview(req: OverviewRequest, limit_key: str = "anon") -> dict | JSONResponse:

@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+import uuid
 from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Request
@@ -586,20 +587,59 @@ def my_funnel(request: Request, days: int = 30):
     return {"rows": store.funnel_read(max(1, min(days, 90)))}
 
 
+@router.get("/api/me/ask-logs")
+def my_ask_logs(request: Request, limit: int = 100):
+    u = signed_in_member(request)
+    if not u:
+        return error(401, "signed_out", "Sign in first.")
+    allowed = {uid.strip() for uid in (config.get("PLAINSIGHT_OPERATOR_IDS") or "").split(",") if uid.strip()}
+    if allowed and u["id"] not in allowed:
+        return error(403, "operator_only", "Operator access required.")
+    q = select(store.ask_logs).order_by(store.ask_logs.c.created_at.desc()).limit(max(1, min(limit, 500)))
+    if not allowed:
+        q = select(store.ask_logs).where(store.ask_logs.c.user_id == u["id"]).order_by(store.ask_logs.c.created_at.desc()).limit(max(1, min(limit, 500)))
+    return {"logs": store.all_(q)}
+
+
 @router.post("/api/me/ask")
 def my_ask(req: MyAsk, request: Request):
     u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
+    t0 = time.monotonic()
     o = build(u)
     used = _asks_used(u["id"])
     use_llm = ai.enabled() and (is_plus(u) or used < FREE_ASKS)
-    res = ask.answer(req.question.strip(), o, o["prefs"]["hidden"], req.history, use_llm=use_llm, memory=o["prefs"].get("memory"),
+    q_text = req.question.strip()
+    res = ask.answer(q_text, o, o["prefs"]["hidden"], req.history, use_llm=use_llm, memory=o["prefs"].get("memory"),
                      plus=is_plus(u) or not billing.enabled())
     if res.get("router") == "llm":
         _count_ask(u["id"])
     res["asks_left"] = None if is_plus(u) else max(0, FREE_ASKS - used - (1 if res.get("router") == "llm" else 0))
+    _record_ask_log(user_id=u["id"], source="account", question=q_text, res=res, latency_ms=int((time.monotonic() - t0) * 1000))
     return res
+
+
+def _record_ask_log(user_id: str | None, source: str, question: str, res: dict, latency_ms: int) -> None:
+    if not store.configured():
+        return
+    try:
+        store.run(insert(store.ask_logs).values(
+            id=str(uuid.uuid4()),
+            user_id=user_id,
+            source=source,
+            question=question[:500],
+            intent=res.get("intent"),
+            router=res.get("router"),
+            headline=(res.get("headline") or "")[:300] or None,
+            answer=(res.get("answer") or "")[:4000] or None,
+            fallback=res.get("intent") == "help" or res.get("checked") is False,
+            tools=[t.get("name") for t in (res.get("tools") or []) if isinstance(t, dict)][:8],
+            latency_ms=latency_ms,
+            created_at=time.time(),
+        ))
+    except Exception:  # noqa: BLE001 - logging must never break a live Ask answer
+        pass
 
 
 @router.delete("/api/me")
