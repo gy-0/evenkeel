@@ -313,19 +313,31 @@ function LiveStory({ lang }: { lang: Lang }) {
   const root = useRef<HTMLElement>(null);
   const copies = useRef<(HTMLDivElement | null)[]>([]);
   const driver = useRef<((p: number) => void) | null>(null);
+  const [act, setAct] = useState(0);
+  const [prog, setProg] = useState(0);
+  const jumpTo = (i: number) => {
+    const s = root.current;
+    if (!s) return;
+    const vh = window.innerHeight || 1;
+    const total = Math.max(1, s.offsetHeight - vh);
+    const top = window.scrollY + s.getBoundingClientRect().top + STILL[i] * total;
+    window.scrollTo({ top, behavior: "smooth" });
+  };
   useEffect(() => {
     let raf = 0;
-    const update = () => {
-      raf = 0;
+    let currentP = 0;
+    let targetP = 0;
+    let lastTs = 0;
+    let lastAct = 0;
+    let lastBucket = -1;
+
+    const readTarget = () => {
       const s = root.current;
-      if (!s) return;
+      if (!s) return false;
       const vh = window.innerHeight || 1, r = s.getBoundingClientRect();
-      if (r.bottom < -vh || r.top > 2 * vh) return;
-      const p = clamp01(-r.top / Math.max(1, r.height - vh));
+      if (r.bottom < -vh || r.top > 2 * vh) return false;
+      targetP = clamp01(-r.top / Math.max(1, r.height - vh));
       const tops = copies.current.map((c) => c?.parentElement?.getBoundingClientRect().top ?? 0);
-      driver.current?.(p);
-      // Each act's words are fully there while their act holds and fade as the next one arrives. On a phone the
-      // words sit under the picture, so they leave before they can rise into it.
       const [hold, fade] = window.innerWidth < 768 ? [0.05, 0.16] : [0.16, 0.42];
       copies.current.forEach((c, i) => {
         if (!c) return;
@@ -333,17 +345,67 @@ function LiveStory({ lang }: { lang: Lang }) {
         c.style.opacity = String(clamp01(1 - (Math.abs(off) - hold) / fade));
         c.style.transform = `translate3d(0, ${off * -36}px, 0)`;
       });
+      return true;
     };
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
+
+    const tick = (ts: number) => {
+      raf = 0;
+      const inView = readTarget();
+      if (!inView) { lastTs = 0; return; }
+      const dt = lastTs ? Math.min(48, ts - lastTs) / 16.67 : 1;
+      lastTs = ts;
+      const diff = targetP - currentP;
+      if (Math.abs(diff) > 0.0008) {
+        // Rate-limited spring damping: responsive to scroll yet never teleports past the convergence on fast trackpad flicks.
+        const step = Math.sign(diff) * Math.min(Math.abs(diff) * 0.14 * dt, 0.019 * dt);
+        currentP = clamp01(currentP + step);
+        driver.current?.(currentP);
+        const nextAct = currentP < 0.28 ? 0 : currentP < 0.72 ? 1 : 2;
+        if (nextAct !== lastAct) { lastAct = nextAct; setAct(nextAct); }
+        const bucket = Math.round(currentP * 50);
+        if (bucket !== lastBucket) { lastBucket = bucket; setProg(currentP); }
+        raf = requestAnimationFrame(tick);
+      } else {
+        currentP = targetP;
+        driver.current?.(currentP);
+        lastTs = 0;
+      }
+    };
+
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(tick); };
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     schedule();
-    const late = window.setTimeout(schedule, 400); // after the picture has measured itself
-    return () => { window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); window.clearTimeout(late); if (raf) cancelAnimationFrame(raf); };
+    const late = window.setTimeout(schedule, 400);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      window.clearTimeout(late);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
+  const labels = lang === "zh"
+    ? ["01 分散各处", "02 汇成一处", "03 全局走势"]
+    : ["01 Scattered", "02 Unified", "03 In motion"];
   return (
     <section ref={root} id="story" data-testid="landing-scene" className="story" aria-label={WORDS[lang].label}>
-      <div className="story__stage"><div className="story__pic-wrap"><Picture lang={lang} driver={driver} /></div></div>
+      <div className="story__stage">
+        <div className="story__pic-wrap"><Picture lang={lang} driver={driver} /></div>
+        <div className="pointer-events-auto absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border/70 bg-card/90 p-1 shadow-[var(--shadow-float)] backdrop-blur-xl">
+          {labels.map((label, i) => (
+            <button key={label} type="button" onClick={() => jumpTo(i)}
+              className={cn(
+                "relative overflow-hidden rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors",
+                act === i ? "bg-[var(--tab-active)] text-[var(--acc)]" : "text-muted-foreground hover:text-foreground",
+              )}>
+              {label}
+            </button>
+          ))}
+          <span className="mx-1.5 hidden h-1 w-12 overflow-hidden rounded-full bg-muted sm:block" aria-hidden="true">
+            <span className="block h-full rounded-full bg-[var(--acc)] transition-[width] duration-75" style={{ width: `${Math.round(prog * 100)}%` }} />
+          </span>
+        </div>
+      </div>
       <div className="story__panels">
         {PANELS[lang].map((panel, i) => (
           <article key={panel.id} id={panel.id} className="story__panel" aria-labelledby={`${panel.id}-title`}>

@@ -713,7 +713,6 @@ html .dark :is(a, button, [role=button], [tabindex]):focus-visible { outline-col
 }
 
 /* ---- Rest of the landing page: cards and colour, no newspaper rules ---- */
-.section-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 550; color: var(--muted-foreground); }
 @media (prefers-reduced-motion: reduce) {
   .hero-card, .hero-card-wrap:hover .hero-card { transform: none; transition: none; }
   .brand-cta[data-slot=button] { transition: none; }

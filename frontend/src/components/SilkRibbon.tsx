@@ -19,13 +19,13 @@ import { cn } from "@/lib/utils";
 export type RibbonPalette = "aurora" | "nocturne" | "spectrum";
 
 const PALETTES: Record<RibbonPalette, [number, number, number][]> = {
-  // the airy sky (2026-12-03): pale ice → periwinkle → deep flight blue, no violet
+  // luminous multi-color aurora: brand sky blue weaving into mint teal, iris violet, coral & champagne gold
   aurora: [
-    [0.83, 0.89, 0.99],
-    [0.52, 0.70, 0.96],
-    [0.29, 0.52, 0.91],
-    [0.36, 0.57, 0.93],
-    [0.17, 0.35, 0.66],
+    [0.24, 0.54, 0.98],
+    [0.18, 0.78, 0.72],
+    [0.54, 0.38, 0.96],
+    [0.97, 0.48, 0.42],
+    [0.98, 0.74, 0.28],
   ],
   // night: cooler, more luminous ends so it glows against blue-black
   nocturne: [
