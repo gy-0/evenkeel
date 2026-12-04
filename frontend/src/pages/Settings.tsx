@@ -3,11 +3,12 @@ import { BRAND, SUPPORT_EMAIL } from "@/brand";
 import DataCheck from "@/components/DataCheck";
 import WechatImport from "@/components/WechatImport";
 import { useEffect, useState } from "react";
-import { Bell, Check, ChevronRight, Compass, CreditCard, Fingerprint, HandCoins, LogOut, Pencil, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, ChevronRight, Compass, CreditCard, Fingerprint, HandCoins, LogOut, Mail, Pencil, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import { getJson, postJson, type ApiError, type Overview } from "@/api";
 import { enablePush } from "@/auth";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CATEGORY_LABELS, catName } from "@/format";
 import { useAppLang } from "@/i18n";
@@ -35,6 +36,24 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
   const [billing, setBilling] = useState<{ enabled: boolean } | null>(null);
   const [push, setPush] = useState<"off" | "on" | "unsupported" | "busy">(() => typeof Notification === "undefined" || !("serviceWorker" in navigator) ? "unsupported" : Notification.permission === "granted" ? "on" : "off");
   const [confirm, setConfirm] = useState(false);
+  const [brief, setBrief] = useState<{ subject: string; html: string; text: string } | null>(null);
+  const [briefOpen, setBriefOpen] = useState(false);
+  const [briefLoading, setBriefLoading] = useState(false);
+  const openBriefPreview = async () => {
+    setBriefLoading(true);
+    try {
+      const url = m
+        ? `/api/me/digest-preview?lang=${zh ? "zh" : "en"}`
+        : `/api/digest-preview?demo=${encodeURIComponent(d.source.persona?.id || "maya")}&lang=${zh ? "zh" : "en"}`;
+      const res = await getJson<{ subject: string; html: string; text: string }>(url);
+      setBrief(res);
+      setBriefOpen(true);
+    } catch (e) {
+      setError(e as ApiError);
+    } finally {
+      setBriefLoading(false);
+    }
+  };
   useEffect(() => { getJson<{ enabled: boolean }>("/api/billing/status").then(setBilling).catch(() => setBilling({ enabled: false })); }, []);
   const dateFmt = (t: number, opts?: Intl.DateTimeFormatOptions) => new Date(t * 1000).toLocaleDateString(zh ? "zh-CN" : undefined, opts);
   const go = async (url: string, body: unknown = {}) => {
@@ -101,6 +120,23 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
             {push === "on" ? <Status tone="positive">{zh ? "这台设备已开启通知" : "Notifications are on for this device"}</Status>
               : push === "unsupported" ? null
               : <Button variant="outline" className={CTL} disabled={!m || push === "busy"} onClick={async () => { setPush("busy"); try { setPush((await enablePush()) ? "on" : "off"); } catch { setPush("off"); } }}><Bell />{zh ? "开启通知" : "Turn on notifications"}</Button>}
+          </Row>
+          <Row
+            title={zh ? "周一 30 秒 CFO 简报与救场预警" : "Monday 30-second CFO brief"}
+            description={zh
+              ? "每周一总结可放心花额度、7 天待扣账单、疑似重复扣款、订阅涨价与信用卡利息提醒，让你每次打开都心里有数。"
+              : "Every Monday: your safe-to-spend number, 7-day bills, duplicate charges, price hikes, card interest alerts, and weekly wins."}
+          >
+            <Button
+              variant="outline"
+              className={CTL}
+              data-testid="preview-cfo-brief"
+              disabled={briefLoading}
+              onClick={openBriefPreview}
+            >
+              <Mail className="size-3.5" aria-hidden="true" />
+              {briefLoading ? (zh ? "生成中…" : "Loading…") : (zh ? "预览本周邮件" : "Preview email")}
+            </Button>
           </Row>
           <Row title={zh ? "外观" : "Appearance"} description={zh ? "浅色、深色，或跟随这台设备的设置。" : "Light, dark, or whatever this device is set to."}>
             <ToggleGroup type="single" value={theme} onValueChange={(v) => v && setTheme(v as Theme)} aria-label={zh ? "外观" : "Appearance"} className={SEG_TRACK}>
@@ -179,6 +215,23 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
             )}
           </section>
         )}
+      <Dialog open={briefOpen} onOpenChange={setBriefOpen}>
+        <DialogContent data-testid="cfo-brief-dialog" className="max-w-xl overflow-hidden rounded-[24px] p-0">
+          <DialogHeader className="border-b px-5 py-4 text-left">
+            <DialogTitle className="text-[15px] font-semibold">
+              {brief?.subject || (zh ? "周一 30 秒财务简报" : "Monday 30-second CFO brief")}
+            </DialogTitle>
+          </DialogHeader>
+          {brief && (
+            <iframe
+              title={zh ? "周一 CFO 简报邮件预览" : "Monday CFO brief email preview"}
+              sandbox=""
+              srcDoc={brief.html}
+              className="h-[520px] w-full border-0 bg-background"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       </div>
     </div>
   );

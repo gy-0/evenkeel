@@ -82,3 +82,33 @@ def test_digest_small_gaps_are_not_nagged_about():
     }
     d = digest.render_digest(o, date(2026, 11, 19))
     assert "1% card" not in d["text"]
+
+
+def test_rescue_alerts_catch_duplicate_and_card_interest():
+    from plainsight import alerts
+    o = _overview()
+    o["transactions"] = [
+        {"id": "dup1", "date": "2026-11-25", "name": "Coffee Roasters", "merchant": "Coffee Roasters", "amount_cents": -1450, "category": "FOOD_AND_DRINK", "currency": "USD", "pending": False},
+        {"id": "dup2", "date": "2026-11-26", "name": "Coffee Roasters", "merchant": "Coffee Roasters", "amount_cents": -1450, "category": "FOOD_AND_DRINK", "currency": "USD", "pending": False},
+        {"id": "int1", "date": "2026-11-20", "name": "Purchase Interest Charge", "merchant": "Card Issuer", "amount_cents": -2840, "category": "BANK_FEES", "subcategory": "BANK_FEES_INTEREST_CHARGE", "currency": "USD", "pending": False},
+    ]
+    found = {a["kind"]: a for a in alerts.compute(o, today=date(2026, 11, 26))}
+    assert "duplicate_charge" in found
+    assert "$14.50" in found["duplicate_charge"]["body"]
+    assert "card_interest" in found
+    assert "$28.40" in found["card_interest"]["title"]
+    d = digest.render_digest(o, date(2026, 11, 19), lang="zh")
+    assert "疑似重复扣款" in d["html"]
+    assert "信用卡利息" in d["html"]
+
+
+def test_digest_preview_endpoint_works():
+    from fastapi.testclient import TestClient
+    from plainsight.app import app
+    r = TestClient(app).get("/api/digest-preview?demo=maya&lang=zh")
+    assert r.status_code == 200
+    body = r.json()
+    assert "能放心花" in body["subject"]
+    assert "你的一周财务简报" in body["html"]
+
+

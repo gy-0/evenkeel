@@ -107,6 +107,56 @@ def compute(o: dict, today: date | None = None) -> list[dict]:
                         "body_zh": f"{day(date.fromisoformat(t['date']), zh=True)} 扣了 {m(amt)}" + (f"，大约是平时的 {round(amt / typical)} 倍。" if typical else "，这是第一次来自这个商家的扣款。"),
                         "dedupe": f"unusual:{t['id']}", "merchant": name, "logo": t.get("logo"), "cents": amt})
 
+    # Potential duplicate charges: same merchant + exact same amount (>= $5) posted twice within 48 hours.
+    recent_dup_window = (today - timedelta(days=7)).isoformat()
+    recent_out = [t for t in txns if t["date"] >= recent_dup_window and -t["amount_cents"] >= 500]
+    seen_dup: set[tuple[str, int]] = set()
+    by_mk_amt: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    for t in recent_out:
+        by_mk_amt[(merchant_key(t.get("merchant") or t["name"]), -t["amount_cents"])].append(t)
+    for (mk, amt), group in by_mk_amt.items():
+        if len(group) < 2 or (mk, amt) in seen_dup:
+            continue
+        group_sorted = sorted(group, key=lambda x: x["date"])
+        for i in range(len(group_sorted) - 1):
+            d1 = date.fromisoformat(group_sorted[i]["date"])
+            d2 = date.fromisoformat(group_sorted[i + 1]["date"])
+            if 0 <= (d2 - d1).days <= 2:
+                seen_dup.add((mk, amt))
+                name = pretty_merchant(group_sorted[i + 1].get("merchant") or group_sorted[i + 1]["name"])[:40]
+                out.append({
+                    "kind": "duplicate_charge",
+                    "title": f"Possible duplicate charge: {name}",
+                    "body": f"{m(amt)} posted twice within 48 hours ({day(d1)} and {day(d2)}). Worth checking if one should be refunded.",
+                    "title_zh": f"疑似重复扣款：{name}",
+                    "body_zh": f"48 小时内连扣两次 {m(amt)}（{day(d1, zh=True)} 与 {day(d2, zh=True)}），建议核对是否需要联系商家退款。",
+                    "dedupe": f"dup:{mk}:{amt}:{d2.isoformat()}",
+                    "merchant": name,
+                    "logo": group_sorted[i + 1].get("logo"),
+                    "cents": amt,
+                })
+                break
+
+    # Recent credit card interest charge in the last 30 days: silent wealth leak worth stopping right away.
+    interest_cutoff = (today - timedelta(days=30)).isoformat()
+    recent_interest = [
+        t for t in txns
+        if t["date"] >= interest_cutoff
+        and ("interest" in (t.get("name") or "").lower() or "finance charge" in (t.get("name") or "").lower()
+             or t.get("subcategory") == "BANK_FEES_INTEREST_CHARGE")
+    ]
+    if recent_interest:
+        int_total = sum(-t["amount_cents"] for t in recent_interest)
+        out.append({
+            "kind": "card_interest",
+            "title": f"{m(int_total)} in card interest charged recently",
+            "body": "Paying down the highest-APR card first or moving the balance to a 0% APR card stops interest right away.",
+            "title_zh": f"近期产生信用卡利息 {m(int_total)}",
+            "body_zh": "优先多还最高利率的卡，或考虑 0% 免息期余额转移卡，能立刻止住利息滚动。",
+            "dedupe": f"interest:{today.isoformat()[:7]}:{int_total}",
+            "cents": int_total,
+        })
+
     # Paycheck (or client payment) landed.
     for t in o.get("transactions", []):
         if t["amount_cents"] >= 50_000 and is_income(t) and t.get("currency", cur) == cur and t["date"] >= (today - timedelta(days=1)).isoformat():

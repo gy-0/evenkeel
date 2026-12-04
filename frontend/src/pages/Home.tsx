@@ -12,6 +12,7 @@ import MerchantLogo from "@/components/MerchantLogo";
 import { Button } from "@/components/ui/button";
 import BankLedger from "@/components/BankLedger";
 import CfoBrief from "@/components/CfoBrief";
+import CompanionGreeting from "@/components/CompanionGreeting";
 import { type Tab } from "@/components/AppShell";
 import { day, money, month } from "@/format";
 import { ASK_EXAMPLES_ZH, useAppLang } from "@/i18n";
@@ -52,6 +53,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
   const body = (
     <div className="space-y-6 sm:space-y-8">
       {d.source.kind === "account" && onRefresh && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"><span className="text-muted-foreground">{zh ? "银行提供的数据可能有延迟。" : "Your bank may report changes with a delay."}</span><Button variant="outline" size="sm" disabled={checkingBanks} onClick={onRefresh}>{checkingBanks ? (zh ? "正在检查…" : "Checking…") : (zh ? "检查银行更新" : "Check for bank updates")}</Button></div>}
+      <CompanionGreeting d={d} safe={safe} planningKnown={planningKnown} zh={zh} onAsk={onAsk} />
       <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
       <CfoBrief d={d} safe={safe} planningKnown={planningKnown} zh={zh} onTab={onTab} onAsk={onAsk} onOpenSafe={() => setSheet(true)} />
 

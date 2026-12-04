@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 import uuid
 
-from . import ai, alerts, cards, config, clock, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, store, synthetic, vault
+from . import ai, alerts, cards, config, clock, digest, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, store, synthetic, vault
 from . import wechatimport
 
 log = logging.getLogger("plainsight")
@@ -135,6 +135,16 @@ def bank_logo(institution_id: str):
     if isinstance(hit, str):
         return RedirectResponse(logos.url(hit), status_code=302, headers={"Cache-Control": IMAGE_HEADERS["Cache-Control"]})
     return Response(status_code=404, headers=NO_IMAGE)
+
+
+@app.get("/api/digest-preview")
+def demo_digest_preview(request: Request, demo: str = "maya", lang: str = "en"):
+    from datetime import date, timedelta
+    o = build_overview(OverviewRequest(source="demo", persona_id=demo))
+    if isinstance(o, JSONResponse):
+        return o
+    today = date.fromisoformat(o["as_of"])
+    return digest.render_digest(o, today - timedelta(days=7), lang="zh" if lang == "zh" else "en")
 
 
 @app.get("/api/personas")

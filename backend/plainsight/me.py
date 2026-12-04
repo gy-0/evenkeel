@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import insert, or_, select, update
 
 from . import account_identity, clock, config
-from . import ai, alerts, ask, billing, cards, enrich, money, plaid, store, vault
+from . import ai, alerts, ask, billing, cards, digest, enrich, money, plaid, store, vault
 from .auth import current_user, public_user
 from . import overview
 from . import safe
@@ -590,6 +590,18 @@ def my_prefs(req: Prefs, request: Request):
 class MyAsk(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     history: list[dict] = Field(default_factory=list, max_length=12)
+
+
+@router.get("/api/me/digest-preview")
+def my_digest_preview(request: Request, lang: str = "en"):
+    from datetime import date, timedelta
+    u = signed_in_member(request)
+    if not u:
+        return error(401, "signed_out", "Sign in first.")
+    o = build(u["id"])
+    today = date.fromisoformat(o["as_of"])
+    week_start = today - timedelta(days=7)
+    return digest.render_digest(o, week_start, lang="zh" if lang == "zh" else "en")
 
 
 @router.get("/api/me/funnel")
