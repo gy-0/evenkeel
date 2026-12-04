@@ -28,12 +28,25 @@ test("the same grammar in Chinese", async ({ page }) => {
 });
 
 test("the monthly stats draw proportional bars at one shared scale", async ({ page }) => {
+  const res = page.waitForResponse((r) => r.url().endsWith("/api/overview") && r.request().method() === "POST");
   await page.goto("/?demo=maya&tab=money/months");
+  const d = await (await res).json();
   const section = page.locator('section[aria-label*="at a glance"]');
   await expect(section).toBeVisible();
-  // income and spending cells each carry the pair-scale bar — the income one longer than spending this month
+  // The month shown is the current one, or the one just closed in a month's first three days (as Review picks it).
+  // Each flow that month actually has (income, spending) carries a bar on the shared scale; early in a month the
+  // pay may not have landed yet, so the count comes from the data rather than a fixed two.
+  const ms = d.review.months as { partial: boolean; income_cents: number; spending_cents: number }[];
+  const m = ms[0].partial && Number(String(d.as_of).slice(8, 10)) <= 3 && ms[1] ? ms[1] : ms[0];
+  const want = Number(m.income_cents > 0) + Number(m.spending_cents > 0);
+  expect(want).toBeGreaterThan(0);
   const bars = section.locator("span.rounded-full.bg-foreground\\/8");
-  await expect(bars).toHaveCount(2);
+  await expect(bars).toHaveCount(want);
+  // one scale: the longer flow's bar is full, the other's fill is its share of it
+  if (want === 2) {
+    const fills = await bars.evaluateAll((els) => els.map((e) => (e.firstElementChild as HTMLElement).style.width));
+    expect(fills).toContain("100%");
+  }
 });
 
 test("the day ribbon summary uses the compact strip", async ({ page }) => {

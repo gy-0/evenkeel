@@ -35,8 +35,9 @@ test("the wallet shows each bank's own figures, swipes card by card, and opens t
   await expect(cards.nth(1)).toHaveAttribute("aria-current", "true");
   await expect(wallet.getByTestId("wallet-dots").getByRole("button").nth(1)).toHaveAttribute("aria-current", "true");
 
-  // Tapping a waiting card brings it forward instead of opening it.
-  await cards.nth(2).click();
+  // Tapping a waiting card brings it forward instead of opening it. A plain click event, as a finger's tap: Playwright's
+  // click would first scroll the card into view, which brings it forward before the tap lands (a flaky "open").
+  await cards.nth(2).dispatchEvent("click");
   await expect(cards.nth(2)).toHaveAttribute("aria-current", "true");
   await expect(page).not.toHaveURL(/view=accounts/);
 

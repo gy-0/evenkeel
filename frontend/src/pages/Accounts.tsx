@@ -131,7 +131,8 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
           <div className="relative mt-1.5 flex text-[11px] leading-tight text-muted-foreground" style={{ height: "2.4em" }}>
             {/* The label hangs exactly where the debts stop eating — the boundary IS the net worth. */}
             <span className="absolute top-0 h-2 w-px bg-foreground/40" style={{ left: `calc(${Math.max(netPositive / Math.max(assetsTotal, 1), 0) * 100}% - 0.5px)` }} aria-hidden="true" />
-            <span className="absolute top-2 tnum -translate-x-1/2 whitespace-nowrap font-medium text-foreground" style={{ left: `${Math.max(netPositive / Math.max(assetsTotal, 1), 0) * 100}%` }} data-testid="networth-gap">
+            {/* anchored along its own width as far as the marker is along the bar, so near either end it stays inside the card */}
+            <span className="absolute top-2 tnum whitespace-nowrap font-medium text-foreground" style={{ left: `${Math.max(netPositive / Math.max(assetsTotal, 1), 0) * 100}%`, transform: `translateX(-${Math.min(Math.max(netPositive / Math.max(assetsTotal, 1), 0), 1) * 100}%)` }} data-testid="networth-gap">
               {netPositive >= 0 ? (zh ? `净资产 ${money(netPositive, cur)}` : `Net worth ${money(netPositive, cur)}`) : (zh ? `资不抵债 ${money(netPositive, cur)}` : `Underwater ${money(netPositive, cur)}`)}
             </span>
           </div>

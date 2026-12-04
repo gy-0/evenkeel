@@ -60,14 +60,17 @@ export default function BalanceHeader({ label, cents, series, currency, asOf, id
   const config = { cents: { label, color: stroke } } satisfies ChartConfig;
   // the digits animate; the symbol and the minus come from format.ts, so C$ and − read as on every other screen
   const fmt = { maximumFractionDigits: 0, signDisplay: "never" } as const;
+  const cents2 = /(\.\d\d)$/.exec(money(shown, currency, true))?.[1] ?? "";
   const lo = Math.min(...points.map((p) => p.cents)), hi = Math.max(...points.map((p) => p.cents));
   const pad = Math.max((hi - lo) * 0.12, 100);
   const figure = (big: boolean) => (
     <p className={cn("hero-metric", big ? "mt-1" : "mt-1.5")} data-testid={`${id}-figure`} data-value={shown}>
       {/* the animated digits live in a shadow root that screen readers can't read, so the value is also given as text */}
-      <span className="sr-only">{money(shown, currency)}</span>
+      <span className="sr-only">{money(shown, currency, true)}</span>
       <span aria-hidden="true">{shown < 0 ? "−" : ""}<span className="mr-[0.04em] align-[0.42em] text-[0.46em] text-[var(--ink-2)]">{symbol(currency)}</span></span>
-      <NumberFlow value={shown / 100} format={fmt} locales="en-US" willChange aria-hidden="true" />
+      <NumberFlow value={Math.trunc(Math.abs(shown) / 100)} format={fmt} locales="en-US" willChange aria-hidden="true" />
+      {/* the cents, small and grey as on Today, so the two screens show the same figure to the cent */}
+      {cents2 && <small aria-hidden="true" data-testid={`${id}-cents`} className="text-[0.5em] tracking-[-0.01em] text-[var(--ink-3)]">{cents2}</small>}
     </p>
   );
   const delta = enough && (
