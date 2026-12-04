@@ -952,9 +952,19 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
 .dark .sky-horizon-card { border-color: rgba(255, 255, 255, 0.08); }
 .horizon-grid { background-image: linear-gradient(to right, rgba(61, 123, 240, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(61, 123, 240, 0.06) 1px, transparent 1px);
   background-size: 48px 36px; mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 80%, transparent); }
-.beacon-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; background: currentColor; opacity: 0.28; animation: beacon-pulse 2.4s ease-out infinite; }
-@keyframes beacon-pulse { 0% { transform: scale(0.8); opacity: 0.45; } 70%, 100% { transform: scale(2.1); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .beacon-dot::after { animation: none; } }
+/* Subtle static status dot (no distracting pulse) & flagship Bento showcase stage */
+.beacon-dot { position: relative; display: inline-flex; pointer-events: none; }
+.bento-stage {
+  border-radius: 30px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(239, 246, 255, 0.90) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 24px 52px -28px rgba(30, 64, 130, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(20px);
+}
+.dark .bento-stage {
+  background: linear-gradient(165deg, rgba(22, 28, 42, 0.94) 0%, rgba(15, 20, 32, 0.92) 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+}
 
 /* Atmospheric hero banner for Plan / Money Moves (Screen 3 inspiration) */
 .move-atmo-head { background: var(--pass-gradient); color: var(--pass-ink); border-bottom: 1px solid rgba(255, 255, 255, 0.65); }

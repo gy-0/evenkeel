@@ -63,7 +63,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
                   <ShieldCheck className="size-3.5 text-emerald-600" aria-hidden="true" />
                   {zh ? "今日可放心花" : "Safe to spend"}
                 </span>
-                <span className="beacon-dot pointer-events-none size-2 rounded-full bg-[var(--emerald-beacon)] text-[var(--emerald-beacon)]" aria-hidden="true" />
+                <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--acc)]" aria-hidden="true" />
               </div>
               <p className="figure tnum mt-2 text-[26px] leading-none">{money(safe.cents, cur)}</p>
               <p className="mt-1.5 text-[11.5px] text-muted-foreground group-hover:text-[var(--acc)]">

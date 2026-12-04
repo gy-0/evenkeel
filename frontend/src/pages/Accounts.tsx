@@ -8,6 +8,7 @@ import type { Account, Overview, Txn } from "@/api";
 import { PageHeader } from "@/components/AppShell";
 import { Notice } from "@/components/ErrorBanner";
 import MerchantLogo from "@/components/MerchantLogo";
+import AccountBadge from "@/components/AccountBadge";
 import { TIER_COLOR, utilTier } from "@/components/UtilizationArc";
 import { HoverArrow, Odometer } from "@/components/motion";
 import { Button } from "@/components/ui/button";
@@ -200,9 +201,9 @@ export default function Accounts({ d, onShowTransactions, onSearchTxn, initialOp
               </div>
               {!noCsvBalance(d) && !s.bank?.error && s.accounts.some(a => !hasBalance(a)) && <p className="mb-2 px-1 text-xs text-muted-foreground">{coverageText(s.accounts.filter(hasBalance).length,s.accounts.length,zh)}</p>}
               {status && <p className="mb-2 px-1 text-xs text-muted-foreground">{status}</p>}
-              {s.accounts.length > 0 && <ul className="recessed overflow-hidden">
+              {s.accounts.length > 0 && <ul className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
                 {s.accounts.map((a) => (
-                  <li key={a.id} className="border-b border-[var(--background)] last:border-b-0">
+                  <li key={a.id}>
                     <AccountRow a={a} d={d} zh={zh} institution={instOf(a)} showInstitution={by === "type"} onOpen={() => setOpenId(a.id)} />
                   </li>
                 ))}
@@ -247,30 +248,44 @@ function AccountRow({ a, d, zh, institution, showInstitution, onOpen }: { a: Acc
   const status = showInstitution ? bankStatus(institution, zh) : null;
   const good = debt ? change < 0 : change > 0;
   return (
-    <button onClick={onOpen} className="group flex w-full items-center gap-3 px-4 py-4 text-left transition-colors duration-200 hover:bg-[color-mix(in_oklab,var(--recessed),var(--foreground)_3%)] sm:gap-4 sm:px-5">
-      <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="sm" className="sm:size-10 sm:text-sm" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{a.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{showInstitution && institution ? institution.name : kind(a, zh)}{a.mask ? ` •• ${a.mask}` : ""}{a.currency && a.currency !== d.currency ? ` · ${a.currency}` : ""}</p>
-        {status && <p className="mt-1 text-xs text-muted-foreground">{status}</p>}
+    <button onClick={onOpen} className="surface press group flex h-full w-full flex-col justify-between gap-4 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <MerchantLogo name={institution?.name ?? a.name} logo={institution?.logo} size="md" className="shrink-0 ring-1 ring-border/50" />
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-semibold tracking-[-0.015em]">{a.name}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <AccountBadge name={showInstitution && institution ? institution.name : kind(a, zh)} bankName={institution?.name} mask={a.mask} group={a.group} compact />
+              {a.currency && a.currency !== d.currency && <span className="rounded-full bg-[var(--recessed)] px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{a.currency}</span>}
+            </div>
+            {status && <p className="mt-1 text-xs text-muted-foreground">{status}</p>}
+          </div>
+        </div>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--acc)]" />
       </div>
+
       {!hasBalance(a) && !noCsvBalance(d) && <span className="text-xs text-muted-foreground">{missingBalance(a,zh)}</span>}
-      {hasBalance(a) && !noCsvBalance(d) && <>{a.group === "credit" && a.limit_cents && a.limit_cents > 0 ? (
-        // A credit line's direction-of-travel matters less than how full it is: the mini bar carries the
-        // same severity ramp as the credit page, so the eye learns one meaning for every card bar.
-        <span className="hidden h-2 w-24 shrink-0 overflow-hidden rounded-full bg-muted sm:block" role="img"
-          aria-label={zh ? `额度使用 ${Math.round((a.balance_cents / a.limit_cents) * 100)}%` : `${Math.round((a.balance_cents / a.limit_cents) * 100)}% of the limit used`}>
-          <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (a.balance_cents / a.limit_cents) * 100)}%`, backgroundColor: TIER_COLOR[utilTier(a.balance_cents / a.limit_cents)] }} />
-        </span>
-      ) : (
-        <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
+      {hasBalance(a) && !noCsvBalance(d) && (
+        <div className="flex items-end justify-between gap-4 border-t border-border/50 pt-3.5">
+          <div>
+            <p className="figure tnum text-[26px] leading-none">{money(debt ? -a.balance_cents : a.balance_cents, a.currency, true)}</p>
+            {change !== 0 && <p className={cn("tnum mt-1 text-xs", good ? "text-positive" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} {zh ? "近 30 天" : "30d"}</p>}
+          </div>
+          {a.group === "credit" && a.limit_cents && a.limit_cents > 0 ? (
+            <div className="w-28 shrink-0 text-right">
+              <span className="tnum block text-[11px] font-medium text-muted-foreground">
+                {Math.round((a.balance_cents / a.limit_cents) * 100)}% {zh ? "已用" : "used"}
+              </span>
+              <span className="mt-1 block h-2 w-full overflow-hidden rounded-full bg-muted" role="img"
+                aria-label={zh ? `额度使用 ${Math.round((a.balance_cents / a.limit_cents) * 100)}%` : `${Math.round((a.balance_cents / a.limit_cents) * 100)}% of the limit used`}>
+                <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (a.balance_cents / a.limit_cents) * 100)}%`, backgroundColor: TIER_COLOR[utilTier(a.balance_cents / a.limit_cents)] }} />
+              </span>
+            </div>
+          ) : (
+            <Sparkline points={debt ? pts.map((v) => -v) : pts} up={debt ? pts[pts.length - 1] <= pts[0] : pts[pts.length - 1] >= pts[0]} />
+          )}
+        </div>
       )}
-      <div className="w-24 shrink-0 whitespace-nowrap text-right sm:w-32">
-        <p className="tnum text-[13px] font-medium sm:text-sm">{money(debt ? -a.balance_cents : a.balance_cents, a.currency, true)}</p>
-        {change !== 0 && <p className={cn("tnum text-[11px] sm:text-xs", good ? "text-positive" : "text-muted-foreground")}>{change > 0 ? "+" : "−"}{money(Math.abs(change), a.currency)} {zh ? "30天" : "30d"}</p>}
-      </div>
-      </>}
-      <ChevronRight className="hidden size-4 text-muted-foreground/50 transition-transform duration-300 ease-out-quart group-hover:translate-x-0.5 group-hover:text-muted-foreground sm:block" />
     </button>
   );
 }

@@ -194,7 +194,7 @@ export default function AppShell({ tab, onTab, sourceLabel, sourceNote, actionLa
       </header>
 
       <main id="ledger-main" tabIndex={-1} className="outline-none">
-        <div className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 lg:px-6 lg:pb-16 lg:pt-8">{children}</div>
+        <div className="mx-auto w-full max-w-[1280px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-16 lg:pt-8">{children}</div>
       </main>
 
       {/* Mobile tab bar (the airy blue direction, 2026-12-03): the four places as text pills in one capsule, the

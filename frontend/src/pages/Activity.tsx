@@ -289,6 +289,22 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
         description={L("Search by merchant, account or institution.", "按商家、账户或金融机构搜索。")}
       />
 
+      {/* Desktop 2-column split workbench: sticky Calendar + FlowCompare on left, Filter Dock + Transactions on right */}
+      <div className="lg:grid lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start lg:gap-7">
+        <aside className="lg:sticky lg:top-20 lg:space-y-4">
+          {d.transactions.length > 0 && (
+            <div id="spend-calendar-slot" className={cn(!calOpen && "hidden sm:block")}>
+              <SpendCalendar d={d} zh={zh} neutral={isNeutral} onPick={pickDay} picked={jumpTo} />
+            </div>
+          )}
+          {rows.length > 0 && netCur && !mixedCurrencies && (
+            <div className="surface mb-5 rounded-[22px] px-4 py-3.5 lg:mb-0" aria-live="polite" data-testid="txn-summary">
+              <FlowCompare inCents={stats.earned} outCents={Math.abs(stats.spent)} currency={netCur} />
+            </div>
+          )}
+        </aside>
+
+        <div className="min-w-0">
       {/* Frosted glass floating search & filter command dock */}
       {(
         <div className="mb-4 rounded-[22px] border border-white/80 bg-card/85 p-2.5 shadow-[var(--shadow-card)] backdrop-blur-xl sm:p-3">
@@ -378,16 +394,6 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
       </div>
       {mixedCurrencies && <p className="mb-4 text-sm text-muted-foreground">{L("Totals are hidden for results in multiple currencies.", "结果包含多种币种，不合并计算总额。")}</p>}
       {rows.length > 0 && !netCur && !mixedCurrencies && <p className="text-sm text-muted-foreground">{L("Currency unknown; totals unavailable.", "币种未知，无法合计。")}</p>}
-      {d.transactions.length > 0 && (
-        <div id="spend-calendar-slot" className={cn(!calOpen && "hidden sm:block")}>
-          <SpendCalendar d={d} zh={zh} neutral={isNeutral} onPick={pickDay} picked={jumpTo} />
-        </div>
-      )}
-      {rows.length > 0 && netCur && !mixedCurrencies && (
-        <div className="mb-5 border-y border-border/70 py-2.5" aria-live="polite" data-testid="txn-summary">
-          <FlowCompare inCents={stats.earned} outCents={Math.abs(stats.spent)} currency={netCur} />
-        </div>
-      )}
       <div className={"space-y-5"}>
         {groups.length === 0 && (
           <div className="p-10 text-center text-sm text-muted-foreground">
@@ -434,6 +440,8 @@ export default function Activity({ d, initialMonth, onReview, initialAccount, in
           );
         })}
         {rows.length > limit && <div className={"p-1 text-center"}><Button variant="ghost" size="sm" onClick={() => setLimit(limit + 100)}>{L("Show more", "显示更多")}</Button></div>}
+      </div>
+        </div>
       </div>
       <TxnSheet reviewAction={editing && review.enabled && review.key(editing) && <div className="mt-3 space-y-1 text-left">
         <Button size="sm" variant="outline" disabled={review.busy} onClick={() => review.toggle(editing)}>{review.busy ? L("Saving…", "保存中…") : review.reviewed(editing) ? L("Mark unreviewed", "标为未核对") : L("Mark reviewed", "标为已核对")}</Button>
