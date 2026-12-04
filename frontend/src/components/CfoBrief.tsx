@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import confetti from "canvas-confetti";
-import { ArrowRight, Check, Scissors, ShieldCheck, Sparkles, Trash2, TrendingUp, X, Zap } from "lucide-react";
+import { ArrowRight, Check, Scissors, ShieldCheck, Trash2, TrendingUp, X, Zap } from "lucide-react";
 import { postJson, type Overview, type SafeToSpend, type SavingsEntry } from "@/api";
 import { Odometer } from "@/components/motion";
 import { type Tab } from "@/components/AppShell";
@@ -208,10 +208,7 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
       {/* Studio header with spring-animated segmented control */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 px-5 py-3.5 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-[var(--acc)]/15 to-emerald-500/15 text-[var(--acc)]">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-          </span>
-          <h2 className="text-[14.5px] font-semibold tracking-[-0.015em] text-foreground">
+          <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-foreground">
             {zh ? "个人 CFO" : "Personal CFO"}
           </h2>
           {verifiedSavedCents > 0 && (

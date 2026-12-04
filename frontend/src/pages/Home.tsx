@@ -1,7 +1,7 @@
 import { coverage, planningAvailable } from "@/lib/balanceCoverage";
 import { BRAND } from "@/brand";
 import { useState } from "react";
-import { ArrowRight, ArrowUp, BookOpenText, CalendarClock, ChevronDown, ChevronRight, ReceiptText, Sparkles, WalletCards, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpenText, ChevronDown, ChevronRight, Sparkles, X } from "lucide-react";
 import type { Overview, Recurring, SafeToSpend } from "@/api";
 import { PullToRefresh } from "@/components/fx/PullToRefresh";
 import NeedsYou, { attentionItems, type NeedItem } from "@/components/NeedsYou";
@@ -76,18 +76,13 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
                 className="surface press group flex h-full w-full flex-col justify-between gap-4 rounded-[24px] p-5 text-left transition-colors motion-reduce:transition-none duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15">
-                      <ReceiptText className="size-4.5" strokeWidth={1.7} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <h2 id="close-link-title" className="text-[15.5px] font-semibold tracking-[-0.015em]">
-                        {zh ? "跨行月结" : "Monthly close"}
-                      </h2>
-                      <p className="text-[12px] text-muted-foreground">
-                        {latestMonth ? month(latestMonth.month, false) : (zh ? "按月核对收支与转账" : "Income, spend & transfers")}
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <h2 id="close-link-title" className="text-[15.5px] font-semibold tracking-[-0.015em]">
+                      {zh ? "跨行月结" : "Monthly close"}
+                    </h2>
+                    <p className="mt-0.5 text-[12px] text-muted-foreground">
+                      {latestMonth ? month(latestMonth.month, false) : (zh ? "按月核对收支与转账" : "Income, spend & transfers")}
+                    </p>
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--acc-soft)] px-3 py-1 text-[12px] font-medium text-[var(--acc)] transition-colors group-hover:bg-[var(--acc)] group-hover:text-white">
                     {zh ? "打开月结" : "Open"}
@@ -135,18 +130,13 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
             <section aria-label={zh ? "近期账单" : "Upcoming bills"} className="h-full">
               <div className="surface flex h-full flex-col justify-between gap-4 rounded-[24px] p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-300">
-                      <CalendarClock className="size-4.5" strokeWidth={1.7} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="text-[15.5px] font-semibold tracking-[-0.015em]">{zh ? "近期账单" : "Upcoming bills"}</h2>
-                      <p className="tnum text-[12px] text-muted-foreground">
-                        {upcoming.length > 0
-                          ? (zh ? `${upcoming.length} 笔待扣 · 共 ${money(billsSum, cur)}` : `${upcoming.length} due soon · ${money(billsSum, cur)}`)
-                          : (zh ? "近期暂无即将扣款的固定账单" : "No recurring bills due soon")}
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[15.5px] font-semibold tracking-[-0.015em]">{zh ? "近期账单" : "Upcoming bills"}</h2>
+                    <p className="tnum mt-0.5 text-[12px] text-muted-foreground">
+                      {upcoming.length > 0
+                        ? (zh ? `${upcoming.length} 笔待扣，共 ${money(billsSum, cur)}` : `${upcoming.length} due soon, ${money(billsSum, cur)}`)
+                        : (zh ? "近期暂无即将扣款的固定账单" : "No recurring bills due soon")}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -192,9 +182,8 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
 
       {planningKnown && <details className="group/planning surface overflow-hidden rounded-[24px] transition-colors motion-reduce:transition-none duration-200 hover:shadow-[var(--shadow-raise)]" data-testid="cash-planning">
         <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden sm:px-6 sm:py-4.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[var(--acc-soft)] text-[var(--acc)] ring-1 ring-[var(--acc)]/15"><WalletCards className="size-4.5" strokeWidth={1.7} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold tracking-[-0.015em]">{zh ? "现金规划与两周曲线" : "Cash planning"}</span>
-            <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates · view assumptions") : (zh ? "展开查看可支配拆分、未来两周日历曲线与待办" : "Safe to spend breakdown, 14-day timeline & decisions")}</span></span>
+            <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{safe.provisional ? (zh ? "预测为估算值，可展开查看依据" : "Planning estimates, view assumptions") : (zh ? "展开查看可支配拆分、未来两周日历曲线与待办" : "Safe to spend breakdown, 14-day timeline & decisions")}</span></span>
           <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[var(--recessed)] px-3 py-1.5 text-xs font-medium text-foreground/80 transition-colors group-hover/planning:bg-[var(--acc-soft)] group-hover/planning:text-[var(--acc)] sm:inline-flex">
             <span className="group-open/planning:hidden">{zh ? "展开查看" : "Expand"}</span>
             <span className="hidden group-open/planning:inline">{zh ? "收起" : "Collapse"}</span>

@@ -264,20 +264,26 @@ export default function Welcome(p: {
           </div>
         </section>
 
-        {/* How it works: architectural hairline-divided 3-column editorial strip (no generic 3-card grid) */}
-        <section id="product" className="scroll-mt-16 border-t border-border/70 py-12 sm:py-16">
+        {/* How it works: 3 tactile 3D tilt cards with luminous specular glare & architectural numerals */}
+        <section id="product" className="scroll-mt-16 border-t border-border/70 py-10 sm:py-14">
           <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
             <div className="max-w-xl">
               <h2 className={cn("font-display type-section text-foreground", zh && "font-semibold")}>{c.how.h}</h2>
             </div>
-            <ol className="mt-10 grid gap-8 border-t border-border/70 pt-8 sm:grid-cols-3 lg:gap-12">
+            <ol className="mt-8 grid gap-5 sm:grid-cols-3 lg:gap-6">
               {c.how.steps.map(([t, b], i) => (
-                <li key={t} className="flex flex-col">
-                  <span className="figure tnum text-[34px] leading-none text-[var(--acc)]">
-                    0{i + 1}
-                  </span>
-                  <p className="mt-4 text-[18px] font-semibold tracking-[-0.015em] text-foreground">{t}</p>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{b}</p>
+                <li key={t}>
+                  <Tilt tiltMaxAngleX={5.5} tiltMaxAngleY={5.5} perspective={950} glareEnable glareMaxOpacity={0.14} glareBorderRadius="24px" scale={1.018} transitionSpeed={450} className="h-full rounded-[24px]">
+                    <div className="surface flex h-full flex-col justify-between rounded-[24px] p-6 transition-shadow motion-reduce:transition-none hover:shadow-[var(--shadow-raise)] sm:p-7">
+                      <div>
+                        <span className="figure tnum text-[34px] leading-none text-[var(--acc)]">
+                          0{i + 1}
+                        </span>
+                        <p className="mt-5 text-[18px] font-semibold tracking-[-0.015em] text-foreground">{t}</p>
+                        <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">{b}</p>
+                      </div>
+                    </div>
+                  </Tilt>
                 </li>
               ))}
             </ol>
@@ -314,10 +320,8 @@ export default function Welcome(p: {
                   const Icon = [Lock, EyeOff, ShieldCheck, Trash2][i];
                   return (
                     <li key={t} className="surface rounded-[24px] p-5 transition-colors motion-reduce:transition-none sm:p-6">
-                      <span className="inline-grid size-9 place-items-center rounded-xl bg-[var(--acc-soft)] text-[var(--acc)]">
-                        <Icon className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
-                      </span>
-                      <p className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-foreground">{t}</p>
+                      <Icon className="size-5 text-[var(--acc)]" strokeWidth={1.75} aria-hidden="true" />
+                      <p className="mt-3.5 text-[16px] font-semibold tracking-[-0.01em] text-foreground">{t}</p>
                       <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{b}</p>
                     </li>
                   );
