@@ -130,10 +130,11 @@
   --motion-fast: 140ms;
   --motion-base: 260ms;
   --motion-slow: 680ms;
-  /* One light source, one hue: soft, wide shadows tinted with the sky's blue, so white cards float on it. */
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(24, 52, 98, 0.055), 0 6px 20px -10px rgba(42, 96, 194, 0.12), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-raise: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(24, 52, 98, 0.06), 0 14px 32px -14px rgba(42, 96, 194, 0.18), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
-  --shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(24, 52, 98, 0.05), 0 22px 48px -16px rgba(42, 96, 194, 0.22), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+  /* Alder-inspired 5-layer physical elevation: 1px pure inner rim light + crisp outer hairline + contact shadow + cool-blue ambient diffusion. */
+  --shadow-card: inset 0 0 0 1px rgba(255, 255, 255, 0.88), 0 0 0 1px rgba(15, 32, 68, 0.045), 0 1px 1px rgba(15, 32, 68, 0.03), 0 18px 36px -22px rgba(24, 52, 98, 0.18), 0 44px 88px -36px rgba(42, 96, 194, 0.15);
+  --shadow-raise: inset 0 0 0 1px rgba(255, 255, 255, 0.94), 0 0 0 1px rgba(15, 32, 68, 0.055), 0 2px 4px rgba(15, 32, 68, 0.04), 0 22px 44px -24px rgba(24, 52, 98, 0.22), 0 56px 104px -40px rgba(42, 96, 194, 0.20);
+  --shadow-float: inset 0 0 0 1px rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(15, 32, 68, 0.05), 0 4px 10px rgba(15, 32, 68, 0.05), 0 28px 56px -22px rgba(24, 52, 98, 0.26), 0 64px 120px -42px rgba(42, 96, 194, 0.24);
+  --alder-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
   --color-emerald-50: oklch(0.975 0.012 162);
   --color-emerald-100: oklch(0.95 0.022 162);
   --color-emerald-200: oklch(0.9 0.04 162);
@@ -1052,3 +1053,51 @@ html[data-morph="close"]::view-transition-new(vt-logo), html[data-morph="close"]
   line-height: 1.05; letter-spacing: -0.03em; --font-num: var(--font-figure); }
 .status-hi { font-size: 16px; font-weight: 500; color: var(--acc); }
 @utility tabular { font-variant-numeric: tabular-nums; }
+
+/* Alder tactile fine-paper film grain over the airy-blue canvas */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image: var(--alder-grain);
+  background-size: 96px 96px;
+  opacity: 0.028;
+  mix-blend-mode: multiply;
+}
+.dark body::before { opacity: 0.035; mix-blend-mode: soft-light; }
+
+/* Precision tactile ruler slider glows (emerald / amber / rose) */
+.ruler-glow-emerald {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0.28) 100%);
+  box-shadow: inset 0 1px 0 rgba(16, 185, 129, 0.22);
+}
+.ruler-glow-amber {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.08) 0%, rgba(245, 158, 11, 0.30) 100%);
+  box-shadow: inset 0 1px 0 rgba(245, 158, 11, 0.24);
+}
+.ruler-glow-rose {
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.08) 0%, rgba(244, 63, 94, 0.30) 100%);
+  box-shadow: inset 0 1px 0 rgba(244, 63, 94, 0.24);
+}
+.ruler-needle {
+  box-shadow: 0 0 0 3px var(--card), 0 4px 12px -2px rgba(15, 23, 42, 0.32);
+}
+
+/* Asterion-inspired ascending architectural micro-bar spectrum for How It Works steps */
+.step-spectrum {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+.step-spectrum i {
+  display: block;
+  width: 2px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--acc) 36%, transparent);
+}
+.step-spectrum i[data-on="true"] {
+  background: var(--acc);
+}

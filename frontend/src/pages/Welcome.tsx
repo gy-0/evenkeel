@@ -279,9 +279,16 @@ export default function Welcome(p: {
                   <Tilt tiltMaxAngleX={5.5} tiltMaxAngleY={5.5} perspective={950} glareEnable glareMaxOpacity={0.14} glareBorderRadius="24px" scale={1.018} transitionSpeed={450} className="h-full rounded-[24px]">
                     <div className="surface flex h-full flex-col justify-between rounded-[24px] p-6 transition-shadow motion-reduce:transition-none hover:shadow-[var(--shadow-raise)] sm:p-7">
                       <div>
-                        <span className="figure tnum text-[34px] leading-none text-[var(--acc)]">
-                          0{i + 1}
-                        </span>
+                        <div className="flex items-end justify-between border-b border-border/70 pb-4">
+                          <span className="figure tnum text-[34px] leading-none text-[var(--acc)]">
+                            0{i + 1}
+                          </span>
+                          <div className="step-spectrum" aria-hidden="true">
+                            {[6, 9, 12, 15, 18, 14, 10, 16, 18].map((h, idx) => (
+                              <i key={idx} data-on={idx < (i + 1) * 3 ? "true" : "false"} style={{ height: `${h}px` }} />
+                            ))}
+                          </div>
+                        </div>
                         <p className="mt-5 text-[18px] font-semibold tracking-[-0.015em] text-foreground">{t}</p>
                         <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">{b}</p>
                       </div>

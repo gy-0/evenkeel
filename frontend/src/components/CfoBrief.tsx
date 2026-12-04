@@ -4,6 +4,7 @@ import confetti from "canvas-confetti";
 import { ArrowRight, Check, Scissors, ShieldCheck, Trash2, TrendingUp, X, Zap } from "lucide-react";
 import { postJson, type Overview, type SafeToSpend, type SavingsEntry } from "@/api";
 import { Odometer } from "@/components/motion";
+import { RulerSlider } from "@/components/RulerSlider";
 import { type Tab } from "@/components/AppShell";
 import { money } from "@/format";
 import { cn } from "@/lib/utils";
@@ -64,7 +65,7 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
   const [mode, setMode] = useState<CfoMode>("overview");
   const [showLedger, setShowLedger] = useState(false);
   const [dismissedRadar, setDismissedRadar] = useState<string[]>([]);
-  const [spendInput, setSpendInput] = useState("");
+  const [spendInput, setSpendInput] = useState("450");
   const [cutKeys, setCutKeys] = useState<string[]>([]);
 
   const verifiedSavedCents = useMemo(
@@ -451,60 +452,104 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
                 </div>
               </div>
 
-              {spendCents > 0 && spendVerdict && afterSafeCents !== null ? (
-                <div className="rounded-2xl border border-border/70 bg-[var(--recessed)]/50 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className={cn(
-                        "rounded-full px-3 py-1 text-[12px] font-semibold",
-                        spendVerdict === "comfortable"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          : spendVerdict === "tight"
-                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                            : "bg-rose-500/15 text-rose-600 dark:text-rose-400",
-                      )}>
-                        {spendVerdict === "comfortable"
-                          ? (zh ? "可以放心买" : "Comfortable")
-                          : spendVerdict === "tight"
-                            ? (zh ? "有点紧" : "Tight fit")
-                            : (zh ? "超出安全额度" : "Over safe limit")}
+              {/* Alder-inspired live narrative promise + precision tactile ruler */}
+              {(() => {
+                const rulerMaxDollars = Math.max(1000, Math.min(10000, Math.ceil(Math.max(1000, (safe.cents / 100) * 1.15) / 500) * 500));
+                const rulerStep = rulerMaxDollars >= 4000 ? 100 : 25;
+                const currentDollars = Math.max(0, Math.round(spendCents / 100));
+                const tone = spendVerdict ?? "comfortable";
+                return (
+                  <div className="rounded-2xl border border-border/70 bg-[var(--recessed)]/45 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <motion.p
+                        key={`${tone}-${spendCents > 0 ? "on" : "zero"}`}
+                        initial={{ opacity: 0.55, y: 2 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.22 }}
+                        className="max-w-2xl text-[14.5px] leading-relaxed text-muted-foreground"
+                      >
+                        {spendCents <= 0 ? (
+                          zh ? (
+                            <>拖动下方刻度尺或输入任意金额，立刻模拟对 <strong className="font-semibold text-foreground">{money(safe.cents, cur)}</strong> 可放心花额度的影响。</>
+                          ) : (
+                            <>Drag the ruler below or type any amount to preview its live impact on your <strong className="font-semibold text-foreground">{money(safe.cents, cur)}</strong> safe-to-spend balance.</>
+                          )
+                        ) : spendVerdict === "comfortable" && afterSafeCents !== null ? (
+                          zh ? (
+                            <>买下这笔 <strong className="font-semibold text-foreground tnum">{money(spendCents, cur)}</strong> 后，仍剩 <strong className="font-semibold text-emerald-700 dark:text-emerald-300 tnum">{money(afterSafeCents, cur)}</strong> 可放心花，不会动用紧急备用金。</>
+                          ) : (
+                            <>After spending <strong className="font-semibold text-foreground tnum">{money(spendCents, cur)}</strong>, you still keep <strong className="font-semibold text-emerald-700 dark:text-emerald-300 tnum">{money(afterSafeCents, cur)}</strong> safe to spend without touching your cushion.</>
+                          )
+                        ) : spendVerdict === "tight" && afterSafeCents !== null ? (
+                          zh ? (
+                            <>买下这笔 <strong className="font-semibold text-foreground tnum">{money(spendCents, cur)}</strong> 后余量只剩 <strong className="font-semibold text-amber-700 dark:text-amber-300 tnum">{money(afterSafeCents, cur)}</strong>，建议确认近两周无额外大额开支。</>
+                          ) : (
+                            <>Spending <strong className="font-semibold text-foreground tnum">{money(spendCents, cur)}</strong> leaves <strong className="font-semibold text-amber-700 dark:text-amber-300 tnum">{money(afterSafeCents, cur)}</strong>—tight before your next paycheck.</>
+                          )
+                        ) : afterSafeCents !== null ? (
+                          zh ? (
+                            <>这笔 <strong className="font-semibold text-foreground tnum">{money(spendCents, cur)}</strong> 超出当前安全额度 <strong className="font-semibold text-rose-600 dark:text-rose-400 tnum">{money(Math.abs(afterSafeCents), cur)}</strong>，会占用紧急备用金。</>
+                          ) : (
+                            <>Spending <strong className="font-semibold text-foreground tnum">{money(spendCents, cur)}</strong> exceeds safe-to-spend by <strong className="font-semibold text-rose-600 dark:text-rose-400 tnum">{money(Math.abs(afterSafeCents), cur)}</strong> and dips into your cushion.</>
+                          )
+                        ) : null}
+                      </motion.p>
+                      <span className="figure tnum text-[24px] font-semibold leading-none text-foreground">
+                        {money(spendCents, cur)}
                       </span>
-                      <span className="tnum text-[14px] font-semibold text-foreground">
-                        {zh ? `买后剩余 ${money(afterSafeCents, cur)}` : `${money(afterSafeCents, cur)} left`}
-                      </span>
-                      {runwayImpactDays > 0 && (
-                        <span className="tnum text-[12.5px] text-muted-foreground">
-                          {zh ? `· 跑道 -${runwayImpactDays} 天` : `· -${runwayImpactDays}d runway`}
-                        </span>
-                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onAsk(zh ? `我现在买一个 ${money(spendCents, cur)} 的东西合适吗？` : `Can I afford a ${money(spendCents, cur)} purchase right now?`)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--acc)] px-3.5 py-1.5 text-[12px] font-medium text-white transition-transform hover:scale-[1.02]"
-                    >
-                      <span className="ai-orb size-3" aria-hidden="true" />
-                      {zh ? "让 Ask 深算" : "Ask details"}
-                    </button>
+
+                    <div className="mt-3.5">
+                      <RulerSlider
+                        value={Math.min(rulerMaxDollars, currentDollars)}
+                        max={rulerMaxDollars}
+                        step={rulerStep}
+                        tone={tone}
+                        label={zh ? "花前测算刻度尺" : "Purchase amount ruler"}
+                        formatMark={(v) => (v === 0 ? "$0" : v >= 1000 ? `$${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : `$${v}`)}
+                        onChange={(next) => setSpendInput(String(next))}
+                      />
+                    </div>
+
+                    {spendCents > 0 && spendVerdict && afterSafeCents !== null && (
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className={cn(
+                            "rounded-full px-3 py-1 text-[12px] font-semibold",
+                            spendVerdict === "comfortable"
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                              : spendVerdict === "tight"
+                                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                : "bg-rose-500/15 text-rose-600 dark:text-rose-400",
+                          )}>
+                            {spendVerdict === "comfortable"
+                              ? (zh ? "可以放心买" : "Comfortable")
+                              : spendVerdict === "tight"
+                                ? (zh ? "有点紧" : "Tight fit")
+                                : (zh ? "超出安全额度" : "Over safe limit")}
+                          </span>
+                          <span className="tnum text-[13.5px] font-semibold text-foreground">
+                            {zh ? `余量 ${remainingPct}%` : `${remainingPct}% left`}
+                          </span>
+                          {runwayImpactDays > 0 && (
+                            <span className="tnum text-[12.5px] text-muted-foreground">
+                              {zh ? `· 跑道 -${runwayImpactDays} 天` : `· -${runwayImpactDays}d runway`}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onAsk(zh ? `我现在买一个 ${money(spendCents, cur)} 的东西合适吗？` : `Can I afford a ${money(spendCents, cur)} purchase right now?`)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--acc)] px-3.5 py-1.5 text-[12px] font-medium text-white transition-transform hover:scale-[1.02]"
+                        >
+                          <span className="ai-orb size-3" aria-hidden="true" />
+                          {zh ? "让 Ask 深算" : "Ask details"}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  {/* Visual Safe-to-Spend Depletion Bar */}
-                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-border/60">
-                    <motion.div
-                      initial={{ width: "100%" }}
-                      animate={{ width: `${remainingPct}%` }}
-                      transition={{ type: "spring", stiffness: 260, damping: 28 }}
-                      className={cn(
-                        "h-full rounded-full",
-                        spendVerdict === "comfortable" ? "bg-emerald-500" : spendVerdict === "tight" ? "bg-amber-500" : "bg-rose-500",
-                      )}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <p className="text-[12.5px] text-muted-foreground">
-                  {zh ? `当前可放心花 ${money(safe.cents, cur)} · 点选上方预设或输入任意金额，0.1 秒看余量。` : `Safe to spend is ${money(safe.cents, cur)} · tap a preset or type any amount for an instant check.`}
-                </p>
-              )}
+                );
+              })()}
             </motion.div>
           )}
 
