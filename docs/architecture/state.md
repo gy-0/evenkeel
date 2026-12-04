@@ -11,6 +11,7 @@ storage key exists that this page doesn't list.
 | `ps_users` | a member: name, plan, billing ids | `auth` (sign-up), `billing` (plan changes), `store.delete_user` | `auth`, `billing`, `jobs` |
 | `ps_billing_subscriptions` | latest verified Dodo snapshot per subscription (member, customer, status, event time, access deadline); deleted with account, no raw webhook or payer details | `billing` | `billing`, member deletion guard |
 | `ps_passkeys` | a member's passkeys | `auth` | `auth` |
+| `ps_credentials` | a member's email/password scrypt hash or OAuth identity (Google, Apple) | `auth` | `auth` |
 | `ps_statement_refs` | member-entered official statement closing balances in integer cents, scoped by owner, linked item, account, currency and close date; erased on unlink/deletion | `statement_check` | member statement checks and authorized private month close export |
 | `ps_transaction_reviews` | member and linked item, reviewed row-version key only; deleted on unlink or account deletion | `me` explicit review/unreview | `me` |
 | `ps_close_filings` | member, linked item, calendar month, versioned row digest and one worksheet-only classification; no amounts, merchant text or notes; removed on unlink or account deletion | `close_routes` validates a visible posted row; `store.change_close_filing` saves or clears that single filing | `close_routes` month preview and export |
@@ -20,6 +21,7 @@ storage key exists that this page doesn't list.
 | `ps_notifications` | alerts already raised, so each is sent once | `jobs` | `jobs` |
 | `ps_push` | web-push subscriptions | `jobs` | `jobs` |
 | `ps_usage` | Asks used per member per month (the Plus allowance) | `me` | `me` |
+| `ps_ask_logs` | Ask questions, intents, routers, answers, fallback flags and latency for quality review | `me` (`record_ask_log`), `app` | `me` (`/api/me/ask-logs`) |
 | `ps_merchant_names` | cached clean display names and domains for unrecognised merchant descriptors (misses cached too) | `enrich` | `enrich` |
 | `ps_funnel` | anonymous daily counts of closed-set product events (no user ids, no amounts) | `app` | `store` |
 | `ps_visitor_salts` | today's random salt for counting unique visitors; every other day's row is deleted on the first visit of a new day | `app` | `store` |

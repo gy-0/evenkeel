@@ -592,6 +592,10 @@ def test_rules_answers_never_carry_unknown_figures(homes, pid):
         known |= {m(v), m(abs(v))}
     for d in prof.get("high_apr_debt", []):
         known.add(m(abs(d["balance_cents"])))
+    for d in prof.get("carried_debt_no_apr", []):
+        known.add(m(abs(d["balance_cents"])))
+    if (o.get("credit") or {}).get("interest_ytd_cents"):
+        known.add(m(o["credit"]["interest_ytd_cents"]))
     # net worth movement is honest arithmetic too
     known |= {m(abs(o["net_worth"].get("change_cents") or 0)), m(o["net_worth"].get("change_cents") or 0)}
     # honest derived figures: averages over the flow windows the answers quote

@@ -27,8 +27,7 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor, ResidentKeyRequirement,
                                       UserVerificationRequirement)
 
-from . import store, vault
-from . import config
+from . import config, store, vault
 from .errors import error
 from .brand import BRAND
 
@@ -270,8 +269,8 @@ def auth_providers():
     return {
         "passkey": True,
         "password": True,
-        "google": bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")),
-        "apple": bool(os.environ.get("APPLE_CLIENT_ID") and os.environ.get("APPLE_CLIENT_SECRET")),
+        "google": bool(config.get("GOOGLE_CLIENT_ID") and config.get("GOOGLE_CLIENT_SECRET")),
+        "apple": bool(config.get("APPLE_CLIENT_ID") and config.get("APPLE_CLIENT_SECRET")),
     }
 
 
@@ -339,8 +338,8 @@ def _oauth_login_or_create(request: Request, provider: str, sub: str, email: str
 
 @router.get("/api/auth/oauth/google")
 def oauth_google_start(request: Request):
-    client_id = os.environ.get("GOOGLE_CLIENT_ID")
-    if not client_id or not os.environ.get("GOOGLE_CLIENT_SECRET"):
+    client_id = config.get("GOOGLE_CLIENT_ID")
+    if not client_id or not config.get("GOOGLE_CLIENT_SECRET"):
         return error(503, "oauth_unconfigured", "Google sign-in isn't configured on this server yet.")
     _, origin = relying_party(request)
     state = secrets.token_urlsafe(24)
@@ -366,8 +365,8 @@ async def oauth_google_callback(request: Request, code: str = "", state: str = "
     async with httpx.AsyncClient(timeout=10) as client:
         tok = await client.post("https://oauth2.googleapis.com/token", data={
             "code": code,
-            "client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
-            "client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+            "client_id": config.get("GOOGLE_CLIENT_ID") or "",
+            "client_secret": config.get("GOOGLE_CLIENT_SECRET") or "",
             "redirect_uri": f"{origin}/api/auth/oauth/google/callback",
             "grant_type": "authorization_code",
         })
@@ -383,8 +382,8 @@ async def oauth_google_callback(request: Request, code: str = "", state: str = "
 
 @router.get("/api/auth/oauth/apple")
 def oauth_apple_start(request: Request):
-    client_id = os.environ.get("APPLE_CLIENT_ID")
-    if not client_id or not os.environ.get("APPLE_CLIENT_SECRET"):
+    client_id = config.get("APPLE_CLIENT_ID")
+    if not client_id or not config.get("APPLE_CLIENT_SECRET"):
         return error(503, "oauth_unconfigured", "Sign in with Apple isn't configured on this server yet.")
     _, origin = relying_party(request)
     state = secrets.token_urlsafe(24)

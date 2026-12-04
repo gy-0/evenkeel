@@ -70,6 +70,9 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
     cash = o["cash"]["available_cents"]
     debts = [{"name": a["name"], "balance_cents": abs(a["balance_cents"]), "apr": a.get("apr")} for a in o["accounts"]
              if a.get("group") == "credit" and a.get("apr") and a["apr"] >= HIGH_APR and a.get("balance_cents") is not None and abs(a["balance_cents"]) > 0 and a["currency"] == cur]
+    unrated_debts = [{"name": a["name"], "balance_cents": abs(a["balance_cents"]), "group": a.get("group")} for a in o["accounts"]
+                     if a.get("group") in ("credit", "loans") and not a.get("apr") and a.get("balance_cents") is not None and abs(a["balance_cents"]) > 0 and a["currency"] == cur]
+    interest_ytd = (o.get("credit") or {}).get("interest_ytd_cents") or 0
     zero = sum(1 for v in inc if v == 0)
     return {
         "months": n, "income_cents": income, "spending_cents": spending, "essentials_cents": essentials,
@@ -79,7 +82,8 @@ def profile(o: dict, txns: list[dict], months: int = 6) -> dict:
         "essentials_ex_tax_cents": max(0, essentials - sum(tax) // n), "surplus_cents": income - spending,
         "savings_rate": round((income - spending) / income * 100) if income > 0 else None,
         "cash_cents": cash, "cushion_months": round(cash / essentials, 1) if cash is not None and essentials > 0 else None,
-        "high_apr_debt": debts, "irregular": bool(o.get("income", {}).get("irregular")), "months_without_income": zero,
+        "high_apr_debt": debts, "carried_debt_no_apr": unrated_debts, "interest_ytd_cents": interest_ytd,
+        "irregular": bool(o.get("income", {}).get("irregular")), "months_without_income": zero,
         "currency": cur,
     }
 
@@ -102,6 +106,10 @@ def health(o: dict, txns: list[dict]) -> dict:
                       "value": f"{p['cushion_months']} months", "value_zh": f"{p['cushion_months']} 个月"})
     for d in p["high_apr_debt"]:
         facts.append({"label": f"{d['name']} balance at {d['apr']}% APR", "label_zh": f"{d['name']}欠款（利率 {d['apr']}%）", "value": m(d["balance_cents"])})
+    for d in p.get("carried_debt_no_apr") or []:
+        facts.append({"label": f"{d['name']} balance (APR not reported)", "label_zh": f"{d['name']}欠款（银行未提供利率）", "value": m(d["balance_cents"])})
+    if p.get("interest_ytd_cents"):
+        facts.append({"label": "Card interest paid this year", "label_zh": "今年已付信用卡利息", "value": m(p["interest_ytd_cents"])})
     facts, facts_zh = _split(facts)
     notes = []
     if p["cushion_months"] is not None:
@@ -111,6 +119,10 @@ def health(o: dict, txns: list[dict]) -> dict:
     if p["high_apr_debt"]:
         d = p["high_apr_debt"][0]
         notes.append(f"{d['name']} carries {m(d['balance_cents'])} at {d['apr']}% APR, the most expensive money you have")
+    elif p.get("carried_debt_no_apr"):
+        d = p["carried_debt_no_apr"][0]
+        extra = f" (you've already paid {m(p['interest_ytd_cents'])} in card interest this year)" if p.get("interest_ytd_cents") else ""
+        notes.append(f"{d['name']} carries {m(d['balance_cents'])} — your bank didn't report the APR, so carrying a balance or paying only the minimum still accrues interest{extra}")
     if p["irregular"]:
         # "irregular" is month-to-month variability (overview.py); only cite months with no income when there were some,
         # or the sentence contradicts itself ("0 of the last 6 months had none").

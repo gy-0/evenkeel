@@ -616,11 +616,11 @@ def my_ask(req: MyAsk, request: Request):
     if res.get("router") == "llm":
         _count_ask(u["id"])
     res["asks_left"] = None if is_plus(u) else max(0, FREE_ASKS - used - (1 if res.get("router") == "llm" else 0))
-    _record_ask_log(user_id=u["id"], source="account", question=q_text, res=res, latency_ms=int((time.monotonic() - t0) * 1000))
+    record_ask_log(user_id=u["id"], source="account", question=q_text, res=res, latency_ms=int((time.monotonic() - t0) * 1000))
     return res
 
 
-def _record_ask_log(user_id: str | None, source: str, question: str, res: dict, latency_ms: int) -> None:
+def record_ask_log(user_id: str | None, source: str, question: str, res: dict, latency_ms: int) -> None:
     if not store.configured():
         return
     try:

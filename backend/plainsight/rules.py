@@ -258,7 +258,8 @@ def parse_rules(q: str, txns: list[dict]) -> Query:
         intent = "afford"
     elif re.search(r"run out of money|going broke|go broke|money.{0,10}run out|钱会?花光|花光钱|破产|钱不够花|钱够不够用|够不够用|还能撑多久|撑多久|撑得过|gonna be okay|going to be okay|make it to (payday|next paycheck)|paycheck away from|one paycheck|overdraft|透支", s):
         intent = "health"
-    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|what should i do|what do i do|what.{0,8}next step|give me.{0,12}advice|any advice|action plan|how (can|do|should) i (improve|fix|manage|save more|get out of debt|handle|plan)|help me (with )?(my )?(money|finances|budget|debt)?|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够|我该怎么办|该怎么办|怎么办|给我.{0,6}建议|有什么建议|理财建议|省钱建议|下一步(做什么|怎么办)|怎么(改善|省钱|理财|规划|还债)|帮我规划", s):
+    elif re.search(r"how am i doing|financial health|my finances|am i (saving|on track|ok)|saving enough|emergency fund|savings rate|what should i do|what do i do|what.{0,8}next step|give me.{0,12}advice|any advice|action plan|how (can|do|should) i (improve|fix|manage|save more|get out of debt|handle|plan)|help me (with )?(my )?(money|finances|budget|debt)?|财务|财务健康|应急|理财状况|存的?钱?够(不够|吗|么)|存够|储蓄够|我该怎么办|该怎么办|怎么办|给我.{0,6}建议|有什么建议|理财建议|省钱建议|下一步(做什么|怎么办)|怎么(改善|省钱|理财|规划|还债)|帮我规划", s) \
+            and not re.search(r"credit (score|rating|report|history|health|utili[sz]ation)|信用分|信用评分|征信|信用记录|信用(健康|状况)", s):
         intent = "health"
     elif re.search(r"cancel|退订|取消|stop paying (for|to)|stop (my )?subscription", s) and merchant:
         intent = "cancel"
@@ -676,6 +677,10 @@ def localize_health_zh(a: dict) -> dict:
     if p.get("high_apr_debt"):
         d = p["high_apr_debt"][0]
         notes.append(f"{d['name']}还有 {m(d['balance_cents'])}、利率 {d['apr']}% 的欠款，这是成本最高的一笔钱")
+    elif p.get("carried_debt_no_apr"):
+        d = p["carried_debt_no_apr"][0]
+        extra = f"（今年已实际产生 {m(p['interest_ytd_cents'])} 信用卡利息）" if p.get("interest_ytd_cents") else ""
+        notes.append(f"{d['name']}还有 {m(d['balance_cents'])} 的未还欠款，银行未提供利率，只要没全额还清就会继续计息{extra}")
     if p.get("irregular"):
         notes.append(f"收入不稳定（最近 {p['months']} 个月里有 {p['months_without_income']} 个月没有入账），所以现金缓冲更重要")
     answer = "；".join(notes) + "。" if notes else "历史数据还不够，暂时无法完整判断。"
@@ -1171,31 +1176,64 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
 
     if q.intent == "interest":
         zh = chinese(question)
-        debts, yields = [], []
+        debts, unrated_debts, yields = [], [], []
         for a in o["accounts"]:
+            if a.get("currency", cur) != cur:
+                continue
             bal = abs(a.get("balance_cents") or 0)
             if bal <= 0:
                 continue
-            if a.get("apr") and a.get("group") in ("credit", "loans"):
-                debts.append({"name": a["name"], "balance_cents": bal, "rate": a["apr"], "yearly_cents": round(bal * a["apr"] / 100)})
+            if a.get("group") in ("credit", "loans"):
+                if a.get("apr"):
+                    debts.append({"name": a["name"], "balance_cents": bal, "rate": a["apr"], "yearly_cents": round(bal * a["apr"] / 100)})
+                else:
+                    unrated_debts.append({"name": a["name"], "balance_cents": bal, "group": a.get("group")})
             elif a.get("apy") and a.get("group") == "cash":
                 yields.append({"name": a["name"], "balance_cents": bal, "rate": a["apy"], "yearly_cents": round(bal * a["apy"] / 100)})
         debts.sort(key=lambda d: -d["yearly_cents"])
+        unrated_debts.sort(key=lambda d: -d["balance_cents"])
         cost = sum(d["yearly_cents"] for d in debts)
         gain = sum(y["yearly_cents"] for y in yields)
-        res["_ctx"] = {"debts": debts, "yields": yields}
+        ytd_interest = (o.get("credit") or {}).get("interest_ytd_cents") or 0
+        res["_ctx"] = {"debts": debts, "unrated_debts": unrated_debts, "yields": yields, "interest_ytd_cents": ytd_interest}
         res["method"] = ([
-            "年度利息是按今天的余额和当前利率简单估算的，未计入复利、费用、还款或利率变化；与账户页面使用的口径一致。",
+            "有银行上报利率的账户按当前余额和年利率简单估算年利息；银行未上报利率的欠款账户无法估算年利息，但只要有未还余额（例如只还最低额），仍然会持续计息。",
         ] if zh else [
-            "Yearly interest is a simple estimate from today's balance and the current rate, before compounding, fees, payments or rate changes — the same basis as the account pages.",
+            "Yearly interest is a simple estimate from today's balance and reported APR where available. When a bank doesn't report APR on a carried credit card or loan balance, yearly cost cannot be estimated — it still accrues interest if not paid in full.",
         ])
-        if not debts and not yields:
+        if not debts and not unrated_debts and not yields:
             res["headline"] = m(0)
             res["answer"] = "你没有计息负债，储蓄账户也没有利率记录。" if zh else "You carry no interest-bearing debt, and none of your savings accounts report a rate."
+            return res
+        if not debts and unrated_debts:
+            unrated_total = sum(d["balance_cents"] for d in unrated_debts)
+            if zh:
+                uparts = [f"{d['name']} 欠款 {m(d['balance_cents'])}" for d in unrated_debts]
+                ytd_note = f"今年账单里已经实际产生了 {m(ytd_interest)} 的信用卡利息。" if ytd_interest > 0 else ""
+                ans = f"你名下有 {m(unrated_total)} 的欠款余额（{'；'.join(uparts)}），但银行没有同步这些账户的年利率（APR），所以没法直接算出年化利息。注意：没同步利率绝不等于免息——只要没全额还清（比如只还最低还款额），利息会继续滚动。{ytd_note}"
+                res["headline"] = m(ytd_interest) if ytd_interest > 0 else m(unrated_total)
+                res["answer"] = ans.strip()
+                res["facts"] = ([{"label": f"{d['name']}（银行未提供利率）", "value": m(d["balance_cents"])} for d in unrated_debts] +
+                                ([{"label": "今年已付利息", "value": m(ytd_interest)}] if ytd_interest > 0 else []) +
+                                [{"label": f"{y['name']}（{y['rate']}%）", "value": "+" + m(y["yearly_cents"]) + "/年"} for y in yields])
+            else:
+                uparts = [f"{d['name']} ({m(d['balance_cents'])})" for d in unrated_debts]
+                ytd_note = f" You have already been charged {m(ytd_interest)} in card interest this year." if ytd_interest > 0 else ""
+                ans = f"You carry {m(unrated_total)} across {', '.join(uparts)}, but your bank didn't report the APR on those accounts, so I can't estimate the yearly interest rate. Missing APR does not mean 0% interest: carrying a balance or paying only the minimum still accrues interest.{ytd_note}"
+                res["headline"] = m(ytd_interest) if ytd_interest > 0 else m(unrated_total)
+                res["answer"] = ans
+                res["facts"] = ([{"label": f"{d['name']} (APR not reported)", "value": m(d["balance_cents"])} for d in unrated_debts] +
+                                ([{"label": "Interest charged this year", "value": m(ytd_interest)}] if ytd_interest > 0 else []) +
+                                [{"label": f"{y['name']} at {y['rate']}%", "value": "+" + m(y["yearly_cents"]) + "/yr"} for y in yields])
             return res
         if zh:
             parts = [f"{d['name']} 欠款 {m(d['balance_cents'])}、利率 {d['rate']}%，一年利息约 {m(d['yearly_cents'])}" for d in debts]
             ans = ("你的负债利息一年约 " + m(cost) + "：" + "；".join(parts) + "。") if debts else ""
+            if unrated_debts:
+                uparts = [f"{d['name']} {m(d['balance_cents'])}" for d in unrated_debts]
+                ans += f"另外还有未同步利率的欠款（{'、'.join(uparts)}），只要未全额还清也会持续计息。"
+            if ytd_interest > 0:
+                ans += f"今年已实际支付利息 {m(ytd_interest)}。"
             if yields:
                 ans += "；".join([f"{y['name']} 利率 {y['rate']}%，一年约多赚 {m(y['yearly_cents'])}" for y in yields]) + "，能抵消一部分。" if debts and yields else ""
                 if not debts:
@@ -1204,10 +1242,17 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["headline"] = m(cost) if debts else m(gain)
             res["facts"] = ([{"label": f"{d['name']}（{d['rate']}%）", "value": m(d["yearly_cents"]) + "/年"} for d in debts] +
                             ([{"label": "负债利息合计", "value": m(cost) + "/年"}] if len(debts) > 1 else []) +
+                            [{"label": f"{d['name']}（银行未提供利率）", "value": m(d["balance_cents"])} for d in unrated_debts] +
+                            ([{"label": "今年已付利息", "value": m(ytd_interest)}] if ytd_interest > 0 else []) +
                             [{"label": f"{y['name']}（{y['rate']}%）", "value": "+" + m(y["yearly_cents"]) + "/年"} for y in yields])
         else:
             parts = [f"{d['name']} balance of {m(d['balance_cents'])} at {d['rate']}% costs roughly {m(d['yearly_cents'])} a year" for d in debts]
             ans = (f"Your debt costs about {m(cost)} a year in interest: " + "; ".join(parts) + ".") if debts else ""
+            if unrated_debts:
+                uparts = [f"{d['name']} ({m(d['balance_cents'])})" for d in unrated_debts]
+                ans += f" You also carry {', '.join(uparts)} with no APR reported by the bank, which still accrues interest if not paid in full."
+            if ytd_interest > 0:
+                ans += f" Interest charged so far this year: {m(ytd_interest)}."
             if yields:
                 yparts = "; ".join(f"{y['name']} at {y['rate']}% earns roughly {m(y['yearly_cents'])} a year" for y in yields)
                 ans += ((" " if ans else "") + yparts[0].upper() + yparts[1:] + (", which offsets part of the cost." if debts else "."))
@@ -1215,6 +1260,8 @@ def _calc(question: str, q: Query, router: str, o: dict, txns: list[dict], hidde
             res["headline"] = m(cost) if debts else m(gain)
             res["facts"] = ([{"label": f"{d['name']} at {d['rate']}%", "value": m(d["yearly_cents"]) + "/yr"} for d in debts] +
                             ([{"label": "Total interest cost", "value": m(cost) + "/yr"}] if len(debts) > 1 else []) +
+                            [{"label": f"{d['name']} (APR not reported)", "value": m(d["balance_cents"])} for d in unrated_debts] +
+                            ([{"label": "Interest charged this year", "value": m(ytd_interest)}] if ytd_interest > 0 else []) +
                             [{"label": f"{y['name']} at {y['rate']}%", "value": "+" + m(y["yearly_cents"]) + "/yr"} for y in yields])
         return res
 

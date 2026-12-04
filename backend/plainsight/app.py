@@ -663,7 +663,7 @@ def ask_question(req: AskRequest, request: Request):
     use_llm = ai.enabled() and LLM_LIMIT.allow(client_ip(request))
     q_text = req.question.strip()
     res = ask.answer(q_text, o, req.hidden, req.history, use_llm=use_llm, memory=memory_module.clean_list(req.memory))
-    _me._record_ask_log(user_id=None, source=req.source or "demo", question=q_text, res=res, latency_ms=int((time.monotonic() - t0) * 1000))
+    _me.record_ask_log(user_id=None, source=req.source or "demo", question=q_text, res=res, latency_ms=int((time.monotonic() - t0) * 1000))
     return res
 
 
