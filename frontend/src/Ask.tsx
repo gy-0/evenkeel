@@ -381,7 +381,7 @@ function Answer({ res, latest, onCollapse, onGoal, onMemory, zh, member }: { res
           </p>
         </motion.aside>
       )}
-      {res.widgets?.length ? <AnswerCards cards={res.widgets} cur={cur} live={latest} /> : res.facts.some((f) => f.label !== "You asked about") && (
+      {res.widgets?.length ? <AnswerCards cards={res.widgets} cur={cur} live={latest} zh={!!zh || /[\u4e00-\u9fff]/.test(res.answer)} /> : res.facts.some((f) => f.label !== "You asked about") && (
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {res.facts.filter((f) => f.label !== "You asked about").slice(0, 6).map((f, i) => (
             <motion.div key={f.label} initial={latest ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: latest ? 0.5 + i * 0.06 : 0, duration: 0.3 }}

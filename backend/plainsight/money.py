@@ -227,7 +227,7 @@ CADENCES = [
 ]
 TWICE_A_MONTH = ("twice a month", (13, 17), None, 2.0, 4)   # found by its calendar days (paired_days), not its median gap
 VARIABLE_CATEGORIES = ("FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "TRANSPORTATION", "TRAVEL")
-MEMBERSHIP = re.compile(r"netflix|spotify|hulu|disney|max\b|hbo|paramount|peacock|crave|youtube|apple\.com|icloud|google one|adobe|figma|notion|dropbox|microsoft 365|chatgpt|openai|claude|github|audible|kindle|nytimes|new york times|wsj|economist|xbox|playstation|nintendo|fitness|\bgym\b|yoga|pilates|peloton|classpass|crossfit|orangetheory|equinox|ymca|membership|\bprime\b|costco|patreon|substack|onlyfans|duolingo|headspace|calm\b", re.I)
+MEMBERSHIP = re.compile(r"netflix|spotify|hulu|disney|max\b|hbo|paramount|peacock|crave|youtube|apple\.com|icloud|google one|adobe|figma|notion|dropbox|microsoft 365|chatgpt|openai|claude|anthropic|perlego|grok|x\s*ai|cursor|midjourney|vercel|linear|1password|github|audible|kindle|nytimes|new york times|wsj|economist|xbox|playstation|nintendo|fitness|\bgym\b|yoga|pilates|peloton|classpass|crossfit|orangetheory|equinox|ymca|membership|\bprime\b|costco|patreon|substack|onlyfans|duolingo|headspace|calm\b", re.I)
 # Estimated-tax payments follow the tax authority's calendar, not an even gap: (pattern, currency, (month, day) due dates).
 TAX_SCHEDULES = [
     (re.compile(r"\birs\b|usataxpymt|eftps", re.I), "USD", [(1, 15), (4, 15), (6, 15), (9, 15)]),
@@ -390,9 +390,10 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
         tol = 4 if months in (None, 1) else 10
         if sum(1 for g in gaps if abs(g - med) <= tol) < 0.7 * len(gaps):
             continue
+        name_hint = rows[-1].get("merchant") or rows[-1]["name"]
         amounts = [-t["amount_cents"] for t in rows]
         recent = amounts[-3:]
-        if statistics.pstdev(recent) > (0.25 if len(recent) >= 3 else 0.05) * statistics.mean(recent):
+        if not MEMBERSHIP.search(name_hint) and statistics.pstdev(recent) > (0.25 if len(recent) >= 3 else 0.05) * statistics.mean(recent):
             continue
         last = dates[-1]
         grace = med * 0.8 if months is None or months == 1 else 31
@@ -429,8 +430,10 @@ def recurring(txns: list[dict], as_of: date) -> list[dict]:
             variable = False
         monthly = int(round((statistics.mean(recent) if variable else amounts[-1]) * per_month))
         category = rows[-1]["category"]
-        subscription = monthly < 10000 and not variable and (
-            category in ("ENTERTAINMENT", "GENERAL_SERVICES") or MEMBERSHIP.search(name) is not None)
+        is_membership = MEMBERSHIP.search(name) is not None
+        subscription = is_membership or (
+            monthly < 10000 and not variable and category in ("ENTERTAINMENT", "GENERAL_SERVICES")
+        )
         out.append({
             "merchant": name,
             "category": category,

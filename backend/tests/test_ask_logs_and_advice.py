@@ -92,3 +92,47 @@ def test_unrated_credit_card_debt_never_claims_no_interest():
     assert "APR not reported by bank" in snap
     assert "286.93" in snap
 
+
+def test_high_price_and_fx_subscriptions_detected():
+    """AI/SaaS subscriptions above $100 or with FX fluctuation (OpenAI, Anthropic, Perlego) must not be dropped."""
+    from datetime import date
+    from plainsight import agent, money
+
+    txns = [
+        {"id": "1", "date": "2026-09-06", "merchant": "OpenAI", "name": "OPENAI *CHATGPT", "amount_cents": -23725, "category": "GENERAL_SERVICES", "currency": "CAD", "account_id": "a1"},
+        {"id": "2", "date": "2026-10-07", "merchant": "OpenAI", "name": "OPENAI *CHATGPT", "amount_cents": -13770, "category": "GENERAL_SERVICES", "currency": "CAD", "account_id": "a1"},
+        {"id": "3", "date": "2026-11-07", "merchant": "OpenAI", "name": "OPENAI *CHATGPT", "amount_cents": -14481, "category": "GENERAL_SERVICES", "currency": "CAD", "account_id": "a1"},
+        {"id": "4", "date": "2026-09-23", "merchant": "Anthropic", "name": "ANTHROPIC", "amount_cents": -2884, "category": "GENERAL_SERVICES", "currency": "CAD", "account_id": "a1"},
+        {"id": "5", "date": "2026-11-24", "merchant": "Anthropic", "name": "ANTHROPIC", "amount_cents": -28000, "category": "GENERAL_SERVICES", "currency": "CAD", "account_id": "a1"},
+        {"id": "6", "date": "2026-09-30", "merchant": "Perlego", "name": "PERLEGO", "amount_cents": -2947, "category": "GENERAL_SERVICES", "currency": "CAD", "account_id": "a1"},
+        {"id": "7", "date": "2026-10-30", "merchant": "Perlego", "name": "PERLEGO", "amount_cents": -2885, "category": "GENERAL_SERVICES", "currency": "CAD", "account_id": "a1"},
+        {"id": "8", "date": "2026-11-30", "merchant": "Perlego", "name": "PERLEGO", "amount_cents": -1535, "category": "GENERAL_SERVICES", "currency": "CAD", "account_id": "a1"},
+    ]
+    rec = money.recurring(txns, date(2026, 12, 4))
+    sub_names = {r["merchant"] for r in rec if r["kind"] == "subscription"}
+    assert "OpenAI" in sub_names
+    assert "Perlego" in sub_names
+
+    o = {"currency": "CAD", "as_of": "2026-12-04"}
+    rep = agent._repeated_merchants(o, txns, {"days": 180})
+    rep_names = {i["merchant"] for i in rep["items"]}
+    assert {"OpenAI", "Anthropic", "Perlego"} <= rep_names
+
+
+def test_custom_visuals_grounded_and_rejects_unverified_numbers():
+    """Bespoke visuals compile for verified numbers and drop any card containing an invented number."""
+    from plainsight import agent
+
+    allowed = {"280", "280.00", "144.81", "2667.88", "2002.10", "665.78"}
+    raw = [
+        {"type": "bars", "title": "AI 订阅支出对比", "rows": [{"label": "Anthropic", "value": "C$280.00", "highlight": True}, {"label": "OpenAI", "value": "C$144.81"}]},
+        {"type": "table", "title": "信用卡欠款", "columns": ["卡片", "欠款"], "rows": [["Scotia VISA", "C$2,002.10"], ["Amex", "C$665.78"]]},
+        {"type": "metrics", "title": "虚构数据应被拦截", "items": [{"label": "编造的存款", "value": "C$99,999.00", "tone": "positive"}]},
+        {"type": "steps", "title": "下一步行动", "steps": [{"title": "优先处理高额订阅", "detail": "先核对 Anthropic C$280.00 和 OpenAI C$144.81", "impact": "C$280.00"}]},
+    ]
+    compiled = agent._compile_visuals(raw, allowed)
+    types = [c["type"] for c in compiled]
+    assert types == ["bars", "table", "steps"]
+    assert all("虚构" not in c["title"] for c in compiled)
+
+

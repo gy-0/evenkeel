@@ -19,19 +19,22 @@ export type Card = (
   | { id: string; type: "trend"; title: string; rows: { label: string; cents: number; partial?: boolean }[] }
   | { id: string; type: "txns"; title: string; rows: TxnRow[]; count: number }
   | { id: string; type: "projection"; title: string; baseline: { month: number; cash_cents: number }[]; scenario: { month: number; cash_cents: number }[] }
+  | { id: string; type: "metrics"; title: string; items: { label: string; value: string; tone?: "positive" | "negative" | "warning" | "neutral"; sub?: string }[] }
+  | { id: string; type: "table"; title: string; columns: string[]; rows: string[][] }
+  | { id: string; type: "steps"; title: string; steps: { title: string; detail: string; impact?: string }[] }
 ) & Zh;
 
 const grow = (i: number, live: boolean) => ({ initial: live ? { scaleX: 0 } : false, animate: { scaleX: 1 }, transition: { delay: live ? 0.15 + i * 0.07 : 0, duration: 0.7, ease: EASE_OUT } });
 
-export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: string; live: boolean }) {
-  const zh = getAppLang() === "zh";
+export default function AnswerCards({ cards, cur, live, zh: zhProp }: { cards: Card[]; cur: string; live: boolean; zh?: boolean }) {
+  const zh = zhProp ?? getAppLang() === "zh";
   if (!cards.length) return null;
   const pick = (en: string, zhText?: string) => (zh && zhText ? zhText : en);
   return (
     <div className={cn("mt-4 grid gap-3", cards.length > 1 && "sm:grid-cols-2")}>
       {cards.map((c, i) => (
         <motion.section key={c.id} initial={live ? { opacity: 0, y: 10 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: live ? 0.35 + i * 0.12 : 0, duration: 0.45, ease: EASE_OUT }}
-          className={cn("answer-card rounded-[20px] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border", ((cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1) || cards.some((x) => x.type === "txns")) && "sm:col-span-2")}>
+          className={cn("answer-card rounded-[20px] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border", ((cards.length % 2 === 1 && i === cards.length - 1 && cards.length > 1) || c.type === "table" || c.type === "steps" || cards.some((x) => x.type === "txns")) && "sm:col-span-2")}>
           <h4 className="mb-3 text-xs font-semibold text-muted-foreground">{pick(c.title, c.title_zh)}</h4>
           {c.type === "bars" && <Bars c={c} cur={cur} live={live} zh={zh} />}
           {c.type === "meter" && <Meter c={c} live={live} zh={zh} />}
@@ -40,9 +43,75 @@ export default function AnswerCards({ cards, cur, live }: { cards: Card[]; cur: 
           {c.type === "trend" && <Trend c={c} cur={cur} live={live} />}
           {c.type === "txns" && <Txns c={c} cur={cur} zh={zh} />}
           {c.type === "projection" && <Projection c={c} cur={cur} zh={zh} live={live} />}
+          {c.type === "metrics" && <Metrics c={c} />}
+          {c.type === "table" && <DataTable c={c} />}
+          {c.type === "steps" && <ActionSteps c={c} />}
         </motion.section>
       ))}
     </div>
+  );
+}
+
+function Metrics({ c }: { c: Extract<Card, { type: "metrics" }> }) {
+  return (
+    <dl className={cn("grid gap-2.5", c.items.length >= 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
+      {c.items.map((it, i) => (
+        <div key={it.label + i} className="rounded-xl bg-[var(--recessed)] px-3 py-2.5">
+          <dt className="text-[11px] leading-snug text-muted-foreground">{it.label}</dt>
+          <dd className={cn(
+            "tnum mt-1 text-[18px] font-medium leading-tight tracking-[-0.02em]",
+            it.tone === "positive" && "text-positive",
+            it.tone === "negative" && "text-negative",
+            it.tone === "warning" && "text-warning",
+          )}>{it.value}</dd>
+          {it.sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{it.sub}</p>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function DataTable({ c }: { c: Extract<Card, { type: "table" }> }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-left text-[13px]">
+        <thead>
+          <tr className="border-b border-border text-[11px] font-medium text-muted-foreground">
+            {c.columns.map((col, i) => (
+              <th key={col + i} className={cn("pb-2 pr-3 font-medium", i > 0 && "text-right")}>{col}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border/70">
+          {c.rows.map((row, ri) => (
+            <tr key={ri} className="hover:bg-[var(--recessed)]/50">
+              {row.map((cell, ci) => (
+                <td key={ci} className={cn("py-2 pr-3", ci === 0 ? "font-medium text-foreground" : "tnum text-right text-muted-foreground")}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ActionSteps({ c }: { c: Extract<Card, { type: "steps" }> }) {
+  return (
+    <ol className="space-y-2.5">
+      {c.steps.map((st, i) => (
+        <li key={st.title + i} className="flex items-start gap-3 rounded-xl bg-[var(--recessed)]/65 px-3.5 py-2.5">
+          <span className="tnum mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--tab-active)] text-[11px] font-semibold text-[var(--acc)]">{i + 1}</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13.5px] font-medium text-foreground">{st.title}</p>
+              {st.impact && <span className="tnum rounded-full bg-positive/12 px-2 py-0.5 text-[11px] font-medium text-positive">{st.impact}</span>}
+            </div>
+            <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">{st.detail}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 

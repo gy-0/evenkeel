@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from . import ai, whatif
 from .brand import BRAND
 from .memory import clean_fact, storable_fact
 from .plan import goals
-from .money import SUB_NAMES
+from .money import MEMBERSHIP, SUB_NAMES
 from .rules import CATEGORY_NAMES, PERIODS, Query, respond, followups, merchant_key, parse_rules, window
 from .safe import safe_for
 from .explain import NUM, money as fmt
@@ -78,6 +78,8 @@ TOOLS = [
             "subcategory": {"type": "string", "enum": list(SUB_NAMES)}, "label": {"type": "string", "description": "Short English label, e.g. 'Eating out'"}},
             "required": ["amount_dollars", "label"]}}},
     {"type": "function", "function": {"name": "accounts", "description": "Every linked account with its bank, type and balance.", "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "repeated_merchants", "description": "Group outflow transactions by merchant over the last N days (default 180) and return every merchant charged 2+ times OR matching a known subscription/SaaS/AI service (e.g. OpenAI, Anthropic, Perlego, Grok, Spotify, Netflix), regardless of price or FX fluctuation. Always call this when asked about subscriptions, recurring charges, or repeated merchants.",
+        "parameters": {"type": "object", "properties": {"days": {"type": "integer", "description": "Lookback window in days (30-365, default 180)"}}}}},
     {"type": "function", "function": {"name": "remember", "description": "Propose remembering a fact the user stated about themselves or their plans — a goal, a constraint, a preference, a life situation ('I'm expecting a baby in March', 'rent is due on the 1st', 'I'm saving for a house'). Use only when the user asks you to remember or note it, or clearly states something they would want you to keep in mind long-term. Never use it for anything derivable from their transactions. The user confirms before it is saved, and can see, edit or delete everything remembered.",
         "parameters": {"type": "object", "properties": {"fact": {"type": "string", "description": "The fact in the user's own words, one short line, their language"}}, "required": ["fact"]}}},
 ]
@@ -88,8 +90,10 @@ SYSTEM = f"You are {BRAND}, " + """the user's personal financial planner, inside
 How to answer:
 - Always reply in the language the user wrote in (Chinese question → Chinese answer, Spanish → Spanish). Keep amounts formatted exactly as the tools give them, e.g. $1,199.
 - Do no arithmetic of your own: no sums, differences, savings estimates, targets or rounded figures. If you want a number, it must come from <ledger_snapshot> or a tool result, written the same way.
-- You already have <ledger_snapshot> below with the user's real accounts, balances, debts, YTD interest, safe-to-spend, upcoming bills, and latest transactions — read it carefully on every turn so you never miss an account or contradict their real debt. Still call tools whenever you need deeper period totals, purchase checks (can_afford), what-if projections (what_if), transaction searches (search_transactions), deposit patterns (deposit_patterns), or visual cards. Hypotheticals about the future — "what if I…", "假如…会怎样", "如果失业/少花/多还" — always start with what_if; when nothing is lost, bought or saved but the income itself stops ("what if I lose my job", "假如我失业了"), use kind income_change with no amount.
+- You already have <ledger_snapshot> below with the user's real accounts, balances, debts, YTD interest, safe-to-spend, upcoming bills, and spending categories — read it carefully on every turn so you never miss an account or contradict their real debt. Still call tools whenever you need deeper period totals, purchase checks (can_afford), what-if projections (what_if), transaction searches (search_transactions), repeated merchant/subscription scans (repeated_merchants), deposit patterns (deposit_patterns), or visual cards. Hypotheticals about the future — "what if I…", "假如…会怎样", "如果失业/少花/多还" — always start with what_if; when nothing is lost, bought or saved but the income itself stops ("what if I lose my job", "假如我失业了"), use kind income_change with no amount.
+- When asked about subscriptions, recurring charges, or repeated merchants (e.g. "What am I paying for subscriptions?", "按商户名查近半年重复扣款"), ALWAYS call repeated_merchants (in addition to or instead of subscriptions) so you catch high-priced AI/SaaS or FX-fluctuating charges like ChatGPT, Claude/Anthropic, Perlego, or Grok.
 - Never claim a credit card or loan has 0% APR or stops accruing interest just because the bank didn't report its APR. If an account carries a balance and its APR is unknown, state plainly that the bank didn't report the APR and that carrying a balance or paying only the minimum still accrues interest.
+- Never write awkward arithmetic chains like "C$177.64 + C$0.36 + C$0.08"; quote the total cash balance directly from <ledger_snapshot> or a tool result.
 - Never open two answers the same way. No stock openings ("Great question", "Yes —", "Here's the thing"): start with the fact or the call itself, and let the phrasing follow the question, so a month of use never feels like the same voice looped.
 - Write like a person explaining someone's own numbers to them: specific merchants, dates and amounts from the tools. No em dashes or en dashes between clauses (use a full stop, comma or colon), no "not X, it's Y" or "X, not Y" framings, no slogans or three-part rhetorical lists, no filler like "Great question". When the user asks where money went or what the biggest charge was, name the merchants and the charges.
 - Be the planner, not a calculator. The user can already see their balance, so never answer a purchase question with just "yes, you have the money". Weigh it against their habits and plans: how it compares with what they usually spend on that, what it does to this month and to what they normally keep, their cushion, expensive debt, irregular income. Give a clear call and one practical suggestion where useful (wait until after a payment lands, cap the rest of the month, pay down the card first).
@@ -98,10 +102,16 @@ How to answer:
 {memory_block}{untrusted_rule}
 - No specific investment, tax or legal advice; never suggest moving money for them.
 Personality: {persona}
-Tool results may list "cards": ready-made visuals (charts, comparisons, timelines) whose numbers are already computed. Pick the ones that best back up your answer.
+Tool results may list "cards" (ready-made charts such as 24-month projections or transaction lists). Use one only when it directly answers this question; never repeat the same generic cards across turns. Prefer designing 1-2 bespoke "visuals" tailored to the question, with titles and labels in the user's language:
+- {{"type": "bars", "title": "...", "note": "optional", "rows": [{{"label": "...", "value": "C$280.00", "highlight": true}}]}}
+- {{"type": "metrics", "title": "...", "items": [{{"label": "...", "value": "C$2,667.88", "tone": "negative|positive|warning|neutral", "sub": "optional"}}]}}
+- {{"type": "table", "title": "...", "columns": ["Col1", "Col2"], "rows": [["val1", "val2"]]}}
+- {{"type": "steps", "title": "...", "steps": [{{"title": "...", "detail": "...", "impact": "optional"}}]}}
+Every amount inside "visuals" MUST be copied verbatim from <ledger_snapshot> or a tool result; never invent, sum or estimate figures.
 Final reply format: only a JSON object, no code fence:
 {{"headline": "2-5 word verdict or key figure in the user's language", "answer": "2-4 sentences in the user's language",
- "cards": ["up to 3 card ids from the tool results, most useful first"],
+ "visuals": [optional: 1-2 custom visual objects tailored to this exact question],
+ "cards": ["optional: up to 2 tool card ids that add value"],
  "tip": "optional: one concrete next step in one sentence, in the user's language, or empty",
  "followups": ["always 2 or 3 short follow-up questions the user might ask next, in their language"]}}
 Today is {today}. Amounts are in {currency}."""
@@ -282,6 +292,83 @@ def _goal(o: dict, txns: list[dict], args: dict) -> dict:
                 {"label": "Spent so far", "cents": g["spent_cents"], "highlight": True}, {"label": "On pace for", "cents": g["pace_cents"]},
                 {"label": "Your cap", "cents": g["cents"], "muted": True}]}],
             "method": ["Spending this month in that category, excluding transfers and card payoffs; pace assumes the rest of the month goes like the days so far."]}
+
+
+def _repeated_merchants(o: dict, txns: list[dict], args: dict) -> dict:
+    """Group outflows by merchant over the last N days to surface subscriptions & repeated charges without a $100 cap."""
+    cur = o["currency"]
+    raw_days = args.get("days")
+    days = max(30, min(365, int(raw_days))) if isinstance(raw_days, (int, float)) else 180
+    as_of = date.fromisoformat(o["as_of"])
+    cutoff = (as_of - timedelta(days=days)).isoformat()
+    grouped: dict[str, list[dict]] = {}
+    for t in txns:
+        if t.get("currency", cur) != cur or t.get("transfer") or t.get("amount_cents", 0) >= 0:
+            continue
+        if t.get("date", "") < cutoff:
+            continue
+        label = (t.get("merchant") or t.get("name") or "").strip()
+        key = merchant_key(label) or label.lower()
+        if not key:
+            continue
+        grouped.setdefault(key, []).append(t)
+    rows_out = []
+    matched_txns = []
+    for key, rows in grouped.items():
+        rows.sort(key=lambda r: r["date"])
+        name = (rows[-1].get("merchant") or rows[-1].get("name") or key).strip()
+        is_sub_name = MEMBERSHIP.search(name) is not None
+        if len(rows) < 2 and not is_sub_name:
+            continue
+        total_cents = sum(-r["amount_cents"] for r in rows)
+        latest_cents = -rows[-1]["amount_cents"]
+        rows_out.append({
+            "merchant": name,
+            "count": len(rows),
+            "latest_cents": latest_cents,
+            "latest_date": rows[-1]["date"],
+            "total_cents": total_cents,
+            "logo": rows[-1].get("logo"),
+            "is_subscription": is_sub_name or rows[-1].get("category") in ("ENTERTAINMENT", "GENERAL_SERVICES"),
+        })
+        matched_txns.extend(rows)
+    rows_out.sort(key=lambda r: (-r["total_cents"], -r["count"]))
+    top = rows_out[:12]
+    total_all = sum(r["total_cents"] for r in rows_out)
+    facts = [
+        {"label": f"Repeated merchants ({days}d)", "value": str(len(rows_out))},
+        {"label": f"Total across repeated merchants ({days}d)", "value": fmt(total_all, cur)},
+    ]
+    for r in top[:6]:
+        facts.append({
+            "label": f"{r['merchant']} ({r['count']}x, latest {r['latest_date']})",
+            "value": f"latest {fmt(r['latest_cents'], cur)}, total {fmt(r['total_cents'], cur)}",
+        })
+    items = [{"merchant": r["merchant"], "amount_cents": r["latest_cents"], "date": r["latest_date"], "logo": r["logo"]} for r in top]
+    widgets = []
+    if top:
+        widgets.append({
+            "id": "repeated_merchants_bars",
+            "type": "bars",
+            "title": f"Repeated charges — last {days} days",
+            "title_zh": f"近 {days} 天重复扣款商户",
+            "rows": [{"label": f"{r['merchant']} ({r['count']}×)", "cents": r["total_cents"], "logo": r["logo"], "highlight": i < 3} for i, r in enumerate(top[:8])],
+        })
+    matched_txns.sort(key=lambda t: t["date"], reverse=True)
+    return {
+        "question": "repeated_merchants",
+        "intent": "subscriptions",
+        "currency": cur,
+        "as_of": o["as_of"],
+        "headline": f"{len(rows_out)} repeated merchants" if rows_out else "No repeated merchants",
+        "answer": f"Found {len(rows_out)} repeated or subscription merchants over the last {days} days totaling {fmt(total_all, cur)}." if rows_out else f"No repeated or subscription merchants found in the last {days} days.",
+        "facts": facts,
+        "items": items,
+        "transactions": matched_txns[:20],
+        "widgets": widgets,
+        "suggestions": [],
+        "method": [f"Grouped all outflows in {cur} over the last {days} days by merchant and included every merchant charged 2+ times or matching a known subscription service."],
+    }
 
 
 def _accounts(o: dict) -> dict:
@@ -474,6 +561,8 @@ def _run_tool(name: str, args: dict, question: str, o: dict, txns: list[dict], h
         ), None
     elif name == "accounts":
         return _accounts(o), None
+    elif name == "repeated_merchants":
+        return _repeated_merchants(o, txns, args), None
     elif name == "card_match":
         return _card_match(o, args.get("bucket")), None
     elif name == "what_if":
@@ -537,15 +626,97 @@ def _has_markup(text: str) -> bool:
     return bool(_MARKUP_RE.search(text or ""))
 
 
+def _parse_money_cents(val: object) -> int | None:
+    """Parse a dollar number or formatted currency string (e.g. 'C$280.00', 144.81) into integer cents."""
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        return int(round(float(val) * 100))
+    if isinstance(val, str):
+        m = re.search(r"-?\d[\d,]*(?:\.\d+)?", val)
+        if m:
+            try:
+                return int(round(float(m.group(0).replace(",", "")) * 100))
+            except ValueError:
+                return None
+    return None
+
+
+def _compile_visuals(raw_visuals: object, allowed: set[str]) -> list[dict]:
+    """Validate and compile model-designed bespoke visuals. Any visual with an unverified number is dropped."""
+    if not isinstance(raw_visuals, list):
+        return []
+    out: list[dict] = []
+    for idx, v in enumerate(raw_visuals[:6]):
+        if len(out) >= 3:
+            break
+        if not isinstance(v, dict):
+            continue
+        vtype = str(v.get("type") or "").strip().lower()
+        title = str(v.get("title") or "").strip()[:80]
+        if not title:
+            continue
+        # Every single number anywhere inside the visual must pass the same source-of-truth guard.
+        if _stray(json.dumps(v, ensure_ascii=False), allowed):
+            continue
+        if vtype == "bars":
+            rows = []
+            for r in (v.get("rows") or [])[:8]:
+                if not isinstance(r, dict):
+                    continue
+                lbl = str(r.get("label") or "").strip()[:60]
+                cents = _parse_money_cents(r.get("amount") if r.get("amount") is not None else r.get("value"))
+                if lbl and cents is not None:
+                    rows.append({"label": lbl, "cents": cents, "highlight": bool(r.get("highlight"))})
+            if rows:
+                note = str(v.get("note") or "").strip()[:140]
+                out.append({"id": f"custom_bars_{idx}", "type": "bars", "title": title, **({"note": note} if note else {}), "rows": rows})
+        elif vtype == "metrics":
+            items = []
+            for it in (v.get("items") or [])[:4]:
+                if not isinstance(it, dict):
+                    continue
+                lbl = str(it.get("label") or "").strip()[:48]
+                val = str(it.get("value") or "").strip()[:40]
+                tone = str(it.get("tone") or "neutral").strip().lower()
+                if tone not in ("positive", "negative", "warning", "neutral"):
+                    tone = "neutral"
+                sub = str(it.get("sub") or "").strip()[:80]
+                if lbl and val:
+                    items.append({"label": lbl, "value": val, "tone": tone, **({"sub": sub} if sub else {})})
+            if items:
+                out.append({"id": f"custom_metrics_{idx}", "type": "metrics", "title": title, "items": items})
+        elif vtype == "table":
+            cols = [str(c).strip()[:36] for c in (v.get("columns") or [])[:5] if str(c).strip()]
+            trows = []
+            for r in (v.get("rows") or [])[:10]:
+                if isinstance(r, list) and len(r) == len(cols):
+                    trows.append([str(cell).strip()[:60] for cell in r])
+            if cols and trows:
+                out.append({"id": f"custom_table_{idx}", "type": "table", "title": title, "columns": cols, "rows": trows})
+        elif vtype == "steps":
+            steps_out = []
+            for st in (v.get("steps") or [])[:5]:
+                if not isinstance(st, dict):
+                    continue
+                st_title = str(st.get("title") or "").strip()[:64]
+                detail = str(st.get("detail") or "").strip()[:160]
+                impact = str(st.get("impact") or "").strip()[:40]
+                if st_title and detail:
+                    steps_out.append({"title": st_title, "detail": detail, **({"impact": impact} if impact else {})})
+            if steps_out:
+                out.append({"id": f"custom_steps_{idx}", "type": "steps", "title": title, "steps": steps_out})
+    return out
+
+
 def _parse_reply(raw: str) -> dict:
-    """The model's final JSON (headline, answer, followups); plain text is taken as the answer."""
+    """The model's final JSON (headline, answer, visuals, followups); plain text is taken as the answer."""
     body = re.sub(r"^```(?:json)?|```$", "", raw.strip()).strip()
     try:
         d = json.loads(body[body.index("{"): body.rindex("}") + 1])
         fu = [str(x)[:120] for x in d.get("followups", []) if isinstance(x, str) and x.strip()][:3]
         cards = [str(x) for x in d.get("cards", []) if isinstance(x, str)][:3] if isinstance(d.get("cards"), list) else []
+        visuals = d.get("visuals") if isinstance(d.get("visuals"), list) else []
         return {"headline": str(d.get("headline") or "")[:60].strip(), "answer": str(d.get("answer") or "").strip()[:900], "followups": fu,
-                "cards": cards, "tip": str(d.get("tip") or "").strip()[:300]}
+                "cards": cards, "visuals": visuals, "tip": str(d.get("tip") or "").strip()[:300]}
     except (ValueError, AttributeError):
         pass
     # the one thing a user may never see: raw json. salvage the answer's string value, else give nothing
@@ -556,9 +727,9 @@ def _parse_reply(raw: str) -> dict:
             mval = re.search(key + r'\s*:\s*"((?:[^"\\]|\\.){20,})"', body)
             if key == '"answer"' and mval:
                 text = mval.group(1).encode().decode("unicode_escape", errors="ignore")
-                return {"headline": "", "answer": text[:900], "followups": [], "cards": [], "tip": ""}
-        return {"headline": "", "answer": "", "followups": [], "cards": [], "tip": ""}
-    return {"headline": "", "answer": body[:900], "followups": [], "cards": [], "tip": ""}
+                return {"headline": "", "answer": text[:900], "followups": [], "cards": [], "visuals": [], "tip": ""}
+        return {"headline": "", "answer": "", "followups": [], "cards": [], "visuals": [], "tip": ""}
+    return {"headline": "", "answer": body[:900], "followups": [], "cards": [], "visuals": [], "tip": ""}
 
 
 def language(text: str) -> str:
@@ -673,9 +844,10 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             if not calls:
                 if stray:
                     return None
+                custom_visuals = _compile_visuals(reply.get("visuals"), allowed)
                 direct_intent = asked.intent if asked.intent != "help" else "advice"
                 return {"question": question, "intent": direct_intent, "router": "llm", "currency": o["currency"], "as_of": o["as_of"], "headline": reply["headline"] or None,
-                        "answer": reply["answer"], "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [], "widgets": [], "tip": reply["tip"],
+                        "answer": reply["answer"], "facts": [], "method": [], "transactions": [], "items": [], "suggestions": [], "widgets": custom_visuals, "tip": reply["tip"],
                         "followups": reply["followups"], "tools": [], "checked": True}
             # Pick the most informative tool result if the final call was an empty search.
             name, args, res, q = next((c for c in reversed(calls) if c[2].get("transactions") or c[2].get("items") or c[2].get("widgets") or c[3] is not None), calls[-1])
@@ -687,9 +859,12 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
                 res["checked"] = True
             else:
                 res["checked"] = False  # the model's wording carried a number no tool produced; keep the calculation's own words
-            # Facts from every tool called, so a two-tool answer shows both sides.
+            # Facts from every tool called, skipping stale zero-subscription facts when a follow-up search/scan found real charges.
+            has_found_charges = any(n in ("repeated_merchants", "search_transactions") and (r.get("items") or r.get("transactions")) for n, _, r, _ in calls)
             seen, facts = set(), []
-            for _, _, r, _ in calls:
+            for n, _, r, _ in calls:
+                if n == "subscriptions" and has_found_charges and not r.get("items"):
+                    continue
                 for f in r.get("facts", []):
                     if f["label"] not in seen:
                         seen.add(f["label"])
@@ -697,12 +872,17 @@ def run(question: str, o: dict, txns: list[dict], hidden: set[str], history: lis
             res["facts"] = facts[:8]
             cards = {w["id"]: w for _, _, r, _ in calls for w in r.get("widgets", [])}
             chosen = [cards[c] for c in reply["cards"] if c in cards] if not stray else []
-            res["widgets"] = chosen or list(res.get("widgets", []))[:3]
-            # "where did the money go" answers show their own breakdown and every transaction behind it, whatever else
-            # the model looked at on the way: it picks cards by title, and once picked a savings trend under an October question
-            spend = next((r for _, _, r, _ in calls if any(w.get("type") == "txns" for w in r.get("widgets", []))), None)
-            if spend is not None and not stray:
-                res["widgets"] = list(spend["widgets"])[:3]
+            custom_visuals = _compile_visuals(reply.get("visuals"), allowed) if not stray else []
+            if custom_visuals:
+                # Keep bespoke question-specific visuals first, plus at most one data-rich tool card (projection or txns) if explicitly chosen.
+                extra_cards = [c for c in chosen if c.get("type") in ("projection", "txns")][:1]
+                res["widgets"] = (custom_visuals + extra_cards)[:3]
+            else:
+                res["widgets"] = chosen or list(res.get("widgets", []))[:3]
+                # "where did the money go" answers show their own breakdown and every transaction behind it when the model didn't design bespoke visuals.
+                spend = next((r for _, _, r, _ in calls if any(w.get("type") == "txns" for w in r.get("widgets", []))), None)
+                if spend is not None and not stray and not any(n == "repeated_merchants" for n, _, _, _ in calls):
+                    res["widgets"] = list(spend["widgets"])[:3]
             res["tip"] = reply["tip"] if not stray else ""
             res["router"] = "llm"
             proposed = next((r["goal"] for _, _, r, _ in calls if r.get("goal")), None)
