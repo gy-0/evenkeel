@@ -30,7 +30,7 @@ from xml.etree import ElementTree as ET
 
 from . import ai, money
 from .brand import BRAND
-from .ledger import Entry, Statement
+from .ledger import Entry, ImportBillError, Statement, verify_declared
 
 log = logging.getLogger(__name__)
 
@@ -66,15 +66,8 @@ CATEGORY_KEYS = tuple(k for k in money.CATEGORY_NAMES if k not in NEUTRAL_CATEGO
 OWN_ACCOUNT_NAMES = ("哆啦A豆", "*豆")
 
 
-class WechatImportError(ValueError):
+class WechatImportError(ImportBillError):
     """A file Plainsight cannot read, with the same explanation in Simplified Chinese."""
-
-    def __init__(self, message: str, details: list[str] | None = None, message_zh: str | None = None,
-                 details_zh: list[str] | None = None):
-        super().__init__(message)
-        self.details = details or []
-        self.message_zh = message_zh or message
-        self.details_zh = details_zh if details_zh is not None else self.details
 
 
 # Rule-first merchant categories. Keys are the product's own category ids, so the screen names come from money.py.
@@ -429,32 +422,6 @@ def _parse_meta(lines: list[str]) -> dict:
     return declared
 
 
-def _checks(declared: dict, rows: list[Entry]) -> dict:
-    def book(entry: Entry) -> str:
-        return entry.book_direction or entry.direction
-
-    out: dict = {}
-    if declared.get("count") is not None:
-        out["count"] = {"declared": declared["count"], "parsed": len(rows), "matches": declared["count"] == len(rows)}
-    totals = {
-        "income": sum(e.amount_cents for e in rows if book(e) == "in"),
-        "expense": sum(e.amount_cents for e in rows if book(e) == "out"),
-        "neutral": sum(e.amount_cents for e in rows if book(e) == "internal"),
-    }
-    for key in ("income", "expense", "neutral"):
-        item = declared.get(key)
-        if item and item.get("cents") is not None:
-            out[key] = {"declared_cents": item["cents"], "computed_cents": totals[key],
-                        "matches": item["cents"] == totals[key]}
-            if item.get("count") is not None:
-                count = sum(1 for e in rows if (book(e) == "in" if key == "income" else
-                                               book(e) == "out" if key == "expense" else book(e) == "internal"))
-                out[key]["declared_count"] = item["count"]
-                out[key]["computed_count"] = count
-                out[key]["count_matches"] = item["count"] == count
-    return out
-
-
 def _merchant_key(entry: Entry) -> str:
     text = entry.counterparty or entry.item
     return re.sub(r"\s+", " ", (text or "").strip().lower())[:160]
@@ -649,7 +616,7 @@ def parse(data: bytes, *, seen_ids: set[str] | None = None, use_llm: bool = True
     if existing:
         notes.append(f"{existing} transaction{'s' if existing != 1 else ''} were already imported and are not added again.")
         notes_zh.append(f"有 {existing} 笔交易之前已经导入过，这次没有重复加入。")
-    checks = _checks(declared, raw)
+    checks = verify_declared(declared, raw)
     if checks.get("count") and not checks["count"]["matches"]:
         notes.append(f"The file's own row count differs from the rows {BRAND} could read; the rows are treated as the record.")
         notes_zh.append(f"文件自带的笔数和 {BRAND} 读出的行数不一致；以实际读出的行为准。")

@@ -11,12 +11,12 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import insert, or_, select, update
 
 from . import account_identity, clock, config
-from . import ai, alerts, ask, billing, cards, digest, enrich, money, plaid, store, vault
+from . import ai, alerts, ask, billing, cards, digest, enrich, money, plaid, store, taxpack, vault
 from .auth import current_user, public_user
 from . import overview
 from . import safe
@@ -594,7 +594,6 @@ class MyAsk(BaseModel):
 
 @router.get("/api/me/digest-preview")
 def my_digest_preview(request: Request, lang: str = "en"):
-    from datetime import date, timedelta
     u = signed_in_member(request)
     if not u:
         return error(401, "signed_out", "Sign in first.")
@@ -602,6 +601,29 @@ def my_digest_preview(request: Request, lang: str = "en"):
     today = date.fromisoformat(o["as_of"])
     week_start = today - timedelta(days=7)
     return digest.render_digest(o, week_start, lang="zh" if lang == "zh" else "en")
+
+
+@router.get("/api/me/tax-pack")
+def my_tax_pack(request: Request, year: int | None = None):
+    u = signed_in_member(request)
+    if not u:
+        return error(401, "signed_out", "Sign in first.")
+    o = build(u["id"])
+    return taxpack.build(o, year=year)
+
+
+@router.get("/api/me/tax-pack/csv")
+def my_tax_pack_csv(request: Request, year: int | None = None):
+    u = signed_in_member(request)
+    if not u:
+        return error(401, "signed_out", "Sign in first.")
+    o = build(u["id"])
+    pack = taxpack.build(o, year=year)
+    return PlainTextResponse(
+        taxpack.to_csv(pack),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=tax-pack-{pack['year']}.csv", "Cache-Control": "no-store"},
+    )
 
 
 @router.get("/api/me/funnel")

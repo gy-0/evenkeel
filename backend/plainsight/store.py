@@ -241,6 +241,7 @@ FUNNEL_EVENTS = frozenset({
     "plus_intent", "ask_asked", "page_viewed", "csv_imported", "card_picks_viewed", "whatif_used", "move_opened",
     "sample_open", "sample_download", "member_close_open", "member_close_download",
     "match_run", "match_shared", "match_page", "best_page", "detail_page", "versus_page", "card_apply_clicked",
+    "perk_clicked", "yield_offer_clicked", "alipay_imported", "tax_pack_viewed",
 })
 
 

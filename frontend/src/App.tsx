@@ -751,7 +751,10 @@ export default function App() {
             </div>
           )}
           {tab === "privacy" && <Privacy d={data} onDisconnectOne={disconnectOne} onDisconnect={() => disconnect(true)} onForget={() => { setData(null); setSource(null); }} onSettings={() => setTab("settings")} />}
-          {tab === "settings" && <Settings d={data} member={member} onSignUp={() => signUp()} onSignOut={doSignOut} onDeleted={(unconfirmed) => {
+          {tab === "settings" && <Settings d={data} member={member} onSignUp={() => signUp()} onSignOut={doSignOut} onLoadOverview={(ov) => {
+              setData(ov); setSource({ kind: "csv", csv_text: "" }); setTab("home");
+              notify(zh ? "已载入完整交互式账本" : "Loaded bill into the interactive ledger");
+            }} onDeleted={(unconfirmed) => {
               ++loadSeq.current;
               // Deleting means deleting: nothing about the account or its money stays in this browser either.
               // Only the interface language and the light/dark choice are kept.

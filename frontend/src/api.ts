@@ -10,13 +10,13 @@ export function clientDate(): string {
 }
 
 /** Save a private, server-generated ZIP without caching it or putting it in browser storage. */
-export async function downloadApiFile(url: string, filename: string, body?: unknown): Promise<void> {
+export async function downloadApiFile(url: string, filename: string, body?: unknown, expectedMime = "application/zip"): Promise<void> {
   const target = new URL(url, location.origin);
   if (target.origin !== location.origin || !target.pathname.startsWith("/api/")) throw new Error("Unexpected download URL");
   const res = await fetch(target, { method: body === undefined ? "GET" : "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: { "X-Client-Date": clientDate(), ...(body === undefined ? {} : {"Content-Type":"application/json"}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) throw (await res.json().catch(() => null))?.error ?? { code: "http_" + res.status };
-  if (!res.headers.get("content-type")?.includes("application/zip")) throw new Error("Unexpected export format");
+  if (!res.headers.get("content-type")?.includes(expectedMime)) throw new Error("Unexpected export format");
   const objectUrl = URL.createObjectURL(await res.blob());
   const a = document.createElement("a"); a.href = objectUrl; a.download = filename;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
@@ -61,7 +61,7 @@ export type WechatEntry = {
   category: string | null; category_source: string | null; book_direction: "in" | "out" | "internal"; own_account: boolean;
 };
 export type WechatImportResult = {
-  format: "wechat_pay"; currency: string; period: { start: string | null; end: string | null };
+  format: "wechat_pay" | "alipay_csv"; currency: string; period: { start: string | null; end: string | null };
   summary: {
     rows: number; income: WechatSummaryBucket; expense: WechatSummaryBucket; refund_in: WechatSummaryBucket; refund_out: WechatSummaryBucket;
     neutral: { count: number; cents: number; kinds: Partial<Record<"transfer" | "investment" | "card_payment", WechatSummaryBucket>>;
@@ -120,6 +120,10 @@ export type Overview = {
   card_picks?: CardPicks | null;
   /** Help-shaped card moments: at most two, server-computed, each justified by cents. */
   card_moments?: CardMoment[];
+  /** Everyday merchant gift-card & cashback perks matched deterministically to trailing 12m spend. */
+  perks?: PerksSummary | null;
+  /** High-yield cash & cross-border FX offers valued on real idle balances. */
+  yield_offers?: YieldOffersSummary | null;
 
   /** Each merchant's website and manage link, keyed by merchant name, so a transaction opens with them at once. */
   merchant_sites?: Record<string, { domain: string; website: string; name?: string; manage_url?: string; manage_label?: string; phone?: string; tip?: string }>;
@@ -287,5 +291,43 @@ export type CreditHealth = {
   interest_ytd_cents: number; late_fees_12m: number; nsf_fees_12m: number;
   factors: CreditFactor[]; actions: { card: string; cents: number; text: string; text_zh: string }[];
   note: string; note_zh: string;
-};import { BRAND } from "@/brand";
+};
+
+export type PerkItem = {
+  id: string; merchant: string; merchant_zh: string; domain: string; logo?: string | null;
+  discount_pct: number; spend_12m_cents: number; yearly_savings_cents: number; txn_count: number;
+  txn_ids: string[]; last_date: string; kind: string; partner: boolean; how_en: string; how_zh: string;
+};
+export type PerksSummary = {
+  country: "us" | "ca"; currency: string; total_yearly_savings_cents: number; matched_spend_12m_cents: number;
+  items: PerkItem[];
+};
+
+export type YieldOffer = {
+  id: string; name: string; name_zh: string; provider: string; domain: string; logo?: string | null;
+  kind: "hysa" | "fx"; apy_pct: number; extra_yearly_cents: number; monthly_fee_cents: number;
+  protection_en: string; protection_zh: string; pitch_en: string; pitch_zh: string; partner: boolean;
+};
+export type YieldOffersSummary = {
+  country: "us" | "ca"; currency: string; eligible_cash_cents: number; checking_buffer_cents: number;
+  current_apy_pct: number; best_extra_yearly_cents: number;
+  source_accounts: { id: string; name: string; balance_cents: number; current_apy_pct: number }[];
+  offers: YieldOffer[];
+};
+
+export type TaxPack = {
+  year: number; as_of: string; country: "US" | "CA"; currency: string;
+  form_hint_en: string; form_hint_zh: string; self_employed: boolean; estimated_rate_pct: number;
+  gross_income_cents: number; total_posted_spending_cents: number; total_deductible_cents: number;
+  estimated_tax_savings_cents: number; net_taxable_cents: number; estimated_tax_due_cents: number;
+  tax_paid_ytd_cents: number; remaining_tax_cents: number;
+  income_sources: { source: string; amount_cents: number; count: number; txn_ids: string[] }[];
+  deductions: { id: string; label_en: string; label_zh: string; deduction_pct: number; gross_cents: number; deductible_cents: number; count: number; txn_ids: string[] }[];
+  deductible_rows: { id: string; date: string; merchant: string; bucket_id: string; bucket_en: string; bucket_zh: string; gross_cents: number; deduction_pct: number; deductible_cents: number; account_name: string }[];
+  tax_payments: { id: string; date: string; name: string; amount_cents: number }[];
+  quarters: { quarter: string; due_date: string; target_cents: number; paid_cents: number; status: "paid" | "past_due" | "upcoming" }[];
+  cross_border: { has_foreign_accounts: boolean; foreign_currencies: string[]; note_en: string; note_zh: string };
+  disclaimer_en: string; disclaimer_zh: string;
+};
+import { BRAND } from "@/brand";
 

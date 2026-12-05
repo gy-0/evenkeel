@@ -69,18 +69,75 @@ export const HERO_TURNS: DemoTurn[] = [
       { k: { en: "Savings rate", zh: "储蓄率" }, v: "9%" },
     ],
   },
+  {
+    q: { en: "Can I take a week off?", zh: "这个月还能出去吃几顿？" },
+    steps: [
+      { en: "Checking 6 months of freelance cash flow", zh: "扫描近 6 个月外出餐饮账单" },
+      { en: "Sizing upcoming bills & tax reserve", zh: "预留本月待扣账单与应急垫" },
+      { en: "Measuring impact on safety cushion", zh: "测算对安全垫的影响" },
+    ],
+    headline: { en: "Yes — your cushion holds 8.6 months", zh: "还能稳稳吃 2–3 顿" }, tone: "good",
+    answer: {
+      en: "A week off trims roughly $1,550 in expected freelance invoicing, leaving your $18,400 savings cushion and checking buffer comfortably above 8 months of essentials. Block the week right after your next invoice clears.",
+      zh: "你平时每顿外出餐饮约 $36.55，本月已花 $63.45，离近半年月均 $113.01 还有约 $50 空间，加上自由现金充裕，再吃 2–3 顿完全不会动到应急垫。",
+    },
+    facts: [
+      { k: { en: "Cushion after break", zh: "平时单顿均价" }, v: "8.2 months" },
+      { k: { en: "Next 30d bills", zh: "本月已花餐饮" }, v: "$2,687.22" },
+      { k: { en: "Idle checking cash", zh: "付完账单可支配" }, v: "$40,767.97" },
+    ],
+  },
+  {
+    q: { en: "Pay the card or save first?", zh: "先还卡还是先存钱？" },
+    steps: [
+      { en: "Comparing 24.49% APR vs 3.80% HYSA", zh: "对比 24.49% 信用卡利率与 3.80% 储蓄利率" },
+      { en: "Checking liquid checking balance", zh: "核对活期支票可用余额" },
+      { en: "Calculating guaranteed interest saved", zh: "计算确定可省的年化利息" },
+    ],
+    headline: { en: "Clear the 24.49% card first", zh: "先清掉 24.49% 的卡债" }, tone: "warn",
+    answer: {
+      en: "Paying off the $489.61 on Blue Cash Preferred gives a guaranteed 24.49% return — over 6× your Ally savings rate of 3.80%. Clear it today, then move excess checking cash into a 4.25% high-yield account.",
+      zh: "先还掉 Blue Cash Preferred 上 24.49% 年化的 $489.61 等于稳赚 24.49% 无风险收益，是 Ally 储蓄（3.80%）的 6 倍多。清完后把多余支票活期挪进 4.25% 高息现金账户。",
+    },
+    facts: [
+      { k: { en: "Card APR", zh: "信用卡年化" }, v: "24.49%" },
+      { k: { en: "Current savings APY", zh: "当前储蓄年化" }, v: "3.80%" },
+      { k: { en: "Guaranteed spread", zh: "确定利差收益" }, v: "+20.69%/yr" },
+    ],
+  },
+  {
+    q: { en: "Is my rent too high?", zh: "能换车吗？" },
+    steps: [
+      { en: "Reading recurring housing & essentials", zh: "读取固定房租、学贷与月均支出" },
+      { en: "Comparing against 6-month income avg", zh: "对照近 6 个月平均现金流" },
+      { en: "Running 24-month cash cushion check", zh: "推演未来 24 个月现金跑道" },
+    ],
+    headline: { en: "Manageable, but leaves a 9% margin", zh: "可以，但月供建议压在 $450 内" }, tone: "note",
+    answer: {
+      en: "Rent takes 31% of your $6,227.85 average monthly income — right near the classic 30% line. Because two of the last six months had zero freelance inflow, keeping fixed housing under $2,000 protects your runway.",
+      zh: "你的现金垫够撑 8.6 个月，但近半年月均净结余为 $530.47 且自由职业收入有波动。若换车月供控制在 $450 以内，并保留至少 6 个月应急垫，现金流会非常稳。",
+    },
+    facts: [
+      { k: { en: "Monthly income avg", zh: "月均收入" }, v: "$6,227.85" },
+      { k: { en: "Monthly savings", zh: "月均净结余" }, v: "$530.47" },
+      { k: { en: "Emergency cushion", zh: "应急现金垫" }, v: "8.6 months" },
+    ],
+  },
 ];
 
 export type Phase = "typing" | "thinking" | "answer" | "hold";
 const TONE = { good: "text-positive", note: "text-brand", warn: "text-warning" };
 const cjk = (s: string) => /[぀-ヿ一-鿿]/.test(s);
 
-export default function AskDemo({ turns = HERO_TURNS, zh = false, className, night = false, onPhase }: {
+export default function AskDemo({ turns = HERO_TURNS, zh = false, className, night = false, onPhase, activeTurn, onTurnChange }: {
   turns?: DemoTurn[]; zh?: boolean; className?: string;
   /** Glass card for the dark Ask stage. */
   night?: boolean;
   /** Lets the stage around the card breathe with it. */
   onPhase?: (p: Phase) => void;
+  /** Optional externally triggered question index (from clickable landing prompt pills). */
+  activeTurn?: { index: number; seq: number } | null;
+  onTurnChange?: (index: number) => void;
 }) {
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<Phase>("typing");
@@ -90,7 +147,7 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className, nig
   const [visible, setVisible] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const l = <T,>(b: { en: T; zh: T }) => (zh ? b.zh : b.en);
-  const turn = turns[i];
+  const turn = turns[i % turns.length];
   const q = l(turn.q);
   const steps = turn.steps.map(l);
   const headline = l(turn.headline);
@@ -100,6 +157,17 @@ export default function AskDemo({ turns = HERO_TURNS, zh = false, className, nig
 
   // Switching language mid-sentence would splice two answers together, so start the run over.
   useEffect(() => { setI(0); setTyped(0); setStep(0); setShown(0); setPhase("typing"); }, [zh]);
+  // External prompt click: immediately jump to the selected question and run its live thinking sequence.
+  useEffect(() => {
+    if (!activeTurn) return;
+    const idx = activeTurn.index % turns.length;
+    setI(idx);
+    setTyped(l(turns[idx].q).length);
+    setStep(0);
+    setShown(0);
+    setPhase("thinking");
+  }, [activeTurn?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onTurnChange?.(i); }, [i, onTurnChange]);
 
   // Only play while on screen.
   useEffect(() => {

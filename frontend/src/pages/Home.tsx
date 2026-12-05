@@ -53,8 +53,8 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
   const body = (
     <div className="space-y-6 sm:space-y-8">
       {d.source.kind === "account" && onRefresh && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"><span className="text-muted-foreground">{zh ? "银行提供的数据可能有延迟。" : "Your bank may report changes with a delay."}</span><Button variant="outline" size="sm" disabled={checkingBanks} onClick={onRefresh}>{checkingBanks ? (zh ? "正在检查…" : "Checking…") : (zh ? "检查银行更新" : "Check for bank updates")}</Button></div>}
-      <CompanionGreeting d={d} safe={safe} planningKnown={planningKnown} zh={zh} onAsk={onAsk} />
       <BankLedger d={d} zh={zh} unknown={unknown} onInstitution={onInstitution} onTransaction={onTransaction} onTab={onTab} />
+      <CompanionGreeting d={d} safe={safe} planningKnown={planningKnown} zh={zh} onAsk={onAsk} />
       <CfoBrief d={d} safe={safe} planningKnown={planningKnown} zh={zh} onTab={onTab} onAsk={onAsk} onOpenSafe={() => setSheet(true)} />
 
       {/* Live 2-column Bento strip: Monthly Pulse + Upcoming 14-day Bills (replaces empty full-width banner) */}
@@ -68,12 +68,12 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
         const nextBills = upcoming.slice(0, 3);
         const billsSum = upcoming.reduce((s, r) => s + Math.abs(r.amount_cents), 0);
         return (
-          <div className="grid gap-5 lg:grid-cols-2">
-            <section aria-labelledby="close-link-title" className="h-full">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
+            <section aria-labelledby="close-link-title" className="h-full min-w-0">
               <button
                 type="button"
                 onClick={() => onTab("money/months")}
-                className="surface press group flex h-full w-full flex-col justify-between gap-4 rounded-[24px] p-5 text-left transition-colors motion-reduce:transition-none duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-6"
+                className="surface press group flex h-full w-full flex-col justify-between gap-4 overflow-hidden rounded-[24px] p-5 text-left transition-colors motion-reduce:transition-none duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raise)] sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -127,8 +127,8 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
               </button>
             </section>
 
-            <section aria-label={zh ? "近期账单" : "Upcoming bills"} className="h-full">
-              <div className="surface flex h-full flex-col justify-between gap-4 rounded-[24px] p-5 sm:p-6">
+            <section aria-label={zh ? "近期账单" : "Upcoming bills"} className="h-full min-w-0">
+              <div className="surface flex h-full flex-col justify-between gap-4 overflow-hidden rounded-[24px] p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="text-[15.5px] font-semibold tracking-[-0.015em]">{zh ? "近期账单" : "Upcoming bills"}</h2>
@@ -155,7 +155,7 @@ export default function Home({ d, safe, onTab, onInstitution, onTransaction, hid
                         <button
                           type="button"
                           onClick={() => (onRecurring ? onRecurring(recurringKey(r)) : onTab("money/bills"))}
-                          className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-[var(--recessed)]/60"
+                          className="flex w-full items-center justify-between gap-3 rounded-xl px-1.5 py-2 text-left transition-colors hover:bg-[var(--recessed)]/60"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <MerchantLogo name={r.merchant} logo={r.logo} size="sm" className="size-7 shrink-0" />

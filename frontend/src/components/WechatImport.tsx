@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, Upload } from "lucide-react";
-import { postJson, type ApiError, type WechatEntry, type WechatImportResult } from "@/api";
+import { AlertTriangle, ArrowRight, CheckCircle2, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { postJson, type ApiError, type Overview, type WechatEntry, type WechatImportResult } from "@/api";
 import { Button } from "@/components/ui/button";
 import { CATEGORY_LABELS, catName, day, money } from "@/format";
 import { useAppLang } from "@/i18n";
@@ -25,26 +25,33 @@ function readDataUrl(file: File): Promise<string> {
   });
 }
 
-export default function WechatImport() {
+export default function WechatImport({ onLoadOverview }: { onLoadOverview?: (o: Overview) => void } = {}) {
   const [lang] = useAppLang();
   const zh = lang === "zh";
   const [busy, setBusy] = useState(false);
+  const [openingLedger, setOpeningLedger] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WechatImportResult | null>(null);
+  const [lastUpload, setLastUpload] = useState<{ provider: "wechat" | "alipay"; dataUrl: string } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const alipayInput = useRef<HTMLInputElement>(null);
 
-  const choose = async (file: File | undefined) => {
+  const choose = async (file: File | undefined, forced?: "wechat" | "alipay") => {
     if (!file) return;
     setError(null);
+    const provider: "wechat" | "alipay" = forced ?? (file.name.toLowerCase().endsWith(".csv") ? "alipay" : "wechat");
     if (file.size > MAX_BYTES) {
-      setError(zh ? "文件超过 4 MB，请从微信导出短一点的时间段。" : "This file is over 4 MB. Export a shorter date range from WeChat.");
+      setError(zh ? "文件超过 4 MB，请导出短一点的时间段。" : "This file is over 4 MB. Export a shorter date range.");
       return;
     }
     setBusy(true);
     try {
       const dataUrl = await readDataUrl(file);
-      const parsed = await postJson<WechatImportResult>("/api/import/wechat", { content_base64: dataUrl });
+      const endpoint = provider === "alipay" ? "/api/import/alipay" : "/api/import/wechat";
+      const parsed = await postJson<WechatImportResult>(endpoint, { content_base64: dataUrl });
       setResult(parsed);
+      setLastUpload({ provider, dataUrl });
     } catch (e) {
       const err = e as ApiError;
       const detail = zh ? err.details_zh?.[0] : err.details?.[0];
@@ -55,37 +62,86 @@ export default function WechatImport() {
     }
   };
 
+  const openFullLedger = async () => {
+    if (!lastUpload || !onLoadOverview || openingLedger) return;
+    setOpeningLedger(true);
+    setError(null);
+    try {
+      const ov = await postJson<Overview>("/api/import/statement-overview", {
+        provider: lastUpload.provider,
+        content_base64: lastUpload.dataUrl,
+      });
+      onLoadOverview(ov);
+    } catch (e) {
+      const err = e as ApiError;
+      setError((zh ? err.message_zh ?? err.message : err.message) ?? (zh ? "载入完整账本失败。" : "Couldn't open in the full ledger."));
+    } finally {
+      setOpeningLedger(false);
+    }
+  };
+
   return (
-    <div className="px-5 py-4">
+    <div
+      className={cn("px-5 py-4 transition-colors", dragging && "bg-[var(--acc)]/[0.06]")}
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) void choose(f);
+      }}
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-muted text-foreground/75"><FileSpreadsheet className="size-[18px]" strokeWidth={1.75} /></span>
           <div className="min-w-0">
-            <p className="text-[15px] font-medium">{zh ? "微信支付账单" : "WeChat Pay bill"}</p>
+            <p className="text-[15px] font-medium">{zh ? "微信支付 & 支付宝账单" : "WeChat Pay & Alipay bills"}</p>
             <p className="mt-0.5 max-w-xl text-[13px] leading-relaxed text-muted-foreground">
               {zh
-                ? "导入微信导出的 .xlsx，按笔数、收支、退款、中性转账和商户分类看一遍。文件只在这次请求里解析，不写入账户或浏览器存储；商户/商品名称可能在服务器上用于自动分类，但不会发送金额、日期或交易单号。"
-                : "Import the .xlsx WeChat exports to check its rows, income, spending, refunds, neutral moves and merchant categories. The file is parsed for this request only and is not stored in your account or browser; merchant/item names may be used for automatic categorization, but amounts, dates and order numbers are not sent."}
+                ? "直接拖入或选择微信（.xlsx）或支付宝（.csv，自动识别 GBK/UTF-8）账单，自动剥离余额宝、还款、提现等中性转账与退款，并支持一键载入完整交互式账本。"
+                : "Drop or choose a WeChat Pay (.xlsx) or Alipay (.csv, auto-detects GBK/UTF-8) bill. Neutral moves, refunds and categories are separated in memory, and you can open it in the full interactive ledger."}
             </p>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden"
             data-testid="wechat-import-input"
-            onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void choose(f); }} />
+            onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void choose(f, "wechat"); }} />
+          <input ref={alipayInput} type="file" accept=".csv,text/csv" className="hidden"
+            data-testid="alipay-import-input"
+            onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void choose(f, "alipay"); }} />
           <Button variant="outline" className="h-10 rounded-full px-4 sm:h-9" disabled={busy} onClick={() => input.current?.click()}>
-            {busy ? <Loader2 className="animate-spin" /> : <Upload />}{zh ? "选择 .xlsx" : "Choose .xlsx"}
+            {busy ? <Loader2 className="animate-spin" /> : <Upload />}{zh ? "微信 .xlsx" : "WeChat .xlsx"}
+          </Button>
+          <Button variant="outline" className="h-10 rounded-full px-4 sm:h-9" disabled={busy} onClick={() => alipayInput.current?.click()}>
+            {busy ? <Loader2 className="animate-spin" /> : <Upload />}{zh ? "支付宝 .csv" : "Alipay .csv"}
           </Button>
         </div>
       </div>
 
       <p className="mt-2 pl-12 text-[12px] leading-relaxed text-muted-foreground">
-        {zh ? "目前是预览，刷新后不会保留；保存到账户需要先定存储位置和删除策略。" : "This is a preview and is not kept after a refresh. Storing it in your account needs a storage and deletion decision first."}
+        {zh ? "文件只在本次内存请求中解析，不落盘、不上传金额给大模型。" : "Parsed in memory only — never written to disk, and amounts are never sent to a language model."}
       </p>
 
       {error && <p role="alert" className="mt-3 pl-12 text-[13px] leading-relaxed text-negative">{error}</p>}
       {busy && <p role="status" className="mt-3 pl-12 text-[13px] text-muted-foreground">{zh ? "正在读取账单…" : "Reading the bill…"}</p>}
-      {result && <Result result={result} zh={zh} />}
+      {result && (
+        <>
+          {onLoadOverview && lastUpload && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--acc)]/25 bg-[var(--acc)]/[0.06] px-4 py-3">
+              <p className="text-[13px] font-medium text-foreground">
+                {zh ? "核对无误？直接把这份账单载入完整交互式账本（查看热力日历、分类统计与 Ask）。" : "Totals look right? Open this bill in the full interactive ledger (heatmap, categories & Ask)."}
+              </p>
+              <Button size="sm" className="h-9 rounded-full px-4" disabled={openingLedger} onClick={openFullLedger} data-testid="open-imported-ledger">
+                {openingLedger ? <Loader2 className="size-3.5 animate-spin" /> : <ArrowRight className="size-3.5" />}
+                {zh ? "载入完整账本" : "Open in full ledger"}
+              </Button>
+            </div>
+          )}
+          <Result result={result} zh={zh} />
+        </>
+      )}
     </div>
   );
 }

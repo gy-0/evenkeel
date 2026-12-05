@@ -7,7 +7,7 @@ import statistics
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import card_offers, cardmoments, clock, logos
+from . import card_offers, cardmoments, clock, logos, perks, yield_offers
 from .cards import recommend as card_recommendations
 from .credit import health as credit_health
 from .explain import day, money as fmt
@@ -231,6 +231,9 @@ def build(accounts: list[dict], txns: list[dict], institutions: list[dict], curr
     # the issuer printed, a gap the household is already paying for. At most two, highest value first.
     result["card_moments"] = cardmoments.moments(result)
     result["review"] = build_review(result, home_txns)
+    essentials_mo = (result.get("review") or {}).get("profile", {}).get("essentials_cents") or 0
+    result["perks"] = perks.match(home_txns, currency, as_of)
+    result["yield_offers"] = yield_offers.recommend(list(all_accts.values()), currency, essentials_monthly_cents=essentials_mo)
     # Each merchant's website and manage link, worked out once here (a table lookup), so opening a transaction shows
     # them at once instead of waiting on a second request. Only merchants with something to show are listed.
     sites: dict[str, dict] = {}

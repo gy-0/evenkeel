@@ -11,7 +11,8 @@ from datetime import date, timedelta
 from html import escape
 
 from . import alerts as alerts_mod
-from .explain import money as fmt
+from .brand import BRAND, SITE
+from .explain import day as fmt_day, money as fmt
 from .money import counts_as_flow, is_income
 
 
@@ -153,7 +154,7 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
                 f"我已经把未来 7 天要扣的 {len(bills)} 笔账单（合计 {_m(bills_total, cur)}）提前划出去了，"
                 f"剩下的 {_m(safe['cents'], cur)} 在 {safe['until']} 前都是真正能安心花的钱。"
             )
-        cfo_signoff = "买大件前拿不准，直接来 Plainsight 问我一句——总比刷完卡再装失忆强。"
+        cfo_signoff = f"买大件前拿不准，直接来 {BRAND} 问我一句——总比刷完卡再装失忆强。"
         cfo_sig = "你的私人 CFO"
     else:
         if interest_ytd > 0:
@@ -192,7 +193,7 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
                 f"I have already set aside {_m(bills_total, cur)} for the {len(bills)} bills arriving in the next "
                 f"seven days, leaving {_m(safe['cents'], cur)} genuinely safe to spend."
             )
-        cfo_signoff = "Thinking about a ‘totally necessary’ purchase? Ask me in Plainsight before you swipe — much cheaper than selective amnesia."
+        cfo_signoff = f"Thinking about a ‘totally necessary’ purchase? Ask me in {BRAND} before you swipe — much cheaper than selective amnesia."
         cfo_sig = "Your Personal CFO"
 
     # Positive win note (also appended to plaintext).
@@ -283,7 +284,7 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
           <p style='margin:0;font-size:14px;line-height:1.65;color:#1e293b'>{escape(card_line)}</p>
         </div>"""
 
-    date_label = today.strftime("%Y年%m月%d日") if zh else today.strftime("%b %d, %Y")
+    date_label = fmt_day(today, zh=zh, year=True)
     safe_caption = f"到 {safe['until']} 前能放心花" if zh else f"Safe to spend until {safe['until']}"
     masthead_sub = "你的一周财务简报 · 私人 CFO 备忘录" if zh else "Weekly Board Memo · Office of your Personal CFO"
 
@@ -293,7 +294,7 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
     <table style='width:100%;border-collapse:collapse;border-bottom:1px solid #0f172a;padding-bottom:12px;margin-bottom:24px'>
       <tr>
         <td style='padding-bottom:12px'>
-          <span style='font-size:15px;font-weight:700;letter-spacing:-0.02em;color:#0f172a'>Plainsight</span>
+          <span style='font-size:15px;font-weight:700;letter-spacing:-0.02em;color:#0f172a'>{escape(BRAND)}</span>
           <span style='display:block;font-size:11.5px;color:#64748b;margin-top:2px'>{masthead_sub}</span>
         </td>
         <td style='text-align:right;vertical-align:top;padding-bottom:12px;font-size:12px;color:#64748b;font-variant-numeric:tabular-nums'>{date_label}</td>
@@ -332,7 +333,7 @@ def render_digest(o: dict, week_start: date, lang: str = "en") -> dict:
     <div style='margin:28px 0 0;padding-top:22px;border-top:1px solid #e5e7eb'>
       <p style='margin:0 0 12px;font-size:14.5px;line-height:1.65;color:#334155'>{escape(cfo_signoff)}</p>
       <p style='margin:0 0 22px;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:15px;color:#0f172a'>— {cfo_sig}</p>
-      <a href='https://plainsight.gaoyuan.work' style='display:inline-block;background:#2f6ae0;color:#f8faff;text-decoration:none;font-size:13.5px;font-weight:600;padding:11px 22px;border-radius:999px'>{'打开完整账本 →' if zh else 'Open your ledger →'}</a>
+      <a href='{SITE}' style='display:inline-block;background:#2f6ae0;color:#f8faff;text-decoration:none;font-size:13.5px;font-weight:600;padding:11px 22px;border-radius:999px'>{'打开完整账本 →' if zh else 'Open your ledger →'}</a>
     </div>
 
     <p style='margin:26px 0 0;padding-top:16px;border-top:1px solid #f1f5f9;font-size:11.5px;line-height:1.6;color:#94a3b8'>{'每一笔数字都由程序根据你的真实银行流水算出，绝不编造。随时可在应用内「设置」调整频率或一键删除所有数据。' if zh else 'Every figure is computed deterministically from your real transactions. Adjust frequency or erase your data anytime in Settings.'}</p>

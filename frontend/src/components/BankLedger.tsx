@@ -1,5 +1,5 @@
 import { bankTotals, coverage, coverageText, hasBalance, txnAmount } from "@/lib/balanceCoverage";
-import { ArrowUpRight, ChevronRight, CreditCard, TrendingUp, Wallet } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, CreditCard, Globe2, TrendingUp, Wallet } from "lucide-react";
 import { useState } from "react";
 import type { Account, Overview } from "@/api";
 import type { Tab } from "@/components/AppShell";
@@ -51,9 +51,20 @@ const dayLabel = (iso: string, today: string, zh: boolean) => {
   return gap === 0 ? (zh ? "今天" : "Today") : gap === 1 ? (zh ? "昨天" : "Yesterday") : day(iso, iso.slice(0, 4) !== today.slice(0, 4));
 };
 
+// Transparent reference FX rates to USD for optional multi-currency consolidated preview.
+// Native per-currency balances remain the exact source of truth; conversion is opt-in and explicitly labeled.
+const FX_TO_USD: Record<string, number> = { USD: 1, CAD: 0.725, CNY: 0.138, EUR: 1.08, GBP: 1.27 };
+function convertCents(cents: number, from: string, to: string): number | null {
+  const f = FX_TO_USD[from.toUpperCase()], t = FX_TO_USD[to.toUpperCase()];
+  return f && t ? Math.round((cents * f) / t) : null;
+}
+
 export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTransaction }: {
   d: Overview; zh: boolean; unknown: boolean; onTab: (tab: Tab) => void; onInstitution: (id: string) => void; onTransaction: (id: string, account: string) => void;
 }) {
+  const [traceOpen, setTraceOpen] = useState(false);
+  const [consolidateFx, setConsolidateFx] = useState(false);
+  const [hoveredBank, setHoveredBank] = useState<string | null>(null);
   const cur = d.currency, csv = d.source.kind === "csv", missing = d.source.missing ?? [];
   const c = coverage(d);
   const banks = d.institutions.filter(i => !i.duplicate);
@@ -114,7 +125,13 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
   const latest = recent[0];
   const latestAcct = latest && (csv && zh ? "导入账户" : latest.account_name?.replace(/\s*••\s*\S+\s*$/, ""));
 
-  const [dollars, centsPart] = (() => { const t = money(net, cur, true), m = /^(.*?)(\.\d\d)$/.exec(t); return m ? [m[1], m[2]] : [t, ""]; })();
+  const secondaryConverted = secondaryCurrencies.reduce((sum, [secCur, secCents]) => {
+    const cVal = convertCents(secCents, secCur, cur);
+    return cVal !== null ? sum + cVal : sum;
+  }, 0);
+  const displayNet = consolidateFx && secondaryCurrencies.length > 0 && typeof net === "number" ? net + secondaryConverted : net;
+  const countedAccounts = d.accounts.filter((a) => a.currency === cur && a.group !== "other" && hasBalance(a));
+  const [dollars, centsPart] = (() => { const t = money(displayNet, cur, true), m = /^(.*?)(\.\d\d)$/.exec(t); return m ? [m[1], m[2]] : [t, ""]; })();
   const [, sign, digits] = /^(\D*)(.*)$/.exec(dollars) ?? ["", "", dollars];
   const basis = c.status === "partial" ? coverageText(c.counted, c.total, zh) : csv ? (zh ? "按导入余额计算" : "From imported balances") : null;
 
@@ -129,8 +146,44 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
         {unknown ? <div className="mt-2"><p className="font-display text-3xl">{zh ? "暂无余额" : "Balances unavailable"}</p>
           <p className="mt-2 text-sm text-muted-foreground">{csv ? (zh ? "导入的 CSV 没有余额，仍可查看交易。" : "Your CSV has no balance. Its transactions are listed below.") : (zh ? "目前没有可计入净资产的余额。" : "No balances count toward net worth yet.")}</p></div> :
         <>
-          <p data-testid="position-amount" className="hero-metric mt-2">{sign && <span className="mr-[0.06em] align-[0.38em] text-[0.5em] text-[var(--ink-2)]">{sign}</span>}<Odometer value={digits} />{centsPart && <small className="text-[0.5em] tracking-[-0.01em] text-[var(--ink-3)]">{centsPart}</small>}</p>
-          {(basis || d.other_currencies?.length) ? <p className="mt-1 text-xs text-muted-foreground">{basis ?? (zh ? "按账户余额计算" : "From account balances")} · {cur}{d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}</p> : null}
+          <div className="mt-2">
+            <button
+              type="button"
+              onClick={() => setTraceOpen((v) => !v)}
+              aria-expanded={traceOpen}
+              data-testid="position-amount"
+              className="hero-metric group inline-flex items-baseline text-left transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              title={zh ? "点击查看由哪些账户逐笔加总而成" : "Click to trace exact account breakdown"}
+            >
+              {sign && <span className="mr-[0.06em] align-[0.38em] text-[0.5em] text-[var(--ink-2)]">{sign}</span>}
+              <Odometer value={digits} />
+              {centsPart && <small className="text-[0.5em] tracking-[-0.01em] text-[var(--ink-3)]">{centsPart}</small>}
+              <ChevronDown className={"ml-2 size-4 shrink-0 self-center text-muted-foreground/60 transition-transform duration-200 group-hover:text-[var(--acc)] " + (traceOpen ? "rotate-180 text-[var(--acc)]" : "")} aria-hidden="true" />
+            </button>
+            {traceOpen && countedAccounts.length > 0 && (
+              <div data-testid="networth-trace" className="mt-3 rounded-2xl border border-border/70 bg-card/90 p-3.5 shadow-[var(--shadow-card)]">
+                <p className="mb-2 flex items-center justify-between text-[11.5px] font-medium text-muted-foreground">
+                  <span>{zh ? `数字溯源 · ${countedAccounts.length} 个账户实时加总` : `Traced directly from ${countedAccounts.length} live accounts`}</span>
+                  <span className="tnum text-foreground">{money(net, cur, true)}</span>
+                </p>
+                <ul className="divide-y divide-border/50 text-[12.5px]">
+                  {countedAccounts.map((a) => {
+                    const isDebt = a.group === "credit" || a.group === "loans";
+                    const signed = isDebt ? -(a.balance_cents ?? 0) : (a.balance_cents ?? 0);
+                    return (
+                      <li key={a.id} className="flex items-center justify-between gap-2 py-1.5">
+                        <span className="truncate text-foreground/85">{a.name}{a.mask ? ` ·•${a.mask}` : ""}</span>
+                        <span className={"tnum shrink-0 font-medium " + (isDebt ? "text-negative" : "text-foreground")}>
+                          {signed >= 0 ? "+" : ""}{money(signed, cur, true)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+          {(basis || d.other_currencies?.length) ? <p className="mt-1 text-xs text-muted-foreground">{basis ?? (zh ? "按账户余额计算" : "From account balances")} · {consolidateFx && secondaryCurrencies.length > 0 ? (zh ? `已按参考汇率折合 ${cur}（仅估算，原币种如下）` : `Consolidated estimate in ${cur} via reference FX`) : `${cur}${d.other_currencies?.length ? (zh ? "，不含其他币种" : " only; other currencies excluded") : ""}`}</p> : null}
           {secondaryCurrencies.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="secondary-currencies">
               {secondaryCurrencies.map(([secCur, secCents]) => (
@@ -140,6 +193,15 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
                   <span>{money(secCents, secCur, true)}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                data-testid="fx-consolidate-toggle"
+                onClick={() => setConsolidateFx((v) => !v)}
+                className={"inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors " + (consolidateFx ? "bg-[var(--acc)] text-white" : "bg-[var(--recessed)] text-foreground/80 hover:bg-[var(--tab-active)] hover:text-[var(--acc)]")}
+              >
+                <Globe2 className="size-3" aria-hidden="true" />
+                {consolidateFx ? (zh ? "分开显示各币种" : "Split currencies") : (zh ? `按参考汇率折合 ${cur}` : `Unify in ${cur}`)}
+              </button>
             </div>
           )}
         </>}
@@ -222,14 +284,24 @@ export default function BankLedger({ d, zh, unknown, onTab, onInstitution, onTra
         })}</ul></li>)}</ul>{!recent.length && <p className="py-4 text-sm text-muted-foreground">{zh ? "暂无交易记录。" : "No transactions yet."}</p>}
       </section>
       <section id="ledger-banks" tabIndex={-1} aria-label={zh ? "金融机构" : "Institutions"} className="surface scroll-mt-16 rounded-[26px] p-5 outline-none sm:p-6 lg:col-span-5" data-testid="home-institutions"><ListHeading title={csv ? (zh ? "导入账户" : "Imported account") : (zh ? "金融机构" : "Institutions")} action={zh ? "所有账户" : "All accounts"} go={() => onTab("money/accounts")} />
-        {held.length > 1 && heldTotal > 0 && <div className="mb-1.5 mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true" data-testid="bank-strip">
-          {held.map(({ i, cents }) => <span key={i.id} className="bank-seg h-full rounded-full" style={{ flexGrow: cents, background: i.color ?? "var(--muted-foreground)" }} />)}</div>}
+        {held.length > 1 && heldTotal > 0 && <div className="mb-1.5 mt-2 flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true" data-testid="bank-strip">
+          {held.map(({ i, cents }) => (
+            <span
+              key={i.id}
+              onMouseEnter={() => setHoveredBank(i.id)}
+              onMouseLeave={() => setHoveredBank(null)}
+              className="bank-seg h-full cursor-pointer rounded-full transition-opacity duration-150"
+              style={{ flexGrow: cents, background: i.color ?? "var(--muted-foreground)", opacity: hoveredBank && hoveredBank !== i.id ? 0.32 : 1 }}
+            />
+          ))}
+        </div>}
         <ul className="divide-y">{banks.map(i => {
           const accounts = d.accounts.filter(a => bankId(a) === i.id);
           const included = accounts.filter(a => a.group !== "other");
           const totals = bankTotals(included);
           const counted = included.filter(hasBalance).length;
-          return <li key={i.id}><button type="button" className={row} onClick={() => i.error ? onTab("privacy") : onInstitution(i.id)}>
+          const isLit = hoveredBank === i.id;
+          return <li key={i.id}><button type="button" onMouseEnter={() => setHoveredBank(i.id)} onMouseLeave={() => setHoveredBank(null)} className={row + (isLit ? " bg-muted/80" : "")} onClick={() => i.error ? onTab("privacy") : onInstitution(i.id)}>
             <MerchantLogo name={bankName(i.name)} logo={i.logo} size="sm"/><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{bankName(i.name)}</span>
               <span className="block text-xs text-muted-foreground">{i.error ? (zh ? "连接不可用" : "Connection unavailable") : zh ? accounts.length + " 个账户" : accounts.length + (accounts.length === 1 ? " account" : " accounts")}{counted < included.length && !csv && ` · ${coverageText(counted,included.length,zh)}`}{i.stale && (zh ? " · 上次余额" : " · Last known")}{i.synced_at ? ` · ${zh ? "同步于" : "Synced"} ${new Date(i.synced_at * 1000).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "short", day: "numeric" })}` : ""}</span></span>
             <span className="text-right">{!(csv && !d.source.balance_known) && totals.size > 0 && !i.error ? [...totals].map(([currency, cents]) => <span className="block" key={currency}><span className="tnum font-medium">{money(cents,currency,true)}</span><small className="block text-xs text-muted-foreground">{currency}{zh ? " 净额" : " net"}</small></span>) : <span aria-label={zh ? "暂无余额" : "Balance unavailable"}>—</span>}</span>

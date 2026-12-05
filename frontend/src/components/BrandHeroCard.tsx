@@ -37,6 +37,8 @@ export default function BrandHeroCard({ lang }: { lang: Lang }) {
   const ref = useRef<HTMLDivElement>(null);
   const [go, setGo] = useState(false);
   const [summed, setSummed] = useState(false);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const totalAbs = ROWS.reduce((s, r) => s + Math.abs(r.cents), 0);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -70,29 +72,41 @@ export default function BrandHeroCard({ lang }: { lang: Lang }) {
             </div>
           </div>
 
-          {/* Each bank keeps its colour in the bar: many sources, one balance. */}
-          <div className="mt-4 flex h-1.5 gap-[3px] overflow-hidden rounded-full bg-white/[0.06]" aria-hidden="true">
+          {/* Each bank keeps its colour in the bar: many sources, one balance. Hovering syncs bar & account row. */}
+          <div className="mt-4 flex h-2 gap-[3px] overflow-hidden rounded-full bg-white/[0.06]" aria-hidden="true">
             {ROWS.map((r, i) => (
-              <motion.span key={i} className="h-full rounded-full" style={{ background: r.tint, flexGrow: Math.abs(r.cents) }}
-                initial={{ scaleX: 0, opacity: 0 }} animate={go ? { scaleX: 1, opacity: r.cents < 0 ? 0.55 : 0.95 } : {}}
-                transition={{ duration: 0.7, ease: EASE_OUT, delay: 0.25 + i * 0.11 }} />
+              <motion.span key={i}
+                onMouseEnter={() => setHoveredIdx(i)}
+                onMouseLeave={() => setHoveredIdx(null)}
+                className="h-full cursor-pointer rounded-full transition-opacity duration-150"
+                style={{ background: r.tint, flexGrow: Math.abs(r.cents) }}
+                initial={{ scaleX: 0, opacity: 0 }}
+                animate={go ? { scaleX: 1, opacity: hoveredIdx !== null && hoveredIdx !== i ? 0.25 : r.cents < 0 ? 0.65 : 1 } : {}}
+                transition={{ duration: 0.55, ease: EASE_OUT, delay: hoveredIdx === null ? 0.25 + i * 0.11 : 0 }} />
             ))}
           </div>
 
           <ul className="mt-4 divide-y divide-white/[0.08]">
-            {ROWS.map((r, i) => (
-              <motion.li key={r.name.en} className="flex items-center gap-3 py-2.5"
-                initial={{ opacity: 0, y: 8 }}
-                animate={go ? { opacity: 1, y: 0 } : {}}
-                transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.08 + i * 0.08 }}>
-                <MerchantLogo name={r.bank} logo={`/api/logo/${r.domain}`} size="sm" className="ring-1 ring-white/15" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] font-medium text-white/95">{r.name[lang]}</span>
-                  <span className="block text-[11.5px] text-white/55">{r.bank} · {r.kind[lang]}</span>
-                </span>
-                <span className={cn("tnum text-[13.5px] font-medium", r.cents < 0 ? "text-white/65" : "text-white/95")}>{usd(r.cents)}</span>
-              </motion.li>
-            ))}
+            {ROWS.map((r, i) => {
+              const lit = hoveredIdx === i;
+              const pct = Math.max(1, Math.round((Math.abs(r.cents) / totalAbs) * 100));
+              return (
+                <motion.li key={r.name.en}
+                  onMouseEnter={() => setHoveredIdx(i)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  className={cn("flex items-center gap-3 rounded-xl px-2 -mx-2 py-2.5 transition-colors duration-150", lit && "bg-white/[0.08]")}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={go ? { opacity: hoveredIdx !== null && !lit ? 0.62 : 1, y: 0 } : {}}
+                  transition={{ duration: 0.45, ease: EASE_OUT, delay: hoveredIdx === null ? 0.08 + i * 0.08 : 0 }}>
+                  <MerchantLogo name={r.bank} logo={`/api/logo/${r.domain}`} size="sm" className="ring-1 ring-white/15" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13.5px] font-medium text-white/95">{r.name[lang]}</span>
+                    <span className="block text-[11.5px] text-white/55">{r.bank} · {r.kind[lang]}{lit ? ` · ${pct}%` : ""}</span>
+                  </span>
+                  <span className={cn("tnum text-[13.5px] font-medium", r.cents < 0 ? "text-white/65" : "text-white/95")}>{usd(r.cents)}</span>
+                </motion.li>
+              );
+            })}
           </ul>
         </div>
       </div>

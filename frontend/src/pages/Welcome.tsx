@@ -77,7 +77,10 @@ export default function Welcome(p: {
 
   // The Ask stage's light follows the demo: bright while it thinks, calm once the answer is read.
   const [askEnergy, setAskEnergy] = useState(0.15);
+  const [askActiveIdx, setAskActiveIdx] = useState(0);
+  const [askPick, setAskPick] = useState<{ index: number; seq: number } | null>(null);
   const onAskPhase = useCallback((ph: Phase) => setAskEnergy(ph === "thinking" ? 1 : ph === "answer" ? 0.55 : 0.15), []);
+  const pickAskPrompt = (index: number) => setAskPick((prev) => ({ index, seq: (prev?.seq ?? 0) + 1 }));
 
   const hero = zh
     ? {
@@ -232,13 +235,32 @@ export default function Welcome(p: {
                   ? "这段对话来自 Maya 演示家庭的同一份账本，答案是算出来的，不是写好的宣传语。"
                   : "The conversation here comes from the Maya demo household's own ledger. The answers are calculated, not campaign copy."}
               </p>
-              <div className="mt-8 flex flex-wrap gap-2">
-                {(zh ? ["这个月还能出去吃几顿？", "先还卡还是先存钱？", "能换车吗？"] : ["Can I take a week off?", "Pay the card or save first?", "Is my rent too high?"]).map((s) => (
-                  <span key={s} className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[13px] text-white/75 backdrop-blur">{s}</span>
-                ))}
+              <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label={zh ? "点击试问演示问题" : "Try asking an example question"}>
+                {(zh
+                  ? [[3, "这个月还能出去吃几顿？"], [4, "先还卡还是先存钱？"], [5, "能换车吗？"]] as const
+                  : [[3, "Can I take a week off?"], [4, "Pay the card or save first?"], [5, "Is my rent too high?"]] as const
+                ).map(([idx, s]) => {
+                  const active = askActiveIdx === idx;
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      data-testid={`ask-demo-pill-${idx}`}
+                      onClick={() => pickAskPrompt(idx)}
+                      className={cn(
+                        "press cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] backdrop-blur transition-colors",
+                        active
+                          ? "border-white/45 bg-white/20 font-medium text-white"
+                          : "border-white/15 bg-white/[0.06] text-white/80 hover:border-white/35 hover:bg-white/[0.14] hover:text-white",
+                      )}
+                    >
+                      {s}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <AskDemo zh={zh} night onPhase={onAskPhase} className="mx-auto w-full max-w-[560px]" />
+            <AskDemo zh={zh} night onPhase={onAskPhase} activeTurn={askPick} onTurnChange={setAskActiveIdx} className="mx-auto w-full max-w-[560px]" />
           </div>
         </section>
 
@@ -308,7 +330,7 @@ export default function Welcome(p: {
         </div>
 
         {/* Security & Trust: single-layer containment (no card-inside-card) */}
-        <section id="security" className="scroll-mt-16 py-12 sm:py-16">
+        <section id="security" className="scroll-mt-16 py-10 sm:py-12">
           <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
             <div className="grid items-start gap-10 lg:grid-cols-[0.95fr_1.25fr] lg:gap-14">
               <div className="surface rounded-[26px] p-6 sm:p-8">
@@ -342,7 +364,7 @@ export default function Welcome(p: {
         </section>
 
         {/* Pricing: clean editorial scale, zero eyebrow pills */}
-        <section id="pricing" className="scroll-mt-16 border-t border-border/70 py-12 sm:py-16">
+        <section id="pricing" className="scroll-mt-16 border-t border-border/70 py-10 sm:py-12">
           <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
             <div className="grid gap-8 lg:grid-cols-[0.65fr_2fr] lg:gap-12">
               <div>
@@ -350,7 +372,15 @@ export default function Welcome(p: {
                 <p className="mt-3 max-w-xl text-muted-foreground">{c.pricing.p}</p>
                 <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground" data-testid="pricing-note">{plusLive ? c.pricing.cancel : c.pricing.soonNote}</p>
               </div>
-              <div className="space-y-6">
+              <div className="space-y-4">
+                <div className="surface flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[20px] px-5 py-3.5" data-testid="pricing-roi-strip">
+                  <p className="text-[13.5px] font-medium text-foreground">
+                    {zh ? "跨行总账 · 微信/支付宝导入 · 高息现金与商户折扣 · 年度报税包" : "Multi-bank ledger · WeChat & Alipay · Yield & merchant perks · Tax pack"}
+                  </p>
+                  <span className="tnum shrink-0 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    {zh ? "Maya 演示账本年均多省 $1,200+" : "$1,200+/yr uncovered on Maya’s ledger"}
+                  </span>
+                </div>
                 <div className="grid gap-5 md:grid-cols-2">
                   {[c.pricing.free, c.pricing.plus].map((plan, k) => {
                     const hi = k === 1;
@@ -386,7 +416,7 @@ export default function Welcome(p: {
         </section>
 
         {/* FAQ: Clean Floating Editorial Accordion */}
-        <section id="faq" className="scroll-mt-16 py-12 sm:py-16">
+        <section id="faq" className="scroll-mt-16 py-10 sm:py-12">
           <div className="mx-auto grid max-w-[1240px] gap-6 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.65fr] lg:gap-12">
             <h2 className={cn("font-display type-section", zh && "font-semibold")}>{c.faq.h}</h2>
             <div className="surface divide-y divide-border overflow-hidden rounded-[26px]">

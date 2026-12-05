@@ -9,6 +9,8 @@ import ActionPlanCard from "@/components/ActionPlanCard";
 import CardMoments from "@/components/CardMoments";
 import CardPicks from "@/components/CardPicks";
 import CreditHealth from "@/components/CreditHealth";
+import TaxPackPanel from "@/components/TaxPackPanel";
+import WealthOffersHub from "@/components/WealthOffersHub";
 import { PLAN_VIEWS, PageHeader, PageHeaderOverride, SubNav, type PlanView, type Tab } from "@/components/AppShell";
 import { LifeSandbox } from "@/pages/Planner";
 import Goals from "@/components/Goals";
@@ -92,10 +94,11 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
             <ActionPlanCard d={d} onTab={onTab} onAsk={onAsk} onRecurring={onRecurring} onCategory={onCategory} />
             {!d.review?.actions?.items.length && <p className="mb-8 text-sm text-muted-foreground">{zh ? "暂时没有值得做的调整。" : "No moves worth making right now."}</p>}
           </>)}
-          {panel("cards", <>
+          {panel("cards", <div className="space-y-10">
             <CardMoments d={d} zh={zh} />
             <CardPicks d={d} zh={zh} cardProfile={cardProfile} profileKey={profileKey} onCardProfile={onCardProfile} />
-          </>)}
+            <WealthOffersHub d={d} zh={zh} />
+          </div>)}
           </PanePanel>
         </>
       )}
@@ -129,12 +132,15 @@ export default function Plan({ pane: asked, onPane, d, safe, settings, onSetting
               description: zh ? "闲在支票账户里的钱放到哪里更值，先还哪笔债最省利息。" : "Where idle checking cash earns more, and which debt to pay first to save the most interest." }}>
               {planner}
             </PageHeaderOverride.Provider>)}
-          {panel("assumptions", <div>
-            <h2 className="mb-1 type-h2">{zh ? "你的假设" : "Your assumptions"}</h2>
-            <p className="mb-6 max-w-xl text-sm leading-6 text-muted-foreground">
-              {zh ? "安全垫和自雇税是所有计算的基线。这里改了，“今天”的数字和沙盘模拟都会跟着变。" : "The cushion and self-employment tax are the baseline for every simulation here. Change them and Today changes too."}
-            </p>
-            <CushionTaxes d={d} safe={safe} settings={settings} onSettings={onSettings} zh={zh} />
+          {panel("assumptions", <div className="space-y-10">
+            <div>
+              <h2 className="mb-1 type-h2">{zh ? "你的假设" : "Your assumptions"}</h2>
+              <p className="mb-6 max-w-xl text-sm leading-6 text-muted-foreground">
+                {zh ? "安全垫和自雇税是所有计算的基线。这里改了，“今天”的数字和沙盘模拟都会跟着变。" : "The cushion and self-employment tax are the baseline for every simulation here. Change them and Today changes too."}
+              </p>
+              <CushionTaxes d={d} safe={safe} settings={settings} onSettings={onSettings} zh={zh} />
+            </div>
+            <TaxPackPanel d={d} zh={zh} onAsk={onAsk} />
           </div>)}
           </PanePanel>
         </>

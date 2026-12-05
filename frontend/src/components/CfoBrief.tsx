@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import confetti from "canvas-confetti";
-import { ArrowRight, Check, Scissors, ShieldCheck, Trash2, TrendingUp, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Gift, Landmark, Scissors, ShieldCheck, Trash2, TrendingUp, X, Zap } from "lucide-react";
 import { postJson, type Overview, type SafeToSpend, type SavingsEntry } from "@/api";
+import { BRAND } from "@/brand";
+import MerchantLogo from "@/components/MerchantLogo";
 import { Odometer } from "@/components/motion";
 import { RulerSlider } from "@/components/RulerSlider";
 import { type Tab } from "@/components/AppShell";
@@ -10,7 +12,7 @@ import { money } from "@/format";
 import { cn } from "@/lib/utils";
 
 const LOCAL_SAVINGS_KEY = "plainsight.savings_log.v1";
-type CfoMode = "overview" | "spend" | "cut";
+type CfoMode = "overview" | "earn" | "spend" | "cut";
 
 function loadLocalSavings(): SavingsEntry[] {
   try {
@@ -50,9 +52,11 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
   const cur = d.currency;
   const prof = d.review?.profile;
   const leaksYearly = d.review?.leaks?.total_yearly_cents ?? 0;
-  const idleYearly = d.review?.optimize?.idle_cash?.missed_yearly_cents ?? 0;
+  const idleYearly = Math.max(d.review?.optimize?.idle_cash?.missed_yearly_cents ?? 0, d.yield_offers?.best_extra_yearly_cents ?? 0);
   const cardYearly = d.card_picks?.bt_pick?.savings_cents ?? d.card_picks?.foregone_annual_cents ?? 0;
-  const totalOpportunityCents = leaksYearly + idleYearly + cardYearly;
+  const perksYearly = d.perks?.total_yearly_savings_cents ?? 0;
+  const totalOpportunityCents = leaksYearly + idleYearly + cardYearly + perksYearly;
+  const hasEarnOffers = (d.perks?.items?.length ?? 0) > 0 || (d.yield_offers?.offers?.length ?? 0) > 0 || cardYearly > 0;
 
   const isMember = Boolean(d.member);
   const [savingsLog, setSavingsLog] = useState<SavingsEntry[]>(() =>
@@ -200,6 +204,7 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
 
   const modes: { id: CfoMode; label: string; show: boolean; testId: string }[] = [
     { id: "overview", label: zh ? "概览" : "Overview", show: true, testId: "cfo-tab-overview" },
+    { id: "earn", label: zh ? "赚与省" : "Earn & save", show: hasEarnOffers, testId: "cfo-tab-earn" },
     { id: "spend", label: zh ? "花前测算" : "Spend check", show: planningKnown && Boolean(safe), testId: "cfo-tab-spend" },
     { id: "cut", label: zh ? "砍订阅" : "Cut subs", show: subs.length > 0, testId: "cfo-cut-toggle" },
   ];
@@ -303,13 +308,13 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
 
                 <button
                   type="button"
-                  onClick={() => (verifiedSavedCents > 0 ? setShowLedger((v) => !v) : onTab("plan/now"))}
+                  onClick={() => (verifiedSavedCents > 0 ? setShowLedger((v) => !v) : hasEarnOffers ? setMode("earn") : onTab("plan/now"))}
                   className="group relative overflow-hidden rounded-2xl border border-[var(--acc)]/20 bg-gradient-to-b from-[var(--acc)]/[0.06] to-transparent px-4 py-4 text-left transition-colors motion-reduce:transition-none hover:border-[var(--acc)]/40"
                 >
                   <dt className="flex items-center justify-between text-[12px] font-medium text-[var(--acc)]">
                     <span className="inline-flex items-center gap-1.5">
                       <TrendingUp className="size-3.5" aria-hidden="true" />
-                      {verifiedSavedCents > 0 ? (zh ? "已锁定省钱" : "Verified saved") : (zh ? "年度可省空间" : "Annual upside")}
+                      {verifiedSavedCents > 0 ? (zh ? "已锁定省钱" : "Verified saved") : (zh ? "年度可赚与省" : "Annual upside")}
                     </span>
                     <ArrowRight className="size-3.5 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden="true" />
                   </dt>
@@ -320,7 +325,7 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
                   <p className="mt-1.5 text-[11.5px] text-muted-foreground">
                     {verifiedSavedCents > 0
                       ? (zh ? "点击查看省钱明细" : "View savings ledger")
-                      : (zh ? "订阅 · 闲钱 · 省息卡" : "Leaks · idle cash · cards")}
+                      : (zh ? "生息 · 返现卡 · 礼品卡 · 订阅" : "Yield · cards · perks · leaks")}
                   </p>
                 </button>
 
@@ -402,6 +407,112 @@ export default function CfoBrief({ d, safe, planningKnown, zh, onTab, onAsk, onO
                   ))}
                 </div>
               )}
+            </motion.div>
+          )}
+
+          {mode === "earn" && hasEarnOffers && (
+            <motion.div
+              key="earn"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16 }}
+              className="space-y-4"
+              data-testid="cfo-earn-panel"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[13px] text-muted-foreground">
+                  {zh
+                    ? `基于你真实余额与过去 12 个月流水，找到每年约 ${money(totalOpportunityCents, cur)} 的增量收益与省钱机会。`
+                    : `Found ${money(totalOpportunityCents, cur)}/yr in real yield, card rewards and merchant perks from your ledger.`}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onTab("plan/now#cards")}
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--acc)] hover:underline"
+                >
+                  {zh ? "查看全部合作方案" : "Open full wealth hub"}
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                {d.yield_offers?.offers?.[0] && (() => {
+                  const topYield = d.yield_offers.offers[0];
+                  return (
+                    <div className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <MerchantLogo name={topYield.provider} logo={topYield.logo} size="sm" />
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              <Landmark className="size-3" aria-hidden="true" />
+                              {zh ? "高息闲钱升级" : "Idle cash yield"}
+                            </p>
+                            <p className="truncate text-[14px] font-semibold text-foreground">{zh ? topYield.name_zh : topYield.name}</p>
+                          </div>
+                        </div>
+                        <span className="tnum shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          {topYield.apy_pct.toFixed(2)}% APY
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="tnum text-[16px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          {topYield.extra_yearly_cents > 0 ? `+${money(topYield.extra_yearly_cents, cur)}${zh ? "/年" : "/yr"}` : (zh ? "零月费高息" : "$0 monthly fee")}
+                        </span>
+                        <a
+                          href={`/api/offers/go/${topYield.id}?surface=cfo_earn`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="press inline-flex h-8 items-center gap-1 rounded-full bg-foreground px-3.5 text-[12px] font-medium text-background hover:bg-foreground/90"
+                        >
+                          {zh ? "去开户生息" : "Earn yield"}
+                          <ArrowUpRight className="size-3" aria-hidden="true" />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {(d.perks?.items?.length ?? 0) > 0 && (
+                  <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--acc)]/20 bg-[var(--acc)]/[0.04] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--acc)]">
+                        <Gift className="size-3.5" aria-hidden="true" />
+                        {zh ? "常消费商户折扣卡" : "Matched merchant perks"}
+                      </p>
+                      <span className="tnum text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        +{money(perksYearly, cur)}{zh ? "/年" : "/yr"}
+                      </span>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {d.perks!.items.slice(0, 2).map((pk) => (
+                        <li key={pk.id} className="flex items-center justify-between gap-2 text-[13px]">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <MerchantLogo name={pk.merchant} logo={pk.logo} size="sm" className="size-5" />
+                            <span className="truncate font-medium text-foreground">{zh ? pk.merchant_zh : pk.merchant}</span>
+                            <span className="tnum rounded-full bg-[var(--tab-active)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--acc)]">−{pk.discount_pct}%</span>
+                          </span>
+                          <a
+                            href={`/api/perks/go/${pk.id}?surface=cfo_earn`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="tnum shrink-0 font-semibold text-[var(--acc)] hover:underline"
+                          >
+                            +{money(pk.yearly_savings_cents, cur)} →
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[11.5px] text-muted-foreground">
+                {zh
+                  ? `合作方案按用户净收益与商业合作综合排序；点击会跳转至机构官网，${BRAND} 可能获得合作分成，绝不向你额外收费。`
+                  : `Partner offers weigh user value alongside commercial commission; links open on the partner’s site and ${BRAND} may earn a referral fee at no cost to you.`}
+              </p>
             </motion.div>
           )}
 

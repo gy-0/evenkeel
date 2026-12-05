@@ -1,7 +1,7 @@
 """HTTP API and static frontend. Stateless: nothing a user uploads is stored."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 import base64
 import csv
 import io
@@ -24,8 +24,8 @@ from pydantic import BaseModel, Field
 
 import uuid
 
-from . import ai, alerts, cards, config, clock, digest, enrich, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, store, synthetic, vault
-from . import wechatimport
+from . import ai, alerts, cards, config, clock, digest, enrich, perks, plan, ask, csvimport, logos, evals, households, merchants, money, plaid, service, store, synthetic, vault, yield_offers
+from . import alipayimport, ledger, taxpack, wechatimport
 
 log = logging.getLogger("plainsight")
 # The interactive API docs describe every route, so a consumer deployment keeps them off: FastAPI's own docs routes
@@ -139,7 +139,6 @@ def bank_logo(institution_id: str):
 
 @app.get("/api/digest-preview")
 def demo_digest_preview(request: Request, demo: str = "maya", lang: str = "en"):
-    from datetime import date, timedelta
     o = build_overview(OverviewRequest(source="demo", persona_id=demo))
     if isinstance(o, JSONResponse):
         return o
@@ -481,6 +480,34 @@ def card_go(card_id: str, request: Request, surface: str = ""):
                             headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
+@app.get("/api/perks/go/{perk_id}")
+def perk_go(perk_id: str, request: Request, surface: str = ""):
+    """Record a merchant perk click and redirect to the curated partner destination."""
+    perk = perks.perk_by_id(perk_id)
+    if not perk:
+        return error(404, "not_found", "Unknown perk.")
+    token = secrets.token_urlsafe(9)[:12]
+    sess = _auth.current_user(request)
+    store.referral_record(token, sess["id"] if sess else None, f"perk:{perk_id}", surface, clock.server_today().isoformat())
+    _count_funnel(request, "perk_clicked")
+    return RedirectResponse(perk["url"], status_code=302,
+                            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@app.get("/api/offers/go/{offer_id}")
+def yield_offer_go(offer_id: str, request: Request, surface: str = ""):
+    """Record a high-yield cash or FX partner click and redirect to the curated destination."""
+    offer = yield_offers.offer_by_id(offer_id)
+    if not offer:
+        return error(404, "not_found", "Unknown offer.")
+    token = secrets.token_urlsafe(9)[:12]
+    sess = _auth.current_user(request)
+    store.referral_record(token, sess["id"] if sess else None, f"yield:{offer_id}", surface, clock.server_today().isoformat())
+    _count_funnel(request, "yield_offer_clicked")
+    return RedirectResponse(offer["url"], status_code=302,
+                            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
 @app.get("/api/cards/versus/{a}/{b}")
 def versus_validate(a: str, b: str):
     """Whether two cards are a curated fight. The detail terms stay unconditional — they're public facts —
@@ -734,26 +761,120 @@ def build_overview(req: OverviewRequest, limit_key: str = "anon") -> dict | JSON
         return error(422, "csv_invalid", str(exc), exc.details, zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
 
 
-@app.post("/api/import/wechat")
-def import_wechat(req: WechatImportRequest, request: Request):
-    """Parse one WeChat Pay bill in memory. The response carries normalized rows and the file's own checks only."""
+def _decode_bill_upload(content_base64: str, request: Request, code: str, msg_en: str, msg_zh: str) -> bytes | JSONResponse:
     if not WECHAT_IMPORT_LIMIT.allow(client_ip(request)):
         return error(429, "rate_limited", "Too many imports for now. Try again in an hour.",
                      zh={"message_zh": "导入太频繁了，请一小时后再试。"})
-    text = re.sub(r"\s+", "", req.content_base64 or "")
+    text = re.sub(r"\s+", "", content_base64 or "")
     if text.startswith("data:"):
         text = text.split(",", 1)[1] if "," in text else ""
     try:
-        data = base64.b64decode(text, validate=True)
+        return base64.b64decode(text, validate=True)
     except (ValueError, TypeError):
-        return error(422, "wechat_invalid", "That file couldn't be read. Upload the .xlsx file WeChat sent you.",
-                     zh={"message_zh": "这个文件读不出来。请上传微信导出的 .xlsx 文件。"})
+        return error(422, code, msg_en, zh={"message_zh": msg_zh})
+
+
+@app.post("/api/import/wechat")
+def import_wechat(req: WechatImportRequest, request: Request):
+    """Parse one WeChat Pay bill in memory. The response carries normalized rows and the file's own checks only."""
+    data = _decode_bill_upload(
+        req.content_base64, request, "wechat_invalid",
+        "That file couldn't be read. Upload the .xlsx file WeChat sent you.",
+        "这个文件读不出来。请上传微信导出的 .xlsx 文件。",
+    )
+    if isinstance(data, JSONResponse):
+        return data
     try:
         statement = wechatimport.parse(data, seen_ids={i[:64] for i in req.existing_ids if i})
     except wechatimport.WechatImportError as exc:
         return error(422, "wechat_invalid", str(exc), exc.details,
                      zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
     return statement.to_dict()
+
+
+@app.post("/api/import/alipay")
+def import_alipay(req: WechatImportRequest, request: Request):
+    """Parse one Alipay CSV bill in memory (UTF-8 or GB18030/GBK). Never stored on disk."""
+    data = _decode_bill_upload(
+        req.content_base64, request, "alipay_invalid",
+        "That file couldn't be read. Upload the .csv file Alipay exported.",
+        "这个文件读不出来。请上传支付宝导出的 .csv 文件。",
+    )
+    if isinstance(data, JSONResponse):
+        return data
+    try:
+        statement = alipayimport.parse(data, seen_ids={i[:64] for i in req.existing_ids if i})
+    except alipayimport.AlipayImportError as exc:
+        return error(422, "alipay_invalid", str(exc), exc.details,
+                     zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
+    _count_funnel(request, "alipay_imported")
+    return statement.to_dict()
+
+
+class StatementOverviewRequest(BaseModel):
+    provider: str = Field(pattern="^(wechat|alipay)$")
+    content_base64: str = Field(min_length=1, max_length=6_000_000)
+
+
+@app.post("/api/import/statement-overview")
+def import_statement_overview(req: StatementOverviewRequest, request: Request):
+    """Parse a WeChat (.xlsx) or Alipay (.csv) bill directly into a full interactive CNY Overview."""
+    data = _decode_bill_upload(
+        req.content_base64, request, "import_invalid",
+        "That file couldn't be read.",
+        "这个文件读不出来。",
+    )
+    if isinstance(data, JSONResponse):
+        return data
+    try:
+        stmt = alipayimport.parse(data) if req.provider == "alipay" else wechatimport.parse(data)
+    except (alipayimport.AlipayImportError, wechatimport.WechatImportError) as exc:
+        return error(422, "import_invalid", str(exc), exc.details,
+                     zh={"message_zh": exc.message_zh, "details_zh": exc.details_zh})
+    accts, txns, insts = ledger.statement_to_overview_inputs(stmt)
+    as_of = stmt.period_end or clock.today()
+    o = overview.build(accts, txns, insts, stmt.currency, as_of)
+    o["source"] = {
+        "kind": "csv",
+        "label": "Alipay bill" if req.provider == "alipay" else "WeChat Pay bill",
+        "balance_known": False,
+        "notes": stmt.notes,
+        "notes_zh": stmt.notes_zh,
+    }
+    o["goals"] = []
+    o["attention"] = []
+    return o
+
+
+class TaxPackRequest(BaseModel):
+    source: str = "demo"
+    persona_id: str | None = "maya"
+    csv_text: str | None = None
+    year: int | None = None
+
+
+@app.post("/api/tax-pack")
+def demo_tax_pack(req: TaxPackRequest, request: Request):
+    """Build the deterministic Year-End Tax & Deduction Pack for a demo or CSV ledger."""
+    o = build_overview(OverviewRequest(source=req.source, persona_id=req.persona_id or "maya", csv_text=req.csv_text))
+    if isinstance(o, JSONResponse):
+        return o
+    _count_funnel(request, "tax_pack_viewed")
+    return taxpack.build(o, year=req.year)
+
+
+@app.post("/api/tax-pack/csv")
+def demo_tax_pack_csv(req: TaxPackRequest):
+    """Download the CPA-ready Year-End Tax & Deduction CSV for a demo or CSV ledger."""
+    o = build_overview(OverviewRequest(source=req.source, persona_id=req.persona_id or "maya", csv_text=req.csv_text))
+    if isinstance(o, JSONResponse):
+        return o
+    pack = taxpack.build(o, year=req.year)
+    return PlainTextResponse(
+        taxpack.to_csv(pack),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=tax-pack-{pack['year']}.csv", "Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/merchant")

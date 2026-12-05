@@ -2,7 +2,7 @@ import { txnAmount, txnCurrency } from "@/lib/balanceCoverage";
 import { DrawerContent } from "@/components/ui/drawer";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ChevronDown, Flag, Globe, Phone, Search, Sparkles, SquarePen, TrendingUp } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Flag, Gift, Globe, Phone, Search, Sparkles, SquarePen, TrendingUp } from "lucide-react";
 import { getJson, type Overview, type Txn } from "@/api";
 import AccountBadge from "./AccountBadge";
 import MerchantLogo from "./MerchantLogo";
@@ -137,8 +137,44 @@ export default function TxnSheet({ t, d, reviewAction, onClose, onEdit, onRule, 
     </div>
   );
 
+  const matchedPerk = useMemo(() => {
+    if (!t || t.amount_cents >= 0 || !d.perks?.items?.length) return null;
+    const byId = d.perks.items.find((p) => p.txn_ids.includes(t.id));
+    if (byId) return byId;
+    const label = (t.merchant || t.name || "").toLowerCase();
+    return d.perks.items.find((p) => label.includes(p.merchant.toLowerCase().split(" ")[0])) ?? null;
+  }, [t, d.perks]);
+
   const innerSections = t && (
             <div className="space-y-4 px-6 pb-6 sm:px-7">
+              {/* Contextual merchant gift-card savings matched to real 12-month spend */}
+              {matchedPerk && cur && (
+                <section data-testid="txn-perk-card" className="rounded-2xl border border-[var(--acc)]/20 bg-[var(--acc)]/[0.05] px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--acc)]">
+                        <Gift className="size-3.5" aria-hidden="true" />
+                        {L(`Partner gift card · Save ${matchedPerk.discount_pct}%`, `合作礼品卡 · 立省 ${matchedPerk.discount_pct}%`)}
+                      </p>
+                      <p className="mt-1 text-[13px] leading-snug text-foreground">
+                        {zh
+                          ? `过去一年你在 ${matchedPerk.merchant_zh} 花了 ${money(matchedPerk.spend_12m_cents, cur)}，用合作礼品卡一年约省 ${money(matchedPerk.yearly_savings_cents, cur)}。`
+                          : `You spent ${money(matchedPerk.spend_12m_cents, cur)} at ${matchedPerk.merchant} in the last 12 months — save ~${money(matchedPerk.yearly_savings_cents, cur)}/yr.`}
+                      </p>
+                    </div>
+                    <a
+                      href={`/api/perks/go/${matchedPerk.id}?surface=txn_sheet`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[var(--acc)] px-3 text-[12px] font-semibold text-white hover:opacity-95"
+                    >
+                      {L("Save", "去省钱")}
+                      <ArrowUpRight className="size-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                </section>
+              )}
+
               {/* The subscription, and the one link that manages it */}
               {rec && (
                 <section className="recessed px-4 py-4">

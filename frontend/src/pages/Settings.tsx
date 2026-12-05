@@ -21,10 +21,11 @@ const ICON_BTN = "size-10 rounded-full text-muted-foreground hover:text-foregrou
 const SEG_TRACK = "gap-0.5 rounded-full bg-muted p-1";
 const SEG_ITEM = "h-10 rounded-full px-3.5 text-[13px] text-muted-foreground hover:bg-transparent data-[state=on]:text-foreground dark:data-[state=on]:bg-foreground/10! sm:h-8";
 
-export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck, onPlanner, memory, onForgetMemory, onEditMemory }: {
+export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, onPrefs, setError, onPrivacy, onPaycheck, onPlanner, memory, onForgetMemory, onEditMemory, onLoadOverview }: {
   d: Overview; member?: import("@/api").Member | null; onSignUp: () => void; onSignOut: () => void; onDeleted: (plaidUnconfirmed: string[]) => void;
   onPrefs: (body: Record<string, unknown>) => Promise<void>; setError: (e: ApiError | null) => void; onPrivacy?: () => void; onPaycheck?: () => void; onPlanner?: () => void;
   memory?: import("@/api").MemoryFact[]; onForgetMemory?: (id: string) => void; onEditMemory?: (id: string, text: string) => void;
+  onLoadOverview?: (o: Overview) => void;
 }) {
   const m = d.member ?? null;
   // The session member carries no limits; it proves identity when the overview is a demo's. Rich rows degrade to nothing.
@@ -164,10 +165,10 @@ export default function Settings({ d, member, onSignUp, onSignOut, onDeleted, on
         )}
 
         <Group
-          title={zh ? "导入" : "Imports"}
-          description={zh ? "把微信支付账单带进来，先核对笔数、收支、退款、中性转账和商户分类。" : "Bring in a WeChat Pay bill and check its rows, income, spending, refunds, neutral moves and merchant categories."}
+          title={zh ? "跨境账单导入" : "Cross-border bill imports"}
+          description={zh ? "支持微信（.xlsx）与支付宝（.csv）账单解析、自动剥离中性转账并载入完整交互式账本。" : "Parse WeChat Pay (.xlsx) and Alipay (.csv) bills, separate neutral transfers, and open in the full interactive ledger."}
         >
-          <WechatImport />
+          <WechatImport onLoadOverview={onLoadOverview} />
         </Group>
 
         {m && (
